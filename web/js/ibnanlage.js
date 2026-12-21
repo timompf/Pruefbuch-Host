@@ -4,6 +4,7 @@
 // Speicherung fein: je Meldegruppe ein Feld eg_<mg>, je Listeneintrag ein Feld el_<liste>_<id> (zwei Geräte überschreiben sich nicht).
 import * as SMU from './steuermatrixui.js';
 import { A, UI, $, $$, esc, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, jetztIso, uid } from './kern.js';
+import { anleitungA } from './wiki.js';
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as E from './entwurf.js';
@@ -56,7 +57,7 @@ export function ibnAnlageAnsicht(el, pid) {
   const LI = entwurfListen(a), R = [['import', 'Import & Zentrale'], ...(t.melder ? [['mg', 'Meldegruppen und Melder'], ['ringe', 'Ringe']] : []), ...LI.map(x => [x[0], x[1]]), ...(t.steuer ? [['steuermatrix', 'Steuermatrix']] : [])];   // Import & Zentrale (20.12.2026) vorn   // 16.12.2026 (3.3): Steuermatrix im Vorgang bearbeiten
   const akt = R.some(x => x[0] === MOD.reiter) ? MOD.reiter : !M.length && t.melder ? 'import' : R[1]?.[0] || R[0][0];   // ohne Melder im Entwurf beginnt man mit dem Import
   el.innerHTML = `<h2>Anlage <small class="mut">Entwurf der Inbetriebnahme</small></h2>
-    <p class="mut">Alles, was du hier anlegst, liegt im Entwurf dieser Inbetriebnahme und geht erst beim <b>Abschluss</b> in die Anlage über. Der Bestand bleibt bis zum Abschluss unverändert und zählt weiter in der Wartung; mit „Ändern“ legst du eine Änderung eines Bestandseintrags für den Abschluss an.</p>
+    <p class="mut">Alles hier liegt im Entwurf und geht erst beim <b>Abschluss</b> in die Anlage. ${anleitungA('bedienung-inbetriebnahme')}</p>
     <nav class="unterreiter" id="ia-reiter">${R.map(([k, n]) => `<a href="javascript:void 0" data-a="iaReiter" data-r="${esc(k)}" class="${k === akt ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</nav><div id="ia-inhalt"></div>`;
   const c = $('#ia-inhalt', el);
   if (akt === 'import') importZentraleAnsicht(c, { art: 'pruefung', id: pid });
