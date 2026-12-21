@@ -210,14 +210,13 @@ A.prMangelNeu = async () => { const p = hol(PID); if (await mangelDialog(p.anlag
 function punkte(c, p, a) {
   const B = F.bloecke(a, p.art), E = p.punkte || {}, W = F.listen().punkt, H = F.KAT.herkunft;
   const ausgeblendet = F.typInfo(a.typ).bloecke.flatMap(b => b.punkte).length - B.flatMap(b => b.punkte).length;
-  c.innerHTML = `<h2>Prüfpunkte</h2>${ausgeblendet ? `<p class="mut">${mehrzahl(ausgeblendet, 'Punkt ist', 'Punkte sind')} ausgeblendet (${p.art === 'Inspektion' ? 'nur bei der Wartung fällig' : ''}${p.art === 'Inspektion' && !F.notstromDa(a) ? ' oder ' : ''}${!F.notstromDa(a) ? 'keine Notstromversorgung' : ''}).</p>` : ''}
-    <p class="mut klein">„Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ legen beim Abschließen einen Mangel an.</p>
+  c.innerHTML = `<h2>Prüfpunkte</h2>
     ${B.map((b, bi) => `<details class="block" open><summary>${esc(b.titel)} <span class="mut">${b.punkte.filter(x => E[x.id]?.e).length}/${b.punkte.length}</span></summary>
       <div class="punkte">${b.punkte.map(x => { const e = E[x.id] || {}, m = F.KAT.mangelstatus.includes(e.e);
         return `<div class="punkt ${m ? 'mangel' : e.e ? 'ok' : ''}"><div class="pname">${esc(x.n)}${x.nur ? ` <span class="marke grau">${esc(F.KAT.nurText[x.nur] || '')}</span>` : ''}${x.h && x.h !== 'T' ? ` <span class="herkunft" title="${esc(H[x.h] || '')}">${esc(x.h)}</span>` : ''}${artikelZuPunkt(x.id).length ? ` <button class="b mini wikiknopf" data-a="wkZeigen" data-p="${x.id}" title="Wissen zu diesem Prüfpunkt im Wiki" aria-label="Wiki">📖</button>` : ''}${x.hin ? `<small class="mut">${esc(x.hin)}</small>` : ''}</div>
         <select data-c="prPunkt" data-id="${x.id}" aria-label="Ergebnis: ${esc(x.n)}"><option value="">– offen –</option>${W.map(w => `<option ${e.e === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>
         <input class="pbem" placeholder="Bemerkung" value="${esc(e.bem || '')}" data-c="prPunktBem" data-id="${x.id}" aria-label="Bemerkung: ${esc(x.n)}"></div>`; }).join('')}</div>
-      <button class="b klein" data-a="prBlockOk" data-b="${bi}">Alle offenen: Geprüft</button></details>`).join('')}${fehlendHtml(p, a)}${zusatzHtml(p, a, 'w3')}`;
+      <button class="b klein" data-a="prBlockOk" data-b="${bi}">Alle offenen: Geprüft</button></details>`).join('')}${ausgeblendet ? `<p class="mut klein">${mehrzahl(ausgeblendet, 'Punkt ist', 'Punkte sind')} ausgeblendet (${p.art === 'Inspektion' ? 'nur bei der Wartung fällig' : ''}${p.art === 'Inspektion' && !F.notstromDa(a) ? ' oder ' : ''}${!F.notstromDa(a) ? 'keine Notstromversorgung' : ''}).</p>` : ''}${fehlendHtml(p, a)}${zusatzHtml(p, a, 'w3')}`;
   zusatzBinden(c);
 }
 /** Punkte nicht vorhandener Geräte (seit 1.5.4): eingeklappt am Ende, mit „wieder einblenden“; sie zählen nicht als offen und stehen im Protokoll als „Nicht vorhanden“ */
@@ -402,7 +401,7 @@ const SG_AUF = new Set();
 function steuer(c, p, a) {
   const L = a.steuer || [], W = F.listen().punkt, opt = v => `<option value="">– offen –</option>${W.map(w => `<option ${v === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}`;
   const cb = (s, wert) => combobox('sg_' + s.id, W, wert || '', { id: 'sg-erg-' + s.id, platz: '– offen –' }).replace('<input ', `<input data-c="prSgErg" data-id="${esc(s.id)}" aria-label="Ergebnis ${esc(s.gruppe)}" `);
-  c.innerHTML = `<h2>Steuergruppen</h2><p class="mut klein">„Defekt“, „Eingeschränkt funktionsfähig“ oder „Austausch erforderlich“ legt beim Abschließen einen Mangel an. Bei mehreren Einheiten gilt das schlechteste Ergebnis.</p>
+  c.innerHTML = `<h2>Steuergruppen</h2><p class="mut klein">Bei mehreren Einheiten gilt das schlechteste Ergebnis.</p>
     ${L.length ? '<div class="knopfreihe"><button class="b" data-a="prSteuerOk">Alle offenen Gruppen i. O.</button></div>' : '<p class="leer">Keine Steuergruppen erfasst.</p>'}
     <div class="punkte" id="sg-pruefung">${L.map(s => { const e = p.steuer?.[s.id] || {}, E = F.steuerEinheiten(s), ges = F.steuerGesamt(s, e), auf = SG_AUF.has(s.id);
       return `<div class="punkt sg-zeile ${F.KAT.mangelstatus.includes(ges) ? 'mangel' : ges ? 'ok' : ''}" data-id="${esc(s.id)}"><div class="pname">${esc(s.gruppe)} <small class="mut">${esc([s.art, `${E.length || 1}×`].filter(Boolean).join(' · '))}</small></div>

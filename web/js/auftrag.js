@@ -26,6 +26,7 @@ import * as KD from './kunde.js';
 import { blattZeichnen } from './auftragsblatt.js';
 import * as AA from './abschlussauftrag.js';
 import * as PR from './pruefung.js';
+import { HANDY, istHandy } from './breite.js';
 import { voKnopf, zeitenFuer } from './vorortui.js';
 
 /** Vorgänge des Auftrags als Phasen (Einsätze und Prüfungen) */
@@ -82,8 +83,8 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   const NG = AN.gruppen({ auId: id, kette: KE, aktiv: aktivG, abschnitt: ph ? PH.abschnittZiel(ph.art, r.abschnitt).aktiv || '' : '', reiter: r.reiter, abschnitteVon, namen: PH.ABSCHNITT_NAMEN, hatDoku, einzel });
   AL.merken(id);
   HE.gesehenMerken(id);      // Kennzeichen „neu“ im Mein Bereich: dieser Auftrag wurde auf diesem Gerät geöffnet (sofort, nicht erst nach einem dynamischen Import)
-  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag ${esc(au.nummer || '')}</p>
-    <div class="titelzeile"><h1>${titel} ${einzel && ph ? '' : standMarke(au, P, 'au-stand')}</h1><div class="knopfreihe">${F.auftragFertig(au) ? '' : ph ? voKnopf(ph.quelle, ph.id) : voKnopf('auftrag', id)}</div></div>
+  el.innerHTML = `<p class="pfad nurpc"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag ${esc(au.nummer || '')}</p>
+    <div class="titelzeile auftragsseite-titel"><h1>${titel} ${einzel && ph ? '' : standMarke(au, P, 'au-stand')}</h1><div class="knopfreihe">${F.auftragFertig(au) ? '' : ph ? voKnopf(ph.quelle, ph.id) : voKnopf('auftrag', id)}</div></div>
     <div class="auftragsseite mit-nav">${AN.html({ gruppen: NG, merk: AL.merk(id), neu: MIT_NEU, auId: id })}
     <div class="au-rechts">${r.reiter === 'schritt-abschluss' ? '' : AA.zurueckZeile(au)}<section class="inhalt" id="au-inhalt"></section></div></div>`;
   AL.inSichtHolen($('#au-ablauf', el), id);
@@ -116,10 +117,25 @@ async function phaseZeichnen(c, au, ph, abschnitt, lauf) {
     <div class="phase-inhalt" id="ph-inhalt"></div>`;
   const d = $('#ph-inhalt'), v = hol(ph.id), kn = $('#ph-knoepfe');   // Knöpfe des Vorgangs im Kopf, in jedem Abschnitt gleich (B1)
   if (kn && ph.quelle === 'pruefung' && v) kn.innerHTML = F.ibnArt(v.art) ? IB.ibnKnoepfe(v) : v.status === 'laufend' ? PR.pruefungKnoepfe(v, true) : PR.abgeschlossenKnoepfe(v);
+  if (kn && ph.quelle === 'einsatz' && v) kn.innerHTML = ES.einsatzKnoepfe(v);
+  if (istHandy()) kopfKompakt($('.phasenkopf', c), v?.status === 'laufend' || v?.status === 'offen' || !v);
   if (z.ziel === 'vorgang') { vorgangZeichnen(d, ph, z.schritt, lauf); return ueberschriften(d); }
   if (!await PT.zeichnen(d, au, ph, z.abschnitt)) d.innerHTML = `<h3>${esc(PH.ABSCHNITT_NAMEN[z.abschnitt])}</h3><p class="leer">Dieser Abschnitt folgt.</p>`;
 }
 // „Mehr“ schließen: siehe leiste.js
+
+/** Handy (21.12.2026): der Kopf des Schritts ist eine Zeile – Name und Stand links, „⋯“ rechts. Darunter liegen „Kunde“, „＋ Schritt“ und bei laufenden
+ *  Schritten auch „Protokoll ansehen“; ist der Schritt fertig, bleiben Drucken und E-Mail als Knöpfe stehen. Dieselben Knöpfe wie am PC, nur umgehängt. */
+function kopfKompakt(kopf, laeuft) {
+  const kn = $('#ph-knoepfe', kopf), folge = $('#ph-folge', kopf); let m = $(':scope > details.mehr.punkte', kn);
+  if (!m) { m = document.createElement('details'); m.className = 'mehr punkte'; m.innerHTML = '<summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"></div>'; }
+  $('summary', m).setAttribute('aria-label', 'Weitere Aktionen');
+  const F1 = folge ? [...folge.querySelectorAll('.mehr-liste > *')] : []; F1.forEach(x => { x.textContent = '＋ ' + x.textContent; }); folge?.remove();
+  $('.mehr-liste', m).prepend($('#ph-kunde', kopf), ...(laeuft ? kn.querySelectorAll(':scope > .b') : []), ...F1);
+  kopf.classList.add('kompakt'); $('.pk-kopf', kopf).append(m);
+  if (!kn.children.length) $('.pk-knoepfe', kopf).remove();
+}
+if (typeof matchMedia === 'function') matchMedia(HANDY).addEventListener?.('change', () => { if ($('.phasenkopf')) UI.neuZeichnen(); });
 
 /** Kleine Übersicht der wichtigen Kundendaten (Vorgabe 18.12.2026): hinter dem Knopf „Kunde“ im Kopf jedes Schritts, nicht auf jeder Seite ausgeschrieben */
 A.phKunde = el => {
@@ -148,7 +164,7 @@ const abschlussZeichnen = (c, au, P) => AA.abschlussZeichnen(c, au, P, ketteVon(
 const ueberschriften = d => d.querySelectorAll('h1').forEach(h => { const n = document.createElement('h3'); n.className = 'vorgangstitel'; n.innerHTML = h.innerHTML; h.replaceWith(n); });
 /** Bisherige Vorgangsseite als Abschnitt; deren Schrittlinks (#/ibn/…, #/pruefung/…) leitet app.js in den Phasenreiter um */
 function vorgangZeichnen(d, ph, schritt, lauf, eingebettet = true) {   // eingebettet = false: eigene Schrittleiste (Vorgang ohne Auftrag)
-  if (ph.quelle === 'einsatz') { if (eingebettet) d.classList.add('ph-einsatz'); ES.einsatzAnsicht(d, ph.id); return; }   // ph-einsatz: Titel und Auftragszeile stehen schon im Kopf (app.css)
+  if (ph.quelle === 'einsatz') { if (eingebettet) d.classList.add('ph-einsatz'); ES.einsatzAnsicht(d, ph.id, { eingebettet }); return; }   // ph-einsatz: Titel und Auftragszeile stehen schon im Kopf (app.css)
   const p = hol(ph.id);
   if (F.ibnArt(p.art)) {
     const m = IB;
