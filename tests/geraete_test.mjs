@@ -219,6 +219,12 @@ t(rg.map(z => z[1]).filter(Boolean).join() === 'Z,FBF,N,So,Mod,S,Sonst', 'D2 (se
   t(['B8-MCU', 'B9-BCU-X2', 'B9-BCU-X1F', 'B10-CPU-X1'].every(x => B('Hekatron', x)?.rolle === 'cpu'), 'Hauptrechner der Zentrale');
   t(B('Hekatron', 'B8-MCU')?.gen === 'B8' && B('Hekatron', 'B9-BCU-X2')?.gen === 'B9' && B('Hekatron', 'B10-CPU-X1')?.gen === 'B10', 'Generation an der CPU');
   const Z = typ => K.typen.find(x => x.kat === 'zentrale' && x.typ === typ);
+  // Timon 20.12.2026 (abends): Hekatron-Zentralen sind nur Integral MX/CX/BX und Integral EvoxX MX/CX/BX; die bisherigen Typen (Teilzentralen) sind Baugruppen
+  const HZ = K.typen.filter(x => x.kat === 'zentrale' && x.unterart === 'Zentrale' && x.marke === 'Hekatron').map(x => x.typ).sort();
+  t(JSON.stringify(HZ) === JSON.stringify(['Integral BX', 'Integral CX', 'Integral EvoxX BX', 'Integral EvoxX CX', 'Integral EvoxX MX', 'Integral MX']), 'Hekatron: genau sechs Zentralen', HZ);
+  t(['B8-SCU-2', 'B8-SCU-C-2', 'B8-SCU-CP-2', 'B9-X2-2', 'B9-X2-C-2', 'B9-X2-CP-2', 'B9-X1F-C-2 DE01', 'B10-X1-C-2 DE01'].every(x => Z(x)?.unterart === 'Baugruppe' && Z(x)?.rolle === 'teilzentrale'), 'bisherige Typen sind Baugruppen (Teilzentrale)');
+  t(Z('Integral EvoxX MX')?.gen === 'B8' && Z('Integral EvoxX MX')?.akku?.ah === 45 && Z('Integral EvoxX CX')?.gen === 'B9' && Z('Integral EvoxX CX')?.akku?.ah === 18 && Z('Integral EvoxX BX')?.gen === 'B10' && Z('Integral EvoxX BX')?.akku?.ah === 7.2, 'EvoxX MX/CX/BX: Generation und Akkus');
+  t(G.typenFuer(K, { kat: 'zentrale', unterart: 'Zentrale', hersteller: 'Hekatron' }).length === 6, 'Auswahl „Zentralentyp“: sechs Hekatron-Zentralen');
   t(Z('B8-SCU-2')?.gen === 'B8' && Z('B8-SCU-2')?.akku?.anz === 2 && Z('B8-SCU-2')?.akku?.ah === 45, 'EvoxX M: Generation B8, Akkus 2 × 45 Ah', Z('B8-SCU-2'));
   t(Z('B9-X2-2')?.gen === 'B9' && Z('B9-X2-2')?.akku?.ah === 18 && Z('B9-X1F-C-2 DE01')?.akku?.ah === 18 && Z('B10-X1-C-2 DE01')?.akku?.ah === 7.2, 'EvoxX C/CA/B: Akkugröße');
   t(K.typen.filter(x => x.kat === 'zentrale' && !x.unterart).length === 0, 'jede Zentrale hat eine Unterart');
