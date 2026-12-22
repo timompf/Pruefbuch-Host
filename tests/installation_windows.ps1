@@ -25,6 +25,7 @@ Pruefe ($acl -notmatch 'Users|Everyone|Benutzer') "Datenordner nur für Dienst u
 Pruefe ((Get-NetFirewallRule -DisplayName 'BMA Servicebuch*').Count -eq 2) 'Firewall-Regeln angelegt'
 Pruefe ((Invoke-WebRequest http://127.0.0.1:8080/).Content -match '<html') 'Oberfläche wird ausgeliefert'
 Pruefe (Test-Path "$O\daten\zertifikat\server.crt") 'https-Zertifikat erzeugt'
+python "$PSScriptRoot/installation_pdf.py" 8080; Pruefe ($LASTEXITCODE -eq 0) 'Administrator angelegt, PDF aus dem Dienst'
 Db $db "INSERT OR REPLACE INTO meta VALUES('probe','eins')" | Out-Null
 Pruefe ((Msi (@('/i', "`"$MsiNeu`"") + $server)) -eq 0) 'Server: Update'
 Pruefe ((Antwort 8080) -and (Db $db "SELECT v FROM meta WHERE k='probe'") -eq 'eins') 'Update behält die Daten'

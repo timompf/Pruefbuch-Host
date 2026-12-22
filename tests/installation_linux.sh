@@ -15,6 +15,7 @@ antwort $P && ja "Server antwortet" || nein "Server antwortet"
 [ "$(ps -o user:20= -p "$(systemctl show -p MainPID --value bma-servicebuch)" | tr -d ' ')" = bma-servicebuch ] && ja "läuft nicht als root" || nein "läuft nicht als root"
 curl -fsS "http://127.0.0.1:$P/" | grep -qi "<html" && ja "Oberfläche wird ausgeliefert" || nein "Oberfläche wird ausgeliefert"
 [ -f $O/daten/zertifikat/server.crt ] && ja "https-Zertifikat erzeugt" || nein "https-Zertifikat erzeugt"
+"$PY" "$(dirname "$0")/installation_pdf.py" $P || nein "PDF aus dem Dienst"
 # Markierung in der Datenbank übersteht Update und Deinstallation
 mark() { "$PY" -c "import sqlite3,sys;c=sqlite3.connect('$O/daten/servicebuch.db');c.execute(\"INSERT OR REPLACE INTO meta VALUES('probe',?)\",(sys.argv[1],));c.commit()" "$1"; }
 lies() { "$PY" -c "import sqlite3;print(sqlite3.connect('$O/daten/servicebuch.db').execute(\"SELECT v FROM meta WHERE k='probe'\").fetchone()[0])"; }

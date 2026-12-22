@@ -94,6 +94,11 @@ jobs:
           ./installation/windows/bauen.ps1 -Ausgabe probe
       - name: Installieren, Update, Deinstallation
         run: ./tests/installation_windows.ps1 -Msi (Get-Item ausgabe/*.msi).FullName -MsiNeu (Get-Item probe/*99.0.0*.msi).FullName -MsiKaputt (Get-Item probe/*99.1.0*.msi).FullName
+      - name: Fenster des Setups bedienen (Server und Laptop), mit Bildern
+        run: ./tests/installation_fenster.ps1 -Msi (Get-Item ausgabe/*.msi).FullName -Bilder bilder
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: setup-fenster, path: bilder/ }
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: msi-protokoll, path: "${{ runner.temp }}/msi.log" }
