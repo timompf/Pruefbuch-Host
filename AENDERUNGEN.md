@@ -13,6 +13,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - „Zuleitung 230 V“, „Cat. 7 / Netzwerk“ und „Potentialausgleich“ sind Schalter und zeigen, ob sie an sind. Bestehende Blockschaltbilder bleiben unverändert.
 - Dateien: `web/js/zentralenart.js` (neu), `blockschaltbild.js`, `bsbeditor.js`, `dokumenteditor.js`, `web/app.css`, `web/wiki.json`. Tests: `tests/bsb_zentralenart_test.mjs`, `tests/browser_bsb_individuell.py`; angepasst: `blockschaltbild_test`, `liste1212_test`, `browser_blockschaltbild`.
 
+### Leere Seite nach dem Anmelden oder Koppeln (22.12.2026)
+- **Behoben:** Der Server ließ den Inhalt mancher Anfragen ungelesen; die nächste Anfrage auf derselben Verbindung scheiterte dann (501). Traf es eine Programmdatei, blieb die Seite leer oder ohne Gestaltung.
+- Dateien: `server.py`. Tests: `tests/server_test_verbindung.py` (neu); `tests/layout_rundgang.py` klappt die Wiki-Kategorien am Handy vor dem Antippen auf.
+
 ## Version 1.24.0 – Lesbarkeit und Bedienung auf PC und Handy, Einstellungen neu gruppiert (22.12.2026)
 
 ### Layout-Prüfung PC und Handy, Paket D: Feinschliff (21.12.2026)

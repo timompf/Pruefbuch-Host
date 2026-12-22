@@ -1959,6 +1959,8 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "BMA-Servicebuch"
     sys_version = ""
     protocol_version = "HTTP/1.1"
+    REST_MAX = 65536      # so viel ungelesener Anfrageinhalt wird verworfen; darüber endet die Verbindung
+    rest = 0              # noch nicht gelesene Bytes der laufenden Anfrage
 
     def log_message(self, f, *a):
         pass
@@ -1979,6 +1981,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
+        if self.rest > self.REST_MAX:
+            self.send_header("Connection", "close")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -1990,7 +1994,19 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(400, "Ungültige Länge.")
         if n > limit:
             raise Fehler(413, "Die Datei ist zu groß (höchstens %d MB)." % (limit // 1048576))
+        self.rest = 0
         return self.rfile.read(n) if n else b""
+
+    def rest_verwerfen(self):
+        """Anfrageinhalt, den die Schnittstelle nicht gelesen hat, aus der offenen Verbindung nehmen – sonst beginnt die nächste Anfrage mit ihm („{}GET“ → 501)."""
+        n, self.rest = self.rest, 0
+        try:
+            if n > self.REST_MAX:
+                self.close_connection = True
+            elif n:
+                self.rfile.read(n)
+        except OSError:
+            self.close_connection = True
 
     def json_body(self, limit=64 * 1048576):
         b = self.body(limit)
@@ -2062,6 +2078,16 @@ class Handler(BaseHTTPRequestHandler):
         self.tun("DELETE")
 
     def tun(self, m):
+        try:
+            self.rest = max(0, int(self.headers.get("Content-Length") or 0))
+        except ValueError:
+            self.rest = self.REST_MAX + 1      # Länge unbekannt: Verbindung danach beenden
+        try:
+            self.bearbeiten(m)
+        finally:
+            self.rest_verwerfen()
+
+    def bearbeiten(self, m):
         u = urlparse(self.path)
         p, q = unquote(u.path), parse_qs(u.query)
         self.bt = btbruecke.ueber_bluetooth(self.headers.get("X-SB-Weg"))      # Anfrage kam über die Bluetooth-Brücke (Server bzw. Partner-Brücke am Laptop)
