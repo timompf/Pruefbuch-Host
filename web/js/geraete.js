@@ -1,5 +1,5 @@
 // BMA Servicebuch – Gerätetypen (Liste vom 14.12.2026, Paket D): Auswahl aus der Typliste web/geraetetypen.json und den eigenen
-// Einträgen (Einstellungen › Listen & Import › Hersteller & Typen › Gerätetypen, Feld listen.geraetetypen). Reines Modul ohne Imports.
+// Einträgen (Einstellungen › Kataloge › Hersteller & Typen › Gerätetypen, Feld listen.geraetetypen). Reines Modul ohne Imports.
 // Typ: { kat, unterart, marke, bez, typ, artnr, oem, oemTyp, vds, unsicher } – leere Felder dürfen fehlen.
 
 const k = s => String(s ?? '').trim().toLowerCase();

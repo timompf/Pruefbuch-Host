@@ -354,9 +354,21 @@ export function herunterladen(name, inhalt, typ = 'application/json') {
   a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 }
 
-/** Design je Gerät: Farbmodus (auto/hell/dunkel), Farbe, Form – gespeichert im Browser */
-export function designAnwenden() { let d = {}; try { d = JSON.parse(localStorage.getItem('servicebuch-design') || '{}'); } catch (e) { /* Standard */ } if (d.farbe === 'assistant') { d.farbe = 'papier'; try { localStorage.setItem('servicebuch-design', JSON.stringify(d)); } catch (e) { /* ohne Speicher */ } }   // alter Name des Designs „Papier“
+/** Darstellung: Farbmodus (auto/hell/dunkel), Farbe, Form – gemerkt im Browser, damit sie schon vor der Anmeldung stimmt.
+ *  gilt = 'konto': Kopie der Darstellung des Kontos (alle Geräte), 'geraet': nur hier (22.12.2026) */
+const designLesen = () => { try { return JSON.parse(localStorage.getItem('servicebuch-design') || '{}') || {}; } catch (e) { return {}; } };
+/** Ohne Angabe: eine schon früher am Gerät gewählte Darstellung bleibt am Gerät, sonst gilt die des Kontos */
+export const designGilt = (d = designLesen()) => d.gilt || (d.modus || d.farbe || d.form ? 'geraet' : 'konto');
+export function designAnwenden() {
+  const d = designLesen(); if (d.farbe === 'assistant') return designSetzen({ farbe: 'papier' });   // alter Name des Designs „Papier“
   const h = document.documentElement; for (const k of ['modus', 'farbe', 'form']) { if (d[k]) h.dataset[k] = d[k]; else delete h.dataset[k]; } return d; }
+export function designSetzen(x) { const alt = designLesen(), d = { ...alt, gilt: designGilt(alt), ...x }; try { localStorage.setItem('servicebuch-design', JSON.stringify(d)); } catch (e) { /* ohne Speicher */ } return designAnwenden(); }
+/** Darstellung des angemeldeten Kontos übernehmen (nach Anmeldung und Abgleich); alle = Einstellung „darstellung“ */
+export function designVomKonto(alle, kontoId) {
+  if (!alle || !kontoId || designGilt() !== 'konto') return;
+  const w = alle['b_' + kontoId] || {}, d = designLesen();
+  if (['modus', 'farbe', 'form'].some(k => (d[k] || '') !== (w[k] || ''))) designSetzen({ gilt: 'konto', modus: w.modus || '', farbe: w.farbe || '', form: w.form || '' });
+}
 designAnwenden();
 
 // ---------- Bluetooth (nur in der Android-App): Auswahl des PCs für den Abgleich ohne Netzwerk

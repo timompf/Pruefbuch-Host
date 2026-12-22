@@ -46,7 +46,7 @@ export async function terminDialog(t = null, vor = {}) {
       pflicht(d); const x = lesen(d);
       if (x.bis && x.zeit && x.bis < x.zeit) throw new Error('„bis“ liegt vor „von“.');
       const felderT0 = { auftrag: auId || '', techniker: x.techniker || '' };
-      if (!F.darfTermin(felderT0) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen oder zu einem Auftrag, für den du zuständig bist). Einstellungen › Benutzer & Techniker › Benutzer & Rechte.');
+      if (!F.darfTermin(felderT0) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen oder zu einem Auftrag, für den du zuständig bist). Einstellungen › Benutzer & Rechte › Rechte.');
       const felderT = { auftrag: auId || '', vorgang: x.vorgang || '', anlage: x.anlage || AN[0] || '', art: x.art, datum: x.datum, zeit: x.zeit || '', bis: x.bis || '', techniker: x.techniker || '', notiz: x.notiz || '', jahr: jahrVon(x.datum), quartal: quartalVon(x.datum) };
       if (t) {
         if (!t.serie) { speichere('termin', t.id, { ...felderT, erledigt: !!x.erledigt }); id = t.id; return 'ok'; }

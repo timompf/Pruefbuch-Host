@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Einstellungen neu gegliedert (22.12.2026)
+- **Sechs Reiter** nach Vorgabe des Auftraggebers: *Mein Konto* (Anmeldung · E-Mail · Meine Geräte · Darstellung), *Dokumente* (Logo · Vorlagen), *Benutzer & Rechte* (Benutzer · Rechte), *Kataloge* (Anlagentypen · Hersteller & Typen · Symbole · Auswahllisten · Prüfregeln · Checklisten & TAB · Import), *Geräte & Abgleich* (Abgleich · Konflikte · Kopplung · Geräte), *Server & Sicherung*. „Über das Programm“ steht am Ende des Menüs. Alte Adressen und Lesezeichen führen zur neuen Stelle, die Rechte je Abschnitt sind unverändert.
+- **Neue Namen:** „Prüfvorgaben“ und „Listen & Import“ heißen **Kataloge**, „Fristen & Prüfergebnisse“ **Prüfregeln**, „Gleichzeitige Änderungen“ **Konflikte**. Firmenname und Nachweise stehen unter Dokumente › Logo.
+- **Benutzer und Techniker in einer Liste:** je Person Konto, Rolle, Stand, abweichende Rechte, gekoppelte Geräte und Anmeldungen, dazu ihre Schreibweisen als Techniker. „＋ Gerät“ koppelt gleich für dieses Konto; Techniker ohne Konto stehen darunter, „Konto anlegen“ verknüpft beides.
+- **Rechte:** eigener Abschnitt mit den Rechten je Benutzer und den Vorgaben der Rollen.
+- **Darstellung für das Konto oder das Gerät:** Farbmodus, Design und Form gelten für das Konto auf allen Geräten oder nur für dieses Gerät. Eine schon gewählte Darstellung bleibt zunächst nur am jeweiligen Gerät. Jedes Konto kann nur seine eigene Darstellung ändern (der Server prüft das).
+- Dateien: `web/js/einstellungen.js`, `kern.js`, `app.js`, `vorgaben.js`, `web/app.css`, `server.py`, `web/wiki.json`, `LIES MICH.txt`; Pfadangaben in weiteren Dateien unter `web/js`. Tests: `tests/browser_einstellungen.py`, `tests/server_test_rollenrechte3.py`; an die neue Gliederung angepasst: `browser_layout`, `browser_personen`, `browser_rollenrechte`, `browser_kopplung`, `browser_neu12`, `browser_v13`, `browser_v14`, `browser_import`, `browser_liste1412`, `browser_feinschliff`.
+
 ## Version 1.24.2 – Schnelle Suche bei großen Kundenlisten (22.12.2026)
 
 ### Schnelle Suche bei großen Kundenlisten (22.12.2026)

@@ -54,7 +54,7 @@ try:
         geh(pg, "#/pruefung/p1/kopf", "#kopff")
         L.pruefe(tasten(pg)[-1] == "Prüfpunkte ›" and tasten(pg)[0] != "‹ Mängel", "am ersten Schritt steht der Name des vorigen Schritts im Auftrag", tasten(pg))
         # 4 Rollenvorgaben als Karten
-        geh(pg, "#/einstellungen/benutzer", ".rv-karten")
+        geh(pg, "#/einstellungen/benutzer/rechte", ".rv-karten")
         L.pruefe(pg.locator(".rv-karten details").count() == 3 and pg.evaluate(BREIT) <= 1, "Rollenvorgaben: je Rolle eine Karte")
         pg.click(".rv-karten details[data-rv-rolle=Monteur] summary")
         x = pg.locator(".rv-karten details[data-rv-rolle=Monteur] input").first; vor = x.is_checked(); x.click(); pg.wait_for_timeout(600)

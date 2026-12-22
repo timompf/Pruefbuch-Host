@@ -13,7 +13,7 @@ const NUR = [['', 'immer'], ['W', 'nur Wartung'], ['N', 'nur mit Notstrom'], ['W
 const herkunft = () => ({ ...F.KAT.herkunft, S: F.KAT.herkunft.S || 'Servex-Leitfaden' });
 
 export function anlagentypenAnsicht(c) {
-  if (!F.darfVerw('kataloge')) { c.innerHTML = '<p class="hinweis">Dafür fehlt dir das Recht „Auswahllisten, Anlagentypen … pflegen“ (Einstellungen › Benutzer &amp; Techniker › Benutzer &amp; Rechte).</p>'; return; }
+  if (!F.darfVerw('kataloge')) { c.innerHTML = '<p class="hinweis">Dafür fehlt dir das Recht „Auswahllisten, Anlagentypen … pflegen“ (Einstellungen › Benutzer &amp; Rechte › Rechte).</p>'; return; }
   const T = F.KAT.typen, benutzt = t => liste('anlage', a => a.typ === t).length, kat = hol('katalog') || {};
   if (!ED.typ) {
     c.innerHTML = `<h2>Anlagentypen und Prüfpunkte</h2><p class="mut">Prüfpunkte der Anlagentypen anpassen und eigene Anlagentypen anlegen; abgeschlossene Protokolle bleiben unverändert. ${anleitungA('bedienung-pruefvorgaben')}</p>

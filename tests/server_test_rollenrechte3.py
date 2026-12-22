@@ -42,6 +42,22 @@ try:
     pruefe(aend(U, "paula", "rollenrechte", {"Techniker": {"verw": ["kataloge"]}}, "einstellung") == 403, "… Rechte der Rollen bleiben beim Administrator (403)")
     pruefe(aend(U, "tom", "listen", {"auftragstatus": ["x"]}, "einstellung") == 403, "Techniker ohne Recht: Auswahllisten 403")
 
+    # ---- Darstellung je Konto (22.12.2026): jedes Konto nur sein eigenes Feld, auch die Rolle „Benutzer“
+    pruefe(aend(U, "tom", "darstellung", {"b_" + U.id["tom"]: {"modus": "dunkel", "farbe": "marine"}}, "einstellung", 0) == 200, "Darstellung: eigenes Konto speichern")
+    pruefe(aend(U, "tom", "darstellung", {"b_" + U.id["bob"]: {"modus": "hell"}}, "einstellung") == 403, "… fremdes Konto 403")
+    pruefe(aend(U, "tom", "darstellung", {"b_" + U.id["tom"]: {"modus": "hell"}, "b_" + U.id["bob"]: {"modus": "hell"}}, "einstellung") == 403, "… eigenes zusammen mit fremdem Konto 403")
+    pruefe(aend(U, "tom", "darstellung", {"b_" + U.id["tom"]: {"modus": "\"><b>"}}, "einstellung") == 400, "… ungültiger Wert 400")
+    pruefe(aend(U, "tom", "darstellung", {}, "einstellung", weg=True) == 403, "… Einstellung löschen 403")
+    lid = req(U.host, "/api/benutzer", {"login": "lena", "name": "Lena Leser", "rolle": "Benutzer", "passwort": "start12345"}, U.A)[1]["id"]
+    tk = req(U.host, "/api/anmelden", {"login": "lena", "passwort": "start12345"})[1]["token"]
+    tk = (req(U.host, "/api/passwort", {"alt": "start12345", "neu": "lenageheim1"}, tk)[1] or {}).get("token") or tk
+    U.tok["lena"] = tk
+    pruefe(aend(U, "lena", "darstellung", {"b_" + lid: {"farbe": "gruen"}}, "einstellung") == 200, "… auch mit der Rolle „Benutzer“")
+    pruefe(aend(U, "lena", "listen", {"auftragstatus": ["x"]}, "einstellung") == 403, "… andere Einstellungen weiter 403")
+    d = next(e["d"] for e in req(U.host, "/api/sync?seit=0", None, U.tok["bob"])[1]["eintraege"] if e["id"] == "darstellung")
+    pruefe(d.get("b_" + U.id["tom"]) == {"modus": "dunkel", "farbe": "marine"} and "b_" + U.id["bob"] not in d, "Darstellung kommt mit dem Abgleich auf die Geräte", d)
+    pruefe(all(g.get("benutzer") for g in req(U.host, "/api/geraete", None, U.A)[1]["liste"]), "Angemeldete Geräte nennen das Konto")
+
     # ---- Technikerliste (Auslieferung: Projektleiter)
     pruefe(aend(U, "tom", "pe1", {"name": "Neu Mann"}, "person", 0) == 403, "Techniker: Person anlegen nach Auslieferung verboten (403)")
     pruefe(aend(U, "paula", "pe1", {"name": "Neu Mann"}, "person", 0) == 200, "Projektleiter mit Recht „Technikerliste“: Person anlegen")
