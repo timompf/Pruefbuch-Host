@@ -1,5 +1,5 @@
 // BMA Servicebuch – Fachlogik: Katalog, Auswahllisten, Anlagen, Melder, Netzteile, Quartale, Mängel
-import { hol, liste, S } from './speicher.js';
+import { hol, liste, listeVon, S } from './speicher.js';
 import * as PE_ from './pruefergebnis.js';
 import { heute, jahrVon, quartalVon, zahl, sortDe, klein } from './kern.js';
 import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
@@ -244,7 +244,7 @@ export function anlageTitel(a, kurz = false) {
   const t = `${a.bez || typName(a.typ)}${a.anr ? ' (' + a.anr + ')' : ''}`;
   return kurz ? t : [k?.name, o?.name, t].filter(Boolean).join(' › ');
 }
-export const anlagen = (filter) => liste('anlage', filter).sort((a, b) => sortDe(anlageTitel(a), anlageTitel(b)));
+export const anlagen = (filter) => liste('anlage', filter).map(a => [anlageTitel(a), a]).sort((x, y) => sortDe(x[0], y[0])).map(x => x[1]);
 // ---------- Wartungsvertrag (1.6.0, Spec 4.6): gekündigt = „Kein Wartungsvertrag“ (mit oder ohne Vermerk a.gekuendigt); Kunden werden nie gekündigt
 export { OHNE_VERTRAG, mitVertrag };   // Regeln in vertrag.js (rein, auch von kundenplan.js/importaenderungen.js genutzt)
 /** Kunden mit Anlagen → Map Kennung → true, wenn mindestens eine Anlage mit Vertrag (einmal rechnen, für viele Kunden verwenden) */
@@ -453,7 +453,7 @@ export function felderVon(a) {
 }
 
 // ---------- Prüfungen, Quartale, Jahresstand
-export const pruefungenVon = aid => liste('pruefung', p => p.anlage === aid).sort((a, b) => sortDe(b.datum || b.tage?.[0], a.datum || a.tage?.[0]));
+export const pruefungenVon = aid => listeVon('pruefung', 'anlage', aid, p => p.anlage === aid).sort((a, b) => sortDe(b.datum || b.tage?.[0], a.datum || a.tage?.[0]));
 /** abgeschlossen und nicht storniert; eine Prüfung in Revision zählt weiter als durchgeführt (bis zum erneuten Abschluss gilt die bisherige Fassung) */
 export const gueltig = p => (p.status === 'abgeschlossen' || (!!p.rev && !p.rev.verwerfen)) && !p.storno;
 export const einsatzFertig = e => e.status === 'abgeschlossen' || (!!e.rev && !e.rev.verwerfen);
@@ -487,9 +487,9 @@ export function quartalStatus(a, j, q) {
   const fertig = pruefungenVon(a.id).find(p => gueltig(p) && +p.jahr === +j && +p.quartal === q && !KEINE_WARTUNG.has(p.art))
     || ((a.stand || {})[j] || [])[q - 1]?.match?.(/^\d{4}-\d\d-\d\d|^\d\d\.\d\d\.\d{4}/);
   if (fertig) return { s: 'ok', p: fertig.id ? fertig : null };
-  const t = liste('termin', t => t.anlage === a.id && !t.erledigt && (+t.jahr === +j && +t.quartal === q || (!t.quartal && jahrVon(t.datum) === +j && quartalVon(t.datum) === q))).sort((x, y) => sortDe(x.datum, y.datum))[0];
+  const t = listeVon('termin', 'anlage', a.id, t => t.anlage === a.id && !t.erledigt && (+t.jahr === +j && +t.quartal === q || (!t.quartal && jahrVon(t.datum) === +j && quartalVon(t.datum) === q))).sort((x, y) => sortDe(x.datum, y.datum))[0];
   if (t) return { s: 'plan', t };
-  if (laufende().some(p => p.anlage === a.id && +p.jahr === +j && +p.quartal === q)) return { s: 'plan', laeuft: true };
+  if (pruefungenVon(a.id).some(p => p.status === 'laufend' && +p.jahr === +j && +p.quartal === q)) return { s: 'plan', laeuft: true };
   if (soll && +a.intervall > 12 && (a.soll || []).filter(Boolean).length === 1) {   // seltener als jährlich (z. B. alle 24 Monate): nicht fällig, solange die letzte Wartung jung genug ist
     const letzte = pruefungenVon(a.id).filter(p => gueltig(p) && !KEINE_WARTUNG.has(p.art) && +p.jahr < +j).map(p => +p.jahr).sort((x, y) => y - x)[0];
     if (letzte && +j - letzte < Math.round(+a.intervall / 12)) return { s: '-', hinweis: `nächste Wartung ${letzte + Math.round(+a.intervall / 12)} (alle ${a.intervall} Monate)` };
@@ -530,7 +530,7 @@ export function mangelStatusHtml(m, lang = false) {
   if (m.status === 'geloescht') return `<span class="marke grau">gelöscht ${(m.geloescht?.datum || '').split('-').reverse().join('.')}</span>${lang ? `<br><small class="mut">${m.geloescht?.von || ''} ${m.geloescht?.grund || ''}</small>` : ''}`;
   return '<span class="marke rot">offen</span>';
 }
-export const offeneMaengel = aid => liste('mangel', m => m.anlage === aid && istOffen(m)).sort((a, b) => sortDe(a.datum, b.datum));
+export const offeneMaengel = aid => listeVon('mangel', 'anlage', aid, m => m.anlage === aid && istOffen(m)).sort((a, b) => sortDe(a.datum, b.datum));
 export function mangelOrt(m) {
   const b = m.bezug || {};
   if (b.typ === 'melder') return `MG ${b.mg} / Melder ${b.nr ?? '?'}`;
@@ -561,7 +561,7 @@ export const NICHTS = /^(-+|–|nein|nichts|keine?( neuen?)?( mängel)?|ohne bef
 export const echterAuftrag = v => { const au = v?.auftrag && hol(v.auftrag); return au && !au.intern ? au.id : ''; };
 export const auftragFertig = x => x.archiv || x.status === listen().auftragstatus.at(-1) || klein(x.status) === 'abgeschlossen';
 /** offene echte Aufträge; interne Aufträge (zu Einsätzen ohne Auftrag) zählen hier nicht */
-export const offeneAuftraege = aid => liste('auftrag', x => (!aid || auftragHat(x, aid)) && !x.intern && !auftragFertig(x));
+export const offeneAuftraege = aid => { const f = x => (!aid || auftragHat(x, aid)) && !x.intern && !auftragFertig(x); return aid ? listeVon('auftrag', 'anlage', aid, f) : liste('auftrag', f); };
 /** Anlagen eines Auftrags (seit 1.7.0 mehrere; anlage bleibt die erste) */
 /** Termine, die der Abschluss einer Wartung/Inspektion erledigt: offene Termine der Anlage im Quartal – ohne Auftrags- und Serientermine (1.9.0) */
 export const quartalsTermine = (aid, jahr, quartal) => liste('termin', t => t.anlage === aid && !t.erledigt && !t.auftrag && !t.serie && +t.jahr === +jahr && +t.quartal === +quartal);

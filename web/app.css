@@ -66,6 +66,7 @@ textarea{resize:vertical;width:100%}input[type=checkbox],input[type=radio]{width
 .notiz{background:var(--gelb-h);padding:6px 9px;border-radius:6px;white-space:pre-wrap}
 .hinweis{background:var(--gelb-h);border-left:4px solid var(--gelb);padding:8px 11px;border-radius:4px}
 .leer{color:var(--mut);font-style:italic;padding:10px 0}
+.mehrzeilen{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
 .pfad{font-size:.86rem;color:var(--mut);margin:0}.pfad a{color:var(--mut)}
 
 /* Marken */

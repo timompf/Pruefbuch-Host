@@ -9,6 +9,7 @@ import { beschriften } from './karten.js';      // Listen am Handy als Karten (s
 import './wischen.js';     // Reiterwechsel per Wischen (seit 1.5.3)
 import './tasten.js';      // Tasten zum Reiterwechsel unten (seit 1.5.5)
 import { S, hol, liste, speichere, loesche, api, beobachte } from './speicher.js';
+import { suchwort, tippen, ZEILEN, mehrZeilen, neueZahl } from './suche.js';
 import { istDringend } from './meinliste.js';
 import * as F from './fach.js';
 import * as LE from './leiste.js';
@@ -453,7 +454,7 @@ function zeichnen(el, still) {
 }
 
 // ---------------------------------------------------------------- Übersicht (Wartungsverzeichnis)
-const UE = { suche: '', jahr: new Date().getFullYear(), tech: '', filter: '', sort: 'kunde' };
+const UE = { max: ZEILEN, suche: '', jahr: new Date().getFullYear(), tech: '', filter: '', sort: 'kunde' };
 /** Feld der Übersicht (seit 1.5.5 je Intervall 1–4 Felder): Zustand des Soll-Quartals; „monatlich“ = laufendes Quartal, in Vorjahren alle vier */
 UI.qFeld = (...x) => qFeld(...x);
 export function qFeld(f, qs, jahr) {
@@ -467,7 +468,7 @@ A.ueZeile = (el, e) => { if (e?.target.closest('a, button, input, select')) { co
 const QTEXT = { ok: 'Wartung durchgeführt', plan: 'Termin geplant', offen: 'Offen, ohne Termin', '-': 'Nicht erforderlich' };
 function uebersicht(el) {
   const jq = quartalVon(heute()), jj = new Date().getFullYear();
-  const s = klein(UE.suche);
+  const s = klein(suchwort(UE.suche));
   const zeilen = [];
   // Anlagen ohne Wartungsvertrag (gekündigt, Spec 4.6) nur unter dem Filter „Ohne Wartungsvertrag“; ehemalige wie bisher nur unter „Ehemalige Anlagen“
   const passt = a => a.zusammengefuehrt ? false : UE.filter === 'ehemalig' ? a.ehemalig : UE.filter === 'ohnevertrag' ? !a.ehemalig && a.vertrag === F.OHNE_VERTRAG : F.mitVertrag(a);
@@ -489,10 +490,10 @@ function uebersicht(el) {
   const SORT = { kunde: grund, nr: (x, y) => sortDe(x.k?.nr, y.k?.nr), ort: (x, y) => sortDe(x.o?.plz, y.o?.plz) || sortDe(x.o?.ort, y.o?.ort), tech: (x, y) => sortDe(x.a.techniker, y.a.techniker),
     faellig: (x, y) => y.off - x.off, maengel: (x, y) => y.mg - x.mg, auftraege: (x, y) => y.au - x.au, typ: (x, y) => sortDe(x.a.typ, y.a.typ) };
   zeilen.sort((x, y) => (SORT[UE.sort] || grund)(x, y) || grund(x, y));
-  const tech = [...new Set(F.anlagen().map(a => a.techniker).filter(Boolean))].sort(sortDe);
+  const tech = [...new Set(liste('anlage').map(a => a.techniker).filter(Boolean))].sort(sortDe);
   const nFilter = (UE.jahr !== jj) + !!UE.tech + !!UE.filter + (UE.sort !== 'kunde' && !!UE.sort);      // Teil E (E1): am Handy zeigt der Knopf „Filter“, wie viele gesetzt sind
   el.innerHTML = `<div class="titelzeile ue-titel"><h1>Übersicht</h1><div class="knopfreihe"><button class="b" data-a="qrScannen">QR scannen</button>${F.volleSicht() ? '<button class="b" data-a="kundenImport">Kundenliste importieren</button>' : ''}${F.darf(1) && F.darfStamm('anlage') ? '<button class="b primaer" data-a="neueAnlage"><span class="nur-pc">＋ Neuer Kunde / neue Anlage</span><span class="nur-handy">＋ Neue Anlage</span></button>' : ''}</div></div>
-        <div class="werkzeug" id="ue-werkzeug"${UE.auf ? ' data-auf' : ''}><input type="search" id="ue-suche" placeholder="Suchen: Kunde, Objekt, Ort, Anlage, Techniker …" value="${esc(UE.suche)}" data-i="ueSuche" aria-label="Suchen">
+        <div class="werkzeug" id="ue-werkzeug"${UE.auf ? ' data-auf' : ''}><input type="search" id="ue-suche" placeholder="Suchen ab 2 Zeichen: Kunde, Objekt, Ort, Anlage, Techniker …" value="${esc(UE.suche)}" data-i="ueSuche" aria-label="Suchen">
     <button type="button" class="b ue-filterknopf${nFilter ? ' aktiv' : ''}" data-a="ueFilterAuf" aria-expanded="${UE.auf ? 'true' : 'false'}" title="Jahr, Techniker, Filter und Sortierung">Filter${nFilter ? ` · ${nFilter}` : ''}</button><button type="button" class="b ue-legknopf" data-a="ueLegende" aria-expanded="${UE.leg ? 'true' : 'false'}" aria-label="Legende der Wartungsfelder" title="Legende der Wartungsfelder">?</button>
     <select data-c="ueJahr" aria-label="Jahr">${[jj - 2, jj - 1, jj, jj + 1].map(j => `<option ${j === UE.jahr ? 'selected' : ''}>${j}</option>`).join('')}</select>
     <select data-c="ueTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === UE.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
@@ -500,22 +501,26 @@ function uebersicht(el) {
     <select data-c="ueSort" aria-label="Sortieren" title="Sortieren">${[['kunde', 'Kunde'], ['nr', 'Kundennummer'], ['ort', 'PLZ/Ort'], ['typ', 'Anlagentyp'], ['tech', 'Techniker'], ['faellig', 'Offene Wartungen'], ['maengel', 'Offene Mängel'], ['auftraege', 'Offene Aufträge']].map(([v, t]) => `<option value="${v}" ${UE.sort === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <p class="legende ue-legende${UE.leg ? ' auf' : ''}"><span class="ue-leg"><span class="q ok">Q</span> durchgeführt <span class="q plan">Q</span> Termin geplant <span class="q offen">Q</span> offen ohne Termin <span class="q strich">–</span> nicht erforderlich · </span>${mehrzahl(zeilen.length, 'Anlage', 'Anlagen')}${ohneV && UE.filter !== 'ehemalig' && UE.filter !== 'ohnevertrag' ? ` <span class="mut">(${ohneV} ohne Wartungsvertrag ausgeblendet – Filter „Ohne Wartungsvertrag“${zeilen.length ? ' <button type="button" class="b mini" data-a="ueOhneVertrag">anzeigen</button>' : ''})</span>` : ''}</p>
     <div class="tabelle-rahmen"><table class="liste ue k-ue"><thead><tr><th>Kunde</th><th>Objekt</th><th>Anlage</th><th>Wartung ${UE.jahr}</th><th>Intervall</th><th>Techniker</th><th>Mängel</th><th>Aufträge</th><th></th></tr></thead><tbody>
-    ${zeilen.map(({ a, o, k, qs, mg, au }) => `<tr data-anlage="${a.id}" data-a="ueZeile"><td><b>${k ? `<a href="#/kunde/${k.id}" class="kundelink">${esc(k.name || '–')}</a>` : '–'}</b><br><small class="mut">${esc(k?.nr || '')}</small></td><td>${o ? `<a href="#/objekt/${o.id}">${esc(o.name || '–')}</a>` : ''}${o?.ort ? `<span class="nur-karte mut"> · ${esc(o.ort)}</span>` : ''}<br><small class="mut">${esc(F.anschrift(o))}</small>${o?.hname && klein(o.hname) !== 'keine' ? `<br><small>${esc(o.hname)}${o.htel ? ' · <a href="tel:' + esc(o.htel.replace(/[^\d+]/g, '')) + '">' + esc(o.htel) + '</a>' : ''}</small>` : ''}</td>
+    ${zeilen.slice(0, UE.max).map(({ a, o, k, qs, mg, au }) => `<tr data-anlage="${a.id}" data-a="ueZeile"><td><b>${k ? `<a href="#/kunde/${k.id}" class="kundelink">${esc(k.name || '–')}</a>` : '–'}</b><br><small class="mut">${esc(k?.nr || '')}</small></td><td>${o ? `<a href="#/objekt/${o.id}">${esc(o.name || '–')}</a>` : ''}${o?.ort ? `<span class="nur-karte mut"> · ${esc(o.ort)}</span>` : ''}<br><small class="mut">${esc(F.anschrift(o))}</small>${o?.hname && klein(o.hname) !== 'keine' ? `<br><small>${esc(o.hname)}${o.htel ? ' · <a href="tel:' + esc(o.htel.replace(/[^\d+]/g, '')) + '">' + esc(o.htel) + '</a>' : ''}</small>` : ''}</td>
       <td><a href="#/anlage/${a.id}">${esc(a.bez || F.typName(a.typ))}</a>${a.bez && a.typ ? `<span class="nur-karte mut"> · ${esc(a.typ)}</span>` : ''}<br><small class="mut">${esc(F.typName(a.typ))}${a.vertrag ? ' · ' + esc(a.vertrag) : ''}</small></td>
       <td class="qzelle"><div class="qfelder" style="--n:${F.felderVon(a).length}">${F.felderVon(a).map(f => qFeld(f, qs, UE.jahr)).join('')}</div></td>
       <td><small>${esc(F.planText(a))}${a.zeit ? '<br>' + esc(String(a.zeit).replace('.', ',')) + ' h' : ''}</small></td>
       <td>${esc(a.techniker || '')}</td><td>${mg ? `<a class="marke rot" href="#/anlage/${a.id}/maengel" title="offene Mängel">${mg}<span class="nur-karte"> ${mg === 1 ? 'Mangel' : 'Mängel'}</span></a>` : ''}</td><td>${au ? `<a class="marke gelb" href="#/anlage/${a.id}/vorgaenge" title="offene Aufträge">${au}<span class="nur-karte"> ${au === 1 ? 'Auftrag' : 'Aufträge'}</span></a>` : ''}</td>
       <td class="aktionen">${F.darf(1) ? `<button class="b klein" data-a="terminPlanen" data-id="${a.id}">Termin planen</button>` : ''}</td></tr>`).join('')}
-    </tbody></table></div>${zeilen.length ? '' : `<p class="leer">${F.anlagen().length ? `Keine Anlage passt zur Suche.${ohneV && UE.filter !== 'ehemalig' && UE.filter !== 'ohnevertrag' ? ` ${ohneV === 1 ? 'Eine passende Anlage ohne Wartungsvertrag ist' : `${ohneV} passende Anlagen ohne Wartungsvertrag sind`} ausgeblendet – Filter „Ohne Wartungsvertrag“ wählen. <button type="button" class="b klein" data-a="ueOhneVertrag">anzeigen</button>` : ''}` : 'Noch keine Anlagen. Lege mit „Neuer Kunde / neue Anlage“ die erste an oder lies mit „Kundenliste importieren“ eine Kundenliste ein.'}</p>`}`;
+    </tbody></table></div>${mehrZeilen(zeilen.length, UE.max, 'ueMehr', 'Anlagen')}${zeilen.length ? '' : `<p class="leer">${liste('anlage').length ? `Keine Anlage passt zur Suche.${ohneV && UE.filter !== 'ehemalig' && UE.filter !== 'ohnevertrag' ? ` ${ohneV === 1 ? 'Eine passende Anlage ohne Wartungsvertrag ist' : `${ohneV} passende Anlagen ohne Wartungsvertrag sind`} ausgeblendet – Filter „Ohne Wartungsvertrag“ wählen. <button type="button" class="b klein" data-a="ueOhneVertrag">anzeigen</button>` : ''}` : 'Noch keine Anlagen. Lege mit „Neuer Kunde / neue Anlage“ die erste an oder lies mit „Kundenliste importieren“ eine Kundenliste ein.'}</p>`}`;
 }
-A.ueSuche = el => { UE.suche = el.value; clearTimeout(A._t); A._t = setTimeout(() => { uebersicht(haupt()); const i = $('#ue-suche'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 200); };
-A.ueJahr = el => { UE.jahr = +el.value; uebersicht(haupt()); };
-A.ueTech = el => { UE.tech = el.value; uebersicht(haupt()); };
-A.ueFilter = el => { UE.filter = el.value; uebersicht(haupt()); };
+/** nach der Suche: das neu gezeichnete Suchfeld bekommt den Fokus zurück */
+const insFeld = id => { const i = $(id); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } };
+const ueNeu = () => { UE.max = ZEILEN; uebersicht(haupt()); };   // andere Suche, Filter oder Sortierung: wieder von vorn
+A.ueSuche = el => tippen(UE, el.value, () => { if (!$('#ue-suche')) return; ueNeu(); insFeld('#ue-suche'); });
+A.ueMehr = el => { UE.max = neueZahl(el); neuZeichnen(); };
+A.ueJahr = el => { UE.jahr = +el.value; ueNeu(); };
+A.ueTech = el => { UE.tech = el.value; ueNeu(); };
+A.ueFilter = el => { UE.filter = el.value; ueNeu(); };
 A.ueFilterAuf = () => { UE.auf = !UE.auf; uebersicht(haupt()); };      // Teil E (E1): Jahr, Techniker, Filter, Sortierung am Handy hinter einem Knopf
 A.ueLegende = () => { UE.leg = !UE.leg; uebersicht(haupt()); };
-A.ueOhneVertrag = () => { UE.filter = 'ohnevertrag'; uebersicht(haupt()); };      // Teil E (E3): ausgeblendete Treffer mit einem Tipp zeigen, die Suche bleibt stehen
-A.ueSort = el => { UE.sort = el.value; uebersicht(haupt()); };
+A.ueOhneVertrag = () => { UE.filter = 'ohnevertrag'; ueNeu(); };      // Teil E (E3): ausgeblendete Treffer mit einem Tipp zeigen, die Suche bleibt stehen
+A.ueSort = el => { UE.sort = el.value; ueNeu(); };
 
 // ---------------------------------------------------------------- Termin planen
 export async function terminDialog(aid, t = null, datum = '') {
@@ -701,7 +706,7 @@ A.teTech = el => { TE.tech = el.value; termineListe(haupt()); };
 A.teErl = el => { TE.erledigt = el.checked; termineListe(haupt()); };
 
 // ---------------------------------------------------------------- Vorgänge: Aufträge und Einsätze aller Anlagen (seit 1.5.3 ein Reiter)
-const AU = { suche: '', filter: 'offen', tab: 'auftraege', stand: '', tech: '' };      // stand = Ablaufstand (Auftragskette Stufe 1), tech = Techniker des Auftrags
+const AU = { max: ZEILEN, suche: '', filter: 'offen', tab: 'auftraege', stand: '', tech: '' };      // stand = Ablaufstand (Auftragskette Stufe 1), tech = Techniker des Auftrags
 const VGTAB = [['auftraege', 'Aufträge'], ['instandsetzung', 'Instandsetzung'], ['ibn', 'Inbetriebnahme'], ['abnahme', 'Sachverständigenabnahme'], ['uebergabe', 'Übergabe / Unterweisung'], ['klaerung', 'Klärung'], ['vorschlaege', 'Änderungsvorschläge']];
 // Teil F (19.12.2026): kein Reiter „Errichtung“ mehr; frühere SV-Begleitungen stehen bei der Sachverständigenabnahme, neu anlegbar ist nur diese (VG_NEU)
 const VG_ARTEN = { auftraege: null, instandsetzung: ['instandsetzung', 'stoerung'], ibn: [], abnahme: ['abnahme', 'sv'], uebergabe: ['uebergabe', 'unterweisung'], klaerung: [], vorschlaege: [] };
@@ -709,9 +714,10 @@ const VG_KURZ = { instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz'
 const VG_NEU = k => VG_ARTEN[k].filter(a => a !== 'sv');
 const IBN_STAND = p => p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : '<span class="marke gelb">läuft</span>';
 function vorgaengeAnsicht(el, unter, fall = '') {
-  if (AU.tab !== unter) AU.suche = '';
+  if (AU.tab !== unter) { AU.suche = ''; AU.max = ZEILEN; }
   AU.tab = unter;
-  const s = klein(AU.suche), ed = F.darf(1);
+  const s = klein(suchwort(AU.suche)), ed = F.darf(1);
+  const worte = s.split(/\s+/).filter(Boolean), passt = teile => { if (!worte.length) return true; const text = klein(teile().join(' ')); return worte.every(w => text.includes(w)); };
   const nKl = F.volleSicht() ? offeneKlaerungen() : 0;   // Zähler offener Klärungsfälle am Unterreiter (Spec 4.5)
   const nSv = VS.offeneFuerMich();     // offene Änderungsvorschläge, die ich übernehmen darf (21.12.2026)
   const reiter = `<nav class="reiterleiste" id="vgtab" aria-label="Vorgänge">${VGTAB.filter(([k]) => k !== 'klaerung' || F.volleSicht()).map(([k, t]) => `<a href="#/vorgaenge/${k}" data-t="${k}" class="${AU.tab === k ? 'aktiv' : ''}"${AU.tab === k ? ' aria-current="page"' : ''}>${t}${k === 'klaerung' && nKl ? ` <span class="zaehler" id="vg-kl-zaehler" aria-label="${nKl} offen">${nKl}</span>` : ''}${k === 'vorschlaege' && nSv ? ` <span class="zaehler" id="vg-sv-zaehler" aria-label="${nSv} offen">${nSv}</span>` : ''}</a>`).join('')}</nav>`;
@@ -722,20 +728,20 @@ function vorgaengeAnsicht(el, unter, fall = '') {
   if (AU.tab === 'vorschlaege') { VS.ansicht(el, kopf); return; }
   if (AU.tab === 'klaerung') { if (!F.volleSicht()) { el.innerHTML = kopf + `<p class="hinweis" id="kl-nur-voll">${F.NUR_VOLLE_SICHT}</p>`; return; } klaerungAnsicht(el, kopf, fall); return; }
   if (AU.tab === 'ibn') {
-    const ibn = liste('pruefung', p => p.art === 'Inbetriebnahme').map(p => ({ p, a: hol(p.anlage) })).filter(({ p, a }) => !s || s.split(/\s+/).every(w => klein(['Inbetriebnahme', F.anlageTitel(a), (p.techniker || []).join(' ')].join(' ')).includes(w))).sort((x, y) => sortDe(y.p.datum, x.p.datum));
-    el.innerHTML = `${kopf}<div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen: Anlage, Techniker …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen"></div>
+    const ibn = liste('pruefung', p => p.art === 'Inbetriebnahme').map(p => ({ p, a: hol(p.anlage) })).filter(({ p, a }) => passt(() => ['Inbetriebnahme', F.anlageTitel(a), (p.techniker || []).join(' ')])).sort((x, y) => sortDe(y.p.datum, x.p.datum));
+    el.innerHTML = `${kopf}<div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen ab 2 Zeichen: Anlage, Techniker …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen"></div>
       <p class="mut">„Inbetriebnahme starten“ fragt nach der Anlage; an der Anlage selbst geht es über den Knopf „Inbetriebnahme“.</p>
-      <h2>Inbetriebnahme-Prüfungen</h2>${ibn.length ? `<table class="liste k-pruef"><thead><tr><th>Anlage</th><th>Datum</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>${ibn.map(({ p, a }) => `<tr><td><a href="#/ibn/${p.id}">${esc(F.anlageTitel(a))}</a></td><td>${de(p.datum || p.tage?.[0])}</td><td>${esc((p.techniker || []).join(', '))}</td><td>${IBN_STAND(p)}</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Keine Inbetriebnahme-Prüfungen.</p>'}`;
+      <h2>Inbetriebnahme-Prüfungen</h2>${ibn.length ? `<table class="liste k-pruef"><thead><tr><th>Anlage</th><th>Datum</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>${ibn.slice(0, AU.max).map(({ p, a }) => `<tr><td><a href="#/ibn/${p.id}">${esc(F.anlageTitel(a))}</a></td><td>${de(p.datum || p.tage?.[0])}</td><td>${esc((p.techniker || []).join(', '))}</td><td>${IBN_STAND(p)}</td></tr>`).join('')}</tbody></table>${mehrZeilen(ibn.length, AU.max, 'auMehr', 'Prüfungen')}` : '<p class="leer">Keine Inbetriebnahme-Prüfungen.</p>'}`;
     return;
   }
   if (AU.tab !== 'auftraege') {      // Einsätze aller Anlagen dieser Art; sie bleiben an der Anlage, hier nur die Liste
     const arten = VG_ARTEN[AU.tab];
-    el.innerHTML = `${kopf}<div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen: Art, Titel, Anlage, Techniker, Auftrag …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen"></div>
-      ${einsaetzeTabelle(e => arten.includes(e.art), AU.suche)}<p class="mut klein vg-hinweis">Anlegen: über die Knöpfe oben (mit Anlagensuche), an der Anlage oder in einem Auftrag als Schritt.</p>`;
+    el.innerHTML = `${kopf}<div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen ab 2 Zeichen: Art, Titel, Anlage, Techniker, Auftrag …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen"></div>
+      ${einsaetzeTabelle(e => arten.includes(e.art), suchwort(AU.suche), { max: AU.max, mehr: 'auMehr' })}<p class="mut klein vg-hinweis">Anlegen: über die Knöpfe oben (mit Anlagensuche), an der Anlage oder in einem Auftrag als Schritt.</p>`;
     return;
   }
   const l = liste('auftrag', x => x.zusammengefuehrt ? false : AU.filter === 'intern' ? !!x.intern : !x.intern && (AU.filter === 'alle' || (AU.filter === 'offen' ? !F.auftragFertig(x) : AU.filter === 'archiv' ? !!x.archiv : F.auftragFertig(x) && !x.archiv))).map(x => ({ x, a: hol(x.anlage) }))
-    .filter(({ x, a }) => !s || s.split(/\s+/).every(w => klein([x.nummer, x.titel, x.text, x.status, F.anlageTitel(a), (x.positionen || []).map(p => p.artikel).join(' ')].join(' ')).includes(w)))
+    .filter(({ x, a }) => passt(() => [x.nummer, x.titel, x.text, x.status, F.anlageTitel(a), (x.positionen || []).map(p => p.artikel).join(' ')]))
     .filter(({ x }) => (!AU.stand || ablaufstandVon(x) === AU.stand) && (!AU.tech || [].concat(x.techniker || []).includes(AU.tech)))
     .sort((p, q) => sortDe(q.x.datum, p.x.datum) || sortDe(p.x.nummer, q.x.nummer));
   const TECH = [...new Set([...F.techniker(), ...liste('auftrag', x => !x.zusammengefuehrt).flatMap(x => [].concat(x.techniker || []))].filter(Boolean))].sort(sortDe);
@@ -745,24 +751,26 @@ function vorgaengeAnsicht(el, unter, fall = '') {
   const auftragMarke = x => { const dr = !F.auftragFertig(x) && istDringend(x, heute());
     return `${dr ? ' <span class="marke rot">dringend</span>' : ''}${x.frist ? ` <small class="${x.frist < heute() && !F.auftragFertig(x) ? 'fehler' : 'mut'}">Frist ${de(x.frist)}</small>` : ''}`; };
   el.innerHTML = `${kopf}
-    <div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen: Nummer, Titel, Anlage, Artikel …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen">
+    <div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen ab 2 Zeichen: Nummer, Titel, Anlage, Artikel …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen">
     <select data-c="auFilter" aria-label="Filter">${[['offen', 'Offene'], ['fertig', 'Abgeschlossene'], ['archiv', 'Archiv'], ['alle', 'Alle'], ['intern', 'Interne Aufträge']].map(([v, t]) => `<option value="${v}" ${AU.filter === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
     <select id="au-f-stand" data-c="auStand" aria-label="Stand der Arbeit"><option value="">Stand: alle</option>${[['geplant', 'geplant'], ['arbeit', 'in Arbeit'], ['pausiert', 'pausiert'], ['gemeldet', 'fertig gemeldet'], ['abgeschlossen', 'abgeschlossen']].map(([v, t]) => `<option value="${v}" ${AU.stand === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
     <select id="au-f-tech" data-c="auTech" aria-label="Techniker"><option value="">Techniker: alle</option>${TECH.map(t => `<option ${AU.tech === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
     <table class="liste k-auftrag"><thead><tr><th>Datum</th><th>Nummer</th><th>Anlage</th><th>Titel</th><th>Positionen</th><th>Vorgänge</th><th>Stand</th><th></th></tr></thead><tbody>
-    ${l.map(({ x, a }) => `<tr data-auftrag="${esc(x.id)}"${ed && (x.intern || F.darfTaetig('auftraege')) ? '' : ' data-zeilenklick="auZeile"'}><td>${de(x.datum)}</td><td><a href="#/auftrag/${x.id}">${esc(x.nummer || '')}</a>${x.intern ? ' <span class="marke grau">intern</span>' : ''}${auftragMarke(x)}${F.auftragAnlagen(x).length > 1 ? ` <span class="marke blau" title="Auftrag mit mehreren Anlagen">${F.auftragAnlagen(x).length} Anlagen</span>` : ''}</td><td>${a ? `<a href="#/anlage/${a.id}/notizen">${esc(F.anlageTitel(a))}</a>` : '<span class="mut">–</span>'}</td>
+    ${l.slice(0, AU.max).map(({ x, a }) => `<tr data-auftrag="${esc(x.id)}"${ed && (x.intern || F.darfTaetig('auftraege')) ? '' : ' data-zeilenklick="auZeile"'}><td>${de(x.datum)}</td><td><a href="#/auftrag/${x.id}">${esc(x.nummer || '')}</a>${x.intern ? ' <span class="marke grau">intern</span>' : ''}${auftragMarke(x)}${F.auftragAnlagen(x).length > 1 ? ` <span class="marke blau" title="Auftrag mit mehreren Anlagen">${F.auftragAnlagen(x).length} Anlagen</span>` : ''}</td><td>${a ? `<a href="#/anlage/${a.id}/notizen">${esc(F.anlageTitel(a))}</a>` : '<span class="mut">–</span>'}</td>
       <td>${esc(x.titel || '')}</td><td><small>${posText(x, '<br>')}</small></td><td>${phasenZelle(x)}</td>
       <td>${x.intern ? '' : standMarke(x) + ' '}<span class="marke ${F.auftragFertig(x) ? 'gruen' : 'gelb'}">${esc(x.status || 'offen')}</span>${x.archiv ? ' <small class="mut">(Archiv)</small>' : ''}${(x.verlauf || []).length ? `<br><small class="mut">seit ${de(x.verlauf.at(-1).zeit.slice(0, 10))}</small>` : ''}</td>
-      <td class="aktionen">${ed && (x.intern || F.darfTaetig('auftraege')) ? `<button class="b klein" data-a="auftragBearb" data-id="${x.id}">${x.intern ? 'Öffnen' : 'Bearbeiten'}</button> ${x.intern ? `<button class="b klein" data-a="auUmwandeln" data-id="${x.id}">In Auftrag umwandeln</button>` : `<button class="b klein" data-a="auftragArchiv" data-id="${x.id}">${x.archiv ? 'Zurückholen' : 'Archivieren'}</button>`}` : ''} ${x.intern || !(ed && F.darfTaetig('auftraege')) ? '' : `<button class="b klein" data-a="laufzettelWord" data-id="${x.id}">Laufzettel</button>`}</td></tr>`).join('')}</tbody></table>${l.length ? '' : `<p class="leer">${AU.filter === 'intern' ? 'Keine internen Aufträge.' : 'Keine Aufträge.'}</p>`}`;
+      <td class="aktionen">${ed && (x.intern || F.darfTaetig('auftraege')) ? `<button class="b klein" data-a="auftragBearb" data-id="${x.id}">${x.intern ? 'Öffnen' : 'Bearbeiten'}</button> ${x.intern ? `<button class="b klein" data-a="auUmwandeln" data-id="${x.id}">In Auftrag umwandeln</button>` : `<button class="b klein" data-a="auftragArchiv" data-id="${x.id}">${x.archiv ? 'Zurückholen' : 'Archivieren'}</button>`}` : ''} ${x.intern || !(ed && F.darfTaetig('auftraege')) ? '' : `<button class="b klein" data-a="laufzettelWord" data-id="${x.id}">Laufzettel</button>`}</td></tr>`).join('')}</tbody></table>${mehrZeilen(l.length, AU.max, 'auMehr', 'Aufträgen')}${l.length ? '' : `<p class="leer">${AU.filter === 'intern' ? 'Keine internen Aufträge.' : 'Keine Aufträge.'}</p>`}`;
 }
 // Anlegen aus dem Unterreiter (seit 1.5.4): erst die Anlage über das Suchfenster, dann der gewohnte Dialog
 A.vgNeu = async el => { const aid = await waehle('anlage'); if (aid) einsatzNeu(aid, { art: el.dataset.art }); };
 A.meWartung = async () => { const aid = await waehle('anlage'); if (aid) A.pruefungNeu({ dataset: { id: aid, art: 'Wartung' } }); };      // „Heute“: Wartung starten (Anlagensuche, dann der Startdialog)
 A.vgIbn = async () => { const aid = await waehle('anlage'); if (aid) A.pruefungNeu({ dataset: { id: aid, art: 'Inbetriebnahme' } }); };
-A.auSuche = el => { AU.suche = el.value; clearTimeout(A._au); A._au = setTimeout(() => { vorgaengeAnsicht(haupt(), AU.tab); const i = $('#au-suche'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 200); };
-A.auFilter = el => { AU.filter = el.value; vorgaengeAnsicht(haupt(), AU.tab); };
+const auNeu = () => { AU.max = ZEILEN; vorgaengeAnsicht(haupt(), AU.tab); };
+A.auSuche = el => tippen(AU, el.value, () => { if (!$('#au-suche')) return; auNeu(); insFeld('#au-suche'); });
+A.auMehr = el => { AU.max = neueZahl(el); neuZeichnen(); };
+A.auFilter = el => { AU.filter = el.value; auNeu(); };
 A.auZeile = el => { location.hash = '#/auftrag/' + el.dataset.auftrag; };      // Auftragskarte ohne Bearbeiten-Knopf (Techniker): die ganze Zeile öffnet den Auftrag
-A.auStand = el => { AU.stand = el.value; vorgaengeAnsicht(haupt(), AU.tab); };
+A.auStand = el => { AU.stand = el.value; auNeu(); };
 A.auTech = el => { AU.tech = el.value; vorgaengeAnsicht(haupt(), AU.tab); };
 A.auftragNeuGlobal = () => !F.darfTaetig('auftraege') ? toast('Aufträge anlegen ist für dich nicht freigegeben.', 'fehler') : import('./anlage.js').then(m => m.auftragDialog(null, null));
 A.laufzettelEinlesen = async () => {

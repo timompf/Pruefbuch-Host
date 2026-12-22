@@ -31,6 +31,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Wiederkehrende Zeilen mit Schaltflächen stehen in einem festen Raster: gleiche Schaltflächen genau untereinander in einer Spalte, nicht hinter Text variabler Länge (20.12.2026, Beispiel Kundenimport „Zusammenführen“; gilt ebenso für Vorschläge nach jedem Import, z. B. „Übernehmen“ im Reiter Steuergruppen). Umsetzung: Liste `ul.knopfspalte` (Text links, Knöpfe rechts) bzw. Raster `.ki-raster`.
 - Wo Kunde, Objekt, Anlage oder anderes zugeordnet wird, lässt es sich direkt neu anlegen.
 - Auswahllisten sind durchsuchbar und hängen voneinander ab (z. B. Hersteller → passende Typen).
+- **Suche in langen Listen** (22.12.2026): Suchfelder über Kunden, Anlagen und Vorgänge suchen ab 2 Zeichen, nicht bei jedem einzelnen Zeichen; die Eingabe darf auch bei großen Kundenlisten nicht stocken. Lange Listen zeigen zuerst 100 Zeilen mit Knopf für weitere (Bausteine in `web/js/suche.js`).
 - Keine Komma- oder Semikolon-Listen in Eingabefeldern, sondern klar getrennte Felder.
 - Schalter sehen aus wie Schaltflächen und sind aktiv in der Akzentfarbe hinterlegt.
 - Editoren (Plan, Blockschaltbild, Dokumente) öffnen im Rahmen ihrer Herkunft, mit „← Zurück“ an die Stelle, von der sie geöffnet wurden.

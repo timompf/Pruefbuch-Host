@@ -5,6 +5,12 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Schnelle Suche bei großen Kundenlisten (22.12.2026)
+- **Behoben:** Die Eingabe im Suchfeld stockte bei großen Kundenlisten bis zu mehrere Sekunden je Zeichen. Übersicht, „Mein Bereich“, Vorgänge › Aufträge und die Vorschau des Kundenlisten-Imports reagieren jetzt zügig, auch beim Öffnen.
+- **Suche ab 2 Zeichen:** Ein einzelnes Zeichen löst keine Suche mehr aus; die Liste bleibt dann ungefiltert. Gilt für Übersicht, „Mein Bereich“, Vorgänge, Klärungsliste, Import-Vorschau, Wiki und die Auswahl von Kunde, Objekt und Anlage. Die Filter für Melder, Steuergruppen und Symbole reagieren weiter ab dem ersten Zeichen.
+- **Lange Listen zeigen zuerst 100 Zeilen** (Übersicht, Aufträge, Einsätze, Inbetriebnahmen), darunter „weitere 100 anzeigen“ und „alle anzeigen“. Gesucht wird immer in allen Einträgen.
+- Dateien: `web/js/suche.js` (neu), `speicher.js` (`listeVon`), `fach.js`, `kern.js`, `app.js`, `auftrag.js`, `einsatz.js`, `meinbereich.js`, `importansicht.js`, `kundenimport.js`, `klaerungsansicht.js`, `wiki.js`, `suchwahl.js`, `web/sw.js`, `web/app.css`. Tests: `tests/suche_test.mjs`, `tests/browser_suche_gross.py` (neu), `tests/speicher_test.mjs`.
+
 ## Version 1.24.1 – Blockschaltbild individuell erstellen (22.12.2026)
 
 ### Blockschaltbild individuell erstellen (22.12.2026)
