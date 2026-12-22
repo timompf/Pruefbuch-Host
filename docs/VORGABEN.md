@@ -89,6 +89,11 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Karten so hoch wie ihr Inhalt:** nebeneinander stehende Datenblöcke in `<div class="spalten dicht">`, keine leeren Flächen.
 - Jedes Eingabefeld und jeder Dialog hat einen Namen für Vorlesehilfen (`aria-label`/`aria-labelledby`), wenn keine Beschriftung daneben steht.
 
+### 22.12.2026 – Blockschaltbild
+- **Vorausgewählt oder automatisch angelegt wird nur, was an der Anlage erfasst ist** (FIBS, Feuerwehrperipherie, Zentralen, Zuleitung, Bedienteile …). Alles andere wird angeboten, aber nicht vorbelegt.
+- **Der Anlagentyp bestimmt die Zentrale:** Brandmelderzentrale nur bei Brandmeldeanlagen, Einbruchmelderzentrale nur bei Einbruchmeldeanlagen usw. Andere Zentralen sind immer möglich, aber freiwillig – als kleiner Block oder als große Zentrale links.
+- **Möglichst alles im Editor änderbar**, auch das Schriftfeld (Kundendaten unten rechts). Änderungen dort gelten nur für das Dokument. Umsetzung: `web/js/zentralenart.js`, `web/js/bsbeditor.js`.
+
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.

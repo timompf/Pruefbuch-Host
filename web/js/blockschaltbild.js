@@ -1,8 +1,9 @@
-// BMA Servicebuch – Blockschaltbild (seit 1.7.0, Spec 6). Rein (nutzt nur plaene.js für Meldersymbole).
+// BMA Servicebuch – Blockschaltbild (seit 1.7.0, Spec 6). Rein (nutzt nur plaene.js für Meldersymbole und zentralenart.js).
 // Quelle sind die Teilnehmer aus den Melderdateien (Esser/Hekatron mit Topologie; Hertek/Notifier: Adressreihenfolge gilt als Topologie,
 // im Bild gekennzeichnet, in der Ringliste änderbar). Jedes Gerät einzeln; große Ringe laufen über mehrere Zeilen und Seiten mit
 // Übergangsmarken; das Layout ist fest. Stapeln (Melder + Signalgeber an einer Ringposition) nur auf Wunsch über die Ringliste.
 import { symbolFuer, BHE_SVG, BHE_KASTEN } from './plaene.js';
+import { ZARTEN, zartVonTyp, zartId, zartVon, zKurz, nenntArt } from './zentralenart.js';
 const kopie = x => JSON.parse(JSON.stringify(x));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const KABEL = { ring: 'J-Y(St)Y 2×2×0,8', netz230: 'NYM-J 3×1,5', cat7: 'Cat. 7 S/FTP', pa: 'NYM-J 1×6', bus: 'J-Y(St)Y 2×2×0,8' };
@@ -60,7 +61,7 @@ export function subAdressVorschlaege(liste) {
   return out;
 }
 // ---------------------------------------------------------------- Bild aus der Anlage (F4; Blattform seit 11.12.2026)
-// Knoten: Zentralen { id: 'BMZ' | 'BMZ_<nr>', rolle: 'zentrale', nr, name, zusatz? } · Gruppe { rolle: 'gruppe', teile: [...] } (FIBS) ·
+// Knoten: Zentralen { id: 'BMZ' | 'BMZ_<nr>', rolle: 'zentrale', nr, name, zusatz?, zart? } (zart: Art, ohne Angabe BMA) · Gruppe { rolle: 'gruppe', teile: [...] } (FIBS) ·
 // Geräte { rolle, typ, symbol?, ports?: [{ art: 'ein'|'aus', text }] } · Ringteilnehmer { ring: '<zentrale>|<ring>' }.
 // Kanten: { von, nach, kabel, text (Kommentar), linie: 'gestrichelt'|'durchgehend', farbe: ''|'rot'|'gruen'|'blau'|'orange', art, ring?, rueck? };
 // mehrere Kanten zwischen denselben zwei Knoten = mehrere Kabel.
@@ -85,6 +86,8 @@ export function fwpArten(geraete) {
   }
   return W;
 }
+/** Umkehrung von fwpArten: gewählte Knoten (FIBS, FAT, FSD …) → Geräteangaben für bildAusAnlage (o.fwp) */
+export const fwpAusAuswahl = ids => (ids || []).map(id => id === 'FBL' ? { kat: 'signalgeber', bez: 'Feuerwehr-Blitzleuchte' } : { kat: 'fwp', unterart: Object.keys(FWP_KNOTEN).find(u => FWP_KNOTEN[u] === id) });
 /** Feldname der Ringliste in der Inbetriebnahme (tn_<Zentrale>_<Ring>); Netzteile an Modulen verweisen darauf (modul: '<Feld>#<Adresse>') */
 export const tnFeld = (z, r) => `tn_${String(z).replace(/[^A-Za-z0-9]/g, '')}_${String(r).replace(/[^A-Za-z0-9]/g, '')}`.slice(0, 40);
 /** Feldnamen aller Ringe der Teilnehmer: Map „<Zentrale>|<Ring>“ → Feld (tnFeld). Liste vom 15.12.2026 (P1.5, E5): Ergeben zwei Ringe denselben
@@ -176,10 +179,16 @@ function modulNetzteile(netz, tnId, knoten, kanten, K) {
 }
 export function bildAusAnlage(a, teilnehmer, o = {}) {
   NID = 0;
-  const R = ringlisteBilden(teilnehmer), Z = [...new Set(Object.keys(R).map(k => k.split('|')[0]))].sort(zNum), zName = [a?.hersteller, a?.modell].filter(Boolean).join(' ') || 'Brandmelderzentrale';
+  // 22.12.2026: Art der Zentrale nach Anlagentyp (a.typ). o.zentralen: erfasste Zentralen der Anlage [{ nr, name }] in dieser Reihenfolge, dazu die der Ringe;
+  // o.weitere: andere Zentralen auf Wunsch [{ zart, name, nr?, als: 'gross'|'klein' }]; o.uv === false: ohne Unterverteilung mit Zuleitung
+  const zart = zartVonTyp(a?.typ), art = zart === 'BMA' ? {} : { zart }, ZE = new Map((o.zentralen || []).map(z => [String(z.nr), z.name]));
+  const R = ringlisteBilden(teilnehmer), RZ = [...new Set(Object.keys(R).map(k => k.split('|')[0]))].sort(zNum);
+  // Nummern der Ringe (aus dem Import) passen zu keiner erfassten Zentrale: der Reihe nach zuordnen, damit keine Zentrale doppelt erscheint
+  if (ZE.size && RZ.length && !RZ.some(n => ZE.has(n))) { const E = [...ZE]; ZE.clear(); E.forEach(([nr, name], i) => ZE.set(RZ[i] ?? nr, name)); }
+  const Z = [...new Set([...ZE.keys(), ...RZ])], zName = [a?.hersteller, a?.modell].filter(Boolean).join(' ') || ZARTEN[zart].zentrale;
   const zId = {}, knoten = [], kanten = [];
   (Z.length ? Z : ['1']).forEach((nr, i) => { const roh = i ? 'BMZ_' + (String(nr).replace(/[^A-Za-z0-9]/g, '') || i + 1) : 'BMZ'; let id = roh; for (let n = 2; knoten.some(k => k.id === id); n++) id = `${roh}_${n}`;   // Kennung je Zentrale eindeutig (z. B. „1.1“ und „11“)
-    zId[nr] = id; knoten.push({ id, name: zName, rolle: 'zentrale', nr: String(nr) }); });
+    zId[nr] = id; knoten.push({ id, name: ZE.get(String(nr)) || zName, rolle: 'zentrale', nr: String(nr), ...art }); });
   const K = (von, nach, x) => kanten.push({ id: nid('k'), von, nach, text: '', linie: 'durchgehend', farbe: '', ...x });
   // Feuerwehrperipherie (Vorgabe Auftraggeber 12.12.2026): FIBS als Gruppe oder einzeln (o.fibs), ÜE direkt an der Zentrale,
   // BMZ – FSD-Adapter – FSD, FSD-Heizung (Netzteil) – Adapter, BMZ – FSE, BMZ – Feuerwehr-Blitzleuchte. Alles im Editor änderbar.
@@ -199,8 +208,8 @@ export function bildAusAnlage(a, teilnehmer, o = {}) {
   if (W.has('FSE')) S('FSE');
   if (W.has('FBL')) S('FBL');
   if (W.has('FGB')) S('FGB'); if (W.has('LKD')) S('LKD');
-  if (!W.size && !fw.some(g => g?.kat === 'fwp')) hinweise.push(KEINE_FWP);   // Hinweis nur, wenn gar keine Feuerwehrperipherie erfasst ist
-  knoten.push({ id: 'NETZ', name: 'Unterverteilung', rolle: 'versorgung' }); K('NETZ', 'BMZ', { kabel: KABEL.netz230, text: 'Zuleitung 230 V', art: 'versorgung' });
+  if (ZARTEN[zart].fw && !W.size && !fw.some(g => g?.kat === 'fwp')) hinweise.push(KEINE_FWP);   // Hinweis nur, wenn gar keine Feuerwehrperipherie erfasst ist
+  if (o.uv !== false) { knoten.push({ id: 'NETZ', name: 'Unterverteilung', rolle: 'versorgung' }); K('NETZ', 'BMZ', { kabel: KABEL.netz230, text: 'Zuleitung 230 V', art: 'versorgung' }); }
   if (o.cat7) { knoten.push({ id: 'NETZWERK', name: 'Netzwerk', rolle: 'versorgung' }); K('BMZ', 'NETZWERK', { kabel: KABEL.cat7, text: 'Netzwerkleitung', art: 'versorgung' }); }
   if (o.pa) { knoten.push({ id: 'PA', name: 'Potentialausgleich', rolle: 'versorgung' }); K('BMZ', 'PA', { kabel: KABEL.pa, text: 'Potentialausgleich', art: 'versorgung' }); }
   const ringe = [], tnId = new Map(), FELD = tnFelder(teilnehmer);
@@ -213,7 +222,8 @@ export function bildAusAnlage(a, teilnehmer, o = {}) {
     ringe.push(ring);
   }
   modulNetzteile(o.netz, tnId, knoten, kanten, K);
-  return { titel: 'Blockschaltbild', form: 2, knoten, kanten, ringe, unsicher: ringe.some(r => !r.sicher), ...(hinweise.length ? { hinweise } : {}) };
+  const bild = { titel: 'Blockschaltbild', form: 2, knoten, kanten, ringe, unsicher: ringe.some(r => !r.sicher), ...(hinweise.length ? { hinweise } : {}) };
+  return (o.weitere || []).reduce((b, z) => z.als === 'klein' ? zentraleBlockHinzu(b, z) : zentraleHinzu(b, { nr: null, ...z }), bild);
 }
 /** Zentrale (Knoten-ID) eines Rings; alte Bilder ohne Angabe: Zentrale mit der Nummer aus der Ringkennung, sonst die erste */
 export function zentraleVon(bild, ringId) {
@@ -283,11 +293,32 @@ export function gruppeBilden(bild) {
   b.kanten = b.kanten.filter(k => !K.includes(k)); b.kanten.splice(Math.max(0, erste), 0, ...K.filter(k => k.von !== k.nach));
   return b;
 }
-/** Weitere Zentrale von Hand; Ringe lassen sich danach zuordnen */
+/** Weitere Zentrale von Hand; Ringe lassen sich danach zuordnen. z.zart: Art (ohne Angabe wie die erste Zentrale); z.nr null oder '': ohne Nummer, nicht angegeben: fortlaufend */
 export function zentraleHinzu(bild, z = {}) {
-  const b = kopie(bild), Z = b.knoten.filter(k => k.rolle === 'zentrale'), nr = String(z.nr ?? '').trim() || String(Z.length + 1), roh = 'BMZ_' + (nr.replace(/[^A-Za-z0-9]/g, '') || Z.length + 1);
+  const b = kopie(bild), Z = b.knoten.filter(istZ), zart = z.zart || zartId(Z[0]), gleich = Z.filter(q => zartId(q) === zart);
+  const nr = z.nr === undefined ? String(gleich.length + 1) : String(z.nr ?? '').trim(), roh = 'BMZ_' + (nr.replace(/[^A-Za-z0-9]/g, '') || Z.length + 1);
   let id = Z.length ? roh : 'BMZ'; for (let n = 2; b.knoten.some(k => k.id === id); n++) id = `${roh}_${n}`;
-  b.knoten.splice(Z.length ? b.knoten.indexOf(Z.at(-1)) + 1 : 0, 0, { id, name: String(z.name || (Z[0] || {}).name || 'Brandmelderzentrale').slice(0, 60), rolle: 'zentrale', nr }); return b;
+  b.knoten.splice(Z.length ? b.knoten.indexOf(Z.at(-1)) + 1 : 0, 0, { id, name: String(z.name || (gleich[0] || {}).name || ZARTEN[zart].zentrale).slice(0, 60), rolle: 'zentrale', nr, ...(zart === 'BMA' ? {} : { zart }) }); return b;
+}
+/** Andere Zentrale als kleiner Block rechts (22.12.2026): Kasten mit Kurzzeichen (EMZ …), angeschlossen an z.an (sonst die erste Zentrale) */
+export function zentraleBlockHinzu(bild, z = {}) {
+  const zart = z.zart || 'SONST', A = ZARTEN[zart], b = geraetHinzu(bild, { name: String(z.name || A.zentrale).slice(0, 60), typ: zKurz({ zart, nr: z.nr }), rolle: 'standard', an: z.an, kabel: z.kabel });
+  Object.assign(b.knoten.at(-1), { zart, ...(z.nr ? { nr: String(z.nr).trim() } : {}) }); return b;
+}
+/** Große Zentrale als kleiner Block darstellbar? Nur wenn eine andere große bleibt und keine Ringe daran liegen */
+export const zentraleBlockMoeglich = (bild, id) => bild.teil !== 'ringe' && bild.knoten.some(k => k.id === id && istZ(k)) && bild.knoten.filter(istZ).length > 1 && !(bild.ringe || []).some(r => zentraleVon(bild, r.id) === id);
+/** Große Zentrale → kleiner Block; Kabel bleiben, ohne Verbindung zu einer anderen Zentrale kommt ein Kabel zur ersten dazu */
+export function zentraleAlsBlock(bild, id) {
+  const b = kopie(bild), k = b.knoten.find(x => x.id === id); if (!zentraleBlockMoeglich(b, id)) return b;
+  k.zart = zartId(k); k.rolle = 'standard'; k.typ = zKurz(k); delete k.pos;
+  if (!angeschlossen(b).has(id)) b.kanten.push({ id: neueId(b, 'k'), von: b.knoten.find(istZ).id, nach: id, kabel: '', text: '', linie: 'durchgehend', farbe: '', art: 'zusatz' });
+  return b;
+}
+/** Kleiner Block einer Zentrale → große Zentrale links; Kabel bleiben */
+export function blockAlsZentrale(bild, id) {
+  const b = kopie(bild), i = b.knoten.findIndex(x => x.id === id), k = b.knoten[i]; if (!k?.zart || istZ(k) || k.ring) return b;
+  k.rolle = 'zentrale'; k.nr = k.nr ?? ''; delete k.pos; delete k.typ; delete k.symbol;
+  b.knoten.splice(i, 1); b.knoten.splice(b.knoten.indexOf(b.knoten.filter(istZ).at(-1)) + 1, 0, k); return b;
 }
 /** Ring einer Zentrale zuordnen (aus dem Import vorbelegt, von Hand änderbar): Hin- und Rückleitung folgen */
 export function ringZentraleSetzen(bild, ringId, zid) {
@@ -486,12 +517,12 @@ export function ringeNeuEinlesen(bild, teilnehmer, netz) {
   const alt = kopie(bildUmstellen(bild)), R = ringlisteBilden(teilnehmer), frisch = frischFuer(alt);
   const key = k => [k.ring, k.rolle, k.adresse ?? '', k.mg ?? '', k.nr ?? ''].join('\u0001'), altK = new Map();
   for (const k of alt.knoten) if (k.ring && !altK.has(key(k))) altK.set(key(k), k);
-  const b = { ...alt, knoten: alt.knoten.filter(k => !k.ring), kanten: alt.kanten.filter(k => !k.ring), ringe: [] }, Z = b.knoten.filter(k => k.rolle === 'zentrale'), benutzt = new Set();
+  const b = { ...alt, knoten: alt.knoten.filter(k => !k.ring), kanten: alt.kanten.filter(k => !k.ring), ringe: [] }, Z = b.knoten.filter(k => k.rolle === 'zentrale'), benutzt = new Set(), ZR0 = Z.filter(z => zartId(z) === zartId(Z[0]));   // Ringe gehören zu Zentralen der Anlage, nicht zu ergänzten anderer Art
   let neu = 0;
   for (const rk of Object.keys(R).sort(zNum)) {
     const L = R[rk], [znr, rnr] = rk.split('|'), ar = (alt.ringe || []).find(r => r.id === rk);
-    let zen = ar?.zentrale && Z.some(z => z.id === ar.zentrale) ? ar.zentrale : (Z.find(z => z.nr != null && String(z.nr) === znr) || (ar ? null : Z.length === 1 && Z[0].nr == null ? Z[0] : null) || {}).id;
-    if (!zen) { const zn = { id: frisch('BMZ_'), name: Z[0]?.name || 'Brandmelderzentrale', rolle: 'zentrale', nr: znr }; b.knoten.splice(Z.length ? b.knoten.indexOf(Z[Z.length - 1]) + 1 : 0, 0, zn); Z.push(zn); zen = zn.id; }
+    let zen = ar?.zentrale && Z.some(z => z.id === ar.zentrale) ? ar.zentrale : (ZR0.find(z => z.nr != null && String(z.nr) === znr) || (ar ? null : Z.length === 1 && Z[0].nr == null ? Z[0] : null) || {}).id;
+    if (!zen) { const zn = { id: frisch('BMZ_'), name: Z[0]?.name || 'Brandmelderzentrale', rolle: 'zentrale', nr: znr, ...(Z[0]?.zart ? { zart: Z[0].zart } : {}) }; b.knoten.splice(Z.length ? b.knoten.indexOf(Z[Z.length - 1]) + 1 : 0, 0, zn); Z.push(zn); ZR0.push(zn); zen = zn.id; }
     const ring = { id: rk, name: ar?.name || `Ring ${rnr}`, nr: ar?.nr ?? rnr, zentrale: zen, sicher: L.every(x => x.topologieSicher), teilnehmer: [] };
     for (const t of L) {
       const kn = ringKnoten(t, rk), a0 = altK.get(key(kn)), wieder = a0 && !benutzt.has(a0.id);
@@ -555,17 +586,18 @@ export function ringPosition(bild, id, pos) {
   r.teilnehmer.splice(i, 1); r.teilnehmer.splice(j, 0, id);
   ringLeitungNeu(b, r, kopie(b.kanten), frischFuer(b)); return b;
 }
-/** Startbilder ohne Textdialog (Liste 12.12.2026): weiter geht es im Klick-Editor (＋ Zentrale, ＋ Gerät, ＋ Kabel) */
-export const netzwerkStart = zName => netzwerkBild([{ id: 'z1', name: zName || 'Brandmelderzentrale' }, { id: 'z2', name: 'Zentrale 2' }], [{ von: 'z1', nach: 'z2', kabel: 'LWL' }]);
-export const bedienteileStart = () => bedienteileBild({});
-export function netzwerkBild(zentralen, links) {
+/** Zentralen [{ id, name, nr?, zart? }] mit Verbindungen; o.uv === false: ohne Unterverteilung je Zentrale. Weiter geht es im Klick-Editor (＋ Zentrale, ＋ Gerät, ＋ Kabel) */
+export function netzwerkBild(zentralen, links, o = {}) {
   const knoten = [], kanten = [];
-  for (const z of zentralen || []) { knoten.push({ id: z.id, name: z.name || z.id, rolle: 'zentrale' }); knoten.push({ id: 'NETZ_' + z.id, name: 'UV', rolle: 'versorgung' }); kanten.push({ id: 'kv' + z.id, von: 'NETZ_' + z.id, nach: z.id, kabel: KABEL.netz230, text: 'Zuleitung 230 V', art: 'versorgung' }); }
+  for (const z of zentralen || []) { knoten.push({ id: z.id, name: z.name || z.id, rolle: 'zentrale', ...(z.nr ? { nr: String(z.nr) } : {}), ...(z.zart && z.zart !== 'BMA' ? { zart: z.zart } : {}) });
+    if (o.uv !== false) { knoten.push({ id: 'NETZ_' + z.id, name: 'UV', rolle: 'versorgung' }); kanten.push({ id: 'kv' + z.id, von: 'NETZ_' + z.id, nach: z.id, kabel: KABEL.netz230, text: 'Zuleitung 230 V', art: 'versorgung' }); } }
   (links || []).forEach((l, i) => kanten.push({ id: 'kn' + i, von: l.von, nach: l.nach, kabel: l.kabel || 'LWL', farbe: l.farbe, text: l.text || '', art: 'netz' }));
   return { titel: 'Blockschaltbild Netzwerk', art: 'netzwerk', knoten, kanten, ringe: [] };
 }
+/** o.teile: FAT und/oder FBF (ohne Angabe beide), o.bus: weitere Bedienteile, o.zart/o.name: Zentrale */
 export function bedienteileBild(o = {}) {
-  const knoten = [{ id: 'BMZ', name: 'Brandmelderzentrale', rolle: 'zentrale' }, { id: 'FAT', name: 'Feuerwehr-Anzeigetableau', rolle: 'standard', typ: 'FAT' }, { id: 'FBF', name: 'Feuerwehr-Bedienfeld', rolle: 'standard', typ: 'FBF' }], kanten = [];
+  const zart = o.zart || 'BMA', teile = o.teile || ['FAT', 'FBF'], kanten = [];
+  const knoten = [{ id: 'BMZ', name: o.name || ZARTEN[zart].zentrale, rolle: 'zentrale', ...(zart === 'BMA' ? {} : { zart }) }, ...STANDARD.filter(([id]) => ['FAT', 'FBF'].includes(id) && teile.includes(id)).map(([id, name]) => ({ id, name, rolle: 'standard', typ: id }))];
   (o.bus || []).forEach((x, i) => knoten.push({ id: 'BT' + i, name: x.name || `Bedienteil ${i + 1}`, rolle: 'bedienteil', typ: x.typ || 'ABF' }));
   const kette = knoten.map(k => k.id);
   for (let i = 1; i < kette.length; i++) kanten.push({ id: 'kb' + i, von: kette[i - 1], nach: kette[i], kabel: o.kabel || KABEL.bus, text: i === 1 ? 'BUS' : '', art: 'bus' });
@@ -625,27 +657,48 @@ function rahmen() {
   for (let i = 0; i < 6; i++) o += `${i ? `<path d="M${x0} ${y0 + s + i * bh}h${s}" stroke="#111" stroke-width="1.2"/>` : ''}${tx(x0 + s / 2, y0 + s + (i + .5) * bh + 5, i + 1, { g: 13, a: 'middle' })}`;
   return o;
 }
-const zLabel = z => z.nr != null && String(z.nr) !== '' ? `BMZ ${z.nr}` : '';
+const zLabel = z => z.nr != null && String(z.nr) !== '' ? zKurz(z) : '';
 function zentraleSvg(z, y, h, zusatzZeilen = []) {
   const x = ZX, m = x + ZB / 2, N = zweiZeilen(z.name || '', 24);
   let o = `<rect x="${x}" y="${y}" width="${ZB}" height="${h}" fill="#fff" stroke="#111" stroke-width="2.2"/><rect x="${x + 18}" y="${y + 16}" width="${ZB - 36}" height="150" fill="#fff" stroke="#111" stroke-width="1.6"/><rect x="${x + 34}" y="${y + 32}" width="${ZB - 68}" height="46" fill="#fff" stroke="#111" stroke-width="1.3"/>`;
   for (let i = 0; i < 4; i++) o += `<rect x="${x + 43 + i * 32}" y="${y + 104}" width="15" height="15" fill="#fff" stroke="#111" stroke-width="1.3"/>`;
   let ty = y + 196;
-  if (!/^Brandmelder/i.test(z.name || '')) { o += tx(m, ty, 'Brandmelderanlage', { g: 14, a: 'middle' }); ty += 19; }
+  if (!nenntArt(z)) { o += tx(m, ty, zartVon(z).anlage, { g: 14, a: 'middle' }); ty += 19; }
   for (const n of N) { o += tx(m, ty, n, { g: 14, a: 'middle' }); ty += 19; }
   if (z.zusatz) { ty += 8; for (const n of zweiZeilen(z.zusatz, 26)) { o += tx(m, ty, n, { g: 12, a: 'middle' }); ty += 16; } }
   if (zLabel(z)) { ty += 10; o += tx(m, ty, zLabel(z), { g: 15, a: 'middle', w: 1 }); ty += 22; }
   ty += 14; for (const n of zusatzZeilen) { if (ty > y + h - 8) break; o += tx(m, ty, n, { g: 14, a: 'middle' }); ty += 20; }
   return `<g class="zentrale" data-id="${esc(z.id)}"><title>${esc(z.name || '')} ${esc(zLabel(z))}</title>${o}</g>`;
 }
-function schriftfeld(o, titel, i, n) {
-  const x0 = 930, y0 = 912, x1 = BLATT.b - 28, y1 = BLATT.h - 28, a = x0 + 110, c = x1 - 92, k = o.kopf || {}, L = (d, w = 1) => `<path d="${d}" fill="none" stroke="#111" stroke-width="${w}"/>`;
+/** Felder des Schriftfelds, im Editor änderbar (22.12.2026): [Schlüssel, Bezeichnung, Zeichen, die gezeichnet werden] */
+export const SCHRIFTFELDER = [['datum', 'Erstellt: Datum', 10], ['name', 'Erstellt: Name', 12], ['aendDatum', 'Änderungen: Datum', 10], ['aendName', 'Änderungen: Name', 12], ['anlage', 'Bezeichnung, Zeile 1', 52], ['objektZeile', 'Bezeichnung, Zeile 2', 52],
+  ['titel', 'Bezeichnung, Zeile 3 (dahinter steht der Name des Blatts)', 38], ['kunde', 'Kunde', 70], ['objekt', 'Objekt', 69], ['kundenNr', 'Kundennummer', 12], ['auftragsNr', 'Auftrag', 11], ['firma', 'Firma (ohne Firmenlogo)', 17]];
+/** Vorgabe der Felder aus Kopfdaten des Dokuments (o.kopf), Bild und Firma */
+export function schriftStandard(bild, o = {}) {
+  const k = o.kopf || {}, z = (bild?.knoten || []).find(istZ);
+  return { datum: o.datum || '', name: o.name || '', aendDatum: '', aendName: '', anlage: o.anlage || (z ? (nenntArt(z) ? z.name || '' : `${zartVon(z).anlage} ${z.name || ''}`.trim()) : ''), objektZeile: k.objekt || '', titel: bild?.titel || 'Blockschaltbild',
+    kunde: [k.kunde, k.kundeAdresse].filter(Boolean).join(', '), objekt: [k.objekt, k.objektAdresse].filter(Boolean).join(', '), kundenNr: k.kundenNr || '', auftragsNr: k.auftragsNr || '', firma: o.firma || '' };
+}
+/** Schriftfeld ändern: gespeichert wird in bild.schrift nur, was von der Vorgabe abweicht (auch bewusst Geleertes) */
+export function schriftSetzen(bild, werte, o = {}) {
+  const b = kopie(bild), std = schriftStandard(b, o), S = {};
+  for (const [f] of SCHRIFTFELDER) { const v = String(werte?.[f] ?? std[f]).trim().slice(0, 200); if (v !== String(std[f]).trim()) S[f] = v; }
+  if (Object.keys(S).length) b.schrift = S; else delete b.schrift; return b;
+}
+function schriftfeld(w, titel, i, n) {
+  const x0 = 930, y0 = 912, x1 = BLATT.b - 28, y1 = BLATT.h - 28, a = x0 + 110, c = x1 - 92, L = (d, b = 1) => `<path d="${d}" fill="none" stroke="#111" stroke-width="${b}"/>`;
+  const max = Object.fromEntries(SCHRIFTFELDER.map(([k, , m]) => [k, m]));
+  // je Feld eine Gruppe mit unsichtbarer Trefferfläche, damit auch leere Felder antippbar sind
+  const feld = (k, x, y, b, h, inhalt) => `<g class="sf-feld" data-feld="${k}"><rect x="${x}" y="${y}" width="${b}" height="${h}" fill="transparent" stroke="none"/>${inhalt}</g>`;
+  const klein = (k, x, y, h) => feld(k, x, y, 55, h, tx(x + 27, y + 13, kurz(w[k], max[k]), { g: 8.5, a: 'middle' }));
+  const zeile = (k, y, v) => feld(k, a + 14, y0 + y - 13, c - a - 14, 17, tx(a + 18, y0 + y, kurz(v, 52), { g: 11.5 }));
+  const daten = (k, y, vor) => feld(k, a, y0 + y - 13, c - a, 19, tx(a + 5, y0 + y, vor + kurz(w[k], max[k]), { g: 8 })), nummer = (k, y, vor) => feld(k, c, y0 + y - 13, x1 - c, 19, tx(c + 4, y0 + y, vor + kurz(w[k], max[k]), { g: 8 }));
   return `<g class="schriftfeld"><rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="#fff" stroke="#111" stroke-width="1.6"/>
 ${L(`M${a} ${y0}V${y1}M${c} ${y0}V${y1}M${x0} ${y0 + 18}H${a}M${x0} ${y0 + 34}H${a}M${x0} ${y0 + 52}H${a}M${x0} ${y0 + 68}H${a}M${x0 + 55} ${y0 + 18}V${y0 + 52}M${x0 + 55} ${y0 + 68}V${y1}M${a} ${y0 + 72}H${x1}M${a} ${y0 + 91}H${x1}M${c} ${y0 + 36}H${x1}M${c} ${y0 + 54}H${x1}`)}
-${tx(x0 + 55, y0 + 13, 'Erstellt', { g: 8.5, a: 'middle' })}${tx(x0 + 27, y0 + 30, 'Datum', { g: 8, a: 'middle' })}${tx(x0 + 82, y0 + 30, 'Name', { g: 8, a: 'middle' })}${tx(x0 + 27, y0 + 47, kurz(o.datum || '', 10), { g: 8.5, a: 'middle' })}${tx(x0 + 82, y0 + 47, kurz(o.name || '', 12), { g: 8.5, a: 'middle' })}${tx(x0 + 55, y0 + 64, 'Änderungen', { g: 8, a: 'middle' })}
-${tx(a + 5, y0 + 12, 'Bezeichnung:', { g: 8 })}${tx(a + 18, y0 + 29, kurz(o.anlage || '', 52), { g: 11.5 })}${tx(a + 18, y0 + 46, kurz(k.objekt || '', 52), { g: 11.5 })}${tx(a + 18, y0 + 64, kurz(`${o.titel || 'Blockschaltbild'} / ${titel}`, 52), { g: 11.5 })}
-${tx(a + 5, y0 + 85, kurz(`Kunde:  ${[k.kunde, k.kundeAdresse].filter(Boolean).join(', ')}`, 78), { g: 8 })}${tx(a + 5, y0 + 104, kurz(`Objekt:  ${[k.objekt, k.objektAdresse].filter(Boolean).join(', ')}`, 78), { g: 8 })}
-<!--bsb-logo-->${tx((c + x1) / 2, y0 + 22, kurz(o.firma || '', 17), { g: 9.5, a: 'middle', w: 1 })}<!--/bsb-logo-->${tx(c + 4, y0 + 49, 'Blatt-Nr.:', { g: 8 })}${tx(x1 - 6, y0 + 49, `${i} / ${n}`, { g: 8.5, a: 'end', w: 1 })}${tx(c + 4, y0 + 67, 'Blattzahl:', { g: 8 })}${tx(x1 - 6, y0 + 67, n, { g: 8.5, a: 'end' })}${tx(c + 4, y0 + 85, kurz(`Kd-Nr.: ${k.kundenNr || ''}`, 20), { g: 8 })}${tx(c + 4, y0 + 104, kurz(`Auftrag: ${k.auftragsNr || ''}`, 20), { g: 8 })}</g>`;
+${tx(x0 + 55, y0 + 13, 'Erstellt', { g: 8.5, a: 'middle' })}${tx(x0 + 27, y0 + 30, 'Datum', { g: 8, a: 'middle' })}${tx(x0 + 82, y0 + 30, 'Name', { g: 8, a: 'middle' })}${klein('datum', x0, y0 + 34, 18)}${klein('name', x0 + 55, y0 + 34, 18)}${tx(x0 + 55, y0 + 64, 'Änderungen', { g: 8, a: 'middle' })}${klein('aendDatum', x0, y0 + 68, y1 - y0 - 68)}${klein('aendName', x0 + 55, y0 + 68, y1 - y0 - 68)}
+${tx(a + 5, y0 + 12, 'Bezeichnung:', { g: 8 })}${zeile('anlage', 29, w.anlage)}${zeile('objektZeile', 46, w.objektZeile)}${zeile('titel', 64, [w.titel, titel].filter(Boolean).join(' / '))}
+${daten('kunde', 85, 'Kunde:  ')}${daten('objekt', 104, 'Objekt:  ')}
+<!--bsb-logo-->${feld('firma', c, y0, x1 - c, 36, tx((c + x1) / 2, y0 + 22, kurz(w.firma, max.firma), { g: 9.5, a: 'middle', w: 1 }))}<!--/bsb-logo-->${tx(c + 4, y0 + 49, 'Blatt-Nr.:', { g: 8 })}${tx(x1 - 6, y0 + 49, `${i} / ${n}`, { g: 8.5, a: 'end', w: 1 })}${tx(c + 4, y0 + 67, 'Blattzahl:', { g: 8 })}${tx(x1 - 6, y0 + 67, n, { g: 8.5, a: 'end' })}${nummer('kundenNr', 85, 'Kd-Nr.: ')}${nummer('auftragsNr', 104, 'Auftrag: ')}</g>`;
 }
 /** Firmenlogo ins Schriftfeld eines Blatts setzen (statt des Firmennamens); nur Bilddaten als data:-Adresse, sonst bleibt das Blatt unverändert */
 export function logoEinsetzen(svg, url) {
@@ -730,7 +783,7 @@ function allgemeinSetzen(bild, quer, stich) {
   if (!blaetter.length) blaetter.push({ baender: [] });
   const lagen = blaetter.map((bl, bi) => { const pos = new Map(); for (const b of bl.baender) { pos.set(b.z.id, { x: ZX, y: b.y, b: ZB, h: b.h }); for (const q of b.slots) pos.set(q.k.id, { x: PX + (Math.min(q.t, 3) - 1) * EINZUG, y: q.y, b: q.m.b, h: q.m.h }); } for (const f of FL) if (blattVon(f) === bi) pos.set(f.k.id, { x: f.pos.x, y: f.pos.y, b: f.m.b, h: f.m.h }); return pos; });   // ab der vierten Ebene senkrecht untereinander (lange Ketten bleiben im Rahmen)
   const wo = new Map(); lagen.forEach((pos, i) => { for (const id of pos.keys()) if (!wo.has(id)) wo.set(id, i); });
-  const kurzName = id => { const k = nach(id); return kurz(!k ? id : istZ(k) ? zLabel(k) || k.name || 'Zentrale' : k.name || k.typ || k.id, 24); };
+  const kurzName = id => { const k = nach(id); return kurz(!k ? id : istZ(k) ? zLabel(k) || k.name || zartVon(k).kz : k.name || k.typ || k.id, 24); };
   const abkuerzen = [];
   const fertig = blaetter.map((bl, bi) => {
     const pos = lagen[bi]; let kab = '', ger = '';
@@ -921,10 +974,10 @@ export function blattKonflikte(inhalt) {
 export function blaetter(bild, o = {}) {
   const u = bildUmstellen(bild) || {}, b = { ...u, knoten: u.knoten || [], kanten: u.kanten || [], ringe: u.ringe || [] }, A = b.teil === 'ringe' ? [] : allgemeinBlaetter(b);
   b._ab = A.length;                                                   // Ringblätter zählen hinter den Blättern „Allgemein“
-  const alle = [...A, ...(b.teil === 'allgemein' ? [] : ringBlaetter(b))], z0 = b.knoten.find(istZ);
-  const kopf = { ...o, titel: bild.titel || 'Blockschaltbild', anlage: o.anlage || (z0 ? (/^Brandmelder/i.test(z0.name || '') ? z0.name : `Brandmelderanlage ${z0.name || ''}`) : '') };
+  const alle = [...A, ...(b.teil === 'allgemein' ? [] : ringBlaetter(b))];
+  const schrift = { ...schriftStandard({ ...b, titel: bild.titel }, o), ...(b.schrift || {}) };
   return alle.map((bl, i) => {
-    const innen = `${rahmen()}${bl.inhalt}${schriftfeld(kopf, bl.titel, i + 1, alle.length)}`, { inhalt, ...rest } = bl;
+    const innen = `${rahmen()}${bl.inhalt}${schriftfeld(schrift, bl.titel, i + 1, alle.length)}`, { inhalt, ...rest } = bl;
     rest.konflikte = blattKonflikte(inhalt);
     const svg = o.hoch ? `<svg xmlns="http://www.w3.org/2000/svg" class="bsb blatt hoch" viewBox="0 0 ${BLATT.h} ${BLATT.b}" font-family="Arial,Helvetica,sans-serif"><g transform="translate(${BLATT.h},0) rotate(90)">${innen}</g></svg>`
       : `<svg xmlns="http://www.w3.org/2000/svg" class="bsb blatt" viewBox="0 0 ${BLATT.b} ${BLATT.h}" font-family="Arial,Helvetica,sans-serif">${innen}</svg>`;

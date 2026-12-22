@@ -5,7 +5,8 @@
 
 def frei(pg, aid=None):
     """Anlage aid (sonst die der aktuellen Adresse) ohne Vorgang änderbar machen und die Seite neu zeichnen"""
-    pg.wait_for_function("async aid => !!(await import('./js/speicher.js')).hol(aid || location.hash.split('/')[2])", arg=aid)
+    # kein wait_for_function: das wertet das Promise einer async-Funktion sofort als „wahr“
+    pg.evaluate("async aid => { const m = await import('./js/speicher.js'); for (let i = 0; i < 300 && !m.hol(aid || location.hash.split('/')[2]); i++) await new Promise(r => setTimeout(r, 100)); }", aid)
     pg.evaluate("async aid => { aid = aid || location.hash.split('/')[2]; if (!(await import('./js/anlage.js')).ohneVorgangFreigeben(aid)) throw new Error('Freigabe nur als Administrator'); (await import('./js/kern.js')).UI.neuZeichnen(); }", aid)
 
 
