@@ -201,7 +201,7 @@ try:
             L.pruefe(vz("Karla Schulz").locator("b").inner_text() == "Karla Schulz", "ausgeschriebener Name ist als Ziel fett", vz("Karla Schulz").inner_html())
             x = [b.bounding_box()["x"] for b in pg.locator('.pe-vorschlaege [data-a="peVorschlag"]').all()]
             L.pruefe(len(x) >= 2 and max(x) - min(x) < 1, "Knöpfe der Vorschläge stehen untereinander", x)
-            pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(500)
+            pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(500); pg.wait_for_selector(".pe-vorschlaege li > span")   # ein Neuzeichnen lädt Konten und Geräte neu
             br = pg.evaluate("document.querySelector('.pe-vorschlaege li > span').getBoundingClientRect().width")
             L.pruefe(br > 250, "Handy: Namen des Vorschlags in voller Breite über den Knöpfen", br)
             pg.set_viewport_size({"width": 1300, "height": 900}); pg.wait_for_timeout(500)

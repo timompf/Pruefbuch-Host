@@ -81,7 +81,7 @@ try:
 
         # ---- Server: Administrator erzeugt den Einmal-Code
         ph.goto(HOST); ph.fill("#f-login", "admin"); ph.fill("#f-passwort", "geheim123"); ph.click("#anm button.primaer"); ph.wait_for_selector("#haupt")
-        ph.goto(HOST + "/#/einstellungen/geraete"); expect(ph.locator("#hubgeraete")).to_contain_text("Noch kein Gerät gekoppelt"); gut("Geräte & Kopplung: noch kein Gerät gekoppelt")
+        ph.goto(HOST + "/#/einstellungen/geraete"); expect(ph.locator("#hubgeraete")).to_contain_text("Noch kein Gerät gekoppelt"); gut("Geräte: noch kein Gerät gekoppelt")
         ph.goto(HOST + "/#/einstellungen/abgleich/kopplung"); ph.locator('[data-a="bnZugang"]').click(); d = ph.locator("dialog[open]"); expect(d).to_contain_text("einmal"); d.locator("#kp-b").select_option(label="Tom Tech (Techniker)"); d.locator("#kp-los").click()
         expect(d.locator("#kp-code")).to_be_visible(); code = d.locator("#kp-code").text_content().strip()
         assert len(code) == 9 and code[4] == "-", code; gut("Einmal-Code erzeugt: " + code[:2] + "…")

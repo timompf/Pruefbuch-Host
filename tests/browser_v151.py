@@ -64,14 +64,14 @@ with sync_playwright() as p:
     assert d.locator("#f-ah").input_value() == "13,5" and d.locator("#f-akku").input_value() == "Long"; ok(pg); expect(pg.locator("#haupt")).to_contain_text("Long Sondertyp"); gut("Netzteil: Akkutyp trägt Hersteller und Kapazität ein")
 
     # ---- Vorgaben (Lebensdauer als Zeilen)
-    pg.goto(URL + "/#/einstellungen/vorgaben"); expect(pg.locator("#ein-abschnitte a.aktiv")).to_have_text("Fristen & Prüfergebnisse"); expect(pg.locator("#vgbc h3").first).to_have_text("Lebensdauer der Melder"); z0 = pg.locator("#vg-ml .vgmat").count(); assert z0 == 4
+    pg.goto(URL + "/#/einstellungen/vorgaben"); expect(pg.locator("#ein-abschnitte a.aktiv")).to_have_text("Prüfregeln"); expect(pg.locator("#vgbc h3").first).to_have_text("Lebensdauer der Melder"); z0 = pg.locator("#vg-ml .vgmat").count(); assert z0 == 4
     pg.locator('[data-a="vgMlNeu"]').click(); expect(pg.locator("#vg-ml .vgmat")).to_have_count(5); r = pg.locator("#vg-ml .vgmat").last
     r.locator("select").select_option("TDM"); r.locator('input[data-f="her"]').fill("Esser"); r.locator('input[data-f="j"]').fill("12"); gut("Lebensdauer als Zeilen: „＋ Zeile“, Typ, Hersteller, Jahre")
     pg.locator("#vg-ml .vgmat").first.locator('[data-a="vgMlWeg"]').click(); expect(pg.locator("#vg-ml .vgmat")).to_have_count(4); assert pg.locator("#vg-ml .vgmat").last.locator('input[data-f="j"]').input_value() == "12"
     assert pg.locator("#vg-ueb").count() == 0; gut("die nicht mehr verwendete Übergabe-Checkliste der Vorgaben ist entfallen (Punkte unter Checklisten & TAB)")
     pg.fill("#vg-akku", "5"); pg.locator('[data-a="vgSpeichern"]').click(); toast(pg, "Fristen und Prüfergebnisse gespeichert")
     pg.goto(URL + "/#/einstellungen/firma"); pg.fill("#vg-firma", "Servex"); pg.locator('[data-a="vgFirma"]').click(); toast(pg, "Angaben der Firma gespeichert")
-    v = fa(pg, "JSON.stringify(F.vorgaben())"); assert '"typ":"TDM","her":"Esser","j":12' in v and '"akkuJahre":5' in v and '"firma":"Servex"' in v and v.count('"typ"') == 4, v; gut("„Speichern“ übernimmt Fristen; Firmenname unter Firma & Dokumente")
+    v = fa(pg, "JSON.stringify(F.vorgaben())"); assert '"typ":"TDM","her":"Esser","j":12' in v and '"akkuJahre":5' in v and '"firma":"Servex"' in v and v.count('"typ"') == 4, v; gut("„Speichern“ übernimmt Fristen; Firmenname unter Dokumente")
     pg.goto(URL + "/#/einstellungen/pruefung")
     pg.locator('[data-a="vgMlNeu"]').click(); pg.locator("#vg-ml .vgmat").last.locator('input[data-f="j"]').fill("99"); pg.locator('[data-a="vgSpeichern"]').click(); toast(pg, "1 bis 40 Jahre"); gut("unzulässige Jahre werden gemeldet")
 
@@ -97,9 +97,9 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/einstellungen/vorgaben"); pg.wait_for_timeout(300); m = pg.locator("#ein-abschnitte")
     assert m.evaluate("e => { const a = e.querySelector('.aktiv').getBoundingClientRect(), r = e.getBoundingClientRect(); return a.left >= r.left - 1 && a.right <= r.right + 1; }"); gut("direkt geöffneter Reiter wird in die Leiste geholt")
     assert pg.evaluate("!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)"); gut("beim Öffnen eines Reiters ist kein Textfeld aktiv")
-    pg.focus("#vg-akku"); a = pg.locator('.seitenmenue a', has_text="Listen & Import"); (a.is_visible() or pg.locator("#an-handy .an-auf").click()); a.click(); pg.wait_for_timeout(300)   # 20.12.2026 (gewollt): Auswahllisten sind ein Abschnitt von „Listen & Import“ (seit 21.12.2026)
+    pg.focus("#vg-akku"); a = pg.locator('.seitenmenue a', has_text="Dokumente"); (a.is_visible() or pg.locator("#an-handy .an-auf").click()); a.click(); pg.wait_for_timeout(300)   # 20.12.2026 (gewollt): seit 22.12.2026 liegen alle Listen in einem Reiter; gewechselt wird deshalb zu „Dokumente“
     assert pg.evaluate("!/INPUT|TEXTAREA/.test(document.activeElement.tagName)"); gut("Reiterwechsel nimmt den Fokus aus dem Textfeld")
-    assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"); gut("Auswahllisten passen auf 390 px")
+    assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"); gut("Dokumente passen auf 390 px")
     b.close()
 print("Browsertest 1.5.1: %d Prüfungen" % n)
 print("Fehler:", "keine" if not fehler else "\n".join(fehler))
