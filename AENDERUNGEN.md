@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.24.1 – Blockschaltbild individuell erstellen (22.12.2026)
+
 ### Blockschaltbild individuell erstellen (22.12.2026)
 - **Nur Erfasstes vorausgewählt:** Beim Erzeugen lassen sich FIBS/FAT/FBF, ÜE, FSD, FSE usw., Zuleitung, Netzwerk und Potentialausgleich einzeln wählen; vorausgewählt ist nur, was an der Anlage erfasst ist. FAT und FBF ohne erfasste FIBS erscheinen einzeln. Netzwerk und Bedienteile beginnen nur mit erfassten Zentralen und Bedienteilen (vorher immer „Zentrale 2“, FAT und FBF).
 - **Zentrale nach Anlagentyp:** Einbruchmeldeanlagen bekommen eine EMZ ohne Feuerwehrperipherie; ebenso RWA, Sprachalarm, Feststellanlage, Sicherheitsbeleuchtung und eigene Typen. Mehrere erfasste Zentralen der Anlage kommen alle ins Bild.
