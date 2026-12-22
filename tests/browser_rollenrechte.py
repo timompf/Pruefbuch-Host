@@ -170,8 +170,8 @@ try:
             pg.evaluate(SYNC); pg.wait_for_timeout(600); st.evaluate(SYNC); st.wait_for_timeout(600)
         st.goto(U.host + "/#/einstellungen"); st.wait_for_selector(".seitenmenue")
         menue = st.inner_text(".seitenmenue")
-        L.pruefe("Prüfvorgaben" in menue and "Listen & Import" in menue and "Server & Sicherung" not in menue and "Benutzer & Techniker" not in menue,
-                 "Techniker mit Recht „Kataloge“: Reiter Anlagentypen, Listen …; keine Sicherung, keine Technikerliste", menue)
+        L.pruefe("Kataloge" in menue and "Dokumente" not in menue and "Server & Sicherung" not in menue and "Benutzer & Rechte" not in menue,
+                 "Techniker mit Recht „Kataloge“: Reiter Kataloge; keine Dokumente, keine Sicherung, keine Technikerliste", menue)
         st.goto(U.host + "/#/einstellungen/anlagentypen"); st.wait_for_timeout(800)
         L.pruefe("Dafür fehlt dir das Recht" not in st.inner_text("#einh"), "Anlagentypen öffnen sich für den Techniker")
         L.pruefe(st.evaluate("import('./js/fach.js').then(F => F.darfTermin({ techniker: 'Bob Bau' }) && !F.darfDateiLoeschen({ kat: 'Datenblatt', von: 'Tom Tech', zeit: new Date().toISOString() }))"),
