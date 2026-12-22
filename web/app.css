@@ -1423,7 +1423,7 @@ table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}tab
   :root[data-aufbau=app] .kopf{background:color-mix(in srgb,var(--akzent) var(--leiste-teil,100%),#000);color:#fff;border-bottom:0;flex-wrap:nowrap;min-height:56px}
   :root[data-aufbau=app] .kopf .marke{color:#fff;margin-right:auto;font-size:1.12rem}
   :root[data-aufbau=app] .kopf .wer small{color:#fff;opacity:.9}
-  :root[data-aufbau=app] .kopf>.b{background:#fff;color:#1c1b1a;border-color:#fff;border-radius:999px}
+  :root[data-aufbau=app] .kopf>.b{background:#fff;color:#1c1b1a;border-color:#fff}
   :root[data-aufbau=app] .kopf :focus-visible{outline-color:#fff}
   :root[data-aufbau=app] #hauptmenue{position:fixed;left:0;top:var(--kopf-h,56px);bottom:0;width:var(--menue-b);z-index:11;display:flex;flex-direction:column;flex-wrap:nowrap;gap:2px;padding:10px 8px;overflow-y:auto;scrollbar-width:thin;background:var(--flaeche);border-right:1px solid var(--linie)}
   :root[data-aufbau=app] #hauptmenue a{display:flex;align-items:center;gap:10px;min-height:42px;padding:8px 12px;border-radius:10px;color:var(--text)}
@@ -1436,13 +1436,9 @@ table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}tab
   :root[data-aufbau=app] main#haupt{margin-left:var(--menue-b)}:root[data-aufbau=app] body:not(.nb-an) #wechsel{left:var(--menue-b)}
   :root[data-aufbau=app] body.nb-an main#haupt{margin-left:calc(var(--menue-b) + var(--nb-b))}
   :root[data-aufbau=app] :is(.karte,.kachel){border-color:transparent;box-shadow:0 1px 2px rgba(0,0,0,.07),0 3px 10px rgba(0,0,0,.05)}
-  :root[data-aufbau=app]:not([data-form]):not([data-farbe=papier]) :is(.karte,.kachel,.nb-eintraege a,.seitenmenue,.auftragsnav,.nb-leer){border-radius:16px}
-  :root[data-aufbau=app]:not([data-form]):not([data-farbe=papier]) .b{border-radius:999px}
-  :root[data-aufbau=app]:not([data-form]):not([data-farbe=papier]) .nb-wahl .b:first-child{border-radius:999px 0 0 999px}
-  :root[data-aufbau=app]:not([data-form]):not([data-farbe=papier]) .nb-wahl .b:last-child{border-radius:0 999px 999px 0}
+  :root[data-aufbau=app]:not([data-form]):not([data-farbe=papier]) :is(.karte,.kachel,.nb-eintraege a,.seitenmenue,.auftragsnav,.nb-leer){border-radius:12px}
   :root[data-aufbau=app] .nb-eintraege a{border-color:transparent;box-shadow:0 1px 2px rgba(0,0,0,.07)}
   :root[data-aufbau=app] .nb-eintraege a[aria-current]{border-color:var(--akzent)}
-  :root[data-aufbau=app]:not([data-form]):not([data-farbe=papier]) body.nb-an :is(.an-name,.an-neu){border-radius:999px}
 }
 /* ---------- Leichte Effekte (22.12.2026): nur Rahmen, Liste, Menü und Reiter der neuen Ansichten; Arbeitselemente bleiben ohne Bewegung. Aus bei „Bewegung reduzieren“.
    Das weiche Einblenden beim Wechsel der Seite steht in web/js/app.js (einblenden). „Klassisch“ mit „Liste“ bleibt unverändert. */
