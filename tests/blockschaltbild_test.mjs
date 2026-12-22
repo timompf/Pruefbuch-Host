@@ -146,7 +146,7 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   const b4 = B.kabelFuehren(B.kabelNeu(b, { von: 'BMZ', nach: 'UE' }), kUE.id, 'FSE', 'UE');
   t(B.blaetter(b4)[0].svg.includes(`data-id="${kUE.id}"`) && kFSD.von === 'SDA', 'Ringschluss in der Peripherie (zwei Wege zum Gerät) wird gezeichnet'); }
 // Review 11.12.2026 (Blattform): Befunde 1, 3–6 und kleine Robustheitsfälle
-{ const maxY = sv => Math.max(0, ...[...sv.replace(/<g class="schriftfeld">[\s\S]*?<\/g>/, '').matchAll(/\sy="([\d.]+)"/g)].map(m => +m[1]));
+{ const maxY = sv => Math.max(0, ...[...sv.replace(/<g class="schriftfeld">[\s\S]*$/, '').matchAll(/\sy="([\d.]+)"/g)].map(m => +m[1]));
   // 1: viele Geräte auf „Allgemein“ → Folgeblätter statt Überlauf
   let b = bildK(a, [T(1)], {}); for (let i = 0; i < 16; i++) b = i % 2 ? B.modulHinzu(b, { name: 'Modul ' + i, eingaenge: ['E1', 'E2'], ausgaenge: ['A1', 'A2'] }) : B.geraetHinzu(b, { name: 'Gerät ' + i, typ: 'G' + i });
   const BL = B.blaetter(b), AL = BL.filter(x => x.art === 'allgemein'), N = b.knoten.filter(k => !k.ring && k.rolle !== 'zentrale');
