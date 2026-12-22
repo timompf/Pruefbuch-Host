@@ -27,7 +27,7 @@ const S_LISTE = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 
 const S_NEBEN = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/></svg>';
 export const S_ALLEIN = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
 /** Schalter „Liste | Nebeneinander“ (zwei Knöpfe, der aktive gedrückt und in der Akzentfarbe hinterlegt) */
-export const schalter = an => `<div class="nb-wahl" role="group" aria-label="Ansicht"><button type="button" class="b" data-a="nbAnsicht" data-wert="" aria-pressed="${an ? 'false' : 'true'}" title="Nur die Liste, eine Anlage öffnet eine eigene Seite">${S_LISTE} Liste</button>`
+export const schalter = an => `<div class="nb-wahl segment" role="group" aria-label="Ansicht"><button type="button" class="b" data-a="nbAnsicht" data-wert="" aria-pressed="${an ? 'false' : 'true'}" title="Nur die Liste, eine Anlage öffnet eine eigene Seite">${S_LISTE} Liste</button>`
   + `<button type="button" class="b" data-a="nbAnsicht" data-wert="nb" aria-pressed="${an ? 'true' : 'false'}" title="Liste links, gewählter Eintrag rechts daneben">${S_NEBEN} Nebeneinander</button></div>`;
 /** Hinweis rechts, solange links noch nichts gewählt ist */
 export const leer = l => `<div class="nb-leer"><p>${l === 'auftraege' ? 'Wähle links einen Auftrag.' : l === 'uebersicht' ? 'Wähle links eine Anlage.' : 'Wähle links einen Eintrag.'} Er öffnet sich hier.</p></div>`;
