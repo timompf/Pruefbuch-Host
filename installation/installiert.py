@@ -19,6 +19,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import sqlite3
 import ssl
 import subprocess
@@ -204,6 +205,19 @@ def uebernehmen(ordner, von, art):
     return e
 
 
+def port_pruefen(port):
+    """Port aus dem Windows-Setup: gültig und frei (der eigene Dienst steht zu diesem Zeitpunkt)."""
+    if not re.fullmatch(r"\d{2,5}", str(port)) or not 1024 <= int(port) <= 65535:
+        raise Meldung("„%s“ ist kein gültiger Port. Erlaubt sind Zahlen von 1024 bis 65535, üblich ist 8080." % port)
+    with socket.socket() as s:
+        if not sys.platform.startswith("win"):
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind(("0.0.0.0", int(port)))
+        except OSError:
+            raise Meldung("Port %s ist durch ein anderes Programm belegt – vielleicht läuft das bisherige Servicebuch noch. Bitte beenden oder einen anderen Port wählen." % port)
+
+
 def einrichten(ordner, port=None, von=None, art="server"):
     ordner = os.path.abspath(ordner)
     os.makedirs(ordner, exist_ok=True)
@@ -333,6 +347,8 @@ def main(a):
         elif was == "beenden":
             return 0 if beenden(ordner, int(wert("--port") or LAPTOP_PORT)) else 1
         elif was == "einrichten":
+            if wert("--fenster") and wert("--port"):
+                port_pruefen(wert("--port"))
             einrichten(ordner, wert("--port") or None, wert("--von") or None, wert("--art") or "server")
         elif was == "darf":
             return 0 if darf(ordner) else 1

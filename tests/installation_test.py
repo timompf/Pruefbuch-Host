@@ -88,6 +88,12 @@ try:
     I.einrichten(z, port=8099); e = I._lesen(os.path.join(z, "einstellungen.json"))
     pruefe(e["port"] == 8099 and e["offline_tage"] == 7, "erneutes Einrichten ändert nur den Port")
 
+    pruefe("gültiger Port" in meldung(I.port_pruefen, "abc") and "gültiger Port" in meldung(I.port_pruefen, "80"), "ungültiger Port: Meldung")
+    with socket.socket() as b:
+        b.bind(("0.0.0.0", 0)); b.listen()
+        pruefe("belegt" in meldung(I.port_pruefen, b.getsockname()[1]), "belegter Port: Meldung vor dem Start")
+    pruefe(meldung(I.port_pruefen, freier_port()) == "", "freier Port angenommen")
+
     # Server wie installiert
     s1 = os.path.join(T, "server mit leer"); p = freier_port(); I.einrichten(s1, port=p)
     e = I._lesen(os.path.join(s1, "einstellungen.json")); e["https_port"] = 0; I._schreiben(os.path.join(s1, "einstellungen.json"), e)
