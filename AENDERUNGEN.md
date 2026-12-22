@@ -5,6 +5,16 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Ansicht „Nebeneinander“ und Aufbau „Wie die App“ (22.12.2026)
+- **Das bisherige Aussehen bleibt die Voreinstellung.** Beide Neuerungen sind wählbar; wer nichts umstellt, sieht keinen Unterschied. Am Handy bleibt alles einspaltig.
+- **Schalter „Liste | Nebeneinander“** in der Übersicht und unter Vorgänge › Aufträge (ab 1180 px Fensterbreite, je Gerät gemerkt): links die Liste mit Suche und Filter, rechts die gewählte Anlage bzw. der Auftrag. Adressen und Zurück-Taste arbeiten wie bisher.
+- **Nie drei Spalten:** Neben der Liste stehen die Bereiche der Anlage als Zeile über der Seite; im Auftrag oben die Schritte mit „＋ Schritt anlegen“, darunter die Abschnitte. Nichts steht hinter „Mehr“.
+- **„Seite allein öffnen“** blendet die Liste aus, bis man zur Liste zurückkehrt. Im Schritt eines Auftrags (Wartung, Inbetriebnahme, Melder-Matrix) steht keine Liste, die Arbeitsfläche bleibt so breit wie bisher.
+- **Aufbau „Wie die App“** unter Einstellungen › Mein Konto › Darstellung, Feld „Aufbau am PC“: Leiste oben in der Akzentfarbe, Hauptmenü links mit Symbol und Text, runde Karten. Gilt für das Konto oder nur für das Gerät, arbeitet mit jedem Farbmodus und Design.
+- **Unverändert in jedem Aufbau:** Symbole, Melder-Matrix, Prüfpunkte, Anlagentechnik und Wartungsfelder.
+- Hilfe: Wiki › Bedienung › „Ansicht und Aufbau“. Neue Vorgaben in `docs/VORGABEN.md` (Arbeitselemente bleiben gleich, bisheriges Design bleibt, nie drei Spalten).
+- Dateien: `web/js/nebeneinander.js` (neu), `app.js`, `kern.js`, `einstellungen.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `server.py` (Schlüssel `aufbau` der Darstellung). Tests: `tests/nebeneinander_test.mjs`, `tests/browser_nebeneinander.py`, `tests/server_test_rollenrechte3.py`. Entwurf: `docs/superpowers/specs/2026-12-22-nebeneinander-app-darstellung-design.md`.
+
 ### Einstellungen neu gegliedert (22.12.2026)
 - **Sechs Reiter** nach Vorgabe des Auftraggebers: *Mein Konto* (Anmeldung · E-Mail · Meine Geräte · Darstellung), *Dokumente* (Logo · Vorlagen), *Benutzer & Rechte* (Benutzer · Rechte), *Kataloge* (Anlagentypen · Hersteller & Typen · Symbole · Auswahllisten · Prüfregeln · Checklisten & TAB · Import), *Geräte & Abgleich* (Abgleich · Konflikte · Kopplung · Geräte), *Server & Sicherung*. „Über das Programm“ steht am Ende des Menüs. Alte Adressen und Lesezeichen führen zur neuen Stelle, die Rechte je Abschnitt sind unverändert.
 - **Neue Namen:** „Prüfvorgaben“ und „Listen & Import“ heißen **Kataloge**, „Fristen & Prüfergebnisse“ **Prüfregeln**, „Gleichzeitige Änderungen“ **Konflikte**. Firmenname und Nachweise stehen unter Dokumente › Logo.

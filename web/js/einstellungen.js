@@ -1,5 +1,5 @@
 // BMA Servicebuch – Einstellungen: Mein Konto, Dokumente, Benutzer & Rechte, Kataloge, Geräte & Abgleich, Server & Sicherung
-import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, designSetzen, designGilt, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest } from './kern.js';
+import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, designSetzen, designGilt, DESIGN_TEILE, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest } from './kern.js';
 import { kabelListe } from './blockschaltbild.js';
 import { feldLesbar } from './abschluss.js';
 import * as SP from './speicher.js';
@@ -809,12 +809,12 @@ function klaerungHinweis(c) {
 const sperreMin = () => F.abmeldenGeraet();
 /** Darstellung des Kontos: Einstellung „darstellung“, ein Feld je Konto (b_<Konto>); der Server lässt jedes Konto nur sein eigenes Feld schreiben */
 const designFeld = () => 'b_' + S.benutzer.id;
-const designMerken = d => { if (designGilt() === 'konto') speichere('einstellung', 'darstellung', { [designFeld()]: Object.fromEntries(['modus', 'farbe', 'form'].filter(k => d[k]).map(k => [k, d[k]])) }); };
+const designMerken = d => { if (designGilt() === 'konto') speichere('einstellung', 'darstellung', { [designFeld()]: Object.fromEntries(DESIGN_TEILE.filter(k => d[k]).map(k => [k, d[k]])) }); };
 A.gtDesign = el => { designMerken(designSetzen({ [el.dataset.k]: el.value })); };
 /** Umschalten: „Mein Konto“ übernimmt die Darstellung des Kontos (gibt es noch keine, wird die jetzige dazu); „nur dieses Gerät“ behält die jetzige */
 A.gtDesignGilt = el => {
   const konto = (hol('darstellung') || {})[designFeld()];
-  if (el.value === 'konto') { const d = designSetzen({ gilt: 'konto', ...(konto ? { modus: '', farbe: '', form: '', ...konto } : {}) }); if (!konto) designMerken(d); }
+  if (el.value === 'konto') { const d = designSetzen({ gilt: 'konto', ...(konto ? { modus: '', farbe: '', form: '', aufbau: '', ...konto } : {}) }); if (!konto) designMerken(d); }
   else designSetzen({ gilt: 'geraet' });
   toast(el.value === 'konto' ? 'Die Darstellung gilt für dein Konto auf allen Geräten.' : 'Die Darstellung gilt nur für dieses Gerät.'); UI.neuZeichnen();
 };
@@ -847,7 +847,7 @@ async function geraetTeile() {
       return `<h3>Fotos und Dateien über mobile Daten</h3><p><label>Senden: <select data-c="gtDateiregel" id="gt-dateiregel" aria-label="Fotos und Dateien über mobile Daten">${DATEIREGELN.map(([v, t]) => `<option value="${v}" ${regel === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></p>
     <p class="mut klein" id="gt-dateiregel-info">Änderungen an Daten gehen immer gleich an den Server.${n ? ` ${mehrzahl(n, 'Datei wartet', 'Dateien warten')} auf WLAN.` : ''}</p>`; })() : '',
     darstellung: `<div class="raster">${(() => { const d = designAnwenden(); const w = (k, t, L) => `<label class="feld"><span>${t}</span><select data-c="gtDesign" data-k="${k}">${L.map(([v, x]) => `<option value="${v}" ${(d[k] || '') === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
-      return w('modus', 'Farbmodus', [['', 'Automatisch (wie das Gerät)'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]) + w('farbe', 'Design', [['', 'Standard (Mattrot)'], ['marine', 'Marine (Mattblau)'], ['gruen', 'Mattgrün'], ['apricot', 'Apricot'], ['papier', 'Papier (eckig)']]) + w('form', 'Form', [['', 'Wie das Design'], ['rund', 'Rund'], ['eckig', 'Eckig']]); })()}</div>`,
+      return w('modus', 'Farbmodus', [['', 'Automatisch (wie das Gerät)'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]) + w('farbe', 'Design', [['', 'Standard (Mattrot)'], ['marine', 'Marine (Mattblau)'], ['gruen', 'Mattgrün'], ['apricot', 'Apricot'], ['papier', 'Papier (eckig)']]) + w('form', 'Form', [['', 'Wie das Design'], ['rund', 'Rund'], ['eckig', 'Eckig']]) + w('aufbau', 'Aufbau am PC', [['', 'Klassisch (Menü oben)'], ['app', 'Wie die App (Menü links)']]); })()}</div><p class="mut klein" id="ds-aufbau-hinweis">Der Aufbau wirkt am PC und am Tablet; am Handy bleibt alles wie gewohnt. Symbole, Melder-Matrix und Prüfpunkte sehen in jedem Aufbau gleich aus.</p>${anleitungLink('bedienung-ansicht')}`,
     abmelden: (() => { const ab = F.abmeldenWirksam(), g = sperreMin();   // Vorgabe des Administrators (Konto bzw. Rolle) = Obergrenze (21.12.2026)
       return `<h3>Automatisch abmelden</h3><p><label>Nach <select data-c="gtSperre" aria-label="Automatisch abmelden">${F.ABMELDEN_MIN.filter(m => !ab.vorgabe || m < ab.vorgabe).map(m => `<option value="${m}" ${m === (ab.vorgabe && (!g || g >= ab.vorgabe) ? 0 : g) ? 'selected' : ''}>${m ? F.abmeldenText(m) : ab.vorgabe ? F.abmeldenText(ab.vorgabe) + ' (Vorgabe)' : 'nie'}</option>`).join('')}</select> ohne Eingabe abmelden</label>
         <small class="mut">${ab.vorgabe ? `(Vorgabe des Administrators: spätestens nach ${F.abmeldenText(ab.vorgabe)}; hier geht nur kürzer)` : '(gilt nur für dieses Gerät, empfohlen für gemeinsam genutzte Tablets)'}</small></p>`; })(),

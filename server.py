@@ -813,9 +813,9 @@ def stamm_pruefen(art, felder, alt=None):
     ok_id = lambda v: isinstance(v, str) and bool(ID_OK.match(v))
     if art in ("anlage", "auftrag") and "kunde" in felder and felder["kunde"] not in (None, "") and not ok_id(felder["kunde"]):
         raise Fehler(400, "Ungültiger Kunde.")
-    if art == "einstellung":   # Darstellung je Konto (22.12.2026): b_<Konto> = {modus, farbe, form}, sonst nichts
+    if art == "einstellung":   # Darstellung je Konto (22.12.2026): b_<Konto> = {modus, farbe, form, aufbau}, sonst nichts
         for k, v in felder.items():
-            if k.startswith("b_") and v is not None and not (isinstance(v, dict) and set(v) <= {"modus", "farbe", "form"} and all(isinstance(x, str) and re.match(r"^[a-z]{0,20}$", x) for x in v.values())):
+            if k.startswith("b_") and v is not None and not (isinstance(v, dict) and set(v) <= {"modus", "farbe", "form", "aufbau"} and all(isinstance(x, str) and re.match(r"^[a-z]{0,20}$", x) for x in v.values())):
                 raise Fehler(400, "Ungültige Darstellung.")
     if art == "person":   # Technikerverwaltung (B3): Name, Schreibweisen, Konto, Zusammenführung
         al = felder.get("aliase")

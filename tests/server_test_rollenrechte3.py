@@ -48,6 +48,8 @@ try:
     pruefe(aend(U, "tom", "darstellung", {"b_" + U.id["tom"]: {"modus": "hell"}, "b_" + U.id["bob"]: {"modus": "hell"}}, "einstellung") == 403, "… eigenes zusammen mit fremdem Konto 403")
     pruefe(aend(U, "tom", "darstellung", {"b_" + U.id["tom"]: {"modus": "\"><b>"}}, "einstellung") == 400, "… ungültiger Wert 400")
     pruefe(aend(U, "tom", "darstellung", {}, "einstellung", weg=True) == 403, "… Einstellung löschen 403")
+    pruefe(aend(U, "bob", "darstellung", {"b_" + U.id["bob"]: {"aufbau": "app", "modus": "hell"}}, "einstellung") == 200, "… Aufbau „Wie die App“ speichern (22.12.2026)")
+    pruefe(aend(U, "bob", "darstellung", {"b_" + U.id["bob"]: {"aufbau": "app", "skript": "x"}}, "einstellung") == 400, "… unbekannter Schlüssel 400")
     lid = req(U.host, "/api/benutzer", {"login": "lena", "name": "Lena Leser", "rolle": "Benutzer", "passwort": "start12345"}, U.A)[1]["id"]
     tk = req(U.host, "/api/anmelden", {"login": "lena", "passwort": "start12345"})[1]["token"]
     tk = (req(U.host, "/api/passwort", {"alt": "start12345", "neu": "lenageheim1"}, tk)[1] or {}).get("token") or tk
@@ -55,7 +57,7 @@ try:
     pruefe(aend(U, "lena", "darstellung", {"b_" + lid: {"farbe": "gruen"}}, "einstellung") == 200, "… auch mit der Rolle „Benutzer“")
     pruefe(aend(U, "lena", "listen", {"auftragstatus": ["x"]}, "einstellung") == 403, "… andere Einstellungen weiter 403")
     d = next(e["d"] for e in req(U.host, "/api/sync?seit=0", None, U.tok["bob"])[1]["eintraege"] if e["id"] == "darstellung")
-    pruefe(d.get("b_" + U.id["tom"]) == {"modus": "dunkel", "farbe": "marine"} and "b_" + U.id["bob"] not in d, "Darstellung kommt mit dem Abgleich auf die Geräte", d)
+    pruefe(d.get("b_" + U.id["tom"]) == {"modus": "dunkel", "farbe": "marine"} and d.get("b_" + U.id["bob"]) == {"aufbau": "app", "modus": "hell"}, "Darstellung kommt mit dem Abgleich auf die Geräte", d)
     pruefe(all(g.get("benutzer") for g in req(U.host, "/api/geraete", None, U.A)[1]["liste"]), "Angemeldete Geräte nennen das Konto")
 
     # ---- Technikerliste (Auslieferung: Projektleiter)
