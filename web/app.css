@@ -1323,6 +1323,10 @@ table.liste:not(.karten) .marke{white-space:nowrap;overflow-wrap:normal}
   .mx .b,.mx select,.mx input,.planflaeche .b{min-height:0;min-width:0}
   body.mit-wechsel main#haupt{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 }
+/* Planleiste am Touch-Tablet und Touch-Laptop: Rasterzeilen so hoch wie die Tippflächen, Zoomknöpfe 44 px breit (22.12.2026) */
+@media (pointer:coarse) and (min-width:961px),(pointer:coarse) and (min-width:821px) and (min-height:481px){
+  .planleiste{--ph:44px}.planleiste .zoomwahl.pw-feld{grid-template-columns:max-content 44px 3.4rem 44px minmax(0,1fr)}
+}
 
 /* ---- Einstellungen: vier Gruppen, acht Reiter; am Handy Schublade wie im Auftrag (21.12.2026, Paket C; tests/browser_einstellungen.py) ---- */
 .einstellnav .ein-kopf,.einstellnav .ein-unter{display:none}
