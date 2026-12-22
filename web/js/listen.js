@@ -4,6 +4,7 @@ import { A, UI, $, esc, de, heute, dialog, felder, lesen, pflicht, toast, sortDe
 import { hol, liste, speichere, loesche, S } from './speicher.js';
 import * as F from './fach.js';
 import { wahlFeld } from './suchwahl.js';
+import { HANDY as GRENZE } from './breite.js';
 import { seite, drucken, pruefungHtml, ibnHtml, einsatzHtml } from './protokoll.js';
 
 const jj = () => new Date().getFullYear();
@@ -131,7 +132,7 @@ A.liAlle = () => {
 // ---------------------------------------------------------------- Monatskalender (Termine mit und ohne Anlage)
 const KA = { monat: heute().slice(0, 7), tech: '', tag: '' };      // tag: am Handy gewählter Tag (Liste unter dem Monat)
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-const HANDY = matchMedia('(max-width:700px)');
+const HANDY = matchMedia(GRENZE);
 HANDY.addEventListener?.('change', () => { if (location.hash.startsWith('#/kalender')) kalenderAnsicht(document.getElementById('haupt')); });
 const kterm = t => { const a = hol(t.anlage); return `<button class="kterm ${t.erledigt ? 'erledigt' : ''} ${a ? '' : 'eigen'}" data-a="kaTermin" data-id="${t.id}" title="${esc(t.notiz || '')}">${esc(t.zeit || '')} ${esc(a ? F.anlageTitel(a) : t.titel || 'Termin')}<small>${esc(t.art || '')}${t.techniker ? ' · ' + esc(t.techniker) : ''}</small></button>`; };
 export function kalenderAnsicht(el) {
@@ -172,7 +173,7 @@ export async function eigenerTermin(t = null, datum = '') {
     ['art', 'Art', 'wahl', { werte: ['Sonstiges', 'Besprechung', 'Schulung', 'Urlaub / Abwesenheit', 'Werkstatt', 'Angebot / Begehung'] }], ['techniker', 'Techniker', 'liste', { werte: F.techniker }],
     ['notiz', 'Notiz', 'textlang', { zeilen: 2 }]], w)}</div>`, {
     knoepfe: `${t ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = lesen(d); if (!F.darfTermin({ techniker: x.techniker }) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen). Einstellungen › Benutzer & Rechte.'); speichere('termin', t?.id, { anlage: '', ...x, jahr: +x.datum.slice(0, 4), quartal: Math.ceil(+x.datum.slice(5, 7) / 3), erledigt: t?.erledigt || false }); }
+    beiOk: d => { pflicht(d); const x = lesen(d); if (!F.darfTermin({ techniker: x.techniker }) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen). Einstellungen › Benutzer & Techniker › Benutzer & Rechte.'); speichere('termin', t?.id, { anlage: '', ...x, jahr: +x.datum.slice(0, 4), quartal: Math.ceil(+x.datum.slice(5, 7) / 3), erledigt: t?.erledigt || false }); }
   });
   if (ok === 'weg' && await frage('Termin löschen', 'Diesen Termin löschen?', 'Löschen')) loesche(t.id);
   if (ok) UI.neuZeichnen();
@@ -201,7 +202,7 @@ export function statistikAnsicht(el) {
   el.innerHTML = `<div class="titelzeile"><h1>Statistik</h1><select data-c="stJahr" aria-label="Jahr">${[jj() - 3, jj() - 2, jj() - 1, jj()].map(x => `<option ${x === j ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
     <div class="kacheln zahlkacheln">${kachel(liste('kunde', F.kundeWaehlbar).length, 'Kunden')}${kachel(liste('objekt').length, 'Objekte')}${kachel(AL.length, 'Anlagen')}${kachel(melder, 'Melder')}
     ${kachel(liste('mangel', F.istOffen).length, 'offene Mängel')}${kachel(F.offeneAuftraege().length, 'offene Aufträge')}</div>
-    <div class="spalten"><div class="karte"><h2>Anlagen nach Typ</h2><table class="liste eng kompakt">${Object.entries(typen).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<tr><td>${esc(F.typName(t))}</td><td class="zahl">${n}</td><td>${balken(n, maxT)}</td></tr>`).join('') || '<tr><td class="leer">Keine Anlagen</td></tr>'}</table></div>
+    <div class="spalten dicht"><div class="karte"><h2>Anlagen nach Typ</h2><table class="liste eng kompakt">${Object.entries(typen).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<tr><td>${esc(F.typName(t))}</td><td class="zahl">${n}</td><td>${balken(n, maxT)}</td></tr>`).join('') || '<tr><td class="leer">Keine Anlagen</td></tr>'}</table></div>
     <div class="karte"><h2>Wartungen ${j}</h2><table class="liste eng kompakt"><thead><tr><th>Quartal</th><th>Erledigt / Soll</th><th></th><th>Protokolle</th></tr></thead>${proQ.map(x => `<tr><td>Q${x.q}</td><td class="zahl">${x.ist} / ${x.soll}</td><td>${balken(x.ist, x.soll)}</td><td class="zahl">${x.pr}</td></tr>`).join('')}</table>
     <p class="mut">Inbetriebnahmen: ${P.filter(p => p.art === 'Inbetriebnahme').length} · Einsätze: ${E.length}</p></div>
     <div class="karte"><h2>Mängel ${j}</h2><p>Neu festgestellt: <b>${neu}</b><br>Abgestellt: <b>${ab}</b></p></div>

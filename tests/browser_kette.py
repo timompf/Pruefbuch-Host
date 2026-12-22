@@ -135,10 +135,10 @@ try:
         pg.goto(U.host + "/#/auftrag/auR/phase-eR4/ueberblick"); warte(pg, "(document.querySelector('#ph-abschnitte a.aktiv') || {}).textContent === 'Bericht'"); L.gut("altes Lesezeichen …/ueberblick zeigt den Bericht")
         L.pruefe("Überblick" not in pg.text_content("#ph-abschnitte") and "Angaben" not in pg.text_content("#ph-abschnitte"), "Instandsetzung ohne „Überblick“", pg.text_content("#ph-abschnitte"))
         # ---------- Kundenübersicht hinter dem Knopf „Kunde“
-        kb = pg.locator("#ph-kunde").bounding_box()
-        L.pruefe(kb and kb["height"] >= 44, "Knopf „Kunde“ im Kopf des Schritts, mindestens 44 px hoch", kb)
         kopf = pg.inner_text(".phasenkopf")
         L.pruefe("Werkweg" not in kopf and "0511" not in kopf, "ohne Tipp stehen weder Anschrift noch Telefonnummer im Kopf", kopf)
+        pg.click(".phasenkopf details.mehr.punkte > summary"); kb = pg.locator("#ph-kunde").bounding_box()      # Handy seit 21.12.2026: unter „⋯“
+        L.pruefe(kb and kb["height"] >= 44, "„Kunde“ im Kopf des Schritts unter „⋯“, mindestens 44 px hoch", kb)
         pg.click("#ph-kunde"); pg.wait_for_selector("#ph-kundenuebersicht")
         t = pg.inner_text("#ph-kundenuebersicht")
         L.pruefe(all(x in t for x in ("Musterbau <b>GmbH</b>", "1001", "Musterbau Halle", "Werkweg 5", "Herr Vorort", "Schlüssel beim Pförtner", "Pförtnerloge EG")), "Kundenübersicht: Kunde mit Nummer, Objekt, Anschrift, Ansprechpartner, Hinweis, Standort der Zentrale", t)
@@ -150,7 +150,7 @@ try:
         L.pruefe("vorgang=eR4" in pg.locator("#ph-plaene a").first.get_attribute("href"), "Abschnitt „Dokumente“ der Instandsetzung führt zum Plan mit den Ebenen der Phase", pg.locator("#ph-plaene a").first.get_attribute("href"))
         L.pruefe(pg.locator("#ph-kennzahlen").count() == 1 and pg.locator(".phasenkopf #ph-kennzahlen").count() == 1, "Zähler der Phase stehen in ihrer Kopfzeile")
         # ---------- interner Auftrag mit einer Wartung: Leiste mit der Wartung zuerst (20.12.2026)
-        pg.goto(U.host + "/#/auftrag/auI/phase-pW"); pg.wait_for_selector("#ph-kunde"); pg.wait_for_timeout(300)
+        pg.goto(U.host + "/#/auftrag/auI/phase-pW"); pg.wait_for_selector("#ph-kunde", state="attached"); pg.wait_for_timeout(300)
         h1 = pg.inner_text("#haupt h1")
         L.pruefe(pg.locator("#au-ablauf .an-gruppe").first.get_attribute("data-gruppe") == "phase-pW" and h1.startswith("Wartung") and "Musterbau Halle" in h1, "interner Auftrag mit einer Wartung: Wartung zuerst in der Leiste, Titel = Vorgang und Objekt", h1)
         # ---------- Marke im Kopf und Starten

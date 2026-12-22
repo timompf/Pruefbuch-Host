@@ -661,7 +661,7 @@ def a_klaerung(ctx, st):
           "Kunde zum Laufzettel: zusammengeführter Kunde nie getroffen (Nr. führt zum Ziel)")
     # Einstellungen › Import-Begriffe verlinkt die Klärungsliste (alte Adresse …/uebernahme führt dorthin)
     pg.goto(URL + "/#/einstellungen/uebernahme"); pg.wait_for_timeout(600)
-    pruef(pg.locator('#ub-klaerung a[href="#/vorgaenge/klaerung"]').count() == 1 and pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Import-Begriffe", "Einstellungen › Import-Begriffe verlinkt die Klärungsliste")
+    pruef(pg.locator('#ub-klaerung a[href="#/vorgaenge/klaerung"]').count() == 1 and pg.locator("#ein-abschnitte a.aktiv").inner_text().strip() == "Import-Begriffe", "Einstellungen › Import-Begriffe verlinkt die Klärungsliste")
     # Fallansicht eines zweiten Kunden-Falls (zwei vorhandene) und eines Anlagen-Falls: Layout
     pg.goto(URL + "/#/vorgaenge/klaerung/" + f7["id"]); pg.wait_for_timeout(1200)
     kl_layout(pg, "fall_anlage", "kl-feld")

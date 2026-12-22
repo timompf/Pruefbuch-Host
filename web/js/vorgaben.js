@@ -24,7 +24,7 @@ const vgZeilen = () => {
 const peZeilen = () => VG.pe.map((e, i) => `<div class="vgmat vgpe"><input data-i="vgPe" data-n="${i}" data-f="t" value="${esc(e.t)}" maxlength="80" aria-label="Prüfergebnis ${i + 1}">
   <select data-c="vgPe" data-n="${i}" data-f="k" aria-label="Kategorie ${i + 1}">${[...PERG.KATEGORIEN, 'sonstiges'].map(k => `<option value="${k}" ${k === e.k ? 'selected' : ''}>${esc(PERG.KATEGORIE_NAMEN[k])}</option>`).join('')}</select>
   <button type="button" class="b mini" data-a="vgPeWeg" data-n="${i}" aria-label="Zeile entfernen">✕</button></div>`).join('');
-/** Einstellungen › Fristen & Prüfergebnisse (bis 20.12.2026 „Vorgaben“): Lebensdauer der Melder, Akkus, Prüfergebnisse der Melder */
+/** Einstellungen › Prüfvorgaben › Fristen & Prüfergebnisse (bis 20.12.2026 „Vorgaben“): Lebensdauer der Melder, Akkus, Prüfergebnisse der Melder */
 export function fristenAnsicht(c) {
   const v = F.vorgaben();
   if (!VG) VG = { ml: v.lebensdauer.map(m => ({ ...m })), pe: F.pruefergebnisse(), m: '' };
@@ -69,8 +69,8 @@ A.vgSpeichern = () => {
 };
 
 // ---------- Importvorlagen: Begriffe für die Importe und eigene Word-Vorlagen
-/** Einstellungen › Import-Begriffe (bis 20.12.2026 „Importvorlagen“, damals mit den Word-Vorlagen) */
-/** Einstellungen › Import-Begriffe (20.12.2026): je Bedeutung eine Zeile – was das Programm schon erkennt und ein eigenes Feld für weitere Begriffe.
+/** Einstellungen › Listen & Import › Import-Begriffe (bis 20.12.2026 „Importvorlagen“, damals mit den Word-Vorlagen) */
+/** Einstellungen › Listen & Import › Import-Begriffe (20.12.2026): je Bedeutung eine Zeile – was das Programm schon erkennt und ein eigenes Feld für weitere Begriffe.
  *  Bereiche: Spalten der Kundenliste (in Gruppen), Anlagentypen, Verträge, Meldertypen; Suche über Begriffe und Bedeutungen. */
 const IB = { such: '' };
 function ibBereiche() {

@@ -61,8 +61,8 @@ let PHN = null;   // Lastenheft 16.12.2026 (1.0b): Phasen des Auftrags { id: Nam
 /** Abschnitte Zeiten/Material des Auftrags: filter = Kennung der Phase, 'auftrag' (ohne Phase) oder '' (alle) */
 export function auftragAbschnitt(el, auId, teile, { filter = '', phasen = {} } = {}) { const au = hol(auId); AUID = auId; VORG = filter; PHN = phasen; if (au) for (const i of teile) ABSCHNITTE[i](el, au); }   // PHN bleibt für die Dialoge dieser Seite
 const phaseSp = x => PHN ? `<td>${esc(PHN[x.vorgang] || '')}</td>` : '';
-const phaseKopf = () => PHN ? '<th>Phase</th>' : '';
-const phaseFeld = () => PHN && Object.keys(PHN).length ? [['vorgang', 'Phase (optional)', 'wahl', { werte: Object.entries(PHN) }]] : [];
+const phaseKopf = () => PHN ? '<th>Schritt</th>' : '';
+const phaseFeld = () => PHN && Object.keys(PHN).length ? [['vorgang', 'Schritt (optional)', 'wahl', { werte: Object.entries(PHN) }]] : [];
 const phaseAus = x => VORG === 'auftrag' ? {} : PHN ? (x.vorgang ? { vorgang: x.vorgang } : {}) : phasenFelder();
 const buchungen = id => liste('buchung', x => x.auftrag === id && !x.weg && (!VORG || (VORG === 'auftrag' ? !x.vorgang : x.vorgang === VORG)));
 const phasenFelder = () => VORG && VORG !== 'auftrag' ? { vorgang: VORG } : {};
@@ -121,7 +121,7 @@ A.buStunde = async () => {
     ...(AN.length > 1 ? [['anlage', 'Anlage (optional)', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : []), ...(fa ? [['fahrzeit', 'Fahrzeit (h)', 'zahl'], ['km', 'Kilometer', 'zahl']] : []), ...phaseFeld()], { datum: heute(), techniker: S.benutzer.name, zone, vorgang: VORG !== 'auftrag' ? VORG : '', ...stundenHeute(au) }, 'bs-')}</div>`, {
     beiOk: d => {
       pflicht(d); const x = lesen(d), z = BU.stundenZeile({ ...x, zone: x.zone && x.zone !== zone ? x.zone : '' });   // Zone nur speichern, wenn sie von Auftrag/Kunde abweicht
-      if (!F.darfBuchen(au) && PE.schluessel(z.techniker) !== PE.schluessel(S.benutzer.name)) throw new Error('An diesem Auftrag buchst du nur deine eigenen Stunden: andere buchen der Projektleiter und die Techniker des Auftrags (Einstellungen › Benutzer & Rechte).');
+      if (!F.darfBuchen(au) && PE.schluessel(z.techniker) !== PE.schluessel(S.benutzer.name)) throw new Error('An diesem Auftrag buchst du nur deine eigenen Stunden: andere buchen der Projektleiter und die Techniker des Auftrags (Einstellungen › Benutzer & Techniker › Benutzer & Rechte).');
       if (buchungen(AUID).some(y => y.typ === 'stunde' && y.datum === z.datum && y.techniker === z.techniker)) throw new Error(`Für ${z.techniker} am ${de(z.datum)} gibt es schon eine Zeile. Bitte diese löschen und neu buchen.`);
       const vg = phaseAus(x); speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || (vg.vorgang && hol(vg.vorgang)?.anlage) || AN[0], ...vg, nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() });
     }

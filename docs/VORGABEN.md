@@ -77,6 +77,18 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### 20.12.2026
 - **Navigationsleiste links im Auftrag:** Alle Vorgänge liegen in einem (internen) Auftrag. Die Reiter der Auftragsseite stehen deshalb links in einer Leiste: je Schritt (Phase) eine Überschrift mit Standzeichen, darunter seine Abschnitte; kein „Mehr“ – Nebenabschnitte stehen grau unter einem Trennstrich. Überschriften lassen sich einklappen; aufgeklappt ist die geöffnete, den Klappzustand merkt sich das Gerät je Auftrag. Am Handy ist die Leiste eine Schublade hinter „☰“, darüber steht „Schritt › Abschnitt“. Umsetzung: `web/js/auftragsnav.js`, `web/js/ablaufleiste.js`; Entwurf `docs/superpowers/specs/2026-12-20-vorgangsnavigation-design.md`.
 
+### 21.12.2026 – Lesbarkeit und Bedienung auf PC und Handy
+- **Beide Plattformen gleichwertig:** Alles ist am PC und am Handy gut lesbar und bedienbar – geprüft hoch und quer sowie mit 130 % Schrift; keine Seite läuft über den Rand.
+- **Handy quer = Handy:** Querformat nutzt die einspaltige Handydarstellung. Neue Handyregeln in `web/app.css` immer mit `,(max-width:960px) and (max-height:480px)`, in JavaScript `istHandy()`/`istSchmal()` aus `web/js/breite.js`.
+- **„Schritt“, nicht „Phase“:** In der Oberfläche heißen die Teile eines Auftrags einheitlich „Schritt“. Interne Kürzel (z. B. `instandsetzung`) stehen nie in der Oberfläche.
+- **Tippflächen** auf Handy und Touch-Tablet mindestens 44 px hoch (Ausnahme: Felder der Melder-Matrix und des Plans).
+- **Abschließen ans Ende, Löschen ins Menü:** Die abschließende Aktion steht hinter dem letzten Eingabeschritt; Löschen und Abbrechen liegen unter „⋯“, nie direkt neben „Abschließen“.
+- **Kopf am Handy knapp:** Name, Stand, Hauptaktion; alles Weitere unter „⋯“, damit die Eingabe ohne Rollen beginnt. Am PC bleiben häufige Aktionen sichtbar.
+- **Einstellungen in vier Gruppen mit je zwei Reitern** (Persönlich, Firma, Vorgaben, Verwaltung). Neue Einstellungen kommen als Abschnitt in einen vorhandenen Reiter, nicht als neuer Reiter; am Handy alle Reiter in der Schublade „Bereiche“.
+- **Schrift nie unter 12 px** (`.8rem`); ausgenommen Zeichnungen, Pläne und Ausdrucke.
+- **Karten so hoch wie ihr Inhalt:** nebeneinander stehende Datenblöcke in `<div class="spalten dicht">`, keine leeren Flächen.
+- Jedes Eingabefeld und jeder Dialog hat einen Namen für Vorlesehilfen (`aria-label`/`aria-labelledby`), wenn keine Beschriftung daneben steht.
+
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.

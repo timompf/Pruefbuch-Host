@@ -39,7 +39,7 @@ export function pruefungDrucken(p, direkt) {
 }
 /** Protokoll in einem Fenster zeigen (mit Drucken) */
 export function vorschau(html, titel = 'Protokoll (Vorschau)') {
-  const w = document.createElement('dialog'); w.className = 'dlg breit vorschau';
+  const w = document.createElement('dialog'); w.className = 'dlg breit vorschau'; w.setAttribute('aria-label', titel);
   w.innerHTML = `<form method="dialog"><header><h2>${esc(titel)}</h2><button class="x" aria-label="Schließen">×</button></header><iframe class="protokoll" sandbox="allow-same-origin allow-modals" title="Protokoll"></iframe><footer><button class="b" value="zu">Schließen</button><button type="button" class="b primaer" id="vdruck">Drucken / PDF</button></footer></form>`;
   document.body.append(w); w.querySelector('iframe').srcdoc = html; w.showModal();
   w.querySelector('#vdruck').onclick = () => drucken(html);

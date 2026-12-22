@@ -7,7 +7,7 @@ import { esc } from './kern.js';
  *  → Promise: true (bis zum Ende bestätigt), { dorthin } (Sprung zu einer Stelle), null (geschlossen) */
 export function fuehrung({ titel, unter = '', punkte = [], ende }) {
   return new Promise(res => {
-    const d = document.createElement('dialog'); d.id = 'fuehrung'; d.className = 'fuehrung';
+    const d = document.createElement('dialog'); d.id = 'fuehrung'; d.className = 'fuehrung'; d.setAttribute('aria-label', titel);
     d.innerHTML = `<header><h2>${esc(titel)}</h2>${unter ? `<p class="mut klein">${esc(unter)}</p>` : ''}<div class="fu-balken" role="progressbar" aria-valuemin="0" aria-valuemax="${punkte.length}"><span></span></div></header>
       <ol class="fu-punkte" aria-label="Punkte">${punkte.map((p, i) => `<li class="fu-punkt" data-i="${i}"><span class="fu-z" aria-hidden="true">○</span> ${esc(p.kurz || p.name)}</li>`).join('')}</ol>
       <div id="fu-inhalt" tabindex="-1"></div><p class="fehler" aria-live="polite"></p>

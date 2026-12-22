@@ -137,8 +137,8 @@ try:
             # Abschlussprüfung I5: gelöschte Phase – Aufgaben bleiben ohne Phase bearbeitbar
             speichere(pg, "einsatz", "e97", {"anlage": "a1", "auftrag": "au9", "art": "instandsetzung", "titel": "wird gelöscht", "datum": "2026-12-04", "status": "offen"})
             speichere(pg, "aufgabe", "ag97", {"auftrag": "au9", "vorgang": "e97", "anlage": "a1", "titel": "Aufgabe der gelöschten Phase", "erledigt": False})
-            pg.goto(U.host + "/#/auftrag/au9/phase-e97/bericht"); pg.wait_for_selector('#ph-inhalt [data-a="esWeg"]')
-            pg.click('#ph-inhalt [data-a="esWeg"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "true"); pg.wait_for_timeout(400)
+            pg.goto(U.host + "/#/auftrag/au9/phase-e97/bericht"); pg.wait_for_selector('.phasenkopf [data-a="esWeg"]', state="attached")
+            pg.click(".phasenkopf details.mehr.punkte > summary"); pg.click('.phasenkopf [data-a="esWeg"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "true"); pg.wait_for_timeout(400)
             L.pruefe(hol(pg, "ag97").get("vorgang") == "", "Phase gelöscht: Aufgabe ohne Phase", hol(pg, "ag97"))
             pg.goto(U.host + "/#/kalender"); pg.wait_for_timeout(800)
             L.pruefe("Melder MG 3" not in pg.inner_text("#haupt"), "Aufgaben nicht im Kalender")

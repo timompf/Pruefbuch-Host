@@ -30,7 +30,7 @@ export function standListe(doks) {
 const GRUND = {
   mgverz: [i => i.gruppen > 0, 'keine Meldergruppen (Anlage oder Entwurf)'], geraete: [i => i.gruppen > 0, 'keine Meldergruppen (Anlage oder Entwurf)'],
   steuermatrix: [i => i.steuer > 0, 'keine Steuerungen'], ibnprotokoll: [i => !!i.ibn, 'keine Inbetriebnahme'], schallmessung: [i => i.messpunkte > 0, 'keine Messpunkte'],
-  uebergabe: [i => !!(i.uebergabe || i.unterweisung), 'keine Phase Übergabe oder Unterweisung im Auftrag'], unterweisung: [i => !!i.unterweisung, 'keine Phase Unterweisung im Auftrag'],
+  uebergabe: [i => !!(i.uebergabe || i.unterweisung), 'kein Schritt Übergabe oder Unterweisung im Auftrag'], unterweisung: [i => !!i.unterweisung, 'kein Schritt Unterweisung im Auftrag'],
   abnahme: [i => !!i.abnahme, 'kein Schritt Sachverständigenabnahme im Auftrag'], maengelbericht: [i => i.maengel > 0, 'keine offenen Mängel'],
 };
 /** Liegen die Daten für ein Dokument vor? info = { gruppen, steuer, ibn, messpunkte, uebergabe, unterweisung, abnahme, maengel } */

@@ -39,9 +39,9 @@ try:
                  "Serie: Regel und je Vorkommen ein Termin", [x["datum"] for x in S])
         L.pruefe(pg.locator("#au-termine .marke", has_text="Serie").count() == 4, "Serien-Zeichen in der Liste")
         # nach Phase
-        pg.click('[data-a="teAnsicht"][data-v="phase"]'); warte(pg, "document.querySelector('#au-termine h3') && document.querySelector('#au-termine').innerText.includes('Ohne Phase')")
+        pg.click('[data-a="teAnsicht"][data-v="phase"]'); warte(pg, "document.querySelector('#au-termine h3') && document.querySelector('#au-termine').innerText.includes('Ohne Schritt')")
         h = pg.locator("#au-termine h3").all_inner_texts()
-        L.pruefe(any(x.startswith("Errichtung (alt)") for x in h) and any(x.startswith("Ohne Phase 4") for x in h), "Ansicht nach Phase", h)
+        L.pruefe(any(x.startswith("Errichtung (alt)") for x in h) and any(x.startswith("Ohne Schritt 4") for x in h), "Ansicht nach Phase", h)
         pg.click('[data-a="teAnsicht"][data-v="datum"]')
         # nur dieser: Uhrzeit des 2. Vorkommens
         pg.click('#au-termine tr[data-termin="%s"] [data-a="teBearb"]' % S[1]["id"]); pg.wait_for_selector("dialog[open] #te-zeit")

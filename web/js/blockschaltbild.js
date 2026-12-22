@@ -816,7 +816,7 @@ function ringGeraetSvg(k, cx, cy) {
 }
 const kabelLabel = (k, x, y, a = 'middle') => kabelZeilen(k.kabel).map((z, i) => tx(x, y + i * 8.5, z, { g: 7.5, a, f: farbeVon(k) })).join('');
 const gleichesKabel = (a, b) => a && b && a.kabel === b.kabel && (a.farbe || '') === (b.farbe || '') && linieVon(a) === linieVon(b);
-/** Vorgabe der Auswahlliste „Kabeltypen“ (Einstellungen › Listen & Symbole › Auswahllisten › Blockschaltbild, Liste 13.12.2026) */
+/** Vorgabe der Auswahlliste „Kabeltypen“ (Einstellungen › Listen & Import › Auswahllisten › Blockschaltbild, Liste 13.12.2026) */
 export const kabelListe = () => [...new Set([...Object.values(KABEL), 'J-Y(St)Y 4×2×0,8', 'JE-H(St)H 2×2×0,8', E30.kabel, 'JE-H(St)H 4×2×0,8 E30', 'NHXH-J 3×1,5 E30', 'LWL'])];
 /** Verbindungen eines Rings, an denen der Kabeltyp steht (Liste 13.12.2026): die erste und jede, deren Kabel, Linie oder Farbe von der vorigen abweicht –
  *  über Reihen- und Blattumbrüche hinweg; die Rückleitung zur Zentrale zählt als letzte Verbindung. → Set der Kennungen */
