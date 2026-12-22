@@ -101,7 +101,14 @@ export async function start() {
   setInterval(() => { if (!timer) abgleich(); }, TAKT);      // während gesammelt wird, wartet der Takt auf das Sammeln (höchstens HOECHST)
   document.addEventListener('visibilitychange', () => { if (document.hidden) eilig(); else abgleich(); });
 }
+// Bezug (Anlage bzw. Auftrag) → Datensätze, je Art beim ersten Lesen gebildet und nach jeder Änderung der Art verworfen (22.12.2026):
+// Sonst liest jede Anlage der Übersicht alle Prüfungen, Termine, Mängel und Aufträge durch.
+const BEZUG = { anlage: d => Array.isArray(d.anlagen) ? [d.anlage, ...d.anlagen] : [d.anlage], auftrag: d => [d.auftrag] };
+const jeBezug = new Map();               // art -> { feld: Map(Kennung -> Set(id)) }
+const veraltet = r => jeBezug.delete(r.art);
+function entfernen(r) { alle.delete(r.id); nachArt.get(r.art)?.delete(r.id); veraltet(r); }
 function einsetzen(r) {
+  veraltet(r);
   r.dirty = r.dirty || {};
   alle.set(r.id, r);
   if (!nachArt.has(r.art)) nachArt.set(r.art, new Set());
@@ -114,6 +121,15 @@ export const hol = id => sicht(alle.get(id));
 export function liste(art, filter) {
   const out = [];
   for (const id of nachArt.get(art) || []) { const r = alle.get(id); if (!r || r.weg) continue; const x = sicht(r); if (!filter || filter(x)) out.push(x); }
+  return out;
+}
+/** wie liste(art, x => x[feld] === wert && filter(x)), ohne alle Datensätze der Art zu lesen; feld: 'anlage' (auch Aufträge mit mehreren Anlagen) oder 'auftrag' */
+export function listeVon(art, feld, wert, filter) {
+  if (!wert) return [];
+  let B = jeBezug.get(art); if (!B) jeBezug.set(art, B = {});
+  let m = B[feld];
+  if (!m) { m = B[feld] = new Map(); for (const id of nachArt.get(art) || []) { const r = alle.get(id); if (r && !r.weg) for (const k of BEZUG[feld](r.d)) if (k) { if (!m.has(k)) m.set(k, new Set()); m.get(k).add(id); } } }
+  const out = []; for (const id of m.get(wert) || []) { const x = hol(id); if (x && (!filter || filter(x))) out.push(x); }
   return out;
 }
 export const istLokal = id => { const r = alle.get(id); return !!r && (Object.keys(r.dirty).length > 0 || r.wegDirty); };
@@ -171,6 +187,7 @@ const fehlerMelden = e => toast('Speichern auf dem Gerät fehlgeschlagen: ' + (e
 // am Ende eine IndexedDB-Transaktion, ein zaehlen, eine Meldung mit allen Kennungen, ein bald() – auch nach einer Ausnahme in fn (nach dem Rücksetzen)
 let offenerStapel = null;   // { recs: Map(id → Datensatz), weg: Set(id), ids: Set(id), bald }
 function geschrieben(r, abgleichen) {
+  veraltet(r);
   const st = offenerStapel;
   if (!st) { persist([r]).catch(fehlerMelden); zaehlen(); geaendert([r.id]); if (abgleichen) bald(); return; }
   st.recs.set(r.id, r); st.weg.delete(r.id); st.ids.add(r.id); if (abgleichen) st.bald = true;
@@ -196,7 +213,7 @@ export function zuruecksetzen(id, s) {
 /** neu angelegten, nie abgeglichenen Datensatz spurlos verwerfen (kein Löschvermerk, nichts zum Abgleichen). false, wenn er schon abgeglichen ist */
 export function verwerfeNeu(id) {
   const r = alle.get(id); if (!r || r.v > 0) return false;
-  alle.delete(id); nachArt.get(r.art)?.delete(id);
+  entfernen(r);
   if (offenerStapel) { offenerStapel.recs.delete(id); offenerStapel.weg.add(id); offenerStapel.ids.add(id); return true; }
   if (idb && !S.geraet) req(tx('daten', 'readwrite').delete(id)).catch(() => {});
   zaehlen(); geaendert([id]);
@@ -279,7 +296,7 @@ export async function plusAnlage(id) { await ruhe(); if (S.umfang !== 'zugewiese
 export async function bereinigen(umfang, plusBehalten) {
   await ruhe();
   let n = 0;
-  for (const r of [...alle.values()]) { if (Object.keys(r.dirty).length || r.wegDirty) continue; alle.delete(r.id); nachArt.get(r.art)?.delete(r.id); await req(tx('daten', 'readwrite').delete(r.id)); n++; }
+  for (const r of [...alle.values()]) { if (Object.keys(r.dirty).length || r.wegDirty) continue; entfernen(r); await req(tx('daten', 'readwrite').delete(r.id)); n++; }
   S.seq = 0; await metaSetz('seq', 0); S.sicht = null; await metaSetz('sicht', null);
   S.umfang = umfang === 'zugewiesen' ? 'zugewiesen' : ''; if (!S.umfang || !plusBehalten) S.plus = [];
   await metaSetz('umfang', S.umfang); await metaSetz('plus', S.plus);
@@ -327,7 +344,7 @@ async function kontaktMerken() {
   e.kontakt = Date.now(); await metaSetz('offline', off);
 }
 async function allesLeeren() {
-  alle.clear(); nachArt.clear(); S.seq = 0;
+  alle.clear(); nachArt.clear(); jeBezug.clear(); S.seq = 0;
   await req(tx('daten', 'readwrite').clear());
   await metaSetz('seq', 0);
 }
@@ -410,7 +427,7 @@ async function senden() {
         for (const k of Object.keys(r.listenBasis)) if (r.dirty[k]) { const u = listeUmsetzen(e.d[k], lokal[k], k in alt ? basisAus(alt[k]) : r.listenBasis[k]); lokal[k] = u.liste; r.d[k] = u.liste; lb[k] = u.basis; }
         r.listenBasis = Object.keys(lb).length ? lb : undefined;
       }
-      r.d = Object.assign(e.d, lokal); r.v = e.v; r.weg = e.weg; r.wegDirty = false; r.wiederDirty = false;
+      r.d = Object.assign(e.d, lokal); r.v = e.v; r.weg = e.weg; r.wegDirty = false; r.wiederDirty = false; veraltet(r);
       if (e.revision_zusammen) {   // zweiter Abschluss (P4)
         toast(zusammenText(r.art, e.revision_zusammen));
         const o = abschluesseLesen(); if (o[r.id]) { delete o[r.id]; abschluesseSchreiben(o); }
@@ -428,8 +445,8 @@ async function senden() {
       r.dirty = {}; r.wegDirty = false; r.wiederDirty = false; r.listenBasis = undefined;
       try {
         const s = await api('daten/' + encodeURIComponent(f.id));
-        if (s.fehlt) { alle.delete(r.id); nachArt.get(r.art)?.delete(r.id); await req(tx('daten', 'readwrite').delete(r.id)); }
-        else { r.d = s.d; r.v = s.v; r.weg = s.weg; geaenderte.push(r); }
+        if (s.fehlt) { entfernen(r); await req(tx('daten', 'readwrite').delete(r.id)); }
+        else { r.d = s.d; r.v = s.v; r.weg = s.weg; veraltet(r); geaenderte.push(r); }
       } catch (e) { }
     }
     await persist(geaenderte); geaendert(geaenderte.map(r => r.id), 'abgleich');
@@ -457,7 +474,7 @@ async function holen(voll) {
         // je Id geführte Liste noch nicht gesendet (P2.2): auf den neuen Stand umsetzen – sonst ginge ein woanders angelegter Eintrag verloren
         // (r.v steigt, der Server sähe keine Änderung seit der Basis und übernähme die Liste ganz)
         for (const k of Object.keys(r.listenBasis || {})) if (r.dirty[k]) { const u = listeUmsetzen(e.d[k], lokal[k], r.listenBasis[k]); lokal[k] = u.liste; r.listenBasis[k] = u.basis; }
-        r.d = Object.assign(e.d, lokal); r.v = e.v; if (!r.wegDirty && !r.wiederDirty) r.weg = e.weg;
+        r.d = Object.assign(e.d, lokal); r.v = e.v; if (!r.wegDirty && !r.wiederDirty) r.weg = e.weg; veraltet(r);
       }
       neu.push(r);
     }
@@ -468,7 +485,7 @@ async function holen(voll) {
   }
   if (bereinigen) {
     const weg = [...alle.values()].filter(r => !erhalten.has(r.id) && !Object.keys(r.dirty).length && !r.wegDirty && r.v > 0);
-    for (const r of weg) { alle.delete(r.id); nachArt.get(r.art)?.delete(r.id); await req(tx('daten', 'readwrite').delete(r.id)); }
+    for (const r of weg) { entfernen(r); await req(tx('daten', 'readwrite').delete(r.id)); }
     if (weg.length) geaendert(weg.map(r => r.id), 'server');
   }
 }

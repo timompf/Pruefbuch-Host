@@ -29,7 +29,8 @@ export const zahl = v => { if (v === '' || v == null) return NaN; return +String
 export const komma = (v, st = 2) => isFinite(v) ? (Math.round(v * 10 ** st) / 10 ** st).toLocaleString('de-DE') : '';
 export const mehrzahl = (n, e, m) => `${n} ${n === 1 ? e : m}`;
 export const klein = s => String(s || '').toLocaleLowerCase('de');
-export const sortDe = (a, b) => String(a || '').localeCompare(String(b || ''), 'de', { numeric: true });
+const ORDNUNG = new Intl.Collator('de', { numeric: true });   // einmal anlegen: localeCompare mit Optionen ist bei langen Listen ein Vielfaches langsamer
+export const sortDe = (a, b) => ORDNUNG.compare(String(a || ''), String(b || ''));
 
 /** Bereichsliste „1-12, 15“ → [1..12, 15] */
 export function nummern(t, max = 999) {

@@ -96,10 +96,15 @@ function gegenueber(z) {
  *  (je Index die größte Höhe der drei Spalten). Am Handy (Karten) liegen die Spalten untereinander: dann ohne Angleichen. */
 export function dzAngleichen(w = document) {
   if (typeof window === 'undefined' || istSchmal()) return;
+  // Erst alles zurücksetzen, dann alles messen, dann alles setzen (22.12.2026): im Wechsel berechnete der Browser das Layout für jeden Eintrag neu
+  const R = [];
   for (const tr of w.querySelectorAll('table.k-imp tbody tr')) {
     const S = ['td.ki-vorh', 'td.ki-imp', 'td.ki-abw'].map(q => [...(tr.querySelector(q)?.querySelectorAll(':scope > .dz') || [])]);
-    const n = Math.max(...S.map(x => x.length)); for (let i = 0; i < n; i++) { const E = S.map(x => x[i]).filter(Boolean); E.forEach(e => { e.style.minHeight = ''; }); const h = Math.max(...E.map(e => e.getBoundingClientRect().height)); E.forEach(e => { e.style.minHeight = h + 'px'; }); }
+    const n = Math.max(...S.map(x => x.length)); for (let i = 0; i < n; i++) R.push(S.map(x => x[i]).filter(Boolean));
   }
+  for (const E of R) for (const e of E) e.style.minHeight = '';
+  const H = R.map(E => Math.max(...E.map(e => e.getBoundingClientRect().height)));
+  R.forEach((E, i) => E.forEach(e => { e.style.minHeight = H[i] + 'px'; }));
 }
 /** Eine Zeile der Übersicht. W = { aus:Set, aenderungAus:Set, kuendDatei:Set (bestätigte Kündigungen laut Datei), rueckfragen:{} } */
 export function zeileHtml(z, W, P) {

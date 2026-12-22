@@ -2,6 +2,7 @@
 // Darstellung und Bedienung; die Regeln (Gegenüberstellung, Feldwahl, Entscheidungen, Doppelsuche) stehen rein in klaerung.js.
 import { A, UI, $, $$, esc, de, dialog, toast, klein, sortDe, heute, uid, jetztIso, mehrzahl } from './kern.js';
 import { hol, liste, speichere, S, schnappschuss, zuruecksetzen, verwerfeNeu, stapel, dateienListe, warteschlange } from './speicher.js';
+import { suchwort, tippen } from './suche.js';
 import * as F from './fach.js';
 import * as KL from './klaerung.js';
 import { anwenden } from './importuebernahme.js';
@@ -35,7 +36,7 @@ const quelleText = f => f.bestand ? `Bestand (Doppelsuche)<br><small class="mut"
   : `${esc(f.quelle?.datei || '')}<br><small class="mut">${esc(de(f.quelle?.datum || ''))}${(f.zeilen || []).length ? ` · Zeile ${esc(f.zeilen.join(', '))}` : ''}</small>`;
 const statusMarke = f => f.status === 'erledigt' ? '<span class="marke grau">entschieden</span>' : '<span class="marke lila">offen</span>';
 function listeHtml() {
-  const alle = liste('klaerung'), n = alle.filter(k => k.status !== 'erledigt').length, s = klein(Z.suche).trim();
+  const alle = liste('klaerung'), n = alle.filter(k => k.status !== 'erledigt').length, s = klein(suchwort(Z.suche));
   const gruende = [...new Set(alle.flatMap(k => String(k.grund || '').split(' / ')).filter(Boolean))].sort(sortDe);
   const such = f => klein([f.grund, f.quelle?.datei, f.import?.kunde?.name, f.import?.kunde?.nr, ...(f.import?.kunde?.nrs || []), f.import?.anlage?.anr, f.import?.anlage?.objekt,
     ...(f.kandidaten || []).map(id => { const x = hol(id); return x ? [x.name, x.nr, x.bez, x.anr, hol(x.objekt)?.name].join(' ') : ''; })].join(' '));
@@ -49,7 +50,7 @@ function listeHtml() {
   return `<div class="titelzeile"><h2>Klärungsliste <small class="mut">(<span id="kl-offen">${n}</span> offen)</small></h2><div class="knopfreihe"><button class="b" data-a="klDoppel">Mögliche Doppel suchen</button></div></div>
     <p class="mut kl-erklaerung">Unklare Kunden und Anlagen aus dem Kundenlisten-Import und mögliche Doppel im Bestand. Je Fall: vorhanden und importiert nebeneinander, Feldwahl, dann entscheiden – Zusammenführen, nur einen behalten, beide behalten oder später.</p>
     ${Z.meldung ? `<p class="hinweis" id="kl-meldung">${esc(Z.meldung)}</p>` : ''}
-    <div class="werkzeug"><input type="search" id="kl-suche" placeholder="Suchen: Kunde, Kunden-Nr., Objekt, Anlagennummer, Datei …" value="${esc(Z.suche)}" data-i="klSuche" aria-label="Klärungsfälle suchen">
+    <div class="werkzeug"><input type="search" id="kl-suche" placeholder="Suchen ab 2 Zeichen: Kunde, Kunden-Nr., Objekt, Anlagennummer, Datei …" value="${esc(Z.suche)}" data-i="klSuche" aria-label="Klärungsfälle suchen">
       <select data-c="klArt" aria-label="Art">${opt('', 'Kunden und Anlagen', Z.art)}${opt('kunde', 'Kunden', Z.art)}${opt('anlage', 'Anlagen', Z.art)}</select>
       <select data-c="klGrund" aria-label="Grund">${opt('', 'Alle Gründe', Z.grund)}${gruende.map(g => opt(g, g, Z.grund)).join('')}</select>
       <select data-c="klStatus" aria-label="Status">${opt('offen', 'Offene', Z.status)}${opt('erledigt', 'Entschiedene', Z.status)}${opt('alle', 'Alle', Z.status)}</select></div>
@@ -152,7 +153,7 @@ export function klaerungFall(id) { location.hash = '#/vorgaenge/klaerung/' + enc
 
 const fallId = () => decodeURIComponent((location.hash.match(/^#\/vorgaenge\/klaerung\/([^/]+)/) || [])[1] || '');
 const still = () => UI.neuZeichnen();
-A.klSuche = el => { Z.suche = el.value; clearTimeout(A._kl); A._kl = setTimeout(() => { still(); const i = $('#kl-suche'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 200); };
+A.klSuche = el => tippen(Z, el.value, () => { if (!$('#kl-suche')) return; still(); const i = $('#kl-suche'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } });
 A.klArt = el => { Z.art = el.value; still(); };
 A.klGrund = el => { Z.grund = el.value; still(); };
 A.klStatus = el => { Z.status = el.value; still(); };

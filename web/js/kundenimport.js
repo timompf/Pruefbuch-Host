@@ -2,6 +2,7 @@
 // Zustand, Lesen/Zuordnen und Übernahme; die Darstellung der Importübersicht (Spec 4.8) steht in importansicht.js
 import { A, UI, $, esc, dialog, felder, lesen, toast, mehrzahl, heute, jetztIso, herunterladen, uid, klein } from './kern.js';
 import { hol, liste, speichere, S, schnappschuss, zuruecksetzen, verwerfeNeu, stapel, beobachte } from './speicher.js';
+import { suchwort, tippen } from './suche.js';
 import * as F from './fach.js';
 import { tabelleLesen } from './importe.js';
 import { kundenPlanen, NAMEN, FELDER_EDIT, LISTE_KOPF, kundenlisteZeilen } from './kundenplan.js';
@@ -83,12 +84,12 @@ export function kundenImportAnsicht(el = $('#haupt')) {
     h += `<div class="titelzeile"><h2>Übersicht</h2><p class="mut ki-klaerung">${klaerungLink()}</p></div>${kachelnHtml(P, n, KI.filter)}`;
     h += rueckfragenHtml(P, KI.rueckfragen) + kuendigungHtml(P, KI.kuendigen, o.vollstaendig);
     // Zeilen: Filter (Kachel) und Suche, sortiert nach Handlungsbedarf, 300 je Seite
-    const f = filterVon(KI.filter), s = klein(KI.suche).trim();
+    const f = filterVon(KI.filter), s = klein(suchwort(KI.suche));
     const Z = sortiert(P).filter(z => f(z) && passtSuche(z, s)), seiten = Math.max(1, Math.ceil(Z.length / JE_SEITE));
     KI.seite = Math.min(KI.seite, seiten - 1);
     const kt = KACHELN.find(x => x[0] === KI.filter);
     h += `<div class="titelzeile"><h2>Zeilen${KI.filter !== 'alle' ? ` <small class="mut">– ${esc(kt[1])}</small>` : ''}</h2></div>
-      <div class="werkzeug"><input type="search" id="ki-suche" placeholder="Suchen: Kunde, Kunden-Nr., Objekt, Anlagennummer, Typ, Techniker …" value="${esc(KI.suche)}" data-i="kiSuche" aria-label="Zeilen suchen"></div>
+      <div class="werkzeug"><input type="search" id="ki-suche" placeholder="Suchen ab 2 Zeichen: Kunde, Kunden-Nr., Objekt, Anlagennummer, Typ, Techniker …" value="${esc(KI.suche)}" data-i="kiSuche" aria-label="Zeilen suchen"></div>
       ${tabelleHtml(Z.slice(KI.seite * JE_SEITE, (KI.seite + 1) * JE_SEITE), { aus: KI.aus, aenderungAus: KI.aenderungAus, kuendDatei: KI.kuendDatei, rueckfragen: KI.rueckfragen }, P)}
       <div class="werkzeug ki-seiten" id="ki-seiten"><button class="b" data-a="kiSeite" data-s="-1" ${KI.seite ? '' : 'disabled'}>‹ Zurück</button><span>Seite ${KI.seite + 1} von ${seiten} · ${mehrzahl(Z.length, 'Zeile', 'Zeilen')}</span><button class="b" data-a="kiSeite" data-s="1" ${KI.seite < seiten - 1 ? '' : 'disabled'}>Weiter ›</button></div>`;
     const nz = P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !KI.aus.has(z.zeile)).length, kl = n.klaerungenNeu + n.klaerungenAktualisiert + n.klaerungenWiederOffen;
@@ -118,7 +119,7 @@ A.kiBlatt = el => { KI.blatt = +el.value; KI.rows = KI.blaetter[KI.blatt].rows; 
 A.kiKachel = el => { if (el.dataset.f === 'kuendigung') { document.getElementById('ki-kuendigen')?.scrollIntoView({ block: 'start' }); return; }   // Vorschläge stehen in der Kündigungsliste, nicht in den Zeilen
   KI.filter = KI.filter === el.dataset.f ? 'alle' : el.dataset.f; KI.seite = 0; zeichnen(); };
 A.kiSeite = el => { KI.seite = Math.max(0, KI.seite + +el.dataset.s); zeichnen(); $('#ki-suche')?.scrollIntoView?.({ block: 'start' }); };
-A.kiSuche = el => { KI.suche = el.value; clearTimeout(A._ki); A._ki = setTimeout(() => { KI.seite = 0; zeichnen(); const i = $('#ki-suche'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 200); };
+A.kiSuche = el => tippen(KI, el.value, () => { if (!$('#ki-suche')) return; KI.seite = 0; zeichnen(); const i = $('#ki-suche'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } });
 A.kiAus = el => { const z = +el.dataset.z; el.value === 'ja' ? KI.aus.delete(z) : KI.aus.add(z); zeichnen(); };
 A.kiAend = el => { if (el.dataset.kd) { el.checked ? (KI.kuendDatei.add(el.dataset.k), KI.aenderungAus.delete(el.dataset.k)) : KI.kuendDatei.delete(el.dataset.k); zeichnen(); return; }   // Kündigung laut Datei: ausdrücklich bestätigen
   el.checked ? KI.aenderungAus.delete(el.dataset.k) : KI.aenderungAus.add(el.dataset.k); zeichnen(); };
