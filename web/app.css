@@ -1375,6 +1375,7 @@ table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}tab
   #nb-liste .nb-wahl{display:flex;margin:0 0 10px}#nb-liste .nb-wahl .b{flex:1 1 50%;justify-content:center;min-height:40px}
   #nb-liste .nb-knoepfe{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}#nb-liste .nb-knoepfe>.b{flex:1 1 auto;justify-content:center;text-align:center;padding-left:10px;padding-right:10px}
   #nb-liste .reiterleiste{margin:0 0 8px}
+  body.nb-an #wechsel{left:calc(var(--menue-b) + var(--nb-b))}      /* Touch-Geräte: „weiter / zurück“ liegt nur unter der Seite, nicht über der Liste */
   /* „Seite allein öffnen“ rechts oben in der Pfadzeile der Seite; eigenes Element, damit es beim Neuzeichnen der Seite stehen bleibt */
   body.nb-wahl-da #nb-allein{display:block;position:relative;height:0;max-width:1500px;margin-left:calc(var(--menue-b) + var(--nb-b));z-index:2}
   #nb-allein .b{position:absolute;right:16px;top:12px;gap:6px;min-height:32px}
@@ -1432,7 +1433,7 @@ table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}tab
   :root[data-aufbau=app] #hauptmenue a:focus-visible{outline-color:var(--blau);outline-offset:-2px}
   :root[data-aufbau=app]:has(body.nb-an) #hauptmenue{padding:8px 4px}
   :root[data-aufbau=app]:has(body.nb-an) #hauptmenue a{flex-direction:column;gap:3px;padding:7px 2px;font-size:.8rem;line-height:1.15;text-align:center;overflow-wrap:anywhere}
-  :root[data-aufbau=app] main#haupt{margin-left:var(--menue-b)}
+  :root[data-aufbau=app] main#haupt{margin-left:var(--menue-b)}:root[data-aufbau=app] body:not(.nb-an) #wechsel{left:var(--menue-b)}
   :root[data-aufbau=app] body.nb-an main#haupt{margin-left:calc(var(--menue-b) + var(--nb-b))}
   :root[data-aufbau=app] :is(.karte,.kachel){border-color:transparent;box-shadow:0 1px 2px rgba(0,0,0,.07),0 3px 10px rgba(0,0,0,.05)}
   :root[data-aufbau=app]:not([data-form]):not([data-farbe=papier]) :is(.karte,.kachel,.nb-eintraege a,.seitenmenue,.auftragsnav,.nb-leer){border-radius:16px}

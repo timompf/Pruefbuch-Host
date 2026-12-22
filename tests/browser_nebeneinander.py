@@ -118,6 +118,13 @@ try:
         pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(400)
         L.pruefe(pg.is_visible("#menue-knopf") and not pg.is_visible("#hauptmenue") and pg.evaluate("getComputedStyle(document.querySelector('.kopf')).backgroundColor") == pg.evaluate("(() => { const t = document.createElement('i'); t.style.color = 'var(--flaeche)'; document.body.append(t); const r = getComputedStyle(t).color; t.remove(); return r; })()"), "Handy: Aufbau wirkt nicht, Kopf und Menüknopf wie bisher")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
+        # ---- Touch-Gerät ab 1180 px: die Leiste „weiter / zurück“ unten verdeckt weder Liste noch Menü
+        c = b.new_context(viewport={"width": 1280, "height": 800}, has_touch=True, is_mobile=True); pt = c.new_page()
+        pt.goto(U.host); pt.fill("#f-login", "admin"); pt.fill("#f-passwort", PW["admin"]); pt.click("#anm button.primaer"); pt.wait_for_selector("#haupt")
+        pt.evaluate("async () => { const m = await import('./js/speicher.js'); for (let i = 0; i < 300 && !m.hol('a1'); i++) await new Promise(r => setTimeout(r, 100)); localStorage.setItem('servicebuch-ansicht', 'nb'); }")
+        geh(pt, "#/anlage/a1", "#haupt .seitenmenue"); pt.wait_for_selector("#wechsel"); w = pt.evaluate("[document.querySelector('#wechsel').getBoundingClientRect().left, document.querySelector('#nb-liste').getBoundingClientRect().right]")
+        L.pruefe(w[0] >= w[1] - 1, "Touch: Leiste „weiter / zurück“ nur unter der Seite, die Liste bleibt frei", w)
+        c.close()
         b.close()
 finally:
     U.ende() if hasattr(U, "ende") else None
