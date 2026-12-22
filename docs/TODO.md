@@ -4,7 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
-- Installation für Windows und Linux: Entwurf `docs/superpowers/specs/2026-12-22-installation-windows-linux-design.md`, Umfang vom Auftraggeber noch freizugeben (Branch `claude/project-thread-x2yw5q`, Claude/Timon)
+- Installation für Windows und Linux (MSI, Flatpak, Linux-Server): umgesetzt, Pull Request #114 (Branch `claude/project-thread-x2yw5q`, Claude/Timon). Von Hand zu prüfen – **Timon**: Fenster des Windows-Setups, Bluetooth aus dem Flatpak, Start nach einem Neustart.
 
 ## Geplant
 - Reiterleisten außerhalb des Auftrags (Anlage, Einstellungen u. a.): bei genug Platz alle Reiter in der Zeile, „Mehr“ nur bei zu schmaler Zeile (Vorgabe 20.12.2026). Ein Ansatz in `web/js/leiste.js` steht im geschlossenen Pull Request #80.
