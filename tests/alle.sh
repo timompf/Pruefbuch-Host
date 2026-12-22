@@ -30,7 +30,7 @@ if [ "$1" = "--browser" ]; then
     # Tests mit Zeitmessung (ALLEIN, z. B. „Vorschau von 3 000 Zeilen in < 5 s“) laufen danach allein – parallel teilten sie sich den Prozessor und wackelten.
     ALLEIN="browser_import"
     rm -f tests/ergebnisse/*.stand
-    for f in tests/browser_ueberlappung.py tests/browser_layout.py $(ls tests/browser_*.py | grep -v "browser_ueberlappung\|browser_layout"); do
+    for f in tests/browser_ueberlappung.py tests/browser_layout.py $(ls tests/browser_*.py | grep -v "browser_ueberlappung\.py\|browser_layout\.py"); do
       echo " $ALLEIN " | grep -q " $(basename "$f" .py) " && continue
       [ -f "$f" ] || continue
       while [ "$(jobs -rp | wc -l)" -ge "$PARALLEL" ]; do wait -n; done

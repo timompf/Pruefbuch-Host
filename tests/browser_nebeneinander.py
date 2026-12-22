@@ -89,8 +89,8 @@ try:
         L.pruefe(l["liste"] is None and not pg.evaluate("document.body.classList.contains('nb-an')") and l["haupt"]["l"] < 200, "im Schritt (Wartung) keine Liste: Arbeitsfläche so breit wie bisher", l)
         geh(pg, "#/auftrag/au1"); L.pruefe(pg.is_visible("#nb-liste") and pg.get_attribute("#nb-liste a[data-nb=au1]", "aria-current") == "true", "zurück im Auftrag: Liste wieder da")
         # ---- schmal und Handy: einspaltig
-        pg.set_viewport_size({"width": 1100, "height": 900}); pg.wait_for_timeout(400); geh(pg, "#/")
-        L.pruefe(not pg.is_visible("#nb-liste") and pg.locator("#haupt table.liste.k-ue").count() == 1 and not pg.is_visible(".nb-wahl"), "1100 px: einspaltig, kein Schalter")
+        pg.set_viewport_size({"width": 980, "height": 900}); pg.wait_for_timeout(400); geh(pg, "#/")
+        L.pruefe(not pg.is_visible("#nb-liste") and pg.locator("#haupt table.liste.k-ue").count() == 1 and not pg.is_visible(".nb-wahl"), "980 px: einspaltig, kein Schalter")
         pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(400); geh(pg, "#/anlage/a1")
         L.pruefe(not pg.is_visible("#nb-liste") and pg.evaluate(LAGE)["breit"] <= 0, "Handy: einspaltig, keine Überbreite")
         pg.set_viewport_size({"width": 1440, "height": 950}); pg.wait_for_timeout(400)
@@ -98,7 +98,7 @@ try:
         # ---- Aufbau „Wie die App“
         qvor = pg.evaluate("(() => { const q = document.querySelector('#nb-liste .qfelder .q'), c = getComputedStyle(q); return [c.backgroundColor, c.color, c.borderRadius, c.fontSize]; })()")
         geh(pg, "#/einstellungen/konto/darstellung", "#einh h2")
-        L.pruefe([o.strip() for o in pg.locator('[data-k="aufbau"] option').all_inner_texts()] == ["Klassisch (Menü oben)", "Wie die App (Menü links)"] and pg.input_value('[data-k="aufbau"]') == "", "Darstellung: Aufbau wählbar, Voreinstellung „Klassisch“")
+        L.pruefe([o.strip() for o in pg.locator('[data-k="aufbau"] option').all_inner_texts()] == ["Klassisch", "Wie die App"] and pg.input_value('[data-k="aufbau"]') == "", "Darstellung: Aufbau wählbar, Voreinstellung „Klassisch“")
         pg.select_option('[data-k="aufbau"]', "app"); pg.wait_for_timeout(400)
         m = pg.evaluate("(() => { const n = document.querySelector('#hauptmenue').getBoundingClientRect(), h = document.querySelector('#haupt').getBoundingClientRect(), k = document.querySelector('.kopf').getBoundingClientRect(); return { nl: n.left, nr: Math.round(n.right), nt: Math.round(n.top), kb: Math.round(k.bottom), hl: Math.round(h.left), sym: [...document.querySelectorAll('#hauptmenue .mi')].filter(e => e.getBoundingClientRect().width).length, breit: document.documentElement.scrollWidth - innerWidth }; })()")
         L.pruefe(pg.evaluate("document.documentElement.dataset.aufbau") == "app" and m["nl"] == 0 and m["nt"] == m["kb"] and m["hl"] >= m["nr"] and m["sym"] == 9 and m["breit"] <= 0, "Wie die App: Menü links unter der Leiste mit 9 Symbolen, Seite daneben", m)
