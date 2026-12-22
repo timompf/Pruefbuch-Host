@@ -12,6 +12,7 @@ import * as DK from './dokkopf.js';
 import { teilnehmerQuelle } from './ringquelle.js';
 import { tnMitFeld } from './blockschaltbild.js';
 import { listeEntwurf } from './ibnanlage.js';
+import * as ZA from './zentralenart.js';
 
 let DID = '';
 /** Dokument erzeugen; ergänzt für das Geräteverzeichnis (Liste vom 14.12.2026, D2) Typliste, Teilnehmer (Ringliste, sonst leer), Netzteile, Meldertyp-Namen */
@@ -151,14 +152,28 @@ A.dkVorlage = async () => {
 };
 A.dkBsb = async el => {
   const { a, p, kontext } = DOK_KONTEXT, c = kontext(), M = await import('./bsbeditor.js'), art = el.dataset.art;   // an der Anlage: p = null, Daten der Anlage
-  let o = {};
-  if (art === 'zentrale') { o = await dialog('Blockschaltbild Zentrale/Peripherie', felder([['fibs', 'FAT, FBF und Prüfmelder', 'wahl', { werte: [['gruppe', 'als Gruppe FIBS'], ['einzeln', 'als einzelne Geräte']], pflicht: true }], ['cat7', 'Netzwerkleitung (Cat. 7)', 'check'], ['pa', 'Potentialausgleich', 'check']], { fibs: 'gruppe' }, 'bo-'), { okText: 'Erzeugen', beiOk: d => lesen(d) }); if (!o) return; }
+  const rd = ringDaten(a, p, p ? c.entwurf : null), netz = p ? listeEntwurf(p, 'netz', a) : a.netz || [];
+  // Liste vom 14.12.2026 (D4): nur die erfassten Geräte – Entwurf (Bestand + neu) bzw. Anlage. Altgeräte ohne Kategorie: kat/unterart aus Typliste
+  // bzw. Namen (Abschluss-Review 15.12.2026), nur für dieses Bild
+  const G = F.fwpAbleiten(p ? listeEntwurf(p, 'geraeteliste', a) : a.geraeteliste || []), ZE = ZA.zentralenErfasst({ ...a, geraete: G });
+  const BS = await import('./blockschaltbild.js'), V = ZA.vorauswahl({ typ: a.typ, erfasst: BS.fwpArten(G), ue: a.ue || (a.uegeraete || []).length > 0, netz, geraete: G });
+  let o = { zentralen: ZE, fwp: G, uv: V.uv }, T = rd.T;
   // Ringe, Netzwerk und Bedienteile entstehen ohne Rückfrage (Liste 12.12.2026) und werden im Editor angepasst
-  const rd = ringDaten(a, p, p ? c.entwurf : null);
-  // Liste vom 14.12.2026 (D4): nur die erfasste Feuerwehrperipherie – Geräte des Entwurfs (Bestand + neu) bzw. der Anlage; ohne Geräte keine Vorgabekette
-  // Altgeräte ohne Kategorie: kat/unterart aus Typliste bzw. Namen (Abschluss-Review 15.12.2026), nur für dieses Bild
-  const fwp = F.fwpAbleiten(p ? listeEntwurf(p, 'geraeteliste', a) : a.geraeteliste || []);
-  const id = M.bsbErzeugen(a, p, c.kopf, art, { ...o, teilnehmer: rd.T, entwurf: c.entwurf, fwp, netz: p ? listeEntwurf(p, 'netz', a) : a.netz || [] });
+  if (art === 'zentrale') {
+    // 22.12.2026: angeboten wird, was zum Anlagentyp passt; vorausgewählt nur, was an der Anlage erfasst ist; andere Zentralen immer auf Wunsch
+    const W = M.andereZentralen(a, G), wf = z => 'w_' + W.indexOf(z);
+    const abschnitt = (titel, inhalt) => `<fieldset class="feld breit"><legend>${esc(titel)}</legend><div class="raster">${inhalt}</div></fieldset>`;
+    const x = await dialog('Blockschaltbild Zentrale/Peripherie', `<p class="mut klein">Vorausgewählt ist, was an der Anlage erfasst ist. Alles lässt sich im Editor ändern.</p>
+      ${abschnitt('Zentralen', `<p class="breit" id="bo-haupt"><b>${esc(ZA.zKurz({ zart: ZA.zartVonTyp(a.typ) }))}</b> – ${esc(ZE[0].name)}</p>${felder(W.map(z => [wf(z), z.text, 'wahl', { werte: [['nicht', 'nicht zeichnen'], ['klein', 'kleiner Block rechts'], ['gross', 'große Zentrale links']] }]), Object.fromEntries(W.map(z => [wf(z), z.eigen ? 'gross' : 'nicht'])), 'bo-')}`)}
+      ${V.fibsZeigen || V.teile.length ? abschnitt('Peripherie', felder([...(V.fibsZeigen ? [['fibs', 'FAT und FBF', 'wahl', { werte: [['keine', 'nicht zeichnen'], ['gruppe', 'als Gruppe FIBS'], ['einzeln', 'als einzelne Geräte'], ['FAT', 'nur FAT'], ['FBF', 'nur FBF']], breit: true }]] : []), ...V.teile.map(t => [t.id, t.name, 'check'])], { fibs: V.fibs, ...Object.fromEntries(V.teile.map(t => [t.id, t.an])) }, 'bo-')) : ''}
+      ${abschnitt('Versorgung und Netz', felder([['uv', 'Zuleitung 230 V', 'check'], ['cat7', 'Netzwerkleitung (Cat. 7)', 'check'], ['pa', 'Potentialausgleich', 'check']], { uv: V.uv }, 'bo-'))}`, { okText: 'Erzeugen', beiOk: d => lesen(d) });
+    if (!x) return;
+    const gross = z => z.eigen && x[wf(z)] === 'gross', weg = new Set(W.filter(z => z.eigen && !gross(z)).map(z => z.nr));
+    o = { fibs: x.fibs, uv: x.uv, cat7: x.cat7, pa: x.pa, zentralen: [ZE[0], ...W.filter(gross)], weitere: W.filter(z => ['klein', 'gross'].includes(x[wf(z)]) && !gross(z)).map(z => ({ zart: z.zart, name: z.name, nr: z.nr, als: x[wf(z)] })),
+      fwp: BS.fwpAusAuswahl([...({ gruppe: ['FIBS'], einzeln: ['FAT', 'FBF'], FAT: ['FAT'], FBF: ['FBF'] }[x.fibs] || []), ...V.teile.filter(t => x[t.id]).map(t => t.id)]) };
+    T = T.filter(t => !weg.has(String(t.zentrale)));   // Ringe einer nicht groß gezeichneten Zentrale gehören nicht in dieses Bild
+  }
+  const id = M.bsbErzeugen(a, p, c.kopf, art, { ...o, teilnehmer: T, entwurf: c.entwurf, netz });
   if (DOK_KONTEXT.auftrag) speichere('dokument', id, auLink());
   location.hash = dokLink(id);
 };

@@ -44,7 +44,7 @@ try:
         # Blockschaltbild erzeugen – seit der Liste vom 14.12.2026 nur mit der erfassten Feuerwehrperipherie (hier ein FSD im Entwurf)
         speichere(pg, "pruefung", pid, {"el_geraeteliste_gfsd": {"id": "gfsd", "kat": "fwp", "unterart": "FSD", "bez": "Schlüsseldepot", "anz": "1"}})
         ibn_zu(pg, "dokumentation"); pg.click('#dk-bsb [data-art="zentrale"]'); pg.wait_for_selector("dialog[open] #bo-cat7")
-        L.pruefe(pg.locator("dialog[open] #bo-fibs").count() == 1 and pg.input_value("dialog[open] #bo-fibs") == "gruppe" and pg.locator('dialog[open] #bo-fibs option[value="einzeln"]').count() == 1, "Erzeugen: FIBS wahlweise als Gruppe oder einzeln (Rückmeldung 11.12.)"); ok(pg)
+        L.pruefe(pg.locator("dialog[open] #bo-fibs").count() == 1 and pg.input_value("dialog[open] #bo-fibs") == "keine" and pg.is_checked("dialog[open] #bo-FSD") and not pg.is_checked("dialog[open] #bo-FSE") and pg.locator('dialog[open] #bo-fibs option[value="einzeln"]').count() == 1, "Erzeugen: FIBS wählbar, aber nicht vorausgewählt; vorausgewählt nur das erfasste FSD (22.12.2026)"); ok(pg)
         warte(pg, "location.hash.startsWith('#/dokument/')"); zid = pg.evaluate("location.hash.split('/')[2].split('?')[0]"); pg.wait_for_selector("#bsb-svg svg")
         # Liste 12.12.2026: zwei Dokumente – Zentrale/Peripherie und Ringe
         dz = hol(pg, zid); L.pruefe(dz["titel"] == "Blockschaltbild Zentrale/Peripherie" and dz["bild"].get("teil") == "allgemein" and pg.locator("#bsb-svg .ringname").count() == 0 and pg.locator('#bsb-svg .geraet[data-id="FSD"]').count() == 1, "Blockschaltbild Zentrale/Peripherie: nur die Blätter „Allgemein“", dz["titel"])
@@ -358,14 +358,16 @@ try:
         # G1/G2
         pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.click('#dk-bsb [data-art="netzwerk"]')
         warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#bsb-svg svg"); nid = pg.evaluate("location.hash.split('/')[2].split('?')[0]")
-        bn = hol(pg, nid)["bild"]; L.pruefe(pg.locator("dialog[open]").count() == 0 and len([k for k in bn["knoten"] if k["rolle"] == "zentrale"]) == 2 and len([k for k in bn["kanten"] if k["art"] == "netz"]) == 1, "Netzwerk: ohne Textdialog, Startbild mit zwei Zentralen und einer Verbindung")
+        bn = hol(pg, nid)["bild"]; L.pruefe(pg.locator("dialog[open]").count() == 0 and len([k for k in bn["knoten"] if k["rolle"] == "zentrale"]) == 1, "Netzwerk: ohne Textdialog, Startbild nur mit der erfassten Zentrale")
+        pg.click('[data-a="bsbZentrale"]'); pg.fill("dialog[open] #bzn-name", "BMZ Haus B"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
         pg.click('[data-a="bsbZentrale"]'); pg.fill("dialog[open] #bzn-name", "BMZ Haus C"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
         z3 = [k for k in hol(pg, nid)["bild"]["knoten"] if k["rolle"] == "zentrale"]
         pg.click('[data-a="bsbKabel"]'); pg.select_option("dialog[open] #bn2-von", z3[1]["id"]); pg.select_option("dialog[open] #bn2-nach", z3[2]["id"]); pg.evaluate("async ([s, w]) => { const K = await import('./js/kern.js'); K.feldSetzen(document.querySelector(s), w); }", ["dialog[open] #bn2-kabel", "Cat. 7"]); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
         bn = hol(pg, nid)["bild"]; L.pruefe(len(z3) == 3 and len([k for k in bn["kanten"] if {k["von"], k["nach"]} == {z3[1]["id"], z3[2]["id"]}]) == 1 and pg.locator("#bsb-svg .zentrale").count() >= 3, "Netzwerk im Editor erweitert: dritte Zentrale und Kabel")
+        speichere(pg, "pruefung", pid, {"el_geraeteliste_gfat": {"id": "gfat", "kat": "fwp", "unterart": "FAT", "bez": "FAT", "anz": "1"}, "el_geraeteliste_gfbf": {"id": "gfbf", "kat": "fwp", "unterart": "FBF", "bez": "FBF", "anz": "1"}})
         pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.click('#dk-bsb [data-art="bedienteile"]')
         warte(pg, "location.hash.startsWith('#/dokument/') && !location.hash.includes('%s')" % nid); pg.wait_for_selector("#bsb-svg svg"); bid = pg.evaluate("location.hash.split('/')[2].split('?')[0]")
-        bb = hol(pg, bid)["bild"]; L.pruefe(pg.locator("dialog[open]").count() == 0 and {"FAT", "FBF"} <= {k["id"] for k in bb["knoten"]}, "Bedienteile: ohne Textdialog, Startbild mit FAT und FBF am BUS")
+        bb = hol(pg, bid)["bild"]; L.pruefe(pg.locator("dialog[open]").count() == 0 and {"FAT", "FBF"} <= {k["id"] for k in bb["knoten"]}, "Bedienteile: ohne Textdialog, Startbild mit den erfassten FAT und FBF am BUS")
         pg.click('[data-a="bsbGeraet"]'); pg.fill("dialog[open] #bz-name", "ABF 1. OG"); pg.select_option("dialog[open] #bz-symbol", "ABF"); pg.select_option("dialog[open] #bz-an", "FBF"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
         bb = hol(pg, bid)["bild"]; L.pruefe(any(k["name"] == "ABF 1. OG" for k in bb["knoten"]) and any(k["von"] == "FBF" or k["nach"] == "FBF" for k in bb["kanten"] if k.get("art") == "zusatz"), "Bedienteile im Editor erweitert: weiteres Bedienteil hinter dem FBF")
         L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler)

@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Blockschaltbild individuell erstellen (22.12.2026)
+- **Nur Erfasstes vorausgewählt:** Beim Erzeugen lassen sich FIBS/FAT/FBF, ÜE, FSD, FSE usw., Zuleitung, Netzwerk und Potentialausgleich einzeln wählen; vorausgewählt ist nur, was an der Anlage erfasst ist. FAT und FBF ohne erfasste FIBS erscheinen einzeln. Netzwerk und Bedienteile beginnen nur mit erfassten Zentralen und Bedienteilen (vorher immer „Zentrale 2“, FAT und FBF).
+- **Zentrale nach Anlagentyp:** Einbruchmeldeanlagen bekommen eine EMZ ohne Feuerwehrperipherie; ebenso RWA, Sprachalarm, Feststellanlage, Sicherheitsbeleuchtung und eigene Typen. Mehrere erfasste Zentralen der Anlage kommen alle ins Bild.
+- **Andere Zentralen auf Wunsch:** aus den übrigen Anlagen des Objekts oder frei, als kleiner Block rechts oder große Zentrale links; im Editor jederzeit umstellbar, die Art ist änderbar.
+- **Schriftfeld im Editor ändern:** Feld unten rechts antippen oder „Schriftfeld“ – Kunde, Objekt, Nummern, Bezeichnung, Datum, Name. Gilt für alle Blätter des Dokuments; Kunde und Objekt selbst bleiben unverändert, „Zurücksetzen“ stellt die Vorgabe her.
+- „Zuleitung 230 V“, „Cat. 7 / Netzwerk“ und „Potentialausgleich“ sind Schalter und zeigen, ob sie an sind. Bestehende Blockschaltbilder bleiben unverändert.
+- Dateien: `web/js/zentralenart.js` (neu), `blockschaltbild.js`, `bsbeditor.js`, `dokumenteditor.js`, `web/app.css`, `web/wiki.json`. Tests: `tests/bsb_zentralenart_test.mjs`, `tests/browser_bsb_individuell.py`; angepasst: `blockschaltbild_test`, `liste1212_test`, `browser_blockschaltbild`.
+
 ## Version 1.24.0 – Lesbarkeit und Bedienung auf PC und Handy, Einstellungen neu gruppiert (22.12.2026)
 
 ### Layout-Prüfung PC und Handy, Paket D: Feinschliff (21.12.2026)
