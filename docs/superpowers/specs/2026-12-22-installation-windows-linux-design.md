@@ -1,57 +1,40 @@
-# Installation für Windows und Linux – Entwurf (22.12.2026)
+# Installation für Windows und Linux – Entwurf und Umsetzung (22.12.2026)
 
-**Stand: Entwurf, Umfang noch nicht freigegeben** (Rückfrage an den Auftraggeber läuft). Vor der Freigabe wird nichts gebaut.
-
-Auftrag (Timon, 22.12.2026): „können wir zu der browseroberfläche eine installation erstellen, für linux und windows“
+Aufträge (Timon, 22.12.2026): „können wir zu der browseroberfläche eine installation erstellen, für linux und windows“ – Umfang: Server und Laptop. Danach: „können wir auf beiden platformen daraus ein Sandbox-Programm machen? Also unter Linus am besten ein flatpack und unter windows ein .msi?“
 
 ## Ziel
-Das Servicebuch lässt sich auf einem Rechner ohne Vorkenntnisse installieren: eine Datei starten, wenige Fragen, danach öffnet sich die Oberfläche. Heute: ZIP entpacken, Python (und auf Laptops `cryptography`) selbst installieren, Skript starten, Fenster offen lassen.
+Eine Datei starten, wenige Fragen, danach steht die Oberfläche bereit – ohne Python-Installation unter Windows, ohne offenes Fenster, so weit wie möglich abgeschottet.
 
 **Nicht-Ziele:** selbsttätige Updates aus dem Netz, macOS, ARM-Rechner, Ersatz für Docker/NAS. ZIP und Docker bleiben.
 **Darf nicht passieren:** Update oder Deinstallation löscht Daten; ein zweiter, leerer Server entsteht neben einem vorhandenen.
 
-## Umfang (Vorschlag)
-| Form | Für | Grundlage | Erreichbar |
-|---|---|---|---|
-| Server | ein Rechner im Büro | `server.py` | im Firmennetz, Port 8080 / https 8443 |
-| Laptop | Techniker, auch offline | `geraet.py`, wird mit dem Server gekoppelt | nur am Gerät, `127.0.0.1:48715` |
+## Formen
+| | Laptop (`geraet.py`, `127.0.0.1:48715`) | Server (`server.py`, 8080 / https 8443) |
+|---|---|---|
+| Windows | MSI je Benutzer, ohne Administratorrechte | dasselbe MSI für den Rechner, Windows-Dienst mit eigenem Konto `NT SERVICE\BMAServicebuch` |
+| Linux | Flatpak, nur Netzwerk und Bluetooth | `.run`, systemd-Dienst mit eigenem Benutzer und Abschottung |
 
-Ein Paket je Betriebssystem, die Auswahl steht auf der ersten Seite. Büro-PCs brauchen keine Installation, nur den Browser.
+Büro-PCs brauchen nur den Browser.
 
 ## Wege
-| Weg | Vorteil | Nachteil |
-|---|---|---|
-| **A: Quelltext + mitgeliefertes Python** (Vorschlag) | gleicher Code wie ZIP und App, Fehler nachvollziehbar, kein Umbau | Paket größer als das ZIP |
-| B: PyInstaller (eine Programmdatei) | wirkt wie ein gewöhnliches Programm | Pfade müssten umgebaut werden, Virenscanner schlagen öfter an |
-| C: Pakete je Verteilung (deb, rpm, Arch) | Updates über die Paketverwaltung | drei Pakete zu pflegen, je Verteilung andere Python-Version |
+| Weg | Entscheidung |
+|---|---|
+| Quelltext mit Python-Laufzeit | **gewählt:** gleicher Code wie ZIP und App. Windows: Python aus dem NuGet-Paket der Python Software Foundation. Flatpak: Python der Laufzeitumgebung. Linux-Server: Python des Systems (ab 3.11) |
+| PyInstaller | verworfen: Umbau der Pfade, Virenscanner schlagen öfter an |
+| Server als Flatpak | geht nicht: Flatpak richtet keinen Systemdienst ein, der ohne Anmeldung startet |
+| MSIX statt MSI | verworfen für jetzt: Nur MSIX kann unter Windows abschotten, lässt sich aber nur mit vertrauenswürdigem Zertifikat oder über den Microsoft Store installieren. MSI selbst ist keine Sandbox |
+| WiX 6/7 | verworfen: ab Version 6 gilt die „Open Source Maintenance Fee“; WiX 5.0.2 genügt |
 
-## Windows
-- `BMA-Servicebuch-Setup-<Version>.exe`, gebaut mit Inno Setup, Oberfläche Deutsch. Python aus dem offiziellen NuGet-Paket, dazu `cryptography`.
-- **Server:** Setup fordert Administratorrechte an. Programm unter `Program Files`, Daten und Einstellungen unter `ProgramData\BMA Servicebuch`. Geplante Aufgabe beim Hochfahren und Firewall-Regeln wie in „Autostart einrichten.cmd“.
-- Der Datenordner ist nur für SYSTEM und Administratoren beschreibbar: In den Einstellungen stehen Programmpfade, die der Server mit hohen Rechten ausführt.
-- **Laptop:** ohne Administratorrechte, alles im Benutzerprofil. Eintrag im Startmenü; startet das Programm im Hintergrund, falls es nicht läuft, und öffnet die Oberfläche.
-- Ohne Signaturzertifikat warnt Windows („unbekannter Herausgeber“). Die Hilfe beschreibt den Schritt.
+## Regeln
+- **Daten getrennt vom Programm** (`installation/installiert.py`; `server.py` und `geraet.py` bleiben unverändert):
+  Windows-Server `ProgramData\BMA Servicebuch`, Windows-Laptop `%LOCALAPPDATA%\BMA Servicebuch`, Linux-Server `/var/lib/bma-servicebuch`, Flatpak `~/.var/app/io.github.timompf.Servicebuch/data/bma-servicebuch`.
+- Der Datenordner des Servers ist nur für Dienst und Administratoren lesbar. In den Einstellungen stehen Programmpfade, die der Dienst ausführt.
+- **Update:** neue Datei darüber installieren. Vor dem ersten Start der neuen Version wird die Datenbank nach `vor-update` gesichert (die letzten drei). Antwortet der Server danach nicht, kommt die alte Version samt Datenbank zurück. Ältere über neuere Version wird abgelehnt.
+- **Übernahme aus dem ZIP-Ordner:** Datenbank, Dateien, Einstellungen und eigenes Zertifikat werden kopiert; das Original bleibt. Abgelehnt, solange der alte Server läuft oder am Ziel schon Daten liegen. Die frühere geplante Aufgabe entfernt der Benutzer selbst (steht in der Anleitung).
+- **Deinstallation** lässt die Daten stehen.
+- PDF-Umwandlung und Plan-Verkleinerung nutzen weiter Edge/Chrome/Chromium bzw. Ghostscript des Rechners.
+- Mitgelieferte Pakete sind mit Prüfsumme festgeschrieben (`installation/anforderungen.txt`, `bauen.ps1`).
 
-## Linux
-- `BMA-Servicebuch-<Version>-linux-x86_64.run`, selbstentpackend, für Verteilungen mit systemd (Debian/Ubuntu, Fedora, Arch und Verwandte). Fragen im Terminal, alle Antworten auch als Parameter.
-- **Server:** mit `sudo`; Programm `/opt/bma-servicebuch`, Daten `/var/lib/bma-servicebuch`, eigener Benutzer ohne Anmeldung, systemd-Dienst. Firewall: Regeln für `ufw`/`firewalld` nur nach Rückfrage.
-- **Laptop:** ohne `sudo`, unter `~/.local/share`, mit Menüeintrag.
-- **Risiko Bluetooth:** Viele fertige Python-Pakete für Linux enthalten kein Bluetooth (`AF_BLUETOOTH` fehlt). Der Abgleich App ↔ Laptop braucht es. Der Bau bricht ab, wenn es im mitgelieferten Python fehlt; dann wird Python mit den BlueZ-Kopfdateien selbst gebaut.
-
-## Gemeinsame Regeln
-- **Daten getrennt vom Programm.** Dafür bekommt `server.py` den Parameter `--einstellungen PFAD`; ohne ihn bleibt alles wie bisher (ZIP, Docker, App unverändert).
-- **Update:** neue Datei darüber installieren. Vorher Programm anhalten und Datenbank sichern; antwortet die neue Version nicht, kommt die alte samt Datenbank zurück. Ältere über neuere Version: abgelehnt.
-- **Umstieg vom ZIP:** Setup fragt nach dem bisherigen Ordner, kopiert `daten` und `einstellungen.json` und lässt das Original stehen. Vorher muss der alte Server beendet sein; die alte geplante Aufgabe wird ersetzt.
-- **Port belegt:** Meldung vor der Installation. Server: anderer Port wählbar. Laptop: fester Port, weil der Browserspeicher daran hängt.
-- **Deinstallation:** Daten bleiben, der Ort wird genannt.
-- Lizenztexte der mitgelieferten Bestandteile liegen im Programmordner.
-- PDF-Umwandlung und Plan-Verkleinerung nutzen weiter Edge/Chrome/Chromium bzw. Ghostscript, wenn vorhanden; nicht mitgeliefert.
-
-## Bau und Prüfung
-- Neuer Ordner `installation/`; Arbeitsablauf auf GitHub baut beide Dateien und hängt sie beim Release neben das ZIP. Versionen und Prüfsummen der Fremdbestandteile sind festgeschrieben.
-- Prüfung auf echten Windows- und Linux-Rechnern von GitHub, Linux zusätzlich in Debian, Fedora und Arch: installieren → Oberfläche antwortet → Datensatz anlegen → Update → Datensatz noch da → deinstallieren → Daten noch da. Je Form.
-- Nicht automatisch prüfbar: Bluetooth, Windows-Warnung beim Start, Neustart des Rechners. Das prüft der Auftraggeber einmal.
-- Hilfe: Wiki-Seite „Installation“ und Abschnitt in `LIES MICH.txt`.
-
-## Offen
-- Umfang: beide Formen, nur Server oder nur Laptop.
+## Prüfung
+`tests/installation_test.py` (überall) und auf GitHub (`.github/workflows/installation.yml`): installieren, Update mit Daten, absichtlich kaputtes Update, ältere Version, Deinstallation, Übernahme. Windows-Rechner; Ubuntu, Debian, Fedora, Arch für den Server; Flatpak auf Ubuntu.
+Nicht automatisch prüfbar: Bluetooth, Fenster des Windows-Setups, Windows-Warnung „unbekannter Herausgeber“, Neustart.
