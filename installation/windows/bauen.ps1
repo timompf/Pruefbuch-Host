@@ -36,12 +36,12 @@ pause
 $h20 = [Security.Cryptography.SHA1]::HashData([Text.Encoding]::Unicode.GetBytes('BMASERVICEBUCH'))
 $sid = 'S-1-5-80-' + ((0..4 | ForEach-Object { [BitConverter]::ToUInt32($h20, $_ * 4) }) -join '-')
 
-New-Item $Ausgabe -ItemType Directory -Force | Out-Null
-dotnet tool install wix --version $Wix --tool-path "$W/bau/wix" | Out-Host
+$Ziel = (New-Item $Ausgabe -ItemType Directory -Force).FullName
+if (-not (Test-Path "$W/bau/wix/wix.exe")) { dotnet tool install wix --version $Wix --tool-path "$W/bau/wix" | Out-Host }
 $wixexe = "$W/bau/wix/wix.exe"
 Push-Location $H
 try {
   foreach ($e in 'UI', 'Util', 'Firewall') { & $wixexe extension add "WixToolset.$e.wixext/$Wix" }
   & $wixexe build servicebuch.wxs -arch x64 -culture de-DE -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext -ext WixToolset.Firewall.wixext `
-    -d "Version=$Version" -d "Programm=$P" -d "DienstSid=$sid" -pdbtype none -o "$((Resolve-Path $Ausgabe).Path)/BMA-Servicebuch-$Version-windows-x64.msi"
+    -d "Version=$Version" -d "Programm=$P" -d "DienstSid=$sid" -pdbtype none -o "$Ziel/BMA-Servicebuch-$Version-windows-x64.msi"
 } finally { Pop-Location }

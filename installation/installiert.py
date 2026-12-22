@@ -176,7 +176,22 @@ def uebernehmen(ordner, von, art):
     halb = ziel + ".uebernahme"
     shutil.rmtree(halb, ignore_errors=True)
     shutil.copytree(quelle, halb, ignore=lambda d, n: [x for x in n if x.startswith("servicebuch.db") or x == "beenden"])
-    db_kopieren(os.path.join(quelle, "servicebuch.db"), os.path.join(halb, "servicebuch.db"))
+    # Datenbank samt offener WAL-Datei als Dateien kopieren und erst die Kopie öffnen: Die Quelle ist evtl. nur lesbar (Flatpak) und bleibt unberührt
+    db = os.path.join(halb, "servicebuch.db")
+    for e2 in ("", "-wal"):
+        if os.path.exists(os.path.join(quelle, "servicebuch.db" + e2)):
+            shutil.copyfile(os.path.join(quelle, "servicebuch.db" + e2), db + e2)
+    c = sqlite3.connect(db)
+    try:
+        c.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+        gut = c.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+    except sqlite3.DatabaseError:
+        gut = False
+    finally:
+        c.close()
+    if not gut:
+        shutil.rmtree(halb, ignore_errors=True)
+        raise Meldung("Die Datenbank in „%s“ ist beschädigt. Es wurde nichts übernommen." % quelle)
     for k, name in (("zertifikat", "eigen.crt"), ("schluessel", "eigen.key")):
         if e.get(k):
             alt = os.path.join(os.path.abspath(von), e[k])
