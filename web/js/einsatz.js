@@ -75,15 +75,20 @@ export function einsaetzeTabelle(filter = null, suche = '') {
 
 /** 1.9.0: Arbeitszeit, Material und „Neue Mängel“ werden in den Abschnitten Zeiten, Material und Mängel erfasst; Altwerte bleiben sichtbar */
 const bisher = e => { const L = [['zeit', 'Arbeitszeit (h)'], ['material', 'Material'], ['neueMaengel', 'Neue Mängel']].filter(([k]) => String(e[k] ?? '').trim());
-  return L.length ? `<div class="karte" id="es-bisher"><h3>Bisherige Angaben</h3><p class="mut klein">Stunden, Material und Mängel werden in den Abschnitten Zeiten, Material und Mängel der Phase erfasst.</p>${L.map(([k, t]) => `<p><b>${t} – bisherige Angabe:</b> ${esc(e[k]).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : ''; };
-export function einsatzAnsicht(el, id) {
+  return L.length ? `<div class="karte" id="es-bisher"><h3>Bisherige Angaben</h3><p class="mut klein">Stunden, Material und Mängel werden in den Abschnitten Zeiten, Material und Mängel des Schritts erfasst.</p>${L.map(([k, t]) => `<p><b>${t} – bisherige Angabe:</b> ${esc(e[k]).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : ''; };
+/** Knöpfe des Einsatzes (Seite und Kopf des Schritts im Auftrag): Löschen liegt unter „⋯“, Abschließen steht hinter den Unterschriften (21.12.2026) */
+export function einsatzKnoepfe(e) {
+  if (!e) return '';
+  EID = e.id;      // Aktionen des Kopfs gelten diesem Einsatz, auch in Abschnitten, die einsatzAnsicht nicht zeichnet
+  const fertig = e.status === 'abgeschlossen';
+  return `<button class="b" data-a="esDruck"${fertig ? protokollSperre(e) : ''}>${fertig ? 'Drucken / PDF' : 'Protokoll ansehen'}</button>${fertig ? `<button class="b" data-a="mailProtokoll" data-art="einsatz" data-id="${e.id}"${protokollSperre(e)}>Per E-Mail …</button>${revKnopf('einsatz', e)}` : ''}${F.darf(1) && !fertig && !inRev(e) ? '<details class="mehr punkte"><summary title="Weitere Aktionen" aria-label="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="esWeg">Einsatz löschen</a></div></details>' : ''}`;
+}
+export function einsatzAnsicht(el, id, { eingebettet = false } = {}) {
   const e = hol(id); EID = id;
   if (!e) { el.innerHTML = '<h1>Einsatz nicht gefunden</h1>'; return; }
   const a = hol(e.anlage), fertig = e.status === 'abgeschlossen', ed = F.darf(1) && !fertig, au = e.auftrag && hol(e.auftrag);
-  const kopf = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a?.id}/vorgaenge">${esc(F.anlageTitel(a))}</a> › Einsatz</p>
-    <div class="titelzeile"><h1>${esc(EARTEN[e.art] || e.art)} <small class="mut">${esc(e.titel || '')}</small></h1><div class="knopfreihe">${!fertig && !au ? voKnopf('einsatz', e.id) : ''}<button class="b" data-a="esDruck"${fertig ? protokollSperre(e) : ''}>Protokoll ansehen / drucken</button>${fertig ? `<button class="b" data-a="mailProtokoll" data-art="einsatz" data-id="${e.id}"${protokollSperre(e)}>Per E-Mail …</button>${revKnopf('einsatz', e)}` : ''}
-    ${ed ? `${inRev(e) ? '' : '<button class="b gefahr" data-a="esWeg">Löschen</button>'}<button class="b primaer" data-a="esAbschluss">Abschließen</button>` : ''}</div></div>
-    ${ed && FEHLT.id === e.id && fehltVor(e).length ? `<div class="fehler" id="es-fehlt" role="alert"><b>Vor dem Abschließen fehlt noch:</b><ul>${fehltVor(e).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+  const kopf = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a?.id}/vorgaenge">${esc(F.anlageTitel(a))}</a> › Einsatz</p>
+    <div class="titelzeile"><h1>${esc(EARTEN[e.art] || e.art)} <small class="mut">${esc(e.titel || '')}</small></h1><div class="knopfreihe">${!fertig && !au ? voKnopf('einsatz', e.id) : ''}${einsatzKnoepfe(e)}</div></div>`}
     <dl class="daten esauftrag${au?.intern ? ' intern' : ''}"><dt>Auftrag</dt><dd>${au ? `<b>${esc(auftragText(au))}</b> · ${esc(au.titel || '')}${F.darf(1) && !au.intern ? ` <button class="b mini" data-a="auftragBearb" data-id="${au.id}">Auftrag öffnen</button>` : ''}${F.darf(1) && au.intern ? ` <button class="b mini" data-a="auUmwandeln" data-id="${au.id}">In Auftrag umwandeln</button>` : ''}` : '<span class="mut">ohne Auftrag (vor Version 1.4 angelegt)</span>'}</dd></dl>
     ${fertig ? revFassungen('einsatz', e) + protokollNeuHinweis(e) : revZeile('einsatz', e)}${folge(e)}`;
   if (fertig) { el.innerHTML = kopf + '<iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>'; $('iframe.protokoll').srcdoc = e.protokoll || einsatzHtml(e); protokollNeuErzeugen('einsatz', e); return; }
@@ -104,7 +109,8 @@ export function einsatzAnsicht(el, id) {
     <h2>Unterschriften${inRev(e) ? ' zur Revision (Techniker ist Pflicht)' : ''}</h2><div class="sigs">${[['techniker', 'Techniker'], ['kunde', 'Betreiber / Kunde']].map(([r, t]) => `<div class="sig">${e.unterschriften?.[r] && !sigAlt(e, e.unterschriften[r]) ? `${sigHtml(e.unterschriften[r])}<small>${esc(e.unterschriften[r].name)} · ${esc(e.unterschriften[r].ts)}</small>` : '<div class="sigleer"></div>'}
       <button class="b klein" data-a="esSign" data-r="${r}">${t} unterschreibt</button>
       ${inRev(e) ? '' : `<label class="check es-papier"><input type="checkbox" data-c="esPapier" data-f="us_papier_${r}" ${papier(e, r) ? 'checked' : ''}> auf Papier unterschrieben</label>${r === 'kunde' ? `<label class="check es-papier"><input type="checkbox" data-c="esPapier" data-f="us_spaeter_kunde" ${e.us_spaeter_kunde ? 'checked' : ''}> unterschreibt später</label>` : ''}`}</div>`).join('')}</div>
-    ${inRev(e) ? '' : `<p class="mut klein" id="es-zettel">Nachweis auf Papier: Der Abschluss braucht dann keine Unterschrift am Gerät. <label class="b klein">Foto des Zettels anhängen<input type="file" accept="image/*" hidden data-c="esZettel"></label></p>`}`;
+    ${inRev(e) ? '' : `<p class="mut klein" id="es-zettel">Nachweis auf Papier: Der Abschluss braucht dann keine Unterschrift am Gerät. <label class="b klein">Foto des Zettels anhängen<input type="file" accept="image/*" hidden data-c="esZettel"></label></p>`}
+    ${ed ? `<div class="abschlusszeile">${FEHLT.id === e.id && fehltVor(e).length ? `<div class="fehler" id="es-fehlt" role="alert"><b>Vor dem Abschließen fehlt noch:</b><ul>${fehltVor(e).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}<button class="b primaer" data-a="esAbschluss">Abschließen</button></div>` : ''}`;
   $$('#haupt [id^="es-"][data-k]').forEach(i => i.addEventListener('change', () => speichere('einsatz', EID, { [i.dataset.k]: i.value })));
   if (!ed) $$('#haupt input,#haupt select,#haupt textarea').forEach(i => { i.disabled = true; });
 }
@@ -202,11 +208,11 @@ function fehltVor(e) {
 }
 A.esAbschluss = async () => {
   const e = hol(EID);
-  if (fehltVor(e).length) { FEHLT = { id: e.id }; UI.neuZeichnen(); requestAnimationFrame(() => $('#es-fehlt')?.scrollIntoView({ block: 'nearest' })); return; }      // Liste am Knopf, bleibt stehen (kein Toast)
+  if (fehltVor(e).length) { FEHLT = { id: e.id }; UI.neuZeichnen(); requestAnimationFrame(() => $('.abschlusszeile')?.scrollIntoView({ block: 'center' })); return; }      // Liste am Knopf, bleibt stehen (kein Toast)
   FEHLT = { id: '' };
   if (revSigFehlt(e)) { toast('Die Revision braucht eine neue Unterschrift des Technikers.', 'fehler'); return; }
   const offenA = liste('aufgabe', x => x.vorgang === e.id && !x.erledigt && !x.weg);   // 1.9.0: Erinnerung an offene Aufgaben der Phase
-  if (!await frage('Einsatz abschließen', (offenA.length ? `Offene Aufgaben dieser Phase: ${offenA.map(x => x.titel).join(', ')}. ` : '') + 'Nach dem Abschließen steht das Protokoll fest; Änderungen sind danach nur als neue Fassung (Revision) möglich.', 'Abschließen')) return;
+  if (!await frage('Einsatz abschließen', (offenA.length ? `Offene Aufgaben dieses Schritts: ${offenA.map(x => x.titel).join(', ')}. ` : '') + 'Nach dem Abschließen steht das Protokoll fest; Änderungen sind danach nur als neue Fassung (Revision) möglich.', 'Abschließen')) return;
   for (const mid of e.behoben || []) if (hol(mid)) speichere('mangel', mid, { status: 'behoben', behoben: { datum: e.datum, von: e.techniker, bem: `${EARTEN[e.art]}: ${e.titel || ''}`, einsatz: e.id } });
   const schon = new Set((e.neueMaengelIds || []).map(i => hol(i)?.text).filter(Boolean));     // Revision: beim ersten Abschluss angelegte Mängel nicht doppelt
   const neu = String(e.neueMaengel || '').split(/\r?\n/).filter(z => z.trim() && !F.NICHTS.test(z.trim()) && !schon.has(z.trim())).map(z => speichere('mangel', null, { anlage: e.anlage, datum: e.datum, von: e.techniker, text: z.trim(), art: 'Defekt', bezug: { typ: 'frei' }, status: 'offen', quelle: e.art === 'sv' || e.art === 'abnahme' ? 'Sachverständigenprüfung' : EARTEN[e.art], fotos: [] }));

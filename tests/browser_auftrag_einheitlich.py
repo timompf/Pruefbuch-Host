@@ -55,7 +55,7 @@ try:
         pg.click('[data-a="auBerichtNeu"]'); pg.wait_for_selector("dialog[open] #be-text"); pg.fill("dialog[open] #be-text", "Kunde informiert"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); ruhe(pg)
         be = [v for k, v in hol(pg, au).items() if k.startswith("be_")]
         L.pruefe(len(be) == 1 and be[0]["text"] == "Kunde informiert" and not be[0].get("vorgang"), "Bericht: neuer Eintrag ohne Phase am Auftrag (be_<id>)", be)
-        L.pruefe("ohne Phase" in pg.inner_text("#au-berichtliste") and "Kunde informiert" in pg.inner_text("#au-berichtliste"), "Bericht zeigt den Eintrag mit „ohne Phase“")
+        L.pruefe("ohne Schritt" in pg.inner_text("#au-berichtliste") and "Kunde informiert" in pg.inner_text("#au-berichtliste"), "Bericht zeigt den Eintrag mit „ohne Phase“")
         # ---------- Aufgaben am Auftrag mit Phase
         pg.goto(U.host + "/#/auftrag/%s/aufgaben/%s" % (au, sid)); pg.wait_for_selector('[data-a="agNeu"]'); ruhe(pg)
         pg.click('[data-a="agNeu"]'); pg.wait_for_selector("dialog[open] #ag-titel"); pg.fill("dialog[open] #ag-titel", "Ersatzmelder bestellen")
@@ -83,7 +83,7 @@ try:
         H = pg.locator("#haupt a.b.mini[href]").evaluate_all("l => l.map(a => a.getAttribute('href'))")
         L.pruefe("#/auftrag/%s/phase-%s" % (au, pid) in H and "#/auftrag/-/phase-w1" in H, "Anlage › Prüfungen verlinkt in die Auftragsansicht (ohne Auftrag: Rahmen)", H)
         pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.select_option('[data-c="auFilter"]', "intern"); ruhe(pg)
-        L.pruefe(pg.locator('#vgtab [data-t="errichtung"]').count() == 0 and pg.locator("details.au-phasen-zeile").count() == 1 and "3 Phasen" in pg.inner_text("details.au-phasen-zeile summary"), "Vorgänge › Aufträge: Phasen aufklappbar, kein Reiter Errichtung")
+        L.pruefe(pg.locator('#vgtab [data-t="errichtung"]').count() == 0 and pg.locator("details.au-phasen-zeile").count() == 1 and "3 Schritte" in pg.inner_text("details.au-phasen-zeile summary"), "Vorgänge › Aufträge: Phasen aufklappbar, kein Reiter Errichtung")
         # ---------- Vorgang ohne Auftrag: Rahmen, keine Schreiboperation
         vor = pg.evaluate(ANZAHL)
         pg.goto(U.host + "/#/pruefung/w1"); warte(pg, "location.hash.startsWith('#/auftrag/-/phase-w1')"); pg.wait_for_selector("#au-ohne"); ruhe(pg)

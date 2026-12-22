@@ -83,7 +83,7 @@ function uebersicht(c, a) {
       ${ne.map(h => plausHtml([h], (a.netz || []).find(n => n.id === h.netz)?.abw, `n:${a.id}:${h.netz}`, !ed)).join('')}</details>`; })()}
     <section class="karte vorort" id="an-vorort"><div class="titelzeile"><h2>Vor Ort</h2>${vkO && o ? `<div class="knopfreihe"><button class="b klein" data-a="kontaktNeu" data-o="${o.id}">＋ Ansprechpartner</button></div>` : ''}</div>
       ${kundenteilHtml({ anlage: a, objekt: o, kunde: k, kontaktKnopf: vkO && o ? (x, i) => `<button class="b mini" data-a="kontaktBearb" data-o="${o.id}" data-i="${i}">Bearbeiten</button>` : null })}</section>
-    ${VS.hinweisHtml(a.id, o?.id, k?.id)}<div class="spalten">
+    ${VS.hinweisHtml(a.id, o?.id, k?.id)}<div class="spalten dicht">
     <div class="karte"><div class="titelzeile"><h2>Vertragskunde</h2><div class="knopfreihe">${vkK && k ? `<button class="b klein" data-a="kundeBearb" data-id="${k.id}">Bearbeiten</button>` : ''}${edA ? '<button class="b klein" data-a="anVertragskunde">ändern</button>' : ''}</div></div>
       <dl class="daten">${[['Name', k?.name], ['Kundennummer', k?.nr], ['Anschrift', F.anschrift(k)]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${k ? `<p><a href="#/kunde/${k.id}">Kundenseite: alle Objekte, Adressen und Ansprechpartner</a></p>` : ''}${k?.notiz ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}
       ${(() => { const KL = F.kundenVon(o); return KL.length ? `<h3>Kunden des Objekts</h3><ul class="schlicht" id="an-kunden">${KL.map(v => `<li><a href="#/kunde/${esc(v.kunde)}">${esc(hol(v.kunde)?.name || '–')}</a> <span class="marke grau">${esc(v.rolle)}</span>${v.protokolle ? ' <small class="mut">erhält Protokolle</small>' : ''}</li>`).join('')}</ul>` : '<ul class="schlicht" id="an-kunden"><li class="mut">Kein Kunde mit dem Objekt verbunden.</li></ul>'; })()}
@@ -810,7 +810,7 @@ A.glEinlesen = async () => {
     liste_ = liste_.filter(g => String(g.bez).trim());
     if (!liste_.length) throw new Error('Keine Geräte gefunden.');
     const a = hol(AID), alt = a.geraeteliste || [];
-    const ok = await dialog('Geräte einlesen', `<p>${mehrzahl(liste_.length, 'Gerät', 'Geräte')} gefunden.</p>${alt.length ? `<label class="check"><input type="checkbox" id="gl-ers"> Vorhandene ${alt.length} Einträge ersetzen (sonst anhängen)</label>` : ''}
+    const ok = await dialog('Geräte einlesen', `<p>${mehrzahl(liste_.length, 'Gerät', 'Geräte')} gefunden.</p>${alt.length ? `<label class="check"><input type="checkbox" id="gl-ers"> ${alt.length === 1 ? 'Vorhandenen Eintrag' : `Vorhandene ${alt.length} Einträge`} ersetzen (sonst anhängen)</label>` : ''}
       <table class="liste eng"><tbody>${liste_.slice(0, 50).map(g => `<tr><td>${esc(g.anz)}</td><td>${esc(g.bez)}</td><td>${esc(g.hersteller)}</td><td>${esc(g.typ)}</td><td>${esc(g.vds)}</td></tr>`).join('')}</tbody></table>`, { breit: true, okText: 'Übernehmen', beiOk: d => ({ ers: !!$('#gl-ers', d)?.checked }) });
     if (!ok) return;
     speichere('anlage', AID, { geraeteliste: [...(ok.ers ? [] : alt), ...liste_.map(g => ({ id: 'g' + Math.random().toString(36).slice(2, 9), ...g }))] }); UI.neuZeichnen();
@@ -906,7 +906,7 @@ function einsaetze(c, a) {
   c.innerHTML = `<div class="titelzeile"><h2>Einsätze</h2>${F.darf(1) ? `<button class="b primaer" data-a="einsatzNeu" data-id="${a.id}">＋ Einsatz</button>` : ''}</div>
     <p class="mut">Instandsetzung, Störungseinsatz, Begleitung der Sachverständigenabnahme, Übergabe an den Betreiber und Unterweisung – mit Unterschrift. Jeder Einsatz hängt an einem Auftrag; ohne Auftrag entsteht ein interner Auftrag.</p>
     <table class="liste k-einsatz"><thead><tr><th>Datum</th><th>Art</th><th>Titel</th><th>Auftrag</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>
-    ${L.map(e => `<tr><td>${de(e.datum)}</td><td>${esc(e.artName || e.art)}</td><td><a href="${esc(PH.vorgangLink({ id: e.id, auftrag: e.auftrag && hol(e.auftrag) ? e.auftrag : '' }))}">${esc(e.titel || '(ohne Titel)')}</a></td><td>${esc(hol(e.auftrag)?.nummer || '')}</td><td>${esc(e.techniker || '')}</td><td>${e.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(e) : inRev(e) ? revMarke(e) : '<span class="marke gelb">offen</span>'}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Einsätze.</p>'}`;
+    ${L.map(e => `<tr><td>${de(e.datum)}</td><td>${esc(PH.PHASENARTEN[PH.phasenArt(e, 'einsatz')] || e.artName || e.art)}</td><td><a href="${esc(PH.vorgangLink({ id: e.id, auftrag: e.auftrag && hol(e.auftrag) ? e.auftrag : '' }))}">${esc(e.titel || '(ohne Titel)')}</a></td><td>${esc(hol(e.auftrag)?.nummer || '')}</td><td>${esc(e.techniker || '')}</td><td>${e.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(e) : inRev(e) ? revMarke(e) : '<span class="marke gelb">offen</span>'}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Einsätze.</p>'}`;
 }
 
 // ---------------------------------------------------------------- Notizen und Aufträge
@@ -1163,7 +1163,7 @@ A.ereignisImport = () => ereignisImportDialog(AID, null);
 A.ereignisCsv = el => import('./listen.js').then(m => { const e = hol(el.dataset.id), a = hol(AID); herunterladen(`ereignisse-${(a?.anr || a?.bez || 'anlage').replace(/[^\w.-]+/g, '_')}-${(e.zeit || heute()).slice(0, 10)}.csv`, m.csvText(['Zeit', 'Ereignis', 'MG', 'Melder', 'Zeile'], (e.ev || []).map(x => [x.ts || '', x.st || x.typ || '', x.mg ?? '', x.nr ?? '', x.zeile || x.roh || ''])), 'text/csv;charset=utf-8'); });
 A.ereignisWeg = async el => { if (await frage('Ereignisse entfernen', 'Diesen Import bzw. Mitschnitt entfernen?', 'Entfernen')) { loesche(el.dataset.id); UI.neuZeichnen(); } };
 A.einsatzNeu = el => import('./einsatz.js').then(m => m.einsatzNeu(el.dataset.id));
-// Netzteil-Dialog: Der gewählte Akkutyp setzt Hersteller und Kapazität (Liste unter Einstellungen › Listen & Symbole › Hersteller & Typen › Akkus), solange dort nichts anderes steht
+// Netzteil-Dialog: Der gewählte Akkutyp setzt Hersteller und Kapazität (Liste unter Einstellungen › Listen & Import › Hersteller & Typen › Akkus), solange dort nichts anderes steht
 document.addEventListener('change', e => {
   if (e.target.id !== 'f-akkutyp' || !e.target.closest('dialog')) return;
   const d = e.target.closest('dialog'), t = klein(e.target.value);

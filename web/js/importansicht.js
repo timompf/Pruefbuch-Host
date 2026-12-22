@@ -3,6 +3,7 @@
 // Kündigungsliste, Zusammenfassung/Ergebnis und Importprotokoll. Nur HTML aus Plan (kundenplan.js) und Zahlen (importaenderungen.js); Zustand
 // und Aktionen liegen in kundenimport.js.
 import { esc, mehrzahl, de } from './kern.js';
+import { istSchmal } from './breite.js';
 import { hol } from './speicher.js';
 import * as F from './fach.js';
 
@@ -94,7 +95,7 @@ function gegenueber(z) {
 /** Lastenheft 16.12.2026 (G1): festes Raster – die Einträge einer Zeile stehen in Vorhanden, Importiert und Abweichung auf gleicher Höhe
  *  (je Index die größte Höhe der drei Spalten). Am Handy (Karten) liegen die Spalten untereinander: dann ohne Angleichen. */
 export function dzAngleichen(w = document) {
-  if (typeof window === 'undefined' || matchMedia('(max-width: 820px)').matches) return;
+  if (typeof window === 'undefined' || istSchmal()) return;
   for (const tr of w.querySelectorAll('table.k-imp tbody tr')) {
     const S = ['td.ki-vorh', 'td.ki-imp', 'td.ki-abw'].map(q => [...(tr.querySelector(q)?.querySelectorAll(':scope > .dz') || [])]);
     const n = Math.max(...S.map(x => x.length)); for (let i = 0; i < n; i++) { const E = S.map(x => x[i]).filter(Boolean); E.forEach(e => { e.style.minHeight = ''; }); const h = Math.max(...E.map(e => e.getBoundingClientRect().height)); E.forEach(e => { e.style.minHeight = h + 'px'; }); }

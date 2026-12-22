@@ -99,8 +99,8 @@ async function appStarten() {
   SP.abgleich();
   konflikteLaden(true);
   technikerHolen();
-  // Administrator und Projektleiter: auf wartende Kopplungsanfragen hinweisen (Freigabe unter Einstellungen › Meine Geräte bzw. Geräte & Kopplung)
-  if (!S.geraet && F.stufe() >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › Meine Geräte).`); }).catch(() => {});
+  // Administrator und Projektleiter: auf wartende Kopplungsanfragen hinweisen (Freigabe unter Einstellungen › Mein Konto › Meine Geräte bzw. Geräte & Kopplung)
+  if (!S.geraet && F.stufe() >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › Mein Konto › Meine Geräte).`); }).catch(() => {});
 }
 /** Gerät im Abgleich über Bluetooth: von selbst kommen nur Stammdaten – die übrigen Daten einer Anlage lädt man hier nach. */
 async function btHinweis(el, aid) {
@@ -149,7 +149,7 @@ async function anmeldung(meldung = '', ohneServer = false) {
   try { const r = await fetch('/api/status', { cache: 'no-store' }); if (r.ok) status = await r.json(); } catch (e) { }
   document.body.className = 'anmeldeseite';
   if (status && !status.eingerichtet) {
-    document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1><p>${g ? 'Dieses Gerät ohne Server verwenden: Lege ein Konto für dieses Gerät an. Alle Daten bleiben dann nur hier. Später lässt es sich mit einem Server koppeln – der vorhandene Bestand geht dabei an den Server, die Konten kommen von dort.' : 'Erster Start: Lege den ersten Administrator an. Weitere Personen legt der Administrator danach unter Einstellungen › Benutzer &amp; Rechte an.'}</p>
+    document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1><p>${g ? 'Dieses Gerät ohne Server verwenden: Lege ein Konto für dieses Gerät an. Alle Daten bleiben dann nur hier. Später lässt es sich mit einem Server koppeln – der vorhandene Bestand geht dabei an den Server, die Konten kommen von dort.' : 'Erster Start: Lege den ersten Administrator an. Weitere Personen legt der Administrator danach unter Einstellungen › Benutzer &amp; Techniker › Benutzer &amp; Rechte an.'}</p>
       <form id="einr">${felder([['name', 'Vollständiger Name', 'text', { pflicht: true }], ['login', 'Anmeldename', 'text', { pflicht: true }], ['passwort', 'Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['geraet', 'Name dieses Geräts', 'text', { std: geraetName() }]])}
       <p class="fehler"></p><div class="knopfreihe">${g ? '<button type="button" class="b" id="einr-zur">Zurück zum Koppeln</button>' : ''}<button class="b primaer">Einrichten</button></div></form></main>`;
     $('#einr-zur')?.addEventListener('click', () => anmeldung());
@@ -164,7 +164,7 @@ async function anmeldung(meldung = '', ohneServer = false) {
   document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1>${meldung ? `<p class="hinweis">${esc(meldung)}</p>` : ''}
     <form id="anm">${felder([['login', 'Anmeldename', 'text', { pflicht: true }], ['passwort', 'Passwort', 'text', { pflicht: true }]])}
     <p class="fehler" aria-live="polite"></p><button class="b primaer">Anmelden</button></form>
-    <p class="mut klein">${g ? (g.frist ? 'Die Sperrfrist ist abgelaufen: Die Daten bleiben verschlüsselt, bis du dich mit Verbindung zum Server anmeldest (Netzwerk, VPN oder Bluetooth).' : `Anmelden und Arbeiten gehen auch ohne Verbindung zum Server${g.gekoppelt && g.offline_tage ? ` – bis ${g.offline_tage} Tage nach dem letzten Kontakt (Sperrfrist, ${fristRest(g.frist_rest)})` : ''}. Die Daten liegen verschlüsselt auf dem Gerät.`) : status ? 'Server erreichbar.' : 'Keine Verbindung zum Server – Anmeldung ist nur möglich, wenn sich dieser Benutzer auf diesem Gerät schon einmal mit Verbindung angemeldet hat.'}</p>
+    <p class="mut klein">${g ? (g.frist ? 'Die Sperrfrist ist abgelaufen: Die Daten bleiben verschlüsselt, bis du dich mit Verbindung zum Server anmeldest (Netzwerk, VPN oder Bluetooth).' : `Anmelden und Arbeiten gehen auch ohne Verbindung zum Server${g.gekoppelt && g.offline_tage ? ` – bis ${mehrzahl(g.offline_tage, 'Tag', 'Tage')} nach dem letzten Kontakt (Sperrfrist, ${fristRest(g.frist_rest)})` : ''}. Die Daten liegen verschlüsselt auf dem Gerät.`) : status ? 'Server erreichbar.' : 'Keine Verbindung zum Server – Anmeldung ist nur möglich, wenn sich dieser Benutzer auf diesem Gerät schon einmal mit Verbindung angemeldet hat.'}</p>
     ${status?.registrierung ? '<p><button type="button" class="b" data-a="registrieren">Noch kein Zugang? Registrieren</button></p>' : ''}
     ${g ? `<p class="mut klein" id="geraetserver">${g.gekoppelt ? `Dieses Gerät ist an das Konto von <b>${esc(g.gebunden || '?')}</b> gebunden und mit ${esc(g.server)} gekoppelt${g.zuletzt ? ` (letzter Abgleich ${esc(de(g.zuletzt))})` : ''}.${g.fehler ? ` <span class="fehler">${esc(g.fehler)}</span>` : ''}` : 'Dieses Gerät arbeitet ohne Server.'} <button type="button" class="b mini" data-a="geraetKoppeln">${g.gekoppelt ? 'Neu koppeln' : 'Mit Server koppeln'}</button></p>` : ''}</main>`;
   if (g?.login && !$('#f-login').value) $('#f-login').value = g.login;
@@ -195,7 +195,7 @@ async function koppelSeite(g, meldung = '', zurueck = false) {
   if (g.anfrage) return anfrageSeite(g, meldung);
   const bt = btListe();
   document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1>${meldung ? `<p class="hinweis">${esc(meldung)}</p>` : ''}<p><b>Gerät mit dem Server koppeln.</b> Dafür brauchst du einen Einmal-Code für dein Konto:
-    Dein Administrator zeigt ihn als QR-Code (Einstellungen › Geräte & Kopplung › „Gerät koppeln …“) – oder du forderst ihn unten selbst an.</p>
+    Dein Administrator zeigt ihn als QR-Code (Einstellungen › Geräte & Abgleich › Geräte & Kopplung › „Gerät koppeln …“) – oder du forderst ihn unten selbst an.</p>
     <form id="kop">${bt ? `<fieldset class="feld"><legend>Verbindung zum Server</legend><label class="radio"><input type="radio" name="weg" value="netz" checked> Netzwerk (WLAN, VPN)</label> <label class="radio"><input type="radio" name="weg" value="bt"> Bluetooth (PC in der Nähe, ohne Netzwerk)</label></fieldset>` : ''}
     <div data-weg="netz">${felder([['url', 'Adresse des Servers', 'text', { platz: 'z. B. http://servicebuch:8080', std: g.server && !g.server.startsWith('Bluetooth') ? g.server : '' }]])}</div>
     ${bt ? `<div data-weg="bt" hidden><label class="feld"><span>PC mit dem Servicebuch (in Android per Bluetooth gekoppelt)</span>${btAuswahl('kop-bt', g.bt?.adresse)}</label></div>` : ''}
@@ -256,7 +256,7 @@ async function koppelSeite(g, meldung = '', zurueck = false) {
   $('#kop-ohne')?.addEventListener('click', () => anmeldung('', true));
   $('#kop-qr').addEventListener('click', async () => {
     const { codeScan } = await import('./scan.js');
-    const u = await codeScan({ titel: 'Kopplungs-QR scannen', hinweis: 'Den QR-Code in das Bild halten, den der Administrator unter Einstellungen › Geräte & Kopplung › „Gerät koppeln …“ anzeigt.', pruef: t => /^https?:\/\/[^\s#]+#k=[A-Za-z0-9-]{8,9}(&f=[0-9a-fA-F]{16,64})?$/.test(t.trim()) ? t.trim() : null });
+    const u = await codeScan({ titel: 'Kopplungs-QR scannen', hinweis: 'Den QR-Code in das Bild halten, den der Administrator unter Einstellungen › Geräte & Abgleich › Geräte & Kopplung › „Gerät koppeln …“ anzeigt.', pruef: t => /^https?:\/\/[^\s#]+#k=[A-Za-z0-9-]{8,9}(&f=[0-9a-fA-F]{16,64})?$/.test(t.trim()) ? t.trim() : null });
     if (u) { $('#f-url').value = u.replace(/\/?#k=.*$/, ''); $('#f-code').value = u.replace(/^.*#k=/, '').replace(/&.*$/, ''); koppeln({ name: $('#f-name').value, qr: u }); }
   });
 }
@@ -329,7 +329,7 @@ addEventListener('popstate', () => { const f = $('#menue-feld'); if (f && !f.hid
 addEventListener('hashchange', () => { const f = $('#menue-feld'); if (f && !f.hidden) { f.hidden = true; document.body.style.overflow = ''; $('#menue-knopf')?.setAttribute('aria-expanded', 'false'); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#menue-feld:not([hidden])')) menue(false); });
 document.addEventListener('click', e => { if (e.target.id === 'menue-feld') menue(false); });
-// Abgleich-Punkt gedrückt halten (oder Rechtsklick): Einstellungen › Abgleich & Darstellung zur Fehlerdiagnose (seit 1.5.5)
+// Abgleich-Punkt gedrückt halten (oder Rechtsklick): Einstellungen › Dieses Gerät › Abgleich zur Fehlerdiagnose (seit 1.5.5)
 let chipHalten = 0, chipLang = false;
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#chip')) return; chipLang = false; clearTimeout(chipHalten); chipHalten = setTimeout(() => { chipLang = true; location.hash = '#/einstellungen/abgleich'; }, 600); });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => document.addEventListener(t, e => { if (e.target.closest?.('#chip')) clearTimeout(chipHalten); }));
@@ -340,7 +340,7 @@ function chip() {
   const c = $('#chip'); if (!c) return;
   // Auf einem Gerät (S.geraet) kommen Kopplung/Netz/offene Daten aus /geraet/status (S.geraetSt); S.nurLokal heißt „Offline-Anmeldung“ und bleibt davon getrennt
   const { k, t, z } = chipZustand(chipEingang(S, S.geraet ? S.geraetSt : null));
-  c.innerHTML = `<span class="lang">${esc(t)}</span><span class="kurz" aria-hidden="true">${z}</span>`; c.className = 'chip ' + k; c.setAttribute('aria-label', t + ' – antippen: jetzt abgleichen, gedrückt halten: Einstellungen › Abgleich & Darstellung');
+  c.innerHTML = `<span class="lang">${esc(t)}</span><span class="kurz" aria-hidden="true">${z}</span>`; c.className = 'chip ' + k; c.setAttribute('aria-label', t + ' – antippen: jetzt abgleichen, gedrückt halten: Einstellungen › Dieses Gerät › Abgleich');
   c.title = (S.fehler ? S.fehler + '\n' : '') + (S.zuletzt ? 'Zuletzt abgeglichen: ' + S.zuletzt : 'Noch nicht abgeglichen') + (S.warte ? `\n${S.warte} Datei(en) warten auf das Hochladen` : '');
 }
 A.syncJetzt = () => SP.abgleich();
@@ -491,7 +491,7 @@ function uebersicht(el) {
   zeilen.sort((x, y) => (SORT[UE.sort] || grund)(x, y) || grund(x, y));
   const tech = [...new Set(F.anlagen().map(a => a.techniker).filter(Boolean))].sort(sortDe);
   const nFilter = (UE.jahr !== jj) + !!UE.tech + !!UE.filter + (UE.sort !== 'kunde' && !!UE.sort);      // Teil E (E1): am Handy zeigt der Knopf „Filter“, wie viele gesetzt sind
-  el.innerHTML = `<div class="titelzeile"><h1>Übersicht</h1><div class="knopfreihe"><button class="b" data-a="qrScannen">QR scannen</button>${F.volleSicht() ? '<button class="b" data-a="kundenImport">Kundenliste importieren</button>' : ''}${F.darf(1) && F.darfStamm('anlage') ? '<button class="b primaer" data-a="neueAnlage">＋ Neuer Kunde / neue Anlage</button>' : ''}</div></div>
+  el.innerHTML = `<div class="titelzeile ue-titel"><h1>Übersicht</h1><div class="knopfreihe"><button class="b" data-a="qrScannen">QR scannen</button>${F.volleSicht() ? '<button class="b" data-a="kundenImport">Kundenliste importieren</button>' : ''}${F.darf(1) && F.darfStamm('anlage') ? '<button class="b primaer" data-a="neueAnlage"><span class="nur-pc">＋ Neuer Kunde / neue Anlage</span><span class="nur-handy">＋ Neue Anlage</span></button>' : ''}</div></div>
         <div class="werkzeug" id="ue-werkzeug"${UE.auf ? ' data-auf' : ''}><input type="search" id="ue-suche" placeholder="Suchen: Kunde, Objekt, Ort, Anlage, Techniker …" value="${esc(UE.suche)}" data-i="ueSuche" aria-label="Suchen">
     <button type="button" class="b ue-filterknopf${nFilter ? ' aktiv' : ''}" data-a="ueFilterAuf" aria-expanded="${UE.auf ? 'true' : 'false'}" title="Jahr, Techniker, Filter und Sortierung">Filter${nFilter ? ` · ${nFilter}` : ''}</button><button type="button" class="b ue-legknopf" data-a="ueLegende" aria-expanded="${UE.leg ? 'true' : 'false'}" aria-label="Legende der Wartungsfelder" title="Legende der Wartungsfelder">?</button>
     <select data-c="ueJahr" aria-label="Jahr">${[jj - 2, jj - 1, jj, jj + 1].map(j => `<option ${j === UE.jahr ? 'selected' : ''}>${j}</option>`).join('')}</select>
@@ -532,7 +532,7 @@ export async function terminDialog(aid, t = null, datum = '') {
       beiOk: d => {
         const x = lesen(d); pflicht(d);
         if (x.datum && (jahrVon(x.datum) !== +x.jahr)) throw new Error('Das Datum liegt nicht im gewählten Jahr.');
-        if (!F.darfTermin({ techniker: x.techniker }) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen). Einstellungen › Benutzer & Rechte.');
+        if (!F.darfTermin({ techniker: x.techniker }) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen). Einstellungen › Benutzer & Techniker › Benutzer & Rechte.');
         speichere('termin', t?.id, { anlage: aid, jahr: +x.jahr, quartal: +x.quartal, datum: x.datum, zeit: x.zeit, art: x.art, techniker: x.techniker, notiz: x.notiz, erledigt: t?.erledigt || false });
       }
     });
@@ -731,7 +731,7 @@ function vorgaengeAnsicht(el, unter, fall = '') {
   if (AU.tab !== 'auftraege') {      // Einsätze aller Anlagen dieser Art; sie bleiben an der Anlage, hier nur die Liste
     const arten = VG_ARTEN[AU.tab];
     el.innerHTML = `${kopf}<div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen: Art, Titel, Anlage, Techniker, Auftrag …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen"></div>
-      ${einsaetzeTabelle(e => arten.includes(e.art), AU.suche)}<p class="mut klein vg-hinweis">Anlegen: über die Knöpfe oben (mit Anlagensuche), an der Anlage oder in einem Auftrag als Phase.</p>`;
+      ${einsaetzeTabelle(e => arten.includes(e.art), AU.suche)}<p class="mut klein vg-hinweis">Anlegen: über die Knöpfe oben (mit Anlagensuche), an der Anlage oder in einem Auftrag als Schritt.</p>`;
     return;
   }
   const l = liste('auftrag', x => x.zusammengefuehrt ? false : AU.filter === 'intern' ? !!x.intern : !x.intern && (AU.filter === 'alle' || (AU.filter === 'offen' ? !F.auftragFertig(x) : AU.filter === 'archiv' ? !!x.archiv : F.auftragFertig(x) && !x.archiv))).map(x => ({ x, a: hol(x.anlage) }))
@@ -740,7 +740,7 @@ function vorgaengeAnsicht(el, unter, fall = '') {
     .sort((p, q) => sortDe(q.x.datum, p.x.datum) || sortDe(p.x.nummer, q.x.nummer));
   const TECH = [...new Set([...F.techniker(), ...liste('auftrag', x => !x.zusammengefuehrt).flatMap(x => [].concat(x.techniker || []))].filter(Boolean))].sort(sortDe);
   // Lastenheft 16.12.2026 (1.0b): Phasen des Auftrags aufklappbar, jede öffnet in der Auftragsansicht
-  const phasenZelle = x => { const P = phasenVon(x.id); return !P.length ? '' : `<details class="au-phasen-zeile"><summary>${P.length} ${P.length === 1 ? 'Phase' : 'Phasen'}</summary><ul class="schlicht">${P.map(p => `<li><a href="#/auftrag/${esc(x.id)}/phase-${esc(p.id)}">${esc(PH.reiterName(p))}</a> <small class="mut">${p.datum ? de(p.datum) : ''}</small></li>`).join('')}</ul></details>`; };
+  const phasenZelle = x => { const P = phasenVon(x.id); return !P.length ? '' : `<details class="au-phasen-zeile"><summary>${P.length} ${P.length === 1 ? 'Schritt' : 'Schritte'}</summary><ul class="schlicht">${P.map(p => `<li><a href="#/auftrag/${esc(x.id)}/phase-${esc(p.id)}">${esc(PH.reiterName(p))}</a> <small class="mut">${p.datum ? de(p.datum) : ''}</small></li>`).join('')}</ul></details>`; };
   /** Marken in der Auftragsliste: „dringend“ (Regel wie in „Mein Bereich“, nur offene Aufträge) und die Frist */
   const auftragMarke = x => { const dr = !F.auftragFertig(x) && istDringend(x, heute());
     return `${dr ? ' <span class="marke rot">dringend</span>' : ''}${x.frist ? ` <small class="${x.frist < heute() && !F.auftragFertig(x) ? 'fehler' : 'mut'}">Frist ${de(x.frist)}</small>` : ''}`; };

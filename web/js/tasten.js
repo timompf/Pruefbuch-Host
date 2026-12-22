@@ -1,8 +1,9 @@
 // BMA Servicebuch – Tasten zum Wechseln des Reiters (seit 1.5.5, zusätzlich zum Wischen): am Handy bzw. auf Touch-Geräten steht unten eine
 // schmale Leiste mit „‹ vorheriger Reiter“ und „nächster Reiter ›“ – nur auf Seiten mit Reiter- oder Schrittleiste, nicht bei offener Tastatur.
-import { nachbar } from './wischen.js';
+import { nachbarSeite } from './wischen.js';
+import { HANDY } from './breite.js';
 
-const ZEIGEN = matchMedia('(max-width:700px), (pointer: coarse)');
+const ZEIGEN = matchMedia(`${HANDY},(pointer:coarse)`);
 let leiste = null, takt = 0;
 
 function bauen() {
@@ -10,19 +11,24 @@ function bauen() {
   if (!w) {
     w = document.createElement('nav'); w.id = 'wechsel'; w.setAttribute('aria-label', 'Reiter wechseln'); w.hidden = true;
     w.innerHTML = '<button type="button" class="b wz-zurueck"></button><button type="button" class="b wz-vor"></button>';
-    w.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !leiste) return; const n = nachbar(leiste, b.classList.contains('wz-vor') ? 1 : -1); if (n) n.click(); });
+    w.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !leiste) return; const n = nachbarSeite(leiste, b.classList.contains('wz-vor') ? 1 : -1); if (n) n.eintrag.click(); });
     document.body.append(w);
   }
   return w;
 }
-const name = e => (e?.textContent || '').replace(/\s+\d+$/, '').replace(/^\d+\.\s*/, '').replace(/\s*·.*$/, '').trim();
+/** Beschriftung: Name des Reiters; liegt er im Auftrag in einem anderen Schritt, der Name dieses Schritts (sonst hieße es links und rechts „Mängel“) */
+const name = n => {
+  const g = n.leiste.classList.contains('auftragsnav') && n.eintrag.closest('.an-gruppe');
+  return text(g && !g.classList.contains('hier') ? g.querySelector('.al-name') : n.eintrag.querySelector('.ein-name') || n.eintrag);
+};
+const text = e => (e?.textContent || '').replace(/\s+\d+$/, '').replace(/^\d+\.\s*/, '').replace(/\s*·.*$/, '').trim();
 const tastatur = () => { const a = document.activeElement; return !!a && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea, select, [contenteditable]') && !a.closest('#wechsel'); };
 
 /** Leiste neu bestimmen und beschriften */
 export function tastenNeu() {
   const h = document.getElementById('haupt'), w = bauen();
   leiste = h && h.querySelector('.auftragsnav, .reiterleiste, .unterreiter, .seitenmenue:not(.wikinav)');
-  const z = leiste && nachbar(leiste, -1), v = leiste && nachbar(leiste, 1);
+  const z = leiste && nachbarSeite(leiste, -1), v = leiste && nachbarSeite(leiste, 1);
   const an = !!(ZEIGEN.matches && leiste && (z || v) && !document.querySelector('dialog[open]') && !tastatur() && document.getElementById('menue-feld')?.hidden !== false);
   if (w.hidden !== !an) w.hidden = !an; document.body.classList.toggle('mit-wechsel', an);
   if (!an) return;

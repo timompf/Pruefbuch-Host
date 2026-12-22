@@ -2,6 +2,7 @@
 // freier Filter über der Matrix, Zusammenfassungen darunter (nach Meldertyp und Primärleitung). Die Logik steht in melderpruefung.js.
 import { A, $, $$, esc, heute, dialog } from './kern.js';
 import { symbolFuer } from './plaene.js';
+import { istSchmal } from './breite.js';
 import * as MP from './melderpruefung.js';
 import { istAuto } from './fach.js';
 import { alterUebersicht, gruppenKurz } from './melderalter.js';
@@ -143,7 +144,7 @@ export function raster(c = document, o = OPT) {
 function rechtsFest(mx) {
   mx.classList.toggle('ziehbar', mx.scrollWidth > mx.clientWidth + 1);
   const k = mx.querySelector('.mzeile .mkopf'), r = mx.querySelector('.mzeile .mrechts'), z = mx.querySelector('.mzeile .mz[data-k]'); if (!k || !r || !z) return;
-  mx.classList.toggle('rfest', innerWidth > 820 && mx.clientWidth - k.offsetWidth - r.offsetWidth >= 12 * (z.offsetWidth + 4));
+  mx.classList.toggle('rfest', !istSchmal() && mx.clientWidth - k.offsetWidth - r.offsetWidth >= 12 * (z.offsetWidth + 4));
 }
 if (typeof document !== 'undefined') {
   // Rollposition merken (jede Eingabe zeichnet die Matrix neu) und seitlich Ziehen mit der Maus

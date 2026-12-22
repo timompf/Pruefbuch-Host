@@ -61,11 +61,12 @@ export function toast(text, art = '') {
 
 // ---------- Dialoge (Popup-Fenster)
 let offen = [];
+let DLG_NR = 0;   // eindeutige Kennung der Überschrift: Vorlesehilfen nennen den Titel des Dialogs
 export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = null, okText = 'Speichern', abbrechen = 'Abbrechen', schliessbar = true, gefahr } = {}, nachOeffnen = null) {
   return new Promise(res => {
     const d = document.createElement('dialog');
-    d.className = 'dlg' + (breit ? ' breit' : '');
-    d.innerHTML = `<form method="dialog" novalidate><header><h2>${esc(titel)}</h2>${schliessbar ? '<button type="button" class="x" aria-label="Schließen" data-zu>×</button>' : ''}</header>
+    d.className = 'dlg' + (breit ? ' breit' : ''); const tid = 'dlg-titel-' + (++DLG_NR); d.setAttribute('aria-labelledby', tid);
+    d.innerHTML = `<form method="dialog" novalidate><header><h2 id="${tid}">${esc(titel)}</h2>${schliessbar ? '<button type="button" class="x" aria-label="Schließen" data-zu>×</button>' : ''}</header>
       <div class="dlg-inhalt">${inhalt}</div><p class="fehler" aria-live="polite"></p>
       <footer>${knoepfe ?? `${abbrechen ? `<button type="button" class="b" data-zu>${esc(abbrechen)}</button>` : ''}<button class="b primaer" value="ok">${esc(okText)}</button>`}</footer></form>`;
     document.body.append(d); offen.push(d);

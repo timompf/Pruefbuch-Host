@@ -170,7 +170,7 @@ try:
             pg.evaluate(SYNC); pg.wait_for_timeout(600); st.evaluate(SYNC); st.wait_for_timeout(600)
         st.goto(U.host + "/#/einstellungen"); st.wait_for_selector(".seitenmenue")
         menue = st.inner_text(".seitenmenue")
-        L.pruefe("Anlagentypen" in menue and "Fristen & Prüfergebnisse" in menue and "Listen & Symbole" in menue and "Server & Sicherung" not in menue and "Benutzer & Techniker" not in menue,
+        L.pruefe("Prüfvorgaben" in menue and "Listen & Import" in menue and "Server & Sicherung" not in menue and "Benutzer & Techniker" not in menue,
                  "Techniker mit Recht „Kataloge“: Reiter Anlagentypen, Listen …; keine Sicherung, keine Technikerliste", menue)
         st.goto(U.host + "/#/einstellungen/anlagentypen"); st.wait_for_timeout(800)
         L.pruefe("Dafür fehlt dir das Recht" not in st.inner_text("#einh"), "Anlagentypen öffnen sich für den Techniker")

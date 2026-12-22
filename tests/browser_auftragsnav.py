@@ -62,7 +62,7 @@ try:
                  "Handy: Leiste zu, Kopfzeile „Inbetriebnahme › Melder“", pg.inner_text("#an-handy"))
         L.pruefe(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Handy: Seite läuft nicht über")
         kb = pg.locator("#an-handy .an-auf").bounding_box(); L.pruefe(kb["height"] >= 44 and kb["width"] >= 300, "Knopf der Leiste: ganze Zeile, mindestens 44 px hoch", kb)
-        h = pg.evaluate(HOEHEN); L.pruefe(len(set(h)) == 1 and h[0] >= 44 and pg.locator(".phasenkopf h2").count() == 1, "Handy: Knöpfe im Kopf gleich hoch, mindestens 44 px; Name der Phase im Kopf (kein interner Auftrag)", h)
+        h = pg.evaluate("[document.querySelector('.phasenkopf details.mehr.punkte > summary').offsetHeight, document.querySelector('.phasenkopf .pk-kopf').offsetHeight]"); L.pruefe(h == [44, 44] and pg.locator(".phasenkopf h2").count() == 1, "Handy: Kopf in einer Zeile, „⋯“ mit 44 px; Name der Phase im Kopf (kein interner Auftrag)", h)   # seit 21.12.2026 liegen die Knöpfe am Handy unter „⋯“
         pg.screenshot(path="/tmp/nav_handy_zu.png")
         pg.click("#an-handy .an-auf"); pg.wait_for_timeout(350)
         L.pruefe(pg.locator("#au-ablauf").is_visible() and pg.evaluate("document.activeElement?.getAttribute('aria-current')") == "page", "☰ öffnet die Schublade, Fokus auf dem geöffneten Abschnitt")

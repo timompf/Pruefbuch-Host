@@ -72,8 +72,8 @@ try:
             m = pg.locator("#ph-inhalt .seitenmenue a").all_inner_texts()
             L.pruefe(not any("Mängel" in x or "Abschluss" in x for x in m) and pg.locator('.phasenkopf [data-a="prVorschau"]').count() == 1 and pg.locator("#ph-inhalt .vorgangstitel, #ph-inhalt h1").count() == 0, "Wartung: Schritte ohne Mängel/Abschluss, Knöpfe im Kopf, kein eigener Titel", m)
             for breite in (1280, 412):
-                pg.set_viewport_size({"width": breite, "height": 900}); pg.goto(U.host + "/#/auftrag/au9/phase-p96/ueberblick"); pg.wait_for_selector("#ph-knoepfe details.mehr.punkte")
-                pg.click("#ph-knoepfe details.mehr.punkte summary"); bb = pg.locator("#ph-knoepfe .mehr-liste").bounding_box()
+                pg.set_viewport_size({"width": breite, "height": 900}); pg.goto(U.host + "/#/auftrag/au9/phase-p96/ueberblick"); pg.wait_for_selector("details.mehr.punkte:has([data-a=ibVerwerfen])")
+                pg.click("details.mehr.punkte:has([data-a=ibVerwerfen]) > summary"); bb = pg.locator("details.mehr.punkte:has([data-a=ibVerwerfen]) .mehr-liste").bounding_box()
                 L.pruefe(bb["x"] >= 0 and bb["x"] + bb["width"] <= breite, "⋯-Menü im Bild (%d px)" % breite, bb)
                 pg.keyboard.press("Escape")
                 pg.mouse.wheel(0, 300); pg.wait_for_timeout(200)

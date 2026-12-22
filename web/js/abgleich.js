@@ -4,7 +4,7 @@
 const UML = s => String(s ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
 const alnum = s => UML(s).replace(/[^0-9a-z]/g, '');
 
-/** Fachwörterbuch (normalisierte Schreibweisen: klein, ohne Umlaute und Satzzeichen). Erweiterbar über Einstellungen › Import-Begriffe. */
+/** Fachwörterbuch (normalisierte Schreibweisen: klein, ohne Umlaute und Satzzeichen). Erweiterbar über Einstellungen › Listen & Import › Import-Begriffe. */
 export const WOERTERBUCH = {
   // Anlagenarten (Typkennung): Kennung → Schreibweisen; Wörter ab 8 Zeichen gelten auch als Wortteil („brandmeldeanlagegebaeudea“)
   typen: {

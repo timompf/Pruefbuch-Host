@@ -1,4 +1,4 @@
-// BMA Servicebuch – Einstellungen: Persönlich (Konto, Geräte, E-Mail), dieses Gerät (Abgleich, Darstellung), Team, Firma, Prüfung, Listen, Daten und Server
+// BMA Servicebuch – Einstellungen in vier Gruppen: Persönlich, Firma, Vorgaben, Verwaltung
 import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest } from './kern.js';
 import { kabelListe } from './blockschaltbild.js';
 import { feldLesbar } from './abschluss.js';
@@ -14,44 +14,51 @@ import { qrSvg } from './qr.js';
 import { REGELN as DATEIREGELN } from './abgleichtakt.js';
 import { anleitungLink, anleitungA } from './wiki.js';
 import * as PE from './personen.js';
+import { HANDY as GRENZE } from './breite.js';
+import { handyZeile } from './auftragsnav.js';
+import './ablaufleiste.js';      // Schublade am Handy (navAuf, navZu)
 import { zugang, koppelnHtml, koppelnZeichnen, koppelnHinweise } from './koppeln.js';
 
-// Reiter in Gruppen (Neuordnung 20.12.2026, zusammengelegt am 20.12.2026 abends): [Schlüssel (Adresse), Name, Mindestrolle, Gruppe, Abschnitte?].
+// Reiter in Gruppen (Neuordnung 21.12.2026: 4 Gruppen, 8 Reiter): [Schlüssel (Adresse), Name, Mindestrolle, Gruppe, Abschnitte?].
 // Mindestrolle: Stufe (Zahl) oder Verwaltungsrecht (Text, seit 21.12.2026 je Rolle und Konto einstellbar); ein Reiter erscheint, wenn einer seiner Abschnitte erlaubt ist.
 // Verwandte Seiten sind ein Reiter mit Abschnitten (Unterreiter): [Schlüssel, Name, Mindestrolle]; der erste ist der Standard.
 // Adresse eines Abschnitts: #/einstellungen/<reiter>/<abschnitt>. Alte Adressen führen über ALT zur neuen Stelle.
 const TABS = [
-  ['', 'Mein Konto', 0, 'Persönlich', [['', 'Anmeldung', 0], ['mail', 'E-Mail-Versand', 1]]], ['geraet', 'Meine Geräte', 0, 'Persönlich'],
-  ['abgleich', 'Abgleich & Darstellung', 0, 'Dieses Gerät', [['', 'Abgleich', 0], ['darstellung', 'Darstellung', 0]]],
-  ['benutzer', 'Benutzer & Techniker', 3, 'Team', [['', 'Benutzer & Rechte', 3], ['techniker', 'Techniker', 'personen']]], ['geraete', 'Geräte & Kopplung', 'geraete', 'Team'],
+  ['konto', 'Mein Konto', 0, 'Persönlich', [['', 'Anmeldung', 0], ['mail', 'E-Mail-Versand', 1], ['geraete', 'Meine Geräte', 0]]],
+  ['dieses', 'Dieses Gerät', 0, 'Persönlich', [['', 'Darstellung', 0], ['abgleich', 'Abgleich', 0], ['info', 'Über das Programm', 0]]],
   ['firma', 'Firma & Dokumente', 3, 'Firma'],
-  ['anlagentypen', 'Anlagentypen', 'kataloge', 'Prüfung & Wartung'], ['pruefung', 'Fristen & Prüfergebnisse', 'kataloge', 'Prüfung & Wartung'], ['checklisten', 'Checklisten & TAB', 'kataloge', 'Prüfung & Wartung'],
-  ['listen', 'Listen & Symbole', 'kataloge', 'Listen & Importe', [['', 'Auswahllisten', 'kataloge'], ['hersteller', 'Hersteller & Typen', 'kataloge'], ['symbole', 'Plansymbole', 'kataloge']]], ['importvorlagen', 'Import-Begriffe', 'kataloge', 'Listen & Importe'],
-  ['server', 'Server & Sicherung', 'sicherung', 'Server'], ['konflikte', 'Gleichzeitige Änderungen', 2, 'Server'],
-  ['info', 'Über das Programm', 0, 'Programm']];
+  ['benutzer', 'Benutzer & Techniker', 3, 'Firma', [['', 'Benutzer & Rechte', 3], ['techniker', 'Techniker', 'personen']]],
+  ['pruefvorgaben', 'Prüfvorgaben', 'kataloge', 'Vorgaben', [['', 'Anlagentypen', 'kataloge'], ['fristen', 'Fristen & Prüfergebnisse', 'kataloge'], ['checklisten', 'Checklisten & TAB', 'kataloge']]],
+  ['listen', 'Listen & Import', 'kataloge', 'Vorgaben', [['', 'Auswahllisten', 'kataloge'], ['hersteller', 'Hersteller & Typen', 'kataloge'], ['symbole', 'Plansymbole', 'kataloge'], ['import', 'Import-Begriffe', 'kataloge']]],
+  ['geraete', 'Geräte & Abgleich', 2, 'Verwaltung', [['', 'Geräte & Kopplung', 'geraete'], ['konflikte', 'Gleichzeitige Änderungen', 2]]],
+  ['server', 'Server & Sicherung', 'sicherung', 'Verwaltung']];
 /** frühere Adressen → heutiger Reiter bzw. [Reiter, Abschnitt] (Lesezeichen, Verweise in älteren Hinweisen) */
-const ALT = { vorgaben: 'pruefung', dokumente: 'firma', mail: ['', 'mail'], darstellung: ['abgleich', 'darstellung'], techniker: ['benutzer', 'techniker'],
-  hersteller: ['listen', 'hersteller'], symbole: ['listen', 'symbole'], uebernahme: 'importvorlagen' };
+const ALT = { '': 'konto', mail: ['konto', 'mail'], geraet: ['konto', 'geraete'], abgleich: ['dieses', 'abgleich'], 'abgleich/darstellung': 'dieses', darstellung: 'dieses', info: ['dieses', 'info'],
+  dokumente: 'firma', techniker: ['benutzer', 'techniker'], anlagentypen: 'pruefvorgaben', pruefung: ['pruefvorgaben', 'fristen'], vorgaben: ['pruefvorgaben', 'fristen'], checklisten: ['pruefvorgaben', 'checklisten'],
+  hersteller: ['listen', 'hersteller'], symbole: ['listen', 'symbole'], importvorlagen: ['listen', 'import'], uebernahme: ['listen', 'import'], konflikte: ['geraete', 'konflikte'] };
+/** Adresse → [Reiter, Abschnitt], alte Adressen übersetzt (rein, für Tests exportiert) */
+export const einstellungenZiel = (tab = '', ab = '') => { const z = ALT[`${tab}/${ab}`] ?? ALT[tab]; return z === undefined ? [tab, ab] : Array.isArray(z) ? z : [z, '']; };
 /** Reiter, die auf einem gekoppelten Gerät (App, geraet.py) nichts zu tun haben: sie verwalten den Server */
-const NUR_SERVER = ['geraete', 'konflikte'];
+const NUR_SERVER = ['geraete'];
 /** Sichtbare Reiter für die Rolle des Benutzers (rein, für Tests exportiert) */
 export const einstellungenReiter = (darf, aufGeraet) => TABS.filter(t => (t[4] ? t[4].some(x => darf(x[2])) : darf(t[2])) && !(aufGeraet && NUR_SERVER.includes(t[0])));
-/** Seitenmenü mit Gruppenüberschriften; leiste.js blendet die Überschriften in der waagerechten Leiste (Handy) aus */
-const menueHtml = (T, akt) => T.map(([k, n, , g], i) => `${g !== T[i - 1]?.[3] ? `<span class="menuegruppe">${esc(g)}</span>` : ''}<a href="#/einstellungen/${k}" class="${k === akt ? 'aktiv' : ''}">${esc(n)}</a>`).join('');
-const ANSICHT = { '': konto, mail: mailEinstellungen, geraet, abgleich, 'abgleich/darstellung': darstellung, benutzer, 'benutzer/techniker': technikerAnsicht, geraete: geraeteVerwaltung,
-  firma: firmaAnsicht, anlagentypen: anlagentypenAnsicht, pruefung: fristenAnsicht, checklisten: checklistenAnsicht,
-  listen: c => listen(c, 'listen'), 'listen/hersteller': c => listen(c, 'hersteller'), 'listen/symbole': c => listen(c, 'symbole'),
-  importvorlagen: c => { importvorlagenAnsicht(c); klaerungHinweis(c); }, server, konflikte: konflikteAnsicht, info };
+const abschnitteVon = t => (t[4] || []).filter(x => F.darfReiter(x[2]));
+/** Seitenmenü mit Gruppenüberschriften; am Handy als Schublade (Bedienung in ablaufleiste.js), dort stehen die Abschnitte klein unter dem Reiter */
+const menueHtml = (T, akt) => `<b class="ein-kopf">Einstellungen</b>` + T.map((t, i) => { const [k, n, , g] = t, AB = abschnitteVon(t);
+  return `${g !== T[i - 1]?.[3] ? `<span class="menuegruppe">${esc(g)}</span>` : ''}<a href="#/einstellungen/${k}" class="${k === akt ? 'aktiv' : ''}"${k === akt ? ' aria-current="page"' : ''}><span class="ein-name">${esc(n)}</span>${AB.length > 1 ? `<small class="ein-unter">${AB.map(x => esc(x[1])).join(' · ')}</small>` : ''}</a>`; }).join('');
+const ANSICHT = { konto, 'konto/mail': mailEinstellungen, 'konto/geraete': geraet, dieses: darstellung, 'dieses/abgleich': abgleich, 'dieses/info': info, firma: firmaAnsicht, benutzer, 'benutzer/techniker': technikerAnsicht,
+  pruefvorgaben: anlagentypenAnsicht, 'pruefvorgaben/fristen': fristenAnsicht, 'pruefvorgaben/checklisten': checklistenAnsicht,
+  listen: c => listen(c, 'listen'), 'listen/hersteller': c => listen(c, 'hersteller'), 'listen/symbole': c => listen(c, 'symbole'), 'listen/import': c => { importvorlagenAnsicht(c); klaerungHinweis(c); },
+  geraete: geraeteVerwaltung, 'geraete/konflikte': konflikteAnsicht, server };
 
 export function einstellungenAnsicht(el, tab, ab = '') {
   const T = einstellungenReiter(F.darfReiter, !!S.geraet);
-  if (ALT[tab] !== undefined) [tab, ab] = Array.isArray(ALT[tab]) ? ALT[tab] : [ALT[tab], ''];
+  [tab, ab] = einstellungenZiel(tab, ab);
   const R = T.find(t => t[0] === tab) || T[0], akt = R[0];
-  const AB = (R[4] || []).filter(x => F.darfReiter(x[2])), abAkt = AB.find(x => x[0] === ab) ? ab : AB[0]?.[0] || '';
-  const leiste = AB.length > 1 ? `<nav class="unterreiter" id="ein-abschnitte" aria-label="Abschnitte">${AB.map(([k, n]) => `<a href="#/einstellungen/${akt}${k ? '/' + k : ''}" class="${k === abAkt ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</nav>` : '';
-  el.innerHTML = `<h1>Einstellungen</h1><div class="seitenlayout"><nav class="seitenmenue" aria-label="Bereiche der Einstellungen">${menueHtml(T, akt)}</nav><section class="inhalt">${leiste}<div id="einh"></div></section></div>`;
-  const schluessel = abAkt ? (akt === '' ? abAkt : akt + '/' + abAkt) : akt;
-  ANSICHT[schluessel]($('#einh'));
+  const AB = abschnitteVon(R), abAkt = AB.find(x => x[0] === ab) ? ab : AB[0]?.[0] || '';
+  const leiste = AB.length > 1 ? `<nav class="unterreiter" id="ein-abschnitte" aria-label="Abschnitte">${AB.map(([k, n]) => `<a href="#/einstellungen/${akt}${k ? '/' + k : ''}" class="${k === abAkt ? 'aktiv' : ''}"${k === abAkt ? ' aria-current="page"' : ''}>${esc(n)}</a>`).join('')}</nav>` : '';
+  el.innerHTML = `<h1>Einstellungen</h1><div class="seitenlayout">${handyZeile({ klein: R[3], gross: R[1], wort: 'Bereiche', nav: 'ein-menue' })}<nav class="seitenmenue einstellnav" id="ein-menue" aria-label="Bereiche der Einstellungen">${menueHtml(T, akt)}</nav><section class="inhalt">${leiste}<div id="einh"></div></section></div>`;
+  ANSICHT[abAkt ? `${akt}/${abAkt}` : akt]($('#einh'));
 }
 
 // ---------- Checklisten (1.9.0, Spec B10): Vorgabelisten für Unterweisung und Übergabe je Anlagenart (Administrator)
@@ -60,11 +67,11 @@ const CK_ARTEN = { bma: 'Brandmeldeanlage', saa: 'Sprachalarmierung / ELA', ema:
 async function checklistenAnsicht(c) {
   const CL = await import('./checklisten.js'), eigen = hol('checklisten') || {}, eigene = !!eigen?.[CK.liste]?.[CK.art]?.length;
   c.innerHTML = `<h2>Checklisten &amp; TAB</h2><p class="mut">Die Punkte, die in Unterweisung, Übergabe und bei „Abnahme &amp; Aufschaltung“ abgehakt werden. Im Dokument erscheinen nur abgehakte Punkte.</p>${anleitungLink('bedienung-checklisten')}
-    <div class="karte"><h3>Checkliste bearbeiten</h3><div class="werkzeug"><select data-c="ckListe" id="ck-liste"><option value="unterweisung" ${CK.liste === 'unterweisung' ? 'selected' : ''}>Unterweisung</option><option value="uebergabe" ${CK.liste === 'uebergabe' ? 'selected' : ''}>Übergabe</option><option value="ibn" ${CK.liste === 'ibn' ? 'selected' : ''}>Abnahme & Aufschaltung (IBN)</option></select>
-      <select data-c="ckArt" id="ck-art">${Object.entries(CK_ARTEN).map(([k, n]) => `<option value="${k}" ${CK.art === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    <div class="karte"><h3>Checkliste bearbeiten</h3><div class="werkzeug"><select data-c="ckListe" id="ck-liste" aria-label="Checkliste"><option value="unterweisung" ${CK.liste === 'unterweisung' ? 'selected' : ''}>Unterweisung</option><option value="uebergabe" ${CK.liste === 'uebergabe' ? 'selected' : ''}>Übergabe</option><option value="ibn" ${CK.liste === 'ibn' ? 'selected' : ''}>Abnahme & Aufschaltung (IBN)</option></select>
+      <select data-c="ckArt" id="ck-art" aria-label="Anlagenart">${Object.entries(CK_ARTEN).map(([k, n]) => `<option value="${k}" ${CK.art === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
       <span class="marke ${eigene ? 'blau' : 'grau'}">${eigene ? 'eigene Liste' : 'mitgelieferte Vorgabe (Recherche, bis zur eigenen Liste)'}</span></div>
-    <textarea id="ck-text" rows="24" class="breit mono" spellcheck="false">${esc(CL.alsText(CL.vorgabeFuer(CK.liste, CK.art, eigen, ckKatalog())))}</textarea>
-    <p class="mut klein">„# Gruppe“, darunter je Zeile „P: …“ (Norm-Pflicht), „P-TAB: …“ (Pflicht laut TAB) oder „E: …“ (Empfehlung), Normbezug in [ ]. Wirkt auf offene Phasen.</p>
+    <textarea id="ck-text" aria-label="Punkte der Checkliste" rows="24" class="breit mono" spellcheck="false">${esc(CL.alsText(CL.vorgabeFuer(CK.liste, CK.art, eigen, ckKatalog())))}</textarea>
+    <p class="mut klein">„# Gruppe“, darunter je Zeile „P: …“ (Norm-Pflicht), „P-TAB: …“ (Pflicht laut TAB) oder „E: …“ (Empfehlung), Normbezug in [ ]. Wirkt auf offene Schritte.</p>
     <div class="knopfreihe"><button class="b primaer" data-a="ckSpeichern">Speichern</button>${eigene ? '<button class="b" data-a="ckVorgabe">Mitgelieferte Vorgabe wiederherstellen</button>' : ''}</div>
     <p class="mut klein">TAB-Datei: Stand ${esc(F.TAB?.stand || '–')}.</p></div>
     ${tabZuordnung()}`;
@@ -76,8 +83,8 @@ function tabZuordnung() {
   const E = Object.entries(hol('tabzuordnung') || {}).filter(([k, v]) => /^[op]_/.test(k) && v && typeof v === 'object').sort((x, y) => String(x[1].plz || x[1].ort).localeCompare(String(y[1].plz || y[1].ort), 'de'));
   const L = TB.profilListe(F.TAB), wahl = (w, attr) => `<select ${attr}>${L.map(x => `<option value="${esc(x.id)}" ${x.id === w ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
   return `<div class="karte" id="tab-zuordnung"><h3>TAB der Feuerwehr: Zuordnung der Orte</h3><p class="mut klein">Die TAB wird aus der Postleitzahl des Objekts vorgeschlagen. Eigene Einträge gehen der mitgelieferten Zuordnung vor.</p>
-    ${E.length ? `<table class="liste eng"><thead><tr><th>PLZ / Ort</th><th>TAB</th><th></th></tr></thead><tbody>${E.map(([k, v]) => `<tr data-tz="${esc(k)}"><td>${esc(v.plz || v.ort)}</td><td>${wahl(v.tab, `data-c="tzTab" data-feld="${esc(k)}"`)}</td><td><button class="b mini" data-a="tzWeg" data-feld="${esc(k)}">entfernen</button></td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine eigenen Einträge.</p>'}
-    <div class="knopfreihe"><input id="tz-ort" maxlength="80" placeholder="PLZ oder Ort, z. B. 30974">${wahl('', 'id="tz-tab"')}<button class="b" data-a="tzNeu">＋ Zuordnung</button></div>
+    ${E.length ? `<table class="liste eng"><thead><tr><th>PLZ / Ort</th><th>TAB</th><th></th></tr></thead><tbody>${E.map(([k, v]) => `<tr data-tz="${esc(k)}"><td>${esc(v.plz || v.ort)}</td><td>${wahl(v.tab, `data-c="tzTab" data-feld="${esc(k)}" aria-label="TAB für ${esc(v.plz || v.ort)}"`)}</td><td><button class="b mini" data-a="tzWeg" data-feld="${esc(k)}">entfernen</button></td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine eigenen Einträge.</p>'}
+    <div class="knopfreihe"><input id="tz-ort" aria-label="PLZ oder Ort" maxlength="80" placeholder="PLZ oder Ort, z. B. 30974">${wahl('', 'id="tz-tab" aria-label="TAB"')}<button class="b" data-a="tzNeu">＋ Zuordnung</button></div>
     <details><summary>Mitgelieferte Zuordnung</summary>${(F.TAB?.profile || []).filter(p => (p.orte || []).length).map(p => `<p class="klein"><b>${esc(p.name)}</b>: ${esc((p.plz || []).join(', '))}${(p.plz || []).length ? '<br>' : ''}${esc(p.orte.join(', '))}</p>`).join('')}</details></div>`;
 }
 A.tzNeu = () => { const ort = $('#tz-ort')?.value.trim(), tab = $('#tz-tab')?.value; if (!ort || !(TB.ortSchluessel(ort) || /^\d{5}$/.test(ort))) { toast('Bitte eine Postleitzahl (5 Ziffern) oder einen Ortsnamen eingeben.', 'fehler'); return; }
@@ -99,7 +106,7 @@ async function firmaAnsicht(c) {
   c.innerHTML = `<h2>Firma &amp; Dokumente</h2><p class="mut">Was auf Anlagenschildern, Protokollen und Dokumenten der Firma steht.</p>
     ${firmaVorgabenHtml()}
     <div class="karte" id="logo-karte"><h3>Firmenlogo</h3><p class="mut klein">Steht links in der Kopfleiste aller Dokumente (drei Kacheln: Logo · Titel · Seite n / m). PNG oder SVG, höchstens 512 KB.</p>
-      <div id="logo-vorschau" class="mut">Lade …</div><p><input type="file" id="logo-datei" accept="image/png,image/svg+xml,.png,.svg"> <button class="b primaer" data-a="logoHoch">Hochladen</button></p></div>
+      <div id="logo-vorschau" class="mut">Lade …</div><p><input type="file" id="logo-datei" aria-label="Datei mit dem Firmenlogo" accept="image/png,image/svg+xml,.png,.svg"> <button class="b primaer" data-a="logoHoch">Hochladen</button></p></div>
     ${wortVorlagenHtml()}`;
   wortVorlagenLaden();
   try { const L = (await SP.dateienListe(null, 'vorlage:logo')).liste || [], f = L[L.length - 1]; const v = c.querySelector('#logo-vorschau'); if (!v) return; if (f) { v.innerHTML = `<img alt="Firmenlogo" style="max-height:60px" id="logo-bild"> <small>${esc(f.name)}</small>`; c.querySelector('#logo-bild').src = await SP.dateiUrl(f.id); } else v.textContent = 'Noch kein Logo hinterlegt.'; }
@@ -116,12 +123,11 @@ A.logoHoch = async () => {
 };
 
 /** Rollen kurz erklärt (Mein Konto, Benutzer & Rechte) */
-const ROLLEN_TEXT = 'Benutzer: lesen · Monteur: Instandsetzung, Mängel, Anlagentechnik (keine Prüfungen, keine Stammdaten) · Techniker: prüfen, Mängel, Einsätze, Anlagen pflegen · Projektleiter: zusätzlich stornieren, gleichzeitige Änderungen klären, mitgeliefert auch löschen, Import, Wiki (einstellbar) · Administrator: alles, auch Benutzer, Listen und Sicherung.';
+const ROLLEN_TEXT = { Benutzer: 'liest mit', Monteur: 'Instandsetzung, Mängel und Anlagentechnik', Techniker: 'Prüfungen, Mängel, Einsätze und Anlagen', Projektleiter: 'wie Techniker, dazu Aufträge, Stornieren und Klären', Administrator: 'alles, auch Benutzer, Listen und Sicherung' };
 async function konto(c) {
   const { T } = await geraetTeile();
   if (!c.isConnected) return;   // inzwischen neu gezeichnet (Hintergrund-Abgleich): diese Fassung verwerfen
-  c.innerHTML = `<h2>Mein Konto</h2><dl class="daten"><dt>Name</dt><dd>${esc(S.benutzer.name)}</dd><dt>Anmeldename</dt><dd>${esc(S.benutzer.login)}</dd><dt>Rolle</dt><dd>${esc(S.benutzer.rolle)}</dd></dl>
-    <p class="mut klein">${ROLLEN_TEXT}</p>
+  c.innerHTML = `<h2>Mein Konto</h2><dl class="daten"><dt>Name</dt><dd>${esc(S.benutzer.name)}</dd><dt>Anmeldename</dt><dd>${esc(S.benutzer.login)}</dd><dt>Rolle</dt><dd>${esc(S.benutzer.rolle)}${ROLLEN_TEXT[S.benutzer.rolle] ? ` <small class="mut">${esc(ROLLEN_TEXT[S.benutzer.rolle])}</small>` : ''}</dd></dl>
     <h3>Passwort ändern</h3><form id="pwf" class="raster karte">${felder([['alt', 'Bisheriges Passwort', 'text', { pflicht: true }], ['neu', 'Neues Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['neu2', 'Neues Passwort wiederholen', 'text', { pflicht: true }]])}<p class="fehler"></p><button class="b primaer">Ändern</button></form>
     ${T.abmelden}`;
   c.querySelectorAll('#pwf input').forEach(i => { i.type = 'password'; });
@@ -157,18 +163,26 @@ function rvZeitSetzen(r, k, wert) {
   const neu = F.ROLLEN_EINSTELLBAR.includes(r) && rvAngepasst(alt) ? { ...F.rollenVorgabe(r), abmelden: 0, sperrfrist: null, ...z } : Object.keys(z).length ? z : null;
   speichere('einstellung', 'rollenrechte', { [r]: neu });
 }
+const HANDY = matchMedia(GRENZE);
+HANDY.addEventListener?.('change', () => { if ($('#rollenvorgaben')) UI.neuZeichnen(); });
+const RV_OFFEN = new Set();      // am Handy aufgeklappte Rollen – bleiben nach dem Setzen eines Hakens (Neuzeichnen) offen
+document.addEventListener('toggle', e => { const r = e.target.dataset?.rvRolle; if (r && e.target.isConnected) e.target.open ? RV_OFFEN.add(r) : RV_OFFEN.delete(r); }, true);
 const sperrText = t => t === 0 ? 'unbegrenzt' : t === 1 ? '1 Tag' : `${t} Tage`;
 function rollenVorgabenHtml() {
   const E = hol('rollenrechte') || {}, R = F.ROLLEN_EINSTELLBAR, V = Object.fromEntries(R.map(r => [r, F.rollenVorgabe(r)]));
-  const zeile = (art, k, t) => `<tr><td>${esc(t)}</td>${R.map(r => `<td class="mitte"><input type="checkbox" data-c="rvSetzen" data-rolle="${r}" data-art="${art}" data-k="${k}" ${V[r][art].includes(k) ? 'checked' : ''} aria-label="${esc(r)}: ${esc(t)}"></td>`).join('')}</tr>`;
+  const gruppen = [['taetig', 'Tätigkeiten', F.TAETIGKEITEN], ['stamm', 'Stammdaten', { ...F.STAMM_RECHTE, ...F.STAMM_ZUSATZ }], ['dok', 'Dokumente', F.DOK_RECHT_NAMEN], ['verw', 'Verwaltung', F.VERW_RECHTE]];
+  const haken = (r, art, k, t) => `<input type="checkbox" data-c="rvSetzen" data-rolle="${r}" data-art="${art}" data-k="${k}" ${V[r][art].includes(k) ? 'checked' : ''} aria-label="${esc(r)}: ${esc(t)}">`;
+  const termine = r => `<select data-c="rvTermine" data-rolle="${r}" aria-label="${esc(r)}: Termine planen">${Object.entries(F.TERMINE).map(([k, t]) => `<option value="${k}" ${V[r].termine === k ? 'selected' : ''}>${esc(t.replace(' Termine planen', '').replace('Termine planen', ''))}</option>`).join('')}</select>`;
+  // Handy: je Rolle eine Karte zum Aufklappen (drei Spalten mit Haken neben langen Texten sind dort nicht lesbar)
+  const karten = () => `<div id="rollenvorgaben" class="rv-karten">${R.map(r => `<details class="karte" data-rv-rolle="${r}" ${RV_OFFEN.has(r) ? 'open' : ''}><summary><b>${esc(r)}</b>${rvAngepasst(E[r]) ? ' <small class="mut">(angepasst)</small>' : ''}</summary>
+    ${gruppen.map(([art, n, L]) => `<h4>${n}</h4><ul class="schlicht">${Object.entries(L).map(([k, t]) => `<li><label class="check">${haken(r, art, k, t)} <span>${esc(t)}</span></label></li>`).join('')}</ul>`).join('')}
+    <h4>Termine</h4><label class="feld"><span>Termine planen</span>${termine(r)}</label></details>`).join('')}</div>`;
+  const zeile = (art, k, t) => `<tr><td>${esc(t)}</td>${R.map(r => `<td class="mitte">${haken(r, art, k, t)}</td>`).join('')}</tr>`;
   return `<h3 id="rv-titel">Vorgaben der Rollen</h3><p class="mut klein">Gilt für jedes Konto dieser Rolle, solange unter „Rechte“ keine eigene Auswahl getroffen ist. Administratoren dürfen immer alles, Benutzer nur lesen.</p>
-    <div class="tabelle-rahmen"><table class="liste eng breit" id="rollenvorgaben"><thead><tr><th>Recht</th>${R.map(r => `<th class="mitte">${({ Monteur: 'Mon&shy;teur', Techniker: 'Tech&shy;niker', Projektleiter: 'Projekt&shy;leiter' })[r] || esc(r)}${rvAngepasst(E[r]) ? ' <small class="mut">(angepasst)</small>' : ''}</th>`).join('')}</tr></thead><tbody>
-    <tr class="gruppe"><th colspan="${R.length + 1}">Tätigkeiten</th></tr>${Object.entries(F.TAETIGKEITEN).map(([k, t]) => zeile('taetig', k, t)).join('')}
-    <tr class="gruppe"><th colspan="${R.length + 1}">Stammdaten</th></tr>${Object.entries({ ...F.STAMM_RECHTE, ...F.STAMM_ZUSATZ }).map(([k, t]) => zeile('stamm', k, t)).join('')}
-    <tr class="gruppe"><th colspan="${R.length + 1}">Dokumente</th></tr>${Object.entries(F.DOK_RECHT_NAMEN).map(([k, t]) => zeile('dok', k, t)).join('')}
-    <tr class="gruppe"><th colspan="${R.length + 1}">Verwaltung</th></tr>${Object.entries(F.VERW_RECHTE).map(([k, t]) => zeile('verw', k, t)).join('')}
-    <tr class="gruppe"><th colspan="${R.length + 1}">Termine</th></tr><tr><td>Termine planen <small class="mut">(eigene = als Techniker eingetragen oder zu einem Auftrag, für den man zuständig ist; sehen dürfen alle)</small></td>${R.map(r => `<td class="mitte"><select data-c="rvTermine" data-rolle="${r}" aria-label="${esc(r)}: Termine planen">${Object.entries(F.TERMINE).map(([k, t]) => `<option value="${k}" ${V[r].termine === k ? 'selected' : ''}>${esc(t.replace(' Termine planen', '').replace('Termine planen', ''))}</option>`).join('')}</select></td>`).join('')}</tr>
-    </tbody></table></div>${R.some(r => rvAngepasst(E[r])) ? '<p><button class="b klein" data-a="rvAuslieferung">Auslieferungsstand der Vorgaben wiederherstellen</button></p>' : ''}
+    ${HANDY.matches ? karten() : `<div class="tabelle-rahmen"><table class="liste eng breit" id="rollenvorgaben"><thead><tr><th>Recht</th>${R.map(r => `<th class="mitte">${({ Monteur: 'Mon&shy;teur', Techniker: 'Tech&shy;niker', Projektleiter: 'Projekt&shy;leiter' })[r] || esc(r)}${rvAngepasst(E[r]) ? ' <small class="mut">(angepasst)</small>' : ''}</th>`).join('')}</tr></thead><tbody>
+    ${gruppen.map(([art, n, L]) => `<tr class="gruppe"><th colspan="${R.length + 1}">${n}</th></tr>${Object.entries(L).map(([k, t]) => zeile(art, k, t)).join('')}`).join('')}
+    <tr class="gruppe"><th colspan="${R.length + 1}">Termine</th></tr><tr><td>Termine planen <small class="mut">(eigene = als Techniker eingetragen oder zu einem Auftrag, für den man zuständig ist; sehen dürfen alle)</small></td>${R.map(r => `<td class="mitte">${termine(r)}</td>`).join('')}</tr>
+    </tbody></table></div>`}${R.some(r => rvAngepasst(E[r])) ? '<p><button class="b klein" data-a="rvAuslieferung">Auslieferungsstand der Vorgaben wiederherstellen</button></p>' : ''}
     <h3 id="ab-titel">Automatisch abmelden</h3><p class="mut klein">Spätestens nach dieser Zeit ohne Eingabe wird abgemeldet – im Browser und in der App. Am Gerät lässt sich nur eine kürzere Zeit wählen; unter „Rechte“ gilt je Konto ein eigener Wert.</p>
     <div class="raster" id="abmeldenvorgaben">${F.ROLLEN.map(r => `<label class="feld"><span>${esc(r)}</span><select data-c="rvAbmelden" data-rolle="${r}" aria-label="Automatisch abmelden: ${esc(r)}">${F.ABMELDEN_MIN.map(m => `<option value="${m}" ${m === F.rollenVorgabe(r).abmelden ? 'selected' : ''}>${m ? 'nach ' + F.abmeldenText(m) : 'keine Vorgabe'}</option>`).join('')}</select></label>`).join('')}</div>
     <h3 id="ff-titel">Eigene Fotos löschen</h3><p class="mut klein">So lange nach dem Hochladen darf jemand ohne das Recht „alle Fotos, Dateien … löschen“ seine eigenen Fotos wieder entfernen, z. B. ein verwackeltes Bild. Unter „Rechte“ gilt je Konto ein eigener Wert.</p>
@@ -218,10 +232,10 @@ async function geraeteVerwaltung(c) {
 }
 // ---------- Techniker (Liste 14.12.2026, Spec B): Namen aus den Daten, Personen und Konten verwalten und zusammenführen (Administrator)
 let PE_LISTE = [], PE_KONTEN = [];
-const PE_ARTEN = { anlage: 'Anlagen', termin: 'Termine', auftrag: 'Aufträge', pruefung: 'Prüfungen', buchung: 'Buchungen', einsatz: 'Einsätze' };
+const PE_ARTEN = { anlage: ['Anlage', 'Anlagen'], termin: ['Termin', 'Termine'], auftrag: ['Auftrag', 'Aufträge'], pruefung: ['Prüfung', 'Prüfungen'], buchung: ['Buchung', 'Buchungen'], einsatz: ['Einsatz', 'Einsätze'] };
 const peDaten = () => Object.fromEntries(Object.keys(PE.FELDER).map(a => [a, liste(a)]));
 const PE_MAX_ALIASE = 50, PE_MAX_NAME = 80;   // wie die Feldprüfung der Person am Server
-const peZaehlText = z => Object.entries(PE_ARTEN).filter(([a]) => z[a]).map(([a, n]) => `${z[a]} ${n}`).join(', ') || '–';
+const peZaehlText = z => Object.entries(PE_ARTEN).filter(([a]) => z[a]).map(([a, n]) => mehrzahl(z[a], ...n)).join(', ') || '–';
 const PE_VS = 'technikerverschieden';   // Einstellung: als „verschiedene Personen“ markierte Namenspaare, ein Feld je Paar (PE.paarFeld → paarSchluessel)
 const peVerschieden = () => new Set(Object.entries(hol(PE_VS) || {}).filter(([k, v]) => k.startsWith('ng_') && typeof v === 'string').map(([, v]) => v));
 const peVerschiedenMerken = paare => { if (paare.length) speichere('einstellung', PE_VS, Object.fromEntries(paare.map(([a, b]) => [PE.paarFeld(a, b), PE.paarSchluessel(a, b)]))); };
@@ -359,7 +373,7 @@ async function hubBt() {
     : `<p class="mut">Auf diesem Rechner nicht möglich: ${esc(b.grund)}</p>`;
 }
 A.hubBtSetzen = async () => { try { await api('kopplung/bluetooth', { methode: 'POST', daten: { an: $('#bt-an').checked, kanal: parseInt($('#bt-kanal').value, 10) || 22 } }); } catch (e) { toast(e.message, 'fehler'); } hubBt(); };
-/** Eigene gekoppelte Geräte (Einstellungen › Meine Geräte): sperren und entsperren darf jedes Konto selbst */
+/** Eigene gekoppelte Geräte (Einstellungen › Mein Konto › Meine Geräte): sperren und entsperren darf jedes Konto selbst */
 async function meineHub() {
   const z = $('#meinehub'); if (!z) return;
   let r; try { r = await api('kopplung/geraete'); } catch (e) { z.innerHTML = `<p class="mut">${esc(e.message)}</p>`; return; }
@@ -501,7 +515,7 @@ A.bnRechte = async el => {
     <fieldset class="feld breit" id="rc-tf"><legend>Termine und Fotos</legend><div class="raster">
     <label class="feld"><span>Termine planen</span><select id="rc-termine"><option value="">Vorgabe der Rolle (${esc(F.TERMINE[F.rollenVorgabe(b.rolle).termine])})</option>${Object.entries(F.TERMINE).map(([k, t]) => `<option value="${k}" ${r.termine === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
     <label class="feld"><span>Eigene Fotos löschen</span><select id="rc-fotofrist"><option value="">Vorgabe der Rolle (${F.rollenVorgabe(b.rolle).fotofrist ? 'bis ' + F.fotofristText(F.rollenVorgabe(b.rolle).fotofrist) : 'nie'})</option>${F.FOTOFRIST_STD.map(h => `<option value="${h}" ${r.fotofrist === h ? 'selected' : ''}>${h ? 'bis ' + F.fotofristText(h) + ' nach dem Hochladen' : 'nie'}</option>`).join('')}</select></label></div>
-    <p class="mut klein">Eigene Termine: als Techniker eingetragen oder zu einem Auftrag, für den das Konto zuständig ist (Projektleiter oder Techniker des Auftrags bzw. einer Phase).</p></fieldset>${rcAbmelden(b, r)}`, {
+    <p class="mut klein">Eigene Termine: als Techniker eingetragen oder zu einem Auftrag, für den das Konto zuständig ist (Projektleiter oder Techniker des Auftrags bzw. eines Schritts).</p></fieldset>${rcAbmelden(b, r)}`, {
     breit: true, beiOk: async d => {
       const sel = id => [...$('#' + id, d).selectedOptions].map(o => o.value);
       const rechte = { kunden: sel('rc-k'), anlagen: sel('rc-a'), typen: sel('rc-t'), hersteller: sel('rc-h'), zugewiesen: $('#rc-zug', d).checked, ...($('#rc-alle', d).checked ? {} : { taetig: [...d.querySelectorAll('[data-rct]:checked')].map(c => c.dataset.rct), taetigV: 2 }) };
@@ -779,11 +793,11 @@ async function geraetTeile() {
     <p><button class="b" data-a="syncJetzt">Jetzt abgleichen</button> <button class="b" data-a="gtVoll">Alles neu vom Server laden</button> <button class="b" data-a="gtInstall" ${window._installEvt ? '' : 'hidden'}>Als App installieren</button></p>`,
     hub: `${gd ? `<h3>${gd.app ? 'Android-App' : 'Servicebuch auf diesem Gerät'}</h3><p class="mut">Das Servicebuch läuft vollständig auf diesem Gerät, mit eigener Datenbank – alles geht auch ohne Verbindung. Mit dem Server gleicht es von selbst ab, sobald er erreichbar ist.</p>
     <dl class="daten" id="gt-hub"><dt>Server</dt><dd>${gd.gekoppelt ? esc(gd.server) + (gd.fingerabdruck ? ' (Zertifikat fest hinterlegt)' : '') : '– (ohne Server, eigenständig)'}</dd>${gd.gekoppelt ? `<dt>Gebunden an</dt><dd>${esc(gd.gebunden || '–')}</dd>
-    <dt>Letzter Abgleich mit dem Server</dt><dd>${gd.zuletzt ? de(gd.zuletzt) : 'noch keiner'}${gd.netz ? '' : ' · Server zurzeit nicht erreichbar'}${gd.laeuft ? ' · läuft gerade' : ''}</dd><dt>Noch nicht am Server</dt><dd>${gd.offen} Änderungen bzw. Dateien</dd>${gd.abgelehnt ? `<dt>Nicht übernommen</dt><dd class="fehler" id="gt-abgelehnt">${gd.abgelehnt} Änderung${gd.abgelehnt === 1 ? '' : 'en'} hat der Server nicht übernommen. ${esc(gd.hinweis || '')} <button class="b mini" data-a="gtHinweisWeg">Gelesen</button></dd>` : ''}
+    <dt>Letzter Abgleich mit dem Server</dt><dd>${gd.zuletzt ? de(gd.zuletzt) : 'noch keiner'}${gd.netz ? '' : ' · Server zurzeit nicht erreichbar'}${gd.laeuft ? ' · läuft gerade' : ''}</dd><dt>Noch nicht am Server</dt><dd>${gd.offen === 1 ? '1 Änderung bzw. Datei' : `${gd.offen} Änderungen bzw. Dateien`}</dd>${gd.abgelehnt ? `<dt>Nicht übernommen</dt><dd class="fehler" id="gt-abgelehnt">${gd.abgelehnt} Änderung${gd.abgelehnt === 1 ? '' : 'en'} hat der Server nicht übernommen. ${esc(gd.hinweis || '')} <button class="b mini" data-a="gtHinweisWeg">Gelesen</button></dd>` : ''}
     <dt>Weg zum Server</dt><dd><select data-c="gtWeg" id="gt-weg" aria-label="Weg zum Server"><option value="">automatisch (Netzwerk, sonst Bluetooth)</option><option value="netz" ${gd.wahl === 'netz' ? 'selected' : ''}>nur Netzwerk</option><option value="bt" ${gd.wahl === 'bt' ? 'selected' : ''}>nur Bluetooth</option></select>${gd.weg ? ` · zuletzt über ${gd.weg === 'bt' ? 'Bluetooth' : 'das Netzwerk'}` : ''}</dd>
     <dt>Bluetooth</dt><dd>${gd.bt?.adresse ? `PC „${esc(gd.bt.name || gd.bt.adresse)}“, Kanal ${gd.bt.kanal || 22}` : 'nicht eingerichtet'}${btListe() ? ' <button class="b mini" data-a="gtBt">PC wählen …</button>' : ' (nur in der Android-App)'}${gd.weg === 'bt' ? ` · ${gd.bt_geladen.length} Anlage(n) vollständig geladen` : ''}</dd>
-    <dt>Sperrfrist</dt><dd id="gt-frist">${gd.offline_tage ? `${fristRest(gd.frist_rest)} · ${gd.offline_tage} Tage nach dem letzten Kontakt mit dem Server – danach bleiben die Daten verschlüsselt, bis das Gerät den Server wieder erreicht` : 'keine'}</dd>` : ''}
-    <dt>Schutz der Daten</dt><dd>verschlüsselt auf dem Gerät (${esc(gd.verfahren)}); geöffnet nur, solange jemand angemeldet ist</dd><dt>Auf dem Gerät</dt><dd>${gd.datensaetze} Datensätze, ${gd.dateien} Dateien</dd>${gd.fehler ? `<dt>Hinweis</dt><dd class="fehler">${esc(gd.fehler)}</dd>` : ''}</dl>
+    <dt>Sperrfrist</dt><dd id="gt-frist">${gd.offline_tage ? `${fristRest(gd.frist_rest)} · ${mehrzahl(gd.offline_tage, 'Tag', 'Tage')} nach dem letzten Kontakt mit dem Server – danach bleiben die Daten verschlüsselt, bis das Gerät den Server wieder erreicht` : 'keine'}</dd>` : ''}
+    <dt>Schutz der Daten</dt><dd>verschlüsselt auf dem Gerät (${esc(gd.verfahren)}); geöffnet nur, solange jemand angemeldet ist</dd><dt>Auf dem Gerät</dt><dd>${mehrzahl(gd.datensaetze, 'Datensatz', 'Datensätze')}, ${mehrzahl(gd.dateien, 'Datei', 'Dateien')}</dd>${gd.fehler ? `<dt>Hinweis</dt><dd class="fehler">${esc(gd.fehler)}</dd>` : ''}</dl>
     <p>${gd.gekoppelt ? '<button class="b" data-a="gtHubJetzt">Jetzt mit dem Server abgleichen</button> <button class="b" data-a="gtHubAdresse">Adresse des Servers ändern</button> ' : ''}<button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}`,
     partner: partnerHtml(gd),
     umfang: `<h3>Datenumfang dieses Geräts</h3><p><label>Auf dieses Gerät laden: <select data-c="gtUmfang" id="gt-umfang" aria-label="Datenumfang"><option value="">alles, was für mich freigegeben ist</option>${gd ? `<option value="nichts" ${gd.umfang === 'nichts' ? 'selected' : ''}>vorerst nichts (nur was ich hier anlege oder per Kennung hole)</option>` : ''}<option value="zugewiesen" ${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? 'selected' : ''}>nur meine Anlagen (zuständiger Techniker, dazu Anlagen mit eigenem Termin in den nächsten Tagen)</option></select></label></p>
@@ -793,7 +807,7 @@ async function geraetTeile() {
       return `<h3>Fotos und Dateien über mobile Daten</h3><p><label>Senden: <select data-c="gtDateiregel" id="gt-dateiregel" aria-label="Fotos und Dateien über mobile Daten">${DATEIREGELN.map(([v, t]) => `<option value="${v}" ${regel === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></p>
     <p class="mut klein" id="gt-dateiregel-info">Änderungen an Daten gehen immer gleich an den Server.${n ? ` ${mehrzahl(n, 'Datei wartet', 'Dateien warten')} auf WLAN.` : ''}</p>`; })() : '',
     darstellung: `<h3>Darstellung</h3><div class="raster">${(() => { const d = designAnwenden(); const w = (k, t, L) => `<label class="feld"><span>${t}</span><select data-c="gtDesign" data-k="${k}">${L.map(([v, x]) => `<option value="${v}" ${(d[k] || '') === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
-      return w('modus', 'Farbmodus', [['', 'Automatisch (wie das Gerät)'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]) + w('farbe', 'Design', [['', 'Standard (Mattrot)'], ['marine', 'Marine (Mattblau)'], ['gruen', 'Mattgrün'], ['apricot', 'Apricot'], ['papier', 'Papier (eckig)']]) + w('form', 'Form', [['', 'Wie das Design'], ['rund', 'Rund'], ['eckig', 'Eckig']]); })()}</div><p class="mut klein">Gilt für dieses Gerät.</p>`,
+      return w('modus', 'Farbmodus', [['', 'Automatisch (wie das Gerät)'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]) + w('farbe', 'Design', [['', 'Standard (Mattrot)'], ['marine', 'Marine (Mattblau)'], ['gruen', 'Mattgrün'], ['apricot', 'Apricot'], ['papier', 'Papier (eckig)']]) + w('form', 'Form', [['', 'Wie das Design'], ['rund', 'Rund'], ['eckig', 'Eckig']]); })()}</div>`,
     abmelden: (() => { const ab = F.abmeldenWirksam(), g = sperreMin();   // Vorgabe des Administrators (Konto bzw. Rolle) = Obergrenze (21.12.2026)
       return `<h3>Automatisch abmelden</h3><p><label>Nach <select data-c="gtSperre" aria-label="Automatisch abmelden">${F.ABMELDEN_MIN.filter(m => !ab.vorgabe || m < ab.vorgabe).map(m => `<option value="${m}" ${m === (ab.vorgabe && (!g || g >= ab.vorgabe) ? 0 : g) ? 'selected' : ''}>${m ? F.abmeldenText(m) : ab.vorgabe ? F.abmeldenText(ab.vorgabe) + ' (Vorgabe)' : 'nie'}</option>`).join('')}</select> ohne Eingabe abmelden</label>
         <small class="mut">${ab.vorgabe ? `(Vorgabe des Administrators: spätestens nach ${F.abmeldenText(ab.vorgabe)}; hier geht nur kürzer)` : '(gilt nur für dieses Gerät, empfohlen für gemeinsam genutzte Tablets)'}</small></p>`; })(),
@@ -818,12 +832,12 @@ function geraetNach(gd) {
 async function geraet(c) {
   const { T, gd } = await geraetTeile();
   if (!c.isConnected) return;
-  c.innerHTML = `<h2>Meine Geräte</h2>${anleitungLink('bedienung-koppeln')}${gd ? `<p class="mut">Dieses Gerät arbeitet mit eigener Datenbank. Verbindung zum Server, Abgleich und Sperrfrist stehen unter <a href="#/einstellungen/abgleich">Einstellungen › Abgleich & Darstellung</a>.</p><p><button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}${T.app}${T.angemeldet}${T.weitergeben}`;
+  c.innerHTML = `<h2>Meine Geräte</h2>${anleitungLink('bedienung-koppeln')}${gd ? `<p class="mut">Dieses Gerät arbeitet mit eigener Datenbank. Verbindung zum Server, Abgleich und Sperrfrist stehen unter <a href="#/einstellungen/abgleich">Einstellungen › Dieses Gerät › Abgleich</a>.</p><p><button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}${T.app}${T.angemeldet}${T.weitergeben}`;
   geraetNach(gd);
 }
 async function darstellung(c) {
   const { T } = await geraetTeile();
-  c.innerHTML = `<h2>Darstellung</h2><p class="mut">Gilt für dieses Gerät bzw. diesen Browser.</p>${T.darstellung.replace('<h3>Darstellung</h3>', '')}`;
+  c.innerHTML = `<h2>Darstellung</h2><p class="mut">Gilt nur für dieses Gerät.</p>${T.darstellung.replace('<h3>Darstellung</h3>', '')}`;
 }
 /** Abgleich dieses Geräts: Stand, Verbindung zum Server (App), Datenumfang und Bereinigen, Abgleich ohne Netz */
 async function abgleich(c) {
@@ -841,7 +855,7 @@ function partnerHtml(gd) {
     if (p.verbunden) return `${kopf}<dl class="daten"><dt>Verbunden</dt><dd>Verbunden mit Laptop „${esc(p.name)}“</dd><dt>Letzter Abgleich mit dem Laptop</dt><dd>${zl}</dd>
       <dt>Noch nicht beim Laptop</dt><dd>${p.offen} Änderung${p.offen === 1 ? '' : 'en'}</dd>${p.fehler ? `<dt>Hinweis</dt><dd class="fehler">${esc(p.fehler)}</dd>` : ''}</dl>
       <p><button class="b" data-a="partnerJetzt">Jetzt abgleichen</button> <button class="b" data-a="partnerTrennen">Trennen</button></p></div>`;
-    return `${kopf}<p class="mut">Am Laptop unter Einstellungen › Abgleich „App verbinden …“ wählen; der Laptop muss in den Bluetooth-Einstellungen von Android gekoppelt sein.</p>
+    return `${kopf}<p class="mut">Am Laptop unter Einstellungen › Dieses Gerät › Abgleich „App verbinden …“ wählen; der Laptop muss in den Bluetooth-Einstellungen von Android gekoppelt sein.</p>
       <label class="feld"><span>Laptop</span>${btAuswahl('pt-bt', p.bt?.adresse)}</label><label class="feld"><span>Code vom Laptop</span><input id="pt-code" autocomplete="off" autocapitalize="characters" maxlength="9" placeholder="8 Zeichen"></label>
       <p><button class="b" data-a="partnerKoppeln">Verbinden</button></p></div>`;
   }
@@ -858,7 +872,7 @@ A.partnerCode = async () => {
     const gd = await SP.geraetStatus();
     if (!gd?.partner?.bt_an) { const st = await partnerPost('bt', { an: true }); if (!st.ok) toast(st.text, 'fehler'); }
     const x = await partnerPost('code');
-    await dialog('App verbinden', `<p>In der App unter Einstellungen › Abgleich › „Laptop per Bluetooth“ diesen Laptop wählen und den Code eingeben:</p>
+    await dialog('App verbinden', `<p>In der App unter Einstellungen › Dieses Gerät › Abgleich › „Laptop per Bluetooth“ diesen Laptop wählen und den Code eingeben:</p>
       <p class="code-gross" id="pt-code-anzeige">${esc(x.code.slice(0, 4))} ${esc(x.code.slice(4))}</p><p class="mut">Gültig ${x.gueltig_min} Minuten, nur einmal. Eine bisher verbundene App wird dabei ersetzt.</p>`, { okText: 'Fertig', abbrechen: '' });
   } catch (e) { toast(e.message, 'fehler'); }
   UI.neuZeichnen();
@@ -914,7 +928,7 @@ A.gtHinweisWeg = async () => { try { await api('geraet/hinweis', { methode: 'POS
 A.gtWeg = async el => { try { const st = await api('geraet/weg', { methode: 'POST', daten: { wahl: el.value } }); toast(st.netz ? `Abgleich läuft über ${st.weg === 'bt' ? 'Bluetooth' : 'das Netzwerk'}.` : 'Der Server ist auf diesem Weg zurzeit nicht erreichbar.'); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); };
 A.gtBt = async () => {
   const gd = await SP.geraetStatus(); if (!gd) return;
-  const w = await dialog('Bluetooth: PC wählen', `<p class="mut">Der PC mit dem Servicebuch muss in den Bluetooth-Einstellungen von Android gekoppelt sein; am Server muss der Bluetooth-Abgleich eingeschaltet sein (Einstellungen › Geräte &amp; Kopplung).</p>
+  const w = await dialog('Bluetooth: PC wählen', `<p class="mut">Der PC mit dem Servicebuch muss in den Bluetooth-Einstellungen von Android gekoppelt sein; am Server muss der Bluetooth-Abgleich eingeschaltet sein (Einstellungen › Geräte &amp; Abgleich › Geräte &amp; Kopplung).</p>
     <label class="feld"><span>PC</span>${btAuswahl('gt-btpc', gd.bt?.adresse)}</label><label class="feld"><span>Kanal (wie am Server, Standard 22)</span><input id="gt-btpc-kanal" inputmode="numeric" value="${gd.bt?.kanal || 22}"></label>`, { okText: 'Übernehmen', beiOk: () => ({ bt: btGewaehlt('gt-btpc') }) });
   if (!w) return;
   try { const st = await api('geraet/weg', { methode: 'POST', daten: { wahl: gd.wahl === 'auto' ? '' : gd.wahl, bt: w.bt || {} } }); toast(w.bt ? (st.netz ? 'Bluetooth eingerichtet.' : 'Gemerkt. Der Server ist zurzeit nicht erreichbar.') : 'Bluetooth entfernt.'); } catch (e) { toast(e.message, 'fehler'); }
@@ -958,7 +972,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._insta
 A.gtInstall = () => window._installEvt?.prompt();
 
 function info(c) {
-  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.23.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
+  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.24.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
     <p class="mut">Was sich in welcher Version geändert hat, steht in <b>AENDERUNGEN.md</b> im Programmordner.</p>
     <p class="mut">${esc(F.KAT.stand)}</p>`;
 }

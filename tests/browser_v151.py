@@ -64,7 +64,7 @@ with sync_playwright() as p:
     assert d.locator("#f-ah").input_value() == "13,5" and d.locator("#f-akku").input_value() == "Long"; ok(pg); expect(pg.locator("#haupt")).to_contain_text("Long Sondertyp"); gut("Netzteil: Akkutyp trägt Hersteller und Kapazität ein")
 
     # ---- Vorgaben (Lebensdauer als Zeilen)
-    pg.goto(URL + "/#/einstellungen/vorgaben"); expect(pg.locator(".seitenmenue a.aktiv")).to_have_text("Fristen & Prüfergebnisse"); expect(pg.locator("#vgbc h3").first).to_have_text("Lebensdauer der Melder"); z0 = pg.locator("#vg-ml .vgmat").count(); assert z0 == 4
+    pg.goto(URL + "/#/einstellungen/vorgaben"); expect(pg.locator("#ein-abschnitte a.aktiv")).to_have_text("Fristen & Prüfergebnisse"); expect(pg.locator("#vgbc h3").first).to_have_text("Lebensdauer der Melder"); z0 = pg.locator("#vg-ml .vgmat").count(); assert z0 == 4
     pg.locator('[data-a="vgMlNeu"]').click(); expect(pg.locator("#vg-ml .vgmat")).to_have_count(5); r = pg.locator("#vg-ml .vgmat").last
     r.locator("select").select_option("TDM"); r.locator('input[data-f="her"]').fill("Esser"); r.locator('input[data-f="j"]').fill("12"); gut("Lebensdauer als Zeilen: „＋ Zeile“, Typ, Hersteller, Jahre")
     pg.locator("#vg-ml .vgmat").first.locator('[data-a="vgMlWeg"]').click(); expect(pg.locator("#vg-ml .vgmat")).to_have_count(4); assert pg.locator("#vg-ml .vgmat").last.locator('input[data-f="j"]').input_value() == "12"
@@ -83,21 +83,21 @@ with sync_playwright() as p:
         assert len(fehler) == n0 and pg.locator(form).count() == 1, (hash_, fehler[n0:], pg.locator(form).count()); gut("doppeltes Neuzeichnen von %s: kein Seitenfehler, ein Formular" % hash_)
 
     # ---- Handy: Reiterleiste bleibt an ihrer Stelle, kein Textfeld aktiv
-    pg.set_viewport_size({"width": 390, "height": 800}); pg.goto(URL + "/#/einstellungen")
+    pg.set_viewport_size({"width": 390, "height": 800}); pg.goto(URL + "/#/einstellungen/listen")      # seit 21.12.2026: Reiter am Handy in der Schublade, die Leiste sind die Abschnitte
     # T11 Fix-Runde 1: erst warten, bis Abgleich und Hintergrund-Neuzeichnen fertig sind (sonst ersetzt ein Neuzeichnen die Leiste während des Scrollens)
     for _ in range(100):
         if pg.evaluate("async () => { const s = (await import('./js/speicher.js')).S; return !s.laeuft && s.offen === 0; }"): break
         pg.wait_for_timeout(100)
-    pg.wait_for_timeout(500); expect(pg.locator("#pwf")).to_be_visible(); m = pg.locator(".seitenmenue")
+    pg.wait_for_timeout(500); m = pg.locator("#ein-abschnitte")
     # seit den Nacharbeiten 1.10.0: Leiste einzeilig, Überzähliges unter „Mehr“ (leiste.js) – gewählter Reiter steht in der Zeile
     assert m.evaluate("e => e.scrollWidth <= e.clientWidth + 1") and m.locator("details.mehr summary").is_visible(); m.locator("details.mehr summary").click()
-    letzte = m.locator(".mehr-liste a").last; ziel = letzte.text_content(); letzte.click(); pg.wait_for_timeout(500); m = pg.locator(".seitenmenue")
+    letzte = m.locator(".mehr-liste a").last; ziel = letzte.text_content(); letzte.click(); pg.wait_for_timeout(500); m = pg.locator("#ein-abschnitte")
     assert m.locator(":scope > a.aktiv").text_content() == ziel, ziel; gut("Reiter aus „Mehr“ gewählt: steht danach in der Leiste")
     assert m.evaluate("e => { const a = e.querySelector('.aktiv').getBoundingClientRect(), r = e.getBoundingClientRect(); return a.left >= r.left - 1 && a.right <= r.right + 1; }"); gut("der gewählte Reiter bleibt sichtbar")
-    pg.goto(URL + "/#/einstellungen/vorgaben"); pg.wait_for_timeout(300); m = pg.locator(".seitenmenue")
+    pg.goto(URL + "/#/einstellungen/vorgaben"); pg.wait_for_timeout(300); m = pg.locator("#ein-abschnitte")
     assert m.evaluate("e => { const a = e.querySelector('.aktiv').getBoundingClientRect(), r = e.getBoundingClientRect(); return a.left >= r.left - 1 && a.right <= r.right + 1; }"); gut("direkt geöffneter Reiter wird in die Leiste geholt")
     assert pg.evaluate("!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)"); gut("beim Öffnen eines Reiters ist kein Textfeld aktiv")
-    pg.focus("#vg-akku"); a = pg.locator('.seitenmenue a', has_text="Listen & Symbole"); (a.is_visible() or pg.locator(".seitenmenue details.mehr summary").click()); a.click(); pg.wait_for_timeout(300)   # 20.12.2026 (gewollt): Auswahllisten sind ein Abschnitt von „Listen & Symbole“
+    pg.focus("#vg-akku"); a = pg.locator('.seitenmenue a', has_text="Listen & Import"); (a.is_visible() or pg.locator("#an-handy .an-auf").click()); a.click(); pg.wait_for_timeout(300)   # 20.12.2026 (gewollt): Auswahllisten sind ein Abschnitt von „Listen & Import“ (seit 21.12.2026)
     assert pg.evaluate("!/INPUT|TEXTAREA/.test(document.activeElement.tagName)"); gut("Reiterwechsel nimmt den Fokus aus dem Textfeld")
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"); gut("Auswahllisten passen auf 390 px")
     b.close()

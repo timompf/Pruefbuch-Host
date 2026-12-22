@@ -353,7 +353,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
         if (!neueTypen[nk]) { const key = typKey(tz.name, belegt); belegt.add(key); neueTypen[nk] = { key, name: tz.name, vag: tz.vag }; }
         tz.key = neueTypen[nk].key;
         m.push([tz.vag ? 'warnung' : 'info', tz.vag ? `Anlagentyp „${t}“ ist unkonkret: Er wird als eigener Anlagentyp angelegt; die Anlage sollte später einem konkreten Typ zugeordnet werden.`
-          : `Anlagentyp „${t}“ gibt es noch nicht: Er wird als eigener Anlagentyp „${tz.name}“ angelegt (Prüfpunkte unter Einstellungen › Anlagentypen ergänzen).`]);
+          : `Anlagentyp „${t}“ gibt es noch nicht: Er wird als eigener Anlagentyp „${tz.name}“ angelegt (Prüfpunkte unter Einstellungen › Prüfvorgaben › Anlagentypen ergänzen).`]);
       } else if (norm(t) !== norm(tz.name) && norm(t) !== norm(tz.key)) m.push(['info', `Typ „${t}“ → „${tz.name}“.`]);
       if (!z.ob.some(o => o.typ === tz.key)) z.ob.push({ typ: tz.key, typName: tz.name, neuerTyp: !!tz.neu, typText: t });
     }
