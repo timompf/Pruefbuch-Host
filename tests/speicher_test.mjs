@@ -167,5 +167,30 @@ pruefe(!('wiederherstellen' in SP.ausstehend()[0]), 'wiederDirty nach dem Senden
   pruefe(SP.nurProtokollNeu({ protokoll_neu: null }) && !SP.nurProtokollNeu({ protokoll_neu: true }), 'nurProtokollNeu: auch nur {protokoll_neu: null} (Protokoll als Dokument, 5.0)');
 }
 
+// ---------- listeVon: Datensätze eines Bezugs ohne Durchlauf aller Datensätze (Suche bei großen Kundenlisten, 22.12.2026)
+{
+  const ids = (art, feld, wert, f) => SP.listeVon(art, feld, wert, f).map(x => x.id).join();
+  SP.__einsetzen({ id: 'lv1', art: 'lvtest', d: { anlage: 'x1', auftrag: 'u1' }, v: 1, weg: false });
+  SP.__einsetzen({ id: 'lv2', art: 'lvtest', d: { anlage: 'x2' }, v: 1, weg: false });
+  SP.__einsetzen({ id: 'lv3', art: 'lvtest', d: { anlage: 'x1', anlagen: ['x1', 'x3'] }, v: 1, weg: false });
+  pruefe(ids('lvtest', 'anlage', 'x1') === 'lv1,lv3', 'listeVon: Reihenfolge wie liste()', ids('lvtest', 'anlage', 'x1'));
+  pruefe(ids('lvtest', 'anlage', 'x3') === 'lv3', 'listeVon: Auftrag mit mehreren Anlagen');
+  pruefe(ids('lvtest', 'auftrag', 'u1') === 'lv1' && ids('lvtest', 'anlage', 'x1', x => !x.auftrag) === 'lv3', 'listeVon: Bezug Auftrag, Filter');
+  pruefe(ids('gibtsnicht', 'anlage', 'x1') === '' && ids('lvtest', 'anlage', undefined) === '', 'listeVon: unbekannte Art, leerer Bezug');
+  // jede Änderung ist sofort sichtbar
+  const neu = SP.speichere('lvtest', 'lv4', { anlage: 'x1' });
+  pruefe(ids('lvtest', 'anlage', 'x1') === 'lv1,lv3,lv4', 'listeVon: neu angelegt');
+  SP.speichere('lvtest', 'lv1', { anlage: 'x2' });
+  pruefe(ids('lvtest', 'anlage', 'x1') === 'lv3,lv4' && ids('lvtest', 'anlage', 'x2') === 'lv1,lv2', 'listeVon: Bezug geändert');
+  SP.loesche('lv3'); pruefe(ids('lvtest', 'anlage', 'x1') === 'lv4', 'listeVon: gelöscht');
+  SP.wiederherstellen('lvtest', 'lv3', {}); pruefe(ids('lvtest', 'anlage', 'x1') === 'lv3,lv4', 'listeVon: wiederhergestellt');
+  SP.verwerfeNeu(neu); pruefe(ids('lvtest', 'anlage', 'x1') === 'lv3', 'listeVon: verworfen');
+  const s = SP.schnappschuss('lv2'); SP.speichere('lvtest', 'lv2', { anlage: 'x9' }); ids('lvtest', 'anlage', 'x9'); SP.zuruecksetzen('lv2', s);
+  pruefe(ids('lvtest', 'anlage', 'x9') === '' && ids('lvtest', 'anlage', 'x2') === 'lv1,lv2', 'listeVon: zurückgesetzt');
+  SP.stapel(() => { SP.speichere('lvtest', 'lv5', { anlage: 'x5' }); pruefe(ids('lvtest', 'anlage', 'x5') === 'lv5', 'listeVon: innerhalb eines Stapels'); });
+  const x = SP.listeVon('lvtest', 'anlage', 'x5')[0]; x.anlage = 'kaputt';
+  pruefe(SP.hol('lv5').anlage === 'x5' && ids('lvtest', 'anlage', 'x5') === 'lv5', 'listeVon: liefert Kopien');
+}
+
 console.log(`Speicher: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

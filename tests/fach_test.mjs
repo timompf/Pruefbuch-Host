@@ -8,7 +8,7 @@ const kern = fs.readFileSync(BASIS + '/web/js/kern.js', 'utf8');
 const zahlSrc = kern.match(/export (const zahl[^\n]*|function zahl[\s\S]*?\n})/);
 const pre = `const RR = await import('${pathToFileURL(BASIS + '/web/js/rollenrechte.js').href}');
 const ST = await import('${pathToFileURL(BASIS + '/web/js/stamm.js').href}');
-const VG = {}; const DBT = { objekt: [], anlage: [] }; const hol = id => id === 'vorgaben' ? VG : Object.values(DBT).flat().find(x => x && x.id === id) || null; const liste = (art, f) => (DBT[art] || []).filter(x => !f || f(x)); const S = { benutzer: { rolle: 'Administrator' } };
+const VG = {}; const DBT = { objekt: [], anlage: [] }; const hol = id => id === 'vorgaben' ? VG : Object.values(DBT).flat().find(x => x && x.id === id) || null; const liste = (art, f) => (DBT[art] || []).filter(x => !f || f(x)); const listeVon = (art, feld, wert, f) => liste(art, x => (x[feld] === wert || (x.anlagen || []).includes(wert)) && (!f || f(x))); const S = { benutzer: { rolle: 'Administrator' } };
 const sortDe = (a, b) => String(a||'').localeCompare(String(b||'')); const klein = s => String(s||'').toLowerCase(); const heute = () => '2026-12-04';
 const jahrVon = d => +String(d).slice(0,4); const quartalVon = d => Math.ceil(+String(d).slice(5,7)/3); const esc = s => s; const de = s => s;
 ${zahlSrc ? zahlSrc[0].replace(/^export /, '') : 'const zahl = v => parseFloat(String(v).replace(",", "."));'}

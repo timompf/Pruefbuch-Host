@@ -4,6 +4,7 @@ import { A, $, esc, klein, dialog, sortDe } from './kern.js';
 import { hol, liste } from './speicher.js';
 import * as F from './fach.js';
 import { istHandy } from './breite.js';
+import { suchwort } from './suche.js';
 
 const NAME = { anlage: 'Anlage', kunde: 'Kunde', objekt: 'Objekt' };
 const MAX = 50;
@@ -33,12 +34,12 @@ export async function waehle(art, { titel = '', kunde = '' } = {}) {
   const neuKnopf = () => F.darf(1) ? `<button class="sw-neu" value="__neu"><b>＋ Neu: ${suchText ? `„${esc(suchText)}“` : `${esc(NAME[art])}`} anlegen</b><small>wenn es den passenden Eintrag noch nicht gibt</small></button>` : '';   // „＋ Neu“ (1.8.0, Spec A5)
   const zeichne = d => {
     suchText = $('#sw-suche', d).value.trim();
-    const w = klein($('#sw-suche', d).value).split(/\s+/).filter(Boolean), auch = !!$('#sw-ohne', d)?.checked, T = E.filter(e => (auch || !e.ohne) && w.every(x => e.such.includes(x)));
+    const w = klein(suchwort($('#sw-suche', d).value)).split(/\s+/).filter(Boolean), auch = !!$('#sw-ohne', d)?.checked, T = E.filter(e => (auch || !e.ohne) && w.every(x => e.such.includes(x)));
     $('#sw-treffer', d).innerHTML = T.length ? T.slice(0, MAX).map(e => `<button class="sw-treffer" value="${esc(e.id)}"><b>${esc(e.titel)}</b><small>${esc(e.unter)}</small></button>`).join('')
       + (T.length > MAX ? `<p class="mut sw-mehr">${T.length - MAX} weitere Treffer – bitte die Suche eingrenzen.</p>` : '') + neuKnopf()
       : `<p class="leer sw-leer">${E.length ? `Kein Treffer. Suche nach Name, Kundennummer, Ort oder Anlage.${nOhne && !auch ? ' Kunden ohne Wartungsvertrag bzw. ohne Anlage zeigt der Schalter „auch ohne Vertrag“.' : ''}` : `Noch nichts angelegt.`}</p>` + neuKnopf();
   };
-  const r = await dialog(titel || `${NAME[art]} auswählen`, `<input type="search" id="sw-suche" placeholder="Suchen: Name, Kundennummer, Ort, Anlage …" aria-label="Suchen" autocomplete="off" enterkeyhint="search">
+  const r = await dialog(titel || `${NAME[art]} auswählen`, `<input type="search" id="sw-suche" placeholder="Suchen ab 2 Zeichen: Name, Kundennummer, Ort, Anlage …" aria-label="Suchen" autocomplete="off" enterkeyhint="search">
     ${nOhne ? `<label class="check sw-ohne"><input type="checkbox" id="sw-ohne"> auch ohne Vertrag <small class="mut">(${nOhne} ${NAME[art] === 'Kunde' ? (nOhne === 1 ? 'Kunde' : 'Kunden') : 'Einträge'} ohne Wartungsvertrag bzw. ohne Anlage)</small></label>` : ''}
     <div id="sw-treffer" class="sw-liste" aria-live="polite"></div>`, { knoepfe: '<button type="button" class="b" data-zu>Abbrechen</button>' }, d => {
     d.classList.add('sw-dialog'); zeichne(d);

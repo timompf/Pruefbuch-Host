@@ -2,6 +2,7 @@
 // Auslieferungsstand: web/wiki.json (60 Artikel als Entwurf); eigene Artikel und Änderungen sind Datensätze „wiki“, Vorschläge „wikivorschlag“.
 import { A, UI, $, esc, de, heute, jetztIso, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, klein, sortDe } from './kern.js';
 import { S, hol, liste, speichere } from './speicher.js';
+import { suchwort, tippen } from './suche.js';
 import * as F from './fach.js';
 import { istSchmal } from './breite.js';
 
@@ -82,10 +83,10 @@ export async function wikiAnsicht(el, id) {
   else if (id === 'vorschlaege') main = vorschlaegeHtml();
   else if (a) main = artikelHtml(a);
   else {
-    const s = klein(WK.suche).split(/\s+/).filter(Boolean), unter = k => [k, ...K.filter(x => x.eltern === k).flatMap(x => unter(x.id))];
+    const s = klein(suchwort(WK.suche)).split(/\s+/).filter(Boolean), unter = k => [k, ...K.filter(x => x.eltern === k).flatMap(x => unter(x.id))];
     const L = sichtbar.filter(x => (!WK.kat || unter(WK.kat).includes(x.kategorie)) && s.every(w => klein([x.titel, (x.schlagworte || []).join(' '), x.inhalt].join(' ')).includes(w)))
       .sort((x, y) => (s.length ? (klein(y.titel).includes(s[0]) - klein(x.titel).includes(s[0])) : 0) || (x.sort || 0) - (y.sort || 0) || sortDe(x.titel, y.titel));
-    main = `<h2>${esc(WK.kat ? K.find(k => k.id === WK.kat)?.name : WK.suche ? `Suche: „${WK.suche}“` : (BASIS.bereich || 'Wiki'))}</h2><p class="mut">${mehrzahl(L.length, 'Artikel', 'Artikel')}</p>
+    main = `<h2>${esc(WK.kat ? K.find(k => k.id === WK.kat)?.name : suchwort(WK.suche) ? `Suche: „${WK.suche}“` : (BASIS.bereich || 'Wiki'))}</h2><p class="mut">${mehrzahl(L.length, 'Artikel', 'Artikel')}</p>
       <ul class="wikiliste">${L.map(x => `<li><a href="#/wiki/${x.id}"><b>${esc(x.titel)}</b></a> ${x.status !== 'freigegeben' ? `<span class="marke ${STATUS[x.status]?.[0] || 'grau'}">${esc(x.status)}</span>` : ''}<br><small class="mut">${esc((x.schlagworte || []).slice(0, 8).join(' · '))}</small></li>`).join('')}</ul>`;
   }
   el.innerHTML = `<div class="titelzeile"><h1>Wiki</h1><div class="knopfreihe">${darfVorschlagen() ? `<button class="b primaer" data-a="wkNeu">＋ ${darfBearbeiten() ? 'Artikel' : 'Artikel vorschlagen'}</button>` : ''}
@@ -116,7 +117,7 @@ function vorschlaegeHtml() {
       ${darfBearbeiten() && v.status === 'offen' ? `<p><button class="b primaer" data-a="wkVAnnehmen" data-id="${v.id}">Annehmen</button> <button class="b" data-a="wkVAblehnen" data-id="${v.id}">Ablehnen</button></p>` : ''}</div>`).join('')}`;
 }
 A.wkKat = (el, e) => { e?.preventDefault?.(); WK.kat = el.dataset.k; WK.suche = ''; location.hash = '#/wiki'; UI.neuZeichnen(); };
-A.wkSuche = el => { WK.suche = el.value; clearTimeout(A._wk); A._wk = setTimeout(() => { if (location.hash !== '#/wiki') location.hash = '#/wiki'; else UI.neuZeichnen(); setTimeout(() => { const i = $('#wk-suche'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 30); }, 250); };
+A.wkSuche = el => tippen(WK, el.value, () => { if (location.hash !== '#/wiki') location.hash = '#/wiki'; else UI.neuZeichnen(); setTimeout(() => { const i = $('#wk-suche'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 30); }, 250);
 A.wkArchiv = el => { WK.archiv = el.checked; UI.neuZeichnen(); };
 A.wkDruck = () => window.print();
 

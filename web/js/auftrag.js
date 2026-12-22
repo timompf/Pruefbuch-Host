@@ -4,7 +4,7 @@
 import * as ABL from './auftragablage.js';
 import { A, UI, $, esc, de, heute, komma, uid, dialog, felder, lesen, pflicht } from './kern.js';
 import { anleitungLink } from './wiki.js';
-import { S, hol, liste, speichere } from './speicher.js';
+import { S, hol, liste, listeVon, speichere } from './speicher.js';
 import * as AS from './auftragsammlung.js';
 import * as F from './fach.js';
 import * as BU from './buchung.js';
@@ -31,7 +31,7 @@ import { voKnopf, zeitenFuer } from './vorortui.js';
 
 /** Vorgänge des Auftrags als Phasen (Einsätze und Prüfungen) */
 export function phasenVon(auftragId) {
-  const V = [...liste('einsatz', e => e.auftrag === auftragId).map(e => ({ ...e, quelle: 'einsatz' })), ...liste('pruefung', p => p.auftrag === auftragId).map(p => ({ ...p, quelle: 'pruefung' }))];
+  const V = [...listeVon('einsatz', 'auftrag', auftragId).map(e => ({ ...e, quelle: 'einsatz' })), ...listeVon('pruefung', 'auftrag', auftragId).map(p => ({ ...p, quelle: 'pruefung' }))];
   return PH.phasenDesAuftrags(auftragId, V);
 }
 /** Phasen mit dem, was die Kette für ihren Stand braucht: aktiv (Zeit vor Ort oder Bericht erfasst), pausiert, ende */
