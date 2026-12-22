@@ -723,8 +723,17 @@ WAS BRAUCHT ES
 - Schnittstellen-Helfer (nur am Laptop an der Zentrale): Python 3 und einmalig „py -3 -m pip install pyserial“.
 
 
-ERSTER START
-------------
+INSTALLATION (ohne ZIP)
+-----------------------
+Windows: BMA-Servicebuch-<Version>-windows-x64.msi – Laptop (auch offline, ohne Administratorrechte) oder Server (Windows-Dienst).
+Linux:   BMA-Servicebuch-Laptop-….flatpak (Laptop, in einer Sandbox) · sudo sh BMA-Servicebuch-Server-….run (Server, systemd-Dienst).
+Python muss dafür nur beim Linux-Server vorhanden sein (ab 3.11). Daten eines ZIP-Ordners lassen sich übernehmen; Update: neue Datei
+darüber installieren. Anleitung im Wiki: „Installieren unter Windows und Linux“. Wer die Installation nutzt, braucht die folgenden
+Abschnitte „Erster Start“ (Schritte 1–3) und „Autostart“ nicht.
+
+
+ERSTER START (ZIP)
+------------------
 1. ZIP vollständig entpacken, zum Beispiel nach C:\BMA-Servicebuch.
 2. „Server starten.cmd“ doppelklicken (Linux: ./start.sh). Das Fenster muss offen bleiben (oder Autostart).
 3. Windows-Firewall: Port 8080 (TCP, eingehend) erlauben – „Autostart einrichten.cmd“ erledigt das.

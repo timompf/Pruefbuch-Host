@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Installation für Windows und Linux (22.12.2026)
+- **Windows:** ein MSI für beide Fälle. „Laptop“ läuft ohne Administratorrechte im Benutzerprofil, „Server“ als Windows-Dienst mit eingeschränktem Konto, samt Firewall und Start beim Hochfahren. Python muss niemand mehr installieren.
+- **Linux:** Flatpak für Laptops (Sandbox: nur Netzwerk und Bluetooth, kein Zugriff auf Dateien) und eine Installationsdatei für den Server (abgeschotteter systemd-Dienst).
+- **Update:** neue Datei darüber installieren; Daten bleiben, die Datenbank wird vorher gesichert. Startet die neue Server-Version nicht, kommt die alte samt Daten zurück. Deinstallieren lässt die Daten stehen.
+- **Umstieg vom ZIP:** Daten, Dateien und Einstellungen werden kopiert, das Original bleibt. ZIP und Docker gibt es weiter.
+- Anleitung: Wiki „Installieren unter Windows und Linux“. Beim Release hängen MSI, Flatpak und Linux-Datei neben dem ZIP.
+- Dateien: `installation/` (neu), `.github/workflows/installation.yml` (neu), `release.yml`, `web/wiki.json`, `LIES MICH.txt`. Tests: `tests/installation_test.py`, `installation_linux.sh`, `installation_flatpak.sh`, `installation_windows.ps1`.
+
 ## Version 1.24.2 – Schnelle Suche bei großen Kundenlisten (22.12.2026)
 
 ### Schnelle Suche bei großen Kundenlisten (22.12.2026)
