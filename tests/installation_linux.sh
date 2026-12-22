@@ -4,7 +4,7 @@
 set -euo pipefail
 R=$1; O=/var/lib/bma-servicebuch; P=8080
 ja() { echo "  ok  $1"; }
-nein() { echo "  FEHLER $1"; journalctl -u bma-servicebuch -n 40 --no-pager || true; exit 1; }
+nein() { echo "  FEHLER $1"; journalctl -u bma-servicebuch -n 40 --no-pager || true; dmesg 2>/dev/null | grep -iE 'seccomp|type=1326|segfault|trap' | tail -5 || true; exit 1; }
 antwort() { curl -fsS --max-time 5 "http://127.0.0.1:$1/api/status" >/dev/null; }
 [ -n "${CI:-}" ] || nein "nur in GitHub Actions"
 PY=$(command -v python3); T=$(mktemp -d)

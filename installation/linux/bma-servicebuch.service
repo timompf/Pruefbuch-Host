@@ -35,7 +35,9 @@ RestrictSUIDSGID=yes
 RestrictNamespaces=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK AF_BLUETOOTH
 SystemCallArchitectures=native
-SystemCallFilter=@system-service
+# @pkey, @sandbox: braucht Chromium für PDF. Alles andere wird abgelehnt (EPERM) statt das Programm abzubrechen.
+SystemCallFilter=@system-service @pkey @sandbox
+SystemCallErrorNumber=EPERM
 
 [Install]
 WantedBy=multi-user.target
