@@ -41,6 +41,8 @@ Pruefe ((Db $db "SELECT v FROM meta WHERE k='probe'") -eq 'eins') 'Daten bleiben
 # Übernahme aus einem ZIP-Ordner
 $z = "$env:RUNNER_TEMP\alt mit leer"; New-Item $z -ItemType Directory | Out-Null
 Move-Item "$O\daten" "$z\daten"; Remove-Item $O -Recurse -Force; '{"port": 8080, "daten": "daten"}' | Set-Content "$z\einstellungen.json"
+Pruefe ((Msi (@('/i', "`"$Msi`"", 'SERVERPORT=80') + $server)) -ne 0 -and (Select-String 'gültiger Port' "$O\einrichten.log" -Quiet)) 'ungültiger Port: abgebrochen, Grund im Protokoll'
+Remove-Item $O -Recurse -Force
 Pruefe ((Msi (@('/i', "`"$Msi`"", 'SERVERPORT=8090', "UEBERNAHME=`"$z`"") + $server)) -eq 0) 'Übernahme aus dem ZIP-Ordner'
 Pruefe ((Antwort 8090) -and (Db $db "SELECT v FROM meta WHERE k='probe'") -eq 'eins' -and (Test-Path "$z\daten\servicebuch.db")) 'Daten übernommen, Original bleibt'
 Pruefe ((Msi @('/x', "`"$Msi`"")) -eq 0) 'Deinstallation'
