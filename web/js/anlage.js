@@ -1,5 +1,6 @@
 // BMA Servicebuch – Anlage: Übersicht, Anlagentechnik (Meldegruppen, Steuerungen, Netzteile, Gerätelisten), Steuermatrix,
 // Prüfungen, Mängel, Termine, Einsätze, Notizen/Aufträge, Dokumente, Ereignisse
+import { seitenName } from './appleiste.js';
 import * as VB from './vorbelegung.js';
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen, karteKnopf } from './kern.js';
 import { anleitungLink } from './wiki.js';
@@ -43,7 +44,7 @@ export function anlageAnsicht(el, id, reiter, unter, eigen = null) {
   const reiterListe = REITER;
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › ${a.kunde && hol(a.kunde) ? `<a href="#/kunde/${a.kunde}">${esc(hol(a.kunde).name)}</a> › ` : ''}${F.objektVon(a)?.name ? `<a href="#/objekt/${esc(F.objektVon(a).id)}">${esc(F.objektVon(a).name)}</a> › ` : ''}${esc(a.bez || F.typName(a.typ))}</p>
     ${a.zusammengefuehrt ? `<p class="hinweis" id="an-zusammengefuehrt">Diese Anlage wurde ${a.zusammengefuehrt.datum ? `am ${esc(de(a.zusammengefuehrt.datum))} ` : ''}in der Klärungsliste in <a href="#/anlage/${esc(a.zusammengefuehrt.in)}">${esc(hol(a.zusammengefuehrt.in) ? F.anlageTitel(hol(a.zusammengefuehrt.in)) : 'eine andere Anlage')}</a> zusammengeführt. Sie ist ausgeblendet und bleibt nur für Verweise erhalten.</p>` : ''}
-    <div class="titelzeile"><h1>${esc(a.bez || F.typName(a.typ))} <small class="mut">${esc(F.typName(a.typ))}</small></h1>
+    <div class="titelzeile"><h1>${seitenName(`${esc(a.bez || F.typName(a.typ))} <small class="mut">${esc(F.typName(a.typ))}</small>`, { titel: a.bez || F.typName(a.typ), unter: [F.kundeVon(a)?.name, F.objektVon(a)?.name].filter(Boolean).join(' · ') })}</h1>
     <div class="knopfreihe">${F.darf(1) ? `${['wartung', 'inspektion'].some(t => F.darfTaetig(t, a)) ? `<button class="b primaer" data-a="pruefungNeu" data-id="${id}" data-art="Wartung">Wartung / Inspektion starten</button>` : ''}
       ${F.darfTaetig('inbetriebnahme', a) ? `<button class="b" data-a="pruefungNeu" data-id="${id}" data-art="Inbetriebnahme">Inbetriebnahme</button>` : ''}${[...new Set(Object.values(F.EINSATZ_TAET))].some(t => F.darfTaetig(t, a)) ? `<button class="b" data-a="einsatzNeu" data-id="${id}">Einsatz</button>` : ''}` : ''}</div></div>
     <div class="seitenlayout"><nav class="seitenmenue" aria-label="Bereiche der Anlage">${reiterListe.map(([k, n]) => `<a href="#/anlage/${id}/${k}" class="${k === reiter ? 'aktiv' : ''}">${n}${k === 'maengel' && mg ? ` <span class="marke rot">${mg}</span>` : ''}</a>`).join('')}</nav>

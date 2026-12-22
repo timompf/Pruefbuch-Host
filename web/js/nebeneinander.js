@@ -2,7 +2,8 @@
 // Auf breiten Bildschirmen steht die Liste (Übersicht bzw. Aufträge) links und die gewählte Anlage bzw. der Auftrag rechts daneben.
 // Voreinstellung ist „Liste“ – dann bleibt alles wie bisher. Die Wahl merkt sich das Gerät (sie hängt an der Bildschirmbreite, nicht am Konto).
 /** Ab dieser Fenstergröße gibt es den Schalter; darunter (und am Handy, auch quer) bleibt die Ansicht einspaltig. Dieselbe Grenze steht in web/app.css. */
-export const BREIT = '(min-width:1180px) and (min-height:481px)';
+/** Bis 1179 px (Tablet quer) ist die Listenspalte schmaler. */
+export const BREIT = '(min-width:1000px) and (min-height:481px)';
 export const MERKER = 'servicebuch-ansicht';
 /** Welche Liste gehört links neben diese Seite? '' = keine.
  *  Im Schritt eines Auftrags (phase-…: Prüfpunkte, Melder-Matrix, Inbetriebnahme) steht keine Liste – die Arbeitsfläche bleibt so breit wie bisher. */
