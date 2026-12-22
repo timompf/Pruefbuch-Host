@@ -1355,3 +1355,5 @@ table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}tab
 .hinweis+.sigs,.sigs+*,.feld+.hinweis,.plaus+.hinweis,div.hinweis{margin-top:14px}div.hinweis{margin-bottom:14px}
 .hinweis>ul{margin:6px 0}
 .raster>.breit{grid-column:1/-1}
+/* Word-Vorlagen am Handy: Name, Stand und Knöpfe untereinander – nebeneinander ragte die Schrift aus den Knöpfen */
+@media (max-width:600px){#iv-wort tr{display:block;padding:10px 12px}#iv-wort td{display:block;width:auto;text-align:left;border:0;padding:3px 0}#iv-wort td.aktionen{display:flex;flex-wrap:wrap;gap:8px}#iv-wort td.aktionen .b{flex:1 1 max-content}#iv-wort [hidden]{display:none}}
