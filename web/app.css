@@ -589,7 +589,7 @@ tr.gesperrt td{color:var(--mut)}
 .kontextmenue button{text-align:left;border:0;background:none;padding:8px 12px;color:var(--text);cursor:pointer}.kontextmenue button:hover{background:var(--grund)}
 /* Blockschaltbild (1.7.0) */
 .bsbflaeche{overflow:auto;max-height:82vh;border:1px solid var(--linie);background:#8a8a8a;padding:8px}.bsbflaeche svg{display:block;width:100%;height:auto}.bsbblatt{background:#fff;margin:0 0 10px;box-shadow:0 1px 4px rgba(0,0,0,.4)}.bsbblatt:last-child{margin-bottom:0}
-.bsbflaeche .zentrale,.bsbflaeche .zentrale-ports,.bsbflaeche .ringname{cursor:pointer}.bsbflaeche .ringname:hover text,.bsbflaeche .zentrale-ports:hover text{fill:#e65100}.bsbzoom{align-items:center;margin:4px 0}.bsbblatt{box-sizing:border-box}.bsbflaeche .zentrale:hover rect{stroke:#ff6f00}.bsbflaeche .kante:hover path.treffer{stroke:rgba(255,111,0,.25)}
+.bsbflaeche .zentrale,.bsbflaeche .zentrale-ports,.bsbflaeche .ringname{cursor:pointer}.bsbflaeche .schriftfeld{cursor:pointer}.bsbflaeche .sf-feld:hover>rect{fill:rgba(255,111,0,.18)}.bsbflaeche .ringname:hover text,.bsbflaeche .zentrale-ports:hover text{fill:#e65100}.bsbzoom{align-items:center;margin:4px 0}.bsbblatt{box-sizing:border-box}.bsbflaeche .zentrale:hover rect{stroke:#ff6f00}.bsbflaeche .kante:hover path.treffer{stroke:rgba(255,111,0,.25)}
 .bsbflaeche .kante{cursor:pointer}.bsbflaeche .kante path{stroke-linecap:round}.bsbflaeche .kante:hover path.sicht{stroke-width:3.2}.bsbflaeche .geraet{cursor:pointer}.bsbflaeche .geraet:hover rect{stroke:#ff6f00}
 .dokeditor{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.dokblock{border:1px solid var(--linie);border-radius:6px;padding:6px;margin-bottom:6px}.dokblock textarea,.dokblock input{width:100%}
 .dokvorschau{min-height:70vh;width:100%}tr.markiert td{background:var(--akzent-h)}
@@ -1322,6 +1322,10 @@ table.liste:not(.karten) .marke{white-space:nowrap;overflow-wrap:normal}
   .karte>label.check{min-height:44px;margin-right:0}
   .mx .b,.mx select,.mx input,.planflaeche .b{min-height:0;min-width:0}
   body.mit-wechsel main#haupt{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+}
+/* Planleiste am Touch-Tablet und Touch-Laptop: Rasterzeilen so hoch wie die Tippflächen, Zoomknöpfe 44 px breit (22.12.2026) */
+@media (pointer:coarse) and (min-width:961px),(pointer:coarse) and (min-width:821px) and (min-height:481px){
+  .planleiste{--ph:44px}.planleiste .zoomwahl.pw-feld{grid-template-columns:max-content 44px 3.4rem 44px minmax(0,1fr)}
 }
 
 /* ---- Einstellungen: vier Gruppen, acht Reiter; am Handy Schublade wie im Auftrag (21.12.2026, Paket C; tests/browser_einstellungen.py) ---- */

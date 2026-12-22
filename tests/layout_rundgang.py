@@ -271,6 +271,9 @@ def zustaende(pg, extra):
             p(zustandswechsel(pg, "#haupt .titelzeile, #haupt .werkzeug", lambda: pg.click('#haupt [data-a="kaMonat"][data-s="-1"]')), "Kalender: Monat zurück verschiebt keine Schaltfläche" + n)
         laden(pg, "#/wiki")
         if da('#haupt [data-a="wkKat"][data-k]:not([data-k=""])', "Wiki"):
+            # am Handy sind die Kategorien seit 1.24.0 eingeklappt: vorher aufklappen, wie ein Benutzer es täte
+            if pg.locator("#haupt .wikibaum:not([open]) > summary").count():
+                pg.click("#haupt .wikibaum > summary"); pg.wait_for_timeout(200)
             p(zustandswechsel(pg, "#haupt .titelzeile, #haupt .wikinav", lambda: pg.locator('#haupt [data-a="wkKat"]:not([data-k=""])').first.click()), "Wiki: Kategorie wählen verschiebt keine Schaltfläche in Titelzeile und Navigation" + n)
         laden(pg, "#/einstellungen/techniker")
         if da('#haupt input[data-pe]', "Einstellungen › Techniker"):

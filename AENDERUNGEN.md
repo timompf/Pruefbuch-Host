@@ -5,6 +5,24 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.24.1 – Blockschaltbild individuell erstellen (22.12.2026)
+
+### Blockschaltbild individuell erstellen (22.12.2026)
+- **Nur Erfasstes vorausgewählt:** Beim Erzeugen lassen sich FIBS/FAT/FBF, ÜE, FSD, FSE usw., Zuleitung, Netzwerk und Potentialausgleich einzeln wählen; vorausgewählt ist nur, was an der Anlage erfasst ist. FAT und FBF ohne erfasste FIBS erscheinen einzeln. Netzwerk und Bedienteile beginnen nur mit erfassten Zentralen und Bedienteilen (vorher immer „Zentrale 2“, FAT und FBF).
+- **Zentrale nach Anlagentyp:** Einbruchmeldeanlagen bekommen eine EMZ ohne Feuerwehrperipherie; ebenso RWA, Sprachalarm, Feststellanlage, Sicherheitsbeleuchtung und eigene Typen. Mehrere erfasste Zentralen der Anlage kommen alle ins Bild.
+- **Andere Zentralen auf Wunsch:** aus den übrigen Anlagen des Objekts oder frei, als kleiner Block rechts oder große Zentrale links; im Editor jederzeit umstellbar, die Art ist änderbar.
+- **Schriftfeld im Editor ändern:** Feld unten rechts antippen oder „Schriftfeld“ – Kunde, Objekt, Nummern, Bezeichnung, Datum, Name. Gilt für alle Blätter des Dokuments; Kunde und Objekt selbst bleiben unverändert, „Zurücksetzen“ stellt die Vorgabe her.
+- „Zuleitung 230 V“, „Cat. 7 / Netzwerk“ und „Potentialausgleich“ sind Schalter und zeigen, ob sie an sind. Bestehende Blockschaltbilder bleiben unverändert.
+- Dateien: `web/js/zentralenart.js` (neu), `blockschaltbild.js`, `bsbeditor.js`, `dokumenteditor.js`, `web/app.css`, `web/wiki.json`. Tests: `tests/bsb_zentralenart_test.mjs`, `tests/browser_bsb_individuell.py`; angepasst: `blockschaltbild_test`, `liste1212_test`, `browser_blockschaltbild`.
+
+### Leere Seite nach dem Anmelden oder Koppeln (22.12.2026)
+- **Behoben:** Der Server ließ den Inhalt mancher Anfragen ungelesen; die nächste Anfrage auf derselben Verbindung scheiterte dann (501). Traf es eine Programmdatei, blieb die Seite leer oder ohne Gestaltung.
+- Dateien: `server.py`. Tests: `tests/server_test_verbindung.py` (neu); `tests/layout_rundgang.py` klappt die Wiki-Kategorien am Handy vor dem Antippen auf. `tests/ibn_helfer.py` wartet auf den ersten Abgleich.
+
+### Planleiste am Touch-Tablet und Touch-Laptop (22.12.2026)
+- **Behoben:** Felder und Zoomknöpfe der Planleiste überlappten leicht; die Zeilen sind jetzt so hoch wie die Tippflächen (44 px).
+- Dateien: `web/app.css`. Test: `tests/browser_ueberlappung.py`.
+
 ## Version 1.24.0 – Lesbarkeit und Bedienung auf PC und Handy, Einstellungen neu gruppiert (22.12.2026)
 
 ### Layout-Prüfung PC und Handy, Paket D: Feinschliff (21.12.2026)

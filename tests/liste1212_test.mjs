@@ -66,7 +66,7 @@ ok(RK.length === 4 && RK.every(k => k.kabel === 'JE-H(St)H E30' && k.farbe === '
 ok(new Set(neu.bild.knoten.map(k => k.id)).size === neu.bild.knoten.length && neu.bild.teil === 'ringe' && neu.bild.knoten.filter(k => !k.ring).length === br.knoten.filter(k => !k.ring).length, 'Kennungen eindeutig; alles außerhalb der Ringe unverändert');
 const ver = BS.ringSchieben(br, t2.id, 1), o2 = ver.ringe.find(r => r.id === '1|1').teilnehmer.map(id => ver.knoten.find(k => k.id === id).nr);
 ok(o2.join() === '1,3,2' && ver.kanten.filter(k => k.ring === '1|1').length === 4 && BS.ringSchieben(ver, t2.id, 1).ringe.find(r => r.id === '1|1').teilnehmer.length === 3, 'Teilnehmer im Ring um eine Stelle verschieben (am Ende bleibt er stehen)', o2);
-const nw = BS.netzwerkStart('Hekatron Integral'), bt = BS.bedienteileStart();
+const nw = BS.netzwerkBild([{ id: 'z1', name: 'Hekatron Integral' }, { id: 'z2', name: 'Zentrale 2' }], [{ von: 'z1', nach: 'z2' }]), bt = BS.bedienteileBild({});
 ok(nw.knoten.filter(k => k.rolle === 'zentrale').length === 2 && nw.kanten.some(k => k.art === 'netz') && BS.blaetter(nw).length === 1 && bt.knoten.some(k => k.typ === 'FAT') && BS.blaetter(bt).length === 1, 'Netzwerk und Bedienteile beginnen mit einem fertigen Bild (ohne Textdialog)');
 // D – Protokoll: gleiche Meldegruppen zusammenfassen
 const ZF = await import('../web/js/zusammenfassung.js');
