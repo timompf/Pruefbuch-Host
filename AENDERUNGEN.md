@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.24.0 – Lesbarkeit und Bedienung auf PC und Handy, Einstellungen neu gruppiert (22.12.2026)
+
 ### Layout-Prüfung PC und Handy, Paket D: Feinschliff (21.12.2026)
 - **Keine leeren Flächen:** Karten in Statistik, Anlage › Übersicht, Kunde und Objekt sind so hoch wie ihr Inhalt; kurze stehen untereinander (`web/app.css` `.spalten.dicht`). Die Knopfspalte der Auftragsliste füllt die Zeile.
 - **Schrift ab 12 px:** Marken, Normquellen, Matrix und Zusatzangaben sind größer (`web/app.css`); Pläne und Ausdrucke unverändert.

@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.23.0
+BMA Servicebuch – Version 1.24.0
 ================================
 
 Programm für Wartung, Inspektion, Inbetriebnahme und Instandsetzung von Brandmelde- und weiteren
@@ -53,7 +53,7 @@ Melder, Zentralen und Einsätze
 Datenhaltung und Abgleich
 - Ein Server ohne Zusatzprogramme (nur Python), aufgeteilter, lesbarer Programmcode.
 - Abgleich je Feld; gleichzeitige Änderungen am selben Feld gehen nicht verloren, sondern stehen unter
-  Einstellungen › Server und lassen sich wiederherstellen. Zwei Geräte können gleichzeitig verschiedene
+  Einstellungen › Geräte & Abgleich und lassen sich wiederherstellen. Zwei Geräte können gleichzeitig verschiedene
   Meldergruppen derselben Prüfung bearbeiten.
 - Abgeschlossene Prüfungen, Inbetriebnahmen und Einsätze sind am Server unveränderlich (nur Storno mit Begründung).
 
@@ -80,10 +80,10 @@ Neu in Version 1.2
 - Ereignisse einer Anlage als CSV-Datei speichern.
 - Einsatzart „Begleitung Sachverständigenprüfung“ (Sachverständiger, Ergebnis, Mängel aus dem SV-Bericht);
   jeder Mangel hat eine Herkunft (eigene Prüfung, Sachverständiger, Betreiber, Feuerwehr/Behörde …).
-- Automatisch abmelden nach 5 Minuten bis 4 Stunden ohne Eingabe (je Gerät, Einstellungen › Meine Geräte).
+- Automatisch abmelden nach 5 Minuten bis 4 Stunden ohne Eingabe (je Gerät, Einstellungen › Mein Konto).
 - Aufbewahrung: Anlagen mit Prüf- oder Einsatzprotokollen der letzten 10 Jahre lassen sich nicht löschen
   (nicht mehr betreute Anlagen als „ehemalig“ kennzeichnen).
-- Geräteverwaltung: Unter Einstellungen › Server und Sicherung sieht der Administrator alle angemeldeten Geräte,
+- Geräteverwaltung: Unter Einstellungen › Geräte & Abgleich sieht der Administrator alle angemeldeten Geräte,
   kann sie abmelden oder „Daten löschen“ lassen (das Gerät leert sich beim nächsten Kontakt mit dem Server, z. B.
   bei Verlust). Jede Person sieht unter „Meine Geräte“ ihre eigenen Geräte.
 - Offline-Frist: Ohne Verbindung ist eine Anmeldung nur bis 14 Tage nach dem letzten Kontakt mit dem Server
@@ -99,9 +99,9 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
   24 Monate) bleiben erhalten; sie lassen sich auch unter „Anlage bearbeiten“ eintragen (dann genau ein Quartal).
 - Word-Dokumente aus den Servex-Vorlagen: Meldegruppenverzeichnis, Geräteaufstellung (neue Seite der Anlage) und
   Laufzettel (am Auftrag); alle drei lassen sich auch wieder einlesen. Eigene Vorlagen unter Einstellungen ›
-  Importvorlagen hochladen (die Überschriften der Tabellen müssen erhalten bleiben).
+  Firma & Dokumente hochladen (die Überschriften der Tabellen müssen erhalten bleiben).
 - Importvorlagen: eigene Begriffe für Spaltenköpfe, Anlagentypen, Vertragsarten und Meldertypen.
-- Eigene Anlagentypen und Prüfpunkte in der Oberfläche bearbeiten (Einstellungen › Anlagentypen); Auslieferung
+- Eigene Anlagentypen und Prüfpunkte in der Oberfläche bearbeiten (Einstellungen › Prüfvorgaben); Auslieferung
   bleibt erhalten und lässt sich je Typ wiederherstellen.
 - Wiki (60 Artikel mit Bildern), bearbeiten, Vorschläge, Versionen, Freigabe; 📖 am Prüfpunkt.
 - Bereiche mit „baulichen Änderungen“ je Bereich als eigener Wartungsschritt (Änderung → Mangel).
@@ -110,11 +110,19 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
 - QR-Anlagenkennung: Schild (SVG zum Gravieren oder Drucken) ohne Kundendaten; Scan öffnet die Anlage.
 - Rechte je Benutzer: nur zugewiesene Anlagen, bestimmte Kunden/Anlagen/Typen/
   Hersteller, erlaubte Tätigkeiten. Der Server gibt Unsichtbares gar nicht erst heraus.
-- Registrierung: Unter Einstellungen › Vorgaben einschaltbar; neue Personen beantragen einen Zugang, ein
+- Registrierung: Unter Einstellungen › Benutzer & Techniker einschaltbar; neue Personen beantragen einen Zugang, ein
   Administrator gibt frei.
 - Dokumentversionen (Revision, Gültig ab, ersetzte Versionen), Vorgaben (Firma im Protokoll, Akkutausch-Jahre …),
   Ansprechpartner mit Vor- und Nachname, Designs je Gerät, „Abgleich per Datei“ für Geräte ohne Netz,
   verschlüsselte Sicherungen.
+
+
+Neu in Version 1.24.0 (22.12.2026)
+- Einstellungen in vier Gruppen mit acht Reitern (bisher 14); am Handy öffnet „Bereiche“ alle Reiter seitlich.
+- Handy: kompakter Kopf, größere Tippflächen, Querformat und große Schrift ohne überlappende Spalten;
+  „Abschließen“ steht am Ende, Löschen unter „⋯“.
+- Schrift nirgends unter 12 px, keine leeren Flächen in Statistik und Anlagenübersicht, kürzere Erklärtexte (Rest unter „Hilfe“).
+- In der Oberfläche heißt es einheitlich „Schritt“ statt „Phase“.
 
 
 Neu in Version 1.23.0 (21.12.2026)
