@@ -114,6 +114,8 @@ try:
         l = pg.evaluate(LAGE); m = pg.evaluate("(() => { const n = document.querySelector('#hauptmenue').getBoundingClientRect(); return [Math.round(n.right), Math.min(...[...document.querySelectorAll('#hauptmenue a span')].map(s => parseFloat(getComputedStyle(s).fontSize)))]; })()")
         L.pruefe(m[0] <= l["liste"]["l"] and l["liste"]["r"] <= l["haupt"]["l"] + 1 and l["nav"]["b"] <= l["inhalt"]["t"] and m[1] >= 12 and l["breit"] <= 0, "Wie die App + Nebeneinander: schmales Menü, Liste, Seite; Schrift mindestens 12 px", [m, l])
         qnach = pg.evaluate("(() => { const q = document.querySelector('#nb-liste .qfelder .q'), c = getComputedStyle(q); return [c.backgroundColor, c.color, c.borderRadius, c.fontSize]; })()")
+        r = pg.evaluate("[...document.querySelectorAll('.b, .an-name, .an-neu')].filter(e => e.offsetParent).map(e => Math.max(...getComputedStyle(e).borderRadius.split(/[ \\/]+/).map(parseFloat)))")
+        L.pruefe(len(r) > 5 and max(r) <= 8, "Wie die App: Schaltflächen nur leicht abgerundet (Vorgabe 22.12.2026)", max(r or [0]))
         L.pruefe(qvor == qnach, "Wartungsfelder sehen in beiden Aufbauten gleich aus", [qvor, qnach])
         pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(400)
         L.pruefe(pg.is_visible("#menue-knopf") and not pg.is_visible("#hauptmenue") and pg.evaluate("getComputedStyle(document.querySelector('.kopf')).backgroundColor") == pg.evaluate("(() => { const t = document.createElement('i'); t.style.color = 'var(--flaeche)'; document.body.append(t); const r = getComputedStyle(t).color; t.remove(); return r; })()"), "Handy: Aufbau wirkt nicht, Kopf und Menüknopf wie bisher")

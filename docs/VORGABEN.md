@@ -41,6 +41,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Das bisherige Design bleibt** (22.12.2026): Neue Darstellungen und Ansichten kommen zusätzlich und sind wählbar; die Voreinstellung ist das bisherige Aussehen („Klassisch“, Ansicht „Liste“).
 - **Nie drei Spalten** (22.12.2026): Steht links eine Liste und rechts die gewählte Seite, liegt die Navigation dieser Seite als Zeile über der Seite – nicht als weitere Spalte zwischen Liste und Inhalt.
 - **Effekte nur ganz leicht und nur wo sinnvoll** (22.12.2026): kurzes Einblenden beim Wechsel, sanfte Reaktion auf die Maus. Nie auf Arbeitselementen, nie beim Neuzeichnen, nichts verschiebt sich; „Bewegung reduzieren“ schaltet sie ab. Umsetzung: `effekt()` in `web/js/nebeneinander.js`, Abschnitt „Leichte Effekte“ in `web/app.css`.
+- **Schaltflächen nur leicht abgerundet** (22.12.2026): gleiche Rundung wie im bisherigen Design (7 px), keine Pillenform – auch nicht im Aufbau „Wie die App“. Ganz rund nur, wer unter Darstellung die Form „Rund“ wählt.
 - **Designs nicht auf Brandmeldeanlagen zuschneiden** (22.12.2026): keine Optik von Zentralen, Tableaus oder Laufkarten; wichtig sind Bedienbarkeit und Zugänglichkeit.
 - In Vorgängen und Prüfungen gibt es eine kleine Übersicht über die wichtigen Kundendaten. Sie muss nicht in jedem Reiter und auf jeder Seite zu sehen sein, ist aber leicht erreichbar (18.12.2026).
 - Einstellungen und Auswahllisten als Liste links und Bearbeitung rechts (Anlagen: Hersteller und Typen; Akkus; Vorgaben).
