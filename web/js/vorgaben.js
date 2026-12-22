@@ -1,4 +1,4 @@
-// BMA Servicebuch – Vorgaben: Fristen & Prüfergebnisse, Angaben der Firma; Import-Begriffe und Word-Vorlagen
+// BMA Servicebuch – Kataloge und Dokumente: Prüfregeln (Fristen, Prüfergebnisse), Angaben der Firma; Import-Begriffe und Word-Vorlagen
 import { A, UI, $, esc, de, toast, frage, dateiWahl, herunterladen } from './kern.js';
 import { hol, speichere, api, dateiAblegen } from './speicher.js';
 import * as F from './fach.js';
@@ -24,11 +24,11 @@ const vgZeilen = () => {
 const peZeilen = () => VG.pe.map((e, i) => `<div class="vgmat vgpe"><input data-i="vgPe" data-n="${i}" data-f="t" value="${esc(e.t)}" maxlength="80" aria-label="Prüfergebnis ${i + 1}">
   <select data-c="vgPe" data-n="${i}" data-f="k" aria-label="Kategorie ${i + 1}">${[...PERG.KATEGORIEN, 'sonstiges'].map(k => `<option value="${k}" ${k === e.k ? 'selected' : ''}>${esc(PERG.KATEGORIE_NAMEN[k])}</option>`).join('')}</select>
   <button type="button" class="b mini" data-a="vgPeWeg" data-n="${i}" aria-label="Zeile entfernen">✕</button></div>`).join('');
-/** Einstellungen › Prüfvorgaben › Fristen & Prüfergebnisse (bis 20.12.2026 „Vorgaben“): Lebensdauer der Melder, Akkus, Prüfergebnisse der Melder */
+/** Einstellungen › Kataloge › Prüfregeln (bis 20.12.2026 „Vorgaben“): Lebensdauer der Melder, Akkus, Prüfergebnisse der Melder */
 export function fristenAnsicht(c) {
   const v = F.vorgaben();
   if (!VG) VG = { ml: v.lebensdauer.map(m => ({ ...m })), pe: F.pruefergebnisse(), m: '' };
-  c.innerHTML = `<h2>Fristen &amp; Prüfergebnisse</h2><p class="mut">Austauschfristen für die Planung und die Vorschläge beim Prüfen der Melder. Gilt für alle Geräte.</p>
+  c.innerHTML = `<h2>Prüfregeln</h2><p class="mut">Austauschfristen für die Planung und die Vorschläge beim Prüfen der Melder. Gilt für alle Geräte.</p>
     <div class="karte" id="vgbc">
     <h3>Lebensdauer der Melder</h3><p class="mut klein">Je Meldertyp, auf Wunsch je Hersteller (leer = alle Hersteller). Gilt, wenn bei der Meldegruppe keine Frist eingetragen ist.</p>
     <div id="vg-ml">${vgZeilen()}</div><p><button type="button" class="b mini" data-a="vgMlNeu">＋ Zeile</button></p>
@@ -39,7 +39,7 @@ export function fristenAnsicht(c) {
     <p class="knopfreihe links"><button class="b primaer" data-a="vgSpeichern">Speichern</button> <span id="vg-m" class="mut">${esc(VG.m)}</span></p></div>`;
   VG.m = '';
 }
-/** Karte „Firma“ unter Einstellungen › Firma & Dokumente: Firmenname und übliche Form der Nachweise */
+/** Karte „Firma“ unter Einstellungen › Dokumente › Logo: Firmenname und übliche Form der Nachweise */
 export function firmaVorgabenHtml() {
   const v = F.vorgaben();
   return `<div class="karte" id="vg-firma-karte"><h3>Firma</h3><div class="raster">
@@ -69,8 +69,8 @@ A.vgSpeichern = () => {
 };
 
 // ---------- Importvorlagen: Begriffe für die Importe und eigene Word-Vorlagen
-/** Einstellungen › Listen & Import › Import-Begriffe (bis 20.12.2026 „Importvorlagen“, damals mit den Word-Vorlagen) */
-/** Einstellungen › Listen & Import › Import-Begriffe (20.12.2026): je Bedeutung eine Zeile – was das Programm schon erkennt und ein eigenes Feld für weitere Begriffe.
+/** Einstellungen › Kataloge › Import (bis 20.12.2026 „Importvorlagen“, damals mit den Word-Vorlagen) */
+/** Einstellungen › Kataloge › Import (20.12.2026): je Bedeutung eine Zeile – was das Programm schon erkennt und ein eigenes Feld für weitere Begriffe.
  *  Bereiche: Spalten der Kundenliste (in Gruppen), Anlagentypen, Verträge, Meldertypen; Suche über Begriffe und Bedeutungen. */
 const IB = { such: '' };
 function ibBereiche() {
@@ -96,7 +96,7 @@ const ibZeilen = B => B.gruppen.map(g => {
   return (g.name ? `<tr class="ib-gruppe"><th colspan="3">${esc(g.name)}</th></tr>` : '') + z;
 }).join('');
 export function importvorlagenAnsicht(c) {
-  c.innerHTML = `<div class="titelzeile"><h2>Import-Begriffe</h2><button class="b primaer" data-a="ivSpeichern">Speichern</button></div>
+  c.innerHTML = `<div class="titelzeile"><h2>Import</h2><button class="b primaer" data-a="ivSpeichern">Speichern</button></div>
     <p class="mut">Woran die Importe Spalten und Werte erkennen. Je Feld ein eigener Begriff; „＋“ gibt ein weiteres Feld.</p>${anleitungLink('bedienung-importbegriffe')}
     <label class="feld" id="ib-suche"><span>Begriff oder Bedeutung suchen</span><input type="search" data-i="ibSuche" value="${esc(IB.such)}" placeholder="z. B. Debitor, Rauchmelder"></label>
     ${ibBereiche().map(B => `<div class="karte" id="ib-${B.id}"><h3>${esc(B.titel)}</h3><p class="mut klein">${esc(B.hinweis)}</p>
@@ -110,7 +110,7 @@ A.ibSuche = el => {
   for (const t of document.querySelectorAll('.ib-tabelle')) for (const g of t.querySelectorAll('tr.ib-gruppe')) {   // Gruppenkopf nur mit sichtbaren Zeilen
     let n = g.nextElementSibling, sicht = false; while (n && !n.classList.contains('ib-gruppe')) { if (!n.hidden) sicht = true; n = n.nextElementSibling; } g.hidden = !sicht; }
 };
-/** Karte „Word-Vorlagen“ unter Einstellungen › Firma & Dokumente; den Stand je Vorlage lädt wortVorlagenLaden() nach */
+/** Karte „Word-Vorlagen“ unter Einstellungen › Dokumente › Vorlagen; den Stand je Vorlage lädt wortVorlagenLaden() nach */
 export const wortVorlagenHtml = () => `<div class="karte" id="iv-wortkarte"><h3>Word-Vorlagen</h3><p class="mut klein">Vorlagen für Meldegruppenverzeichnis, Geräteaufstellung und Laufzettel. ${anleitungA('bedienung-firma')}</p>
     <table class="liste"><tbody id="iv-wort">${Object.entries(VORLAGEN).map(([k, x]) => `<tr><td><b>${esc(x.name)}</b></td><td id="iv-st-${k}" class="mut">…</td><td class="aktionen"><button class="b mini" data-a="ivStd" data-k="${k}">Mitgelieferte herunterladen</button> <button class="b mini" data-a="ivHoch" data-k="${k}">Eigene Vorlage hochladen</button> <button class="b mini" data-a="ivWeg" data-k="${k}" hidden>Eigene entfernen</button></td></tr>`).join('')}</tbody></table></div>`;
 export async function wortVorlagenLaden() {

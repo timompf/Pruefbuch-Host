@@ -434,7 +434,7 @@ async function senden() {
       }
       else if (e.konflikt?.length) toast(`Gleichzeitig auf einem anderen Gerät geändert (${e.konflikt.join(', ')}): dieser Stand gilt, der andere ist am Server aufgehoben und lässt sich wiederherstellen.`);
       // einzelne Felder abgelehnt (ungültiger Wert): der Datensatz ist übernommen, nur diese Felder nicht – sie sind am Server als Konflikt aufgehoben
-      if (e.abgelehnt?.length) toast(`Nicht übernommen: ${e.abgelehnt.map(a => a.fehler).filter((t, i, l) => l.indexOf(t) === i).join(' ')} Der Eintrag ist gespeichert; der abgelehnte Wert ist unter Einstellungen › Geräte & Abgleich › Gleichzeitige Änderungen aufgehoben.`, 'fehler');
+      if (e.abgelehnt?.length) toast(`Nicht übernommen: ${e.abgelehnt.map(a => a.fehler).filter((t, i, l) => l.indexOf(t) === i).join(' ')} Der Eintrag ist gespeichert; der abgelehnte Wert ist unter Einstellungen › Geräte & Abgleich › Konflikte aufgehoben.`, 'fehler');
       geaenderte.push(r);
     }
     for (const f of x.fehler || []) {        // abgelehnt (z. B. fehlende Rolle): Stand des Servers zurückholen
@@ -500,7 +500,7 @@ export async function dateiAblegen({ anlage, name, kat = 'Sonstiges', bezug = ''
 }
 export const warteschlange = () => req(tx('warteschlange').getAll());
 /** Fotos und Dateien über mobile Daten (direkt am Server, z. B. im Browser am Handy): Regel dieses Browsers ('' | 'wlan' | 'sofort', abgleichtakt.js).
- *  Auf einem Gerät (App, Laptop) gilt die Regel des Geräts (Einstellungen › Dieses Gerät › Abgleich); die Oberfläche lädt dort nur in dessen eigenes Servicebuch. */
+ *  Auf einem Gerät (App, Laptop) gilt die Regel des Geräts (Einstellungen › Geräte & Abgleich › Abgleich); die Oberfläche lädt dort nur in dessen eigenes Servicebuch. */
 export const dateiregel = () => { try { return localStorage.getItem('servicebuch-dateiregel') || ''; } catch { return ''; } };
 export const dateiregelSetzen = r => { try { localStorage.setItem('servicebuch-dateiregel', r || ''); } catch { /* ohne Speicher: Standard */ } if (!S.geraet) hochladen().catch(() => {}); };
 async function hochladen() {

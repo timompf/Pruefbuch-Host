@@ -1,5 +1,5 @@
 // BMA Servicebuch – Start, Anmeldung, Navigation, Übersicht (Wartungsverzeichnis), Kunden/Objekte/Anlagen, Termine, Vorgänge (Aufträge und Einsätze)
-import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen, designVomKonto } from './kern.js';
 import * as SP from './speicher.js';
 import { chipZustand, chipEingang } from './chipstand.js';
 import { herkunftLesen } from './rahmen.js';
@@ -62,6 +62,7 @@ async function boot() {
   beobachte((ids, quelle) => {
     if (quelle === 'status') return chip();
     if (ids?.includes?.('katalog')) F.katalogAnwenden();
+    if (ids?.includes?.('darstellung') || quelle === 'server') designUebernehmen();
     if (quelle === 'server' || quelle === 'abgleich') neuZeichnenBald();
   });
   addEventListener('hashchange', () => zeigen());      // ohne Ereignis als Argument: Seitenwechsel beginnt oben (bis 1.5.3 blieb die alte Position stehen)
@@ -94,13 +95,16 @@ function zeileOeffnen(e) {
 /** Zeilen, die sich öffnen lassen, sind per Tab erreichbar (Enter öffnet) und zeigen die Hand */
 function zeilenMarkieren(el) { for (const tr of el.querySelectorAll('table.liste > tbody > tr')) if (!tr.hasAttribute('tabindex') && zeilenZiel(tr)) { tr.tabIndex = 0; tr.classList.add('zeilenklick'); } for (const z of el.querySelectorAll('[data-zeilenklick]:not([tabindex])')) z.tabIndex = 0; }
 document.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.ctrlKey || e.altKey || e.metaKey) return; const z = e.target; if (z?.matches?.('[data-zeilenklick], tr.zeilenklick') && zeileOeffnen({ target: z, preventDefault() {} })) e.preventDefault(); });
+/** Darstellung des angemeldeten Kontos, wenn dieses Gerät keine eigene hat (Einstellungen › Mein Konto › Darstellung) */
+const designUebernehmen = () => designVomKonto(hol('darstellung'), S.benutzer?.id);
 async function appStarten() {
+  designUebernehmen();
   rahmen();
   zeigen();
   SP.abgleich();
   konflikteLaden(true);
   technikerHolen();
-  // Administrator und Projektleiter: auf wartende Kopplungsanfragen hinweisen (Freigabe unter Einstellungen › Mein Konto › Meine Geräte bzw. Geräte & Kopplung)
+  // Administrator und Projektleiter: auf wartende Kopplungsanfragen hinweisen (Freigabe unter Einstellungen › Mein Konto › Meine Geräte bzw. Geräte & Abgleich › Kopplung)
   if (!S.geraet && F.stufe() >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › Mein Konto › Meine Geräte).`); }).catch(() => {});
 }
 /** Gerät im Abgleich über Bluetooth: von selbst kommen nur Stammdaten – die übrigen Daten einer Anlage lädt man hier nach. */
@@ -150,7 +154,7 @@ async function anmeldung(meldung = '', ohneServer = false) {
   try { const r = await fetch('/api/status', { cache: 'no-store' }); if (r.ok) status = await r.json(); } catch (e) { }
   document.body.className = 'anmeldeseite';
   if (status && !status.eingerichtet) {
-    document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1><p>${g ? 'Dieses Gerät ohne Server verwenden: Lege ein Konto für dieses Gerät an. Alle Daten bleiben dann nur hier. Später lässt es sich mit einem Server koppeln – der vorhandene Bestand geht dabei an den Server, die Konten kommen von dort.' : 'Erster Start: Lege den ersten Administrator an. Weitere Personen legt der Administrator danach unter Einstellungen › Benutzer &amp; Techniker › Benutzer &amp; Rechte an.'}</p>
+    document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1><p>${g ? 'Dieses Gerät ohne Server verwenden: Lege ein Konto für dieses Gerät an. Alle Daten bleiben dann nur hier. Später lässt es sich mit einem Server koppeln – der vorhandene Bestand geht dabei an den Server, die Konten kommen von dort.' : 'Erster Start: Lege den ersten Administrator an. Weitere Personen legt der Administrator danach unter Einstellungen › Benutzer &amp; Rechte › Rechte an.'}</p>
       <form id="einr">${felder([['name', 'Vollständiger Name', 'text', { pflicht: true }], ['login', 'Anmeldename', 'text', { pflicht: true }], ['passwort', 'Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['geraet', 'Name dieses Geräts', 'text', { std: geraetName() }]])}
       <p class="fehler"></p><div class="knopfreihe">${g ? '<button type="button" class="b" id="einr-zur">Zurück zum Koppeln</button>' : ''}<button class="b primaer">Einrichten</button></div></form></main>`;
     $('#einr-zur')?.addEventListener('click', () => anmeldung());
@@ -196,7 +200,7 @@ async function koppelSeite(g, meldung = '', zurueck = false) {
   if (g.anfrage) return anfrageSeite(g, meldung);
   const bt = btListe();
   document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1>${meldung ? `<p class="hinweis">${esc(meldung)}</p>` : ''}<p><b>Gerät mit dem Server koppeln.</b> Dafür brauchst du einen Einmal-Code für dein Konto:
-    Dein Administrator zeigt ihn als QR-Code (Einstellungen › Geräte & Abgleich › Geräte & Kopplung › „Gerät koppeln …“) – oder du forderst ihn unten selbst an.</p>
+    Dein Administrator zeigt ihn als QR-Code (Einstellungen › Geräte & Abgleich › Kopplung › „Gerät koppeln …“) – oder du forderst ihn unten selbst an.</p>
     <form id="kop">${bt ? `<fieldset class="feld"><legend>Verbindung zum Server</legend><label class="radio"><input type="radio" name="weg" value="netz" checked> Netzwerk (WLAN, VPN)</label> <label class="radio"><input type="radio" name="weg" value="bt"> Bluetooth (PC in der Nähe, ohne Netzwerk)</label></fieldset>` : ''}
     <div data-weg="netz">${felder([['url', 'Adresse des Servers', 'text', { platz: 'z. B. http://servicebuch:8080', std: g.server && !g.server.startsWith('Bluetooth') ? g.server : '' }]])}</div>
     ${bt ? `<div data-weg="bt" hidden><label class="feld"><span>PC mit dem Servicebuch (in Android per Bluetooth gekoppelt)</span>${btAuswahl('kop-bt', g.bt?.adresse)}</label></div>` : ''}
@@ -257,7 +261,7 @@ async function koppelSeite(g, meldung = '', zurueck = false) {
   $('#kop-ohne')?.addEventListener('click', () => anmeldung('', true));
   $('#kop-qr').addEventListener('click', async () => {
     const { codeScan } = await import('./scan.js');
-    const u = await codeScan({ titel: 'Kopplungs-QR scannen', hinweis: 'Den QR-Code in das Bild halten, den der Administrator unter Einstellungen › Geräte & Abgleich › Geräte & Kopplung › „Gerät koppeln …“ anzeigt.', pruef: t => /^https?:\/\/[^\s#]+#k=[A-Za-z0-9-]{8,9}(&f=[0-9a-fA-F]{16,64})?$/.test(t.trim()) ? t.trim() : null });
+    const u = await codeScan({ titel: 'Kopplungs-QR scannen', hinweis: 'Den QR-Code in das Bild halten, den der Administrator unter Einstellungen › Geräte & Abgleich › Kopplung › „Gerät koppeln …“ anzeigt.', pruef: t => /^https?:\/\/[^\s#]+#k=[A-Za-z0-9-]{8,9}(&f=[0-9a-fA-F]{16,64})?$/.test(t.trim()) ? t.trim() : null });
     if (u) { $('#f-url').value = u.replace(/\/?#k=.*$/, ''); $('#f-code').value = u.replace(/^.*#k=/, '').replace(/&.*$/, ''); koppeln({ name: $('#f-name').value, qr: u }); }
   });
 }
@@ -330,7 +334,7 @@ addEventListener('popstate', () => { const f = $('#menue-feld'); if (f && !f.hid
 addEventListener('hashchange', () => { const f = $('#menue-feld'); if (f && !f.hidden) { f.hidden = true; document.body.style.overflow = ''; $('#menue-knopf')?.setAttribute('aria-expanded', 'false'); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#menue-feld:not([hidden])')) menue(false); });
 document.addEventListener('click', e => { if (e.target.id === 'menue-feld') menue(false); });
-// Abgleich-Punkt gedrückt halten (oder Rechtsklick): Einstellungen › Dieses Gerät › Abgleich zur Fehlerdiagnose (seit 1.5.5)
+// Abgleich-Punkt gedrückt halten (oder Rechtsklick): Einstellungen › Geräte & Abgleich › Abgleich zur Fehlerdiagnose (seit 1.5.5)
 let chipHalten = 0, chipLang = false;
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#chip')) return; chipLang = false; clearTimeout(chipHalten); chipHalten = setTimeout(() => { chipLang = true; location.hash = '#/einstellungen/abgleich'; }, 600); });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => document.addEventListener(t, e => { if (e.target.closest?.('#chip')) clearTimeout(chipHalten); }));
@@ -341,7 +345,7 @@ function chip() {
   const c = $('#chip'); if (!c) return;
   // Auf einem Gerät (S.geraet) kommen Kopplung/Netz/offene Daten aus /geraet/status (S.geraetSt); S.nurLokal heißt „Offline-Anmeldung“ und bleibt davon getrennt
   const { k, t, z } = chipZustand(chipEingang(S, S.geraet ? S.geraetSt : null));
-  c.innerHTML = `<span class="lang">${esc(t)}</span><span class="kurz" aria-hidden="true">${z}</span>`; c.className = 'chip ' + k; c.setAttribute('aria-label', t + ' – antippen: jetzt abgleichen, gedrückt halten: Einstellungen › Dieses Gerät › Abgleich');
+  c.innerHTML = `<span class="lang">${esc(t)}</span><span class="kurz" aria-hidden="true">${z}</span>`; c.className = 'chip ' + k; c.setAttribute('aria-label', t + ' – antippen: jetzt abgleichen, gedrückt halten: Einstellungen › Geräte & Abgleich › Abgleich');
   c.title = (S.fehler ? S.fehler + '\n' : '') + (S.zuletzt ? 'Zuletzt abgeglichen: ' + S.zuletzt : 'Noch nicht abgeglichen') + (S.warte ? `\n${S.warte} Datei(en) warten auf das Hochladen` : '');
 }
 A.syncJetzt = () => SP.abgleich();
@@ -537,7 +541,7 @@ export async function terminDialog(aid, t = null, datum = '') {
       beiOk: d => {
         const x = lesen(d); pflicht(d);
         if (x.datum && (jahrVon(x.datum) !== +x.jahr)) throw new Error('Das Datum liegt nicht im gewählten Jahr.');
-        if (!F.darfTermin({ techniker: x.techniker }) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen). Einstellungen › Benutzer & Techniker › Benutzer & Rechte.');
+        if (!F.darfTermin({ techniker: x.techniker }) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen). Einstellungen › Benutzer & Rechte › Rechte.');
         speichere('termin', t?.id, { anlage: aid, jahr: +x.jahr, quartal: +x.quartal, datum: x.datum, zeit: x.zeit, art: x.art, techniker: x.techniker, notiz: x.notiz, erledigt: t?.erledigt || false });
       }
     });

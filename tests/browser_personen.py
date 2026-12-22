@@ -122,7 +122,7 @@ try:
             zeilen().filter(has_text="Hans Müller").locator('[data-a="peBearb"]').click(); pg.wait_for_selector("dialog[open] #f-konto")
             pg.locator("dialog[open] #f-konto").select_option(label="Ada Admin (admin)"); ok(pg)
             warte(pg, "[...document.querySelectorAll('table.k-techniker tbody tr')].some(r => r.innerText.includes('Hans Müller') && r.innerText.includes('Ada Admin'))", 8000)
-            L.pruefe(zeilen().filter(has_text="Hans Müller").locator("td").nth(3).inner_text().strip() == "Ada Admin", "Spalte Konto zeigt „Ada Admin“")
+            L.pruefe(zeilen().filter(has_text="Hans Müller").locator("td").nth(1).inner_text().startswith("admin (Ada Admin)"), "Spalte Konto zeigt „Ada Admin“")
             # Neuer Techniker
             pg.locator('[data-a="peNeu"]').click(); pg.wait_for_selector("dialog[open] #f-name"); pg.fill("dialog[open] #f-name", "Neu Mann"); ok(pg)
             warte(pg, "[...document.querySelectorAll('table.k-techniker tbody tr')].some(r => r.innerText.includes('Neu Mann'))", 8000)
@@ -134,7 +134,7 @@ try:
             speichere(pg, "person", "pgina", {"name": "Gina Gesperrt", "aliase": [], "aktiv": True, "konto": gid})
             pg.goto(U.host + "/#/einstellungen/techniker"); pg.wait_for_selector("table.k-techniker")
             zg = pg.locator("table.k-techniker tbody tr", has=pg.locator('[aria-label="Gina Gesperrt auswählen"]'))
-            L.pruefe("(gesperrt)" in zg.locator("td").nth(3).inner_text(), "gesperrtes Konto steht mit „(gesperrt)“ in der Konto-Spalte", zg.inner_text())
+            L.pruefe("gesperrt" in zg.locator("td").nth(1).inner_text(), "gesperrtes Konto steht mit „gesperrt“ in der Konto-Spalte", zg.inner_text())
             zg.locator('[data-a="peBearb"]').click(); pg.wait_for_selector("dialog[open] #f-kuerzel"); pg.fill("dialog[open] #f-kuerzel", "GG"); ok(pg)
             warte(pg, "[...document.querySelectorAll('table.k-techniker tbody tr')].some(r => r.innerText.includes('GG'))", 8000)
             gp = hol(pg, "pgina")
@@ -181,7 +181,7 @@ try:
             pg2 = b.new_page(viewport={"width": 1300, "height": 900}); pg2.goto(U.host)
             pg2.fill("#f-login", "tom"); pg2.fill("#f-passwort", "tomgeheim1"); pg2.click("#anm button.primaer"); pg2.wait_for_selector("#haupt")
             pg2.goto(U.host + "/#/einstellungen/"); pg2.wait_for_selector(".seitenmenue")
-            L.pruefe(pg2.locator('.seitenmenue a[href="#/einstellungen/benutzer"]').count() == 0 and pg2.locator('.seitenmenue a[href="#/einstellungen/dieses"]').count() == 1, "als Techniker fehlt der Reiter „Benutzer & Techniker“")
+            L.pruefe(pg2.locator('.seitenmenue a[href="#/einstellungen/benutzer"]').count() == 0 and pg2.locator('.seitenmenue a[href="#/einstellungen/abgleich"]').count() == 1, "als Techniker fehlt der Reiter „Benutzer & Rechte“")
             pg2.goto(U.host + "/#/einstellungen/techniker"); pg2.wait_for_selector(".seitenmenue"); pg2.wait_for_timeout(500)
             L.pruefe(pg2.locator("table.k-techniker").count() == 0, "Direktaufruf #/einstellungen/techniker als Techniker zeigt die Verwaltung nicht")
         if teil("vorschlag"):
