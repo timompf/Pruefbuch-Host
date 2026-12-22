@@ -37,6 +37,10 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Editoren (Plan, Blockschaltbild, Dokumente) öffnen im Rahmen ihrer Herkunft, mit „← Zurück“ an die Stelle, von der sie geöffnet wurden.
 - Dokument-Editor: Bausteine in voller Breite, Vorschau darunter einklappbar; Tabellenspalten nach Inhalt breit, damit Texte lesbar bleiben (20.12.2026).
 - Startseite ist „Mein Bereich“.
+- **Arbeitselemente bleiben in jedem Design gleich** (22.12.2026): Symbole, ihre Anzeige in der Melder-Matrix und alles, was für den Ablauf und die Arbeit mit dem Programm wichtig ist (Prüfpunkte, Anlagentechnik, Wartungsfelder), werden durch ein neues Design, einen anderen Aufbau oder ein Farbdesign nicht verändert. Angepasst werden darf nur das Drumherum (Rahmen, Menü, Listen, Karten).
+- **Das bisherige Design bleibt** (22.12.2026): Neue Darstellungen und Ansichten kommen zusätzlich und sind wählbar; die Voreinstellung ist das bisherige Aussehen („Klassisch“, Ansicht „Liste“).
+- **Nie drei Spalten** (22.12.2026): Steht links eine Liste und rechts die gewählte Seite, liegt die Navigation dieser Seite als Zeile über der Seite – nicht als weitere Spalte zwischen Liste und Inhalt.
+- **Designs nicht auf Brandmeldeanlagen zuschneiden** (22.12.2026): keine Optik von Zentralen, Tableaus oder Laufkarten; wichtig sind Bedienbarkeit und Zugänglichkeit.
 - In Vorgängen und Prüfungen gibt es eine kleine Übersicht über die wichtigen Kundendaten. Sie muss nicht in jedem Reiter und auf jeder Seite zu sehen sein, ist aber leicht erreichbar (18.12.2026).
 - Einstellungen und Auswahllisten als Liste links und Bearbeitung rechts (Anlagen: Hersteller und Typen; Akkus; Vorgaben).
 
