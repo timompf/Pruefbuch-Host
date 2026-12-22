@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.24.2 – Schnelle Suche bei großen Kundenlisten (22.12.2026)
+
 ### Schnelle Suche bei großen Kundenlisten (22.12.2026)
 - **Behoben:** Die Eingabe im Suchfeld stockte bei großen Kundenlisten bis zu mehrere Sekunden je Zeichen. Übersicht, „Mein Bereich“, Vorgänge › Aufträge und die Vorschau des Kundenlisten-Imports reagieren jetzt zügig, auch beim Öffnen.
 - **Suche ab 2 Zeichen:** Ein einzelnes Zeichen löst keine Suche mehr aus; die Liste bleibt dann ungefiltert. Gilt für Übersicht, „Mein Bereich“, Vorgänge, Klärungsliste, Import-Vorschau, Wiki und die Auswahl von Kunde, Objekt und Anlage. Die Filter für Melder, Steuergruppen und Symbole reagieren weiter ab dem ersten Zeichen.
