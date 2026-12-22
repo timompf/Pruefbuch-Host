@@ -26,6 +26,12 @@ t(/data-wert="nb"[^>]*aria-pressed="true"/.test(h) && /data-wert=""[^>]*aria-pre
 t(/data-wert=""[^>]*aria-pressed="true"/.test(h0) && /data-wert="nb"[^>]*aria-pressed="false"/.test(h0), 'Liste gedrückt', h0);
 t(/>\s*Liste</.test(h.replace(/<svg.*?<\/svg>/g, '')) && /Nebeneinander/.test(h), 'Schalter mit Text, nicht nur Symbol');
 t(N.leer('uebersicht').includes('Anlage') && N.leer('auftraege').includes('Auftrag') && !/<script/i.test(N.leer('x')), 'Hinweis rechts nennt, was links zu wählen ist');
+// Leichte Effekte: nur beim Wechsel, nur in den neuen Ansichten, nie auf Arbeitsflächen
+const E = x => N.effekt({ an: true, still: false, alt: ['anlage', 'a1', ''], neu: ['anlage', 'a2', ''], ...x });
+t(E() === 'seite' && E({ neu: ['auftrag', 'au1', ''] }) === 'seite', 'andere Anlage oder Seite: ganze Seite blendet ein');
+t(E({ neu: ['anlage', 'a1', 'technik'] }) === 'inhalt', 'anderer Bereich derselben Anlage: nur der Inhalt');
+t(E({ an: false }) === '' && E({ still: true }) === '' && E({ alt: null }) === '' && E({ neu: ['anlage', 'a1', undefined] }) === '', 'Klassisch, Neuzeichnen, erster Aufruf und gleiche Adresse: kein Effekt');
+t(E({ neu: ['auftrag', 'au1', 'phase-p1'] }) === '' && ['plan', 'dokument', 'pruefung', 'ibn', 'einsatz'].every(s => E({ neu: [s, 'x', ''] }) === ''), 'Arbeitsflächen: kein Effekt');
 t(typeof N.BREIT === 'string' && /min-width:\s*1180px/.test(N.BREIT), 'Grenze: ab 1180 px Fensterbreite');
 
 console.log(`nebeneinander_test: ${ok} bestanden, ${nok} Fehler`); process.exit(nok ? 1 : 0);

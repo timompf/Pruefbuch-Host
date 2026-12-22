@@ -29,5 +29,15 @@ export const S_ALLEIN = '<svg aria-hidden="true" width="15" height="15" viewBox=
 /** Schalter „Liste | Nebeneinander“ (zwei Knöpfe, der aktive gedrückt und in der Akzentfarbe hinterlegt) */
 export const schalter = an => `<div class="nb-wahl segment" role="group" aria-label="Ansicht"><button type="button" class="b" data-a="nbAnsicht" data-wert="" aria-pressed="${an ? 'false' : 'true'}" title="Nur die Liste, eine Anlage öffnet eine eigene Seite">${S_LISTE} Liste</button>`
   + `<button type="button" class="b" data-a="nbAnsicht" data-wert="nb" aria-pressed="${an ? 'true' : 'false'}" title="Liste links, gewählter Eintrag rechts daneben">${S_NEBEN} Nebeneinander</button></div>`;
+/** Leichte Effekte (22.12.2026): Was blendet beim Wechsel der Adresse weich ein? 'seite' = andere Anlage, anderer Auftrag oder andere Hauptseite; 'inhalt' = nur ein anderer
+ *  Bereich derselben Anlage bzw. desselben Auftrags; '' = nichts. Neuzeichnen an Ort und Stelle (Abgleich, Eingaben) und Arbeitsflächen (Schritt, Plan, Dokument) bleiben immer ruhig.
+ *  alt/neu: [seite, id, unter]; an: Ansicht „Nebeneinander“ oder Aufbau „Wie die App“ – die Darstellung „Klassisch“ mit „Liste“ bleibt ganz ohne Effekte */
+export function effekt({ an = false, still = false, alt = null, neu = [] } = {}) {
+  if (!an || still || !alt) return '';
+  const [s, id = '', u = ''] = neu, [s0, id0 = '', u0 = ''] = alt;
+  if (['plan', 'dokument', 'pruefung', 'ibn', 'einsatz'].includes(s) || String(u || '').startsWith('phase-')) return '';
+  if (s !== s0 || (id || '') !== (id0 || '')) return 'seite';
+  return (u || '') !== (u0 || '') ? 'inhalt' : '';
+}
 /** Hinweis rechts, solange links noch nichts gewählt ist */
 export const leer = l => `<div class="nb-leer"><p>${l === 'auftraege' ? 'Wähle links einen Auftrag.' : l === 'uebersicht' ? 'Wähle links eine Anlage.' : 'Wähle links einen Eintrag.'} Er öffnet sich hier.</p></div>`;

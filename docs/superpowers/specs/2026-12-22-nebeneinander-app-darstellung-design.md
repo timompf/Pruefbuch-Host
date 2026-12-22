@@ -23,6 +23,12 @@ Auftrag des Auftraggebers vom 22.12.2026: „dann bau beides ein und achte auf d
 - Arbeitet mit Farbmodus (hell, dunkel), Design (Farben) und dem Schalter „Nebeneinander“ zusammen.
 - Umsetzung über `data-aufbau="app"` am Wurzelelement und einen eigenen Abschnitt in `web/app.css`; im Programm entsteht kein zweiter Seitenaufbau.
 
+## Teil 3: Angleichen an das Bild „Nachher“ und leichte Effekte (22.12.2026, abends)
+Freigabe des Auftraggebers: „Das nachher kann eingebaut werden. Wo es sinnvoll ist können auch ganz leichte Effekte eingebaut werden.“
+- Listenspalte: Schalter in voller Breite (aktiver Knopf hell hinterlegt mit Rand in der Akzentfarbe), Name, Knöpfe, bei Vorgängen die Reiter. Rechts steht ohne Auswahl nur der Hinweis.
+- Seite: „Seite allein öffnen“ rechts in der Pfadzeile (`#nb-allein`, eigenes Element neben `#haupt`), Bereiche als unterstrichene Zeile, Schritte als Knöpfe, Kennzahlen drei je Zeile.
+- Effekte: `effekt()` entscheidet rein nach alter und neuer Adresse; `einblenden()` ändert nur die Deckkraft (160 ms), nichts verschiebt sich. Ausgenommen: Neuzeichnen, Schritte, Pläne, Dokumente, „Bewegung reduzieren“, „Klassisch“ mit „Liste“.
+
 ## Bewusst nicht in diesem Schritt
 - Aktionen der Seite in der oberen Leiste (in den Bildern „QR scannen“, „＋ Kunde / Anlage“ oben): sie bleiben auf der Seite. Sonst lägen dieselben Knöpfe je Darstellung an anderer Stelle im Programm.
 - Zahlenkacheln über der Übersicht und die Symbolleiste in Anlage/Auftrag aus Vorschlag C.
