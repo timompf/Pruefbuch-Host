@@ -1,5 +1,6 @@
 // BMA Servicebuch – Objektseite (seit 1.8.0, Spec A4): Kunden mit Rolle und Haken „erhält Protokolle“ verbinden, ändern, lösen;
 // Anlagen zuordnen; Ansprechpartner vor Ort. Verbindungen liegen als Felder kr_<kunde> am Objekt (stamm.js).
+import { seitenName } from './appleiste.js';
 import { A, UI, $, esc, dialog, frage, toast, mehrzahl, sortDe, karteKnopf } from './kern.js';
 import { hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
@@ -31,7 +32,7 @@ export function objektAnsicht(el, oid) {
   // Befunde Teil E vom 18.12.2026 (E10, E11): Reihenfolge nach dem Einsatz – Anschrift, Fahrzone und Hinweis zum Objekt, Ansprechpartner vor Ort,
   // Anlagen mit ihrem Stand, Kunden; die Auswahl der TAB (einmalige Einstellung) steht unten.
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › Objekt</p>
-    <div id="ob-kopf"><div class="titelzeile"><h1>${esc(o.name || '–')} <small class="mut">${esc(F.anschrift(o))}</small></h1>${vk || F.anschrift(o) ? `<div class="knopfreihe">${karteKnopf(F.anschrift(o), 'b')}${vk ? `<button class="b" data-a="objektBearb" data-id="${oid}">Bearbeiten</button>` : ''}</div>` : ''}</div>
+    <div id="ob-kopf"><div class="titelzeile"><h1>${seitenName(`${esc(o.name || '–')} <small class="mut">${esc(F.anschrift(o))}</small>`, { titel: o.name || '–', unter: F.anschrift(o) || 'Objekt' })}</h1>${vk || F.anschrift(o) ? `<div class="knopfreihe">${karteKnopf(F.anschrift(o), 'b')}${vk ? `<button class="b" data-a="objektBearb" data-id="${oid}">Bearbeiten</button>` : ''}</div>` : ''}</div>
     ${o.zone ? `<p class="mut" id="ob-zone">Fahrzone ${esc(o.zone)}</p>` : ''}${o.notiz ? `<p class="notiz" id="ob-hinweis">${esc(o.notiz)}</p>` : ''}</div>
     ${VS.hinweisHtml(oid)}<section class="karte"><div class="titelzeile"><h2>Ansprechpartner vor Ort</h2>${vk ? `<button class="b klein" data-a="kontaktNeu" data-o="${oid}">＋ Ansprechpartner</button>` : ''}</div>
       <ul class="kontakte" id="ob-kontakte">${(o.kontakte || []).filter(x => x.name || x.telefon || x.email).map((x, i) => `<li><span><b>${x.haupt ? '★ ' : ''}${esc(x.name || '')}</b></span><span>${esc(x.funktion || '')}</span><span>${x.telefon ? `<a href="tel:${esc(x.telefon)}">${esc(x.telefon)}</a>` : ''}</span><span>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</span>${vk ? `<button class="b mini" data-a="kontaktBearb" data-o="${oid}" data-i="${i}">Bearbeiten</button>` : ''}</li>`).join('') || '<li class="mut">Keine Ansprechpartner.</li>'}</ul></section>

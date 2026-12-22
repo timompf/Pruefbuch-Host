@@ -48,6 +48,7 @@ import { intervallVon } from './kundenplan.js';
 import { vorgangBeenden } from './vorortui.js';
 import { meinBereichAnsicht } from './meinbereich.js';
 import * as NB from './nebeneinander.js';      // Ansicht „Liste | Nebeneinander“ (22.12.2026)
+import * as AP from './appleiste.js';      // Aufbau „Wie die App“ am Handy: Hauptmenü unten, Zurück-Pfeil und Name oben (22.12.2026)
 import { konflikteLaden, kopfMarkeEinsetzen } from './konfliktui.js';      // Marke „⚠“ an Feldern mit offenem Konflikt (21.12.2026)
 
 const haupt = () => $('#haupt');
@@ -64,7 +65,7 @@ const nbKopf = (titel, neben, neu) => `${NB.schalter(true)}<div class="nb-kopf">
 const nbMarkieren = L => { for (const a of L.querySelectorAll('a[data-nb]')) { if (a.dataset.nb === NB_WAHL) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); } };
 A.nbAnsicht = el => { try { localStorage.setItem(NB.MERKER, el.dataset.wert || ''); } catch (e) { /* ohne Speicher: gilt bis zum Neuladen nicht */ } NB_ALLEIN = false; zeigen(); };
 // Leichte Effekte (22.12.2026): weiches Einblenden beim Wechsel – nur in „Nebeneinander“ und „Wie die App“, nie beim Neuzeichnen und nie auf Arbeitsflächen (NB.effekt); nur Deckkraft, damit nichts springt
-const RUHIG = matchMedia('(prefers-reduced-motion:reduce)'), APP_MQ = matchMedia('(min-width:961px),(min-width:701px) and (min-height:481px)');
+const RUHIG = matchMedia('(prefers-reduced-motion:reduce)');
 function einblenden(el, art) {
   if (!art || RUHIG.matches || !el.animate) return;
   const ziel = art === 'inhalt' ? el.querySelector('#ainhalt, #au-inhalt') || el : el;
@@ -335,7 +336,7 @@ const MENUE = [['#/mein', 'Mein Bereich', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4
   ['#/listen', 'Listen', 'M8 6h12M8 12h12M8 18h12M4 6v.01M4 12v.01M4 18v.01'], ['#/statistik', 'Statistik', 'M4 20h16M7 20v-7M12 20V5M17 20v-10'], ['#/einstellungen', 'Einstellungen', 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4']];
 const menueSymbol = d => `<svg class="mi" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 function rahmen() {
-  document.body.innerHTML = `<a class="sprung" href="#haupt">Zum Inhalt</a><header class="kopf"><a class="marke" href="#/mein">BMA Servicebuch</a>
+  document.body.innerHTML = `<a class="sprung" href="#haupt">Zum Inhalt</a><header class="kopf"><a class="marke" href="#/mein">BMA Servicebuch</a><a id="kopf-zurueck" href="#/" aria-label="Zurück">‹</a><span id="kopf-titel" aria-hidden="true"><b></b><small></small></span>
     <button type="button" class="b menueknopf" id="menue-knopf" aria-expanded="false" aria-controls="menue-feld" aria-label="Menü" data-a="menueUmschalten">☰<span class="nurpc"> Menü</span></button>
     <nav aria-label="Hauptmenü" id="hauptmenue">${MENUE.map(([h, t, d]) => `<a href="${h}" data-nav="${h}">${menueSymbol(d)}<span>${t}</span></a>`).join('')}</nav>
     <button class="chip" id="chip" data-a="syncJetzt" title="Abgleich mit dem Server"></button>
@@ -345,7 +346,7 @@ function rahmen() {
       <div class="mf-fuss"><button type="button" class="b" data-a="abmelden">Abmelden</button><button type="button" class="b primaer" data-a="menueZu">Schließen</button></div></div>
     <aside id="nb-liste" aria-label="Liste" hidden></aside>
     <div id="nb-allein" hidden><button type="button" class="b klein" data-a="nbAllein" title="Liste ausblenden, bis du zur Liste zurückkehrst">${NB.S_ALLEIN} Seite allein öffnen</button></div>
-    <main id="haupt" tabindex="-1"></main>`;
+    <main id="haupt" tabindex="-1"></main>${AP.fussmenue(MENUE.map(([h, t, d]) => [h, t, menueSymbol(d)]))}`;
   NB_ART = '';
   // Höhe der Kopfzeile für die fest stehenden Spalten (Listenspalte, Menü links im Aufbau „Wie die App“)
   const k = $('.kopf'), hoehe = () => document.documentElement.style.setProperty('--kopf-h', k.offsetHeight + 'px'); hoehe();
@@ -359,9 +360,10 @@ function menue(auf) {
   if (auf === !f.hidden) return;
   f.hidden = !auf; b.setAttribute('aria-expanded', String(auf)); document.body.style.overflow = auf ? 'hidden' : '';
   if (auf) { history.pushState({ menue: 1 }, ''); $('#menue-feld nav a.aktiv, #menue-feld nav a')?.focus({ preventScroll: true }); }
-  else { if (history.state?.menue) history.back(); b.focus({ preventScroll: true }); }
+  else { if (history.state?.menue) history.back(); (MENUE_VON?.offsetParent || MENUE_VON?.closest('.fussmenue:not([hidden])') ? MENUE_VON : b).focus({ preventScroll: true }); }
 }
-A.menueUmschalten = () => menue($('#menue-feld')?.hidden ?? false);
+let MENUE_VON = null;      // Knopf, der das Menü geöffnet hat (☰ oder „Mehr“ unten): dorthin geht der Fokus zurück
+A.menueUmschalten = el => { MENUE_VON = el || null; menue($('#menue-feld')?.hidden ?? false); };
 A.menueZu = () => menue(false);
 addEventListener('popstate', () => { const f = $('#menue-feld'); if (f && !f.hidden) { f.hidden = true; document.body.style.overflow = ''; $('#menue-knopf')?.setAttribute('aria-expanded', 'false'); } });
 addEventListener('hashchange', () => { const f = $('#menue-feld'); if (f && !f.hidden) { f.hidden = true; document.body.style.overflow = ''; $('#menue-knopf')?.setAttribute('aria-expanded', 'false'); } });
@@ -499,7 +501,8 @@ function zeichnen(el, still) {
   if (zust) zustandHerstellen(el, zust);
   if (still) { scrollTo(0, pos); hoeheTimer = setTimeout(() => { el.style.minHeight = ''; }, 2500); } else { scrollTo(0, pos); if (pos) rollNachfassen(pos); }
   aktuelleAnsicht = seite;
-  einblenden(el, NB.effekt({ an: !!NB_ART || document.documentElement.dataset.aufbau === 'app' && APP_MQ.matches, still, alt: pfadAlt ? pfadAlt.split('/') : null, neu: pfad.split('/') }));
+  AP.leisteNeu();
+  einblenden(el, NB.effekt({ an: !!NB_ART || document.documentElement.dataset.aufbau === 'app', still, alt: pfadAlt ? pfadAlt.split('/') : null, neu: pfad.split('/') }));
 }
 
 // ---------------------------------------------------------------- Übersicht (Wartungsverzeichnis)
@@ -820,8 +823,8 @@ function vorgaengeAnsicht(el, unter, fall = '') {
     <select id="au-f-stand" data-c="auStand" aria-label="Stand der Arbeit"><option value="">Stand: alle</option>${[['geplant', 'geplant'], ['arbeit', 'in Arbeit'], ['pausiert', 'pausiert'], ['gemeldet', 'fertig gemeldet'], ['abgeschlossen', 'abgeschlossen']].map(([v, t]) => `<option value="${v}" ${AU.stand === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
     <select id="au-f-tech" data-c="auTech" aria-label="Techniker"><option value="">Techniker: alle</option>${TECH.map(t => `<option ${AU.tech === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>${links ? '' : NB.schalter(false)}</div>`;
   const leer = l.length ? '' : `<p class="leer">${AU.filter === 'intern' ? 'Keine internen Aufträge.' : 'Keine Aufträge.'}</p>`;
-  if (links) {      // Listenspalte: dieselben Aufträge kompakt (Nummer, Stand, Titel, Anlage)
-    el.innerHTML = `${nbKopf('Vorgänge', '', neu)}${reiter}${werkzeug}
+  if (links || AP.kompakt()) {      // Listenspalte und Handy im Aufbau „Wie die App“: dieselben Aufträge kompakt (Nummer, Stand, Titel, Anlage)
+    el.innerHTML = `${links ? nbKopf('Vorgänge', '', neu) + reiter : kopf}${werkzeug}
       <ul class="nb-eintraege" aria-label="Aufträge">${l.slice(0, AU.max).map(({ x, a }) => `<li><a href="#/auftrag/${esc(x.id)}" data-nb="${esc(x.id)}"${x.id === NB_WAHL ? ' aria-current="true"' : ''}>
         <span class="nb-e1"><span class="nb-name"><b>${esc(x.nummer || 'ohne Nummer')}</b> ${esc(x.titel || '')}</span>${x.intern ? ' <span class="marke grau">intern</span>' : ' ' + standMarke(x)}</span>
         <span class="nb-e2">${a ? esc(F.anlageTitel(a)) : '–'}</span>

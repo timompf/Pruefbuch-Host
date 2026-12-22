@@ -32,6 +32,6 @@ t(E() === 'seite' && E({ neu: ['auftrag', 'au1', ''] }) === 'seite', 'andere Anl
 t(E({ neu: ['anlage', 'a1', 'technik'] }) === 'inhalt', 'anderer Bereich derselben Anlage: nur der Inhalt');
 t(E({ an: false }) === '' && E({ still: true }) === '' && E({ alt: null }) === '' && E({ neu: ['anlage', 'a1', undefined] }) === '', 'Klassisch, Neuzeichnen, erster Aufruf und gleiche Adresse: kein Effekt');
 t(E({ neu: ['auftrag', 'au1', 'phase-p1'] }) === '' && ['plan', 'dokument', 'pruefung', 'ibn', 'einsatz'].every(s => E({ neu: [s, 'x', ''] }) === ''), 'Arbeitsflächen: kein Effekt');
-t(typeof N.BREIT === 'string' && /min-width:\s*1180px/.test(N.BREIT), 'Grenze: ab 1180 px Fensterbreite');
+t(typeof N.BREIT === 'string' && /min-width:\s*1000px/.test(N.BREIT), 'Grenze: ab 1000 px Fensterbreite');
 
 console.log(`nebeneinander_test: ${ok} bestanden, ${nok} Fehler`); process.exit(nok ? 1 : 0);

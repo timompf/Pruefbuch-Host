@@ -2,6 +2,7 @@
 // schmale Leiste mit „‹ vorheriger Reiter“ und „nächster Reiter ›“ – nur auf Seiten mit Reiter- oder Schrittleiste, nicht bei offener Tastatur.
 import { nachbarSeite } from './wischen.js';
 import { HANDY } from './breite.js';
+import { leisteNeu } from './appleiste.js';
 
 const ZEIGEN = matchMedia(`${HANDY},(pointer:coarse)`);
 let leiste = null, takt = 0;
@@ -26,10 +27,11 @@ const tastatur = () => { const a = document.activeElement; return !!a && a.match
 
 /** Leiste neu bestimmen und beschriften */
 export function tastenNeu() {
+  leisteNeu(tastatur());      // Aufbau „Wie die App“: auf den Hauptseiten steht unten das Hauptmenü statt „weiter / zurück“
   const h = document.getElementById('haupt'), w = bauen();
   leiste = h && h.querySelector('.auftragsnav, .reiterleiste, .unterreiter, .seitenmenue:not(.wikinav)');
   const z = leiste && nachbarSeite(leiste, -1), v = leiste && nachbarSeite(leiste, 1);
-  const an = !!(ZEIGEN.matches && leiste && (z || v) && !document.querySelector('dialog[open]') && !tastatur() && document.getElementById('menue-feld')?.hidden !== false);
+  const an = !!(ZEIGEN.matches && leiste && (z || v) && !document.querySelector('dialog[open]') && !tastatur() && !document.body.classList.contains('app-haupt') && document.getElementById('menue-feld')?.hidden !== false);
   if (w.hidden !== !an) w.hidden = !an; document.body.classList.toggle('mit-wechsel', an);
   if (!an) return;
   const zb = w.querySelector('.wz-zurueck'), vb = w.querySelector('.wz-vor');
@@ -39,6 +41,6 @@ export function tastenNeu() {
   if (v) setze(vb, name(v) + ' ›', 'Weiter zu ' + name(v));
 }
 const bald = () => { clearTimeout(takt); takt = setTimeout(tastenNeu, 60); };
-new MutationObserver(bald).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'open', 'hidden', 'aria-current'] });
+new MutationObserver(bald).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'open', 'hidden', 'aria-current', 'data-aufbau'] });
 document.addEventListener('focusin', bald); document.addEventListener('focusout', bald);
 ZEIGEN.addEventListener?.('change', bald);

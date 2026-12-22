@@ -1,5 +1,6 @@
 // BMA Servicebuch – Kundenseite (seit 1.5.5): Stammdaten, weitere Adressen (z. B. Rechnungsadresse), Ansprechpartner mit Firma, Position und
 // Kontaktdaten, Objekte mit ihren Anlagen. Adressen und Ansprechpartner stehen im Auftrag zur Auswahl (Ansprechpartner, Rechnungsadresse).
+import { seitenName } from './appleiste.js';
 import { A, UI, $, $$, esc, de, dialog, felder, lesen, pflicht, frage, sortDe, toast, mehrzahl, heute } from './kern.js';
 import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
@@ -40,7 +41,7 @@ export function kundeAnsicht(el, kid) {
     te ? `nächster Termin <a href="#/anlage/${esc(te.anlage)}/termine">${de(te.datum)}${teA ? ' · ' + esc(teA.bez || F.typName(teA.typ)) : ''}</a>` : ''].filter(Boolean).join(' · ');
   const nr = x => String(x || '').replace(/[^\d+]/g, '');
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › Kunde</p>
-    <div id="kd-kopf"><div class="titelzeile"><h1>${esc(k.name || '–')} <small class="mut">${esc(k.nr || '')}</small></h1>${edA ? `<div class="knopfreihe"><button class="b primaer" data-a="neueAnlage" data-kunde="${kid}">＋ Objekt / Anlage</button></div>` : ''}</div>
+    <div id="kd-kopf"><div class="titelzeile"><h1>${seitenName(`${esc(k.name || '–')} <small class="mut">${esc(k.nr || '')}</small>`, { titel: k.name || '–', unter: ['Kunde', k.nr].filter(Boolean).join(' ') })}</h1>${edA ? `<div class="knopfreihe"><button class="b primaer" data-a="neueAnlage" data-kunde="${kid}">＋ Objekt / Anlage</button></div>` : ''}</div>
     ${F.anschrift(k) || k.telefon || k.email ? `<p class="mut" id="kd-anschrift">${[esc(F.anschrift(k)), k.telefon ? `<a href="tel:${esc(nr(k.telefon))}">${esc(k.telefon)}</a>` : '', k.email ? `<a href="mailto:${esc(k.email)}">${esc(k.email)}</a>` : ''].filter(Boolean).join(' · ')}</p>` : ''}
     <p id="kd-stand">${stand}</p></div>
     ${k.zusammengefuehrt ? `<p class="hinweis" id="kd-zusammengefuehrt">Dieser Kunde wurde ${k.zusammengefuehrt.datum ? `am ${esc(de(k.zusammengefuehrt.datum))} ` : ''}${k.zusammengefuehrt.von ? `von ${esc(k.zusammengefuehrt.von)} ` : ''}in der Klärungsliste in <a href="#/kunde/${esc(k.zusammengefuehrt.in)}">${esc(hol(k.zusammengefuehrt.in)?.name || 'einen anderen Kunden')}</a> zusammengeführt. Er ist ausgeblendet und bleibt nur für Verweise und Verlauf erhalten.</p>`
