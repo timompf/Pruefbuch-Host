@@ -53,6 +53,10 @@ def browser(U, p, breite=1300, zusatz=()):
     pg.on("pageerror", lambda e: pg.fehler.append("pageerror: %s" % e))
     pg.on("dialog", lambda d: d.accept())
     pg.goto(U.host); pg.fill("#f-login", "admin"); pg.fill("#f-passwort", PW["admin"]); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt")
+    # erster Abgleich: Kommt er auf langsamen Rechnern spät, zeigt die Seite „Anlage nicht gefunden“ (auch eine h1) und Dokumente ohne Rahmen der Anlage
+    # (kein wait_for_function: das wertet das Promise einer async-Funktion sofort als „wahr“)
+    da = pg.evaluate("async () => { const m = await import('./js/speicher.js'); for (let i = 0; i < 300 && !m.hol('a1'); i++) await new Promise(r => setTimeout(r, 100)); return !!m.hol('a1'); }")
+    assert da, "Anlage a1 kam nicht mit dem ersten Abgleich"
     return b, pg
 
 

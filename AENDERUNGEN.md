@@ -17,7 +17,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ### Leere Seite nach dem Anmelden oder Koppeln (22.12.2026)
 - **Behoben:** Der Server ließ den Inhalt mancher Anfragen ungelesen; die nächste Anfrage auf derselben Verbindung scheiterte dann (501). Traf es eine Programmdatei, blieb die Seite leer oder ohne Gestaltung.
-- Dateien: `server.py`. Tests: `tests/server_test_verbindung.py` (neu); `tests/layout_rundgang.py` klappt die Wiki-Kategorien am Handy vor dem Antippen auf.
+- Dateien: `server.py`. Tests: `tests/server_test_verbindung.py` (neu); `tests/layout_rundgang.py` klappt die Wiki-Kategorien am Handy vor dem Antippen auf. `tests/ibn_helfer.py` wartet auf den ersten Abgleich.
+
+### Planleiste am Touch-Tablet und Touch-Laptop (22.12.2026)
+- **Behoben:** Felder und Zoomknöpfe der Planleiste überlappten leicht; die Zeilen sind jetzt so hoch wie die Tippflächen (44 px).
+- Dateien: `web/app.css`. Test: `tests/browser_ueberlappung.py`.
 
 ## Version 1.24.0 – Lesbarkeit und Bedienung auf PC und Handy, Einstellungen neu gruppiert (22.12.2026)
 
