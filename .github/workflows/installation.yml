@@ -1,0 +1,99 @@
+name: Installation
+# Baut und prüft die Installationen: MSI (Windows, Laptop und Server), Flatpak (Linux, Laptop), .run (Linux, Server).
+# Bei Pull Requests, die Installation oder Start des Programms ändern; beim Release ruft release.yml diesen Ablauf auf und hängt die Dateien an.
+on:
+  pull_request:
+    branches: [main]
+    paths: ["installation/**", "tests/installation_*", ".github/workflows/installation.yml", "geraet.py"]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: installation-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+env:
+  ZWEIG: ${{ github.head_ref || github.ref_name }}
+jobs:
+  linux-server:
+    name: Linux-Server (.run)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # SHA-256-Objektformat: actions/checkout kann es nicht → selbst klonen (wie tests.yml)
+      - name: Quelltext holen
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: git clone --depth 1 --branch "$ZWEIG" "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" .
+      - run: sh installation/linux/bauen.sh ausgabe
+      - name: Installieren, Update, Deinstallation (Ubuntu)
+        run: sudo CI=1 bash tests/installation_linux.sh ausgabe/*.run
+      - uses: actions/upload-artifact@v4
+        with: { name: installation-linux-server, path: ausgabe/*.run, compression-level: 0 }
+  linux-verteilungen:
+    name: Linux-Server in ${{ matrix.name }}
+    needs: linux-server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Debian, bild: "debian:stable", pakete: "apt-get update && apt-get install -y systemd python3 curl procps" }
+          - { name: Fedora, bild: "fedora:latest", pakete: "dnf install -y systemd python3 curl procps-ng" }
+          - { name: Arch, bild: "archlinux:latest", pakete: "pacman -Syu --noconfirm systemd python curl procps-ng" }
+    steps:
+      - name: Quelltext holen
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: git clone --depth 1 --branch "$ZWEIG" "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" .
+      - uses: actions/download-artifact@v4
+        with: { name: installation-linux-server, path: ausgabe }
+      - name: Rechner mit systemd starten und prüfen
+        run: |
+          printf 'FROM ${{ matrix.bild }}\nRUN ${{ matrix.pakete }}\nCMD ["/usr/lib/systemd/systemd"]\n' | docker build -q -t probe -
+          docker run -d --name probe --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /tmp:exec -v "$PWD:/quelle:ro" probe
+          sleep 5
+          docker exec -e CI=1 probe sh -c 'bash /quelle/tests/installation_linux.sh /quelle/ausgabe/*.run'
+  linux-laptop:
+    name: Linux-Laptop (Flatpak)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Quelltext holen
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: git clone --depth 1 --branch "$ZWEIG" "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" .
+      - name: Flatpak einrichten
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq flatpak flatpak-builder desktop-file-utils
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - run: dbus-run-session -- sh installation/flatpak/bauen.sh ausgabe
+      - name: Installieren, starten, beenden, entfernen
+        run: dbus-run-session -- bash tests/installation_flatpak.sh ausgabe/*.flatpak
+      - uses: actions/upload-artifact@v4
+        with: { name: installation-linux-laptop, path: ausgabe/*.flatpak, compression-level: 0 }
+  windows:
+    name: Windows (MSI)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - name: Quelltext holen
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: git clone --depth 1 --branch "$env:ZWEIG" "https://x-access-token:$($env:GH_TOKEN)@github.com/${{ github.repository }}.git" .
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - run: ./installation/windows/bauen.ps1 -Ausgabe ausgabe
+      - uses: actions/upload-artifact@v4
+        with: { name: installation-windows, path: "ausgabe/*.msi", compression-level: 0 }
+      - name: Zwei Folgeversionen für die Update-Prüfung bauen (99.0.0 geht, 99.1.0 startet absichtlich nicht)
+        run: |
+          $s = Get-Content server.py -Raw -Encoding utf8
+          $s -replace '(?m)^VERSION = "[^"]+"', 'VERSION = "99.0.0"' | Set-Content server.py -NoNewline -Encoding utf8
+          ./installation/windows/bauen.ps1 -Ausgabe probe
+          ($s -replace '(?m)^VERSION = "[^"]+"', 'VERSION = "99.1.0"') -replace '(?m)^def main\(\):', "def main():`n    raise SystemExit('absichtlich kaputt')" | Set-Content server.py -NoNewline -Encoding utf8
+          ./installation/windows/bauen.ps1 -Ausgabe probe
+      - name: Installieren, Update, Deinstallation
+        run: ./tests/installation_windows.ps1 -Msi (Get-Item ausgabe/*.msi).FullName -MsiNeu (Get-Item probe/*99.0.0*.msi).FullName -MsiKaputt (Get-Item probe/*99.1.0*.msi).FullName
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: msi-protokoll, path: "${{ runner.temp }}/msi.log" }

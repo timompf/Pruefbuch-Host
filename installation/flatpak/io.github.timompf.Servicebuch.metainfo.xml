@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.timompf.Servicebuch</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <name>BMA Servicebuch</name>
+  <summary>Wartung von Brandmelde- und Sicherheitsanlagen, auch offline</summary>
+  <developer id="io.github.timompf"><name>timompf</name></developer>
+  <description><p>Vollständiges Servicebuch auf dem Laptop. Es öffnet sich im Browser, arbeitet ohne Verbindung und gleicht mit dem Server ab, sobald er erreichbar ist.</p></description>
+  <launchable type="desktop-id">io.github.timompf.Servicebuch.desktop</launchable>
+  <url type="homepage">https://github.com/timompf/Pruefbuch-Host</url>
+  <content_rating type="oars-1.1"/>
+</component>

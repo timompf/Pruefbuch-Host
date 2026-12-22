@@ -1,0 +1,41 @@
+[Unit]
+Description=BMA Servicebuch (Server)
+After=network-online.target bluetooth.service
+Wants=network-online.target
+
+[Service]
+User=bma-servicebuch
+Group=bma-servicebuch
+ExecStart=@PYTHON@ -I /opt/bma-servicebuch/installiert.py server --ordner /var/lib/bma-servicebuch
+Environment=PYTHONUNBUFFERED=1 HOME=/var/lib/bma-servicebuch
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+UMask=0077
+
+# Abschottung: nur der eigene Datenordner ist beschreibbar, Benutzerordner sind unsichtbar, keine zusätzlichen Rechte
+StateDirectory=bma-servicebuch
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK AF_BLUETOOTH
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target
