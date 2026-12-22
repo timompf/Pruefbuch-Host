@@ -11,6 +11,7 @@ import { meineDaten, filtern } from './meinliste.js';
 import { standMarke, ketteVon, ablaufstandVon, phasenVon } from './auftrag.js';
 import * as HE from './heute.js';
 import * as K from './kette.js';
+import { suchwort, tippen } from './suche.js';
 
 /** Zustand von Suche und Filtern (bleibt beim Seitenwechsel erhalten, wie UE/TE in app.js) */
 const ME = { suche: '', stand: 'alle', art: '', alle: {} };   // alle[teil]: Abschnitt „Dringend“ bzw. „Wartungen“ aufgeklappt
@@ -81,7 +82,7 @@ const begrenzt = (teil, l) => (ME.alle[teil] || l.length <= MAX ? [l, ''] : [l.s
 const STAND = { laufend: ['gelb', 'läuft'], pausiert: ['grau', 'pausiert'], offen: ['', 'offen'] };
 
 function vorgaengeHtml(alle) {
-  const l = filtern(alle, ME);
+  const l = filtern(alle, { ...ME, suche: suchwort(ME.suche) });
   if (!l.length) return leer(alle.length ? 'Kein Vorgang passt zu Suche und Filter.' : 'Keine laufenden oder pausierten Vorgänge.');
   return `<ul class="mein-liste">${l.map(v => {
     const r = hol(v.id), art = v.art === 'einsatz' && r ? PH.PHASENARTEN[PH.phasenArt(r, 'einsatz')] || ART.einsatz : v.art === 'pruefung' && r ? (r.art || ART.pruefung) : ART[v.art];
@@ -102,7 +103,7 @@ export function meinBereichAnsicht(el) {
     const bez = [b.nummer ? 'Auftrag ' + b.nummer : '', b.phaseName || '', b.kunde || ''].filter(Boolean).map(esc).join(' · ');
     return zeile(`<a href="${dringendZiel(d)}">${esc(d.art === 'auftrag' ? [b.nummer, d.titel].filter(Boolean).join(' ') : d.titel)}</a> ${prioMarke(d.prio)}
       <br><small><span class="mut">${esc(DART[d.art] || '')}${bez && d.art !== 'auftrag' ? ' · ' : ''}${d.art === 'auftrag' ? (b.kunde ? ' · ' + esc(b.kunde) : '') : bez}</span> ${d.art === 'wartung' ? `<span class="fehler">fällig seit ${esc(de(d.frist))}</span>` : fristText(d.frist, d.ueberfaellig)}</small>`, `data-dringend="${esc(d.art + ':' + d.id)}"`); }).join('')}</ul>${dk}` : leer('Nichts Dringendes.');
-  const werkzeug = `<div class="werkzeug"><input type="search" id="me-suche" placeholder="Suchen: Kunde, Objekt, Anlage, Nummer …" value="${esc(ME.suche)}" data-i="meSuche" aria-label="Meine Vorgänge durchsuchen">
+  const werkzeug = `<div class="werkzeug"><input type="search" id="me-suche" placeholder="Suchen ab 2 Zeichen: Kunde, Objekt, Anlage, Nummer …" value="${esc(ME.suche)}" data-i="meSuche" aria-label="Meine Vorgänge durchsuchen">
     <select data-c="meStand" aria-label="Stand">${[['laufend', 'Laufend'], ['pausiert', 'Pausiert'], ['offen', 'Offen (nicht gestartet)'], ['alle', 'Alle']].map(([v, t]) => `<option value="${v}" ${ME.stand === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
     <select data-c="meArt" aria-label="Art">${[['', 'Alle Arten'], ['pruefung', 'Prüfungen'], ['einsatz', 'Einsätze'], ['auftrag', 'Aufträge']].map(([v, t]) => `<option value="${v}" ${ME.art === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
   const auftraege = D.auftraege.length ? `<ul class="mein-liste">${D.auftraege.map(au => zeile(`<a href="#/auftrag/${encodeURIComponent(au.id)}">${esc([au.nummer, au.titel].filter(Boolean).join(' ') || 'Auftrag')}</a> ${prioMarke(au.prio)}${hol(au.id) ? ' ' + standMarke(hol(au.id)) : ''}
@@ -126,7 +127,7 @@ export function meinBereichAnsicht(el) {
 
 /** Nur die Liste der Vorgänge neu zeichnen: das Suchfeld bleibt stehen und behält Fokus und Schreibmarke */
 const listeNeu = () => { const z = $('#me-vg'); if (z) z.innerHTML = vorgaengeHtml(daten().vorgaenge); };
-A.meSuche = el => { ME.suche = el.value; clearTimeout(A._me); A._me = setTimeout(listeNeu, 200); };
+A.meSuche = el => tippen(ME, el.value, listeNeu);
 A.meStand = el => { ME.stand = el.value; listeNeu(); };
 A.meArt = el => { ME.art = el.value; listeNeu(); };
 A.meAlle = el => { ME.alle[el.dataset.teil] = true; UI.neuZeichnen(); };
