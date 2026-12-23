@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.25.0 – Einstellungen neu gegliedert, Nebeneinander und „Wie die App“, Installation für Windows und Linux (23.12.2026)
+
 ### Ansicht „Nebeneinander“ und Aufbau „Wie die App“ (22.12.2026)
 - **Das bisherige Aussehen bleibt die Voreinstellung.** Beide Neuerungen sind wählbar; wer nichts umstellt, sieht keinen Unterschied. Am Handy bleibt alles einspaltig.
 - **Schalter „Liste | Nebeneinander“** in der Übersicht und unter Vorgänge › Aufträge (ab 1000 px Fensterbreite, also auch am Tablet quer; je Gerät gemerkt): links die Liste mit Suche und Filter, rechts die gewählte Anlage bzw. der Auftrag. Adressen und Zurück-Taste arbeiten wie bisher.
@@ -28,6 +30,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Darstellung für das Konto oder das Gerät:** Farbmodus, Design und Form gelten für das Konto auf allen Geräten oder nur für dieses Gerät. Eine schon gewählte Darstellung bleibt zunächst nur am jeweiligen Gerät. Jedes Konto kann nur seine eigene Darstellung ändern (der Server prüft das).
 - **Behoben:** Unter „Vorlagen“ ragte die Schrift am Handy aus den Knöpfen; sie stehen jetzt untereinander.
 - Dateien: `web/js/einstellungen.js`, `kern.js`, `app.js`, `vorgaben.js`, `web/app.css`, `server.py`, `web/wiki.json`, `LIES MICH.txt`; Pfadangaben in weiteren Dateien unter `web/js`. Tests: `tests/browser_einstellungen.py`, `tests/server_test_rollenrechte3.py`; an die neue Gliederung angepasst: `browser_layout`, `browser_layout_handy`, `browser_personen`, `browser_rollenrechte`, `browser_kopplung`, `browser_v14`, `browser_v151`, `browser_import`, `browser_liste1412`, `server_test_wiederherstellen` (nur Kommentare und Texte: `browser_neu12`, `browser_papierweg`, `browser_pruefergebnis`).
+
+### Installation für Windows und Linux (22.12.2026)
+- **Windows:** ein MSI für beide Fälle. „Laptop“ läuft ohne Administratorrechte im Benutzerprofil, „Server“ als Windows-Dienst mit eingeschränktem Konto, samt Firewall und Start beim Hochfahren. Python muss niemand mehr installieren.
+- **Linux:** Flatpak für Laptops (Sandbox: nur Netzwerk und Bluetooth, kein Zugriff auf Dateien) und eine Installationsdatei für den Server (abgeschotteter systemd-Dienst).
+- **Update:** neue Datei darüber installieren; Daten bleiben, die Datenbank wird vorher gesichert. Startet die neue Server-Version nicht, kommt die alte samt Daten zurück. Deinstallieren lässt die Daten stehen.
+- **Umstieg vom ZIP:** Daten, Dateien und Einstellungen werden kopiert, das Original bleibt. ZIP und Docker gibt es weiter.
+- Anleitung: Wiki „Installieren unter Windows und Linux“. Beim Release hängen MSI, Flatpak und Linux-Datei neben dem ZIP.
+- Dateien: `installation/` (neu), `.github/workflows/installation.yml` (neu), `release.yml`, `web/wiki.json`, `LIES MICH.txt`. Tests: `tests/installation_test.py`, `installation_linux.sh`, `installation_flatpak.sh`, `installation_windows.ps1`.
 
 ## Version 1.24.2 – Schnelle Suche bei großen Kundenlisten (22.12.2026)
 

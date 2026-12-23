@@ -1,0 +1,31 @@
+# BMA Servicebuch für Laptops (offline) als Flatpak. Bauen: installation/flatpak/bauen.sh
+# Sandbox: kein Zugriff auf Dateien, Geräte oder andere Programme; nur Netzwerk (Server, Oberfläche unter 127.0.0.1) und Bluetooth (Abgleich mit der App).
+id: io.github.timompf.Servicebuch
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+command: bma-servicebuch
+finish-args:
+  - --share=network
+  - --allow=bluetooth
+modules:
+  - name: servicebuch
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/servicebuch && cp -R programm/. /app/servicebuch/
+      - install -Dm755 bma-servicebuch.sh /app/bin/bma-servicebuch
+      - install -Dm644 $FLATPAK_ID.desktop /app/share/applications/$FLATPAK_ID.desktop
+      - install -Dm644 $FLATPAK_ID.metainfo.xml /app/share/metainfo/$FLATPAK_ID.metainfo.xml
+      - install -Dm644 programm/web/symbol-192.png /app/share/icons/hicolor/192x192/apps/$FLATPAK_ID.png
+      - install -Dm644 programm/web/symbol-512.png /app/share/icons/hicolor/512x512/apps/$FLATPAK_ID.png
+      - PYTHONPATH=/app/servicebuch python3 -c "import installiert as I; I.pakete_einbinden(); import server, socket; assert server.T.AES, 'cryptography fehlt'; assert hasattr(socket, 'AF_BLUETOOTH') and hasattr(socket, 'BTPROTO_RFCOMM'), 'Python ohne Bluetooth'"
+    sources:
+      - type: dir
+        path: ../../bau/flatpak-programm
+        dest: programm
+      - type: file
+        path: bma-servicebuch.sh
+      - type: file
+        path: io.github.timompf.Servicebuch.desktop
+      - type: file
+        path: io.github.timompf.Servicebuch.metainfo.xml
