@@ -81,8 +81,8 @@ try:
 
         # ---- Server: Administrator erzeugt den Einmal-Code
         ph.goto(HOST); ph.fill("#f-login", "admin"); ph.fill("#f-passwort", "geheim123"); ph.click("#anm button.primaer"); ph.wait_for_selector("#haupt")
-        ph.goto(HOST + "/#/einstellungen/geraete"); expect(ph.locator("#hubgeraete")).to_contain_text("Noch kein Gerät gekoppelt"); gut("Geräte & Kopplung: noch kein Gerät gekoppelt")
-        ph.locator('[data-a="bnZugang"]').click(); d = ph.locator("dialog[open]"); expect(d).to_contain_text("einmal"); d.locator("#kp-b").select_option(label="Tom Tech (Techniker)"); d.locator("#kp-los").click()
+        ph.goto(HOST + "/#/einstellungen/geraete"); expect(ph.locator("#hubgeraete")).to_contain_text("Noch kein Gerät gekoppelt"); gut("Geräte: noch kein Gerät gekoppelt")
+        ph.goto(HOST + "/#/einstellungen/abgleich/kopplung"); ph.locator('[data-a="bnZugang"]').click(); d = ph.locator("dialog[open]"); expect(d).to_contain_text("einmal"); d.locator("#kp-b").select_option(label="Tom Tech (Techniker)"); d.locator("#kp-los").click()
         expect(d.locator("#kp-code")).to_be_visible(); code = d.locator("#kp-code").text_content().strip()
         assert len(code) == 9 and code[4] == "-", code; gut("Einmal-Code erzeugt: " + code[:2] + "…")
         assert d.locator(".zugangqr svg").count() >= 1; expect(d.locator(".zugangqr")).to_contain_text(":%d" % HP); gut("QR-Code mit Adresse und Code")
@@ -96,7 +96,7 @@ try:
         pg.fill("#f-login", "admin"); pg.fill("#f-passwort", "geheim123"); pg.click("#anm button.primaer"); expect(pg.locator("#anm .fehler")).to_contain_text("gebunden"); gut("anderes Konto wird am Gerät abgewiesen")
         pg.fill("#f-login", "tom"); pg.fill("#f-passwort", "tomgeheim1"); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt")
         warte(lambda: anz(pg, "anlage") == 2 and anz(pg, "kunde") == 1, "Daten des Servers erscheinen in der Oberfläche des Geräts")
-        ph.reload(); z = ph.locator("#hubgeraete tr", has_text="Tablet Tom"); expect(z).to_be_visible(); assert z.locator("select").evaluate("s => s.selectedOptions[0].textContent") == "Tom Tech"
+        ph.goto(HOST + "/#/einstellungen/geraete"); z = ph.locator("#hubgeraete tr", has_text="Tablet Tom"); expect(z).to_be_visible(); assert z.locator("select").evaluate("s => s.selectedOptions[0].textContent") == "Tom Tech"
         expect(z).to_contain_text("aktiv"); gut("Administrator sieht das Gerät mit Zuordnung")
 
         # ---- Gerät: Einstellungen › Dieses Gerät
@@ -153,7 +153,7 @@ try:
         expect(pg.locator("#kop > .fehler")).to_contain_text("falsch", timeout=10000); gut("Code anfordern: nur mit dem eigenen Passwort")
         pg.fill("#f-apw", "tomgeheim1"); pg.fill("#f-name", "Handy Tom"); pg.click("#kop-anfordern")
         expect(pg.locator("main.anmelden")).to_contain_text("Kopplungscode angefordert", timeout=10000); expect(pg.locator("#anf-text")).to_contain_text("wartet auf die Freigabe"); gut("Gerät: Anfrage gestellt, wartet auf Freigabe")
-        ph.reload(); z = ph.locator("#ka-offen tr", has_text="Handy Tom"); expect(z).to_contain_text("Tom Tech"); gut("Administrator sieht die Anfrage unter Benutzer")
+        ph.goto(HOST + "/#/einstellungen/abgleich/kopplung"); ph.reload(); z = ph.locator("#ka-offen tr", has_text="Handy Tom"); expect(z).to_contain_text("Tom Tech"); gut("Administrator sieht die Anfrage unter Kopplung")
         z.locator('[data-w="frei"]').click(); expect(ph.locator("#hubanfragen")).to_contain_text("Keine offenen Anfragen"); gut("Administrator gibt frei")
         expect(pg.locator(".hinweis")).to_contain_text("Freigegeben und gekoppelt", timeout=20000); assert pg.input_value("#f-login") == "tom"; gut("Gerät hat den Code abgeholt und sich selbst gekoppelt")
         pg.fill("#f-passwort", "tomgeheim1"); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt")
@@ -177,7 +177,7 @@ try:
         pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt"); gut("entsperrt: Anmelden öffnet die Daten wieder")
         pt.locator('[data-a="kcNeu"]').click(); pt.fill("dialog[open] #f-name", "Zweithandy"); pt.locator("dialog[open] button[value=ok]").click(); expect(pt.locator("#ka-eigen")).to_contain_text("wartet auf die Freigabe"); gut("Tom fordert im Browser einen Code an")
         assert pt.locator('#hubanfragen [data-w="frei"]').count() == 0; gut("… freigeben kann er ihn nicht selbst")
-        ph.goto(HOST + "/#/einstellungen/geraete"); ph.reload(); ph.locator("#ka-offen tr", has_text="Zweithandy").locator('[data-w="frei"]').click(); expect(ph.locator("#hubanfragen")).to_contain_text("Keine offenen Anfragen")
+        ph.goto(HOST + "/#/einstellungen/abgleich/kopplung"); ph.reload(); ph.locator("#ka-offen tr", has_text="Zweithandy").locator('[data-w="frei"]').click(); expect(ph.locator("#hubanfragen")).to_contain_text("Keine offenen Anfragen")
         pt.reload(); pt.locator('[data-a="kcAbholen"]').click(); pt.locator("dialog[open] button[value=ok]").click(); expect(pt.locator("#kp-code")).to_be_visible(); code2 = pt.locator("#kp-code").text_content().strip()
         assert len(code2) == 9; pt.locator("dialog[open] button[value=ok]").click(); expect(pt.locator("#ka-eigen")).to_contain_text("anfordern"); gut("nach der Freigabe: Code einmalig angezeigt")
 

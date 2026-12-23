@@ -39,7 +39,7 @@ A.kfMarke = async el => {
     ${darf ? '<p><a href="#/einstellungen/konflikte" data-zu>Alle gleichzeitigen Änderungen</a></p>' : ''}`;
   await dialog(L.length === 1 ? 'Gleichzeitige Änderung' : `${L.length} gleichzeitige Änderungen`, inhalt, { knoepfe: '<button type="button" class="b primaer" data-zu>Schließen</button>' });
 };
-/** Knöpfe im Popup: Popup schließen, dann wie unter Einstellungen › Geräte & Abgleich › Gleichzeitige Änderungen, danach die Marken neu laden */
+/** Knöpfe im Popup: Popup schließen, dann wie unter Einstellungen › Geräte & Abgleich › Konflikte, danach die Marken neu laden */
 A.kfMarkeTun = async el => {
   el.closest('dialog')?._fertig?.(null);
   if (el.dataset.tun === 'uebernehmen') await A.kfUebernehmen(el); else await A.kfErledigt(el);

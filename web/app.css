@@ -329,11 +329,7 @@ input.kurz{width:4.5em}
   table.liste.karten.k-mg>tbody>tr>td[data-l="Melderalter"]{order:7}
   table.liste.karten.k-benutzer>tbody>tr>td[data-l="Name"]{order:1;font-weight:600}
   table.liste.karten.k-benutzer>tbody>tr>td[data-l="Name"]::before{display:none!important}
-  table.liste.karten.k-benutzer>tbody>tr>td[data-l="Stand"]{order:2}
-  table.liste.karten.k-benutzer>tbody>tr>td[data-l="Kürzel"]{order:3}
-  table.liste.karten.k-benutzer>tbody>tr>td[data-l="Anmeldename"]{order:4}
-  table.liste.karten.k-benutzer>tbody>tr>td[data-l="Rolle"]{order:5}
-  table.liste.karten.k-benutzer>tbody>tr>td[data-l="Einschränkungen"]{order:6;grid-column:1/-1}
+  table.liste.karten.k-benutzer>tbody>tr>td{order:2;grid-column:1/-1!important}
   table.liste.karten.k-ue>tbody>tr{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"ku ku ku ku" "ob ob an an" "wa wa wa wa" "iv iv te te" "mg mg au au" "ak ak ak ak"}
   table.liste.karten.k-ue>tbody>tr>td.qzelle{grid-area:wa}table.liste.karten.k-ue>tbody>tr>td.qzelle::before{display:none!important}
   table.liste.karten.k-ue>tbody>tr>td[data-l="Kunde"]{grid-area:ku}
@@ -436,7 +432,7 @@ table.k-ue td[data-l="Intervall"] small{white-space:nowrap}
 /* Teil E (E5): Verweise auf Kunde, Objekt und Anlage sehen überall gleich aus – Verweisfarbe, unterstrichen */
 #ob-zone,#kd-anschrift{margin:.1rem 0 .5rem}#ob-hinweis{margin:.2rem 0 .8rem}
 /* Version 1.5.5: Werkzeugzeilen einheitlich hoch (Übersicht, Kalender, Termine, Vorgänge, Listen) */
-.werkzeug>input,.werkzeug>select,.werkzeug>.b,.werkzeug>label>input,.werkzeug>label>select{height:2.5rem;box-sizing:border-box;padding-top:0;padding-bottom:0}
+.werkzeug>input,.werkzeug>select,.werkzeug>.b,.werkzeug>.nb-wahl>.b,.werkzeug>label>input,.werkzeug>label>select{height:2.5rem;box-sizing:border-box;padding-top:0;padding-bottom:0}
 .werkzeug>.b{display:inline-flex;align-items:center;justify-content:center}
 .werkzeug .monat{min-width:9rem;text-align:center}
 /* Version 1.5.5: Kopfzeile am Handy – Abgleich-Punkt links (fest 2,25 rem, Kurzzeichen), Name, Menü-Knopf rechts; Menü als Überlagerung */
@@ -1316,7 +1312,7 @@ table.liste:not(.karten) .marke{white-space:nowrap;overflow-wrap:normal}
   .b,.b.klein,.b.mini,#wechsel .b,.kopf .b,.kopf .chip,.kopf .menueknopf{min-height:44px;box-sizing:border-box;align-items:center}
   .b.klein,.b.mini{min-width:44px;justify-content:center}
   select,input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]):not([type=color]),.suchwahl .sw-anzeige{min-height:44px;box-sizing:border-box}
-  .werkzeug>input,.werkzeug>select,.werkzeug>.b,.werkzeug>label>input,.werkzeug>label>select{height:44px}
+  .werkzeug>input,.werkzeug>select,.werkzeug>.b,.werkzeug>.nb-wahl>.b,.werkzeug>label>input,.werkzeug>label>select{height:44px}
   .seitenmenue:not(.wikinav) a,.unterreiter>a,.unterreiter>button,.reiterleiste>a,.reiterleiste>button,details.mehr>summary{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center}.knopfreihe>details.mehr.punkte>summary{min-width:44px;justify-content:center}
   .mehr-liste>*{min-height:44px;display:flex!important;align-items:center}.seitenmenue:not(.wikinav) a,.unterreiter>a{gap:.3em}
   .kopf .chip{min-width:44px}
@@ -1329,8 +1325,11 @@ table.liste:not(.karten) .marke{white-space:nowrap;overflow-wrap:normal}
   .planleiste{--ph:44px}.planleiste .zoomwahl.pw-feld{grid-template-columns:max-content 44px 3.4rem 44px minmax(0,1fr)}
 }
 
-/* ---- Einstellungen: vier Gruppen, acht Reiter; am Handy Schublade wie im Auftrag (21.12.2026, Paket C; tests/browser_einstellungen.py) ---- */
+/* ---- Einstellungen: sechs Reiter und „Über das Programm“; am Handy Schublade wie im Auftrag (21.12.2026, Paket C; tests/browser_einstellungen.py) ---- */
 .einstellnav .ein-kopf,.einstellnav .ein-unter{display:none}
+.einstellnav.seitenmenue a.ein-fuss{margin-top:10px;font-size:.85rem;color:var(--mut)}.einstellnav.seitenmenue a.ein-fuss.aktiv{color:var(--akzent)}.einstellnav .ein-fuss .ein-name{font-weight:400}
+#ds-gilt{margin-bottom:12px}#ds-gilt label{display:flex;align-items:center;gap:6px}
+.bn-konto{font-weight:600}ul.bn-geraete{margin:0 0 4px}table.k-techniker td .check{align-items:flex-start}table.k-techniker td .check>span{font-weight:600}
 @media (max-width:820px),(max-width:960px) and (max-height:480px){
   .einstellnav.seitenmenue{position:fixed;top:0;bottom:0;left:0;width:min(84vw,340px);max-height:none;z-index:60;border-radius:0;border-width:0 1px 0 0;padding:14px 12px;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:0;overflow:auto;overscroll-behavior:contain;transform:translateX(-102%);visibility:hidden;transition:transform .18s ease,visibility 0s linear .18s}
   body.nav-offen .einstellnav.seitenmenue{transform:none;visibility:visible;transition:transform .18s ease}
@@ -1356,3 +1355,143 @@ table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}tab
 .hinweis+.sigs,.sigs+*,.feld+.hinweis,.plaus+.hinweis,div.hinweis{margin-top:14px}div.hinweis{margin-bottom:14px}
 .hinweis>ul{margin:6px 0}
 .raster>.breit{grid-column:1/-1}
+/* Word-Vorlagen am Handy: Name, Stand und Knöpfe untereinander – nebeneinander ragte die Schrift aus den Knöpfen */
+@media (max-width:600px){#iv-wort tr{display:block;padding:10px 12px}#iv-wort td{display:block;width:auto;text-align:left;border:0;padding:3px 0}#iv-wort td.aktionen{display:flex;flex-wrap:wrap;gap:8px}#iv-wort td.aktionen .b{flex:1 1 max-content}#iv-wort [hidden]{display:none}}
+
+/* ---------- Ansicht „Liste | Nebeneinander“ (22.12.2026, web/js/nebeneinander.js): ab 1000 px Fensterbreite die Liste links, die gewählte Seite rechts.
+   Voreinstellung „Liste“: dann greift hier nichts. Die Grenze steht auch in nebeneinander.js (BREIT). */
+:root{--menue-b:0px;--nb-b:384px}
+.kopf nav a .mi{display:none}
+.nb-wahl{display:none}#nb-liste,#nb-allein{display:none}
+.nur-vorlesen{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* Einträge der Liste als Karten: in der Listenspalte und am Handy im Aufbau „Wie die App“ */
+.nb-eintraege{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.nb-eintraege a{display:flex;flex-direction:column;gap:2px;padding:9px 11px;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius);color:var(--text);text-decoration:none;min-height:44px}
+.nb-eintraege a:hover{border-color:var(--mut)}.nb-eintraege a:focus-visible{outline:2px solid var(--blau);outline-offset:1px}
+.nb-eintraege a[aria-current]{border-color:var(--akzent);box-shadow:inset 3px 0 0 var(--akzent),0 0 0 1px var(--akzent)}
+.nb-e1{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px}.nb-e1>b{margin-right:auto;overflow-wrap:anywhere}.nb-e1 .marke{flex:none}
+.nb-e2{font-size:.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nb-e2:empty{display:none}
+.nb-name{flex:1 1 0;min-width:0;overflow-wrap:anywhere}.nb-name>b{margin-right:4px}.nb-e2 .marke{font-size:.8rem}
+/* Anlage links, Wartungsfelder rechts in fester Breite (gleiche Felder genau untereinander); die Felder selbst bleiben wie überall */
+.nb-e3{display:flex;align-items:center;gap:8px;font-size:.88rem}.nb-e3>.mut{flex:1 1 0;min-width:0;overflow-wrap:anywhere;line-height:1.3}.nb-e3>.qfelder{flex:none;width:calc(var(--n,4)*46px)}
+@media (min-width:1000px) and (min-height:481px){
+  .nb-wahl{display:inline-flex;margin-left:auto;flex:none}
+  .nb-wahl .b{border-radius:0;gap:6px;min-height:36px}.nb-wahl .b:first-child{border-radius:7px 0 0 7px}.nb-wahl .b:last-child{border-radius:0 7px 7px 0;border-left:0}
+  .nb-wahl .b[aria-pressed=true]{background:var(--akzent-h);border-color:var(--akzent);color:var(--akzent);font-weight:600;position:relative}
+  .nb-wahl .b:last-child[aria-pressed=true]{box-shadow:-1px 0 0 var(--akzent)}.nb-wahl .b:first-child[aria-pressed=true]{box-shadow:1px 0 0 var(--akzent)}
+  body.nb-an #nb-liste{display:block;position:fixed;left:var(--menue-b);top:var(--kopf-h,52px);bottom:0;width:var(--nb-b);z-index:10;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:10px 10px 40px;background:var(--grund);border-right:1px solid var(--linie)}
+  body.nb-an main#haupt{margin:0 0 0 calc(var(--menue-b) + var(--nb-b));max-width:1500px}
+  #nb-liste .nb-kopf{display:flex;align-items:center;gap:8px;min-height:36px}#nb-liste .nb-kopf h2{flex:1;margin:0;font-size:1.15rem}
+  #nb-liste .nb-wahl{display:flex;margin:0 0 10px}#nb-liste .nb-wahl .b{flex:1 1 50%;justify-content:center;min-height:40px}
+  #nb-liste .nb-knoepfe{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}#nb-liste .nb-knoepfe>.b{flex:1 1 auto;justify-content:center;text-align:center;padding-left:10px;padding-right:10px}
+  #nb-liste .reiterleiste{margin:0 0 8px}
+  body.nb-an #wechsel{left:calc(var(--menue-b) + var(--nb-b))}      /* Touch-Geräte: „weiter / zurück“ liegt nur unter der Seite, nicht über der Liste */
+  /* „Seite allein öffnen“ rechts oben in der Pfadzeile der Seite; eigenes Element, damit es beim Neuzeichnen der Seite stehen bleibt */
+  body.nb-wahl-da #nb-allein{display:block;position:relative;height:0;max-width:1500px;margin-left:calc(var(--menue-b) + var(--nb-b));z-index:2}
+  #nb-allein .b{position:absolute;right:16px;top:12px;gap:6px;min-height:32px}
+  body.nb-wahl-da #haupt>.pfad{min-height:34px;line-height:34px;margin-bottom:4px;padding-right:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #nb-liste .werkzeug{margin:0 0 8px}#nb-liste .werkzeug>input[type=search]{flex:1 1 9rem;min-width:9rem}#nb-liste #au-werkzeug>input[type=search]{flex:1 1 100%}#nb-liste .werkzeug>select{flex:1 1 calc(50% - 6px);min-width:0}
+  #nb-liste #ue-werkzeug>.ue-filterknopf{display:inline-flex;flex:0 0 auto}#nb-liste #ue-werkzeug:not([data-auf])>select{display:none}
+  #nb-liste .ue-legende{margin:0 0 6px;font-size:.8rem}
+  .nb-leer{display:grid;place-items:center;min-height:40vh;margin-top:10px;border:1px dashed var(--linie);border-radius:var(--radius);color:var(--mut);text-align:center;padding:20px}
+  /* Nie drei Spalten (Vorgabe 22.12.2026): neben der Liste liegt die Navigation der Seite als Reiterzeile über der Seite – dieselben Einträge wie in der Leiste links, nichts hinter „Mehr“ */
+  body.nb-an #haupt .seitenlayout{grid-template-columns:minmax(0,1fr);gap:10px}
+  body.nb-an #haupt .seitenmenue{position:static;max-height:none;overflow:visible;flex-direction:row;flex-wrap:wrap;gap:0 2px;padding:0;background:none;border:0;border-bottom:1px solid var(--linie);border-radius:0;box-shadow:none}
+  body.nb-an #haupt .seitenmenue a,body.nb-an .an-gruppe.hier .an-abschnitte>a{position:relative;display:inline-flex;align-items:center;gap:.3em;min-height:40px;padding:6px 11px;border-radius:6px 6px 0 0;white-space:nowrap;background:none;box-shadow:none;overflow:visible}
+  body.nb-an #haupt .seitenmenue a::after,body.nb-an .an-gruppe.hier .an-abschnitte>a::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:transparent}
+  body.nb-an #haupt .seitenmenue a:hover::after,body.nb-an .an-gruppe.hier .an-abschnitte>a:hover::after{background:var(--linie)}
+  body.nb-an #haupt .seitenmenue a.aktiv,body.nb-an .an-gruppe.hier .an-abschnitte>a.aktiv{color:var(--akzent);font-weight:600}
+  body.nb-an #haupt .seitenmenue a.aktiv::after,body.nb-an .an-gruppe.hier .an-abschnitte>a.aktiv::after{background:var(--akzent)}
+  body.nb-an .an-kennzahlen{grid-template-columns:repeat(3,minmax(0,1fr))}
+  body.nb-an .auftragsseite.mit-nav{grid-template-columns:minmax(0,1fr);gap:10px}
+  body.nb-an .auftragsnav{position:static;max-height:none;overflow:visible;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0;background:none;border:0;border-radius:0}
+  body.nb-an .an-gruppe{display:contents}body.nb-an .an-pf,body.nb-an .an-trenner{display:none}
+  body.nb-an .an-kopf,body.nb-an .an-gruppe.hier>.an-kopf{order:1;background:none}body.nb-an .an-name{padding:4px 12px;min-height:40px;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius);box-shadow:none}body.nb-an .an-name .al-name{overflow:visible}
+  body.nb-an .an-gruppe.hier .an-name{background:var(--akzent-h);border-color:var(--akzent);color:var(--akzent)}
+  body.nb-an .an-neu{order:1;width:auto;margin:0;min-height:40px;border-radius:var(--radius)}
+  body.nb-an .an-abschnitte{display:none}
+  body.nb-an .an-gruppe.hier>.an-abschnitte,body.nb-an .an-gruppe.hier>.an-abschnitte[hidden]{order:2;flex:1 1 100%;display:flex;flex-wrap:wrap;gap:0 2px;margin:0;padding:0;border-bottom:1px solid var(--linie)}
+}
+/* Tablet quer und schmale Fenster: Listenspalte schmaler, Wartungsfelder unter dem Namen der Anlage (sonst bricht der Name mitten im Wort um) */
+@media (min-width:1000px) and (max-width:1179px) and (min-height:481px){
+  :root{--nb-b:330px}
+  .werkzeug>.nb-wahl .b{font-size:0;gap:0;width:44px;padding:0;justify-content:center}.werkzeug:has(>.nb-wahl)>input[type=search]{flex-basis:180px;min-width:180px}.werkzeug:has(>.nb-wahl)>select{flex:0 1 auto;max-width:180px}      /* Schalter nur mit Symbolen, damit er in die Zeile der Filter passt */
+  .nb-e3{flex-wrap:wrap;gap:4px 8px}.nb-e3>.mut{flex:1 1 100%}.nb-e3>.qfelder{width:100%}
+}
+/* „Laufzettel“ und „Archivieren“ stehen sonst in der Auftragstabelle; wo die Aufträge als kompakte Liste stehen, liegen sie im Auftrag */
+.au-aus-liste{display:none}body.nb-an .au-aus-liste{display:contents}
+@media print{#nb-liste,#nb-allein{display:none!important}body.nb-an main#haupt{margin:0 auto}}
+
+/* ---------- Aufbau „Wie die App“ (22.12.2026, Einstellungen › Mein Konto › Darstellung): Leiste oben in der Akzentfarbe, Hauptmenü links, runde Karten.
+   Nur das Drumherum – Symbole, Melder-Matrix, Prüfpunkte und Wartungsfelder bleiben unberührt. Am Handy: Abschnitt darunter; „Klassisch“ ist die Voreinstellung. */
+@media (prefers-color-scheme:dark){:root[data-aufbau=app]:not([data-modus=hell]){--leiste-teil:42%}}
+:root[data-aufbau=app][data-modus=dunkel]{--leiste-teil:42%}
+@media (min-width:961px),(min-width:701px) and (min-height:481px){
+  :root[data-aufbau=app]{--menue-b:212px}
+  :root[data-aufbau=app]:has(body.nb-an){--menue-b:96px}
+  :root[data-aufbau=app] .kopf{background:color-mix(in srgb,var(--akzent) var(--leiste-teil,100%),#000);color:#fff;border-bottom:0;flex-wrap:nowrap;min-height:56px}
+  :root[data-aufbau=app] .kopf .marke{color:#fff;margin-right:auto;font-size:1.12rem}
+  :root[data-aufbau=app] .kopf .wer small{color:#fff;opacity:.9}
+  :root[data-aufbau=app] .kopf>.b{background:#fff;color:#1c1b1a;border-color:#fff}
+  :root[data-aufbau=app] .kopf :focus-visible{outline-color:#fff}
+  :root[data-aufbau=app] #hauptmenue{position:fixed;left:0;top:var(--kopf-h,56px);bottom:0;width:var(--menue-b);z-index:11;display:flex;flex-direction:column;flex-wrap:nowrap;gap:2px;padding:10px 8px;overflow-y:auto;scrollbar-width:thin;background:var(--flaeche);border-right:1px solid var(--linie)}
+  :root[data-aufbau=app] #hauptmenue a{display:flex;align-items:center;gap:10px;min-height:42px;padding:8px 12px;border-radius:10px;color:var(--text)}
+  :root[data-aufbau=app] #hauptmenue a .mi{display:block;flex:none}
+  :root[data-aufbau=app] #hauptmenue a.aktiv{background:var(--akzent-h);color:var(--text);font-weight:600;box-shadow:inset 3px 0 0 var(--akzent)}:root[data-aufbau=app] #hauptmenue a.aktiv .mi{color:var(--akzent)}
+  :root[data-aufbau=app] #hauptmenue a:hover{background:var(--akzent-h);color:var(--text)}
+  :root[data-aufbau=app] #hauptmenue a:focus-visible{outline-color:var(--blau);outline-offset:-2px}
+  :root[data-aufbau=app]:has(body.nb-an) #hauptmenue{padding:8px 4px}
+  :root[data-aufbau=app]:has(body.nb-an) #hauptmenue a{flex-direction:column;gap:3px;padding:7px 2px;font-size:.8rem;line-height:1.15;text-align:center;overflow-wrap:anywhere}
+  :root[data-aufbau=app] main#haupt{margin-left:var(--menue-b)}:root[data-aufbau=app] body:not(.nb-an) #wechsel{left:var(--menue-b)}
+  :root[data-aufbau=app] body.nb-an main#haupt{margin-left:calc(var(--menue-b) + var(--nb-b))}
+  :root[data-aufbau=app] :is(.karte,.kachel){border-color:transparent;box-shadow:0 1px 2px rgba(0,0,0,.07),0 3px 10px rgba(0,0,0,.05)}
+  :root[data-aufbau=app]:not([data-form]):not([data-farbe=papier]) :is(.karte,.kachel,.nb-eintraege a,.seitenmenue,.auftragsnav,.nb-leer){border-radius:12px}
+  :root[data-aufbau=app] .nb-eintraege a{border-color:transparent;box-shadow:0 1px 2px rgba(0,0,0,.07)}
+  :root[data-aufbau=app] .nb-eintraege a[aria-current]{border-color:var(--akzent)}
+}
+/* Aufbau „Wie die App“ am Handy (web/js/appleiste.js): Leiste oben in der Akzentfarbe (☰ bleibt), auf den Hauptseiten das Hauptmenü unten im Daumenbereich, in Anlage,
+   Auftrag, Kunde und Objekt oben Zurück-Pfeil und Name. Die Leiste „Abschnitte ›“ und alle Arbeitselemente bleiben. „Klassisch“: nichts davon sichtbar. */
+.fussmenue,#kopf-zurueck,#kopf-titel{display:none}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){
+  :root[data-aufbau=app] .kopf{background:color-mix(in srgb,var(--akzent) var(--leiste-teil,100%),#000);color:#fff;border-bottom:0}
+  :root[data-aufbau=app] .kopf .marke{color:#fff}
+  :root[data-aufbau=app] .kopf .menueknopf{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
+  :root[data-aufbau=app] .kopf :focus-visible{outline-color:#fff}
+  :root[data-aufbau=app] body.app-detail .kopf{grid-template-columns:auto minmax(0,1fr) auto auto;padding-left:4px}
+  :root[data-aufbau=app] body.app-detail .kopf .marke{display:none}:root[data-aufbau=app] body.app-detail .kopf .chip{order:8}
+  :root[data-aufbau=app] body.app-detail #kopf-zurueck{display:grid;place-items:center;width:44px;height:44px;color:#fff;font-size:1.7rem;line-height:1;text-decoration:none;border-radius:7px}
+  :root[data-aufbau=app] body.app-detail #kopf-titel{display:block;min-width:0;line-height:1.2}
+  #kopf-titel>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#kopf-titel b{font-weight:600;font-size:1.02rem}#kopf-titel small{font-size:.82rem}#kopf-titel small:empty{display:none}
+  /* Name und Weg stehen oben in der Leiste; für Vorlesehilfen bleibt die Überschrift da, Marken neben dem Namen bleiben sichtbar */
+  :root[data-aufbau=app] body.app-detail #haupt:has(.h1-text)>.pfad{display:none}
+  :root[data-aufbau=app] body.app-detail .h1-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  :root[data-aufbau=app] body.app-detail .titelzeile:has(>h1>.h1-text:only-child){margin-top:0}:root[data-aufbau=app] body.app-detail h1:has(>.h1-text:only-child){margin:0;flex:none;width:0;height:0}
+  /* Hauptmenü unten */
+  :root[data-aufbau=app] .fussmenue:not([hidden]){display:grid;grid-template-columns:1.25fr 1fr 1.05fr 1.05fr .9fr;position:fixed;left:0;right:0;bottom:0;z-index:30;padding:4px 2px max(4px,env(safe-area-inset-bottom));background:var(--flaeche);border-top:1px solid var(--linie);box-shadow:0 -2px 12px rgba(0,0,0,.06)}
+  .fussmenue>*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;min-width:0;padding:0;border:0;background:none;font:inherit;font-size:.8rem;line-height:1.15;color:var(--text);text-decoration:none;cursor:pointer}
+  .fussmenue span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fussmenue .mi{display:block;box-sizing:content-box;padding:3px 13px;border-radius:7px}
+  .fussmenue :is([aria-current],.aktiv){color:var(--akzent);font-weight:600}.fussmenue :is([aria-current],.aktiv) .mi{background:var(--akzent-h)}
+  .fussmenue :focus-visible{outline:2px solid var(--blau);outline-offset:-2px}
+  :root[data-aufbau=app] body.app-haupt main#haupt{padding-bottom:calc(76px + env(safe-area-inset-bottom))}:root[data-aufbau=app] body.app-haupt #toasts{bottom:calc(72px + env(safe-area-inset-bottom))}
+  /* Karten und Listen */
+  :root[data-aufbau=app] :is(.karte,.kachel,table.liste.karten>tbody>tr,.nb-eintraege a){border-color:transparent;box-shadow:0 1px 2px rgba(0,0,0,.07),0 3px 10px rgba(0,0,0,.05)}
+  :root[data-aufbau=app]:not([data-form]):not([data-farbe=papier]) :is(.karte,.kachel,table.liste.karten>tbody>tr,.nb-eintraege a){border-radius:12px}
+  :root[data-aufbau=app] .nb-eintraege{gap:8px}:root[data-aufbau=app] .nb-eintraege a{padding:12px 14px}:root[data-aufbau=app] .nb-e2{white-space:normal}
+  :root[data-aufbau=app] .au-aus-liste{display:contents}:root[data-aufbau=app] .titelzeile:has(>.au-aus-liste)>h2{flex:1 1 100%}:root[data-aufbau=app] .titelzeile:has(>.au-aus-liste) .b{flex:1 1 auto;justify-content:center}
+  /* Bereiche der Anlage als unterstrichene Reiter wie am PC */
+  :root[data-aufbau=app] .seitenmenue:not(.wikinav):not(.einstellnav){gap:0;padding:0;background:none;border:0;border-bottom:1px solid var(--linie);border-radius:0;box-shadow:none}
+  :root[data-aufbau=app] .seitenmenue:not(.wikinav):not(.einstellnav)>a{background:none;border-radius:0}
+  :root[data-aufbau=app] .seitenmenue:not(.wikinav):not(.einstellnav)>a.aktiv{box-shadow:inset 0 -3px 0 var(--akzent);color:var(--akzent)}
+}
+/* ---------- Leichte Effekte (22.12.2026): nur Rahmen, Liste, Menü und Reiter der neuen Ansichten; Arbeitselemente bleiben ohne Bewegung. Aus bei „Bewegung reduzieren“.
+   Das weiche Einblenden beim Wechsel der Seite steht in web/js/app.js (einblenden). „Klassisch“ mit „Liste“ bleibt unverändert. */
+@media (prefers-reduced-motion:no-preference){
+  .nb-eintraege a{transition:border-color .14s ease,box-shadow .14s ease,background-color .14s ease}
+  .nb-eintraege a:not([aria-current]):hover{box-shadow:0 2px 8px rgba(0,0,0,.09)}
+  .nb-eintraege a:active{background:var(--akzent-h)}
+  .nb-wahl .b,#nb-allein .b,body.nb-an #haupt .seitenmenue a,body.nb-an #haupt .seitenmenue a::after,body.nb-an .an-abschnitte>a::after,body.nb-an .an-name{transition:background-color .14s ease,border-color .14s ease}
+  :root[data-aufbau=app] #hauptmenue a,.fussmenue .mi{transition:background-color .14s ease}
+  .fussmenue>*:active .mi{background:var(--akzent-h)}
+}
+@media print{:root[data-aufbau=app] :is(#hauptmenue,.fussmenue){display:none!important}:root[data-aufbau=app] main#haupt{margin-left:auto}}

@@ -1,5 +1,5 @@
 """Browsertest Lastenheft 16.12.2026 (2.2, C2): Prüfergebnis als Combobox im Melder-Menü – Vorschlag mit Enter wählen (Dialog bleibt offen),
-Kategorie bestimmt das Ergebnis, freier Text wird beim Abschluss als Sonderfall abgefragt; Vorschlagsliste in Einstellungen › Fristen & Prüfergebnisse.
+Kategorie bestimmt das Ergebnis, freier Text wird beim Abschluss als Sonderfall abgefragt; Vorschlagsliste in Einstellungen › Kataloge › Prüfregeln.
 Aufruf: python3 tests/browser_pruefergebnis.py"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

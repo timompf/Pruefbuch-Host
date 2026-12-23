@@ -152,7 +152,7 @@ export const sigKennung = s => String(s?.sid || s?.ts || '');
 export const sigZeiten = x => [...Object.values(istObj(x?.unterschriften) ? x.unterschriften : {}), ...(Array.isArray(x?.personen) ? x.personen : [])].map(sigKennung)
   .concat(Array.isArray(x?.sig_frueher) ? x.sig_frueher.map(String) : []).filter(Boolean);
 const SIG_FELDER = new Set(['unterschriften', 'personen']);
-/** Einstellungen › Geräte & Abgleich › Gleichzeitige Änderungen › „Verworfenen übernehmen“: Unterschriften werden an abgeschlossenen Protokollen nicht übernommen – sonst gälte
+/** Einstellungen › Geräte & Abgleich › Konflikte › „Verworfenen übernehmen“: Unterschriften werden an abgeschlossenen Protokollen nicht übernommen – sonst gälte
  *  die alte Unterschrift in der Revision als neu. → Hinweistext (der Konflikt lässt sich dann erledigen) bzw. '' (normal übernehmen) */
 export function uebernahmeHinweis(z, r) {
   if (!['pruefung', 'einsatz'].includes(z?.art) || r?.status !== 'abgeschlossen' || !SIG_FELDER.has(z?.feld)) return '';

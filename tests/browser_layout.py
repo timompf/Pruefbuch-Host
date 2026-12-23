@@ -94,7 +94,7 @@ def a_kopplung(ctx, ids):
     url = d.locator(".koppel-url").inner_text()
     pruef(url.endswith(":9443") and d.locator(".zugangqr svg").count() == 1, "eigener Port: Adresse im QR-Code folgt", url)
     pg.keyboard.press("Escape")
-    gehe(pg, "#/einstellungen/geraete", 1); pg.locator('[data-a="bnZugang"]').click(); pg.locator("#kp-los").click(); pg.wait_for_timeout(500)
+    gehe(pg, "#/einstellungen/abgleich/kopplung", 1); pg.locator('[data-a="bnZugang"]').click(); pg.locator("#kp-los").click(); pg.wait_for_timeout(500)
     d = pg.locator("dialog[open]").last
     pruef(d.locator("#kp-code").count() == 1 and d.locator(".zugangqr svg").count() >= 1 and d.locator('select[data-k="port"]').count() == 1, "Administrator-Dialog „Gerät koppeln“ mit gleichen Angaben")
     pg.keyboard.press("Escape"); pg.close()
@@ -138,42 +138,41 @@ def a_meinegeraete(ctx, ids):
         return [x.strip() for x in pg.locator("#einh h2, #einh h3").all_inner_texts()]
     gehe(pg, "#/einstellungen", 0.6)
     t = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
-    # Neuordnung 21.12.2026 (Layout-Prüfung, Paket C, vom Auftraggeber freigegeben): 4 Gruppen, 8 Reiter, verwandte Seiten als Abschnitte (Unterreiter)
-    pruef(t == ["Mein Konto", "Dieses Gerät", "Firma & Dokumente", "Benutzer & Techniker", "Prüfvorgaben", "Listen & Import", "Geräte & Abgleich", "Server & Sicherung"], "Reiter der Einstellungen in Gruppen", t)
-    g = [x.strip() for x in pg.locator(".seitenmenue .menuegruppe").all_inner_texts()]
-    pruef([x.lower() for x in g] == ["persönlich", "firma", "vorgaben", "verwaltung"], "Gruppenüberschriften im Seitenmenü", g)
+    # Gliederung vom Auftraggeber vorgegeben (22.12.2026): 6 Reiter mit Abschnitten (Unterreiter), „Über das Programm“ am Ende
+    pruef(t == ["Mein Konto", "Dokumente", "Benutzer & Rechte", "Kataloge", "Geräte & Abgleich", "Server & Sicherung", "Über das Programm"], "Reiter der Einstellungen", t)
     ab = lambda: [x.strip() for x in pg.locator("#ein-abschnitte a").all_inner_texts()]
-    for tab, soll in (("", ["Anmeldung", "E-Mail-Versand", "Meine Geräte"]), ("dieses", ["Darstellung", "Abgleich", "Über das Programm"]), ("benutzer", ["Benutzer & Rechte", "Techniker"]),
-                      ("pruefvorgaben", ["Anlagentypen", "Fristen & Prüfergebnisse", "Checklisten & TAB"]), ("listen", ["Auswahllisten", "Hersteller & Typen", "Plansymbole", "Import-Begriffe"]),
-                      ("geraete", ["Geräte & Kopplung", "Gleichzeitige Änderungen"])):
+    for tab, soll in (("", ["Anmeldung", "E-Mail", "Meine Geräte", "Darstellung"]), ("dokumente", ["Logo", "Vorlagen"]), ("benutzer", ["Benutzer", "Rechte"]),
+                      ("kataloge", ["Anlagentypen", "Hersteller & Typen", "Symbole", "Auswahllisten", "Prüfregeln", "Checklisten & TAB", "Import"]), ("abgleich", ["Abgleich", "Konflikte", "Kopplung", "Geräte"])):
         gehe(pg, "#/einstellungen/" + tab, 0.8); pruef(ab() == soll, "Abschnitte von %s" % (tab or "Mein Konto"), ab())
-    for alt, reiter, abschnitt in (("mail", "Mein Konto", "E-Mail-Versand"), ("techniker", "Benutzer & Techniker", "Techniker"), ("symbole", "Listen & Import", "Plansymbole"),
-                                   ("hersteller", "Listen & Import", "Hersteller & Typen"), ("darstellung", "Dieses Gerät", "Darstellung"), ("abgleich", "Dieses Gerät", "Abgleich"), ("abgleich/darstellung", "Dieses Gerät", "Darstellung"),
-                                   ("info", "Dieses Gerät", "Über das Programm"), ("geraet", "Mein Konto", "Meine Geräte"), ("anlagentypen", "Prüfvorgaben", "Anlagentypen"), ("pruefung", "Prüfvorgaben", "Fristen & Prüfergebnisse"),
-                                   ("vorgaben", "Prüfvorgaben", "Fristen & Prüfergebnisse"), ("checklisten", "Prüfvorgaben", "Checklisten & TAB"), ("importvorlagen", "Listen & Import", "Import-Begriffe"),
-                                   ("uebernahme", "Listen & Import", "Import-Begriffe"), ("konflikte", "Geräte & Abgleich", "Gleichzeitige Änderungen")):
+    for alt, reiter, abschnitt in (("mail", "Mein Konto", "E-Mail"), ("techniker", "Benutzer & Rechte", "Benutzer"), ("symbole", "Kataloge", "Symbole"), ("hersteller", "Kataloge", "Hersteller & Typen"), ("listen", "Kataloge", "Auswahllisten"),
+                                   ("darstellung", "Mein Konto", "Darstellung"), ("dieses/abgleich", "Geräte & Abgleich", "Abgleich"), ("abgleich/darstellung", "Mein Konto", "Darstellung"), ("geraet", "Mein Konto", "Meine Geräte"),
+                                   ("anlagentypen", "Kataloge", "Anlagentypen"), ("pruefung", "Kataloge", "Prüfregeln"), ("vorgaben", "Kataloge", "Prüfregeln"), ("checklisten", "Kataloge", "Checklisten & TAB"), ("importvorlagen", "Kataloge", "Import"),
+                                   ("uebernahme", "Kataloge", "Import"), ("konflikte", "Geräte & Abgleich", "Konflikte"), ("geraete", "Geräte & Abgleich", "Geräte"), ("firma", "Dokumente", "Logo")):
         gehe(pg, "#/einstellungen/" + alt, 0.8)
         pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == reiter and pg.locator("#ein-abschnitte a.aktiv").inner_text().strip() == abschnitt, "alte Adresse …/%s → %s › %s" % (alt, reiter, abschnitt))
-    gehe(pg, "#/einstellungen/listen", 0.8); pg.locator("#ein-abschnitte a", has_text="Plansymbole").click(); pg.wait_for_timeout(600)
-    pruef("/einstellungen/listen/symbole" in pg.url and pg.locator("#le-s").count() == 1, "Klick auf einen Abschnitt öffnet ihn", pg.url)
+    gehe(pg, "#/einstellungen/listen", 0.8); pg.locator("#ein-abschnitte a", has_text="Symbole").click(); pg.wait_for_timeout(600)
+    pruef("/einstellungen/kataloge/symbole" in pg.url and pg.locator("#le-s").count() == 1, "Klick auf einen Abschnitt öffnet ihn", pg.url)
     k = kopf(""); pruef(k == ["Mein Konto", "Passwort ändern", "Automatisch abmelden"], "Mein Konto: Konto, Passwort, Abmelden – ohne Geräte", k)
     k = kopf("konto/geraete"); pruef(pg.locator("#ein-abschnitte a.aktiv").inner_text().strip() == "Meine Geräte" and k[0] == "Meine Geräte" and all(x in k for x in ("Smartphone koppeln", "Meine gekoppelten Geräte", "Meine angemeldeten Geräte", "Dieses Gerät weitergeben")), "Meine Geräte: koppeln, gekoppelte und angemeldete Geräte, weitergeben", k)
-    k = kopf("darstellung"); pruef(k == ["Darstellung"] and pg.locator('#einh [data-c="gtDesign"]').count() == 3 and pg.locator("#einh select, #einh input, #einh button").count() == 3, "Darstellung: nur Farbmodus, Design, Form", k)
-    k = kopf("abgleich"); pruef(k[:4] == ["Abgleich", "Stand auf diesem Gerät", "Datenumfang dieses Geräts", "Abgleich ohne Netz"] and "Sperrfrist der Geräte" not in k and not any(x.startswith("Gleichzeitige Änderungen") for x in k), "Abgleich: nur dieses Gerät (Stand, Umfang, ohne Netz)", k)
-    k = kopf("geraete"); pruef(all(x in k for x in ("Geräte & Kopplung", "Kopplungsanfragen", "Gekoppelte Geräte", "Angemeldete Browser und Geräte", "Vorgaben für alle Geräte", "Abgleich über Bluetooth")), "Geräte & Kopplung: Anfragen, Geräte, Vorgaben, Bluetooth", k)
-    pruef(pg.locator('#hubanfragen [data-a="kcNeu"]').count() == 0, "Geräte & Kopplung: keine eigene Code-Anfrage (die steht unter Meine Geräte)")
+    k = kopf("darstellung"); pruef(k == ["Darstellung"] and pg.locator('#einh [data-c="gtDesign"]').count() == 4 and pg.locator("#einh select, #einh button").count() == 4 and pg.locator("#ds-gilt input").count() == 2, "Darstellung: Farbmodus, Design, Form, Aufbau und wofür sie gilt", k)
+    k = kopf("abgleich"); pruef(k[:4] == ["Abgleich", "Stand auf diesem Gerät", "Datenumfang dieses Geräts", "Abgleich ohne Netz"] and "Sperrfrist der Geräte" not in k and not any(x.startswith("Konflikte") for x in k), "Abgleich: nur dieses Gerät (Stand, Umfang, ohne Netz)", k)
+    k = kopf("abgleich/kopplung"); pruef(k == ["Kopplung", "Kopplungsanfragen", "Abgleich über Bluetooth"], "Kopplung: Anfragen und Bluetooth", k)
+    pruef(pg.locator('#hubanfragen [data-a="kcNeu"]').count() == 0, "Kopplung: keine eigene Code-Anfrage (die steht unter Meine Geräte)")
+    k = kopf("geraete"); pruef(k == ["Geräte", "Gekoppelte Geräte", "Angemeldete Browser und Geräte", "Vorgaben für alle Geräte"], "Geräte: gekoppelte, angemeldete, Vorgaben", k)
     pg.fill("#ab-frist", "9"); pg.select_option("#vg-umfang", "zugewiesen"); pg.locator('[data-a="abFrist"]').click(); pg.wait_for_timeout(400)
     v = pg.evaluate("async () => (await import('/js/speicher.js')).hol('vorgaben')")
     pruef(v.get("sperrfristTage") == 9 and v.get("umfang") == "zugewiesen", "Vorgaben für alle Geräte: Sperrfrist und Datenumfang gespeichert", v)
-    k = kopf("benutzer"); pruef(k[0] == "Benutzer & Rechte" and "Selbst registrieren" in k and "Kopplungsanfragen" not in k and "Gekoppelte Geräte" not in k, "Benutzer & Rechte: ohne Geräte, mit Selbstregistrierung", k)
-    k = kopf("konflikte"); pruef(k and k[0].startswith("Gleichzeitige Änderungen"), "Gleichzeitige Änderungen: eigener Abschnitt", k)
+    k = kopf("benutzer"); pruef(k[0] == "Benutzer" and "Selbst registrieren" in k and any(x.startswith("Mit Konto") for x in k) and "Vorgaben der Rollen" not in k, "Benutzer: Personen und Selbstregistrierung, ohne Rollen", k)
+    k = kopf("benutzer/rechte"); pruef(k[:3] == ["Rechte", "Rechte je Benutzer", "Vorgaben der Rollen"], "Rechte: je Benutzer, je Rolle", k)
+    k = kopf("konflikte"); pruef(k and k[0].startswith("Konflikte"), "Konflikte: eigener Abschnitt", k)
     k = kopf("server"); pruef(k == ["Server & Sicherung", "Zustand", "Sicherung", "Verlauf"], "Server & Sicherung: Zustand, Sicherung, Verlauf", k)
-    k = kopf("vorgaben"); pruef(pg.locator("#ein-abschnitte a.aktiv").inner_text().strip() == "Fristen & Prüfergebnisse" and pg.locator("#vg-frist, #vg-ueb, #vg-firma").count() == 0, "alte Adresse …/vorgaben zeigt Fristen & Prüfergebnisse (ohne Sperrfrist, Firma, Übergabe-Checkliste)", k)
-    k = kopf("dokumente"); pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Firma & Dokumente" and all(x in k for x in ("Firma", "Firmenlogo", "Word-Vorlagen")), "alte Adresse …/dokumente zeigt Firma & Dokumente", k)
+    k = kopf("vorgaben"); pruef(pg.locator("#ein-abschnitte a.aktiv").inner_text().strip() == "Prüfregeln" and pg.locator("#vg-frist, #vg-ueb, #vg-firma").count() == 0, "alte Adresse …/vorgaben zeigt Prüfregeln (ohne Sperrfrist, Firma, Übergabe-Checkliste)", k)
+    k = kopf("dokumente"); pruef(k == ["Logo", "Firmenlogo", "Firma"], "Dokumente › Logo: Firmenlogo und Firma", k)
+    k = kopf("dokumente/vorlagen"); pruef(k == ["Vorlagen", "Word-Vorlagen"], "Dokumente › Vorlagen", k)
     k = kopf("hersteller"); pruef(pg.locator("#le-h, #le-a, #le-gt").count() == 3 and pg.locator("#le-l, #le-s").count() == 0, "Hersteller & Typen: Anlagen, Akkus, Gerätetypen", k)
     k = kopf("listen"); pruef(pg.locator("#le-ll optgroup").count() >= 5 and pg.locator("#le-h, #le-s").count() == 0, "Auswahllisten nach Thema gruppiert", k)
     # Import-Begriffe (20.12.2026, gewollt): je Bedeutung eine Zeile mit „erkennt schon“ und eigenem Feld statt Textfeldern „Schlüssel = Begriffe“
-    k = kopf("importvorlagen"); pruef(k == ["Import-Begriffe", "Spalten der Kundenliste", "Anlagentypen", "Verträge", "Meldertypen"] and pg.locator("#iv-wort, #iv-kopf").count() == 0, "Import-Begriffe in vier Bereichen, ohne Word-Vorlagen", k)
+    k = kopf("importvorlagen"); pruef(k == ["Import", "Spalten der Kundenliste", "Anlagentypen", "Verträge", "Meldertypen"] and pg.locator("#iv-wort, #iv-kopf").count() == 0, "Import-Begriffe in vier Bereichen, ohne Word-Vorlagen", k)
     z = pg.locator('tr[data-ibz="kopf"]', has=pg.locator('input[data-k="nr"]'))
     pruef("kundennr" in z.inner_text() and pg.locator("#ib-kopf tr.ib-gruppe").count() == 4, "Spalten der Kundenliste in Gruppen, mitgelieferte Begriffe sichtbar", z.inner_text())
     z.locator("input").first.fill("Debitor-Konto"); z.locator('[data-a="ibNeu"]').click(); z.locator("input").nth(1).fill("Kd-Konto")   # je Begriff ein Feld (Vorgabe: keine Komma-Listen)
@@ -189,7 +188,7 @@ def a_meinegeraete(ctx, ids):
     pg.locator("#ib-suche input").fill("")
     # Anleitungen stehen im Wiki (Bedienung des Servicebuchs); die Einstellungen verlinken sie mit dem Link „Hilfe“ (20.12.2026)
     for tab, art in (("geraet", "bedienung-koppeln"), ("geraete", "bedienung-koppeln"), ("abgleich", "bedienung-abgleich"), ("benutzer", "bedienung-benutzer"), ("techniker", "bedienung-benutzer"),
-                     ("checklisten", "bedienung-checklisten"), ("importvorlagen", "bedienung-importbegriffe"), ("anlagentypen", "bedienung-pruefvorgaben"), ("pruefung", "bedienung-pruefvorgaben"), ("firma", "bedienung-firma"), ("listen/symbole", "bedienung-listen"), ("konflikte", "bedienung-abgleich")):
+                     ("checklisten", "bedienung-checklisten"), ("importvorlagen", "bedienung-importbegriffe"), ("anlagentypen", "bedienung-pruefvorgaben"), ("pruefung", "bedienung-pruefvorgaben"), ("firma", "bedienung-firma"), ("listen/symbole", "bedienung-listen"), ("abgleich/kopplung", "bedienung-koppeln"), ("benutzer/rechte", "bedienung-benutzer"), ("dokumente/vorlagen", "bedienung-firma"), ("konflikte", "bedienung-abgleich")):
         gehe(pg, "#/einstellungen/" + tab, 0.3)
         try: pg.wait_for_selector('#einh a[data-anleitung="%s"]' % art, timeout=5000)   # Seiten wie „Meine Geräte“ zeichnen erst nach dem Laden (async)
         except Exception: pass
@@ -202,7 +201,7 @@ def a_meinegeraete(ctx, ids):
     pg.close()
 
 
-EINST = ["", "abgleich", "mail", "benutzer", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "info"]
+EINST = ["", "abgleich", "mail", "darstellung", "benutzer", "benutzer/rechte", "abgleich/kopplung", "abgleich/geraete", "dokumente", "dokumente/vorlagen", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "info"]
 REITER = ["uebersicht", "technik", "matrix", "pruefungen", "maengel", "termine", "vorgaenge", "dokumente", "ereignisse"]
 
 
@@ -429,7 +428,7 @@ def a_wischen(ctx, ids):
     pg.evaluate("document.activeElement.blur()"); wisch(pg, "#haupt .seitenmenue", -120)
     pruef(pg.evaluate("location.hash") == h0 or pg.evaluate("(() => { const l = document.querySelector('#haupt .seitenmenue'); return l.scrollWidth <= l.clientWidth + 1; })()"), "Start auf der scrollenden Reiterleiste wechselt nicht")
     gehe(pg, "#/einstellungen", 0.8)
-    wisch(pg, "#haupt h2", -120); pruef(pg.evaluate("location.hash") == "#/einstellungen/konto/mail", "Einstellungen: Wischen wechselt den Abschnitt (Anmeldung → E-Mail-Versand)", pg.evaluate("location.hash"))
+    wisch(pg, "#haupt h2", -120); pruef(pg.evaluate("location.hash") == "#/einstellungen/konto/mail", "Einstellungen: Wischen wechselt den Abschnitt (Anmeldung → E-Mail)", pg.evaluate("location.hash"))
     pg.close()
 
 

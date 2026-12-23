@@ -22,6 +22,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Mehrere Zentralen** (20.12.2026): Eine Anlage kann aus mehreren Zentralen bestehen; sie stehen in den Geräten, eine davon ist die Hauptzentrale.
 - **Abgleich zeitnah, aber gesammelt** (21.12.2026): Änderungen gehen in App und Laptop (im Browser nur über mobile Daten) kurz gesammelt an den Server (rund 5 s nach der letzten Eingabe, spätestens 30 s), am PC im Browser sofort; nie stunden- oder mengenweise zurückgehalten – sonst gingen bei Verlust des Handys Ergebnisse verloren und Kollegen sähen den Stand zu spät. Fotos und Dateien über mobile Daten standardmäßig nur im WLAN, spätestens nach einem Tag trotzdem (einstellbar je Gerät). Umsetzung: `web/js/abgleichtakt.js`, `lib/abgleichtakt.py`.
 - **Rechte je Rolle einstellbar** (20.12.2026): Was eine Rolle darf (z. B. Inbetriebnahme starten, Kunden-, Objekt- und Anlagendaten ändern), ist nicht fest verdrahtet, sondern in der Rechteverwaltung einstellbar – als Vorgabe der Rolle und je Konto abweichend. Rollen: Benutzer, Monteur, Techniker, Projektleiter, Administrator. Seit 21.12.2026 gehört dazu auch das **automatische Abmelden** nach einer Zeit ohne Eingabe (je Rolle und je Konto, Obergrenze für die Wahl am Gerät).
+- **Installation** (22.12.2026): Es gibt Installationen für Windows (MSI) und Linux (Flatpak für Laptops), so weit wie möglich abgeschottet. Neue Funktionen kommen ohne zusätzliche Rechte der Sandbox aus: Dateien nur über den Browser, Daten nur im eigenen Datenordner, nie im Programmordner.
 
 ## Oberfläche
 - Beim Wählen eines Reiters springt die Reiterliste nicht an den Anfang. Beim Öffnen eines Reiters oder Popups springt der Cursor nicht sofort ins Textfeld.
@@ -37,6 +38,13 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Editoren (Plan, Blockschaltbild, Dokumente) öffnen im Rahmen ihrer Herkunft, mit „← Zurück“ an die Stelle, von der sie geöffnet wurden.
 - Dokument-Editor: Bausteine in voller Breite, Vorschau darunter einklappbar; Tabellenspalten nach Inhalt breit, damit Texte lesbar bleiben (20.12.2026).
 - Startseite ist „Mein Bereich“.
+- **Arbeitselemente bleiben in jedem Design gleich** (22.12.2026): Symbole, ihre Anzeige in der Melder-Matrix und alles, was für den Ablauf und die Arbeit mit dem Programm wichtig ist (Prüfpunkte, Anlagentechnik, Wartungsfelder), werden durch ein neues Design, einen anderen Aufbau oder ein Farbdesign nicht verändert. Angepasst werden darf nur das Drumherum (Rahmen, Menü, Listen, Karten).
+- **Das bisherige Design bleibt** (22.12.2026): Neue Darstellungen und Ansichten kommen zusätzlich und sind wählbar; die Voreinstellung ist das bisherige Aussehen („Klassisch“, Ansicht „Liste“).
+- **Nie drei Spalten** (22.12.2026): Steht links eine Liste und rechts die gewählte Seite, liegt die Navigation dieser Seite als Zeile über der Seite – nicht als weitere Spalte zwischen Liste und Inhalt.
+- **Effekte nur ganz leicht und nur wo sinnvoll** (22.12.2026): kurzes Einblenden beim Wechsel, sanfte Reaktion auf die Maus. Nie auf Arbeitselementen, nie beim Neuzeichnen, nichts verschiebt sich; „Bewegung reduzieren“ schaltet sie ab. Umsetzung: `effekt()` in `web/js/nebeneinander.js`, Abschnitt „Leichte Effekte“ in `web/app.css`.
+- **Leiste „Abschnitte ›“ und ☰ bleiben am Handy** (22.12.2026): Die Leiste im Auftrag, über die das Seitenmenü aufklappt, bleibt in jedem Aufbau an ihrer Stelle; neue Menüs (Hauptmenü unten) kommen nur dazu. Was in einer kompakten Liste keinen Knopf mehr hat, muss auf der Seite des Eintrags erreichbar sein.
+- **Schaltflächen nur leicht abgerundet** (22.12.2026): gleiche Rundung wie im bisherigen Design (7 px), keine Pillenform – auch nicht im Aufbau „Wie die App“. Ganz rund nur, wer unter Darstellung die Form „Rund“ wählt.
+- **Designs nicht auf Brandmeldeanlagen zuschneiden** (22.12.2026): keine Optik von Zentralen, Tableaus oder Laufkarten; wichtig sind Bedienbarkeit und Zugänglichkeit.
 - In Vorgängen und Prüfungen gibt es eine kleine Übersicht über die wichtigen Kundendaten. Sie muss nicht in jedem Reiter und auf jeder Seite zu sehen sein, ist aber leicht erreichbar (18.12.2026).
 - Einstellungen und Auswahllisten als Liste links und Bearbeitung rechts (Anlagen: Hersteller und Typen; Akkus; Vorgaben).
 
@@ -85,7 +93,9 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Tippflächen** auf Handy und Touch-Tablet mindestens 44 px hoch (Ausnahme: Felder der Melder-Matrix und des Plans).
 - **Abschließen ans Ende, Löschen ins Menü:** Die abschließende Aktion steht hinter dem letzten Eingabeschritt; Löschen und Abbrechen liegen unter „⋯“, nie direkt neben „Abschließen“.
 - **Kopf am Handy knapp:** Name, Stand, Hauptaktion; alles Weitere unter „⋯“, damit die Eingabe ohne Rollen beginnt. Am PC bleiben häufige Aktionen sichtbar.
-- **Einstellungen in vier Gruppen mit je zwei Reitern** (Persönlich, Firma, Vorgaben, Verwaltung). Neue Einstellungen kommen als Abschnitt in einen vorhandenen Reiter, nicht als neuer Reiter; am Handy alle Reiter in der Schublade „Bereiche“.
+- **Einstellungen: Gliederung vom Auftraggeber vorgegeben** (22.12.2026): *Mein Konto* (Anmeldung · E-Mail · Meine Geräte · Darstellung), *Dokumente* (Logo · Vorlagen), *Benutzer & Rechte* (Benutzer · Rechte), *Kataloge* (Anlagentypen · Hersteller & Typen · Symbole · Auswahllisten · Prüfregeln · Checklisten & TAB · Import), *Geräte & Abgleich* (Abgleich · Konflikte · Kopplung · Geräte), *Server & Sicherung*; „Über das Programm“ steht abgesetzt am Ende. Neue Einstellungen kommen als Abschnitt in einen vorhandenen Reiter, nicht als neuer Reiter.
+- **Benutzer und Techniker gehören zusammen** (22.12.2026): je Person eine Zeile mit Konto, Verknüpfung als Techniker und Geräten.
+- **Darstellung** (Farbmodus, Design, Form) gilt wahlweise für das Konto auf allen Geräten oder nur für dieses Gerät (22.12.2026).
 - **Schrift nie unter 12 px** (`.8rem`); ausgenommen Zeichnungen, Pläne und Ausdrucke.
 - **Karten so hoch wie ihr Inhalt:** nebeneinander stehende Datenblöcke in `<div class="spalten dicht">`, keine leeren Flächen.
 - Jedes Eingabefeld und jeder Dialog hat einen Namen für Vorlesehilfen (`aria-label`/`aria-labelledby`), wenn keine Beschriftung daneben steht.

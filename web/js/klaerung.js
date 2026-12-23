@@ -281,7 +281,7 @@ function kundenZusammenOps(B, ziel, quelle, ergKunde, ctx, fallId) {
   B.op('kunde', quelle, { zusammengefuehrt: { in: ziel, datum: ctx.datum, von: ctx.von } }, `zusammengeführt in ${kz.name}`);
   B.texte.push(`${kname(kq)} bleibt als „zusammengeführt in ${kz.name}“ erhalten (ausgeblendet, nicht gelöscht).`);
   verschoben.klaerung = klaerungenUmhaengen(B, quelle, ziel, ctx, fallId);
-  B.texte.push(`Hinweis: Freigaben einzelner Benutzer für ${kname(kq)} (Einstellungen › Benutzer & Techniker) bitte prüfen.`);
+  B.texte.push(`Hinweis: Freigaben einzelner Benutzer für ${kname(kq)} (Einstellungen › Benutzer & Rechte › Benutzer) bitte prüfen.`);
   return verschoben;
 }
 /** Ergebnis in eine vorhandene Anlage (und ihr Objekt/ihren Kunden) schreiben – nur Felder, die sich ändern */

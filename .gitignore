@@ -24,3 +24,6 @@ signatur.properties
 .env.*
 GitHub-Secrets*.txt
 Fachwissen/
+# Bau der Installationen
+bau/
+ausgabe/

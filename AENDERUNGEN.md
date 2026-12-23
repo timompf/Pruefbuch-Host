@@ -5,6 +5,40 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.25.0 – Einstellungen neu gegliedert, Nebeneinander und „Wie die App“, Installation für Windows und Linux (23.12.2026)
+
+### Ansicht „Nebeneinander“ und Aufbau „Wie die App“ (22.12.2026)
+- **Das bisherige Aussehen bleibt die Voreinstellung.** Beide Neuerungen sind wählbar; wer nichts umstellt, sieht keinen Unterschied. Am Handy bleibt alles einspaltig.
+- **Schalter „Liste | Nebeneinander“** in der Übersicht und unter Vorgänge › Aufträge (ab 1000 px Fensterbreite, also auch am Tablet quer; je Gerät gemerkt): links die Liste mit Suche und Filter, rechts die gewählte Anlage bzw. der Auftrag. Adressen und Zurück-Taste arbeiten wie bisher.
+- **Nie drei Spalten:** Neben der Liste stehen die Bereiche der Anlage als Zeile über der Seite; im Auftrag oben die Schritte mit „＋ Schritt anlegen“, darunter die Abschnitte. Nichts steht hinter „Mehr“.
+- **„Seite allein öffnen“** blendet die Liste aus, bis man zur Liste zurückkehrt. Im Schritt eines Auftrags (Wartung, Inbetriebnahme, Melder-Matrix) steht keine Liste, die Arbeitsfläche bleibt so breit wie bisher.
+- **Aufbau „Wie die App“** unter Einstellungen › Mein Konto › Darstellung, Feld „Aufbau“: Leiste oben in der Akzentfarbe, Hauptmenü links mit Symbol und Text, runde Karten. Gilt für das Konto oder nur für das Gerät, arbeitet mit jedem Farbmodus und Design.
+- **Nach dem freigegebenen Bild „Nachher“ angeglichen:** Schalter in voller Breite über der Liste, darunter alle Knöpfe und bei den Vorgängen die Reiter; „Seite allein öffnen“ rechts oben über der Seite; Bereiche als unterstrichene Reiterzeile, Schritte des Auftrags als Knöpfe; Kennzahlen drei je Zeile; Wartungsfelder der Liste rechts untereinander; „Übersicht“ bleibt im Menü markiert, solange eine Anlage offen ist.
+- **„Wie die App“ am Handy:** Leiste oben in der Akzentfarbe, Hauptmenü unten im Daumenbereich (Mein Bereich, Termine, Übersicht, Vorgänge, Mehr). ☰ oben und die Leiste „Abschnitte ›“ mit dem ausklappbaren Seitenmenü bleiben. In Anlage, Auftrag, Kunde und Objekt stehen Name und Zurück-Pfeil oben, unten „weiter / zurück“. Aufträge als kompakte Karten, Bereiche der Anlage als unterstrichene Reiter.
+- **„Laufzettel“ und „Archivieren“ auch im Auftrag** (Übersicht), sobald die Aufträge als kompakte Liste stehen („Nebeneinander“ und Handy „Wie die App“); vorher fehlten beide in der Ansicht „Nebeneinander“.
+- **Schaltflächen im Aufbau „Wie die App“ nur leicht abgerundet** wie im bisherigen Design (vorher Pillenform), Karten etwas weniger rund.
+- **Leichte Effekte** nur in „Nebeneinander“ und „Wie die App“: Die Seite blendet beim Wechsel in 0,16 s weich ein, Karten und Reiter reagieren sanft auf die Maus. Kein Effekt beim Abgleich, bei Eingaben, in Schritten, Plänen und Dokumenten und bei „Bewegung reduzieren“ im Betriebssystem.
+- **Unverändert in jedem Aufbau:** Symbole, Melder-Matrix, Prüfpunkte, Anlagentechnik und Wartungsfelder.
+- Hilfe: Wiki › Bedienung › „Ansicht und Aufbau“. Neue Vorgaben in `docs/VORGABEN.md` (Arbeitselemente bleiben gleich, bisheriges Design bleibt, nie drei Spalten).
+- Dateien: `web/js/nebeneinander.js`, `appleiste.js` (neu), `app.js`, `tasten.js`, `anlage.js`, `auftrag.js`, `kunde.js`, `objekt.js`, `wischen.js`, `kern.js`, `einstellungen.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `server.py` (Schlüssel `aufbau` der Darstellung). Tests: `tests/nebeneinander_test.mjs`, `tests/appleiste_test.mjs`, `tests/browser_nebeneinander.py`, `tests/browser_app_handy.py`, `tests/server_test_rollenrechte3.py`. Entwurf: `docs/superpowers/specs/2026-12-22-nebeneinander-app-darstellung-design.md`.
+
+### Einstellungen neu gegliedert (22.12.2026)
+- **Sechs Reiter** nach Vorgabe des Auftraggebers: *Mein Konto* (Anmeldung · E-Mail · Meine Geräte · Darstellung), *Dokumente* (Logo · Vorlagen), *Benutzer & Rechte* (Benutzer · Rechte), *Kataloge* (Anlagentypen · Hersteller & Typen · Symbole · Auswahllisten · Prüfregeln · Checklisten & TAB · Import), *Geräte & Abgleich* (Abgleich · Konflikte · Kopplung · Geräte), *Server & Sicherung*. „Über das Programm“ steht am Ende des Menüs. Alte Adressen und Lesezeichen führen zur neuen Stelle, die Rechte je Abschnitt sind unverändert.
+- **Neue Namen:** „Prüfvorgaben“ und „Listen & Import“ heißen **Kataloge**, „Fristen & Prüfergebnisse“ **Prüfregeln**, „Gleichzeitige Änderungen“ **Konflikte**. Firmenname und Nachweise stehen unter Dokumente › Logo.
+- **Benutzer und Techniker in einer Liste:** je Person Konto, Rolle, Stand, abweichende Rechte, gekoppelte Geräte und Anmeldungen, dazu ihre Schreibweisen als Techniker. „＋ Gerät“ koppelt gleich für dieses Konto; Techniker ohne Konto stehen darunter, „Konto anlegen“ verknüpft beides.
+- **Rechte:** eigener Abschnitt mit den Rechten je Benutzer und den Vorgaben der Rollen.
+- **Darstellung für das Konto oder das Gerät:** Farbmodus, Design und Form gelten für das Konto auf allen Geräten oder nur für dieses Gerät. Eine schon gewählte Darstellung bleibt zunächst nur am jeweiligen Gerät. Jedes Konto kann nur seine eigene Darstellung ändern (der Server prüft das).
+- **Behoben:** Unter „Vorlagen“ ragte die Schrift am Handy aus den Knöpfen; sie stehen jetzt untereinander.
+- Dateien: `web/js/einstellungen.js`, `kern.js`, `app.js`, `vorgaben.js`, `web/app.css`, `server.py`, `web/wiki.json`, `LIES MICH.txt`; Pfadangaben in weiteren Dateien unter `web/js`. Tests: `tests/browser_einstellungen.py`, `tests/server_test_rollenrechte3.py`; an die neue Gliederung angepasst: `browser_layout`, `browser_layout_handy`, `browser_personen`, `browser_rollenrechte`, `browser_kopplung`, `browser_v14`, `browser_v151`, `browser_import`, `browser_liste1412`, `server_test_wiederherstellen` (nur Kommentare und Texte: `browser_neu12`, `browser_papierweg`, `browser_pruefergebnis`).
+
+### Installation für Windows und Linux (22.12.2026)
+- **Windows:** ein MSI für beide Fälle. „Laptop“ läuft ohne Administratorrechte im Benutzerprofil, „Server“ als Windows-Dienst mit eingeschränktem Konto, samt Firewall und Start beim Hochfahren. Python muss niemand mehr installieren.
+- **Linux:** Flatpak für Laptops (Sandbox: nur Netzwerk und Bluetooth, kein Zugriff auf Dateien) und eine Installationsdatei für den Server (abgeschotteter systemd-Dienst).
+- **Update:** neue Datei darüber installieren; Daten bleiben, die Datenbank wird vorher gesichert. Startet die neue Server-Version nicht, kommt die alte samt Daten zurück. Deinstallieren lässt die Daten stehen.
+- **Umstieg vom ZIP:** Daten, Dateien und Einstellungen werden kopiert, das Original bleibt. ZIP und Docker gibt es weiter.
+- Anleitung: Wiki „Installieren unter Windows und Linux“. Beim Release hängen MSI, Flatpak und Linux-Datei neben dem ZIP.
+- Dateien: `installation/` (neu), `.github/workflows/installation.yml` (neu), `release.yml`, `web/wiki.json`, `LIES MICH.txt`. Tests: `tests/installation_test.py`, `installation_linux.sh`, `installation_flatpak.sh`, `installation_windows.ps1`.
+
 ## Version 1.24.2 – Schnelle Suche bei großen Kundenlisten (22.12.2026)
 
 ### Schnelle Suche bei großen Kundenlisten (22.12.2026)

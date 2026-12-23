@@ -15,7 +15,7 @@ lauf2() { local n="$1"; shift; [ "${WIEDERHOLEN:-1}" = 0 ] && { lauf "$n" "$@"; 
 NUR_BROWSER=0; [ "$1" = "--nur-browser" ] && { NUR_BROWSER=1; set -- --browser; }
 if [ "$NUR_BROWSER" = 0 ]; then
 for f in tests/*_test.mjs; do lauf "$(basename "$f" .mjs)" node "$f"; done
-for f in server_test server_test_v14 server_test_v16 server_test_v18 server_test_v19 server_test_kette server_test_personen server_test_vorort server_test_wiederherstellen server_test_sicht server_test_listen server_test_abschluss server_test_dokumente server_test_rollenrechte server_test_rollenrechte3 server_test_konflikte_marken server_test_verbindung vorgaenger_test revision2_test partner_regeln_test sicherheit_test vertraulich_test importe_inspire_test abgleichtakt_test; do [ -f "tests/$f.py" ] && lauf "$f" python3 "tests/$f.py"; done
+for f in server_test server_test_v14 server_test_v16 server_test_v18 server_test_v19 server_test_kette server_test_personen server_test_vorort server_test_wiederherstellen server_test_sicht server_test_listen server_test_abschluss server_test_dokumente server_test_rollenrechte server_test_rollenrechte3 server_test_konflikte_marken server_test_verbindung vorgaenger_test revision2_test partner_regeln_test sicherheit_test vertraulich_test importe_inspire_test abgleichtakt_test installation_test; do [ -f "tests/$f.py" ] && lauf "$f" python3 "tests/$f.py"; done
 [ -f tests/kopplung_test.py ] && lauf2 kopplung_test python3 tests/kopplung_test.py
 [ -f tests/partner_test.py ] && lauf2 partner_test python3 tests/partner_test.py
 fi
@@ -30,7 +30,7 @@ if [ "$1" = "--browser" ]; then
     # Tests mit Zeitmessung (ALLEIN, z. B. „Vorschau von 3 000 Zeilen in < 5 s“) laufen danach allein – parallel teilten sie sich den Prozessor und wackelten.
     ALLEIN="browser_import"
     rm -f tests/ergebnisse/*.stand
-    for f in tests/browser_ueberlappung.py tests/browser_layout.py $(ls tests/browser_*.py | grep -v "browser_ueberlappung\|browser_layout"); do
+    for f in tests/browser_ueberlappung.py tests/browser_layout.py $(ls tests/browser_*.py | grep -v "browser_ueberlappung\.py\|browser_layout\.py"); do
       echo " $ALLEIN " | grep -q " $(basename "$f" .py) " && continue
       [ -f "$f" ] || continue
       while [ "$(jobs -rp | wc -l)" -ge "$PARALLEL" ]; do wait -n; done

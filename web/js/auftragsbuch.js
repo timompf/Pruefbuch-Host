@@ -121,7 +121,7 @@ A.buStunde = async () => {
     ...(AN.length > 1 ? [['anlage', 'Anlage (optional)', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : []), ...(fa ? [['fahrzeit', 'Fahrzeit (h)', 'zahl'], ['km', 'Kilometer', 'zahl']] : []), ...phaseFeld()], { datum: heute(), techniker: S.benutzer.name, zone, vorgang: VORG !== 'auftrag' ? VORG : '', ...stundenHeute(au) }, 'bs-')}</div>`, {
     beiOk: d => {
       pflicht(d); const x = lesen(d), z = BU.stundenZeile({ ...x, zone: x.zone && x.zone !== zone ? x.zone : '' });   // Zone nur speichern, wenn sie von Auftrag/Kunde abweicht
-      if (!F.darfBuchen(au) && PE.schluessel(z.techniker) !== PE.schluessel(S.benutzer.name)) throw new Error('An diesem Auftrag buchst du nur deine eigenen Stunden: andere buchen der Projektleiter und die Techniker des Auftrags (Einstellungen › Benutzer & Techniker › Benutzer & Rechte).');
+      if (!F.darfBuchen(au) && PE.schluessel(z.techniker) !== PE.schluessel(S.benutzer.name)) throw new Error('An diesem Auftrag buchst du nur deine eigenen Stunden: andere buchen der Projektleiter und die Techniker des Auftrags (Einstellungen › Benutzer & Rechte › Rechte).');
       if (buchungen(AUID).some(y => y.typ === 'stunde' && y.datum === z.datum && y.techniker === z.techniker)) throw new Error(`Für ${z.techniker} am ${de(z.datum)} gibt es schon eine Zeile. Bitte diese löschen und neu buchen.`);
       const vg = phaseAus(x); speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || (vg.vorgang && hol(vg.vorgang)?.anlage) || AN[0], ...vg, nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() });
     }
