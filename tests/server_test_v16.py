@@ -83,6 +83,22 @@ try:
     pruefe(s == 200 and len(x.get("seiten", [])) == 1, "Bild (PNG) ergibt eine Seite", (s, x))
     s, x = req(U.host, "/api/plan/seiten?anlage=a2&name=Bild.png", None, U.tok["tom"], "POST", roh=png)
     pruefe(s == 403, "Plan an fremder Anlage abgelehnt", (s, x))
+    # Melder erkennen (23.12.2026): Texte der PDF mit ihrer Lage, beim Hochladen und nachträglich
+    pdfwandler.EIGEN["gs"] = ""
+    from helfer.plan_pdf import plan_pdf, MELDER
+    beschriftet = plan_pdf([MELDER, [(421, 297.5, "2/1", 10)], []])
+    if pdfwandler.gs_pfad():
+        s, x = req(U.host, "/api/plan/seiten?anlage=a1&name=Melder.pdf", None, U.tok["tom"], "POST", roh=beschriftet)
+        T = x.get("texte") or []
+        w = {t[0]: t for t in (T[0]["t"] if T else [])}
+        pruefe(s == 200 and len(T) == 3 and {"1/1", "001/003", "5/2 DKM", "DKM"} <= set(w) and T[2]["t"] == [], "Beschriftungen je Seite gelesen, leere Seite bleibt leer", (s, T))
+        pruefe(abs(w["1/1"][1] - 156 / 842) < 0.01 and abs(w["1/1"][2] - (595 - 423) / 595) < 0.01 and T[1]["t"][0][:1] == ["2/1"] and abs(T[1]["t"][0][2] - 0.495) < 0.01, "Lage relativ zur Seite", (w.get("1/1"), T[1]))
+        s, y = req(U.host, "/api/plan/texte?anlage=a1", None, U.tok["tom"], "POST", roh=beschriftet)
+        pruefe(s == 200 and [[t[0] for t in q["t"]] for q in y["texte"]] == [[t[0] for t in q["t"]] for q in T] and abs(y["texte"][0]["t"][0][1] - T[0]["t"][0][1]) < 0.005, "nachträglich gelesen: dieselben Texte an derselben Stelle", y)
+    s, x = req(U.host, "/api/plan/texte?anlage=a1", None, U.tok["tom"], "POST", roh=png)
+    pruefe(s == 422 and "PDF" in x.get("fehler", ""), "Beschriftungen lesen: Bild abgelehnt", (s, x))
+    s, x = req(U.host, "/api/plan/texte?anlage=a2", None, U.tok["tom"], "POST", roh=beschriftet)
+    pruefe(s == 403, "Beschriftungen lesen an fremder Anlage abgelehnt", (s, x))
     for art in ("plan", "marker", "messpunkt"):
         s, x = sync_roh(U, U.tok["tom"], {"id": art + "1", "art": art, "basis": 0, "felder": {"anlage": "a1", "name": "x"}})
         pruefe(not x.get("fehler"), "Datensatzart %s speicherbar" % art, x)
