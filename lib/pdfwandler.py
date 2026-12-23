@@ -172,12 +172,23 @@ MAX_TEXTE = 4000          # je Seite
 MAX_TEXTE_GESAMT = 12000  # je Plan (die Texte stehen am Datensatz des Plans und gehen auf alle Geräte)
 _SPAN = re.compile(r'<span bbox="(-?\d+) (-?\d+) (-?\d+) (-?\d+)"[^>]*? size="([\d.]+)"[^>]*>(.*?)</span>', re.S)
 _ZEICHEN = re.compile(r'<char [^>]*? c="([^"]*)"')
+_TRENNER = re.compile(r"[/.\-–—−]")
+_FERTIG = re.compile(r"\d\s*[/.\-–—−]\s*\d")
 _WICHTIG = re.compile(r"\d|^[A-Za-zÄÖÜ/]{1,6}$")   # Nummern und mögliche Kürzel von Meldertypen; Raumnamen und Legenden bleiben weg
 
 
 def png_groesse(b):
     """(Breite, Höhe) eines PNG aus dem Dateikopf."""
     return int.from_bytes(b[16:20], "big"), int.from_bytes(b[20:24], "big")
+
+
+def _anschluss(links, rechts, abstand):
+    """Gehören zwei Stücke derselben Zeile zusammen? abstand in Schriftgrößen. Um „/“, „-“ und „.“ sind größere Lücken erlaubt („3   -   12“),
+    zwei vollständige Beschriftungen nebeneinander („5/1  5/2“) bleiben getrennt."""
+    if _FERTIG.search(links) and _FERTIG.search(rechts):
+        return False
+    trenner = _TRENNER.search(links[-1:]) or _TRENNER.search(rechts[:1])
+    return -0.3 <= abstand <= (1.6 if trenner else 0.8)
 
 
 def texte_ordnen(seite, breite, hoehe):
@@ -191,7 +202,7 @@ def texte_ordnen(seite, breite, hoehe):
         gr = float(m.group(5)) or 1.0
         waagrecht = abs(y1 - y0) <= 1
         v = stuecke[-1] if stuecke else None
-        if v and waagrecht and v["w"] and abs(v["y0"] - y0) <= 0.2 * gr and -0.3 * gr <= x0 - v["x1"] <= 0.8 * gr and abs(v["gr"] - gr) < 0.2 * gr:
+        if v and waagrecht and v["w"] and abs(v["y0"] - y0) <= 0.2 * gr and abs(v["gr"] - gr) < 0.2 * gr and _anschluss(v["t"], t, (x0 - v["x1"]) / gr):
             v["t"] += (" " if x0 - v["x1"] > 0.3 * gr else "") + t
             v["x1"] = max(v["x1"], x1)
         else:

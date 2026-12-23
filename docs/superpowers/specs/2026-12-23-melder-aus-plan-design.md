@@ -11,7 +11,7 @@ Auftrag: Beim Hochladen eines Plans Meldegruppe und Meldernummer erkennen, mit a
 
 ## Regeln
 - Texte mit Lage stehen am Plan (Feld `texte`, je Seite `{ r, t: [[Text, x, y, h]] }`, nur Texte mit Ziffern oder kurzen Kürzeln, höchstens 12 000 je Plan). Die Auswertung läuft im Browser, auch offline.
-- Schreibweisen: 3/12, 3 - 12 (mit und ohne Leerzeichen; Rückmeldung vom 23.12.2026), 3.12, Gruppe über Nummer. Kommen 3/12 und 3 - 12 im selben Plan vor, gelten beide. Vorauswahl: die Schreibweise mit den meisten Treffern unter den angelegten Meldern, sonst 3/12 bzw. 3 - 12, sonst die häufigste.
+- Schreibweisen: 3/12, 3 - 12, 3.12, Gruppe über Nummer. Zwischen den Zeichen dürfen überall Leerzeichen stehen oder fehlen (Rückmeldungen vom 23. und 24.12.2026), auch wenn Gruppe, Trenner und Nummer einzeln gezeichnet sind. Kommen 3/12 und 3 - 12 im selben Plan vor, gelten beide. Vorauswahl: die Schreibweise mit den meisten Treffern unter den angelegten Meldern, sonst 3/12 bzw. 3 - 12, sonst die häufigste.
 - Als Melder gilt nur die ganze Beschriftung (auch „MG 3/12“, „ORM 3/12“, „3/12 ORM“); Meldernummern über 99 nicht (Maßstab, Jahreszahl).
 - Meldertyp: Kürzel in oder neben der Beschriftung, sonst Art der Meldegruppe; fehlt beides, muss er gewählt werden. Zeichensymbole werden nicht gelesen.
 - Nennt der Plan für einen angelegten Melder einen anderen Typ, trägt der Marker den Typ des Plans: Der Vergleich unter dem Plan zeigt „weicht ab“, die Anlage bleibt unverändert.
