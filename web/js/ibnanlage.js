@@ -49,6 +49,12 @@ export function listeEntwurf(p, liste, a = hol(p.anlage)) {
 export const entwurfVon = (p, a = hol(p.anlage)) => E.entwurfMitBestand(p, a?.gruppen);
 const speichereGruppe = (w, mg, pid = PID) => speichere('pruefung', pid, E.gruppenFeld(w, mg));
 
+/** Anlagenänderung mit neuen, umgebauten oder getauschten Meldern (23.12.2026): sie prüft keine Melder – Hinweis auf den passenden Vorgang */
+export function melderHinweis(p, a) {
+  if (p.art !== F.AENDERUNG) return '';
+  const M = E.melderDesEntwurfs(entwurfVon(p, a)), n = M.filter(m => m.status === 'neu' || m.status === 'umbau').length, t = M.filter(m => m.status === 'getauscht').length;
+  return !n && !t ? '' : `<p class="hinweis" id="ia-melderpruefung">Die Anlagenänderung prüft keine Melder: ${[n ? `${mehrzahl(n, 'neuer oder umgebauter Melder', 'neue oder umgebaute Melder')} → Inbetriebnahme` : '', t ? `${mehrzahl(t, 'getauschter Melder', 'getauschte Melder')} → Meldertausch` : ''].filter(Boolean).join(', ')}.</p>`;
+}
 export function ibnAnlageAnsicht(el, pid) {
   PID = pid; const p = hol(pid), a = hol(p.anlage), t = F.typInfo(a.typ), w = entwurfVon(p, a), M = E.melderDesEntwurfs(w);
   const z = { bestand: 0, neu: 0, umbau: 0, getauscht: 0, entfaellt: 0 }; for (const m of M) z[m.status]++;
@@ -57,7 +63,7 @@ export function ibnAnlageAnsicht(el, pid) {
   const LI = entwurfListen(a), R = [['import', 'Import & Zentrale'], ...(t.melder ? [['mg', 'Meldegruppen und Melder'], ['ringe', 'Ringe']] : []), ...LI.map(x => [x[0], x[1]]), ...(t.steuer ? [['steuermatrix', 'Steuermatrix']] : [])];   // Import & Zentrale (20.12.2026) vorn   // 16.12.2026 (3.3): Steuermatrix im Vorgang bearbeiten
   const akt = R.some(x => x[0] === MOD.reiter) ? MOD.reiter : !M.length && t.melder ? 'import' : R[1]?.[0] || R[0][0];   // ohne Melder im Entwurf beginnt man mit dem Import
   el.innerHTML = `<h2>Anlage <small class="mut">Entwurf der Inbetriebnahme</small></h2>
-    <p class="mut">Alles hier liegt im Entwurf und geht erst beim <b>Abschluss</b> in die Anlage. ${anleitungA('bedienung-inbetriebnahme')}</p>
+    <p class="mut">Alles hier liegt im Entwurf und geht erst beim <b>Abschluss</b> in die Anlage. ${anleitungA('bedienung-inbetriebnahme')}</p>${melderHinweis(p, a)}
     <nav class="unterreiter" id="ia-reiter">${R.map(([k, n]) => `<a href="javascript:void 0" data-a="iaReiter" data-r="${esc(k)}" class="${k === akt ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</nav><div id="ia-inhalt"></div>`;
   const c = $('#ia-inhalt', el);
   if (akt === 'import') importZentraleAnsicht(c, { art: 'pruefung', id: pid });

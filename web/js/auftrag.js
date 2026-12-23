@@ -16,6 +16,7 @@ import { kontaktFunktion } from './stamm.js';
 import * as AB from './auftragsbuch.js';
 import * as TE from './termine.js';
 import * as PE from './planeditor.js';
+import * as OZ from './ohnezuweisung.js';
 import * as PT from './phasenteile.js';
 import * as ES from './einsatz.js';
 import * as IB from './ibn.js';
@@ -92,7 +93,7 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   el.innerHTML = `<p class="pfad nurpc"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag ${esc(au.nummer || '')}</p>
     <div class="titelzeile auftragsseite-titel"><h1>${seitenName(titel, name)} ${einzel && ph ? '' : standMarke(au, P, 'au-stand')}</h1><div class="knopfreihe">${F.auftragFertig(au) ? '' : ph ? voKnopf(ph.quelle, ph.id) : voKnopf('auftrag', id)}</div></div>
     <div class="auftragsseite mit-nav">${AN.html({ gruppen: NG, merk: AL.merk(id), neu: MIT_NEU, auId: id })}
-    <div class="au-rechts">${r.reiter === 'schritt-abschluss' ? '' : AA.zurueckZeile(au)}<section class="inhalt" id="au-inhalt"></section></div></div>`;
+    <div class="au-rechts">${r.reiter === 'schritt-abschluss' ? '' : AA.zurueckZeile(au)}${OZ.hinweis(au.id)}<section class="inhalt" id="au-inhalt"></section></div></div>`;
   AL.inSichtHolen($('#au-ablauf', el), id);
   const c = $('#au-inhalt');
   if (eigen) return eigen(c, au);
@@ -154,8 +155,9 @@ function schrittZeichnen(c, au, s, P) {
   const sch = au['sch_' + s.id] || {}, a = hol(sch.anlage || au.anlage), kann = F.darf(1) && !F.auftragFertig(au);
   if (s.stand === 'fehlt') { c.innerHTML = `<div class="karte" id="au-schritt"><h2>${esc(s.name)}</h2><p class="hinweis">Der Vorgang dieses Schritts ist auf diesem Gerät nicht verfügbar – er wurde gelöscht oder seine Anlage ist für dich nicht freigegeben.</p></div>`; return; }
   if (K.PRUEF_SCHRITTE.includes(s.art)) {
+    const v = s.art === 'ibn' ? 'inbetriebnahme' : s.art, darf = kann && a && F.darfStarten(v, a, au.id);
     c.innerHTML = `<div class="karte" id="au-schritt"><h2>${esc(s.name)} <span class="marke grau">geplant</span></h2><p>${a ? esc(F.anlageTitel(a)) : ''}</p>
-      <p class="mut">Die Prüfung entsteht, sobald du beginnst. Sie gehört dann zu diesem Auftrag.</p>${kann && a ? `<p><button class="b primaer" data-a="scBeginnen" data-au="${esc(au.id)}" data-anlage="${esc(a.id)}" data-art="${esc(s.art)}">▶ ${esc(s.name)} beginnen</button></p>` : ''}</div>`;
+      <p class="mut">Die Prüfung entsteht, sobald du beginnst. Sie gehört dann zu diesem Auftrag.</p>${kann && a && !darf ? `<p class="hinweis" id="sc-nurzu">${esc(F.startText(v, a))}</p>` : ''}${darf ? `<p><button class="b primaer" data-a="scBeginnen" data-au="${esc(au.id)}" data-anlage="${esc(a.id)}" data-art="${esc(s.art)}">▶ ${esc(s.name)} beginnen</button></p>` : ''}</div>`;
     return;
   }
   if (s.art === 'abschluss') return abschlussZeichnen(c, au, P);

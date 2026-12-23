@@ -128,7 +128,7 @@ with sync_playwright() as p:
     pg.locator("#sm-st").fill(""); time.sleep(0.6)
 
     # Wartung: Steuergruppe mit Einheiten, funktionale Kette, Referenzwerte
-    pg.goto(URL + "/#/anlage/a1"); pg.click("text=Wartung / Inspektion starten"); ok(pg)
+    pg.goto(URL + "/#/anlage/a1"); pg.click("#an-vorgang > summary"); pg.click('#an-vorgang [data-art="Wartung"]'); ok(pg)
     pg.click(".seitenmenue >> text=Steuergruppen")
     pg.locator('[data-a="prSgAuf"]').first.click()   # 16.12.2026 (3.2 B2): Einheiten erst mit ⌄
     expect(pg.locator(".einheiten tr")).to_have_count(3)
@@ -153,7 +153,7 @@ with sync_playwright() as p:
 
     # Begleitung Sachverständigenabnahme (Teil F, 19.12.2026: Abnahme und SV-Begleitung sind ein Schritt): Mängel mit Herkunft „Sachverständigenprüfung“
     pg.goto(URL + "/#/anlage/a1")
-    pg.click(".knopfreihe >> text=Einsatz"); d = pg.locator("dialog[open]")
+    pg.click("#an-vorgang > summary"); pg.click('#an-vorgang [data-art="instandsetzung"]'); d = pg.locator("dialog[open]")
     d.locator("#f-art").select_option("abnahme"); d.locator("#f-titel").fill("Prüfung durch Sachverständigen"); ok(pg)
     pg.locator("#es-svName").fill("Dipl.-Ing. Muster, TÜV"); pg.locator("#es-svName").blur()
     pg.locator("#es-svDatum").fill("2026-12-10"); pg.locator("#es-svDatum").blur()   # Teil F: der eine Schritt verlangt wie die Abnahme auch das Datum des SV-Berichts

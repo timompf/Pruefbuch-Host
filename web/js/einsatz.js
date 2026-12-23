@@ -37,8 +37,9 @@ export function einsatzGeplant(aid, art, auftrag, { techniker = '', titel = '' }
 /** neuer Einsatz an einer Anlage. vor = {art, titel, auftrag (Kennung), techniker, folgeVon}: z. B. aus einem Auftrag oder als Folgeschritt */
 export async function einsatzNeu(aid, vor = {}) {
   const a = hol(aid);
-  const arten = Object.entries(EARTEN).filter(([k]) => k !== 'errichtung' && k !== 'sv' && F.darfTaetig(F.EINSATZ_TAET[k], a));   // 1.0b: Errichtung entfällt (Bericht, Zeiten, Material am Auftrag)
-  if (!arten.length) { toast('Für diese Anlage ist dir keine Einsatzart freigegeben.', 'fehler'); return; }
+  const arten = Object.entries(EARTEN).filter(([k]) => k !== 'errichtung' && k !== 'sv' && (vor.auftrag ? F.darfStarten(F.EINSATZ_TAET[k], a, vor.auftrag) : F.startAuswahl(F.EINSATZ_TAET[k], a).ok));   // Startrecht (23.12.2026)   // 1.0b: Errichtung entfällt (Bericht, Zeiten, Material am Auftrag)
+  if (!arten.length) { toast('An dieser Anlage darfst du keinen Einsatz beginnen (nicht freigegeben oder nicht zugewiesen).', 'fehler'); return; }
+  if (vor.art && !arten.some(([k]) => k === vor.art)) { toast(F.startText(F.EINSATZ_TAET[vor.art], a), 'fehler'); return; }
   const AU = liste('auftrag', x => F.auftragHat(x, aid) && !x.intern && (!F.auftragFertig(x) || x.id === vor.auftrag)).sort((x, y) => sortDe(y.datum, x.datum));
   const fest = vor.auftrag && hol(vor.auftrag), vorwahl = VB.einzigerAuftrag(AU);      // Entscheidung 20.12.2026: der einzige offene Auftrag der Anlage ist vorgewählt (änderbar)
   const id = await dialog(vor.folgeVon ? 'Folgeschritt anlegen' : 'Neuer Einsatz', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['art', 'Art', 'wahl', { werte: arten, pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, platz: 'z. B. Störung Meldegruppe 12' }],
@@ -47,8 +48,8 @@ export async function einsatzNeu(aid, vor = {}) {
       : `<label class="feld breit"><span>Auftrag</span><select id="es-auftrag"><option value="">– ohne Auftrag (interner Auftrag wird angelegt) –</option>${AU.map(x => `<option value="${x.id}" ${x.id === vorwahl ? 'selected' : ''}>${esc(x.nummer || '')} · ${esc(x.titel || '')}</option>`).join('')}</select>${vorwahl ? '<small class="mut" id="es-auhinweis">Vorgewählt: der einzige offene Auftrag dieser Anlage. Stunden und Material laufen auf diesen Auftrag.</small>' : ''}</label>${F.darfTaetig('auftraege', a) ? `<div class="feld breit"><button type="button" class="b klein" data-a="auNeuInWahl" data-ziel="es-auftrag" data-anlage="${esc(aid)}">＋ Neuer Auftrag</button></div>` : ''}`}</div>`, {
     okText: 'Anlegen', beiOk: d => {
       pflicht(d); const x = lesen(d);
-      if (!F.darfTaetig(F.EINSATZ_TAET[x.art], a)) throw new Error(`„${EARTEN[x.art]}“ ist für dich an dieser Anlage nicht freigegeben.`);
       let au = fest ? fest.id : $('#es-auftrag', d)?.value || '';
+      if (!F.darfStarten(F.EINSATZ_TAET[x.art], a, au)) throw new Error(F.startStand(F.EINSATZ_TAET[x.art], a) ? `„${EARTEN[x.art]}“ beginnst du nur mit Zuweisung: bitte den Auftrag wählen, in dem du stehst.` : F.startText(F.EINSATZ_TAET[x.art], a));
       // ohne Auftrag: interner Auftrag mit eigener Nummer (steht nicht im Reiter „Aufträge“, lässt sich später in einen echten umwandeln)
       if (!au) au = speichere('auftrag', null, { anlage: aid, nummer: internNummer(x.datum), intern: true, datum: x.datum, titel: `${EARTEN[x.art]}: ${x.titel}`, status: F.listen().auftragstatus[0], techniker: x.techniker, positionen: [], verlauf: [{ stand: F.listen().auftragstatus[0], zeit: jetztIso(), von: S.benutzer.name }] });
       const id = speichere('einsatz', null, { anlage: aid, ...x, auftrag: au, ...(vor.folgeVon ? { folgeVon: vor.folgeVon } : {}), artName: EARTEN[x.art], status: 'offen', angelegt: jetztIso(), ...svVorgabe(aid, x.art), ...(x.art === 'uebergabe' ? { checkliste: F.vorgaben().uebergabe } : {}) });
@@ -120,7 +121,7 @@ export function einsatzAnsicht(el, id, { eingebettet = false } = {}) {
 function folge(e) {
   if (e.art !== 'errichtung') return '';
   const a = hol(e.anlage), L = liste('einsatz', x => x.id !== e.id && e.auftrag && x.auftrag === e.auftrag);
-  const offen = FOLGE.filter(k => F.darf(1) && F.darfTaetig(F.EINSATZ_TAET[k], a));
+  const offen = FOLGE.filter(k => F.darf(1) && F.darfStarten(F.EINSATZ_TAET[k], a, e.auftrag));
   return `<div class="karte" id="esfolge"><b>Folgeschritte</b> <span class="mut">an der Anlage, mit dem Auftrag verknüpft</span>
     ${L.length ? `<ul class="schlicht">${L.map(x => `<li><a href="#/einsatz/${x.id}">${esc(EARTEN[x.art] || x.art)}: ${esc(x.titel || '')}</a> ${standMarke(x)}</li>`).join('')}</ul>` : ''}
     <div class="knopfreihe">${offen.map(k => `<button class="b klein" data-a="esFolge" data-art="${k}">＋ ${esc(EARTEN[k])}</button>`).join('')}</div></div>`;

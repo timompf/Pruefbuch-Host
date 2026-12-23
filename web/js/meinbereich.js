@@ -65,7 +65,7 @@ function heuteHtml(D) {
   const AU = D.auftraege.map(x => hol(x.id)).filter(Boolean), ketten = {}, L = [];
   for (const au of AU) { const P = phasenVon(au.id), a = hol(au.anlage), o = F.objektVon(a); ketten[au.id] = ketteVon(au, P); L.push({ id: au.id, nummer: au.nummer, titel: au.titel, objekt: o?.name || (a ? F.anlageTitel(a, true) : ''), ort: F.anschrift(o), stand: ablaufstandVon(au, P) }); }
   const KA = HE.heuteKarten({ termine: D.termine, auftraege: L, ketten, heute: heute(), gesehen: gesehen() });
-  return `<section class="karte mein-teil" data-teil="heute" id="mein-heute"><div class="mein-kopf"><h2>Heute${KA.length ? ` <span class="zaehler">${KA.length}</span>` : ''}</h2>${F.darf(1) ? '<button type="button" class="b klein" data-a="meWartung" title="Anlage suchen und die Wartung beginnen">Wartung starten</button>' : ''}</div>
+  return `<section class="karte mein-teil" data-teil="heute" id="mein-heute"><div class="mein-kopf"><h2>Heute${KA.length ? ` <span class="zaehler">${KA.length}</span>` : ''}</h2>${F.startKnopf('wartung') || F.startKnopf('inspektion') ? '<button type="button" class="b klein" data-a="meWartung" title="Anlage suchen und die Wartung beginnen">Wartung starten</button>' : ''}</div>
     ${KA.length ? KA.map(k => { const href = `#/auftrag/${encodeURIComponent(k.auftrag)}${k.ziel ? '/' + esc(k.ziel) : ''}`;
       return `<article class="heute-karte" data-zeilenklick="heuteAuf" data-auftrag="${esc(k.auftrag)}" data-ziel="${esc(href)}">
         <p class="heute-objekt">${k.zeit ? `<b class="heute-zeit">${esc(k.zeit)}</b> ` : ''}<b>${esc(k.objekt || '–')}</b>${k.neu ? ' <span class="marke blau heute-neu">neu</span>' : ''}</p>

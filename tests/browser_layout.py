@@ -583,7 +583,7 @@ def a_navigation2(ctx, ids):
 
 
 def pruefung_starten(pg, aid):
-    gehe(pg, "#/anlage/%s/uebersicht" % aid, 0.5); pg.locator('[data-a="pruefungNeu"][data-art="Wartung"]').click()
+    gehe(pg, "#/anlage/%s/uebersicht" % aid, 0.5); pg.locator('#an-vorgang > summary').click(); pg.locator('#an-vorgang [data-art="Wartung"]').first.click()   # 23.12.2026 (gewollt): der Hauptknopf führt bei laufendem Auftrag dorthin
     d = pg.locator("dialog[open]").last
     d.evaluate("d => d.querySelectorAll('[required]').forEach(e => { if (!e.value) { if (e.tagName === 'SELECT') e.selectedIndex = 1; else e.value = 'keine'; } })")
     d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(700)
@@ -636,7 +636,7 @@ def a_position(ctx, ids):
 
 DIALOGE = [("#/", '[data-a="neueAnlage"]'), ("#/kalender", '.titelzeile [data-a="kaNeu"]'), ("#/vorgaenge/auftraege", '[data-a="auftragNeuGlobal"]'), ("#/vorgaenge/instandsetzung", '[data-a="vgNeu"]'),
            ("#/anlage/a1/uebersicht", '[data-a="anlageBearb"]'), ("#/anlage/a1/uebersicht", '[data-a="objektBearb"]'), ("#/anlage/a1/maengel", '#ainhalt .titelzeile [data-a]'),
-           ("#/anlage/a1/termine", '#ainhalt .titelzeile [data-a]'), ("#/anlage/a1/vorgaenge", '[data-a="notizNeu"]'), ("#/anlage/a1/vorgaenge", '[data-a="auftragNeu"]'), ("#/anlage/a1/vorgaenge", '[data-a="einsatzNeu"]'),
+           ("#/anlage/a1/termine", '#ainhalt .titelzeile [data-a]'), ("#/anlage/a1/vorgaenge", '[data-a="notizNeu"]'), ("#/anlage/a1/vorgaenge", '[data-a="auftragNeu"]'), ("#/anlage/a1", '#an-vorgang [data-art="stoerung"]'),
            ("#/anlage/a1/technik", '#tinhalt .titelzeile [data-a], #tinhalt [data-a]'), ("#/einstellungen/benutzer", '[data-a="bnNeu"]'), ("#/einstellungen/benutzer", '[data-a="bnBearb"]'), ("#/einstellungen/geraet", '[data-a="kcNeu"]')]
 
 
@@ -651,6 +651,7 @@ def a_dialoge(ctx, ids):
         for h, sel in DIALOGE:
             gehe(pg, "#/x", 0.05); gehe(pg, h, 0.8)
             if not pg.locator(sel).count(): schlecht[h + " " + sel] = ["Knopf fehlt"]; continue
+            if sel.startswith("#an-vorgang"): pg.locator("#an-vorgang > summary").click()      # 23.12.2026: Eintrag im Menü „＋ Vorgang“
             pg.locator(sel).first.click(); pg.wait_for_timeout(350)
             if pg.locator("#sw-suche").count(): suche(pg, "klinik"); pg.wait_for_timeout(300)
             r = pg.evaluate(UEBERLAUF_JS) if pg.locator("dialog[open]").count() else ["kein Dialog"]

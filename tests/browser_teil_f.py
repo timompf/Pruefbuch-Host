@@ -120,7 +120,7 @@ try:
         L.pruefe(tw == ["Unterweisung", "a1", "Tom Tech"], "Termin aus dem Schritt Unterweisung: Zweck, Anlage und Techniker stehen schon da", tw)
         pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')")
         # Einsatz anlegen: Titel folgt der Art
-        pg.goto(U.host + "/#/anlage/a1/einsaetze"); pg.wait_for_selector('#ainhalt [data-a="einsatzNeu"]'); pg.click('#ainhalt [data-a="einsatzNeu"]'); pg.wait_for_selector("dialog[open] #f-art")
+        pg.goto(U.host + "/#/anlage/a1/einsaetze"); pg.wait_for_selector('#an-vorgang'); pg.click('#an-vorgang > summary'); pg.click('#an-vorgang [data-art="instandsetzung"]'); pg.wait_for_selector("dialog[open] #f-art")
         t1 = pg.input_value("dialog[open] #f-titel"); pg.select_option("dialog[open] #f-art", "unterweisung"); t2 = pg.input_value("dialog[open] #f-titel")
         L.pruefe(t1 == "Instandsetzung" and t2 == "Unterweisung", "Neuer Einsatz: der Titel ist mit dem Namen der Art vorbelegt und folgt ihr", (t1, t2))
         pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')")

@@ -105,6 +105,10 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Der Anlagentyp bestimmt die Zentrale:** Brandmelderzentrale nur bei Brandmeldeanlagen, Einbruchmelderzentrale nur bei Einbruchmeldeanlagen usw. Andere Zentralen sind immer möglich, aber freiwillig – als kleiner Block oder als große Zentrale links.
 - **Möglichst alles im Editor änderbar**, auch das Schriftfeld (Kundendaten unten rechts). Änderungen dort gelten nur für das Dokument. Umsetzung: `web/js/zentralenart.js`, `web/js/bsbeditor.js`.
 
+### 23.12.2026 – Vorgänge starten
+- **Startknöpfe einheitlich:** an der Anlage höchstens zwei Schaltflächen – links die eine Hauptaktion (was als Nächstes dran ist), rechts das Menü „＋ Vorgang“ mit fester Reihenfolge. Keine weiteren Startknöpfe in den Reitern.
+- **Alltägliches startet der Techniker selbst, Geplantes nur mit Zuweisung;** Monteure führen Wartungen durch. Alles über die Rechteverwaltung einstellbar, je Rolle und je Konto. Ein neuer Vorgang bekommt dort einen Eintrag (`VORGAENGE` in `web/js/rollenrechte.js` und `server.py`).
+
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.

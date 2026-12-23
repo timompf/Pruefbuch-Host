@@ -59,7 +59,7 @@ with sync_playwright() as p:
     expect(pg.locator('#at-matrix .mzeile[data-mg="10"]').first).to_be_visible()
 
     # --- Wartung mit Ereignisspeicher
-    pg.click("text=Wartung / Inspektion starten"); ok(pg)
+    pg.click("#an-haupt"); ok(pg)
     pg.click(".seitenmenue >> text=Melderprüfung")
     pg.click("text=Geprüfte Melder aus Ereignisspeicher")
     # Die Beispieldatei trägt ein festes Datum (04.12.); übernommen werden nur Ereignisse der Wartungstage → Datum auf heute setzen
@@ -80,7 +80,7 @@ with sync_playwright() as p:
 
     # --- Inbetriebnahme
     pg.goto(URL + "/#/anlage/a1")
-    pg.click(".knopfreihe >> text=Inbetriebnahme"); zentrale(pg); ok(pg)
+    pg.click("#an-vorgang > summary"); pg.click('#an-vorgang [data-art="Inbetriebnahme"]'); zentrale(pg); ok(pg)
     expect(pg.locator("h3", has_text="Angaben zur Anlage")).to_be_visible()
     pg.locator('select[data-id="k01"]').select_option(index=1)
     abschnitt(pg, "pruefpunkte"); pg.click("#ph-inhalt .seitenmenue >> text=Zentrale")   # 16.12.2026 (1.0a): IBN als Phase, Katalog unter „Prüfpunkte“
@@ -94,7 +94,7 @@ with sync_playwright() as p:
 
     # --- Einsatz mit Unterschrift und Mangel freimelden
     pg.goto(URL + "/#/anlage/a1")
-    pg.click(".knopfreihe >> text=Einsatz")
+    pg.click("#an-vorgang > summary"); pg.click('#an-vorgang [data-art="instandsetzung"]')
     pg.locator("dialog[open] #f-titel").fill("Melder MG 1 getauscht"); ok(pg)
     pg.fill("#es-arbeiten", "Melder 3 in MG 1 getauscht"); pg.locator("#es-arbeiten").blur()
     pg.locator('[data-c="esMangel"]').first.check()
@@ -111,7 +111,7 @@ with sync_playwright() as p:
     pg.click(".unterreiter >> text=Geräte")
     pg.click("text=＋ Gerät")
     pg.locator("dialog[open] #f-rwa-gbez").fill("Antrieb Dach"); ok(pg)
-    pg.click("text=Wartung / Inspektion starten"); ok(pg)
+    pg.click("#an-haupt"); ok(pg)
     pg.click(".seitenmenue >> text=Geräteprüfung")
     pg.locator('select[data-c="prGeraet"]').first.select_option("Austausch erforderlich")
     abschnitt(pg, "abschluss")

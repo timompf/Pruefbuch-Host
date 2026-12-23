@@ -16,13 +16,13 @@ try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
         # ---------- C2: genau ein offener Auftrag an der Anlage → vorgewählt, änderbar
-        pg.goto(U.host + "/#/anlage/a1/einsaetze"); pg.wait_for_selector('#ainhalt [data-a="einsatzNeu"]'); pg.click('#ainhalt [data-a="einsatzNeu"]'); pg.wait_for_selector("dialog[open] #es-auftrag")
+        pg.goto(U.host + "/#/anlage/a1/einsaetze"); pg.wait_for_selector('#an-vorgang'); pg.click('#an-vorgang > summary'); pg.click('#an-vorgang [data-art="instandsetzung"]'); pg.wait_for_selector("dialog[open] #es-auftrag")
         L.pruefe(pg.input_value("dialog[open] #es-auftrag") == "auA" and "einzige offene Auftrag" in pg.inner_text("dialog[open] #es-auhinweis"), "Neuer Einsatz: der einzige offene Auftrag der Anlage ist vorgewählt, mit Hinweis", pg.input_value("dialog[open] #es-auftrag"))
         L.pruefe(pg.locator('dialog[open] #es-auftrag option[value=""]').count() == 1, "„ohne Auftrag“ bleibt wählbar")
         ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); ruhe(pg)
         e1 = [x for x in liste(pg, "einsatz") if x.get("anlage") == "a1"]
         L.pruefe(len(e1) == 1 and e1[0].get("auftrag") == "auA" and len([x for x in liste(pg, "auftrag") if x.get("intern")]) == 1, "der Einsatz hängt am vorgewählten Auftrag, es entsteht kein interner Auftrag", [x.get("auftrag") for x in e1])
-        pg.goto(U.host + "/#/anlage/a1/einsaetze"); pg.wait_for_selector('#ainhalt [data-a="einsatzNeu"]'); pg.click('#ainhalt [data-a="einsatzNeu"]'); pg.wait_for_selector("dialog[open] #es-auftrag")
+        pg.goto(U.host + "/#/anlage/a1/einsaetze"); pg.wait_for_selector('#an-vorgang'); pg.click('#an-vorgang > summary'); pg.click('#an-vorgang [data-art="instandsetzung"]'); pg.wait_for_selector("dialog[open] #es-auftrag")
         pg.select_option("dialog[open] #es-auftrag", ""); ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); ruhe(pg)
         L.pruefe(len([x for x in liste(pg, "auftrag") if x.get("intern")]) == 2, "abgewählt: wie bisher entsteht ein interner Auftrag")
         # ---------- C1: Auftragsnummer vorgeschlagen
@@ -35,7 +35,7 @@ try:
         pg.fill("dialog[open] #f-nummer", "K-77"); pg.fill("dialog[open] #f-titel", "Eigene Nummer"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); ruhe(pg)
         L.pruefe([x for x in liste(pg, "auftrag") if x.get("nummer") == "K-77"], "eine eigene Nummer lässt sich weiter eintragen")
         # ---------- C2: zwei offene Aufträge → nichts vorgewählt
-        pg.goto(U.host + "/#/anlage/a1/einsaetze"); pg.wait_for_selector('#ainhalt [data-a="einsatzNeu"]'); pg.click('#ainhalt [data-a="einsatzNeu"]'); pg.wait_for_selector("dialog[open] #es-auftrag")
+        pg.goto(U.host + "/#/anlage/a1/einsaetze"); pg.wait_for_selector('#an-vorgang'); pg.click('#an-vorgang > summary'); pg.click('#an-vorgang [data-art="instandsetzung"]'); pg.wait_for_selector("dialog[open] #es-auftrag")
         L.pruefe(pg.input_value("dialog[open] #es-auftrag") == "" and pg.locator("dialog[open] #es-auhinweis").count() == 0, "mehrere offene Aufträge: keiner ist vorgewählt", pg.input_value("dialog[open] #es-auftrag"))
         pg.keyboard.press("Escape")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
