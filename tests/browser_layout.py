@@ -636,7 +636,7 @@ def a_position(ctx, ids):
 
 DIALOGE = [("#/", '[data-a="neueAnlage"]'), ("#/kalender", '.titelzeile [data-a="kaNeu"]'), ("#/vorgaenge/auftraege", '[data-a="auftragNeuGlobal"]'), ("#/vorgaenge/instandsetzung", '[data-a="vgNeu"]'),
            ("#/anlage/a1/uebersicht", '[data-a="anlageBearb"]'), ("#/anlage/a1/uebersicht", '[data-a="objektBearb"]'), ("#/anlage/a1/maengel", '#ainhalt .titelzeile [data-a]'),
-           ("#/anlage/a1/termine", '#ainhalt .titelzeile [data-a]'), ("#/anlage/a1/vorgaenge", '[data-a="notizNeu"]'), ("#/anlage/a1/vorgaenge", '[data-a="auftragNeu"]'), ("#/anlage/a1", '#an-haupt'),
+           ("#/anlage/a1/termine", '#ainhalt .titelzeile [data-a]'), ("#/anlage/a1/vorgaenge", '[data-a="notizNeu"]'), ("#/anlage/a1/vorgaenge", '[data-a="auftragNeu"]'), ("#/anlage/a1", '#an-vorgang [data-art="stoerung"]'),
            ("#/anlage/a1/technik", '#tinhalt .titelzeile [data-a], #tinhalt [data-a]'), ("#/einstellungen/benutzer", '[data-a="bnNeu"]'), ("#/einstellungen/benutzer", '[data-a="bnBearb"]'), ("#/einstellungen/geraet", '[data-a="kcNeu"]')]
 
 
@@ -651,6 +651,7 @@ def a_dialoge(ctx, ids):
         for h, sel in DIALOGE:
             gehe(pg, "#/x", 0.05); gehe(pg, h, 0.8)
             if not pg.locator(sel).count(): schlecht[h + " " + sel] = ["Knopf fehlt"]; continue
+            if sel.startswith("#an-vorgang"): pg.locator("#an-vorgang > summary").click()      # 23.12.2026: Eintrag im Menü „＋ Vorgang“
             pg.locator(sel).first.click(); pg.wait_for_timeout(350)
             if pg.locator("#sw-suche").count(): suche(pg, "klinik"); pg.wait_for_timeout(300)
             r = pg.evaluate(UEBERLAUF_JS) if pg.locator("dialog[open]").count() else ["kein Dialog"]
