@@ -129,7 +129,7 @@ with sync_playwright() as p:
     except Exception: raise AssertionError(pg.url + " " + pg.locator("main").inner_text()[:300])
 
     # --- Wartung: Wiki am Prüfpunkt, bauliche Änderungen, FSE-Kopplung
-    pg.goto(URL + "/#/anlage/a1"); pg.click("text=Wartung / Inspektion starten"); ok(pg)
+    pg.goto(URL + "/#/anlage/a1"); pg.click("#an-vorgang > summary"); pg.click('#an-vorgang [data-art="Wartung"]'); ok(pg)
     pg.click(".seitenmenue >> text=Prüfpunkte")
     pg.locator(".wikiknopf").first.click(); expect(pg.locator("dialog[open] .wikitext")).to_be_visible(); pg.locator("dialog[open] [data-zu]").last.click()
     pg.click(".seitenmenue >> text=Bauliche Änderungen")

@@ -38,7 +38,7 @@ try:
         L.pruefe(pg.locator("#pl-svg [data-marker]").count() == 0, "„Meine Marker aus“ zeigt den Originalplan")
         pg.uncheck("#pl-eigene")
         # ---------------- C4: Sprung aus der Matrix der Wartung
-        pg.goto(U.host + "/#/anlage/a1/pruefungen"); pg.click('[data-a="pruefungNeu"][data-art="Wartung"]'); ok(pg)
+        pg.goto(U.host + "/#/anlage/a1/pruefungen"); pg.click('#an-haupt'); ok(pg)
         pid = vorgang_offen(pg)
         pg.goto(U.host + "/#/pruefung/%s/melder" % pid); pg.wait_for_selector('.melder-matrix [data-k="1/2"]')
         pg.click('.melder-matrix [data-k="1/2"]', button="right")

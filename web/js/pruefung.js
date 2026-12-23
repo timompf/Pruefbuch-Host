@@ -49,19 +49,24 @@ export async function pruefungStarten(aid, art) {
   const a = hol(aid);
   const laeuft = F.laufende().find(p => p.anlage === aid);
   if (laeuft) { toast('Für diese Anlage läuft schon eine Prüfung – sie wird geöffnet.'); location.hash = `#/${F.ibnArt(laeuft.art) ? 'ibn' : 'pruefung'}/${laeuft.id}`; return; }
+  const arten = ART().filter(x => F.startAuswahl(F.PRUEF_TAET[x] || 'wartung', a).ok);      // Startrecht (23.12.2026)
   if (art === 'Inbetriebnahme') return (await import('./ibn.js')).ibnStarten(aid);
   if (art === 'Meldertausch') return (await import('./ibn.js')).meldertauschStarten(aid);
+  if (!arten.length) { toast(F.startText('wartung', a), 'fehler'); return; }
+  const nurAuftrag = arten.map(x => F.startAuswahl(F.PRUEF_TAET[x] || 'wartung', a)).find(x => x.pflicht);      // nur zugewiesen: die Prüfung gehört in den zugewiesenen Auftrag
   const jj = new Date().getFullYear(), qj = quartalVon(heute());
   const termin = liste('termin', t => t.anlage === aid && !t.erledigt && +t.jahr === jj).sort((x, y) => Math.abs(x.quartal - qj) - Math.abs(y.quartal - qj))[0];
-  const w = { art: 'Wartung', jahr: String(jj), quartal: String(termin?.quartal || qj), datum: heute(), techniker: S.benutzer.name };
-  const ok = await dialog('Prüfung starten', `${anleitungLink('bedienung-wartung')}<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['art', 'Art', 'wahl', { werte: ART(), pflicht: true }],
+  const w = { art: arten.includes('Wartung') ? 'Wartung' : arten[0], jahr: String(jj), quartal: String(termin?.quartal || qj), datum: heute(), techniker: S.benutzer.name };
+  const ok = await dialog('Prüfung starten', `${anleitungLink('bedienung-wartung')}<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['art', 'Art', 'wahl', { werte: arten, pflicht: true }],
     ['jahr', 'Vertragsjahr', 'wahl', { werte: [jj - 1, jj, jj + 1].map(String), pflicht: true }], ['quartal', 'Quartal dieser Arbeit', 'wahl', { werte: ['1', '2', '3', '4'], pflicht: true }],
-    ['datum', 'Wartungstag', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }]], w)}</div>
+    ['datum', 'Wartungstag', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }],
+    ...(nurAuftrag ? [['auftrag', 'Auftrag', 'wahl', { werte: nurAuftrag.AU.map(x => [x.id, `${x.nummer || ''} · ${x.titel || ''}`]) }]] : [])], { ...w, auftrag: nurAuftrag?.AU.length === 1 ? nurAuftrag.AU[0].id : '' })}</div>
     ${termin ? `<p class="mut">Geplanter Termin: Q${termin.quartal}/${termin.jahr} ${de(termin.datum)}</p>` : ''}`, {
     okText: 'Starten', beiOk: d => {
       pflicht(d); const x = lesen(d);
       if (F.laufende().some(p => p.anlage === aid)) throw new Error('Für diese Anlage läuft schon eine Prüfung.');
-      const id = speichere('pruefung', null, { anlage: aid, art: x.art, jahr: +x.jahr, quartal: +x.quartal, tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), kopf: {}, punkte: {}, netz: {}, steuer: {}, geraete: {}, abgestellt: {}, termin: termin?.id || null });
+      if (!F.darfStarten(F.PRUEF_TAET[x.art] || 'wartung', a, x.auftrag)) throw new Error(F.startText(F.PRUEF_TAET[x.art] || 'wartung', a));
+      const id = speichere('pruefung', null, { anlage: aid, ...(x.auftrag ? { auftrag: x.auftrag } : {}), art: x.art, jahr: +x.jahr, quartal: +x.quartal, tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), kopf: {}, punkte: {}, netz: {}, steuer: {}, geraete: {}, abgestellt: {}, termin: termin?.id || null });
       vorgangAuftragSichern('pruefung', id);   // Lastenheft 16.12. (1.0a): jeder Vorgang hängt an einem Auftrag
       startenBeimAnlegen('pruefung', id, x.datum); return id;   // Vor-Ort-Eintrag (Spec C)
     }

@@ -54,7 +54,7 @@ with sync_playwright() as p:
     pg.click(".seitenmenue >> text=Anlagentechnik"); pg.click(".unterreiter >> text=Steuermatrix")   # seit der Liste vom 13.12.2026 ein Reiter der Anlagentechnik
     pg.wait_for_selector("#sm-ansicht")   # 16.12.2026 (3.3): Steuermatrix aus Zuordnungen, an der Anlage nur Ansicht und Simulation
     # Wartung starten
-    pg.click("text=Wartung / Inspektion starten")
+    pg.click("#an-haupt")
     pg.locator("dialog[open] button[value=ok]").click()
     expect(pg.locator("h1", has_text="Wartung")).to_be_visible()
     pg.fill("#kf-gruppen", "keine"); pg.locator("#kf-gruppen").blur()

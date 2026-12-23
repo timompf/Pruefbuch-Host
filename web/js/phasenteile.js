@@ -32,7 +32,7 @@ export function kennzahlZeile(id, L) {
 /** Lastenheft 16.12.2026 (1.0b): aus einer Phase weitere Phasen desselben Auftrags anlegen (kein eigener Auftrag) */
 const FOLGEARTEN = ['unterweisung', 'uebergabe', 'abnahme', 'instandsetzung'];
 export const folgeKarte = (au, ph) => { const a = hol(ph.anlage); if (!a || !F.darf(1) || F.auftragFertig(au)) return '';
-  const L = FOLGEARTEN.filter(k => F.darfTaetig(F.EINSATZ_TAET[k], a)); if (!L.length) return '';
+  const L = FOLGEARTEN.filter(k => F.darfStarten(F.EINSATZ_TAET[k], a, au.id)); if (!L.length) return '';
   return `<details class="mehr punkte" id="ph-folge"><summary title="Weiteren Schritt in diesem Auftrag anlegen">＋ Schritt</summary><div class="mehr-liste">${L.map(k => `<button type="button" class="b klein" data-a="phFolge" data-art="${k}" data-au="${esc(au.id)}" data-ph="${esc(ph.id)}">${esc(PH.PHASENARTEN[k])}</button>`).join('')}</div></details>`; };
 A.phFolge = async el => { const ph = hol(el.dataset.ph), au = hol(el.dataset.au); if (!ph || !au) return;
   (await import('./einsatz.js')).einsatzNeu(ph.anlage, { art: el.dataset.art, auftrag: au.id, folgeVon: ph.id, titel: au.titel || '', techniker: [].concat(ph.techniker || [])[0] || '' }); };

@@ -268,12 +268,14 @@ def benutzer_info(r):
 
 # ---------------------------------------------------------------- Rechte: Einschränkungen je Benutzer, Tätigkeiten
 # seit 1.4: Einsätze einzeln (vorher eine Tätigkeit „einsaetze“), dazu Revision und Mail-Versand; je Hersteller und Fabrikat abweichend möglich
-TAETIGKEITEN = {"wartung": "Wartung", "inspektion": "Inspektion", "inbetriebnahme": "Inbetriebnahme",
-                "instandsetzung": "Instandsetzung und Störungseinsatz", "abnahme": "Begleitung Sachverständigenabnahme",
-                "uebergabe": "Übergabe und Unterweisung", "revision": "Protokolle nachträglich bearbeiten (Revision)",
-                "maengel": "Mängel abstellen", "auftraege": "Aufträge anlegen und ändern", "mail": "Dokumente per E-Mail versenden"}
+# Vorgänge mit Startrecht (23.12.2026): je Rolle und Konto „selbst“, „nur zugewiesen“ oder „nein“ (start_stand). Gleiche Werte in web/js/rollenrechte.js.
+VORGAENGE = {"wartung": "Wartung", "inspektion": "Inspektion", "meldertausch": "Meldertausch", "inbetriebnahme": "Inbetriebnahme", "stoerung": "Störungseinsatz",
+             "instandsetzung": "Instandsetzung", "aenderung": "Anlagenänderung (technische Daten)", "abnahme": "Begleitung Sachverständigenabnahme",
+             "uebergabe": "Übergabe und Unterweisung"}
+TAETIGKEITEN = dict(VORGAENGE, revision="Protokolle nachträglich bearbeiten (Revision)", maengel="Mängel abstellen",
+                    auftraege="Aufträge anlegen und ändern", mail="Dokumente per E-Mail versenden")
 # Teil F (19.12.2026): die Tätigkeit „Errichtung / Montage“ entfällt; frühere Errichtungen zählen zur Instandsetzung
-EINSATZ_TAET = {"instandsetzung": "instandsetzung", "stoerung": "instandsetzung", "errichtung": "instandsetzung", "abnahme": "abnahme", "sv": "abnahme",
+EINSATZ_TAET = {"instandsetzung": "instandsetzung", "stoerung": "stoerung", "errichtung": "instandsetzung", "abnahme": "abnahme", "sv": "abnahme",
                 "uebergabe": "uebergabe", "unterweisung": "uebergabe"}
 # Vorgaben je Rolle (20.12.2026): Tätigkeiten und Stammdaten-Rechte, die gelten, solange für ein Konto keine eigene Liste eingetragen ist.
 # Der Administrator ändert sie unter Benutzer & Rechte (Einstellung „rollenrechte“, je Rolle ein Feld {taetig, stamm}); Administratoren dürfen immer alles.
@@ -310,11 +312,13 @@ FOTOFRIST_VORGABE = 24
 # Sperrfrist je Rolle (rollenrechte[Rolle].sperrfrist) und Konto (rechte.sperrfrist) in Tagen, 0 = unbegrenzt; ohne Wert gilt die allgemeine Vorgabe
 SPERRFRIST_TAGE = [0, 1, 3, 7, 14, 30, 60, 90]
 ROLLEN_VORGABE = {
-    "Benutzer": {"taetig": ["mail"], "stamm": [], "dok": [], "verw": [], "termine": "keine"},
-    "Monteur": {"taetig": ["instandsetzung", "maengel", "mail"], "stamm": ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 1], "verw": [], "termine": "eigene"},
-    "Techniker": {"taetig": [t for t in TAETIGKEITEN if t != "auftraege"], "stamm": list(STAMM_RECHTE) + ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 1], "verw": [],
+    "Benutzer": {"taetig": ["mail"], "selbst": [], "stamm": [], "dok": [], "verw": [], "termine": "keine"},
+    "Monteur": {"taetig": ["wartung", "inspektion", "meldertausch", "stoerung", "instandsetzung", "maengel", "mail"], "selbst": ["wartung", "inspektion"], "stamm": ["vorschlag"],
+                "dok": [k for k, v in DOK_RECHTE.items() if v <= 1], "verw": [], "termine": "eigene"},
+    "Techniker": {"taetig": [t for t in TAETIGKEITEN if t != "auftraege"], "selbst": ["wartung", "inspektion", "meldertausch", "stoerung", "aenderung"],
+                  "stamm": list(STAMM_RECHTE) + ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 1], "verw": [],
                   "termine": "eigene"},
-    "Projektleiter": {"taetig": list(TAETIGKEITEN), "stamm": list(STAMM_RECHTE) + ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 2], "verw": list(VERW_PL),
+    "Projektleiter": {"taetig": list(TAETIGKEITEN), "selbst": list(VORGAENGE), "stamm": list(STAMM_RECHTE) + ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 2], "verw": list(VERW_PL),
                       "termine": "alle"},
 }
 # Automatisch abmelden nach Minuten ohne Eingabe (21.12.2026): je Rolle (rollenrechte[Rolle].abmelden) und je Konto (rechte.abmelden); 0 = keine Vorgabe.
@@ -924,18 +928,29 @@ def _abmelden_ok(m):
     return isinstance(m, int) and not isinstance(m, bool) and m in ABMELDEN_MIN
 
 
+def taetig_ergaenzen(tl):
+    """Listen von vor dem 23.12.2026 kennen Störung, Meldertausch und Anlagenänderung nicht: sie folgen den Tätigkeiten, unter denen sie bis dahin
+    liefen („einsaetze“: Rechte aus Version 1.3). Wie taetigErgaenzen in web/js/rollenrechte.js."""
+    out = list(tl)
+    for t, aus in (("stoerung", ("instandsetzung", "einsaetze")), ("meldertausch", ("wartung", "inbetriebnahme", "instandsetzung", "einsaetze")), ("aenderung", ("wartung",))):
+        if t not in out and any(x in tl for x in aus):
+            out.append(t)
+    return out
+
+
 def rollen_vorgabe(rolle):
-    """Vorgabe der Rolle {taetig, stamm, dok, abmelden}: eingestellt (Einstellung „rollenrechte“), sonst ROLLEN_VORGABE (abmelden: 0 = keine Vorgabe)."""
+    """Vorgabe der Rolle {taetig, selbst, stamm, dok, abmelden}: eingestellt (Einstellung „rollenrechte“), sonst ROLLEN_VORGABE (abmelden: 0 = keine Vorgabe)."""
     adm = STUFE.get(rolle, 0) >= 3
-    v = ROLLEN_VORGABE.get(rolle) or {"taetig": [], "stamm": [], "dok": list(DOK_RECHTE) if adm else [], "verw": list(VERW_RECHTE) if adm else [],
+    v = ROLLEN_VORGABE.get(rolle) or {"taetig": [], "selbst": [], "stamm": [], "dok": list(DOK_RECHTE) if adm else [], "verw": list(VERW_RECHTE) if adm else [],
                                       "termine": "alle" if adm else "keine"}
-    out = {"taetig": list(v["taetig"]), "stamm": list(v["stamm"]), "dok": list(v["dok"]), "abmelden": 0, "verw": list(v["verw"]), "sperrfrist": None,
+    out = {"taetig": list(v["taetig"]), "selbst": list(v["selbst"]), "stamm": list(v["stamm"]), "dok": list(v["dok"]), "abmelden": 0, "verw": list(v["verw"]), "sperrfrist": None,
            "termine": v["termine"], "fotofrist": FOTOFRIST_VORGABE}
     r = db().execute("SELECT d FROM daten WHERE id='rollenrechte' AND art='einstellung' AND weg=0").fetchone()
     e = _json(r["d"], {}).get(rolle) if r else None
     if isinstance(e, dict):
         if isinstance(e.get("taetig"), list):
-            out["taetig"] = [t for t in e["taetig"] if t in TAETIGKEITEN]
+            out["taetig"] = [t for t in (e["taetig"] if isinstance(e.get("selbst"), list) else taetig_ergaenzen(e["taetig"])) if t in TAETIGKEITEN]
+        out["selbst"] = [t for t in (e["selbst"] if isinstance(e.get("selbst"), list) else out["selbst"]) if t in VORGAENGE and t in out["taetig"]]
         if isinstance(e.get("stamm"), list):
             out["stamm"] = [t for t in e["stamm"] if t in STAMM_RECHTE or t in STAMM_ZUSATZ]
         if isinstance(e.get("dok"), list):
@@ -989,9 +1004,9 @@ def _namen(v):
     return out
 
 
-def auftrag_zustaendig(d, ich, aid):
+def auftrag_zustaendig(d, ich, aid, nur_vorgaenge=False, ausser=None):
     """Zuständig für den Auftrag (21.12.2026): als Projektleiter oder Techniker des Auftrags eingetragen oder Techniker einer seiner Phasen
-    (Einsätze und Prüfungen mit auftrag = aid). Wie zustaendig in web/js/rollenrechte.js."""
+    (Einsätze und Prüfungen mit auftrag = aid, ohne die Kennung ausser); nur_vorgaenge: die Eintragung am Auftrag selbst zählt nicht. Wie zustaendig in web/js/rollenrechte.js."""
     if not aid or not isinstance(aid, str):
         return False
     r = d.execute("SELECT d FROM daten WHERE id=? AND art='auftrag' AND weg=0", (aid,)).fetchone()
@@ -999,11 +1014,11 @@ def auftrag_zustaendig(d, ich, aid):
         return False
     meine = meine_namen(d, ich)
     au = _json(r["d"], {})
-    if (_namen(au.get("projektleiter")) | _namen(au.get("techniker"))) & meine:
+    if not nur_vorgaenge and (_namen(au.get("projektleiter")) | _namen(au.get("techniker"))) & meine:
         return True
-    for p in d.execute("SELECT d FROM daten WHERE art IN ('einsatz','pruefung') AND weg=0 AND d LIKE ?", ("%" + aid + "%",)):
+    for p in d.execute("SELECT id,d FROM daten WHERE art IN ('einsatz','pruefung') AND weg=0 AND d LIKE ?", ("%" + aid + "%",)):
         pd = _json(p["d"], {})
-        if pd.get("auftrag") == aid and _namen(pd.get("techniker")) & meine:
+        if p["id"] != ausser and pd.get("auftrag") == aid and _namen(pd.get("techniker")) & meine:
             return True
     return False
 
@@ -1110,13 +1125,43 @@ def stamm_betroffen(art, alt, felder, neu_oder_weg):
     return bool(geaendert & STAMM_ANLAGE) if art == "anlage" else bool(geaendert - STAMM_FREI[art])
 
 
-def pruef_taetigkeiten(art):
-    """Tätigkeiten, von denen eine für eine Prüfung dieser Art genügt (erste = Name in der Meldung). Meldertausch wie am Client (A.pruefungNeu):
-    Wartung, Inbetriebnahme oder Instandsetzung (20.12.2026, damit der Monteur Melder tauschen kann)."""
-    art = str(art or "")
-    if art == "Meldertausch":
-        return ("wartung", "inbetriebnahme", "instandsetzung")
-    return ({"Inbetriebnahme": "inbetriebnahme", "Inspektion": "inspektion"}.get(art, "wartung"),)
+def vorgang_taetigkeit(art, vorgangsart):
+    """Tätigkeit (VORGAENGE) eines Vorgangs: Prüfung oder Einsatz dieser Art. Wie PRUEF_TAET und EINSATZ_TAET in web/js/fach.js."""
+    if art == "einsatz":
+        return EINSATZ_TAET.get(str(vorgangsart), "instandsetzung")
+    return {"Inbetriebnahme": "inbetriebnahme", "Inspektion": "inspektion", "Meldertausch": "meldertausch", "Anlagenänderung": "aenderung"}.get(str(vorgangsart or ""), "wartung")
+
+
+def start_stand(ich, v, anlage=None):
+    """Startrecht für einen Vorgang: "selbst" | "zugewiesen" | "" (nein). Wie startStand in web/js/rollenrechte.js."""
+    st = STUFE.get(ich["rolle"], 0)
+    if st >= 3:
+        return "selbst"
+    if st < 1 or not darf_taetig(ich, v, anlage):
+        return ""
+    rc = _json(ich.get("rechte"), {})
+    return "selbst" if v in (rc["selbst"] if isinstance(rc.get("selbst"), list) else rollen_vorgabe(ich["rolle"])["selbst"]) else "zugewiesen"
+
+
+def vorgang_zugewiesen(d, ich, art, rid, x):
+    """Ist der neue Vorgang x (Prüfung oder Einsatz) dem Konto zugewiesen? Zuständig für seinen Auftrag; ein interner Auftrag zählt nur mit einem
+    anderen eigenen Vorgang darin (Folgeschritt). Wer Aufträge anlegen darf, weist sich mit dem Auftrag selbst zu. Wartung und Inspektion: auch ein
+    offener Termin der Anlage, in dem das Konto steht. Wie darfStarten in web/js/fach.js."""
+    aid = x.get("auftrag")
+    r = d.execute("SELECT d FROM daten WHERE id=? AND art='auftrag' AND weg=0", (aid,)).fetchone() if isinstance(aid, str) and aid else None
+    if r:
+        intern = bool(_json(r["d"], {}).get("intern"))
+        if not intern and darf_taetig(ich, "auftraege", anlage_daten(d, x.get("anlage"))):
+            return True
+        if auftrag_zustaendig(d, ich, aid, nur_vorgaenge=intern, ausser=rid):
+            return True
+    if vorgang_taetigkeit(art, x.get("art")) in ("wartung", "inspektion"):
+        meine = meine_namen(d, ich)
+        for t in d.execute("SELECT d FROM daten WHERE anlage=? AND art='termin' AND weg=0", (x.get("anlage"),)):
+            td = _json(t["d"], {})
+            if not td.get("erledigt") and (td.get("art") or "") in ("", "Wartung", "Inspektion") and _namen(td.get("techniker")) & meine:
+                return True
+    return False
 
 
 def darf_taetig(ich, t, anlage=None):
@@ -1135,9 +1180,10 @@ def darf_taetig(ich, t, anlage=None):
             tl = klein[h]
     if tl is None:   # nichts eingetragen: Vorgabe der Rolle (Techniker: alles außer „Aufträge anlegen und ändern“, Entwurf 18.12.2026; Monteur: 20.12.2026)
         return t in rollen_vorgabe(ich["rolle"])["taetig"]
-    if t in tl:
+    v = rc.get("taetigV")
+    if t in (tl if isinstance(v, int) and v >= 3 else taetig_ergaenzen(tl)):
         return True
-    if rc.get("taetigV"):
+    if v:
         return False
     # Rechte aus Version 1.3: „Einsätze“ deckte alle Einsatzarten ab, Revision und Mail gab es noch nicht
     if t in EINSATZ_TAET.values():
@@ -1297,7 +1343,7 @@ def storno_pruefen(alt, felder, text, fv=None, basis=None):
     Ausnahme: das neu erzeugte Protokoll nach einem zweiten Abschluss (`protokoll_neu_erzeugt`)."""
     if protokoll_neu_erzeugt(alt, felder, fv, basis):
         return
-    geaendert = {k for k, v in felder.items() if alt.get(k) != v}
+    geaendert = {k for k, v in felder.items() if alt.get(k) != v} - {"ohne_zuweisung"}      # Vermerk zur Kenntnis genommen (23.12.2026): gehört nicht zum Protokoll
     if not geaendert:
         return
     if geaendert - {"storno"}:
@@ -1405,9 +1451,8 @@ def abschluss_als_revision(d, art, rid, alt, felder, ich, wer, roh=None):
     if not neu and not konfl:
         unterschrift_als_konflikt(d, art, rid, alt, roh or felder)
         return {}, set(), None
-    tl = pruef_taetigkeiten(alt.get("art")) if art == "pruefung" else (EINSATZ_TAET.get(str(alt.get("art")), "instandsetzung"),)
-    t = tl[0]
-    if not any(darf_taetig(ich, x, anlage_daten(d, alt.get("anlage"))) for x in tl):
+    t = vorgang_taetigkeit(art, alt.get("art"))
+    if not darf_taetig(ich, t, anlage_daten(d, alt.get("anlage"))):
         raise Fehler(403, "Die Tätigkeit „%s“ ist für dich nicht freigegeben." % TAETIGKEITEN[t], {"ablegen": True})
     # Fix P4 (Befund 1): Basis und Kennzeichen kommen vom Client – der zweite Abschluss ändert ein abgeschlossenes Protokoll wie eine Revision
     if not darf_taetig(ich, "revision", anlage_daten(d, alt.get("anlage"))):
@@ -1521,6 +1566,8 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             for k in ("name", "zusammengefuehrt"):
                 if k in felder and felder[k] != alt_p.get(k) and not (leer(felder[k]) and leer(alt_p.get(k))):
                     raise Fehler(403, "Name und Zusammenführung eines Technikers mit Konto ändert nur der Administrator.")
+    if art in ("pruefung", "einsatz") and "ohne_zuweisung" in felder and not (row and felder["ohne_zuweisung"] is None and darf_taetig(ich, "auftraege")):
+        felder = {k: v for k, v in felder.items() if k != "ohne_zuweisung"}      # Vermerk setzt nur der Server; zur Kenntnis nimmt ihn, wer Aufträge ändern darf
     nur_vo = nur_technikerfelder(art, row, felder, weg)   # Starten/Pausieren, Berichtseintrag, Notiz, Fertig melden am Auftrag: nur Sicht nötig (Spec C, Kette Stufe 1)
     V = sicht(d, ich)
     if art == "klaerung" and not klaerung_schreibbar(d, ich, V, geraet):
@@ -1571,18 +1618,16 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
                 if k not in ku and kunde_verweise(d, k) != (0, 0, 0):
                     raise Fehler(403, "Dieser Kunde ist für dich nicht freigegeben.")   # nur eigene oder noch nirgends zugeordnete Kunden
     if not row and not weg:
-        tl = ()
-        if art == "pruefung":
-            tl = pruef_taetigkeiten(felder.get("art"))
-        elif art == "einsatz":
-            tl = (EINSATZ_TAET.get(str(felder.get("art")), "instandsetzung"),)
-        elif art == "auftrag" and not felder.get("intern"):
-            tl = ("auftraege",)          # interne Aufträge entstehen von selbst mit einem Einsatz
-        t = tl[0] if tl else None
-        if tl and not any(darf_taetig(ich, x, anlage_daten(d, felder.get("anlage"))) for x in tl):
+        t = vorgang_taetigkeit(art, felder.get("art")) if art in ("pruefung", "einsatz") else None
+        if art == "auftrag" and not felder.get("intern"):
+            t = "auftraege"          # interne Aufträge entstehen von selbst mit einem Einsatz
+        if t and not darf_taetig(ich, t, anlage_daten(d, felder.get("anlage"))):
             raise Fehler(403, "Die Tätigkeit „%s“ ist für dich nicht freigegeben." % TAETIGKEITEN[t])
         if art in ("pruefung", "einsatz"):
             felder = {k: v for k, v in felder.items() if k not in REV_FELDER}
+            if not cfg.get("geraet") and start_stand(ich, t, anlage_daten(d, felder.get("anlage"))) != "selbst" and not vorgang_zugewiesen(d, ich, art, rid, felder):
+                # Startrecht „nur zugewiesen“ (23.12.2026): begonnene Arbeit geht nicht verloren (offline begonnen, Auftrag inzwischen umverteilt) – das Büro sieht den Vermerk
+                felder["ohne_zuweisung"] = {"von": ich["name"], "zeit": jetzt()}
     vom_server = set()
     if art == "aufgabe" and not weg:
         a_neu = {**(_json(row["d"], {}) if row else {}), **felder}
@@ -2599,11 +2644,16 @@ class Handler(BaseHTTPRequestHandler):
                 if isinstance(rc.get("taetig"), list):
                     sauber["taetig"] = [t for t in rc["taetig"] if t in TAETIGKEITEN or t == "einsaetze"]
                     if rc.get("taetigV"):
-                        sauber["taetigV"] = 2          # Liste nennt die Einsatzarten einzeln (seit 1.4)
+                        # 2: Einsatzarten einzeln (seit 1.4); 3: auch Störung, Meldertausch und Anlagenänderung (23.12.2026)
+                        sauber["taetigV"] = 3 if isinstance(rc["taetigV"], int) and rc["taetigV"] >= 3 else 2
+                if isinstance(rc.get("selbst"), list):  # ohne Zuweisung beginnen (23.12.2026); fehlt die Liste, gilt die Vorgabe der Rolle
+                    sauber["selbst"] = [t for t in rc["selbst"] if t in VORGAENGE]
                 if isinstance(rc.get("taetigHer"), dict):   # abweichende Tätigkeiten je Hersteller („Hekatron“) oder Fabrikat („Hekatron|Integral IP“)
                     her = {str(k)[:120]: [t for t in v if t in TAETIGKEITEN] for k, v in list(rc["taetigHer"].items())[:200] if isinstance(v, list) and str(k).strip()}
                     if her:
                         sauber["taetigHer"] = her
+                        if isinstance(rc.get("taetigV"), int) and rc["taetigV"] >= 3:
+                            sauber["taetigV"] = 3
                 if isinstance(rc.get("stamm"), list):   # Stammdaten-Rechte (20.12.2026); fehlt die Liste, gilt die Vorgabe der Rolle
                     sauber["stamm"] = [t for t in rc["stamm"] if t in STAMM_RECHTE or t in STAMM_ZUSATZ]
                 if isinstance(rc.get("dok"), list):   # Dokument-Rechte (Lastenheft 16.12.2026, 2.6 E); fehlt die Liste, gilt die Vorgabe der Rolle

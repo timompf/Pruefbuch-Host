@@ -41,8 +41,8 @@ try:
         # ---------- Monteur: Anlage ohne Prüf-, IBN- und Stammdaten-Knöpfe, Einsatz ja
         sm = anmelden(b, "mia", "miageheim12", 390)
         sm.goto(U.host + "/#/anlage/a1"); sm.wait_for_selector("#an-vorort", state="attached")
-        k = knoepfe(sm, "pruefungNeu", "einsatzNeu", "anlageBearb", "kundeBearb", "objektBearb", "anVertragskunde", "kontaktNeu")
-        L.pruefe(k["pruefungNeu"] == 0 and k["einsatzNeu"] == 1, "Monteur: kein „Wartung starten“/„Inbetriebnahme“, aber „Einsatz“", k)
+        k = knoepfe(sm, "anHaupt", "anlageBearb", "kundeBearb", "objektBearb", "anVertragskunde", "kontaktNeu")
+        L.pruefe(k["anHaupt"] == 1 and sm.locator('#an-vorgang [data-a="anVorgang"]').count() == 1, "Monteur: beginnt nur die Wartung selbst (23.12.2026)", k)
         # seit 21.12.2026: „Bearbeiten“ bleibt, wird aber zum Änderungsvorschlag; Zuordnungen („ändern“) gibt es nicht
         L.pruefe(k["anlageBearb"] == k["kundeBearb"] == k["objektBearb"] == k["kontaktNeu"] == 1 and k["anVertragskunde"] == 0, "Monteur: Bearbeiten nur als Vorschlag, kein Vertragskunde ändern", k)
         sm.locator('#haupt [data-a="kundeBearb"]').click(); sm.wait_for_selector("dialog[open] .sv-dialoghinweis")
@@ -55,14 +55,15 @@ try:
         # ---------- Techniker: wie bisher
         st = anmelden(b, "tom", "tomgeheim12")
         st.goto(U.host + "/#/anlage/a1"); st.wait_for_selector("#an-vorort", state="attached")
-        k = knoepfe(st, "pruefungNeu", "anlageBearb", "kundeBearb")
-        L.pruefe(k["pruefungNeu"] == 2 and k["anlageBearb"] == 1 and k["kundeBearb"] == 1, "Techniker: Wartung, Inbetriebnahme und Bearbeiten wie bisher", k)
+        k = knoepfe(st, "anHaupt", "anlageBearb", "kundeBearb")
+        L.pruefe(k["anHaupt"] == 1 and st.evaluate("import('./js/fach.js').then(F => F.startStand('inbetriebnahme'))") == "zugewiesen" and k["anlageBearb"] == 1 and k["kundeBearb"] == 1, "Techniker: Wartung selbst, Inbetriebnahme nur zugewiesen, Bearbeiten wie bisher", k)
         # ---------- Administrator: Vorgaben der Rollen – Inbetriebnahme und Kundendaten für Techniker abschalten
         pg.goto(U.host + "/#/einstellungen/benutzer/rechte"); pg.wait_for_selector("#rollenvorgaben")
         kb = '#rollenvorgaben input[data-rolle="Techniker"][data-art="%s"][data-k="%s"]'
-        L.pruefe(pg.locator(kb % ("taetig", "inbetriebnahme")).is_checked() and not pg.locator(kb % ("taetig", "auftraege")).is_checked()
+        ws = '#rollenvorgaben select[data-rolle="Techniker"][data-v="inbetriebnahme"]'      # seit 23.12.2026 Auswahl selbst / nur zugewiesen / nein
+        L.pruefe(pg.input_value(ws) == "zugewiesen" and not pg.locator(kb % ("taetig", "auftraege")).is_checked()
                  and not pg.locator('#rollenvorgaben input[data-rolle="Monteur"][data-art="stamm"][data-k="anlage"]').is_checked(), "Tabelle zeigt die mitgelieferten Vorgaben")
-        pg.locator(kb % ("taetig", "inbetriebnahme")).uncheck(); pg.wait_for_selector(kb % ("stamm", "kunde"))
+        pg.select_option(ws, ""); pg.wait_for_selector(kb % ("stamm", "kunde"))
         pg.locator(kb % ("stamm", "kunde")).uncheck(); pg.wait_for_timeout(300)
         e = hol(pg, "rollenrechte") or {}
         L.pruefe("inbetriebnahme" not in e.get("Techniker", {}).get("taetig", ["inbetriebnahme"]) and "kunde" not in e.get("Techniker", {}).get("stamm", ["kunde"]), "Haken gespeichert (Einstellung „rollenrechte“)", e)
@@ -70,8 +71,8 @@ try:
         for _ in range(2):
             pg.evaluate(SYNC); pg.wait_for_timeout(600); st.evaluate(SYNC); st.wait_for_timeout(600)
         st.goto(U.host + "/#/"); st.goto(U.host + "/#/anlage/a1"); st.wait_for_selector("#an-vorort", state="attached")
-        k = knoepfe(st, "pruefungNeu", "anlageBearb", "kundeBearb")
-        L.pruefe(k["pruefungNeu"] == 1 and k["anlageBearb"] == 1, "Techniker nach geänderter Vorgabe: kein „Inbetriebnahme“, Anlage weiter", k)
+        k = knoepfe(st, "anHaupt", "anlageBearb", "kundeBearb")
+        L.pruefe(k["anHaupt"] == 1 and st.evaluate("import('./js/fach.js').then(F => F.startStand('inbetriebnahme'))") == "" and k["anlageBearb"] == 1, "Techniker nach geänderter Vorgabe: kein „Inbetriebnahme“, Anlage weiter", k)
         L.pruefe(st.evaluate("import('./js/fach.js').then(F => F.nurVorschlag('kunde') && !F.nurVorschlag('anlage'))"), "Techniker ohne Kundendaten-Recht: Kunde nur noch als Vorschlag (seit 21.12.2026)")
         # ---------- Rechte-Dialog: eigene Stammdaten-Auswahl
         pg.goto(U.host + "/#/einstellungen/benutzer"); pg.wait_for_selector('[data-a="bnRechte"]')
