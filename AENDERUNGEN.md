@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Melder aus Plänen erkennen (23.12.2026)
+- **Beschriftungen im Plan werden gelesen:** Nach dem Hochladen einer PDF (oder später über „Melder erkennen …“ am Plan) findet das Programm Angaben aus Meldegruppe und Nummer (3/12, 3-12, 3.12, Gruppe über Nummer).
+- **Vorhandene Melder** werden verknüpft: Marker an der Stelle der Beschriftung.
+- **Fehlende Melder** werden je Meldegruppe vorgeschlagen, mit Meldertyp aus dem Plan oder der Gruppe. Gruppen und einzelne Nummern lassen sich abwählen; angelegt wird erst mit „Übernehmen“.
+- Früher hochgeladene Pläne: PDF einmal erneut wählen, Plan und Marker bleiben. Nicht lesbar sind Scans, Fotos und als Linien gezeichnete Schrift. Der Server braucht Ghostscript, wie bisher für PDF-Pläne.
+- Hilfe: Wiki › Bedienung › „Pläne und Marker“.
+- Dateien: `web/js/planerkennung.js`, `planerkennungui.js` (neu), `planeditor.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `lib/pdfwandler.py`, `server.py` (`plan/seiten` liefert Texte, neu `plan/texte`). Tests: `tests/planerkennung_test.mjs`, `tests/browser_planerkennung.py`, `tests/server_test_v16.py`.
+
 ## Version 1.25.0 – Einstellungen neu gegliedert, Nebeneinander und „Wie die App“, Installation für Windows und Linux (23.12.2026)
 
 ### Ansicht „Nebeneinander“ und Aufbau „Wie die App“ (22.12.2026)

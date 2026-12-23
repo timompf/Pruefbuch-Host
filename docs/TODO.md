@@ -5,8 +5,10 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 
 ## In Arbeit
 - Installation für Windows und Linux (MSI, Flatpak, Linux-Server): umgesetzt mit Version 1.25.0. Von Hand zu prüfen – **Timon**: Fenster des Windows-Setups, Bluetooth aus dem Flatpak, Start nach einem Neustart.
+- Melder aus Plänen erkennen (Claude, Branch `claude/project-thread-zparhw`, 23.12.2026): umgesetzt, Pull Request offen.
 
 ## Geplant
+- Melder aus Plänen erkennen, möglicher Ausbau: Texterkennung (OCR) für Scans und Fotos – braucht ein Zusatzprogramm am Server (z. B. Tesseract), mit dem Auftraggeber klären.
 - Ansicht „Nebeneinander“ und Aufbau „Wie die App“ (22.12.2026, Entwurf `docs/superpowers/specs/2026-12-22-nebeneinander-app-darstellung-design.md`), offen (der Ausbau für Handy und Tablet, Teil 4, ist mit Version 1.25.0 umgesetzt): „Nebeneinander“ für weitere Listen (Kunden, Termine, Instandsetzung); im Aufbau „Wie die App“ die Zahlenkacheln über der Übersicht und die Aktionen der Seite in der oberen Leiste – mit dem Auftraggeber klären.
 - Reiterleisten außerhalb des Auftrags (Anlage, Einstellungen u. a.): bei genug Platz alle Reiter in der Zeile, „Mehr“ nur bei zu schmaler Zeile (Vorgabe 20.12.2026). Ein Ansatz in `web/js/leiste.js` steht im geschlossenen Pull Request #80.
 - Leiste links (wie im Auftrag) auch für Anlage und Einstellungen? – mit dem Auftraggeber klären.
