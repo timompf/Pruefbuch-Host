@@ -1,8 +1,8 @@
 // BMA Servicebuch – Melder aus der Beschriftung eines Plans erkennen (23.12.2026): reine Logik ohne Imports.
 // Eingabe sind die Texte der Planseiten (lib/pdfwandler.py pdf_texte): [{ r: Höhe/Breite, t: [[Text, x, y, h], …] }], x/y relativ zur Seite, h = Schriftgröße/Breite.
 /** Schreibweisen „Meldegruppe/Meldernummer“, die auf Plänen vorkommen */
-export const STILE = { schraeg: '3/12', strich: '3-12', punkt: '3.12', unter: '3 über 12' };
-const TRENNER = { schraeg: '\\/', strich: '[-–]', punkt: '\\.' };
+export const STILE = { beide: '3/12 und 3 - 12', schraeg: '3/12', strich: '3 - 12', punkt: '3.12', unter: '3 über 12' };
+const TRENNER = { beide: '[/\\-–—−]', schraeg: '\\/', strich: '[-–—−]', punkt: '\\.' };
 export const MAX_NR = 99;   // höhere Meldernummern je Gruppe kommen nicht vor – so fallen Maßstäbe (1/100) und Jahreszahlen heraus
 /** Kürzel auf Plänen, die einen Meldertyp des Programms meinen (BHE-Zeichensymbole und übliche Schreibweisen) */
 const KUERZEL = { RMO: 'ORM', OT: 'O/T', RMI: 'ION', WMD: 'TDM', WMM: 'TMM', ASR: 'RAS', RL: 'LRM', WLM: 'LWM', FMM: 'FM', NAM: 'DKM', HFM: 'DKM' };
@@ -51,11 +51,12 @@ export function treffer(texte, stil, typen) {
   }
   return [...J.values()].map(({ f, stellen }) => ({ ref: f.ref, mg: f.mg, nr: f.nr, typ: f.typ, x: f.x, y: f.y, seite: f.seite, mehrfach: stellen.length })).sort((a, b) => a.mg - b.mg || a.nr - b.nr);
 }
-/** Schreibweisen mit Treffern und die Vorauswahl → { stile: [{ stil, n, bekannt }], wahl }. Vorn steht, was am besten zu den angelegten Meldern passt, sonst „3/12“, sonst die häufigste. */
+/** Schreibweisen mit Treffern und die Vorauswahl → { stile: [{ stil, n, bekannt }], wahl }. Vorn steht, was am besten zu den angelegten Meldern passt, sonst „3/12“ und „3 - 12“ (gemischt: beide), sonst die häufigste. */
 export function stileFinden(texte, typen, bekannt = new Set()) {
-  const L = Object.keys(STILE).map(stil => { const T = treffer(texte, stil, typen); return { stil, n: T.length, bekannt: T.filter(t => bekannt.has(t.ref)).length }; }).filter(s => s.n);
-  const wahl = [...L].sort((a, b) => b.bekannt - a.bekannt || (b.stil === 'schraeg') - (a.stil === 'schraeg') || b.n - a.n)[0]?.stil || '';
-  return { stile: L, wahl };
+  const L = Object.keys(STILE).map(stil => { const T = treffer(texte, stil, typen); return { stil, n: T.length, bekannt: T.filter(t => bekannt.has(t.ref)).length }; }), je = k => L.find(s => s.stil === k).n;
+  const stile = L.filter(s => s.n && (s.stil !== 'beide' || (je('schraeg') && je('strich')))), rang = { beide: 3, schraeg: 2, strich: 1 };
+  const wahl = [...stile].sort((a, b) => b.bekannt - a.bekannt || (rang[b.stil] || 0) - (rang[a.stil] || 0) || b.n - a.n)[0]?.stil || '';
+  return { stile, wahl };
 }
 /** Treffer mit Bestand vergleichen. melder: [{ key, art, adresse }] (angelegt) · aufPlan: Set der Melder, die auf diesem Plan schon einen Marker haben · gruppen: Meldegruppen der Anlage
  *  → { liegt: [treffer], verknuepfen: [{ …treffer, melder }], neu: [{ mg, vorhanden, ersatz, laut, melder: [treffer] }] }
