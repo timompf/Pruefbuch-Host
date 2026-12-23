@@ -83,6 +83,27 @@ try:
     pruefe(s == 200 and len(x.get("seiten", [])) == 1, "Bild (PNG) ergibt eine Seite", (s, x))
     s, x = req(U.host, "/api/plan/seiten?anlage=a2&name=Bild.png", None, U.tok["tom"], "POST", roh=png)
     pruefe(s == 403, "Plan an fremder Anlage abgelehnt", (s, x))
+    # Melder erkennen (23.12.2026): Texte der PDF mit ihrer Lage, beim Hochladen und nachträglich
+    pdfwandler.EIGEN["gs"] = ""
+    from helfer.plan_pdf import plan_pdf, MELDER
+    beschriftet = plan_pdf([MELDER, [(421, 297.5, "2/1", 10)], []])
+    if pdfwandler.gs_pfad():
+        s, x = req(U.host, "/api/plan/seiten?anlage=a1&name=Melder.pdf", None, U.tok["tom"], "POST", roh=beschriftet)
+        T = x.get("texte") or []
+        w = {t[0]: t for t in (T[0]["t"] if T else [])}
+        pruefe(s == 200 and len(T) == 3 and {"1/1", "001/003", "5/2 DKM", "DKM"} <= set(w) and T[2]["t"] == [], "Beschriftungen je Seite gelesen, leere Seite bleibt leer", (s, T))
+        pruefe(abs(w["1/1"][1] - 156 / 842) < 0.01 and abs(w["1/1"][2] - (595 - 423) / 595) < 0.01 and T[1]["t"][0][:1] == ["2/1"] and abs(T[1]["t"][0][2] - 0.495) < 0.01, "Lage relativ zur Seite", (w.get("1/1"), T[1]))
+        s, y = req(U.host, "/api/plan/texte?anlage=a1", None, U.tok["tom"], "POST", roh=beschriftet)
+        pruefe(s == 200 and [[t[0] for t in q["t"]] for q in y["texte"]] == [[t[0] for t in q["t"]] for q in T] and abs(y["texte"][0]["t"][0][1] - T[0]["t"][0][1]) < 0.005, "nachträglich gelesen: dieselben Texte an derselben Stelle", y)
+        # Leerzeichen zwischen den Zeichen oder nicht, auch wenn Gruppe, Trenner und Nummer einzeln gezeichnet sind (Rückmeldung vom 24.12.2026)
+        stuecke = [q for i, g in enumerate((0, 3, 6, 9, 12)) for q in ((60, 500 - i * 30, "4", 9), (65 + g, 500 - i * 30, "/-"[i % 2], 9), (68 + 2 * g, 500 - i * 30, str(20 + i), 9))]
+        s, y = req(U.host, "/api/plan/texte?anlage=a1", None, U.tok["tom"], "POST", roh=plan_pdf([stuecke + [(60, 100, "3   -   7", 9), (300, 100, "5/1", 9), (320, 100, "5/2", 9)]]))
+        t = [q[0] for q in y["texte"][0]["t"]]
+        pruefe([q.replace(" ", "") for q in t[:5]] == ["4/20", "4-21", "4/22", "4-23", "4/24"] and t[5:] == ["3 - 7", "5/1", "5/2"], "einzeln gezeichnete Stücke zusammengesetzt, benachbarte Beschriftungen getrennt", t)
+    s, x = req(U.host, "/api/plan/texte?anlage=a1", None, U.tok["tom"], "POST", roh=png)
+    pruefe(s == 422 and "PDF" in x.get("fehler", ""), "Beschriftungen lesen: Bild abgelehnt", (s, x))
+    s, x = req(U.host, "/api/plan/texte?anlage=a2", None, U.tok["tom"], "POST", roh=beschriftet)
+    pruefe(s == 403, "Beschriftungen lesen an fremder Anlage abgelehnt", (s, x))
     for art in ("plan", "marker", "messpunkt"):
         s, x = sync_roh(U, U.tok["tom"], {"id": art + "1", "art": art, "basis": 0, "felder": {"anlage": "a1", "name": "x"}})
         pruefe(not x.get("fehler"), "Datensatzart %s speicherbar" % art, x)

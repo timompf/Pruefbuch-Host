@@ -35,7 +35,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-VERSION = "1.25.0"
+VERSION = "1.26.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
@@ -2304,6 +2304,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.dateien(m, teile[1] if len(teile) > 1 else "", q, ich)
         if a == "plan" and len(teile) > 1 and teile[1] == "seiten" and m == "POST":
             return self.plan_seiten(q, ich)
+        if a == "plan" and len(teile) > 1 and teile[1] == "texte" and m == "POST":
+            return self.plan_texte(q, ich)
         if a == "dokument" and len(teile) > 1 and teile[1] == "pdf" and m == "POST":
             return self.dokument_pdf(q, ich)
         if a == "konflikte":
@@ -2756,6 +2758,7 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
         name = (g("name").strip() or "Plan")[:160]
         inhalt = self.body(int(cfg["max_upload_mb"]) * 1048576)
+        texte = []
         if inhalt[:5] == b"%PDF-":
             import pdfwandler
             try:
@@ -2765,6 +2768,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:      # Zeitlimit, Fehler von Ghostscript
                 raise Fehler(422, "Die PDF konnte nicht gewandelt werden (%s)." % e)
             seiten = [(b, "png") for b in bilder]
+            texte = pdfwandler.pdf_texte(inhalt, [(b * 72 / 110, h * 72 / 110) for b, h in map(pdfwandler.png_groesse, bilder)])   # 110 dpi wie pdf_seiten
         elif inhalt[:8] == b"\x89PNG\r\n\x1a\n":
             seiten = [(inhalt, "png")]
         elif inhalt[:3] == b"\xff\xd8\xff":
@@ -2781,7 +2785,26 @@ class Handler(BaseHTTPRequestHandler):
                        json.dumps({"planseite": i + 1}, ensure_ascii=False)))
             ids.append(nid)
         K.zustand["dateien"] = True
-        return self.antwort(200, {"seiten": ids})
+        return self.antwort(200, {"seiten": ids, "texte": texte})
+
+    def plan_texte(self, q, ich):
+        """Melder erkennen (23.12.2026) bei Plänen, die ohne Texte gespeichert sind: dieselbe PDF noch einmal lesen; abgelegt wird nichts."""
+        self.darf(ich, 1)
+        anlage = (q.get("anlage") or [""])[0]
+        V = sicht(db(), ich)
+        if not anlage or (V is not None and anlage not in V):
+            raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
+        inhalt = self.body(int(cfg["max_upload_mb"]) * 1048576)
+        if inhalt[:5] != b"%PDF-":
+            raise Fehler(422, "Bitte die PDF-Datei des Plans wählen – aus Bildern lassen sich keine Beschriftungen lesen.")
+        import pdfwandler
+        try:
+            bilder = pdfwandler.pdf_seiten(inhalt, dpi=36)   # nur für Seitenzahl und -größe
+        except pdfwandler.KeinGhostscript:
+            raise Fehler(422, "Zum Lesen der Beschriftungen braucht der Server Ghostscript (einstellungen.json „ghostscript“).")
+        except Exception as e:
+            raise Fehler(422, "Die PDF konnte nicht gelesen werden (%s)." % e)
+        return self.antwort(200, {"texte": pdfwandler.pdf_texte(inhalt, [(b * 2, h * 2) for b, h in map(pdfwandler.png_groesse, bilder)])})
 
     def dateien(self, m, fid, q, ich):
         d = db()

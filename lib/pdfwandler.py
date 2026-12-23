@@ -3,7 +3,7 @@
   ohne Fenster (headless). Windows hat Edge immer. Eigener Pfad: einstellungen.json "pdf_browser" (oder Umgebungsvariable SB_PDF_BROWSER).
 - Pläne verkleinern: Ghostscript, wenn installiert. Eigener Pfad: einstellungen.json "ghostscript" (oder Umgebungsvariable SB_GS).
 """
-import os, shutil, subprocess, sys, tempfile, threading
+import html, os, re, shutil, subprocess, sys, tempfile, threading
 from pathlib import Path
 
 ZEITLIMIT = 90
@@ -165,3 +165,82 @@ def pdf_seiten(daten, dpi=110, timeout=180, max_seiten=60):
         if r.returncode != 0 or not seiten:
             raise ValueError("Die PDF konnte nicht in Bilder gewandelt werden.")
         return [x.read_bytes() for x in seiten]
+
+
+# ---------- Beschriftungen aus Plänen lesen (Melder erkennen, 23.12.2026) – Ghostscript, nur am Server ----------
+MAX_TEXTE = 4000          # je Seite
+MAX_TEXTE_GESAMT = 12000  # je Plan (die Texte stehen am Datensatz des Plans und gehen auf alle Geräte)
+_SPAN = re.compile(r'<span bbox="(-?\d+) (-?\d+) (-?\d+) (-?\d+)"[^>]*? size="([\d.]+)"[^>]*>(.*?)</span>', re.S)
+_ZEICHEN = re.compile(r'<char [^>]*? c="([^"]*)"')
+_TRENNER = re.compile(r"[/.\-–—−]")
+_FERTIG = re.compile(r"\d\s*[/.\-–—−]\s*\d")
+_WICHTIG = re.compile(r"\d|^[A-Za-zÄÖÜ/]{1,6}$")   # Nummern und mögliche Kürzel von Meldertypen; Raumnamen und Legenden bleiben weg
+
+
+def png_groesse(b):
+    """(Breite, Höhe) eines PNG aus dem Dateikopf."""
+    return int.from_bytes(b[16:20], "big"), int.from_bytes(b[20:24], "big")
+
+
+def _anschluss(links, rechts, abstand):
+    """Gehören zwei Stücke derselben Zeile zusammen? abstand in Schriftgrößen. Um „/“, „-“ und „.“ sind größere Lücken erlaubt („3   -   12“),
+    zwei vollständige Beschriftungen nebeneinander („5/1  5/2“) bleiben getrennt."""
+    if _FERTIG.search(links) and _FERTIG.search(rechts):
+        return False
+    trenner = _TRENNER.search(links[-1:]) or _TRENNER.search(rechts[:1])
+    return -0.3 <= abstand <= (1.6 if trenner else 0.8)
+
+
+def texte_ordnen(seite, breite, hoehe):
+    """Eine Seite der Ghostscript-Ausgabe (txtwrite, TextFormat=0; Koordinaten in Punkt, y nach unten) → [[Text, x, y, h]].
+    x, y = Mitte des Textes relativ zur Seite (0…1), h = Schriftgröße relativ zur Breite. Zeichnungsprogramme schreiben „3“ „/“ „12“ oft als
+    einzelne Stücke: Was in derselben Zeile unmittelbar anschließt, wird zusammengesetzt."""
+    stuecke = []
+    for m in _SPAN.finditer(seite):
+        x0, y0, x1, y1 = (int(m.group(i)) for i in range(1, 5))
+        t = html.unescape("".join(_ZEICHEN.findall(m.group(6))))
+        gr = float(m.group(5)) or 1.0
+        waagrecht = abs(y1 - y0) <= 1
+        v = stuecke[-1] if stuecke else None
+        if v and waagrecht and v["w"] and abs(v["y0"] - y0) <= 0.2 * gr and abs(v["gr"] - gr) < 0.2 * gr and _anschluss(v["t"], t, (x0 - v["x1"]) / gr):
+            v["t"] += (" " if x0 - v["x1"] > 0.3 * gr else "") + t
+            v["x1"] = max(v["x1"], x1)
+        else:
+            stuecke.append({"t": t, "x0": x0, "y0": y0, "x1": x1, "y1": y1, "gr": gr, "w": waagrecht})
+    aus = []
+    for s in stuecke:
+        t = re.sub(r"\s+", " ", s["t"]).strip()
+        if not t or len(t) > 40 or not _WICHTIG.search(t):
+            continue
+        # y ist die Grundlinie: bei waagrechtem Text liegt die Mitte ein Drittel der Schriftgröße darüber
+        x, y = (s["x0"] + s["x1"]) / 2 / breite, ((s["y0"] + s["y1"]) / 2 - (s["gr"] * 0.35 if s["w"] else 0)) / hoehe
+        if 0 <= x <= 1 and 0 <= y <= 1:
+            aus.append([t, round(x, 4), round(y, 4), round(s["gr"] / breite, 5)])
+    return aus[:MAX_TEXTE]
+
+
+def pdf_texte(daten, groessen, timeout=120):
+    """Beschriftungen je Seite: [{"r": Höhe/Breite, "t": [[Text, x, y, h], …]}]. groessen = Seitengrößen in Punkt [(b, h), …] wie die Seitenbilder.
+    Ohne Text (Scan, als Linien gezeichnete Schrift) bleiben die Listen leer. Fehler → [] – der Plan selbst ist davon unabhängig."""
+    gs = gs_pfad()
+    if gs is None or not groessen:
+        return []
+    try:
+        with tempfile.TemporaryDirectory(prefix="sb_gs_") as d:
+            quelle, ziel = Path(d) / "ein.pdf", Path(d) / "text.xml"
+            quelle.write_bytes(daten)
+            subprocess.run([gs, "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-sDEVICE=txtwrite", "-dTextFormat=0", "-dFirstPage=1", "-dLastPage=%d" % len(groessen),
+                            "-sOutputFile=%s" % ziel, str(quelle)], capture_output=True, timeout=timeout,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform.startswith("win") else 0)
+            roh = ziel.read_text(encoding="utf-8", errors="replace")
+    except (OSError, subprocess.SubprocessError):
+        return []
+    seiten = re.findall(r"<page>(.*?)</page>", roh, re.S)
+    if len(seiten) != len(groessen):   # Zuordnung zur Seite wäre unsicher
+        return []
+    aus, rest = [], MAX_TEXTE_GESAMT
+    for s, (b, h) in zip(seiten, groessen):
+        t = texte_ordnen(s, b, h)[:rest]
+        rest -= len(t)
+        aus.append({"r": round(h / b, 4), "t": t})
+    return aus
