@@ -962,6 +962,11 @@ dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wi
 .tn-tab td.aktion{white-space:nowrap}.tn-tab td.aktion>.b{margin-left:4px}
 #bsb-svg .geraet.hervor>rect:first-of-type,#bsb-svg .geraet.hervor>circle:first-of-type,#bsb-svg .geraet.hervor>path:first-of-type{stroke:#e65100;stroke-width:3}#bsb-svg .geraet.hervor{filter:drop-shadow(0 0 5px #ff9800)}
 /* Gerätelisten unter dem Plan (Liste 13.12.2026) */
+/* Melder erkennen: je Meldegruppe Haken, Meldertyp und die Nummern in festen Spalten */
+.pe-gruppen{list-style:none;padding:0;margin:6px 0}.pe-gruppen>li{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,1.4fr) minmax(0,1.4fr);gap:6px 14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--linie)}.pe-gruppen>li:last-child{border-bottom:0}
+.pe-gruppen select{width:100%;min-width:0}.pe-gruppen details{min-width:0;overflow-wrap:anywhere}.pe-gruppen summary{cursor:pointer}.pe-gruppen details[open]{grid-column:1/-1}
+.pe-melder{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:4px 10px;padding:6px 0}.pe-nummern{overflow-wrap:anywhere;margin-top:2px}
+@media (max-width:600px),(max-width:960px) and (max-height:480px){.pe-gruppen>li{grid-template-columns:minmax(0,1fr)}.pe-gruppen summary{padding:11px 0}.pe-gruppen .check,.pe-melder .check{min-height:44px;display:flex;align-items:center}}
 .plgeraete{margin-top:12px}.plgeraete>summary{cursor:pointer;font-weight:600}.pg-leiste{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;padding:0;border:0;background:none}
 .pg-tab td.pg-a,.pg-tab th.pg-a{background:color-mix(in srgb,var(--linie) 22%,transparent)}
 .pg-tab td{vertical-align:middle}.pg-tab td.aktion{white-space:nowrap}.pg-tab td.aktion>.b{margin-left:4px}.pg-tab tr.gewaehlt>td{background:var(--akzent-h)}.pg-unt{color:var(--mut)}

@@ -8,6 +8,7 @@ import { S, hol, liste, speichere, loesche, api, dateiUrl, dateiAblegen, dateien
 import * as F from './fach.js';
 import * as P from './plaene.js';
 import { geraeteHtml } from './plangeraete.js';
+import * as ER from './planerkennungui.js';
 import { messTabelleHtml } from './messungui.js';
 import * as RA from './rahmen.js';
 import * as ME from './messung.js';
@@ -21,6 +22,7 @@ export const markerVon = planId => liste('marker', m => m.plan === planId);
 /** Melder für die Auswahl am Marker: Anlage plus Entwurf einer IBN (geprueft: Set geprüfter Schlüssel) – setzt ibn.js */
 let KONTEXT = { melder: aid => F.melderVon(hol(aid)).map(m => ({ key: m.key, art: m.art, ort: m.ort })), geprueft: () => new Set(), pid: '' };
 export const kontextSetzen = k => { KONTEXT = { ...KONTEXT, ...k }; };
+export const melderKontext = aid => KONTEXT.melder(aid);
 const ZUSTAND = { r: 0.7, dunkel: 0, ebene: 'melder', setzen: false, mg: '', nurUngeprueft: false, eigeneAus: false, seite: 1, darstellung: 'symbol', aus: new Set(), vorgang: '',
   zoom: 1, zeigen: { nr: true, typ: false, notiz: false, adr: true }, mitte: null, adrHinweis: (() => { try { return localStorage.getItem('sb_adrHinweis') !== '0'; } catch (e) { return true; } })(),
   vor: { typ: '', mg: '', nr: '', zaehlen: 'nr', zusatz: '', direkt: true, adrAn: false, adr: '', adrMax: '' },   // Voreinstellungen neuer Melder-Marker (Wunsch 11.12.2026)
@@ -55,24 +57,28 @@ export function planBibliothek(el, aid, { rueck = '' } = {}) {
 A.plNeu = async el => {
   const au = el.dataset.auftrag && hol(el.dataset.auftrag), AN = au ? F.auftragAnlagen(au) : [el.dataset.aid];
   const SW = await import('./suchwahl.js'), ob0 = hol(AN[0])?.objekt || '';
+  let pdfGewaehlt = false;
   const ok = await dialog('Plan hochladen', `<div class="raster">${felder([['name', 'Bezeichnung', 'text', { pflicht: true, max: 120, platz: 'z. B. Grundriss EG' }]], {}, 'pl-')}
     <div class="feld breit"><span>Objekt (der Plan gilt für alle Anlagen des Objekts)</span>${SW.wahlFeld('pl-objekt', 'objekt', ob0, { leer: '– nur diese Anlage –' })}</div>
     <label class="feld breit"><span>Datei (PDF oder Bild)</span><input type="file" id="pl-datei" accept=".pdf,image/png,image/jpeg" required></label></div>`, {
     okText: 'Hochladen', beiOk: async d => {
       pflicht(d); const f = $('#pl-datei', d).files[0]; if (!f) throw new Error('Bitte eine Datei wählen.');
       const objekt = $('#pl-objekt', d)?.value || '', aid = AN.find(a => objekt && hol(a)?.objekt === objekt) || AN[0] || el.dataset.aid;   // Ablage und Sichtbarkeit über eine Anlage des Objekts
-      const name = lesen(d).name, id = 'pl' + uid(), buf = await f.arrayBuffer();
-      let seiten;
-      try { seiten = (await api(`plan/seiten?${new URLSearchParams({ anlage: aid, name: f.name, plan: id })}`, { methode: 'POST', roh: buf })).seiten; }
+      const name = lesen(d).name, id = 'pl' + uid(), buf = await f.arrayBuffer(); pdfGewaehlt = /pdf/i.test(f.type || f.name);
+      let seiten, texte = [];
+      try { ({ seiten, texte = [] } = await api(`plan/seiten?${new URLSearchParams({ anlage: aid, name: f.name, plan: id })}`, { methode: 'POST', roh: buf })); }
       catch (e) {
         if (/pdf/i.test(f.type || f.name)) throw new Error(e.code ? e.message : 'PDF-Pläne brauchen die Verbindung zum Server (Seiten werden dort in Bilder gewandelt). Ohne Verbindung: Plan als Bild hochladen.');
         seiten = [await dateiAblegen({ anlage: aid, name: f.name, kat: 'Plan', bezug: 'plan:' + id, blob: f })];
       }
-      speichere('plan', id, { anlage: aid, ...(objekt ? { objekt } : {}), name, seiten, ebenen: Object.keys(P.EBENEN), von: S.benutzer.name, zeit: jetztIso() });
+      speichere('plan', id, { anlage: aid, ...(objekt ? { objekt } : {}), name, seiten, ...(texte.some(s => s.t?.length) ? { texte } : {}), ebenen: Object.keys(P.EBENEN), von: S.benutzer.name, zeit: jetztIso() });
       return id;
     }
   });
-  if (ok) { toast('Plan hochgeladen.'); UI.neuZeichnen(); }
+  if (!ok) return;
+  const K = melderKontext(hol(ok).anlage), ohneText = pdfGewaehlt && !ER.erkannt(ok);   // 23.12.2026: Beschriftungen „3/12“ im Plan gleich anbieten
+  toast(ohneText ? 'Plan hochgeladen. Beschriftungen von Meldern wurden darin nicht erkannt.' : 'Plan hochgeladen.'); UI.neuZeichnen();
+  if (ER.lohnt(ok, K) && await ER.erkennen(ok, K)) location.hash = `#/plan/${ok}?zurueck=${encodeURIComponent(location.hash)}`;
 };
 
 /** Schaltfläche mit zwei Zuständen (Liste 13.12.2026, statt Checkbox): aus = normale Schaltfläche, an = Akzentfarbe */
@@ -99,7 +105,7 @@ export async function planAnsicht(el, planId, o = {}) {
   FARBEN = Object.fromEntries(P.ebenenVon(p).map(e => [e.id, e]));
   DOPPELT = ZUSTAND.adrHinweis ? P.doppelteAdr(adrGruppe(p.anlage)) : new Set();
   el.innerHTML = `${o.rahmen ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="${esc(H.zurueck)}">${a ? esc(F.anlageTitel(a)) : 'Anlage'}</a> › Plan</p>`}
-    <div class="titelzeile editorkopf"><${HT}><a class="b klein zurueck" href="${esc(H.zurueck)}" data-zurueck title="Zurück (Alt + ←)">← Zurück</a> ${esc(p.name)} ${p.gesperrt ? '<span class="marke grau">Planstand (nicht bearbeitbar)</span>' : ''}</${HT}><div class="knopfreihe">${p.kopieVon ? '' : `<button class="b klein" data-a="plAblegen" data-plan="${esc(planId)}" title="Den Plan, wie er gerade zu sehen ist, als PDF unter Dokumente › Dateien und als Planstand ablegen">Unter Dokumente ablegen …</button>`}${n > 1 ? `<button class="b" data-a="plSeite" data-d="-1" ${ZUSTAND.seite <= 1 ? 'disabled' : ''}>‹</button><span>Seite ${ZUSTAND.seite} / ${n}</span><button class="b" data-a="plSeite" data-d="1" ${ZUSTAND.seite >= n ? 'disabled' : ''}>›</button>` : ''}</div></div>
+    <div class="titelzeile editorkopf"><${HT}><a class="b klein zurueck" href="${esc(H.zurueck)}" data-zurueck title="Zurück (Alt + ←)">← Zurück</a> ${esc(p.name)} ${p.gesperrt ? '<span class="marke grau">Planstand (nicht bearbeitbar)</span>' : ''}</${HT}><div class="knopfreihe">${ed && !p.kopieVon ? `<button class="b klein" data-a="plErkennen" data-plan="${esc(planId)}" title="Beschriftungen wie 3/12 im Plan lesen, mit den angelegten Meldern verknüpfen und fehlende Melder vorschlagen">Melder erkennen …</button>` : ''}${p.kopieVon ? '' : `<button class="b klein" data-a="plAblegen" data-plan="${esc(planId)}" title="Den Plan, wie er gerade zu sehen ist, als PDF unter Dokumente › Dateien und als Planstand ablegen">Unter Dokumente ablegen …</button>`}${n > 1 ? `<button class="b" data-a="plSeite" data-d="-1" ${ZUSTAND.seite <= 1 ? 'disabled' : ''}>‹</button><span>Seite ${ZUSTAND.seite} / ${n}</span><button class="b" data-a="plSeite" data-d="1" ${ZUSTAND.seite >= n ? 'disabled' : ''}>›</button>` : ''}</div></div>
     <div class="planleiste"><b class="pl-gruppe">Ansicht</b><div class="werkzeug planwerkzeug" id="pl-ansicht">
       <label class="pw-feld">Plan abdunkeln <input type="range" id="pl-dunkel" min="0" max="80" value="${ZUSTAND.dunkel}" data-i="plDunkel"></label>
       <span class="zoomwahl pw-feld"><span class="pw-name">Zoom</span><button class="b klein" data-a="plZoom" data-d="-1" title="Verkleinern (−)" ${ZUSTAND.zoom <= 1 ? 'disabled' : ''}>−</button><span id="pl-zoomwert">${Math.round(ZUSTAND.zoom * 100)} %</span><button class="b klein" data-a="plZoom" data-d="1" title="Vergrößern (+)" ${ZUSTAND.zoom >= 8 ? 'disabled' : ''}>＋</button><button class="b klein" data-a="plZoom" data-d="0" title="Ganzen Plan zeigen (0)" ${ZUSTAND.zoom > 1 ? '' : 'disabled'}>Einpassen</button></span></div>
