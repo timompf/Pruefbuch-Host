@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=BMA Servicebuch
+Comment=Wartung, Inbetriebnahme und Instandsetzung von Brandmeldeanlagen – auch offline
+Exec=bma-servicebuch laptop
+Icon=io.github.timompf.Servicebuch
+Terminal=false
+StartupNotify=false
+Categories=Office;
+Keywords=Wartung;Brandmeldeanlage;BMA;Prüfung;
+Actions=beenden;
+
+[Desktop Action beenden]
+Name=Servicebuch beenden
+Exec=bma-servicebuch beenden

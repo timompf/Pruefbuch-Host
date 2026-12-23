@@ -11,6 +11,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs: { ver: "${{ steps.v.outputs.ver }}" }
     steps:
       - name: Quelltext holen
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -40,3 +41,17 @@ jobs:
           if [ -z "$T" ]; then echo "Kein ANDROID_DISPATCH_TOKEN – App-Bau in pruefbuch-android bitte dort von Hand starten."; exit 0; fi
           curl -fsS -X POST -H "Authorization: Bearer $T" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${{ github.repository_owner }}/pruefbuch-android/dispatches" -d '{"event_type":"host-release","client_payload":{"ref":"main"}}'
+  # Installationen bauen, prüfen und an das Release hängen. Scheitert das, bleibt das Release mit dem ZIP bestehen.
+  installation:
+    needs: release
+    permissions: { contents: read }
+    uses: ./.github/workflows/installation.yml
+  anhaengen:
+    name: Installationen an das Release hängen
+    needs: [release, installation]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "installation-*", merge-multiple: true, path: dateien }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: gh release upload "v${{ needs.release.outputs.ver }}" dateien/* --clobber

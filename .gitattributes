@@ -3,3 +3,6 @@ docs/ export-ignore
 .github/ export-ignore
 CLAUDE.md export-ignore
 MITARBEIT.md export-ignore
+installation/ export-ignore
+tests/installation_* export-ignore
+*.sh text eol=lf
