@@ -9,6 +9,8 @@ for (const [s, soll] of [['3/12', '3/12'], ['003/012', '3/12'], ['3 / 12', '3/12
 for (const s of ['Blatt 1/2', 'M 1/100', '1/100', '0/3', '3/0', '12/2026', '12/24 V', '1/2/3', '3/1-5', 'ORM', '3', '3,5/2']) t(l(s) === null, `nicht als Melder gelesen: ${s}`, l(s));
 t(l('3-12', 'strich') === '3/12' && l('3.12', 'punkt') === '3/12' && l('23.12.2026', 'punkt') === null && l('2.75 m', 'punkt') === null, 'Strich und Punkt; Datum und Maß nicht');
 for (const x of ['3 - 12', '3 – 12', '3 — 12', '3 − 12', '003 - 012', 'MG 3 - 12']) t(l(x, 'strich') === '3/12', `Strich mit Leerzeichen: ${x}`, l(x, 'strich'));
+for (const [stil, z] of [['schraeg', '/'], ['strich', '-'], ['punkt', '.'], ['beide', '/'], ['beide', '-']]) for (const x of [`3${z}12`, `3 ${z} 12`, `3${z} 12`, `3 ${z}12`, `3   ${z}   12`, `3\u00a0${z}\u00a012`, `MG3${z}12`, `MG 3 ${z} 12`]) t(l(x, stil) === '3/12', `${stil}, mit und ohne Leerzeichen: „${x}“`, l(x, stil));
+t(l('3/12ORM') === '3/12 ORM' && l('ORM3 / 12') === '3/12 ORM' && l('12/24V') === null, 'Kürzel mit und ohne Leerzeichen');
 t(l('3 - 12 ORM', 'strich') === '3/12 ORM' && l('08 - 16 Uhr', 'strich') === null && l('3 - 12 - 4', 'strich') === null, 'Strich mit Kürzel; Uhrzeit und Mehrfachangaben nicht');
 { const T = E.treffer(S(['3/1', 0.1, 0.1, h], ['3 - 2', 0.2, 0.1, h], ['3.3', 0.3, 0.1, h]), 'beide', TYPEN);
   t(T.map(x => x.ref).join() === '3/1,3/2', 'beide Schreibweisen im selben Plan', T); }

@@ -95,6 +95,11 @@ try:
         pruefe(abs(w["1/1"][1] - 156 / 842) < 0.01 and abs(w["1/1"][2] - (595 - 423) / 595) < 0.01 and T[1]["t"][0][:1] == ["2/1"] and abs(T[1]["t"][0][2] - 0.495) < 0.01, "Lage relativ zur Seite", (w.get("1/1"), T[1]))
         s, y = req(U.host, "/api/plan/texte?anlage=a1", None, U.tok["tom"], "POST", roh=beschriftet)
         pruefe(s == 200 and [[t[0] for t in q["t"]] for q in y["texte"]] == [[t[0] for t in q["t"]] for q in T] and abs(y["texte"][0]["t"][0][1] - T[0]["t"][0][1]) < 0.005, "nachträglich gelesen: dieselben Texte an derselben Stelle", y)
+        # Leerzeichen zwischen den Zeichen oder nicht, auch wenn Gruppe, Trenner und Nummer einzeln gezeichnet sind (Rückmeldung vom 24.12.2026)
+        stuecke = [q for i, g in enumerate((0, 3, 6, 9, 12)) for q in ((60, 500 - i * 30, "4", 9), (65 + g, 500 - i * 30, "/-"[i % 2], 9), (68 + 2 * g, 500 - i * 30, str(20 + i), 9))]
+        s, y = req(U.host, "/api/plan/texte?anlage=a1", None, U.tok["tom"], "POST", roh=plan_pdf([stuecke + [(60, 100, "3   -   7", 9), (300, 100, "5/1", 9), (320, 100, "5/2", 9)]]))
+        t = [q[0] for q in y["texte"][0]["t"]]
+        pruefe([q.replace(" ", "") for q in t[:5]] == ["4/20", "4-21", "4/22", "4-23", "4/24"] and t[5:] == ["3 - 7", "5/1", "5/2"], "einzeln gezeichnete Stücke zusammengesetzt, benachbarte Beschriftungen getrennt", t)
     s, x = req(U.host, "/api/plan/texte?anlage=a1", None, U.tok["tom"], "POST", roh=png)
     pruefe(s == 422 and "PDF" in x.get("fehler", ""), "Beschriftungen lesen: Bild abgelehnt", (s, x))
     s, x = req(U.host, "/api/plan/texte?anlage=a2", None, U.tok["tom"], "POST", roh=beschriftet)

@@ -11,9 +11,9 @@ export function typAus(text, typen) {
   const t = String(text || '').trim().toUpperCase();
   return typen.includes(t) ? t : typen.includes(KUERZEL[t]) ? KUERZEL[t] : '';
 }
-/** Text → { mg, nr, typ } oder null. Erlaubt sind „3/12“, „003/012“, „MG 3/12“, „ORM 3/12“, „3/12 ORM“ – sonst nichts (z. B. „Blatt 1/2“, „12/24 V“, „1/2/3“). */
+/** Text → { mg, nr, typ } oder null. Erlaubt sind „3/12“, „003/012“, „MG 3/12“, „ORM 3/12“, „3/12 ORM“, überall mit und ohne Leerzeichen – sonst nichts (z. B. „Blatt 1/2“, „12/24 V“, „1/2/3“). */
 export function lesen(text, stil, typen) {
-  const m = new RegExp(`^(?:(\\p{L}[\\p{L}/]*)[.:]?\\s*)?(\\d{1,4})\\s?${TRENNER[stil]}\\s?(\\d{1,3})(?:\\s+(\\p{L}[\\p{L}/]*))?$`, 'u').exec(String(text || '').trim());
+  const m = new RegExp(`^(?:(\\p{L}[\\p{L}/]*)[.:]?\\s*)?(\\d{1,4})\\s*${TRENNER[stil]}\\s*(\\d{1,3})(?:\\s*(\\p{L}[\\p{L}/]*))?$`, 'u').exec(String(text || '').trim());
   if (!m || !+m[2] || !+m[3] || +m[3] > MAX_NR) return null;
   const vor = typAus(m[1], typen), nach = typAus(m[4], typen);
   if (m[1] && !vor && !/^(MG|MELDER)$/i.test(m[1])) return null;
