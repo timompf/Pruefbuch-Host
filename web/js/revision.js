@@ -51,7 +51,7 @@ export const revMarke = x => inRev(x) ? ` <span class="marke gelb">in Bearbeitun
 
 A.revStart = async el => { await revBeginnen(el.dataset.art, hol(el.dataset.id)); };
 /** Revision beginnen (Dialog „Protokoll bearbeiten“). vorbelegt: Felder, die gleich in die Revision geschrieben werden (z. B. ein übernommener
- *  Wert aus Einstellungen › Geräte & Abgleich › Gleichzeitige Änderungen, P4.4); hinweis: Zeile im Dialog dazu. → true, wenn begonnen */
+ *  Wert aus Einstellungen › Geräte & Abgleich › Konflikte, P4.4); hinweis: Zeile im Dialog dazu. → true, wenn begonnen */
 export async function revBeginnen(art, x, { vorbelegt = null, hinweis = '', bem = '', konflikt = null } = {}) {
   if (!x || !revErlaubt(x)) return false;
   const n = revNr(x) + 1;
@@ -65,7 +65,7 @@ export async function revBeginnen(art, x, { vorbelegt = null, hinweis = '', bem 
   if (vorbelegt) speichere(art, x.id, vorbelegt);
   if (konflikt) konfliktMerken(x.id, n, konflikt);   // konflikt = { id, feld, wert, teil } (M3)
   toast(`Bearbeitung begonnen (${revName(n)}).`);
-  if (art === 'pruefung') location.hash = `#/${x.art === 'Inbetriebnahme' ? 'ibn' : 'pruefung'}/${x.id}`; else if (vorbelegt) location.hash = `#/einsatz/${x.id}`;   // aus Einstellungen › Geräte & Abgleich › Gleichzeitige Änderungen zum Einsatz
+  if (art === 'pruefung') location.hash = `#/${x.art === 'Inbetriebnahme' ? 'ibn' : 'pruefung'}/${x.id}`; else if (vorbelegt) location.hash = `#/einsatz/${x.id}`;   // aus Einstellungen › Geräte & Abgleich › Konflikte zum Einsatz
   UI.neuZeichnen();
   return true;
 }
@@ -176,7 +176,7 @@ export function revAbschlussFelder(x) {
   return { rev: { nr: x.rev.nr, grund: x.rev.grund, bem: x.rev.bem, html: x.rev.html || x.rev.basis?.protokoll || '', fertig: true } };
 }
 // ---------------------------------------------------------------- Konflikt erst mit dem Abschluss der Revision erledigen (P4.5)
-// Einstellungen › Geräte & Abgleich › Gleichzeitige Änderungen › „Verworfenen übernehmen“ beginnt eine Revision. Der Konflikt gilt erst als erledigt, wenn der Server sie abgeschlossen
+// Einstellungen › Geräte & Abgleich › Konflikte › „Verworfenen übernehmen“ beginnt eine Revision. Der Konflikt gilt erst als erledigt, wenn der Server sie abgeschlossen
 // hat; wird die Bearbeitung verworfen, bleibt er offen. Die Zuordnung steht nur auf diesem Gerät (abgeschlossene Protokolle sind am Server unveränderlich).
 const KF_SCHLUESSEL = 'servicebuch-rev-konflikte';
 const kfLesen = () => { try { return JSON.parse(localStorage.getItem(KF_SCHLUESSEL) || '{}') || {}; } catch { return {}; } };

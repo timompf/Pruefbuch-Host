@@ -1,6 +1,7 @@
 // BMA Servicebuch – Auftrag mit Phasen (1.9.0, Spec B1–B3; Lastenheft 16.12.2026, 1.0b): Reiter Übersicht · Bericht · Zeiten · Material · Aufgaben ·
 // je Phase ein Reiter · Dokumente · Pläne · Termine. Bericht, Zeiten, Material und Aufgaben gehören dem Auftrag, mit Spalte und Filter „Phase“.
 // Route #/auftrag/<id>/<reiter>[/<abschnitt>]. Die Phasenreiter binden die bisherigen Vorgangsseiten (Einsatz, IBN, Prüfung) als Abschnitte ein.
+import { seitenName } from './appleiste.js';
 import * as ABL from './auftragablage.js';
 import { A, UI, $, esc, de, heute, komma, uid, dialog, felder, lesen, pflicht } from './kern.js';
 import { anleitungLink } from './wiki.js';
@@ -75,6 +76,10 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   const an0 = hol(ph?.anlage || au.anlage), ob0 = an0?.objekt ? hol(an0.objekt) : null;
   const ortTitel = [ob0?.name, an0 ? F.anlageTitel(an0, true) : ''].filter(Boolean).join(' · ');
   const titel = einzel && ph ? `${esc(PH.reiterName(ph))} <small class="mut" title="${esc(ortTitel)}">${esc(ortTitel)}</small>` : `${au.intern ? 'Interner Auftrag' : 'Auftrag'} ${esc(au.nummer || '')} <small class="mut" title="${esc(au.titel || '')}">${esc(au.titel || '')}</small>`;
+  // Leiste oben am Handy (Aufbau „Wie die App“): Name des Auftrags, darunter Kunde und Objekt; aus einem Schritt geht es zurück in den Auftrag
+  const name = { titel: einzel && ph ? PH.reiterName(ph) : `${au.intern ? 'Interner Auftrag' : 'Auftrag'} ${au.nummer || ''}${au.titel ? ' · ' + au.titel : ''}`,
+    unter: [(an0 ? F.vertragskundeVon(an0) : null)?.name || F.auftragskundeVon(au)?.name, ob0?.name].filter(Boolean).join(' · '),
+    ...(ph && !einzel ? { zu: `#/auftrag/${id}`, zuText: `Auftrag ${au.nummer || ''}`.trim() } : { zu: '#/vorgaenge', zuText: 'Vorgänge' }) };
   EINZEL = einzel;
   MIT_NEU = !einzel && F.darf(1) && F.darfTaetig('auftraege') && !F.auftragFertig(au);      // Teil F: „＋ Schritt anlegen“ am Ende der Leiste
   // Navigationsleiste links (Entwurf 2026-12-20): Gruppen Auftrag · Arbeiten · Phasen · Schritte, darunter die Abschnitte
@@ -85,7 +90,7 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   AL.merken(id);
   HE.gesehenMerken(id);      // Kennzeichen „neu“ im Mein Bereich: dieser Auftrag wurde auf diesem Gerät geöffnet (sofort, nicht erst nach einem dynamischen Import)
   el.innerHTML = `<p class="pfad nurpc"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag ${esc(au.nummer || '')}</p>
-    <div class="titelzeile auftragsseite-titel"><h1>${titel} ${einzel && ph ? '' : standMarke(au, P, 'au-stand')}</h1><div class="knopfreihe">${F.auftragFertig(au) ? '' : ph ? voKnopf(ph.quelle, ph.id) : voKnopf('auftrag', id)}</div></div>
+    <div class="titelzeile auftragsseite-titel"><h1>${seitenName(titel, name)} ${einzel && ph ? '' : standMarke(au, P, 'au-stand')}</h1><div class="knopfreihe">${F.auftragFertig(au) ? '' : ph ? voKnopf(ph.quelle, ph.id) : voKnopf('auftrag', id)}</div></div>
     <div class="auftragsseite mit-nav">${AN.html({ gruppen: NG, merk: AL.merk(id), neu: MIT_NEU, auId: id })}
     <div class="au-rechts">${r.reiter === 'schritt-abschluss' ? '' : AA.zurueckZeile(au)}<section class="inhalt" id="au-inhalt"></section></div></div>`;
   AL.inSichtHolen($('#au-ablauf', el), id);
@@ -272,7 +277,7 @@ function uebersicht(c, au, P, AB) {
   for (const p of P) if (!ZEILEN.some(z => z.p === p)) ZEILEN.push({ p });
   const SL = F.listen().auftragstatus, si = SL.indexOf(au.status), weiter = si >= 0 && si < SL.length - 1 ? SL[si + 1] : '', stEd = ed && F.darfTaetig('auftraege') && !au.archiv;
   const kontakte = (Array.isArray(au.kontakte) ? au.kontakte : []).map(x => `<li>${esc(x.name)}${kontaktFunktion(x) ? ` <small class="mut">(${esc(kontaktFunktion(x))})</small>` : ''}${KT.kontaktDaten(x).map(d => ` · <a href="${/mail/i.test(d.art) ? 'mailto:' : 'tel:'}${esc(String(d.wert).replace(/\s/g, ''))}">${esc(d.wert)}</a>`).join('')}</li>`).join('');
-  c.innerHTML = `<div id="au-blattplatz"></div><div class="titelzeile"><h2>Übersicht</h2>${ed ? `<button class="b" data-a="auftragBearb" data-id="${esc(au.id)}">Bearbeiten</button>` : ''}</div>${anleitungLink('bedienung-auftrag')}
+  c.innerHTML = `<div id="au-blattplatz"></div><div class="titelzeile"><h2>Übersicht</h2>${ed ? `<button class="b" data-a="auftragBearb" data-id="${esc(au.id)}">Bearbeiten</button>` : ''}${ed && !au.intern && F.darfTaetig('auftraege') ? `<span class="au-aus-liste"><button type="button" class="b" data-a="laufzettelWord" data-id="${esc(au.id)}">Laufzettel</button><button type="button" class="b" data-a="auftragArchiv" data-id="${esc(au.id)}">${au.archiv ? 'Zurückholen' : 'Archivieren'}</button></span>` : ''}</div>${anleitungLink('bedienung-auftrag')}
     <dl class="daten" id="au-daten"><dt>Kunde</dt><dd>${k ? `<a href="#/kunde/${esc(k.id)}">${esc(k.name)}</a>${k.nr ? ` <small class="mut">Nr. ${esc(k.nr)}</small>` : ''}<br><small>${esc([k.strasse, [k.plz, k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}</small>` : '–'}</dd>
       <dt>Objekt</dt><dd>${OB.length ? OB.map(o => `<a href="#/objekt/${esc(o.id)}">${esc(o.name)}</a>`).join(', ') : '–'}</dd>
       <dt>Anlagen</dt><dd>${AN.length ? AN.map(a => `<a href="#/anlage/${esc(a.id)}">${esc(F.anlageTitel(a))}</a>`).join('<br>') : '–'}</dd>

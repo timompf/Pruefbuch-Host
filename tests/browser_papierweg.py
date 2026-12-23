@@ -50,7 +50,7 @@ try:
         dl = pg.evaluate("async () => (await (await import('./js/speicher.js')).dateienListe(null, 'vorgang:eP4')).liste.map(f => [f.name, f.kat])")
         L.pruefe(["zettel.jpg", "Unterschrift"] in dl, "Zettel liegt am Vorgang mit der Kategorie „Unterschrift“", dl)
         pg.goto(U.host + "/#/einstellungen/firma"); pg.wait_for_selector("#vg-nachweis")
-        L.pruefe(pg.input_value("#vg-nachweis") == "papier", "Einstellungen › Firma & Dokumente: „Nachweise üblicherweise“", pg.input_value("#vg-nachweis"))
+        L.pruefe(pg.input_value("#vg-nachweis") == "papier", "Einstellungen › Dokumente: „Nachweise üblicherweise“", pg.input_value("#vg-nachweis"))
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

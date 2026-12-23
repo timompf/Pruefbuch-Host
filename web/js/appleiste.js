@@ -1,0 +1,52 @@
+// BMA Servicebuch – Aufbau „Wie die App“ am Handy (22.12.2026, Entwurf 2026-12-22-nebeneinander-app-darstellung-design.md, Teil 4):
+// Auf den Hauptseiten steht das Hauptmenü unten im Daumenbereich; in Anlage, Auftrag, Kunde und Objekt stehen oben Zurück-Pfeil und Name, unten „weiter / zurück“ (tasten.js).
+// ☰ und die Leiste „Abschnitte ›“ bleiben, wo sie sind (Vorgabe). Im Aufbau „Klassisch“ und über der Handygrenze tut dieses Modul nichts.
+import { istHandy } from './breite.js';
+
+/** Hauptseiten (Ziele des Hauptmenüs); alles andere ist eine Seite darunter */
+export const HAUPT = ['', 'mein', 'kalender', 'termine', 'vorgaenge', 'wiki', 'listen', 'statistik', 'einstellungen'];
+/** Direkte Ziele unten; „Mehr“ öffnet das gewohnte Menüfeld mit allen Einträgen */
+export const FUSS = ['#/mein', '#/termine', '#/', '#/vorgaenge'];
+/** Was steht wo? menue: Hauptmenü unten, kopf: Zurück-Pfeil und Name oben. Bei offener Tastatur bleibt unten frei. */
+export function lage({ aufbau = '', handy = false, seite = '', tastatur = false } = {}) {
+  const an = aufbau === 'app' && handy, haupt = HAUPT.includes(seite || '');
+  return { an, haupt: an && haupt, menue: an && haupt && !tastatur, kopf: an && !haupt };
+}
+/** Aufträge in der Kartenform der Listenspalte statt als Tabelle? */
+export const kompakt = () => document.documentElement.dataset.aufbau === 'app' && istHandy();
+const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** Name der Seite in der Überschrift. html ist fertig maskiert; titel/unter/zu/zuText (Klartext) braucht die Leiste oben. Marken stehen außerhalb und bleiben sichtbar. */
+export const seitenName = (html, { titel = '', unter = '', zu = '#/', zuText = 'Übersicht' } = {}) =>
+  `<span class="h1-text" data-titel="${e(titel)}" data-unter="${e(unter)}" data-zu="${e(zu)}" data-zutext="${e(zuText)}">${html}</span>`;
+/** Hauptmenü unten: M = [Adresse, Name, Symbol-HTML] */
+export const fussmenue = M => `<nav id="fussmenue" class="fussmenue" aria-label="Hauptmenü unten">${FUSS.map(h => M.find(x => x[0] === h)).filter(Boolean).map(([h, t, s]) => `<a href="${e(h)}" data-nav="${e(h)}">${s}<span>${e(t)}</span></a>`).join('')}`
+  + '<button type="button" id="fuss-mehr" data-a="menueUmschalten" aria-controls="menue-feld" aria-label="Mehr: ganzes Menü"><svg class="mi" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Mehr</span></button></nav>';
+
+const setze = (el, k, w) => { if (el.getAttribute(k) !== w) el.setAttribute(k, w); };
+const text = (el, w) => { if (el.textContent !== w) el.textContent = w; };
+const klasse = (k, an) => { if (document.body.classList.contains(k) !== an) document.body.classList.toggle(k, an); };
+/** Zurück-Ziel: Name der Seite, Herkunft eines Plans oder Dokuments, sonst der letzte Verweis im Pfad */
+function zurueck(n, adresse) {
+  const h = /[?&]zurueck=([^&]*)/.exec(adresse); if (h) try { const z = decodeURIComponent(h[1]); if (z.startsWith('#/')) return [z, 'zurück']; } catch (x) { /* unlesbare Herkunft */ }
+  if (/^#\/(plan|dokument)\//.test(adresse)) { const t = n?.dataset.zu, basis = n && document.querySelector('.auftragsnav a[href^="#/auftrag/"], .seitenmenue a[href^="#/anlage/"]')?.getAttribute('href').split('/').slice(0, 3).join('/'); if (basis) return [basis, n.dataset.titel || 'zurück']; if (t) return [t, n.dataset.zutext]; }
+  if (n) return [n.dataset.zu || '#/', n.dataset.zutext || 'Übersicht'];
+  const p = [...document.querySelectorAll('#haupt .pfad a')].at(-1);
+  return p ? [p.getAttribute('href'), p.textContent.trim()] : ['#/', 'Übersicht'];
+}
+/** Leisten an die geöffnete Seite anpassen (nur echte Änderungen, weil tasten.js Änderungen beobachtet) */
+export function leisteNeu(tastatur = false) {
+  const f = document.getElementById('fussmenue'); if (!f) { klasse('app-haupt', false); klasse('app-detail', false); return; }
+  const seite = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0], l = lage({ aufbau: document.documentElement.dataset.aufbau || '', handy: istHandy(), seite, tastatur });
+  if (f.hidden !== !l.menue) f.hidden = !l.menue;
+  klasse('app-haupt', l.haupt); klasse('app-detail', l.kopf);
+  if (l.haupt) {
+    let da = false; const ziel = '#/' + seite;
+    for (const a of f.querySelectorAll('a')) { const an = a.dataset.nav === ziel; da = da || an; if (an) setze(a, 'aria-current', 'page'); else a.removeAttribute('aria-current'); }
+    const m = f.querySelector('#fuss-mehr'); if (m.classList.contains('aktiv') === da) m.classList.toggle('aktiv', !da);
+  }
+  if (l.kopf) {
+    const z = document.getElementById('kopf-zurueck'), t = document.getElementById('kopf-titel'), n = document.querySelector('#haupt h1 .h1-text'), [zu, wort] = zurueck(n, location.hash);
+    setze(z, 'href', zu); setze(z, 'aria-label', wort === 'zurück' ? 'Zurück' : `Zurück zu ${wort}`);
+    text(t.firstElementChild, n ? n.dataset.titel : 'BMA Servicebuch'); text(t.lastElementChild, n ? n.dataset.unter : '');
+  }
+}

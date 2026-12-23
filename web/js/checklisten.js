@@ -1,7 +1,7 @@
 // BMA Servicebuch – Checklisten Unterweisung, Übergabe (1.9.0, Spec B10) und IBN „Abnahme & Aufschaltung“ mit TAB-Profilen (Spec 2026-12-11). Rein, ohne Imports.
 // Je Punkt ein Feld ck_<id> an der Phase = { an, grund?, text?, gruppe?, kat?, frei? }; freie Punkte ck_f<id>. Nur angehakte Punkte stehen im Dokument.
 // Kategorien: P = Norm-Pflicht (DIN 14675-1:2020-01, DIN VDE 0833-1/-2), P-TAB = Pflicht laut örtlicher TAB der Feuerwehr, E = Empfehlung.
-// Die Vorgabe ist ein Platzhalter aus der Recherche, bis der Auftraggeber seine Punkte liefert; der Administrator ändert sie unter Einstellungen › Prüfvorgaben › Checklisten & TAB.
+// Die Vorgabe ist ein Platzhalter aus der Recherche, bis der Auftraggeber seine Punkte liefert; der Administrator ändert sie unter Einstellungen › Kataloge › Checklisten & TAB.
 const g = (gruppe, punkte) => ({ gruppe, punkte: punkte.map(([id, kat, text, norm]) => ({ id, kat, text, ...(norm ? { norm } : {}) })) });
 const BMA_U = [
   g('Rahmen und Rollen', [['u_rolle_betreiber', 'P', 'Betreiber, beauftragte und eingewiesene Personen benannt', 'DIN 14675-1, 11.2'], ['u_rolle_instand', 'P', 'Instandhaltungsfirma und Zuständigkeiten erläutert'], ['u_rolle_fw', 'E', 'Zusammenarbeit mit der Feuerwehr erläutert'], ['u_rolle_drei', 'E', 'Mindestens drei erreichbare eingewiesene Personen benannt']]),

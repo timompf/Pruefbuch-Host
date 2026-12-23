@@ -12,7 +12,8 @@ Zwei Repositorys:
 5. Eintrag in `AENDERUNGEN.md` unter **Unveröffentlicht**.
 6. Branch pushen, **Pull Request** nach `main` öffnen (Vorlage ausfüllen). GitHub lässt die Tests laufen – nur für Pull Requests (ein Push ohne Pull Request wird nicht getestet; bei Bedarf unter Actions › Tests › „Run workflow“ von Hand starten). Ein Entwurf (Draft) bekommt nur die schnellen Tests, die Browsertests folgen mit „Ready for review“. Ein neuer Push bricht den laufenden, veralteten Testlauf ab.
 7. Die andere Person schaut drüber und gibt frei; erst dann zusammenführen („Squash and merge“ oder „Merge“).
-8. Jeder Push auf `main` erzeugt das Release-ZIP; die App wird in pruefbuch-android gebaut.
+8. Jeder Push auf `main` erzeugt das Release-ZIP und danach die Installationen (MSI, Flatpak, Linux-Server); die App wird in pruefbuch-android gebaut.
+9. Installation ändern: alles unter `installation/`, geprüft auf GitHub (Ablauf „Installation“). Neue Programmdateien außerhalb von `lib/` und `web/` in `installation/paket.py` eintragen. Mitgelieferte Pakete nur mit Prüfsumme (`installation/anforderungen.txt`).
 
 ## Feste Regeln
 - **Nie direkt auf `main` pushen.** `main` ist geschützt; alles läuft über Pull Requests mit grünen Tests.

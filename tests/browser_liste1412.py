@@ -216,8 +216,8 @@ try:
                      "Konfliktzeile: „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“", zeile.count())
             ct, tp = anmelden("tom")
             tp.goto(U.host + "/#/einstellungen/konflikte"); tp.wait_for_selector("#haupt h2")
-            warte(tp, "document.querySelector('#haupt h2')?.textContent.includes('Mein Konto')")   # Techniker: der Reiter fehlt, die Adresse öffnet „Mein Konto“
-            L.pruefe(tp.locator('[data-a="kfWiederherstellen"]').count() == 0 and tp.locator('.seitenmenue a[href="#/einstellungen/geraete"]').count() == 0, "Techniker: kein Reiter „Geräte & Abgleich“, kein Knopf „Eintrag wiederherstellen“")
+            warte(tp, "document.querySelector('#haupt h2')?.textContent.includes('Abgleich')")   # Techniker: der Abschnitt fehlt, die Adresse öffnet „Geräte & Abgleich“
+            L.pruefe(tp.locator('[data-a="kfWiederherstellen"]').count() == 0 and tp.locator('#ein-abschnitte a[href="#/einstellungen/abgleich/konflikte"]').count() == 0, "Techniker: kein Abschnitt „Konflikte“, kein Knopf „Eintrag wiederherstellen“")
             ct.close()
             pp.click('#ab-konflikte [data-a="kfWiederherstellen"][data-ds="mw1"]'); ok(pp)
             warte_sp(pp, "S.hol('mw1')?.text === 'Melder gereinigt'")

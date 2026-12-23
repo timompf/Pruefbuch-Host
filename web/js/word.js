@@ -1,5 +1,5 @@
 // BMA Servicebuch – Word-Dokumente: Meldegruppenverzeichnis, Geräteaufstellung und Laufzettel
-// einlesen und aus den Servex-Vorlagen (web/vorlagen bzw. eigene Vorlagen unter Einstellungen › Firma & Dokumente › Word-Vorlagen) erzeugen.
+// einlesen und aus den Servex-Vorlagen (web/vorlagen bzw. eigene Vorlagen unter Einstellungen › Dokumente › Vorlagen) erzeugen.
 import { zipLesen, zipSchreiben } from './dateien.js';
 import { api } from './speicher.js';
 import { geraetelisteZeilen } from './geraete.js';
@@ -16,7 +16,7 @@ export const VORLAGEN = { mgverz: { name: 'Meldegruppenverzeichnis', datei: 'vor
 
 async function oeffnen(buf) { const z = await zipLesen(buf), x = z.get('word/document.xml'); if (!x) throw new Error('Das ist kein Word-Dokument (.docx).'); return { z, doc: new DOMParser().parseFromString(dec.decode(x), 'application/xml') }; }
 async function speichern(z, doc) { z.set('word/document.xml', new XMLSerializer().serializeToString(doc)); return zipSchreiben([...z.entries()], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); }
-/** Vorlage holen: eigene Vorlage vom Server (Einstellungen › Firma & Dokumente › Word-Vorlagen), sonst die mitgelieferte */
+/** Vorlage holen: eigene Vorlage vom Server (Einstellungen › Dokumente › Vorlagen), sonst die mitgelieferte */
 export async function vorlageLaden(id) {
   try { const L = (await api('dateien?bezug=' + encodeURIComponent('vorlage:' + id))).liste || []; if (L.length) return await (await api('dateien/' + L.at(-1).id, { antwort: 'blob' })).arrayBuffer(); } catch (e) { /* ohne Verbindung: mitgelieferte Vorlage */ }
   const r = await fetch(VORLAGEN[id].datei); if (!r.ok) throw new Error('Die Vorlage fehlt.'); return r.arrayBuffer();

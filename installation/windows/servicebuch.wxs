@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BMA Servicebuch: ein MSI für Laptop (je Benutzer, ohne Administratorrechte) und Server (für den Rechner, als Windows-Dienst).
+     Bauen: installation/windows/bauen.ps1. Ohne Rückfragen:
+       Laptop:  msiexec /i DATEI.msi /qn
+       Server:  msiexec /i DATEI.msi /qn ALLUSERS=1 MSIINSTALLPERUSER="" [SERVERPORT=8080] [UEBERNAHME=C:\BMA-Servicebuch]   (als Administrator)
+     ALLUSERS=1 heißt überall: Server. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="BMA Servicebuch" Manufacturer="timompf" Version="$(Version)" Language="1031" Scope="perUserOrMachine"
+           UpgradeCode="6E0B4C52-3D0B-4F0C-9C55-7B1E6D2F8A41" InstallerVersion="500" Compressed="yes">
+    <SummaryInformation Description="BMA Servicebuch $(Version)" Codepage="1252" />
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="Es ist schon eine neuere Version des BMA Servicebuchs installiert." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="symbol.ico" SourceFile="symbol.ico" />
+    <Property Id="ARPPRODUCTICON" Value="symbol.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <Property Id="FORM" Value="laptop" Secure="yes" />
+    <Property Id="UEBERNAHME" Secure="yes" />
+    <Property Id="ALTPORT"><RegistrySearch Root="HKLM" Key="SOFTWARE\BMA Servicebuch" Name="Port" Type="raw" /></Property>
+    <Property Id="SERVERPORT" Secure="yes" />
+    <SetProperty Id="SERVERPORT" Value="[ALTPORT]" Before="LaunchConditions" Sequence="first" Condition="NOT SERVERPORT AND ALTPORT" />
+    <SetProperty Id="FORM" Value="server" Action="FormServer" After="AppSearch" Sequence="first" Condition="ALTPORT OR ALLUSERS=1" />
+    <CustomAction Id="PortVorgabe" Property="SERVERPORT" Value="8080" Execute="firstSequence" />
+
+    <StandardDirectory Id="ProgramFiles64Folder"><Directory Id="INSTALLFOLDER" Name="BMA Servicebuch" /></StandardDirectory>
+    <StandardDirectory Id="CommonAppDataFolder"><Directory Id="DATENORDNER" Name="BMA Servicebuch" /></StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder"><Directory Id="MENUE" Name="BMA Servicebuch" /></StandardDirectory>
+
+    <Feature Id="Alles">
+      <ComponentGroupRef Id="Programm" />
+      <ComponentRef Id="Dienst" /><ComponentRef Id="Daten" /><ComponentRef Id="MenueServer" /><ComponentRef Id="MenueLaptop" /><ComponentRef Id="LaptopExe" />
+    </Feature>
+
+    <ComponentGroup Id="Programm" Directory="INSTALLFOLDER">
+      <Files Include="$(Programm)\**">
+        <Exclude Files="$(Programm)\BMA-Servicebuch.exe" />
+        <Exclude Files="$(Programm)\BMA-Servicebuch-Dienst.exe" />
+      </Files>
+    </ComponentGroup>
+
+    <!-- Server: Dienst mit eigenem, eingeschränktem Konto (NT SERVICE\BMAServicebuch). Nur dieses Konto und Administratoren kommen an die Daten. -->
+    <Component Id="Daten" Directory="DATENORDNER" Guid="0B8E0B0D-6A57-4A0E-8B4C-2C3E5F1A9D10" Condition="ALLUSERS=1" Permanent="yes">
+      <CreateFolder><PermissionEx Sddl="D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;$(DienstSid))" /></CreateFolder>
+      <RegistryValue Root="HKLM" Key="SOFTWARE\BMA Servicebuch" Name="Datenordner" Type="string" Value="[DATENORDNER]" KeyPath="yes" />
+    </Component>
+    <Component Id="Dienst" Directory="INSTALLFOLDER" Guid="B2A4E8C1-7F0D-4D35-9B1C-6E8F2A7D3C22" Condition="ALLUSERS=1">
+      <File Id="DienstExe" Source="$(Programm)\BMA-Servicebuch-Dienst.exe" KeyPath="yes" />
+      <RegistryValue Root="HKLM" Key="SOFTWARE\BMA Servicebuch" Name="Port" Type="string" Value="[SERVERPORT]" />
+      <ServiceInstall Id="DienstEintrag" Name="BMAServicebuch" DisplayName="BMA Servicebuch (Server)" Description="Server des BMA Servicebuchs: Oberfläche im Browser und Abgleich der Geräte."
+                      Type="ownProcess" Start="auto" ErrorControl="normal" Vital="yes" Account="NT SERVICE\BMAServicebuch"
+                      Arguments="-I &quot;[INSTALLFOLDER]programm\dienst_win.py&quot; &quot;[DATENORDNER].&quot;">
+        <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart" ThirdFailureActionType="none" RestartServiceDelayInSeconds="10" />
+      </ServiceInstall>
+      <ServiceControl Id="DienstSteuern" Name="BMAServicebuch" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+      <fw:FirewallException Id="FwHttp" Name="BMA Servicebuch (Oberfläche)" Protocol="tcp" Port="[SERVERPORT]" Scope="localSubnet" Profile="all" />
+      <fw:FirewallException Id="FwHttps" Name="BMA Servicebuch (gekoppelte Geräte)" Protocol="tcp" Port="8443" Scope="any" Profile="all" />
+    </Component>
+    <Component Id="MenueServer" Directory="MENUE" Guid="5C7D1F3E-0A94-4B6B-A2D8-91E4C6B7F833" Condition="ALLUSERS=1">
+      <util:InternetShortcut Id="LinkServer" Name="BMA Servicebuch" Target="http://localhost:[SERVERPORT]/" IconFile="[INSTALLFOLDER]symbol.ico" IconIndex="0" />
+      <RemoveFolder Id="MenueWegServer" On="uninstall" />
+      <RegistryValue Root="HKLM" Key="SOFTWARE\BMA Servicebuch" Name="Menue" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <!-- Laptop: läuft unter dem angemeldeten Benutzer, Daten in %LOCALAPPDATA%\BMA Servicebuch -->
+    <Component Id="LaptopExe" Directory="INSTALLFOLDER" Guid="E3F5A9B7-2C48-4E1F-8D06-7A9B1C5D4E44" Condition="NOT ALLUSERS=1">
+      <File Id="LaptopStart" Source="$(Programm)\BMA-Servicebuch.exe" KeyPath="yes" />
+    </Component>
+    <Component Id="MenueLaptop" Directory="MENUE" Guid="F1D2C3B4-8E57-4A69-9C0B-3D4E5F6A7B55" Condition="NOT ALLUSERS=1">
+      <Shortcut Id="StartLaptop" Name="BMA Servicebuch" Target="[INSTALLFOLDER]BMA-Servicebuch.exe" Arguments="-I &quot;[INSTALLFOLDER]programm\installiert.py&quot; laptop" WorkingDirectory="INSTALLFOLDER" Icon="symbol.ico" />
+      <Shortcut Id="EndeLaptop" Name="BMA Servicebuch beenden" Target="[INSTALLFOLDER]BMA-Servicebuch.exe" Arguments="-I &quot;[INSTALLFOLDER]programm\installiert.py&quot; beenden" WorkingDirectory="INSTALLFOLDER" Icon="symbol.ico" />
+      <RemoveFolder Id="MenueWegLaptop" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="SOFTWARE\BMA Servicebuch" Name="Menue" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+    <util:CloseApplication Id="LaptopSchliessen" Target="BMA-Servicebuch.exe" TerminateProcess="0" RebootPrompt="no" />
+
+    <!-- Einstellungen anlegen, Daten eines ZIP-Ordners übernehmen; nach einem gescheiterten Update die Datenbank zurückholen -->
+    <CustomAction Id="EinrichtenServer" Directory="INSTALLFOLDER" Execute="deferred" Impersonate="no" Return="check"
+      ExeCommand="&quot;[INSTALLFOLDER]BMA-Servicebuch-Dienst.exe&quot; -I &quot;[INSTALLFOLDER]programm\installiert.py&quot; einrichten --fenster [UILevel] --ordner &quot;[DATENORDNER].&quot; --port &quot;[SERVERPORT]&quot; --von &quot;[UEBERNAHME] &quot;" />
+    <CustomAction Id="ZurueckServer" Directory="INSTALLFOLDER" Execute="rollback" Impersonate="no" Return="ignore"
+      ExeCommand="&quot;[INSTALLFOLDER]BMA-Servicebuch-Dienst.exe&quot; -I &quot;[INSTALLFOLDER]programm\installiert.py&quot; zurueck --fenster 0 --ordner &quot;[DATENORDNER].&quot;" />
+    <CustomAction Id="EinrichtenLaptop" Directory="INSTALLFOLDER" Execute="deferred" Impersonate="yes" Return="check"
+      ExeCommand="&quot;[INSTALLFOLDER]BMA-Servicebuch.exe&quot; -I &quot;[INSTALLFOLDER]programm\installiert.py&quot; einrichten --fenster [UILevel] --art laptop --von &quot;[UEBERNAHME] &quot;" />
+    <InstallExecuteSequence>
+      <Custom Action="PortVorgabe" After="AppSearch" Condition="NOT SERVERPORT AND NOT ALTPORT" />
+      <Custom Action="ZurueckServer" Before="EinrichtenServer" Condition="ALLUSERS=1 AND NOT REMOVE" />
+      <Custom Action="EinrichtenServer" Before="InstallServices" Condition="ALLUSERS=1 AND NOT REMOVE" />
+      <Custom Action="EinrichtenLaptop" Before="InstallServices" Condition="NOT ALLUSERS=1 AND UEBERNAHME AND NOT REMOVE" />
+    </InstallExecuteSequence>
+
+    <UI Id="Oberflaeche">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="8" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="9" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+      <DialogRef Id="ErrorDlg" /><DialogRef Id="FatalError" /><DialogRef Id="FilesInUse" /><DialogRef Id="MsiRMFilesInUse" /><DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" /><DialogRef Id="ResumeDlg" /><DialogRef Id="UserExit" /><DialogRef Id="BrowseDlg" />
+
+      <Dialog Id="FormDlg" Width="370" Height="270" Title="BMA Servicebuch installieren">
+        <Control Id="Titel" Type="Text" X="20" Y="14" Width="330" Height="20" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Bigger}Was soll eingerichtet werden?" />
+        <Control Id="Wahl" Type="RadioButtonGroup" X="20" Y="48" Width="330" Height="110" Property="FORM">
+          <RadioButtonGroup Property="FORM">
+            <RadioButton Value="laptop" X="0" Y="0" Width="330" Height="16" Text="{\WixUI_Font_Title}&amp;Laptop (auch offline)" />
+            <RadioButton Value="server" X="0" Y="56" Width="330" Height="16" Text="{\WixUI_Font_Title}&amp;Server im Büro" />
+          </RadioButtonGroup>
+        </Control>
+        <Control Id="TextLaptop" Type="Text" X="34" Y="66" Width="316" Height="30" Text="Für Techniker. Arbeitet ohne Verbindung und gleicht mit dem Server ab. Braucht keine Administratorrechte." />
+        <Control Id="TextServer" Type="Text" X="34" Y="122" Width="316" Height="30" Text="Für einen Rechner, der immer läuft. Alle anderen öffnen ihn im Browser. Braucht Administratorrechte." />
+        <Control Id="Hinweis" Type="Text" X="20" Y="172" Width="330" Height="30" Text="Für andere PCs im Büro ist keine Installation nötig: Dort genügt der Browser." />
+        <Control Id="Linie" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Weiter" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="&amp;Weiter">
+          <Publish Property="ALLUSERS" Value="1" Order="1" Condition="FORM=&quot;server&quot;" />
+          <Publish Property="MSIINSTALLPERUSER" Value="{}" Order="2" Condition="FORM=&quot;server&quot;" />
+          <Publish Property="INSTALLFOLDER" Value="[%ProgramW6432]\BMA Servicebuch\" Order="3" Condition="FORM=&quot;server&quot;" />
+          <Publish Property="ALLUSERS" Value="2" Order="4" Condition="FORM=&quot;laptop&quot;" />
+          <Publish Property="MSIINSTALLPERUSER" Value="1" Order="5" Condition="FORM=&quot;laptop&quot;" />
+          <Publish Property="INSTALLFOLDER" Value="[LocalAppDataFolder]Programs\BMA Servicebuch\" Order="6" Condition="FORM=&quot;laptop&quot;" />
+          <Publish Event="SetTargetPath" Value="INSTALLFOLDER" Order="7" />
+          <Publish Event="NewDialog" Value="AngabenDlg" Order="8" />
+        </Control>
+        <Control Id="Abbruch" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Abbrechen"><Publish Event="SpawnDialog" Value="CancelDlg" /></Control>
+      </Dialog>
+
+      <Dialog Id="AngabenDlg" Width="370" Height="270" Title="BMA Servicebuch installieren">
+        <Control Id="Titel" Type="Text" X="20" Y="14" Width="330" Height="20" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Bigger}Angaben" />
+        <Control Id="TextAlt" Type="Text" X="20" Y="48" Width="330" Height="40" Text="Bisheriges Servicebuch aus einem ZIP-Ordner übernehmen? Dann vorher beenden und hier den Ordner eintragen, sonst leer lassen. Das Original bleibt erhalten." />
+        <Control Id="Alt" Type="Edit" X="20" Y="90" Width="330" Height="18" Property="UEBERNAHME" Text="{260}" />
+        <Control Id="TextPort" Type="Text" X="20" Y="126" Width="330" Height="26" Text="Port der Oberfläche (üblich: 8080). Windows-Firewall und Start beim Hochfahren richtet das Setup ein." HideCondition="FORM=&quot;laptop&quot;" ShowCondition="FORM=&quot;server&quot;" />
+        <Control Id="Port" Type="Edit" X="20" Y="154" Width="60" Height="18" Property="SERVERPORT" Text="{5}" HideCondition="FORM=&quot;laptop&quot;" ShowCondition="FORM=&quot;server&quot;" />
+        <Control Id="Linie" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Zurueck" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="&amp;Zurück"><Publish Event="NewDialog" Value="FormDlg" /></Control>
+        <Control Id="Los" Type="PushButton" X="236" Y="243" Width="62" Height="17" Default="yes" Text="&amp;Installieren">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+        <Control Id="Abbruch" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Abbrechen"><Publish Event="SpawnDialog" Value="CancelDlg" /></Control>
+      </Dialog>
+
+      <Dialog Id="FertigDlg" Width="370" Height="270" Title="BMA Servicebuch">
+        <Control Id="Titel" Type="Text" X="20" Y="14" Width="330" Height="20" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Bigger}Fertig" />
+        <Control Id="TextL" Type="Text" X="20" Y="48" Width="330" Height="60" Text="Das Servicebuch steht im Startmenü. Beim ersten Start mit dem Server koppeln (Code vom Administrator)." HideCondition="FORM=&quot;server&quot; OR Installed" />
+        <Control Id="TextS" Type="Text" X="20" Y="48" Width="330" Height="60" Text="Der Server läuft: http://localhost:[SERVERPORT]. Bitte gleich öffnen und den Administrator anlegen. Die Daten liegen unter [DATENORDNER]." HideCondition="FORM=&quot;laptop&quot; OR Installed" />
+        <Control Id="Linie" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Ende" Type="PushButton" X="304" Y="243" Width="56" Height="17" Default="yes" Cancel="yes" Text="&amp;Schließen"><Publish Event="EndDialog" Value="Return" /></Control>
+      </Dialog>
+      <Dialog Id="WegDlg" Width="370" Height="270" Title="BMA Servicebuch">
+        <Control Id="Titel" Type="Text" X="20" Y="14" Width="330" Height="20" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Bigger}Programm entfernen" />
+        <Control Id="Text" Type="Text" X="20" Y="48" Width="330" Height="40" Text="Das Programm wird entfernt. Ihre Daten bleiben erhalten." />
+        <Control Id="Linie" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Los" Type="PushButton" X="236" Y="243" Width="62" Height="17" Default="yes" Text="&amp;Entfernen">
+          <Publish Event="Remove" Value="ALL" Order="1" /><Publish Event="EndDialog" Value="Return" Order="2" />
+        </Control>
+        <Control Id="Abbruch" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Abbrechen"><Publish Event="SpawnDialog" Value="CancelDlg" /></Control>
+      </Dialog>
+      <InstallUISequence>
+        <Custom Action="PortVorgabe" After="AppSearch" Condition="NOT SERVERPORT AND NOT ALTPORT" />
+        <Show Dialog="FormDlg" Before="ProgressDlg" Condition="NOT Installed" />
+        <Show Dialog="WegDlg" After="FormDlg" Condition="Installed" />
+        <Show Dialog="FertigDlg" OnExit="success" />
+      </InstallUISequence>
+    </UI>
+    <UIRef Id="WixUI_Common" />
+  </Package>
+</Wix>

@@ -58,7 +58,7 @@ try:
         k = knoepfe(st, "pruefungNeu", "anlageBearb", "kundeBearb")
         L.pruefe(k["pruefungNeu"] == 2 and k["anlageBearb"] == 1 and k["kundeBearb"] == 1, "Techniker: Wartung, Inbetriebnahme und Bearbeiten wie bisher", k)
         # ---------- Administrator: Vorgaben der Rollen – Inbetriebnahme und Kundendaten für Techniker abschalten
-        pg.goto(U.host + "/#/einstellungen/benutzer"); pg.wait_for_selector("#rollenvorgaben")
+        pg.goto(U.host + "/#/einstellungen/benutzer/rechte"); pg.wait_for_selector("#rollenvorgaben")
         kb = '#rollenvorgaben input[data-rolle="Techniker"][data-art="%s"][data-k="%s"]'
         L.pruefe(pg.locator(kb % ("taetig", "inbetriebnahme")).is_checked() and not pg.locator(kb % ("taetig", "auftraege")).is_checked()
                  and not pg.locator('#rollenvorgaben input[data-rolle="Monteur"][data-art="stamm"][data-k="anlage"]').is_checked(), "Tabelle zeigt die mitgelieferten Vorgaben")
@@ -82,7 +82,7 @@ try:
         L.pruefe(x["rechte"].get("stamm") == ["objekt", "vorschlag"], "eigene Stammdaten-Auswahl gespeichert (Vorschlagen aus der Vorgabe bleibt)", x.get("rechte"))
         L.pruefe(pg.locator('tr', has_text="Mia Montage").locator("small", has_text="Stammdaten: Objekte, Vorschläge").count() == 1, "Benutzerliste nennt die Stammdaten-Auswahl")
         # ---------- Dokument-Rechte als Vorgabe der Rolle (21.12.2026)
-        pg.goto(U.host + "/#/einstellungen/benutzer"); pg.wait_for_selector("#rollenvorgaben")
+        pg.goto(U.host + "/#/einstellungen/benutzer/rechte"); pg.wait_for_selector("#rollenvorgaben")
         kd = '#rollenvorgaben input[data-rolle="%s"][data-art="dok"][data-k="dok_loeschen"]'
         L.pruefe(not pg.locator(kd % "Techniker").is_checked() and pg.locator(kd % "Projektleiter").is_checked(), "Tabelle: Dokument-Rechte wie bisher (löschen ab Projektleiter)")
         pg.locator(kd % "Techniker").check(); pg.wait_for_timeout(300)
@@ -131,7 +131,7 @@ try:
         L.pruefe(pg.evaluate("import('./js/speicher.js').then(m => m.hol('k1').telefon)") == "0711 123456", "Übernommen: Telefon am Kunden gesetzt")
         L.pruefe(pg.locator("#sv-liste").count() == 0 and pg.locator("#vg-sv-zaehler").count() == 0, "Nach dem Übernehmen keine offenen Vorschläge mehr")
         # ---------- Verwaltungsrechte und Sperrfrist je Rolle (21.12.2026)
-        pg.goto(U.host + "/#/einstellungen/benutzer"); pg.wait_for_selector("#rollenvorgaben")
+        pg.goto(U.host + "/#/einstellungen/benutzer/rechte"); pg.wait_for_selector("#rollenvorgaben")
         kv = '#rollenvorgaben input[data-rolle="%s"][data-art="verw"][data-k="%s"]'
         L.pruefe(pg.locator(kv % ("Projektleiter", "loeschen")).is_checked() and not pg.locator(kv % ("Techniker", "wiki")).is_checked(), "Tabelle: Verwaltungsrechte wie bisher (ab Projektleiter)")
         L.pruefe(pg.locator('#sperrfristvorgaben select[data-rolle]').count() == 5, "Sperrfrist: Auswahl für alle fünf Rollen")
@@ -149,7 +149,7 @@ try:
         L.pruefe("Artikel vorschlagen" not in st.inner_text('[data-a="wkNeu"]'), "Techniker mit Recht „Wiki“: „＋ Artikel“ statt „Artikel vorschlagen“", st.inner_text('[data-a="wkNeu"]'))
         L.pruefe(not st.evaluate("import('./js/fach.js').then(F => F.darfLoeschen('kunde') || F.volleSicht())"), "Techniker: kein Löschen, kein Kundenimport")
         # ---------- Runde 3 (21.12.2026): weitere Verwaltungsrechte, Termine, eigene Fotos, Einstellungs-Reiter je Recht
-        pg.goto(U.host + "/#/einstellungen/benutzer"); pg.wait_for_selector("#rollenvorgaben")
+        pg.goto(U.host + "/#/einstellungen/benutzer/rechte"); pg.wait_for_selector("#rollenvorgaben")
         L.pruefe(pg.locator(kv % ("Projektleiter", "personen")).is_checked() and not pg.locator(kv % ("Projektleiter", "kataloge")).is_checked()
                  and not pg.locator(kv % ("Techniker", "buchen")).is_checked(), "Tabelle: neue Verwaltungsrechte wie bisher (Technikerliste ab PL, Kataloge Administrator)")
         L.pruefe(pg.locator('#rollenvorgaben select[data-c="rvTermine"]').count() == 3 and pg.locator('#rollenvorgaben select[data-rolle="Techniker"][data-c="rvTermine"]').input_value() == "eigene",
@@ -170,8 +170,8 @@ try:
             pg.evaluate(SYNC); pg.wait_for_timeout(600); st.evaluate(SYNC); st.wait_for_timeout(600)
         st.goto(U.host + "/#/einstellungen"); st.wait_for_selector(".seitenmenue")
         menue = st.inner_text(".seitenmenue")
-        L.pruefe("Prüfvorgaben" in menue and "Listen & Import" in menue and "Server & Sicherung" not in menue and "Benutzer & Techniker" not in menue,
-                 "Techniker mit Recht „Kataloge“: Reiter Anlagentypen, Listen …; keine Sicherung, keine Technikerliste", menue)
+        L.pruefe("Kataloge" in menue and "Dokumente" not in menue and "Server & Sicherung" not in menue and "Benutzer & Rechte" not in menue,
+                 "Techniker mit Recht „Kataloge“: Reiter Kataloge; keine Dokumente, keine Sicherung, keine Technikerliste", menue)
         st.goto(U.host + "/#/einstellungen/anlagentypen"); st.wait_for_timeout(800)
         L.pruefe("Dafür fehlt dir das Recht" not in st.inner_text("#einh"), "Anlagentypen öffnen sich für den Techniker")
         L.pruefe(st.evaluate("import('./js/fach.js').then(F => F.darfTermin({ techniker: 'Bob Bau' }) && !F.darfDateiLoeschen({ kat: 'Datenblatt', von: 'Tom Tech', zeit: new Date().toISOString() }))"),

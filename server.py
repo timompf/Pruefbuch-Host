@@ -35,7 +35,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-VERSION = "1.24.2"
+VERSION = "1.25.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
@@ -347,7 +347,7 @@ def vorgaben_server(d):
 
 def offline_tage(ich=None):
     """Sperrfrist in Tagen: so lange nach dem letzten Kontakt mit dem Server arbeitet ein Gerät ohne Verbindung (0 = unbegrenzt).
-    Einstellbar unter Einstellungen › Geräte & Abgleich › Geräte & Kopplung; sonst der Wert aus einstellungen.json. Ein Gerät kennt die Frist, die ihm der Server genannt hat.
+    Einstellbar unter Einstellungen › Geräte & Abgleich › Kopplung; sonst der Wert aus einstellungen.json. Ein Gerät kennt die Frist, die ihm der Server genannt hat.
     ich = Konto (21.12.2026): eine Sperrfrist des Kontos bzw. seiner Rolle geht der allgemeinen Vorgabe vor."""
     if not cfg.get("geraet") and ich and ich.get("rolle"):
         k = _json(ich.get("rechte"), {}).get("sperrfrist")
@@ -428,7 +428,7 @@ _KATALOG_STATUS = {}
 
 
 def auftrag_fertig_regel(d):
-    """Wie F.auftragFertig (web/js/fach.js): fertig = archiv, letzter Eintrag der Liste „Auftragsstatus“ (Einstellungen › Listen & Import › Auswahllisten,
+    """Wie F.auftragFertig (web/js/fach.js): fertig = archiv, letzter Eintrag der Liste „Auftragsstatus“ (Einstellungen › Kataloge › Auswahllisten,
     sonst Vorgabe aus web/katalog.json) oder Status „abgeschlossen“. Liefert eine Funktion auftrag → bool."""
     r = d.execute("SELECT d FROM daten WHERE id='listen' AND art='einstellung' AND weg=0").fetchone()
     l = (_json(r["d"], {}) if r else {}).get("auftragstatus")
@@ -813,6 +813,10 @@ def stamm_pruefen(art, felder, alt=None):
     ok_id = lambda v: isinstance(v, str) and bool(ID_OK.match(v))
     if art in ("anlage", "auftrag") and "kunde" in felder and felder["kunde"] not in (None, "") and not ok_id(felder["kunde"]):
         raise Fehler(400, "Ungültiger Kunde.")
+    if art == "einstellung":   # Darstellung je Konto (22.12.2026): b_<Konto> = {modus, farbe, form, aufbau}, sonst nichts
+        for k, v in felder.items():
+            if k.startswith("b_") and v is not None and not (isinstance(v, dict) and set(v) <= {"modus", "farbe", "form", "aufbau"} and all(isinstance(x, str) and re.match(r"^[a-z]{0,20}$", x) for x in v.values())):
+                raise Fehler(400, "Ungültige Darstellung.")
     if art == "person":   # Technikerverwaltung (B3): Name, Schreibweisen, Konto, Zusammenführung
         al = felder.get("aliase")
         if "aliase" in felder and al is not None and (not isinstance(al, list) or len(al) > 50 or any(not isinstance(x, str) or len(x) > 80 for x in al)):
@@ -874,7 +878,7 @@ def felder_trennen(art, felder, alt=None):
 
 
 def abgelehnt_ablegen(d, rid, art, abgelehnt, dd, wer, erg):
-    """Abgelehnte Felder einer sonst übernommenen Änderung unter Einstellungen › Geräte & Abgleich › Gleichzeitige Änderungen aufheben (verworfen = Wert des Geräts,
+    """Abgelehnte Felder einer sonst übernommenen Änderung unter Einstellungen › Geräte & Abgleich › Konflikte aufheben (verworfen = Wert des Geräts,
     behalten = Stand des Servers) und im Ergebnis nennen („abgelehnt“: [{feld, fehler}]), damit das Gerät es meldet. Erst nach dem
     Schreiben: wird die Änderung vorher noch abgelehnt, entsteht kein Konflikt zu einer Änderung, die es nicht gibt."""
     for k, v, _t in abgelehnt:
@@ -1477,13 +1481,15 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
     if art == "einstellung" and rid == "vorgaben" and not weg and felder and stufe < 3 \
             and all(k in VORGABEN_VERW and darf_verw(ich, VORGABEN_VERW[k]) for k in felder):
         schreib = 1          # Fristen (Recht „kataloge“) bzw. Vorgaben für alle Geräte (Recht „geraete“); die übrigen Vorgaben bleiben beim Administrator
+    if art == "einstellung" and rid == "darstellung" and not weg and felder and set(felder) == {"b_" + str(ich.get("id"))}:
+        schreib = 0          # Darstellung des eigenen Kontos (22.12.2026): auch ein Benutzer ohne Schreibrechte, aber nie die eines anderen
     if art == "person" and not weg:
         schreib = 1 if darf_verw(ich, "personen") or darf_verw(ich, "import") else 99    # Kundenlisten-Import legt Personen an
     if weg and art == "dokument" and stufe >= schreib:   # Lastenheft 16.12.2026 (2.6 E): Recht „Dokumente löschen“ (Rolle oder Einzelrecht)
         if not darf_dok(ich, "dok_loeschen"):
             raise Fehler(403, "Dokumente löschen ist für dich nicht freigegeben.")
     elif stufe < schreib or (weg and stufe < noetig):
-        raise Fehler(403, "Dafür fehlt die Berechtigung (Rolle %s)." % ich["rolle"] if stufe < 1 or (99 not in (schreib, noetig if weg else 0)) else "Dafür fehlt dir das Recht (Einstellungen › Benutzer & Techniker › Benutzer & Rechte).")
+        raise Fehler(403, "Dafür fehlt die Berechtigung (Rolle %s)." % ich["rolle"] if stufe < 1 or (99 not in (schreib, noetig if weg else 0)) else "Dafür fehlt dir das Recht (Einstellungen › Benutzer & Rechte › Rechte).")
     if art in STAMM_RECHTE and not darf_stamm(ich, art):
         alt_s = _json(row["d"], {}) if row else {}
         if stamm_betroffen(art, alt_s, felder, weg or not row or bool(row["weg"])):
@@ -1494,11 +1500,11 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         alt_t = _json(row["d"], {}) if row and not row["weg"] else None
         nur_erledigt = bool(row) and not weg and bool(felder) and set(felder) <= {"erledigt"}   # Erledigt-Haken (z. B. beim Abschluss einer Prüfung) setzt jeder
         if not nur_erledigt and ((alt_t is not None and not termin_erlaubt(d, ich, alt_t)) or (not weg and not termin_erlaubt(d, ich, {**(alt_t or {}), **felder}))):
-            raise Fehler(403, "Diesen Termin darfst du nicht planen (Einstellungen › Benutzer & Techniker › Benutzer & Rechte › Termine).", {"ablegen": True} if row and felder and not weg else None)
+            raise Fehler(403, "Diesen Termin darfst du nicht planen (Einstellungen › Benutzer & Rechte › Rechte › Termine).", {"ablegen": True} if row and felder and not weg else None)
     if art in ("buchung", "lieferschein") and not darf_verw(ich, "buchen"):
         alt_b = _json(row["d"], {}) if row and not row["weg"] else None
         if not ((alt_b is None or buchung_erlaubt(d, ich, alt_b)) and (weg or buchung_erlaubt(d, ich, {**(alt_b or {}), **felder}))):
-            raise Fehler(403, "An diesem Auftrag darfst du nicht buchen: nur der Projektleiter und die Techniker des Auftrags (Einstellungen › Benutzer & Techniker › Benutzer & Rechte).",
+            raise Fehler(403, "An diesem Auftrag darfst du nicht buchen: nur der Projektleiter und die Techniker des Auftrags (Einstellungen › Benutzer & Rechte › Rechte).",
                          {"ablegen": True} if row and felder and not weg else None)
     if art == "person" and not weg and stufe < 3:
         # Konto und Schreibweisen bestimmen, welche Anlagen ein Konto mit „nur zugewiesene Anlagen“ sieht (meine_namen) – das ordnet nur der Administrator zu.
@@ -1530,7 +1536,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
                 raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")
         elif ziel and ziel not in V and not (nur_vo and sichtbar_mehrfach(row, V)):
             # K2.3: die Änderung geht nicht verloren (z. B. Anlage inzwischen gelöscht oder nicht mehr zugewiesen) – der Aufrufer legt die Felder
-            # unter Einstellungen › Geräte & Abgleich › Gleichzeitige Änderungen ab; sichtbar nur für Konten mit Sicht auf diese Anlage
+            # unter Einstellungen › Geräte & Abgleich › Konflikte ab; sichtbar nur für Konten mit Sicht auf diese Anlage
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.", {"ablegen": True} if felder and not weg else None)
         if art == "auftrag" and not nur_vo and not auftrag_anlagen(json.loads(row["d"])) <= V:
             raise Fehler(403, "Der Auftrag umfasst eine Anlage, die für dich nicht freigegeben ist.")
@@ -1542,7 +1548,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             z = str(row["zeit"] or "")[:10]
             datum = ".".join(reversed(z.split("-"))) if z else "?"
             raise Fehler(409, "Dieser Eintrag wurde inzwischen gelöscht (am %s von %s). Deine Änderung wurde nicht übernommen; "
-                              "sie ist unter Einstellungen › Geräte & Abgleich › Gleichzeitige Änderungen aufgehoben." % (datum, row["von"] or "?"), {"ablegen": True, "geloescht": True})
+                              "sie ist unter Einstellungen › Geräte & Abgleich › Konflikte aufgehoben." % (datum, row["von"] or "?"), {"ablegen": True, "geloescht": True})
         if stufe < loesch_stufe(ich, art):
             raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.", {"ablegen": True})
     if V is not None and not weg:
@@ -2057,7 +2063,7 @@ class Handler(BaseHTTPRequestHandler):
     def darf_recht(self, ich, recht, voll=False):
         """Verwaltungsrecht (VERW_RECHTE) nötig; voll = zusätzlich uneingeschränkte Sicht (Export und Import betreffen alle Daten)."""
         if not darf_verw(ich, recht):
-            raise Fehler(403, "Dafür fehlt dir das Recht „%s“ (Einstellungen › Benutzer & Techniker › Benutzer & Rechte)." % VERW_RECHTE[recht])
+            raise Fehler(403, "Dafür fehlt dir das Recht „%s“ (Einstellungen › Benutzer & Rechte › Rechte)." % VERW_RECHTE[recht])
         if voll and sicht(db(), ich) is not None:
             raise Fehler(403, "Dafür brauchst du die Sicht auf alle Anlagen.")
 
@@ -2371,7 +2377,7 @@ class Handler(BaseHTTPRequestHandler):
         g = d.execute("SELECT id,name FROM benutzer WHERE id=?", (K.m_hol("hub_gebunden"),)).fetchone()
         r = d.execute("SELECT * FROM benutzer WHERE login=?", (login,)).fetchone()
         if r and g and r["id"] != g["id"]:
-            raise Fehler(403, "Dieses Gerät ist an das Konto von %s gebunden. Ein anderes Konto ordnet der Administrator am Server zu (Einstellungen › Geräte & Abgleich › Geräte & Kopplung)." % g["name"])
+            raise Fehler(403, "Dieses Gerät ist an das Konto von %s gebunden. Ein anderes Konto ordnet der Administrator am Server zu (Einstellungen › Geräte & Abgleich › Kopplung)." % g["name"])
         try:
             if not r or not r["aktiv"]:
                 raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
@@ -2828,8 +2834,8 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError:
                     alter = None
                 if not (r["kat"] == "Foto" and h and r["von"] == ich["name"] and alter is not None and alter <= h):
-                    raise Fehler(403, "Löschen darfst du nur eigene Fotos, bis %s nach dem Hochladen (Einstellungen › Benutzer & Techniker › Benutzer & Rechte)." % fotofrist_text(h)
-                                 if h else "Dateien löschen ist für dich nicht freigegeben (Einstellungen › Benutzer & Techniker › Benutzer & Rechte).")
+                    raise Fehler(403, "Löschen darfst du nur eigene Fotos, bis %s nach dem Hochladen (Einstellungen › Benutzer & Rechte › Rechte)." % fotofrist_text(h)
+                                 if h else "Dateien löschen ist für dich nicht freigegeben (Einstellungen › Benutzer & Rechte › Rechte).")
             d.execute("UPDATE dateien SET weg=1, weg_am=? WHERE id=?", (jetzt(), fid))
             verlauf(ich["name"], "Datei gelöscht", r["name"])
             return self.antwort(200, {"ok": True})
@@ -2884,7 +2890,7 @@ class Handler(BaseHTTPRequestHandler):
         r = db().execute("SELECT d,pw FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
         c = _json(r["d"], {}) if r else {}
         if pflicht and not post.bereit(c):
-            raise Fehler(409, "Bitte zuerst unter Einstellungen › Mein Konto › E-Mail-Versand den eigenen Ausgangsserver eintragen.")
+            raise Fehler(409, "Bitte zuerst unter Einstellungen › Mein Konto › E-Mail den eigenen Ausgangsserver eintragen.")
         if r:
             c["pw"] = r["pw"] or ""
         return c
@@ -3054,7 +3060,7 @@ class Handler(BaseHTTPRequestHandler):
         d = db()
         admin = darf_verw(ich, "geraete")
         if m == "GET":
-            sql = "SELECT substr(s.h,1,16) AS k, s.geraet, s.angelegt, s.zuletzt, s.loeschen, b.name, (s.h=?) AS dieses FROM sitzungen s JOIN benutzer b ON b.id=s.benutzer"
+            sql = "SELECT substr(s.h,1,16) AS k, s.geraet, s.angelegt, s.zuletzt, s.loeschen, s.benutzer, b.name, (s.h=?) AS dieses FROM sitzungen s JOIN benutzer b ON b.id=s.benutzer"
             rows = d.execute(sql + ("" if admin else " WHERE s.benutzer=?") + " ORDER BY s.zuletzt DESC", (ich["h"],) if admin else (ich["h"], ich["id"])).fetchall()
             return self.antwort(200, {"liste": [dict(r) for r in rows]})
         if m != "POST" or not re.match(r"^[0-9a-f]{16}$", k or ""):
@@ -3101,7 +3107,7 @@ class Handler(BaseHTTPRequestHandler):
                         fehler.append({"id": a_.get("id") if isinstance(a_, dict) else None, "code": e.code, "fehler": e.text})
                         protokoll_konflikt = e.code == 409 and isinstance(a_, dict) and a_.get("art") in ("pruefung", "einsatz")
                         if protokoll_konflikt or e.extra.get("ablegen"):
-                            konflikt_ablegen(d, a_, e, wer)       # wie beim Abgleich: abgelehnte Felder unter Einstellungen › Geräte & Abgleich › Gleichzeitige Änderungen (P1.2)
+                            konflikt_ablegen(d, a_, e, wer)       # wie beim Abgleich: abgelehnte Felder unter Einstellungen › Geräte & Abgleich › Konflikte (P1.2)
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")
