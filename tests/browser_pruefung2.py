@@ -48,7 +48,7 @@ with sync_playwright() as p:
     expect(pg.locator("td", has_text="Akkutausch fällig").first).to_be_visible()
 
     # Prüfung 1: Q4, Melderprüfung zeigt übernommene Prüfmarken Q1
-    pg.goto(URL + "/#/anlage/a1"); pg.click("text=Wartung / Inspektion starten"); ok(pg)
+    pg.goto(URL + "/#/anlage/a1"); pg.click("#an-haupt"); ok(pg)
     pg.click(".seitenmenue >> text=Melderprüfung")
     expect(pg.locator('[data-k="1/1"]')).to_have_class(re.compile("frueher"))
     expect(pg.locator('[data-k="1/1"] .mzn')).to_have_text("1Q1")      # seit 13.12.2026: Symbol des Meldertyps, darunter Nummer und Stand
@@ -78,7 +78,7 @@ with sync_playwright() as p:
     expect(pg.locator("td", has_text="Meldertausch überfällig")).to_be_visible()  # Melderalter 05.2017 + 8 Jahre
     n1 = pg.locator("td", has_text="Akkutausch überfällig").count()
     # Prüfung 2 im selben Jahr: Akkutausch-Mangel nicht noch einmal
-    pg.goto(URL + "/#/anlage/a1"); pg.click("text=Wartung / Inspektion starten")
+    pg.goto(URL + "/#/anlage/a1"); pg.click("#an-haupt")
     d = pg.locator("dialog[open]"); d.locator("#f-quartal").select_option("3"); d.locator("#f-art").select_option("Inspektion"); ok(pg)
     abschluss_oeffnen(pg); pg.locator("#ab-zustand").select_option("Eingeschränkt funktionsfähig"); time.sleep(0.3)
     pg.click("text=Prüfung abschließen"); ok(pg); unterschrift_spaeter(pg); expect(pg.locator("iframe.protokoll")).to_be_visible()
@@ -98,7 +98,7 @@ with sync_playwright() as p:
     d.locator('[data-m="0"][data-f="atyp"]').fill("Einbruch"); d.locator('[data-m="0"][data-f="mtyp"]').fill("Magnetkontakt"); d.locator('[data-m="0"][data-f="ort"]').fill("Fenster Büro"); ok(pg)
     pg.click(".unterreiter >> text=Übertragungsgerät"); pg.click("text=＋ Übertragungsgerät")
     d = pg.locator("dialog[open]"); d.locator("#f-hersteller").fill("Telenot"); d.locator("#f-typ").fill("ComXline 1516"); ok(pg)
-    pg.click("text=Wartung / Inspektion starten"); ok(pg)
+    pg.click("#an-haupt"); ok(pg)
     expect(pg.locator(".seitenmenue", has_text="Melderprüfung")).to_be_visible()
     expect(pg.locator("text=Ab- und Anmeldung der Übertragungseinrichtung")).to_be_visible()   # ÜE wegen Übertragungsgerät
     expect(pg.locator("label", has_text="Manuell abzuschaltende Steuerungen")).to_be_visible()  # Kopffelder der EMA

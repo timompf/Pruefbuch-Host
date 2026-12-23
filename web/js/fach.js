@@ -140,24 +140,38 @@ export function volleSicht() {
 export const NUR_VOLLE_SICHT = 'Kundenlisten-Import und Klärungsliste nur mit uneingeschränkter Sicht (alle Kunden und Anlagen freigegeben, Gerät mit vollem Datenumfang).';
 /** Tätigkeit freigegeben? (Rechte je Benutzer; ohne Angabe gelten alle) */
 /** seit 1.4: Einsatzarten einzeln, Revision und Mail-Versand; für einen Hersteller oder ein Fabrikat kann eine eigene Liste gelten (rechte.taetigHer) */
-export const TAETIGKEITEN = { wartung: 'Wartung', inspektion: 'Inspektion', inbetriebnahme: 'Inbetriebnahme', instandsetzung: 'Instandsetzung und Störungseinsatz',
-  abnahme: 'Begleitung Sachverständigenabnahme', uebergabe: 'Übergabe und Unterweisung', revision: 'Protokolle nachträglich bearbeiten (Revision)', maengel: 'Mängel abstellen', auftraege: 'Aufträge anlegen und ändern', mail: 'Dokumente per E-Mail versenden' };
+export const TAETIGKEITEN = RR.TAETIGKEITEN, VORGAENGE = RR.VORGAENGE;
 // Teil F (19.12.2026): die Tätigkeit „Errichtung / Montage“ entfällt; frühere Errichtungen zählen zur Instandsetzung
-export const EINSATZ_TAET = { instandsetzung: 'instandsetzung', stoerung: 'instandsetzung', errichtung: 'instandsetzung', abnahme: 'abnahme', sv: 'abnahme', uebergabe: 'uebergabe', unterweisung: 'uebergabe' };
-export function darfTaetig(t, anlage = null) {
-  if (stufe() >= 3) return true;
-  const rc = S.benutzer?.rechte || {}; let tl = rc.taetig;
-  if (rc.taetigHer && anlage) {
-    const h = klein(anlage.hersteller).trim(), m = klein(anlage.modell).trim(), K = Object.fromEntries(Object.entries(rc.taetigHer).map(([k, v]) => [klein(k).trim(), v]));
-    if (h && m && Array.isArray(K[h + '|' + m])) tl = K[h + '|' + m]; else if (h && Array.isArray(K[h])) tl = K[h];
-  }
-  if (!Array.isArray(tl)) return RR.vorgabe(S.benutzer?.rolle, hol('rollenrechte')).taetig.includes(t);      // nichts eingetragen: Vorgabe der Rolle (Techniker ohne „Aufträge“, Kette Stufe 1; Monteur 20.12.2026)
-  if (tl.includes(t)) return true;
-  if (rc.taetigV) return false;
-  if (Object.values(EINSATZ_TAET).includes(t)) return tl.includes('einsaetze');      // Rechte aus Version 1.3
-  if (t === 'revision') return tl.includes('wartung') || tl.includes('einsaetze');
-  return t === 'mail';
+export const EINSATZ_TAET = { instandsetzung: 'instandsetzung', stoerung: 'stoerung', errichtung: 'instandsetzung', abnahme: 'abnahme', sv: 'abnahme', uebergabe: 'uebergabe', unterweisung: 'uebergabe' };
+/** Tätigkeit einer Prüfung nach ihrer Art – wie vorgang_taetigkeit in server.py */
+export const PRUEF_TAET = { Wartung: 'wartung', Inspektion: 'inspektion', Inbetriebnahme: 'inbetriebnahme', Meldertausch: 'meldertausch', Anlagenänderung: 'aenderung' };
+export const darfTaetig = (t, anlage = null) => stufe() >= 3 || RR.taetigListe(S.benutzer, hol('rollenrechte'), anlage).includes(t);
+/** Startrecht (23.12.2026) für einen Vorgang an dieser Anlage: 'selbst' | 'zugewiesen' | '' (nein) */
+export const startStand = (v, anlage = null) => RR.startStand(S.benutzer, v, hol('rollenrechte'), anlage);
+export const taetigListe = ich => RR.taetigListe(ich, hol('rollenrechte')), selbstListe = ich => RR.selbstListe(ich, hol('rollenrechte')), taetigErgaenzen = RR.taetigErgaenzen;
+export const darfSelbst = (v, anlage = null) => startStand(v, anlage) === 'selbst';
+const vorgaengeIn = id => [...listeVon('einsatz', 'auftrag', id), ...listeVon('pruefung', 'auftrag', id)];
+/** Vorgang in diesem Auftrag zugewiesen? (Auftrag ohne den Vorgang ausser; interne Aufträge nur mit einem anderen eigenen Vorgang) */
+export const zugewiesen = (au, ausser = '') => !!au && RR.zugewiesen(au, vorgaengeIn(au.id), meineSchluessel(), PE.schluessel, ausser);
+/** Darf das Konto diesen Vorgang jetzt beginnen? selbst, oder zugewiesen: über den Auftrag (wer Aufträge anlegen darf, weist sich selbst zu), Wartung und
+ *  Inspektion auch über einen eigenen Termin – wie vorgang_zugewiesen in server.py */
+export function darfStarten(v, anlage = null, auftrag = '') {
+  const st = startStand(v, anlage); if (st !== 'zugewiesen') return st === 'selbst';
+  const au = auftrag ? hol(auftrag) : null;
+  if (au && ((!au.intern && darfTaetig('auftraege', anlage)) || zugewiesen(au))) return true;
+  return ['wartung', 'inspektion'].includes(v) && !!anlage && RR.terminZugewiesen(liste('termin', t => t.anlage === anlage.id), meineSchluessel(), PE.schluessel);
 }
+/** Womit das Konto diesen Vorgang an der Anlage beginnen darf: { ok, pflicht, AU } – AU = wählbare Aufträge; pflicht: nur zugewiesen, also mit einem davon */
+export function startAuswahl(v, anlage) {
+  const st = startStand(v, anlage), alle = st ? offeneAuftraege(anlage.id) : [], buero = !!st && darfTaetig('auftraege', anlage);
+  if (st !== 'zugewiesen' || darfStarten(v, anlage)) return { ok: !!st, pflicht: false, AU: alle };
+  const AU = buero ? alle : alle.filter(au => zugewiesen(au));
+  return { ok: buero || AU.length > 0, pflicht: true, AU };
+}
+/** Startknopf ohne Bezug zu Anlage oder Auftrag zeigen (Vorgänge, „Mein Bereich“)? selbst – oder zugewiesen und wer Aufträge anlegen darf */
+export const startKnopf = v => darfSelbst(v) || (!!startStand(v) && darfTaetig('auftraege'));
+/** Meldung, wenn ein Vorgang nicht begonnen werden darf */
+export const startText = (v, anlage = null) => startStand(v, anlage) ? `„${VORGAENGE[v]}“ beginnst du nur mit Zuweisung (Auftrag oder Termin mit deinem Namen).` : `Die Tätigkeit „${VORGAENGE[v]}“ ist für dich nicht freigegeben.`;
 
 /** Stammdaten (kunde, objekt, anlage) anlegen und ändern? – wie darf_stamm in server.py (20.12.2026) */
 export const darfStamm = art => RR.darfStamm(S.benutzer, art, hol('rollenrechte'));

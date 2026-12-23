@@ -9,6 +9,7 @@ import * as F from './fach.js';
 import * as VS from './vorschlaege.js';
 import { kundenteilHtml } from './kunde.js';
 import * as PH from './phasen.js';
+import * as START from './startknopf.js';
 import * as BER from './bereiche.js';
 import * as MP from './melderpruefung.js';
 import * as MX from './meldermatrix.js';
@@ -33,6 +34,32 @@ const REITER = [['uebersicht', 'Übersicht'], ['technik', 'Anlagentechnik'], ['p
   ['vorgaenge', 'Vorgänge'], ['dokumente', 'Dokumente'], ['ereignisse', 'Ereignisse']];      // Vorgänge = Notizen, Aufträge, Einsätze (seit 1.5.4 ein Reiter)
 let AID = '';
 
+/** Kopf der Anlage (23.12.2026): Hauptknopf „was ist als Nächstes dran“ und rechts daneben „＋ Vorgang“ mit allem, was das Konto selbst beginnen darf (startknopf.js) */
+function startknoepfe(a) {
+  if (!F.darf(1)) return '</div>';
+  const laufend = F.laufende().find(p => p.anlage === a.id) || null, taet = s => s.art === 'ibn' ? 'inbetriebnahme' : F.EINSATZ_TAET[s.art] || s.art;
+  const AU = laufend ? [] : liste('auftrag', x => F.auftragHat(x, a.id) && !F.auftragFertig(x) && F.zugewiesen(x)).map(au => ({ id: au.id, nummer: au.nummer, intern: !!au.intern,
+    schritte: UI.ketteVon(au).filter(s => { const an = hol(s.vorgang)?.anlage || au['sch_' + s.id]?.anlage; return (!an || an === a.id) && (s.art === 'arbeiten' || !!F.startStand(taet(s), a)); }) }));
+  const wartung = F.darfStarten('wartung', a) || F.darfStarten('inspektion', a), h = START.hauptknopf({ laufend, auftraege: AU, wartung });
+  const M = START.menue({ selbst: v => F.darfSelbst(v, a), melder: !!F.typInfo(a.typ).melder, auftrag: F.darfTaetig('auftraege', a), laufend });
+  return `<div class="knopfreihe an-start"><button type="button" class="b primaer" id="an-haupt" data-a="anHaupt" data-ziel="${h.ziel}" data-id="${esc(h.id)}" data-au="${esc(h.auftrag)}" data-art="${esc(h.schritt)}" data-anlage="${esc(a.id)}"${h.ziel ? '' : ' disabled title="Kein offener Auftrag mit deinem Namen an dieser Anlage"'}>${esc(h.text)}</button>
+      ${M.length ? `<details class="mehr" id="an-vorgang"><summary aria-label="Vorgang starten" title="Vorgang starten">＋ <span class="nur-pc">Vorgang</span> ▾</summary><div class="mehr-liste">${M.map(g => `<span class="mehr-gruppe">${esc(g.name)}</span>${g.eintraege.map(e => `<button type="button" data-a="anVorgang" data-start="${e.start}" data-art="${esc(e.art || '')}" data-id="${esc(a.id)}"${e.gesperrt ? ` disabled title="Erst die laufende ${esc(laufend.art)} abschließen"` : ''}>${esc(e.name)}</button>`).join('')}`).join('')}</div></details>` : ''}</div></div>
+    ${h.zeile ? `<p class="an-stand mut" id="an-stand">${esc(h.zeile)}</p>` : ''}`;
+}
+A.anHaupt = el => {
+  const { ziel, id, au, art, anlage } = el.dataset;
+  if (ziel === 'vorgang') { location.hash = PH.vorgangLink({ id, auftrag: au && hol(au) ? au : '' }); return null; }
+  if (ziel === 'schritt') return A.scBeginnen({ dataset: { au, anlage, art } });
+  if (ziel === 'auftrag') { location.hash = '#/auftrag/' + encodeURIComponent(au); return null; }
+  return ziel === 'wartung' ? A.pruefungNeu({ dataset: { id: anlage, art: 'Wartung' } }) : null;
+};
+A.anVorgang = async el => {
+  const { start, art, id } = el.dataset; el.closest('details')?.removeAttribute('open');
+  if (start === 'auftrag') return A.auftragNeu();
+  if (start === 'einsatz') return (await import('./einsatz.js')).einsatzNeu(id, { art });
+  return art === F.AENDERUNG ? (await import('./ibn.js')).aenderungStarten(id) : A.pruefungNeu({ dataset: { id, art } });
+};
+
 /** eigen: (c, a) => … zeichnet statt des Reiters einen eigenen Inhalt in den Rahmen der Anlage (Plan, Blockschaltbild, Dokument – Liste 13.12.2026) */
 export function anlageAnsicht(el, id, reiter, unter, eigen = null) {
   const a = hol(id);
@@ -45,8 +72,7 @@ export function anlageAnsicht(el, id, reiter, unter, eigen = null) {
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › ${a.kunde && hol(a.kunde) ? `<a href="#/kunde/${a.kunde}">${esc(hol(a.kunde).name)}</a> › ` : ''}${F.objektVon(a)?.name ? `<a href="#/objekt/${esc(F.objektVon(a).id)}">${esc(F.objektVon(a).name)}</a> › ` : ''}${esc(a.bez || F.typName(a.typ))}</p>
     ${a.zusammengefuehrt ? `<p class="hinweis" id="an-zusammengefuehrt">Diese Anlage wurde ${a.zusammengefuehrt.datum ? `am ${esc(de(a.zusammengefuehrt.datum))} ` : ''}in der Klärungsliste in <a href="#/anlage/${esc(a.zusammengefuehrt.in)}">${esc(hol(a.zusammengefuehrt.in) ? F.anlageTitel(hol(a.zusammengefuehrt.in)) : 'eine andere Anlage')}</a> zusammengeführt. Sie ist ausgeblendet und bleibt nur für Verweise erhalten.</p>` : ''}
     <div class="titelzeile"><h1>${seitenName(`${esc(a.bez || F.typName(a.typ))} <small class="mut">${esc(F.typName(a.typ))}</small>`, { titel: a.bez || F.typName(a.typ), unter: [F.kundeVon(a)?.name, F.objektVon(a)?.name].filter(Boolean).join(' · ') })}</h1>
-    <div class="knopfreihe">${F.darf(1) ? `${['wartung', 'inspektion'].some(t => F.darfTaetig(t, a)) ? `<button class="b primaer" data-a="pruefungNeu" data-id="${id}" data-art="Wartung">Wartung / Inspektion starten</button>` : ''}
-      ${F.darfTaetig('inbetriebnahme', a) ? `<button class="b" data-a="pruefungNeu" data-id="${id}" data-art="Inbetriebnahme">Inbetriebnahme</button>` : ''}${[...new Set(Object.values(F.EINSATZ_TAET))].some(t => F.darfTaetig(t, a)) ? `<button class="b" data-a="einsatzNeu" data-id="${id}">Einsatz</button>` : ''}` : ''}</div></div>
+    ${startknoepfe(a)}
     <div class="seitenlayout"><nav class="seitenmenue" aria-label="Bereiche der Anlage">${reiterListe.map(([k, n]) => `<a href="#/anlage/${id}/${k}" class="${k === reiter ? 'aktiv' : ''}">${n}${k === 'maengel' && mg ? ` <span class="marke rot">${mg}</span>` : ''}</a>`).join('')}</nav>
     <section class="inhalt" id="ainhalt"></section></div>`;
   const c = $('#ainhalt');
@@ -166,9 +192,10 @@ export function ohneVorgangFreigeben(aid) { if (S.benutzer?.rolle !== 'Administr
 A.anlAendern = async () => {
   const a = hol(AID); if (!a) return;
   const L = F.laufende().filter(p => p.anlage === a.id), E = liste('einsatz', e => e.anlage === a.id && e.status !== 'abgeschlossen');
+  const neu = F.startAuswahl('aenderung', a).ok;      // Startrecht (23.12.2026)
   const w = await dialog('Anlagendaten ändern', `<p>Anlagendaten ändert man über einen Vorgang. Die Änderungen entstehen dort im Entwurf und gehen beim Abschluss in die Anlage.</p>
-    ${L.length ? `<p><b>Laufende Vorgänge:</b></p><ul class="schlicht">${L.map(p => `<li><button type="button" class="b klein" value="p:${esc(p.id)}" data-wahl>${esc(p.art)} vom ${de(p.datum)}</button></li>`).join('')}</ul>` : ''}`, {
-    knoepfe: `<button type="button" class="b" data-zu>Abbrechen</button>${S.benutzer?.rolle === 'Administrator' ? '<button class="b" value="ohne">Ohne Vorgang ändern …</button>' : ''}<button class="b primaer" value="ok">Änderung als Anlagenänderung anlegen</button>` },
+    ${L.length ? `<p><b>Laufende Vorgänge:</b></p><ul class="schlicht">${L.map(p => `<li><button type="button" class="b klein" value="p:${esc(p.id)}" data-wahl>${esc(p.art)} vom ${de(p.datum)}</button></li>`).join('')}</ul>` : ''}${neu ? '' : `<p class="hinweis">${esc(F.startText('aenderung', a))}</p>`}`, {
+    knoepfe: `<button type="button" class="b" data-zu>Abbrechen</button>${S.benutzer?.rolle === 'Administrator' ? '<button class="b" value="ohne">Ohne Vorgang ändern …</button>' : ''}${neu ? '<button class="b primaer" value="ok">Änderung als Anlagenänderung anlegen</button>' : ''}` },
     d => d.addEventListener('click', e => { const b = e.target.closest('[data-wahl]'); if (b) d._fertig?.(b.value); }));
   if (!w) return;
   if (w === 'ohne') return A.anlOhneVorgang();
@@ -190,7 +217,7 @@ function technik(c, a, unter) {
   teile.push(['geraeteliste', 'Geräteaufstellung']);
   if (F.fehlendePunkte(a, 'Wartung').length) teile.push(['ohne', 'Nicht vorhandene Prüfpunkte']);
   const akt = teile.find(x => x[0] === unter) ? unter : teile[1]?.[0] || teile[0]?.[0];   // Standard bleibt der erste Fachteil (Import nur auf Wunsch)
-  const nl = anlageNurLesen(a), kopf = F.darf(1) ? `<div class="titelzeile" id="an-technikkopf"><p class="mut">${nl ? 'Nur Ansicht – geändert wird über einen Vorgang.' : '<b>Ohne Vorgang freigegeben</b> (Administrator, nur diese Sitzung).'}</p><button class="b" data-a="anlAendern">✎ Ändern</button></div>` : '';
+  const nl = anlageNurLesen(a), kopf = F.darf(1) ? `<div class="titelzeile" id="an-technikkopf"><p class="mut">${nl ? 'Nur Ansicht – geändert wird über einen Vorgang.' : '<b>Ohne Vorgang freigegeben</b> (Administrator, nur diese Sitzung).'}</p>${F.startAuswahl('aenderung', a).ok || F.laufende().some(p => p.anlage === a.id) ? '<button class="b" data-a="anlAendern">✎ Ändern</button>' : ''}</div>` : '';
   c.innerHTML = `${kopf}<div class="unterreiter">${teile.map(([k, n]) => `<a href="#/anlage/${a.id}/technik/${encodeURIComponent(k)}" class="${k === akt ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</div><div id="tinhalt"></div>`;
   const z = $('#tinhalt');
   if (akt === 'ohne') z.innerHTML = `<h2>Nicht vorhandene Prüfpunkte</h2><p class="mut">Diese Prüfpunkte erscheinen bei Wartung und Inspektion dieser Anlage nicht in der Liste; im Protokoll stehen sie als „Nicht vorhanden“. Ein Punkt kommt hierher, wenn er in einer Prüfung auf „Nicht vorhanden“ gesetzt wird.</p>
@@ -825,7 +852,7 @@ function matrix(c, a) { SMU.smAnsicht(c, { aid: a.id, pid: null, ed: technikEd(a
 // ---------------------------------------------------------------- Prüfungen
 function pruefungen(c, a) {
   const L = F.pruefungenVon(a.id), ed = F.darf(1);
-  c.innerHTML = `<div class="titelzeile"><h2>Prüfungen und Protokolle</h2>${ed ? `<div class="knopfreihe">${F.typInfo(a.typ).melder ? `<button class="b" data-a="pruefungNeu" data-id="${a.id}" data-art="Meldertausch">Meldertausch</button>` : ''}</div>` : ''}</div>
+  c.innerHTML = `<div class="titelzeile"><h2>Prüfungen und Protokolle</h2></div>
     <table class="liste k-pruef"><thead><tr><th>Art</th><th>Quartal</th><th>Datum</th><th>Techniker</th><th>Stand</th><th></th></tr></thead><tbody>
     ${L.map(p => `<tr class="${p.storno ? 'storno' : ''}"><td>${esc(p.art)}${p.importiert ? ' <small class="mut">(übernommen)</small>' : ''}</td><td>${p.quartal ? `Q${p.quartal}/${p.jahr}` : ''}</td><td>${de(p.datum || p.tage?.[0])}</td>
       <td>${esc(Array.isArray(p.techniker) ? p.techniker.join(', ') : p.techniker || '')}</td><td>${p.storno ? '<span class="marke grau">storniert</span>' : p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(p) : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : inRev(p) ? revMarke(p) : '<span class="marke gelb">läuft</span>'}</td>
@@ -904,7 +931,7 @@ function vorgaenge(c, a) {
 // ---------------------------------------------------------------- Einsätze
 function einsaetze(c, a) {
   const L = liste('einsatz', e => e.anlage === a.id).sort((x, y) => sortDe(y.datum, x.datum));
-  c.innerHTML = `<div class="titelzeile"><h2>Einsätze</h2>${F.darf(1) ? `<button class="b primaer" data-a="einsatzNeu" data-id="${a.id}">＋ Einsatz</button>` : ''}</div>
+  c.innerHTML = `<div class="titelzeile"><h2>Einsätze</h2></div>
     <p class="mut">Instandsetzung, Störungseinsatz, Begleitung der Sachverständigenabnahme, Übergabe an den Betreiber und Unterweisung – mit Unterschrift. Jeder Einsatz hängt an einem Auftrag; ohne Auftrag entsteht ein interner Auftrag.</p>
     <table class="liste k-einsatz"><thead><tr><th>Datum</th><th>Art</th><th>Titel</th><th>Auftrag</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>
     ${L.map(e => `<tr><td>${de(e.datum)}</td><td>${esc(PH.PHASENARTEN[PH.phasenArt(e, 'einsatz')] || e.artName || e.art)}</td><td><a href="${esc(PH.vorgangLink({ id: e.id, auftrag: e.auftrag && hol(e.auftrag) ? e.auftrag : '' }))}">${esc(e.titel || '(ohne Titel)')}</a></td><td>${esc(hol(e.auftrag)?.nummer || '')}</td><td>${esc(e.techniker || '')}</td><td>${e.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(e) : inRev(e) ? revMarke(e) : '<span class="marke gelb">offen</span>'}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Einsätze.</p>'}`;
@@ -941,7 +968,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
   const SC = !w.intern && F.darfTaetig('auftraege') ? await import('./schritte.js') : null; let sc = null;
   // Vorgänge im Auftrag: verknüpfte Einsätze öffnen, weitere im selben Auftrag anlegen (Folgeschritte entstehen hier, nicht als neuer Auftrag)
   const vorgaenge = !id ? '' : `<h3>Vorgänge</h3><div id="auvg">${VG.length ? `<ul class="schlicht">${VG.map(e => `<li><a href="#/einsatz/${e.id}" data-zu>${de(e.datum)} · ${esc(E.EARTEN[e.art] || e.art)}: ${esc(e.titel || '')}</a> <span class="marke ${e.status === 'abgeschlossen' ? 'gruen' : 'gelb'}">${e.status === 'abgeschlossen' ? 'abgeschlossen' : 'offen'}</span></li>`).join('')}</ul>` : '<p class="mut">Noch keine Vorgänge in diesem Auftrag.</p>'}
-    ${anlVg && F.darf(1) ? `<div class="knopfreihe">${['unterweisung', 'abnahme', 'uebergabe', 'instandsetzung'].filter(k => F.darfTaetig(F.EINSATZ_TAET[k], anlVg)).map(k => `<button type="button" class="b klein" data-auvgneu="${k}">＋ ${esc(E.EARTEN[k])}</button>`).join('')}</div>` : ''}</div>`;
+    ${anlVg && F.darf(1) ? `<div class="knopfreihe">${['unterweisung', 'abnahme', 'uebergabe', 'instandsetzung'].filter(k => F.darfStarten(F.EINSATZ_TAET[k], anlVg, id)).map(k => `<button type="button" class="b klein" data-auvgneu="${k}">＋ ${esc(E.EARTEN[k])}</button>`).join('')}</div>` : ''}</div>`;
   // 20.12.2026 (Timon): Anlegen geführt – Abschnitte in der Reihenfolge, in der die Angaben voneinander abhängen. Zuerst Anlage und Auftragsart
   // (daraus folgen Techniker, Fahrzone, Ansprechpartner, Rechnungsadresse, Titel, Grund des Besuches und Schritte), dann was den Auftrag beschreibt, wer beteiligt ist, die Planung.
   let nr = 0; const stufe = t => `<h3 class="au-stufe"><span class="au-nr" aria-hidden="true">${++nr}</span> ${esc(t)}</h3>`;
@@ -1163,7 +1190,6 @@ function ereignisse(c, a, unter) {
 A.ereignisImport = () => ereignisImportDialog(AID, null);
 A.ereignisCsv = el => import('./listen.js').then(m => { const e = hol(el.dataset.id), a = hol(AID); herunterladen(`ereignisse-${(a?.anr || a?.bez || 'anlage').replace(/[^\w.-]+/g, '_')}-${(e.zeit || heute()).slice(0, 10)}.csv`, m.csvText(['Zeit', 'Ereignis', 'MG', 'Melder', 'Zeile'], (e.ev || []).map(x => [x.ts || '', x.st || x.typ || '', x.mg ?? '', x.nr ?? '', x.zeile || x.roh || ''])), 'text/csv;charset=utf-8'); });
 A.ereignisWeg = async el => { if (await frage('Ereignisse entfernen', 'Diesen Import bzw. Mitschnitt entfernen?', 'Entfernen')) { loesche(el.dataset.id); UI.neuZeichnen(); } };
-A.einsatzNeu = el => import('./einsatz.js').then(m => m.einsatzNeu(el.dataset.id));
 // Netzteil-Dialog: Der gewählte Akkutyp setzt Hersteller und Kapazität (Liste unter Einstellungen › Kataloge › Hersteller & Typen › Akkus), solange dort nichts anderes steht
 document.addEventListener('change', e => {
   if (e.target.id !== 'f-akkutyp' || !e.target.closest('dialog')) return;

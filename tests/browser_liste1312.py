@@ -213,8 +213,8 @@ try:
             L.pruefe(max(ax) - min(ax) <= 1, "Stand der automatischen Punkte beginnt überall an derselben Stelle", sorted(set(ax)))
             pg.goto(U.host + "/#/anlage/a1/pruefungen"); pg.wait_for_selector("#ainhalt h2")
             T = [x.strip() for x in pg.locator("#ainhalt .titelzeile .b").all_inner_texts()]; K = [x.strip() for x in pg.locator("#haupt > .titelzeile .b, #haupt .titelzeile:not(#ainhalt .titelzeile) .b").all_inner_texts()]
-            L.pruefe(T == ["Meldertausch"], "Reiter Prüfungen: nur noch „Meldertausch“ (Wartung und Inbetriebnahme stehen im Kopf)", T)
-            L.pruefe(any("Wartung" in k for k in K) and "Inbetriebnahme" in K, "Kopf der Anlage behält Wartung / Inspektion und Inbetriebnahme", K)
+            L.pruefe(T == [], "Reiter Prüfungen: keine Startknöpfe – alles steht im Kopf der Anlage (23.12.2026)", T)
+            L.pruefe(K == ["Wartung fortsetzen"] and pg.locator("#an-vorgang [data-a=anVorgang]").count() == 10, "Kopf der Anlage: ein Hauptknopf (laufende Wartung) und „＋ Vorgang“", K)
             pg.goto(U.host + "/#/ibn/%s/schallmessung" % pid); pg.wait_for_selector('[data-a="mpNeu"]'); pg.locator('[data-a="mpNeu"]').first.click(); pg.wait_for_selector("dialog[open] #mp-nr")
             lage = lambda s: pg.locator("dialog[open] " + s).evaluate("e => { const r = (e.closest('label, .feld') || e).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.top + r.height / 2)]; }")
             ru, al, sl, ub, be, ra = lage("#mp-ruhe"), lage("#mp-alarm"), lage("#mp-schlaf"), lage("#mp-ueberschrieben"), lage("#mp-bem"), pg.locator("dialog[open] .raster").evaluate("e => Math.round(e.getBoundingClientRect().width)")
