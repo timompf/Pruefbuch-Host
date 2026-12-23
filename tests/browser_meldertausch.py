@@ -9,7 +9,7 @@ U = aufbauen()
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
-        pg.goto(U.host + "/#/anlage/a1/pruefungen"); pg.click('[data-a="pruefungNeu"][data-art="Meldertausch"]'); ok(pg)
+        pg.goto(U.host + "/#/anlage/a1/pruefungen"); pg.click('#an-vorgang > summary'); pg.click('#an-vorgang [data-art="Meldertausch"]'); ok(pg)
         pid = vorgang_offen(pg)
         pg.wait_for_selector("#ph-abschnitte a")   # 16.12.2026 (1.0a): als Phasenreiter des internen Auftrags; seit 20.12.2026 in der Leiste links
         nav = [x.strip() for x in pg.locator("#ph-abschnitte a:not(.neben)").all_inner_texts()]

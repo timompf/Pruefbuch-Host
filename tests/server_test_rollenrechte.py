@@ -26,6 +26,12 @@ IBN = {"anlage": "a1", "art": "Inbetriebnahme", "status": "laufend", "datum": "2
 WA = dict(IBN, art="Wartung")
 EIN = {"anlage": "a1", "art": "instandsetzung", "datum": "2026-12-20", "status": "offen"}
 U = Umgebung()
+
+
+def ds(rid):
+    return U.hol(U.host, U.A, rid)["d"]
+
+
 try:
     U.start_host(); U.einrichten(("tom", "paula"))
     st, x = req(U.host, "/api/benutzer", {"login": "mia", "name": "Mia Montage", "rolle": "Monteur", "passwort": "start12345"}, U.A)
@@ -37,8 +43,10 @@ try:
     mia = next(b["id"] for b in x["liste"] if b["login"] == "mia")
     # ---- Monteur nach Vorgabe der Rolle
     pruefe(aend(U, "mia", "pM1", IBN, "pruefung", 0) == 403, "Monteur: Inbetriebnahme starten verboten (403)")
-    pruefe(aend(U, "mia", "pM2", WA, "pruefung", 0) == 403, "Monteur: Wartung starten verboten (403)")
-    pruefe(aend(U, "mia", "eM1", EIN, "einsatz", 0) == 200, "Monteur: Instandsetzung anlegen erlaubt")
+    pruefe(aend(U, "mia", "pM2", WA, "pruefung", 0) == 200 and "ohne_zuweisung" not in ds("pM2"), "Monteur: Wartung selbst starten erlaubt (23.12.2026)")
+    pruefe(aend(U, "mia", "pM5", dict(WA, art="Anlagenänderung"), "pruefung", 0) == 403, "Monteur: Anlagenänderung verboten (403)")
+    pruefe(aend(U, "mia", "eM1", EIN, "einsatz", 0) == 200, "Monteur: Instandsetzung anlegen angenommen")
+    pruefe(ds("eM1").get("ohne_zuweisung", {}).get("von") == "Mia Montage", "… ohne Zuweisung: Vermerk für das Büro", ds("eM1"))
     pruefe(aend(U, "mia", "pM4", dict(WA, art="Meldertausch", anlage="a2"), "pruefung", 0) == 200, "Monteur: Meldertausch (über Instandsetzung) erlaubt")
     pruefe(aend(U, "mia", "a1", {"bez": "Geändert"}, "anlage") == 403, "Monteur: Anlagendaten (Bezeichnung) ändern verboten (403)")
     pruefe(aend(U, "mia", "a1", {"gruppen": [{"mg": 1, "melder": []}]}, "anlage") == 200, "Monteur: Technik der Anlage (Meldegruppen) ändern erlaubt")
@@ -50,6 +58,21 @@ try:
     # ---- Techniker nach Vorgabe der Rolle: wie bisher
     pruefe(aend(U, "tom", "pT1", IBN, "pruefung", 0) == 200, "Techniker: Inbetriebnahme starten erlaubt (Vorgabe)")
     pruefe(aend(U, "tom", "k1", {"name": "Testkunde 2"}, "kunde") == 200 and aend(U, "tom", "a1", {"bez": "BMZ Halle 2"}, "anlage") == 200, "Techniker: Kunden- und Anlagendaten ändern erlaubt (Vorgabe)")
+    # ---- Startrechte (23.12.2026): selbst, nur zugewiesen
+    pruefe(bool(ds("pT1").get("ohne_zuweisung")), "Techniker: Inbetriebnahme ohne Zuweisung angenommen und vermerkt")
+    AU = {"anlage": "a1", "nummer": "2026-100", "titel": "Erweiterung", "datum": "2026-12-23", "status": "offen", "techniker": "Tom Tech"}
+    pruefe(aend(U, "admin", "auZ", AU, "auftrag", 0) == 200 and aend(U, "admin", "auF", dict(AU, nummer="2026-101", techniker="Bob Bau"), "auftrag", 0) == 200, "Aufträge angelegt")
+    pruefe(aend(U, "tom", "pZ1", dict(IBN, auftrag="auZ"), "pruefung", 0) == 200 and "ohne_zuweisung" not in ds("pZ1"), "Techniker: Inbetriebnahme im zugewiesenen Auftrag ohne Vermerk", ds("pZ1"))
+    pruefe(aend(U, "tom", "pZ2", dict(IBN, auftrag="auF"), "pruefung", 0) == 200 and bool(ds("pZ2").get("ohne_zuweisung")), "Techniker: fremder Auftrag → Vermerk")
+    pruefe(aend(U, "tom", "eZ1", dict(EIN, art="stoerung", auftrag="iaZ", techniker="Tom Tech"), "einsatz", 0) == 200 and "ohne_zuweisung" not in ds("eZ1"), "Techniker: Störungseinsatz selbst")
+    pruefe(aend(U, "tom", "iaZ", dict(AU, nummer="IA26520001", intern=True), "auftrag", 0) == 200 and aend(U, "tom", "eZ2", dict(EIN, auftrag="iaZ", techniker="Tom Tech"), "einsatz", 0) == 200
+           and "ohne_zuweisung" not in ds("eZ2"), "Techniker: Instandsetzung als Folgeschritt im eigenen internen Auftrag ohne Vermerk")
+    pruefe(aend(U, "tom", "iaY", dict(AU, nummer="IA26520002", intern=True), "auftrag", 0) == 200 and aend(U, "tom", "eZ3", dict(EIN, auftrag="iaY", techniker="Tom Tech"), "einsatz", 0) == 200
+           and bool(ds("eZ3").get("ohne_zuweisung")), "Techniker: neuer interner Auftrag ist keine Zuweisung")
+    pruefe(aend(U, "tom", "eZ4", dict(EIN, auftrag="auZ", ohne_zuweisung={"von": "x"}), "einsatz", 0) == 200 and "ohne_zuweisung" not in ds("eZ4"), "Vermerk setzt nur der Server")
+    pruefe(aend(U, "tom", "eZ3", {"ohne_zuweisung": None}, "einsatz") == 200 and bool(ds("eZ3").get("ohne_zuweisung")), "Techniker nimmt den Vermerk nicht selbst weg")
+    aend(U, "tom", "eZ3", {"status": "abgeschlossen", "arbeiten": "x"}, "einsatz")
+    pruefe(aend(U, "paula", "eZ3", {"ohne_zuweisung": None}, "einsatz") == 200 and not ds("eZ3").get("ohne_zuweisung"), "Projektleiter: zur Kenntnis genommen, auch nach dem Abschluss", ds("eZ3"))
     # ---- Vorgaben der Rolle einstellen (Administrator)
     pruefe(aend(U, "tom", "rollenrechte", {"Techniker": {"taetig": ["wartung"], "stamm": []}}, "einstellung", 0) == 403, "Techniker: Vorgaben der Rollen ändern verboten (403)")
     VG = {"Techniker": {"taetig": ["wartung", "instandsetzung", "maengel"], "stamm": ["anlage"]}, "Monteur": {"taetig": ["instandsetzung", "inbetriebnahme", "quatsch"], "stamm": ["objekt"]}}
@@ -133,6 +156,10 @@ try:
     req(U.host, "/api/benutzer/" + U.id["paula"], {"rechte": {"sperrfrist": 0}}, U.A, "PUT")
     pruefe(req(U.host, "/api/ich", None, U.tok["paula"])[1].get("offline_tage") == 0, "Sperrfrist des Kontos (0 = unbegrenzt) geht vor")
     pruefe(req(U.host, "/api/ich", None, U.tok["tom"])[1].get("offline_tage") == 14, "Techniker ohne Vorgabe: allgemeine Sperrfrist")
+    # ---- Startrechte je Konto (23.12.2026)
+    req(U.host, "/api/benutzer/" + U.id["tom"], {"rechte": {"taetig": ["inbetriebnahme"], "selbst": ["inbetriebnahme", "quatsch"], "taetigV": 3, "taetigHer": {"Hekatron": ["wartung"]}}}, U.A, "PUT")
+    b = next(b for b in req(U.host, "/api/benutzer", None, U.A)[1]["liste"] if b["login"] == "tom")
+    pruefe(b["rechte"].get("selbst") == ["inbetriebnahme"] and b["rechte"].get("taetigV") == 3, "Startrechte des Kontos gespeichert, Unbekanntes verworfen", b["rechte"])
 finally:
     U.ende()
 print("\nRollenrechte (Server): %d bestanden, %d Fehler" % (ok, len(fehler)))

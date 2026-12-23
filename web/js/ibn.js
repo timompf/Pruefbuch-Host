@@ -27,7 +27,7 @@ import * as DST from './dokstand.js';
 import { zuordnungenVon } from './steuermatrixui.js';
 import * as KA from './katalogauto.js';
 import { kontrollBlock, klNurSetzen } from './kontrollliste.js';
-import { ibnAnlageAnsicht, listeEntwurf, entwurfGruppen, listenUebernahme, ergaenzungVerwaist } from './ibnanlage.js';
+import { ibnAnlageAnsicht, melderHinweis, listeEntwurf, entwurfGruppen, listenUebernahme, ergaenzungVerwaist } from './ibnanlage.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
 import { voKnopf, zeitenFuer, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig } from './vorortui.js';
 
@@ -63,12 +63,18 @@ function zentraleBinden(d) {
 }
 const zentraleLesen = d => { const x = lesen($('#ib-zentrale', d)); return { hersteller: String(x.zhersteller || '').trim(), typ: String(x.ztyp || x.ztypfrei || '').trim(),
   teile: $$('.zb-zeile', d).map(z => { const g = f => z.querySelector(`[data-zbf="${f}"]`).value.trim(); return { bez: g('bez'), typ: g('typ'), anz: g('anz') || '1' }; }).filter(t => t.bez || t.typ) }; };
+/** Startrecht (23.12.2026) für Inbetriebnahme, Meldertausch und Anlagenänderung: null mit Meldung, sonst die Auftragswahl { pflicht, AU } */
+function startrecht(v, a, auftrag) {
+  if (auftrag ? F.darfStarten(v, a, auftrag) : F.startAuswahl(v, a).ok) return auftrag ? { pflicht: false, AU: [] } : F.startAuswahl(v, a);
+  toast(F.startText(v, a), 'fehler'); return null;
+}
+/** Feld „Auftrag“ der Startdialoge; nur zugewiesen: Pflicht, der einzige ist vorgewählt */
+const auftragFeld = R => [['auftrag', R.pflicht ? 'Auftrag' : 'Auftrag (optional)', 'wahl', { werte: R.AU.map(x => [x.id, `${x.nummer || ''} · ${x.titel || ''}`]), pflicht: R.pflicht, std: R.pflicht && R.AU.length === 1 ? R.AU[0].id : '' }]];
 export async function ibnStarten(aid, vor0 = {}) {
-  const a = hol(aid), zNoetig = !zentraleDa(a);
-  if (!F.darfTaetig('inbetriebnahme', a)) { toast('Die Tätigkeit „Inbetriebnahme“ ist für dich nicht freigegeben.', 'fehler'); return null; }   // Rechte je Rolle (20.12.2026)
-  const AU = F.offeneAuftraege(aid);
+  const a = hol(aid), zNoetig = !zentraleDa(a), R = startrecht('inbetriebnahme', a, vor0.auftrag);
+  if (!R) return null;
   const ok = await dialog('Inbetriebnahme starten', `${anleitungLink('bedienung-inbetriebnahme')}<p class="mut">${esc(F.anlageTitel(a))}<br>Katalog: ${esc(katalog(a).form)}</p>${zNoetig ? zentraleHtml(a) : ''}<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }],
-      ...(vor0.auftrag ? [] : [['auftrag', 'Auftrag (optional)', 'wahl', { werte: AU.map(x => [x.id, `${x.nummer || ''} · ${x.titel || ''}`]) }]])], { datum: heute(), techniker: S.benutzer.name })}${vor0.auftrag || !F.darfTaetig('auftraege', a) ? '' : `<div class="feld breit"><button type="button" class="b klein" data-a="auNeuInWahl" data-ziel="f-auftrag" data-anlage="${esc(aid)}">＋ Neuer Auftrag</button></div>`}</div>${vor0.auftrag && hol(vor0.auftrag) ? `<p>Verknüpft mit Auftrag <b>${esc(hol(vor0.auftrag).nummer || '')}</b></p>` : ''}`, {
+      ...(vor0.auftrag ? [] : auftragFeld(R))], { datum: heute(), techniker: S.benutzer.name })}${vor0.auftrag || !F.darfTaetig('auftraege', a) ? '' : `<div class="feld breit"><button type="button" class="b klein" data-a="auNeuInWahl" data-ziel="f-auftrag" data-anlage="${esc(aid)}">＋ Neuer Auftrag</button></div>`}</div>${vor0.auftrag && hol(vor0.auftrag) ? `<p>Verknüpft mit Auftrag <b>${esc(hol(vor0.auftrag).nummer || '')}</b></p>` : ''}`, {
     breit: zNoetig, okText: 'Starten', beiOk: d => {
       pflicht(d); const zt = zNoetig ? zentraleLesen(d) : null; if (zt && (!zt.hersteller || !zt.typ)) throw new Error('Bitte Hersteller und Zentralentyp wählen.');
       const x = lesen(d), G = F.gruppenVon(a);
@@ -108,12 +114,12 @@ async function markerWerteAnbieten(pid, aid) {
  *  Übernahme); die Prüfung zählt wie eine Wartungsprüfung des Jahres für die getauschten Melder. → Kennung der Prüfung */
 export async function meldertauschStarten(aid, vor = {}) {
   const a = hol(aid);
-  if (!['wartung', 'inbetriebnahme', 'instandsetzung'].some(t => F.darfTaetig(t, a))) { toast('Der Meldertausch ist für dich nicht freigegeben.', 'fehler'); return null; }
   const laeuft = F.laufende().find(p => p.anlage === aid);
   if (laeuft) { toast('Für diese Anlage läuft schon eine Prüfung – sie wird geöffnet.'); location.hash = `#/${F.ibnArt(laeuft.art) ? 'ibn' : 'pruefung'}/${laeuft.id}`; return laeuft.id; }
-  const ok = await dialog('Meldertausch starten', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }]], { datum: heute(), techniker: S.benutzer.name })}</div>
+  const R = startrecht('meldertausch', a, vor.auftrag); if (!R) return null;
+  const ok = await dialog('Meldertausch starten', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }], ...(R.pflicht ? auftragFeld(R) : [])], { datum: heute(), techniker: S.benutzer.name })}</div>
     <p class="mut klein">Getauschte Melder gelten als ungeprüft (frühere Prüfungen des Jahres zählen für sie nicht mehr) und beginnen ihr Melderalter neu. Die Prüfung im Meldertausch zählt wie eine Wartungsprüfung des Jahres.</p>`, {
-    okText: 'Starten', beiOk: d => { pflicht(d); const x = lesen(d); const id = speichere('pruefung', null, { anlage: aid, art: 'Meldertausch', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ...(vor.auftrag ? { auftrag: vor.auftrag } : {}) }); startenBeimAnlegen('pruefung', id, x.datum); return id; }
+    okText: 'Starten', beiOk: d => { pflicht(d); const x = lesen(d); const id = speichere('pruefung', null, { anlage: aid, art: 'Meldertausch', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ...(vor.auftrag || x.auftrag ? { auftrag: vor.auftrag || x.auftrag } : {}) }); startenBeimAnlegen('pruefung', id, x.datum); return id; }
   });
   if (ok) location.hash = `#/ibn/${ok}/anlage`;
   return ok || '';
@@ -144,9 +150,10 @@ export async function aenderungStarten(aid, vor = {}) {
   const a = hol(aid);
   const laeuft = F.laufende().find(p => p.anlage === aid);
   if (laeuft) { toast('Für diese Anlage läuft schon ein Vorgang – er wird geöffnet.'); location.hash = `#/${F.ibnArt(laeuft.art) ? 'ibn' : 'pruefung'}/${laeuft.id}/${F.ibnArt(laeuft.art) ? 'anlage' : ''}`; return laeuft.id; }
-  const ok = await dialog('Anlagenänderung anlegen', `${anleitungLink('bedienung-inbetriebnahme')}<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }], ['titel', 'Was wird geändert?', 'text', { max: 120, platz: 'z. B. Netzteil getauscht, Ring erweitert' }]], { datum: heute(), techniker: S.benutzer.name })}</div>
+  const R = startrecht('aenderung', a, vor.auftrag); if (!R) return null;
+  const ok = await dialog('Anlagenänderung anlegen', `${anleitungLink('bedienung-inbetriebnahme')}<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }], ['titel', 'Was wird geändert?', 'text', { max: 120, platz: 'z. B. Netzteil getauscht, Ring erweitert' }], ...(R.pflicht ? auftragFeld(R) : [])], { datum: heute(), techniker: S.benutzer.name })}</div>
     <p class="mut klein">Die Änderungen entstehen im Entwurf des Vorgangs (Reiter „Anlage“) und gehen beim Abschluss in die Anlage.</p>`, {
-    okText: 'Anlegen', beiOk: d => { pflicht(d); const x = lesen(d); const id = speichere('pruefung', null, { anlage: aid, art: F.AENDERUNG, titel: x.titel || '', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ...(vor.auftrag ? { auftrag: vor.auftrag } : {}) });
+    okText: 'Anlegen', beiOk: d => { pflicht(d); const x = lesen(d); const id = speichere('pruefung', null, { anlage: aid, art: F.AENDERUNG, titel: x.titel || '', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ...(vor.auftrag || x.auftrag ? { auftrag: vor.auftrag || x.auftrag } : {}) });
       vorgangAuftragSichern('pruefung', id); ringeInVorgang(id); startenBeimAnlegen('pruefung', id, x.datum); return id; }
   });
   if (ok) location.hash = `#/ibn/${ok}/anlage`;
@@ -470,7 +477,7 @@ export function ibnMaengel(p, a) {
 }
 function abschluss(c, p, a, K) {
   if (p.art === F.AENDERUNG) {   // Lastenheft 16.12. (1.0): kein Ergebnis, kein Protokoll – Bemerkung und Übernahme in die Anlage
-    c.innerHTML = `<h2>Abschluss</h2>${anleitungLink('bedienung-inbetriebnahme')}<p class="mut">Beim Abschließen gehen die Änderungen aus dem Reiter „Anlage“ in die Anlage. Ein Protokoll entsteht nicht.</p>
+    c.innerHTML = `<h2>Abschluss</h2>${anleitungLink('bedienung-inbetriebnahme')}<p class="mut">Beim Abschließen gehen die Änderungen aus dem Reiter „Anlage“ in die Anlage. Ein Protokoll entsteht nicht.</p>${melderHinweis(p, a)}
       <div class="karte raster" id="ibab">${felder([['bem', 'Bemerkungen', 'textlang']], { bem: p.bem })}</div><div class="knopfreihe"><button class="b primaer" data-a="ibAbschliessen">Anlagenänderung abschließen</button></div>`;
     $$('#ibab [data-k]').forEach(i => i.addEventListener('change', () => speichere('pruefung', PID, { [i.dataset.k]: i.value })));
     return;

@@ -47,8 +47,8 @@ try:
         pg.keyboard.press("Escape"); pg.wait_for_selector("dialog[open]", state="detached")
 
         # Wartung: Startdialog, Kopfdaten, Melderprüfung, Abschluss
-        pg.goto(U.host + "/#/anlage/a1"); warte(pg, "!!document.querySelector('[data-a=pruefungNeu]')")
-        pg.click("[data-a='pruefungNeu'][data-art='Wartung']"); pg.wait_for_selector("dialog[open] #f-datum")
+        pg.goto(U.host + "/#/anlage/a1"); warte(pg, "!!document.querySelector('#an-haupt')")
+        pg.click("#an-haupt"); pg.wait_for_selector("dialog[open] #f-datum")
         popup(pg, "dialog[open] a.anleitung", "Wartung und Inspektion durchführen", "Prüfung starten")
         pg.click("dialog[open] footer button.primaer"); warte(pg, "location.hash.includes('/phase-')")      # Wartung läuft im internen Auftrag
         basis = pg.evaluate("location.hash").rsplit("/", 1)[0]; pid = basis.split("phase-")[1]
@@ -62,7 +62,7 @@ try:
         pg.evaluate("async () => { const m = await import('./js/speicher.js'); m.speichere('pruefung', %r, { status: 'abgebrochen', abgebrochen: { grund: 'Test' } }); }" % pid)
 
         # Inbetriebnahme: Übersicht und Bericht
-        pg.goto(U.host + "/#/anlage/a1"); warte(pg, "!!document.querySelector('[data-a=pruefungNeu]')")
+        pg.goto(U.host + "/#/anlage/a1"); warte(pg, "!!document.querySelector('#an-haupt')")
         ib = ibn_starten(pg)
         pg.goto(U.host + "/#/ibn/%s/kopf" % ib); pg.wait_for_selector("#iinhalt h2:has-text('Übersicht') ~ .anleitung-zeile a.anleitung")
         popup(pg, "#iinhalt .anleitung-zeile a.anleitung", "Inbetriebnahme und Anlagenänderung", "IBN › Übersicht")

@@ -1,5 +1,5 @@
 // BMA Servicebuch – Rollen und Vorgaben je Rolle (20.12.2026), ohne Imports.
-// Gleiche Werte wie server.py (ROLLEN, STUFE, ROLLEN_VORGABE, STAMM_RECHTE, STAMM_ANLAGE, STAMM_FREI, DOK_RECHTE, ABMELDEN_MIN); tests/rollenrechte_test.mjs vergleicht beide.
+// Gleiche Werte wie server.py (ROLLEN, STUFE, VORGAENGE, TAETIGKEITEN, ROLLEN_VORGABE, STAMM_RECHTE, STAMM_ANLAGE, STAMM_FREI, DOK_RECHTE, ABMELDEN_MIN); tests/rollenrechte_test.mjs vergleicht beide.
 
 /** Rollen in der Reihenfolge der Auswahl. Der Monteur steht auf der Stufe des Technikers; was er tun darf, bestimmen die Vorgaben der Rolle. */
 export const ROLLEN = ['Benutzer', 'Monteur', 'Techniker', 'Projektleiter', 'Administrator'];
@@ -12,7 +12,12 @@ export const STAMM_RECHTE = { kunde: 'Kundendaten anlegen und ändern', objekt: 
 /** Stammdaten-Recht ohne eigene Datensatzart (21.12.2026): Änderungen vorschlagen, die jemand mit dem Recht für die Art bestätigt */
 export const STAMM_ZUSATZ = { vorschlag: 'Änderungen an Kunden-, Objekt- und Anlagendaten vorschlagen' };
 const stammOk = t => t in STAMM_RECHTE || t in STAMM_ZUSATZ;
-const ALLE_TAETIG = ['wartung', 'inspektion', 'inbetriebnahme', 'instandsetzung', 'abnahme', 'uebergabe', 'revision', 'maengel', 'auftraege', 'mail'];
+/** Vorgänge mit Startrecht (23.12.2026): je Rolle und Konto „selbst“, „nur zugewiesen“ oder „nein“ (startStand) */
+export const VORGAENGE = { wartung: 'Wartung', inspektion: 'Inspektion', meldertausch: 'Meldertausch', inbetriebnahme: 'Inbetriebnahme', stoerung: 'Störungseinsatz',
+  instandsetzung: 'Instandsetzung', aenderung: 'Anlagenänderung (technische Daten)', abnahme: 'Begleitung Sachverständigenabnahme', uebergabe: 'Übergabe und Unterweisung' };
+/** Alle Tätigkeiten mit Namen: die Vorgänge und was sonst freigegeben wird */
+export const TAETIGKEITEN = { ...VORGAENGE, revision: 'Protokolle nachträglich bearbeiten (Revision)', maengel: 'Mängel abstellen', auftraege: 'Aufträge anlegen und ändern', mail: 'Dokumente per E-Mail versenden' };
+export const ALLE_TAETIG = Object.keys(TAETIGKEITEN);
 /** Dokument-Rechte (Lastenheft 16.12.2026, 2.6 E); seit 21.12.2026 auch als Vorgabe der Rolle einstellbar */
 export const DOK_RECHT_NAMEN = { dok_bearbeiten: 'Dokumente bearbeiten und erstellen', dok_unterschreiben: 'als Errichter unterschreiben', dok_kunde: 'Kunden unterschreiben lassen', dok_siegel: 'Siegel aufheben bzw. Revision anlegen', dok_loeschen: 'Dokumente löschen' };
 /** Mindeststufe der Rolle je Dokument-Recht (Auslieferungsstand der Vorgaben) */
@@ -38,10 +43,10 @@ export const SPERRFRIST_TAGE = [0, 1, 3, 7, 14, 30, 60, 90];
 const sperrOk = t => Number.isInteger(t) && SPERRFRIST_TAGE.includes(t);
 /** Vorgaben ohne Einstellung des Administrators */
 export const ROLLEN_VORGABE = {
-  Benutzer: { taetig: ['mail'], stamm: [], dok: [], verw: [], termine: 'keine' },
-  Monteur: { taetig: ['instandsetzung', 'maengel', 'mail'], stamm: ['vorschlag'], dok: dokAb(1), verw: [], termine: 'eigene' },
-  Techniker: { taetig: ALLE_TAETIG.filter(t => t !== 'auftraege'), stamm: [...Object.keys(STAMM_RECHTE), 'vorschlag'], dok: dokAb(1), verw: [], termine: 'eigene' },
-  Projektleiter: { taetig: [...ALLE_TAETIG], stamm: [...Object.keys(STAMM_RECHTE), 'vorschlag'], dok: dokAb(2), verw: [...VERW_PL], termine: 'alle' },
+  Benutzer: { taetig: ['mail'], selbst: [], stamm: [], dok: [], verw: [], termine: 'keine' },
+  Monteur: { taetig: ['wartung', 'inspektion', 'meldertausch', 'stoerung', 'instandsetzung', 'maengel', 'mail'], selbst: ['wartung', 'inspektion'], stamm: ['vorschlag'], dok: dokAb(1), verw: [], termine: 'eigene' },
+  Techniker: { taetig: ALLE_TAETIG.filter(t => t !== 'auftraege'), selbst: ['wartung', 'inspektion', 'meldertausch', 'stoerung', 'aenderung'], stamm: [...Object.keys(STAMM_RECHTE), 'vorschlag'], dok: dokAb(1), verw: [], termine: 'eigene' },
+  Projektleiter: { taetig: [...ALLE_TAETIG], selbst: Object.keys(VORGAENGE), stamm: [...Object.keys(STAMM_RECHTE), 'vorschlag'], dok: dokAb(2), verw: [...VERW_PL], termine: 'alle' },
 };
 /** Automatisch abmelden (21.12.2026): wählbare Minuten ohne Eingabe; 0 = keine Vorgabe bzw. nie */
 export const ABMELDEN_MIN = [0, 5, 15, 30, 60, 120, 240, 480];
@@ -52,12 +57,23 @@ export const STAMM_ANLAGE = ['typ', 'bez', 'name', 'anr', 'vertrag', 'zeit', 'te
   'kunde', 'objekt', 'ehemalig', 'zbem', 'ue', 'notstrom', 'profil', 'notiz'];
 export const STAMM_FREI = { kunde: ['ausgeblendet'], objekt: ['tab'] };
 
-/** Vorgabe der Rolle {taetig, stamm, dok, abmelden}: eingestellt (Einstellung „rollenrechte“, je Rolle ein Feld), sonst ROLLEN_VORGABE.
+/** Listen von vor dem 23.12.2026 kennen Störung, Meldertausch und Anlagenänderung nicht: sie folgen den Tätigkeiten, unter denen sie bis dahin liefen
+ *  („einsaetze“: Rechte aus Version 1.3) – wie taetig_ergaenzen in server.py */
+export function taetigErgaenzen(tl) {
+  const hat = (...t) => t.some(x => tl.includes(x)), out = [...tl], dazu = (t, ja) => { if (ja && !out.includes(t)) out.push(t); };
+  dazu('stoerung', hat('instandsetzung', 'einsaetze'));
+  dazu('meldertausch', hat('wartung', 'inbetriebnahme', 'instandsetzung', 'einsaetze'));
+  dazu('aenderung', hat('wartung'));
+  return out;
+}
+/** Vorgabe der Rolle {taetig, selbst, stamm, dok, abmelden}: eingestellt (Einstellung „rollenrechte“, je Rolle ein Feld), sonst ROLLEN_VORGABE.
  *  abmelden: Minuten ohne Eingabe bis zum automatischen Abmelden, 0 = keine Vorgabe (gilt auch für Benutzer und Administrator). */
 export function vorgabe(rolle, einstellung = null) {
-  const adm = stufeVon(rolle) >= 3, v = ROLLEN_VORGABE[rolle] || { taetig: [], stamm: [], dok: adm ? Object.keys(DOK_RECHTE) : [], verw: adm ? Object.keys(VERW_RECHTE) : [], termine: adm ? 'alle' : 'keine' }, e = einstellung?.[rolle];
+  const adm = stufeVon(rolle) >= 3, v = ROLLEN_VORGABE[rolle] || { taetig: [], selbst: [], stamm: [], dok: adm ? Object.keys(DOK_RECHTE) : [], verw: adm ? Object.keys(VERW_RECHTE) : [], termine: adm ? 'alle' : 'keine' }, e = einstellung?.[rolle];
+  const eigen = Array.isArray(e?.selbst), taetig = Array.isArray(e?.taetig) ? (eigen ? e.taetig : taetigErgaenzen(e.taetig)).filter(t => ALLE_TAETIG.includes(t)) : [...v.taetig];
   return {
-    taetig: Array.isArray(e?.taetig) ? e.taetig.filter(t => ALLE_TAETIG.includes(t)) : [...v.taetig],
+    taetig,
+    selbst: (eigen ? e.selbst : v.selbst).filter(t => t in VORGAENGE && taetig.includes(t)),
     stamm: Array.isArray(e?.stamm) ? e.stamm.filter(stammOk) : [...v.stamm],
     dok: Array.isArray(e?.dok) ? e.dok.filter(t => t in DOK_RECHTE) : [...v.dok],
     abmelden: abmeldenOk(e?.abmelden) ? e.abmelden : 0,
@@ -66,6 +82,30 @@ export function vorgabe(rolle, einstellung = null) {
     termine: e?.termine in TERMINE ? e.termine : v.termine,
     fotofrist: fotoOk(e?.fotofrist) ? e.fotofrist : FOTOFRIST_VORGABE,
   };
+}
+/** Tätigkeiten des Kontos: eigene Liste (rechte.taetig, je Hersteller bzw. Fabrikat rechte.taetigHer) vor der Vorgabe der Rolle – wie taetig_liste in server.py */
+export function taetigListe(ich, einstellung = null, anlage = null) {
+  const rc = ich?.rechte || {}, klein = x => String(x || '').trim().toLowerCase(); let tl = rc.taetig;
+  if (rc.taetigHer && anlage) {
+    const h = klein(anlage.hersteller), m = klein(anlage.modell), K = Object.fromEntries(Object.entries(rc.taetigHer).map(([k, v]) => [klein(k), v]));
+    if (h && m && Array.isArray(K[h + '|' + m])) tl = K[h + '|' + m]; else if (h && Array.isArray(K[h])) tl = K[h];
+  }
+  if (!Array.isArray(tl)) return vorgabe(ich?.rolle, einstellung).taetig;
+  if (rc.taetigV >= 3) return tl;
+  const L = taetigErgaenzen(tl);
+  if (rc.taetigV) return L;
+  // Rechte aus Version 1.3: „Einsätze“ deckte alle Einsatzarten ab, Revision und Mail gab es noch nicht
+  if (tl.includes('einsaetze')) L.push('instandsetzung', 'abnahme', 'uebergabe');
+  if (tl.includes('wartung') || tl.includes('einsaetze')) L.push('revision');
+  return [...new Set([...L, 'mail'])];
+}
+/** Was das Konto ohne Zuweisung beginnt: eigene Liste (rechte.selbst), sonst Vorgabe der Rolle */
+export const selbstListe = (ich, einstellung = null) => Array.isArray(ich?.rechte?.selbst) ? ich.rechte.selbst : vorgabe(ich?.rolle, einstellung).selbst;
+/** Startrecht für einen Vorgang (VORGAENGE): 'selbst' | 'zugewiesen' | '' (nein) – wie start_stand in server.py */
+export function startStand(ich, v, einstellung = null, anlage = null) {
+  if (stufeVon(ich?.rolle) >= 3) return 'selbst';
+  if (stufeVon(ich?.rolle) < 1 || !taetigListe(ich, einstellung, anlage).includes(v)) return '';
+  return selbstListe(ich, einstellung).includes(v) ? 'selbst' : 'zugewiesen';
 }
 /** Dokument-Recht ohne Ersteller-Ausnahme: Administrator immer; eigene Liste des Kontos (rechte.dok) vor der Vorgabe der Rolle – wie darf_dok in server.py */
 export function darfDok(ich, recht, einstellung = null) {
@@ -105,6 +145,17 @@ export function zustaendig(au, phasen, meine, schl) {
   if (!au) return false;
   const M = new Set(meine), trifft = v => namenVon(v, schl).some(n => M.has(n));
   return trifft(au.projektleiter) || trifft(au.techniker) || (phasen || []).some(p => trifft(p.techniker));
+}
+/** Vorgang zugewiesen? Zuständig für den Auftrag; ein interner Auftrag entsteht mit dem Vorgang selbst und zählt nur, wenn dort schon ein anderer eigener
+ *  Vorgang liegt (Folgeschritt). ausser = Kennung des Vorgangs, um den es geht – wie vorgang_zugewiesen in server.py */
+export function zugewiesen(au, phasen, meine, schl, ausser = '') {
+  const P = (phasen || []).filter(p => !ausser || p.id !== ausser);
+  return !!au && zustaendig(au.intern ? {} : au, P, meine, schl);
+}
+/** Wartung oder Inspektion über den Kalender zugewiesen: offener Termin der Anlage, in dem das Konto steht */
+export function terminZugewiesen(termine, meine, schl) {
+  const M = new Set(meine);
+  return (termine || []).some(t => !t.erledigt && ['', 'Wartung', 'Inspektion'].includes(t.art || '') && namenVon(t.techniker, schl).some(n => M.has(n)));
 }
 /** Darf das Konto diesen Termin anlegen bzw. ändern? recht = termineRecht; eigener Termin: als Techniker eingetragen oder Termin zu einem Auftrag, für den das Konto zuständig ist */
 export function terminErlaubt(recht, t, meine, schl, zustAuftrag = () => false) {

@@ -20,7 +20,7 @@ import { pruefungAnsicht, pruefungStarten } from './pruefung.js';
 import { ibnAnsicht } from './ibn.js';
 import { auftragAnsicht } from './auftragsbuch.js';
 import * as PH from './phasen.js';
-import { auftragSeite, phasenVon, standMarke, ablaufstandVon } from './auftrag.js';
+import { auftragSeite, phasenVon, ketteVon, standMarke, ablaufstandVon } from './auftrag.js';
 import { planAnsicht } from './planeditor.js';
 /** Rahmen der Herkunft (Liste 13.12.2026): zeichnet Kopf und Seitenmenü der Inbetriebnahme bzw. der Anlage und liefert den Bereich für den Inhalt.
  *  h = herkunft(...) aus rahmen.js; reiter = aktiver Reiter der Anlage, wenn die Herkunft kein Reiter der Inbetriebnahme ist. */
@@ -36,6 +36,7 @@ function rahmenFuer(el, h, reiter) {
 import './matrixmenue.js';
 import { zeilenKlickErlaubt, zeilenSeite, rollMerker } from './bedienung.js';
 import { dokumentAnsicht } from './dokumenteditor.js';
+import * as OZ from './ohnezuweisung.js';
 import { einsatzAnsicht, einsaetzeTabelle, einsatzNeu } from './einsatz.js';
 import { einstellungenAnsicht } from './einstellungen.js';
 import { kundenImportAnsicht } from './kundenimport.js';
@@ -397,6 +398,7 @@ let zeichnenTimer = null;
 function neuZeichnenBald() { clearTimeout(zeichnenTimer); zeichnenTimer = setTimeout(() => { const ae = document.activeElement; if (ae && (haupt()?.contains(ae) || nbFeld()?.contains(ae)) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) { ae.addEventListener('blur', () => neuZeichnenBald(), { once: true }); return; } if (!$('dialog[open]')) zeigen(true); }, 400); }
 export function neuZeichnen() { zeigen(true); }
 UI.neuZeichnen = neuZeichnen;
+UI.ketteVon = ketteVon;      // Kopf der Anlage (anlage.js): ein direkter Import wäre ein Kreis anlage → auftrag → ibn → anlage
 
 /** Fokus über das Neuzeichnen retten (Knöpfe, Auswahlfelder, Häkchen – Textfelder nicht: am Handy käme die Tastatur wieder hoch) */
 const FOKUS_ZIELE = 'a[href],button,select,summary,input[type=checkbox],input[type=radio]';
@@ -788,8 +790,8 @@ function vorgaengeAnsicht(el, unter, fall = '') {
   const nSv = VS.offeneFuerMich();     // offene Änderungsvorschläge, die ich übernehmen darf (21.12.2026)
   const reiter = `<nav class="reiterleiste" id="vgtab" aria-label="Vorgänge">${VGTAB.filter(([k]) => k !== 'klaerung' || F.volleSicht()).map(([k, t]) => `<a href="#/vorgaenge/${k}" data-t="${k}" class="${AU.tab === k ? 'aktiv' : ''}"${AU.tab === k ? ' aria-current="page"' : ''}>${t}${k === 'klaerung' && nKl ? ` <span class="zaehler" id="vg-kl-zaehler" aria-label="${nKl} offen">${nKl}</span>` : ''}${k === 'vorschlaege' && nSv ? ` <span class="zaehler" id="vg-sv-zaehler" aria-label="${nSv} offen">${nSv}</span>` : ''}</a>`).join('')}</nav>`;
   const neu = !ed ? '' : AU.tab === 'auftraege' ? !F.darfTaetig('auftraege') ? '' : '<button class="b primaer" data-a="auftragNeuGlobal">＋ Auftrag</button><button class="b" data-a="laufzettelEinlesen" title="Auftrag aus einem Laufzettel (Word-Datei) anlegen">Laufzettel einlesen</button>'
-    : AU.tab === 'ibn' ? (F.darfTaetig('inbetriebnahme') ? '<button class="b primaer" data-a="vgIbn">Inbetriebnahme starten</button>' : '')
-    : VG_NEU(AU.tab).map((k, i) => `<button class="b ${i ? '' : 'primaer'}" data-a="vgNeu" data-art="${k}">＋ ${VG_KURZ[k]}</button>`).join('');
+    : AU.tab === 'ibn' ? (F.startKnopf('inbetriebnahme') ? '<button class="b primaer" data-a="vgIbn">Inbetriebnahme starten</button>' : '')
+    : VG_NEU(AU.tab).filter(k => F.startKnopf(F.EINSATZ_TAET[k])).map((k, i) => `<button class="b ${i ? '' : 'primaer'}" data-a="vgNeu" data-art="${k}">＋ ${VG_KURZ[k]}</button>`).join('');
   const kopf = `<div class="titelzeile"><h1>Vorgänge</h1>${neu ? `<div class="knopfreihe">${neu}</div>` : ''}</div>${reiter}`;
   const links = el.id === 'nb-liste';
   if (NB_ART === 'auftraege' && !links && AU.tab === 'auftraege') { el.innerHTML = '<h1 class="nur-vorlesen">Vorgänge</h1>' + NB.leer('auftraege'); return; }      // „Nebeneinander“: die Liste steht links
@@ -798,14 +800,14 @@ function vorgaengeAnsicht(el, unter, fall = '') {
   if (AU.tab === 'ibn') {
     const ibn = liste('pruefung', p => p.art === 'Inbetriebnahme').map(p => ({ p, a: hol(p.anlage) })).filter(({ p, a }) => passt(() => ['Inbetriebnahme', F.anlageTitel(a), (p.techniker || []).join(' ')])).sort((x, y) => sortDe(y.p.datum, x.p.datum));
     el.innerHTML = `${kopf}<div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen ab 2 Zeichen: Anlage, Techniker …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen"></div>
-      <p class="mut">„Inbetriebnahme starten“ fragt nach der Anlage; an der Anlage selbst geht es über den Knopf „Inbetriebnahme“.</p>
+      <p class="mut">Beginnen: an der Anlage über „＋ Vorgang“, oben mit Anlagensuche oder im Auftrag, in dem du stehst.</p>
       <h2>Inbetriebnahme-Prüfungen</h2>${ibn.length ? `<table class="liste k-pruef"><thead><tr><th>Anlage</th><th>Datum</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>${ibn.slice(0, AU.max).map(({ p, a }) => `<tr><td><a href="#/ibn/${p.id}">${esc(F.anlageTitel(a))}</a></td><td>${de(p.datum || p.tage?.[0])}</td><td>${esc((p.techniker || []).join(', '))}</td><td>${IBN_STAND(p)}</td></tr>`).join('')}</tbody></table>${mehrZeilen(ibn.length, AU.max, 'auMehr', 'Prüfungen')}` : '<p class="leer">Keine Inbetriebnahme-Prüfungen.</p>'}`;
     return;
   }
   if (AU.tab !== 'auftraege') {      // Einsätze aller Anlagen dieser Art; sie bleiben an der Anlage, hier nur die Liste
     const arten = VG_ARTEN[AU.tab];
     el.innerHTML = `${kopf}<div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen ab 2 Zeichen: Art, Titel, Anlage, Techniker, Auftrag …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen"></div>
-      ${einsaetzeTabelle(e => arten.includes(e.art), suchwort(AU.suche), { max: AU.max, mehr: 'auMehr' })}<p class="mut klein vg-hinweis">Anlegen: über die Knöpfe oben (mit Anlagensuche), an der Anlage oder in einem Auftrag als Schritt.</p>`;
+      ${einsaetzeTabelle(e => arten.includes(e.art), suchwort(AU.suche), { max: AU.max, mehr: 'auMehr' })}<p class="mut klein vg-hinweis">Anlegen: an der Anlage über „＋ Vorgang“, oben mit Anlagensuche oder in einem Auftrag als Schritt. Was du selbst beginnen darfst, legt der Administrator fest.</p>`;
     return;
   }
   const l = liste('auftrag', x => x.zusammengefuehrt ? false : AU.filter === 'intern' ? !!x.intern : !x.intern && (AU.filter === 'alle' || (AU.filter === 'offen' ? !F.auftragFertig(x) : AU.filter === 'archiv' ? !!x.archiv : F.auftragFertig(x) && !x.archiv))).map(x => ({ x, a: hol(x.anlage) }))
@@ -824,14 +826,14 @@ function vorgaengeAnsicht(el, unter, fall = '') {
     <select id="au-f-tech" data-c="auTech" aria-label="Techniker"><option value="">Techniker: alle</option>${TECH.map(t => `<option ${AU.tech === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>${links ? '' : NB.schalter(false)}</div>`;
   const leer = l.length ? '' : `<p class="leer">${AU.filter === 'intern' ? 'Keine internen Aufträge.' : 'Keine Aufträge.'}</p>`;
   if (links || AP.kompakt()) {      // Listenspalte und Handy im Aufbau „Wie die App“: dieselben Aufträge kompakt (Nummer, Stand, Titel, Anlage)
-    el.innerHTML = `${links ? nbKopf('Vorgänge', '', neu) + reiter : kopf}${werkzeug}
+    el.innerHTML = `${links ? nbKopf('Vorgänge', '', neu) + reiter : kopf}${OZ.hinweis()}${werkzeug}
       <ul class="nb-eintraege" aria-label="Aufträge">${l.slice(0, AU.max).map(({ x, a }) => `<li><a href="#/auftrag/${esc(x.id)}" data-nb="${esc(x.id)}"${x.id === NB_WAHL ? ' aria-current="true"' : ''}>
         <span class="nb-e1"><span class="nb-name"><b>${esc(x.nummer || 'ohne Nummer')}</b> ${esc(x.titel || '')}</span>${x.intern ? ' <span class="marke grau">intern</span>' : ' ' + standMarke(x)}</span>
         <span class="nb-e2">${a ? esc(F.anlageTitel(a)) : '–'}</span>
         <span class="nb-e2 mut">${de(x.datum)}${auftragMarke(x)}</span></a></li>`).join('')}</ul>${mehrZeilen(l.length, AU.max, 'auMehr', 'Aufträgen')}${leer}`;
     return;
   }
-  el.innerHTML = `${kopf}
+  el.innerHTML = `${kopf}${OZ.hinweis()}
     ${werkzeug}
     <table class="liste k-auftrag"><thead><tr><th>Datum</th><th>Nummer</th><th>Anlage</th><th>Titel</th><th>Positionen</th><th>Vorgänge</th><th>Stand</th><th></th></tr></thead><tbody>
     ${l.slice(0, AU.max).map(({ x, a }) => `<tr data-auftrag="${esc(x.id)}"${ed && (x.intern || F.darfTaetig('auftraege')) ? '' : ' data-zeilenklick="auZeile"'}><td>${de(x.datum)}</td><td><a href="#/auftrag/${x.id}">${esc(x.nummer || '')}</a>${x.intern ? ' <span class="marke grau">intern</span>' : ''}${auftragMarke(x)}${F.auftragAnlagen(x).length > 1 ? ` <span class="marke blau" title="Auftrag mit mehreren Anlagen">${F.auftragAnlagen(x).length} Anlagen</span>` : ''}</td><td>${a ? `<a href="#/anlage/${a.id}/notizen">${esc(F.anlageTitel(a))}</a>` : '<span class="mut">–</span>'}</td>
@@ -867,7 +869,7 @@ A.laufzettelEinlesen = async () => {
 A.auftragArchiv = el => { const x = hol(el.dataset.id); speichere('auftrag', x.id, { archiv: !x.archiv }); if (!x.archiv) vorgangBeenden('auftrag', x.id); neuZeichnen(); };
 
 A.kundenImport = () => { location.hash = '#/kundenimport'; };
-A.pruefungNeu = el => { const t = el.dataset.art === 'Inbetriebnahme' ? ['inbetriebnahme'] : el.dataset.art === 'Meldertausch' ? ['wartung', 'inbetriebnahme', 'instandsetzung'] : ['wartung', 'inspektion']; if (!t.some(x => F.darfTaetig(x, hol(el.dataset.id)))) { toast(`Die Tätigkeit „${F.TAETIGKEITEN[t[0]]}“ ist für dich nicht freigegeben.`, 'fehler'); return; } pruefungStarten(el.dataset.id, el.dataset.art); };
+A.pruefungNeu = el => pruefungStarten(el.dataset.id, el.dataset.art);      // Startrecht prüfen die Startdialoge (pruefung.js, ibn.js); eine laufende Prüfung wird geöffnet
 
 boot();
 

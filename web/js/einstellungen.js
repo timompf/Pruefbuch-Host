@@ -153,7 +153,7 @@ async function rechteAnsicht(c) {
     <td><button class="b mini" data-a="bnRechte" data-w='${esc(JSON.stringify(b))}'>Rechte …</button></td></tr>`).join('')}</tbody></table>`;
 }
 /** Vorgaben der Rollen (20.12.2026): was ein Konto ohne eigene Liste darf – Tätigkeiten und Stammdaten je Rolle, Administrator darf immer alles */
-const rvAngepasst = e => !!e && (['taetig', 'stamm', 'dok', 'verw'].some(k => Array.isArray(e[k])) || typeof e.termine === 'string');
+const rvAngepasst = e => !!e && (['taetig', 'selbst', 'stamm', 'dok', 'verw'].some(k => Array.isArray(e[k])) || typeof e.termine === 'string');
 /** Zeitwerte einer Rolle (abmelden, sperrfrist, fotofrist), die beim Zurücksetzen der Haken erhalten bleiben */
 const rvZeiten = e => Object.fromEntries(['abmelden', 'sperrfrist', 'fotofrist'].filter(k => Number.isInteger(e?.[k]) && (k !== 'abmelden' || e[k])).map(k => [k, e[k]]));
 /** Einen Zeitwert der Rolle setzen (null = keine Vorgabe); angepasste Haken bleiben, sonst nur die Zeitwerte (ein Feld je Rolle) */
@@ -170,16 +170,19 @@ document.addEventListener('toggle', e => { const r = e.target.dataset?.rvRolle; 
 const sperrText = t => t === 0 ? 'unbegrenzt' : t === 1 ? '1 Tag' : `${t} Tage`;
 function rollenVorgabenHtml() {
   const E = hol('rollenrechte') || {}, R = F.ROLLEN_EINSTELLBAR, V = Object.fromEntries(R.map(r => [r, F.rollenVorgabe(r)]));
-  const gruppen = [['taetig', 'Tätigkeiten', F.TAETIGKEITEN], ['stamm', 'Stammdaten', { ...F.STAMM_RECHTE, ...F.STAMM_ZUSATZ }], ['dok', 'Dokumente', F.DOK_RECHT_NAMEN], ['verw', 'Verwaltung', F.VERW_RECHTE]];
+  const gruppen = [['taetig', 'Tätigkeiten', NUR_HAKEN], ['stamm', 'Stammdaten', { ...F.STAMM_RECHTE, ...F.STAMM_ZUSATZ }], ['dok', 'Dokumente', F.DOK_RECHT_NAMEN], ['verw', 'Verwaltung', F.VERW_RECHTE]];
   const haken = (r, art, k, t) => `<input type="checkbox" data-c="rvSetzen" data-rolle="${r}" data-art="${art}" data-k="${k}" ${V[r][art].includes(k) ? 'checked' : ''} aria-label="${esc(r)}: ${esc(t)}">`;
+  const start = (r, v, t) => startWahl(startStandVon(v, V[r].taetig, V[r].selbst), `data-c="rvStart" data-rolle="${r}" data-v="${v}" aria-label="${esc(r)}: ${esc(t)} starten"`);
   const termine = r => `<select data-c="rvTermine" data-rolle="${r}" aria-label="${esc(r)}: Termine planen">${Object.entries(F.TERMINE).map(([k, t]) => `<option value="${k}" ${V[r].termine === k ? 'selected' : ''}>${esc(t.replace(' Termine planen', '').replace('Termine planen', ''))}</option>`).join('')}</select>`;
   // Handy: je Rolle eine Karte zum Aufklappen (drei Spalten mit Haken neben langen Texten sind dort nicht lesbar)
   const karten = () => `<div id="rollenvorgaben" class="rv-karten">${R.map(r => `<details class="karte" data-rv-rolle="${r}" ${RV_OFFEN.has(r) ? 'open' : ''}><summary><b>${esc(r)}</b>${rvAngepasst(E[r]) ? ' <small class="mut">(angepasst)</small>' : ''}</summary>
+    <h4>Vorgänge starten</h4><div class="rv-start">${Object.entries(F.VORGAENGE).map(([v, t]) => `<label><span>${esc(t)}</span>${start(r, v, t)}</label>`).join('')}</div>
     ${gruppen.map(([art, n, L]) => `<h4>${n}</h4><ul class="schlicht">${Object.entries(L).map(([k, t]) => `<li><label class="check">${haken(r, art, k, t)} <span>${esc(t)}</span></label></li>`).join('')}</ul>`).join('')}
     <h4>Termine</h4><label class="feld"><span>Termine planen</span>${termine(r)}</label></details>`).join('')}</div>`;
   const zeile = (art, k, t) => `<tr><td>${esc(t)}</td>${R.map(r => `<td class="mitte">${haken(r, art, k, t)}</td>`).join('')}</tr>`;
-  return `<h3 id="rv-titel">Vorgaben der Rollen</h3><p class="mut klein">Gilt für jedes Konto dieser Rolle, solange unter „Rechte“ keine eigene Auswahl getroffen ist. Administratoren dürfen immer alles, Benutzer nur lesen.</p>
+  return `<h3 id="rv-titel">Vorgaben der Rollen</h3><p class="mut klein">Gilt für jedes Konto dieser Rolle, solange unter „Rechte“ keine eigene Auswahl getroffen ist. Administratoren dürfen immer alles, Benutzer nur lesen.</p><p class="mut klein"><b>Vorgänge starten:</b> ${START_HILFE}</p>
     ${HANDY.matches ? karten() : `<div class="tabelle-rahmen"><table class="liste eng breit" id="rollenvorgaben"><thead><tr><th>Recht</th>${R.map(r => `<th class="mitte">${({ Monteur: 'Mon&shy;teur', Techniker: 'Tech&shy;niker', Projektleiter: 'Projekt&shy;leiter' })[r] || esc(r)}${rvAngepasst(E[r]) ? ' <small class="mut">(angepasst)</small>' : ''}</th>`).join('')}</tr></thead><tbody>
+    <tr class="gruppe"><th colspan="${R.length + 1}">Vorgänge starten</th></tr>${Object.entries(F.VORGAENGE).map(([v, t]) => `<tr><td>${esc(t)}</td>${R.map(r => `<td class="mitte">${start(r, v, t)}</td>`).join('')}</tr>`).join('')}
     ${gruppen.map(([art, n, L]) => `<tr class="gruppe"><th colspan="${R.length + 1}">${n}</th></tr>${Object.entries(L).map(([k, t]) => zeile(art, k, t)).join('')}`).join('')}
     <tr class="gruppe"><th colspan="${R.length + 1}">Termine</th></tr><tr><td>Termine planen <small class="mut">(eigene = als Techniker eingetragen oder zu einem Auftrag, für den man zuständig ist; sehen dürfen alle)</small></td>${R.map(r => `<td class="mitte">${termine(r)}</td>`).join('')}</tr>
     </tbody></table></div>`}${R.some(r => rvAngepasst(E[r])) ? '<p><button class="b klein" data-a="rvAuslieferung">Auslieferungsstand der Vorgaben wiederherstellen</button></p>' : ''}
@@ -194,6 +197,12 @@ A.rvSetzen = el => {
   const r = el.dataset.rolle, v = F.rollenVorgabe(r), L = new Set(v[el.dataset.art]);
   el.checked ? L.add(el.dataset.k) : L.delete(el.dataset.k);
   speichere('einstellung', 'rollenrechte', { [r]: { ...v, [el.dataset.art]: [...L] } }); toast(`Vorgabe für ${r} gespeichert. Sie gilt ab dem nächsten Abgleich der Geräte.`); UI.neuZeichnen();
+};
+/** Startrecht eines Vorgangs je Rolle (23.12.2026): taetig = darf durchführen, selbst = auch ohne Zuweisung */
+A.rvStart = el => {
+  const { rolle: r, v } = el.dataset, V = F.rollenVorgabe(r), ohne = L => L.filter(x => x !== v);
+  speichere('einstellung', 'rollenrechte', { [r]: { ...V, taetig: [...ohne(V.taetig), ...(el.value ? [v] : [])], selbst: [...ohne(V.selbst), ...(el.value === 'selbst' ? [v] : [])] } });
+  toast(`${r}: ${F.VORGAENGE[v]} – ${START.find(x => x[0] === el.value)[1]}.`); UI.neuZeichnen();
 };
 /** Automatisch abmelden je Rolle (21.12.2026): auch für Benutzer und Administrator; bei den übrigen Rollen bleiben die anderen Vorgaben erhalten (ein Feld je Rolle) */
 A.rvAbmelden = el => {
@@ -471,15 +480,14 @@ function rechteText(b) {
   if (r.taetigHer && Object.keys(r.taetigHer).length) t.push(`eigene Tätigkeiten für ${Object.keys(r.taetigHer).map(k => k.replace('|', ' ')).join(', ')}`);
   return t.join(' · ') || 'keine';
 }
-/** Tätigkeiten eines Benutzers als Liste der heutigen Schlüssel (Rechte aus Version 1.3 kannten nur „Einsätze“ gesamt) */
-function taetigListe(r, rolle) {
-  if (!Array.isArray(r.taetig)) return F.rollenVorgabe(rolle).taetig;
-  if (r.taetigV) return r.taetig.filter(t => t in F.TAETIGKEITEN);
-  const alt = r.taetig, neu = alt.filter(t => t in F.TAETIGKEITEN);
-  if (alt.includes('einsaetze')) neu.push('instandsetzung', 'errichtung', 'abnahme', 'uebergabe');
-  if (alt.includes('wartung') || alt.includes('einsaetze')) neu.push('revision');
-  neu.push('mail'); return [...new Set(neu)];
-}
+/** Tätigkeiten eines Benutzers als Liste der heutigen Schlüssel (ältere Rechte ergänzt, rollenrechte.js) */
+const taetigListe = (r, rolle) => F.taetigListe({ rolle, rechte: { taetig: r.taetig, taetigV: r.taetigV } }).filter(t => t in F.TAETIGKEITEN);
+/** Vorgänge starten (23.12.2026): selbst, nur zugewiesen, nein; Tätigkeiten ohne Startrecht bleiben Haken */
+const START = [['selbst', 'selbst'], ['zugewiesen', 'nur zugewiesen'], ['', 'nein']];
+const startStandVon = (v, taetig, selbst) => !taetig.includes(v) ? '' : selbst.includes(v) ? 'selbst' : 'zugewiesen';
+const startWahl = (akt, attr) => `<select ${attr}>${START.map(([k, t]) => `<option value="${k}" ${k === akt ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+const START_HILFE = 'selbst = jederzeit an jeder Anlage; nur zugewiesen = als Projektleiter oder Techniker im Auftrag oder in einem seiner Schritte eingetragen (Wartung und Inspektion auch über einen Termin).';
+const NUR_HAKEN = Object.fromEntries(Object.entries(F.TAETIGKEITEN).filter(([k]) => !(k in F.VORGAENGE)));
 const herZeile = (k, tl, H) => { const [h, m = ''] = String(k).split('|');
   return `<tr class="herregel"><td><input list="rc-herl" data-hr="h" value="${esc(h)}" placeholder="Hersteller" aria-label="Hersteller"></td><td><input data-hr="m" value="${esc(m)}" placeholder="alle Fabrikate" aria-label="Fabrikat (Typ der Zentrale)"></td>
     <td>${Object.entries(F.TAETIGKEITEN).map(([t, n]) => `<label class="check klein"><input type="checkbox" data-hr="t" value="${t}" ${tl.includes(t) ? 'checked' : ''}> ${esc(n)}</label>`).join(' ')}</td><td><button type="button" class="b mini" data-herweg aria-label="Regel entfernen">×</button></td></tr>`; };
@@ -529,13 +537,14 @@ A.bnRechte = async el => {
     <label class="check"><input type="checkbox" id="rc-zug" ${r.zugewiesen ? 'checked' : ''}> Nur Anlagen, bei denen ${esc(b.name)} zuständiger Techniker ist (dazu Anlagen mit eigenem Termin in den nächsten Tagen)</label>
     <div class="raster"><label class="feld"><span>Kunden</span>${mehr('rc-k', K.map(k => [k.id, `${k.name} (${k.nr || ''})`]), r.kunden)}</label><label class="feld"><span>Einzelne Anlagen</span>${mehr('rc-a', An.map(a => [a.id, F.anlageTitel(a)]), r.anlagen)}</label>
     <label class="feld"><span>Anlagentypen</span>${mehr('rc-t', Object.entries(F.KAT.typen).map(([k, t]) => [k, t.name]), r.typen)}</label><label class="feld"><span>Hersteller</span>${mehr('rc-h', H.map(h => [h, h]), r.hersteller)}</label></div>
-    <fieldset class="feld breit"><legend>Tätigkeiten</legend><label class="check"><input type="checkbox" id="rc-alle" ${Array.isArray(r.taetig) ? '' : 'checked'}> Vorgabe der Rolle</label><br>
-    ${Object.entries(F.TAETIGKEITEN).map(([k, t]) => `<label class="check"><input type="checkbox" data-rct="${k}" ${taetigListe(r, b.rolle).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}</fieldset>
+    <fieldset class="feld breit"><legend>Vorgänge starten und Tätigkeiten</legend><label class="check"><input type="checkbox" id="rc-alle" ${Array.isArray(r.taetig) || Array.isArray(r.selbst) ? '' : 'checked'}> Vorgabe der Rolle</label>
+    <p class="mut klein">${START_HILFE}</p><div class="rv-start" id="rc-start">${Object.entries(F.VORGAENGE).map(([v, t]) => `<label><span>${esc(t)}</span>${startWahl(startStandVon(v, taetigListe(r, b.rolle), F.selbstListe({ rolle: b.rolle, rechte: r })), `data-rcw="${v}"`)}</label>`).join('')}</div>
+    ${Object.entries(NUR_HAKEN).map(([k, t]) => `<label class="check"><input type="checkbox" data-rct="${k}" ${taetigListe(r, b.rolle).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}</fieldset>
     <fieldset class="feld breit" id="rc-stamm"><legend>Stammdaten</legend><label class="check"><input type="checkbox" id="rc-stammalle" ${Array.isArray(r.stamm) ? '' : 'checked'}> Vorgabe der Rolle</label><br>
     ${Object.entries({ ...F.STAMM_RECHTE, ...F.STAMM_ZUSATZ }).map(([k, t]) => `<label class="check"><input type="checkbox" data-rcs="${k}" ${(Array.isArray(r.stamm) ? r.stamm : F.rollenVorgabe(b.rolle).stamm).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}
     <p class="mut klein">Betrifft Anlegen, Bearbeiten und Löschen. Ohne das Recht, aber mit „vorschlagen“ wird eine Änderung zum Vorschlag, den jemand mit dem Recht übernimmt (Vorgänge › Änderungsvorschläge). Technische Daten der Anlage (Meldegruppen, Netzteile, Steuergruppen …) pflegen Prüfung, Inbetriebnahme und Einsätze weiter mit.</p></fieldset>
     <fieldset class="feld breit"><legend>Abweichende Tätigkeiten je Hersteller und Fabrikat</legend><p class="mut klein">Für Anlagen dieses Herstellers (und Fabrikats, wenn angegeben) gilt statt der Liste oben nur, was hier angekreuzt ist. Das genauere Fabrikat geht vor dem Hersteller.</p>
-    <table class="liste eng" id="rc-her"><thead><tr><th>Hersteller</th><th>Fabrikat</th><th>Erlaubte Tätigkeiten</th><th></th></tr></thead><tbody>${Object.entries(r.taetigHer || {}).map(([k, tl]) => herZeile(k, tl, H)).join('')}</tbody></table>
+    <table class="liste eng" id="rc-her"><thead><tr><th>Hersteller</th><th>Fabrikat</th><th>Erlaubte Tätigkeiten</th><th></th></tr></thead><tbody>${Object.entries(r.taetigHer || {}).map(([k, tl]) => herZeile(k, r.taetigV >= 3 ? tl : F.taetigErgaenzen(tl), H)).join('')}</tbody></table>
     <datalist id="rc-herl">${[...new Set([...H, ...F.herstellerListe()])].map(h => `<option value="${esc(h)}">`).join('')}</datalist><button type="button" class="b klein" id="rc-herneu">＋ Regel</button></fieldset>
     <fieldset class="feld breit" id="rc-dok"><legend>Dokumente</legend><label class="check"><input type="checkbox" id="rc-dokalle" ${Array.isArray(r.dok) ? '' : 'checked'}> Vorgabe der Rolle</label><br>
     ${Object.entries(F.DOK_RECHT_NAMEN).map(([k, t]) => `<label class="check"><input type="checkbox" data-rcd="${k}" ${(Array.isArray(r.dok) ? r.dok : F.rollenVorgabe(b.rolle).dok).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}
@@ -548,10 +557,11 @@ A.bnRechte = async el => {
     <p class="mut klein">Eigene Termine: als Techniker eingetragen oder zu einem Auftrag, für den das Konto zuständig ist (Projektleiter oder Techniker des Auftrags bzw. eines Schritts).</p></fieldset>${rcAbmelden(b, r)}`, {
     breit: true, beiOk: async d => {
       const sel = id => [...$('#' + id, d).selectedOptions].map(o => o.value);
-      const rechte = { kunden: sel('rc-k'), anlagen: sel('rc-a'), typen: sel('rc-t'), hersteller: sel('rc-h'), zugewiesen: $('#rc-zug', d).checked, ...($('#rc-alle', d).checked ? {} : { taetig: [...d.querySelectorAll('[data-rct]:checked')].map(c => c.dataset.rct), taetigV: 2 }) };
+      const rechte = { kunden: sel('rc-k'), anlagen: sel('rc-a'), typen: sel('rc-t'), hersteller: sel('rc-h'), zugewiesen: $('#rc-zug', d).checked, ...($('#rc-alle', d).checked ? {} : { taetig: [...[...d.querySelectorAll('[data-rcw]')].filter(s => s.value).map(s => s.dataset.rcw), ...[...d.querySelectorAll('[data-rct]:checked')].map(c => c.dataset.rct)],
+        selbst: [...d.querySelectorAll('[data-rcw]')].filter(s => s.value === 'selbst').map(s => s.dataset.rcw), taetigV: 3 }) };
       const her = {};
       for (const tr of d.querySelectorAll('#rc-her tbody tr')) { const h = tr.querySelector('[data-hr="h"]').value.trim(), m = tr.querySelector('[data-hr="m"]').value.trim(); if (!h) continue; her[m ? `${h}|${m}` : h] = [...tr.querySelectorAll('[data-hr="t"]:checked')].map(c => c.value); }
-      if (Object.keys(her).length) rechte.taetigHer = her;
+      if (Object.keys(her).length) Object.assign(rechte, { taetigHer: her, taetigV: 3 });
       if (!$('#rc-stammalle', d).checked) rechte.stamm = [...d.querySelectorAll('[data-rcs]:checked')].map(c => c.dataset.rcs);   // 20.12.2026
       if (!$('#rc-dokalle', d).checked) rechte.dok = [...d.querySelectorAll('[data-rcd]:checked')].map(c => c.dataset.rcd);   // 16.12.2026 (2.6, 7)
       if (!$('#rc-verwalle', d).checked) rechte.verw = [...d.querySelectorAll('[data-rcv]:checked')].map(c => c.dataset.rcv);   // 21.12.2026
@@ -560,7 +570,7 @@ A.bnRechte = async el => {
       rcAbmeldenLesen(d, rechte);   // 21.12.2026
       return api('benutzer/' + b.id, { methode: 'PUT', daten: { rechte } });
     }
-  });
+  }, d => d.addEventListener('change', e => { if (e.target.matches('[data-rcw],[data-rct]')) $('#rc-alle', d).checked = false; }));      // eigene Auswahl getroffen
   if (ok) { toast('Rechte gespeichert. Sie gelten ab dem nächsten Abgleich des Geräts.'); UI.neuZeichnen(); }
 };
 A.rgFrei = async el => { try { await api('benutzer/' + el.dataset.id, { methode: 'PUT', daten: { aktiv: true, rolle: $('#rg-' + el.dataset.id).value, antrag: null } }); toast('Freigegeben.'); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
@@ -1014,7 +1024,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._insta
 A.gtInstall = () => window._installEvt?.prompt();
 
 function info(c) {
-  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.25.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
+  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.26.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
     <p class="mut">Was sich in welcher Version geändert hat, steht in <b>AENDERUNGEN.md</b> im Programmordner.</p>
     <p class="mut">${esc(F.KAT.stand)}</p>`;
 }

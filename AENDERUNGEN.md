@@ -5,6 +5,28 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.26.0 – Startrechte je Vorgang, Melder aus Plänen erkennen (24.12.2026)
+
+### Vorgänge starten: Rechte und Schaltflächen an der Anlage (23.12.2026)
+- **Startrecht je Vorgang:** *selbst*, *nur zugewiesen* oder *nein* – einstellbar je Rolle (Benutzer & Rechte › Rechte, Abschnitt „Vorgänge starten“) und je Konto („Rechte“). Mitgeliefert beginnt der Techniker Wartung, Inspektion, Störungseinsatz, Meldertausch und Anlagenänderung selbst; Instandsetzung, Inbetriebnahme, Sachverständigenabnahme und Übergabe nur zugewiesen.
+- **Monteure führen Wartungen und Inspektionen durch.** Störungseinsatz, Instandsetzung und Meldertausch beginnen sie, wenn sie zugewiesen sind.
+- **Zugewiesen** = im Auftrag als Projektleiter oder Techniker oder in einem Schritt eingetragen; bei Wartung und Inspektion auch über einen offenen Termin.
+- **Kopf der Anlage mit höchstens zwei Schaltflächen:** links, was als Nächstes dran ist („Wartung fortsetzen“, „Inbetriebnahme beginnen“, „Wartung starten“), rechts „＋ Vorgang“ mit allem, was man selbst beginnen darf, in fester Reihenfolge. Darunter steht, was läuft oder zugewiesen ist. „＋ Einsatz“ und „Meldertausch“ in den Reitern der Anlage entfallen.
+- **Startknöpfe überall nach denselben Rechten** (Mein Bereich, Vorgänge, Auftrag, Folgeschritte). Behoben: Anlagenänderung und Wartung ließen sich ohne Recht ausfüllen und wurden erst vom Server abgelehnt.
+- **Ohne Zuweisung begonnen** (z. B. offline, Auftrag inzwischen umverteilt): Der Vorgang wird angenommen und dem Büro unter Vorgänge › Aufträge und am Auftrag gemeldet, bis es ihn zur Kenntnis nimmt.
+- **Anlagenänderung mit neuen oder getauschten Meldern** weist auf Inbetriebnahme bzw. Meldertausch hin, weil sie keine Melder prüft.
+- Bereits angepasste Rollen und Konten behalten ihre Einstellung; Störung, Meldertausch und Anlagenänderung folgen dort den Tätigkeiten, unter denen sie bisher liefen.
+- Hilfe: Wiki › „Benutzer, Rollen und Rechte“, „Wartung …“, „Inbetriebnahme …“. Neue Vorgabe in `docs/VORGABEN.md`.
+- Dateien: `web/js/startknopf.js`, `web/js/ohnezuweisung.js` (neu), `rollenrechte.js`, `fach.js`, `anlage.js`, `app.js`, `auftrag.js`, `einsatz.js`, `ibn.js`, `ibnanlage.js`, `pruefung.js`, `phasenteile.js`, `meinbereich.js`, `einstellungen.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `server.py`. Tests: `tests/startknopf_test.mjs`, `tests/browser_vorgangsstart.py` (neu), `tests/rollenrechte_test.mjs`, `tests/server_test_rollenrechte.py`.
+
+### Melder aus Plänen erkennen (23.12.2026)
+- **Beschriftungen im Plan werden gelesen:** Nach dem Hochladen einer PDF (oder später über „Melder erkennen …“ am Plan) findet das Programm Angaben aus Meldegruppe und Nummer (3/12, 3 - 12, auch gemischt, 3.12, Gruppe über Nummer; jeweils mit und ohne Leerzeichen).
+- **Vorhandene Melder** werden verknüpft: Marker an der Stelle der Beschriftung.
+- **Fehlende Melder** werden je Meldegruppe vorgeschlagen, mit Meldertyp aus dem Plan oder der Gruppe. Gruppen und einzelne Nummern lassen sich abwählen; angelegt wird erst mit „Übernehmen“.
+- Früher hochgeladene Pläne: PDF einmal erneut wählen, Plan und Marker bleiben. Nicht lesbar sind Scans, Fotos und als Linien gezeichnete Schrift. Der Server braucht Ghostscript, wie bisher für PDF-Pläne.
+- Hilfe: Wiki › Bedienung › „Pläne und Marker“.
+- Dateien: `web/js/planerkennung.js`, `planerkennungui.js` (neu), `planeditor.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `lib/pdfwandler.py`, `server.py` (`plan/seiten` liefert Texte, neu `plan/texte`). Tests: `tests/planerkennung_test.mjs`, `tests/browser_planerkennung.py`, `tests/server_test_v16.py`.
+
 ## Version 1.25.0 – Einstellungen neu gegliedert, Nebeneinander und „Wie die App“, Installation für Windows und Linux (23.12.2026)
 
 ### Ansicht „Nebeneinander“ und Aufbau „Wie die App“ (22.12.2026)

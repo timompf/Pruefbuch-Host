@@ -87,7 +87,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(600)
 
     # ------------------------------------------------ Einsatz ohne Auftrag → interner Auftrag IA + JJ + KW + nnnn
-    pg.goto(URL + "/#/anlage/a1/einsaetze"); pg.locator('#ainhalt [data-a="einsatzNeu"]').click()
+    pg.goto(URL + "/#/anlage/a1/einsaetze"); pg.click("#an-vorgang > summary"); pg.click('#an-vorgang [data-art="instandsetzung"]')
     d = pg.locator("dialog[open]"); expect(d.locator("#f-art option")).to_have_count(6)      # fünf Einsatzarten + „bitte wählen“ (16.12.2026: Errichtung entfällt; Teil F, 19.12.2026: SV-Begleitung ist in der Sachverständigenabnahme aufgegangen)
     d.locator("#f-art").select_option("instandsetzung"); d.locator("#f-titel").fill("Neubau Halle 2"); ok(pg)
     expect(pg.locator(".phasenkopf")).to_be_visible(); expect(pg.locator("#haupt h1, .phasenkopf h2", has_text="Instandsetzung").first).to_be_visible()   # 1.9.0: Phasenreiter; seit 20.12.2026 steht der Name im internen Auftrag mit einem Vorgang nur im Seitentitel
@@ -135,7 +135,7 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/auftraege"); pg.locator("tr", has_text="2026-0815").locator('[data-a="auftragBearb"]').click()
     expect(pg.locator("dialog[open] #auvg li")).to_have_count(1); expect(pg.locator("dialog[open] #auvg")).to_contain_text("abgeschlossen"); pg.locator("dialog[open] [data-zu]").first.click()
     # Übergabe verweist auf die Abnahme
-    pg.goto(URL + "/#/anlage/a1/einsaetze"); pg.locator('#ainhalt [data-a="einsatzNeu"]').click(); d = pg.locator("dialog[open]")
+    pg.goto(URL + "/#/anlage/a1/einsaetze"); pg.click("#an-vorgang > summary"); pg.click('#an-vorgang [data-art="instandsetzung"]'); d = pg.locator("dialog[open]")
     d.locator("#f-art").select_option("uebergabe"); d.locator("#f-titel").fill("Übergabe Lager"); d.locator("#es-auftrag").select_option(label="2026-0815 · Erweiterung Lager"); ok(pg)
     expect(pg.locator("#esabn")).to_contain_text("Dr. Prüf, TÜV"); expect(pg.locator("label", has_text="Unterweisung des Betreibers")).to_have_count(0)   # eigene Checkliste aus den Vorgaben
     # internen Auftrag umwandeln
@@ -145,7 +145,7 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/auftraege"); expect(pg.locator("tr", has_text="2026-0900")).to_be_visible()
 
     # ------------------------------------------------ Revision eines Einsatzes
-    pg.goto(URL + "/#/anlage/a1/einsaetze"); pg.locator('#ainhalt [data-a="einsatzNeu"]').click(); d = pg.locator("dialog[open]")
+    pg.goto(URL + "/#/anlage/a1/einsaetze"); pg.click("#an-vorgang > summary"); pg.click('#an-vorgang [data-art="instandsetzung"]'); d = pg.locator("dialog[open]")
     d.locator("#f-titel").fill("Störung MG 1"); ok(pg); e4 = vid(pg)
     pg.fill("#es-arbeiten", "Melder getauscht"); pg.locator("#es-arbeiten").dispatch_event("change")
     pg.locator('[data-a="esSign"][data-r="techniker"]').click(); sign(pg)
@@ -171,7 +171,7 @@ with sync_playwright() as p:
     stand(pg, "async id => { const S = await import('./js/speicher.js'); const e = S.hol(id); return [e.status, e.rev ?? null, e.rev_nr, e.arbeiten]; }", e4, ["abgeschlossen", None, 2, "Melder und Sockel getauscht"], "nach Verwerfen")
 
     # ------------------------------------------------ Revision einer Prüfung (Wartung)
-    pg.goto(URL + "/#/anlage/a1"); pg.click("text=Wartung / Inspektion starten"); ok(pg); pid = vorgang_id(pg)
+    pg.goto(URL + "/#/anlage/a1"); pg.click("#an-vorgang > summary"); pg.click('#an-vorgang [data-art="Wartung"]'); ok(pg); pid = vorgang_id(pg)
     pg.goto(URL + f"/#/pruefung/{pid}/abschluss"); pg.select_option("#ab-zustand", "Voll funktionsfähig"); pg.wait_for_timeout(300)
     pg.locator('[data-a="prAbschliessen"]').click(); ok(pg); toast(pg, "Prüfung abgeschlossen"); unterschrift_spaeter(pg); pg.wait_for_timeout(1800)
     expect(pg.locator('[data-a="revStart"]')).to_be_visible(); pg.locator('[data-a="revStart"]').click(); d = pg.locator("dialog[open]"); d.locator("#rv-grund").select_option("Nachprüfung"); ok(pg)
@@ -228,10 +228,10 @@ with sync_playwright() as p:
         return json.loads(urllib.request.urlopen(r).read())
     api("/api/benutzer", {"login": "tom", "name": "Tom Tech", "rolle": "Techniker", "passwort": "start12345"})
     pg.goto(URL + "/#/einstellungen/benutzer"); pg.locator("tr", has_text="Tom Tech").locator('[data-a="bnRechte"]').click(); d = pg.locator("dialog[open]")
-    expect(d.locator("[data-rct]")).to_have_count(10); d.locator("#rc-alle").uncheck(); d.locator('[data-rct="abnahme"]').uncheck()   # Teil F (19.12.2026, gewollt): die Tätigkeit „Errichtung / Montage“ entfällt
+    expect(d.locator("[data-rct]")).to_have_count(4); expect(d.locator("[data-rcw]")).to_have_count(9); d.locator("#rc-alle").uncheck(); d.locator('[data-rcw="abnahme"]').select_option("")   # Teil F (19.12.2026, gewollt): die Tätigkeit „Errichtung / Montage“ entfällt
     d.locator("#rc-herneu").click(); z = d.locator("#rc-her tbody tr").first; z.locator('[data-hr="h"]').fill("Hekatron"); z.locator('[data-hr="m"]').fill("Integral IP"); z.locator('[data-hr="t"][value="inspektion"]').check(); ok(pg); toast(pg, "Rechte gespeichert")
     rc = [u for u in api("/api/benutzer")["liste"] if u["login"] == "tom"][0]["rechte"]
-    assert rc["taetigV"] == 2 and "abnahme" not in rc["taetig"] and rc["taetigHer"] == {"Hekatron|Integral IP": ["inspektion"]}, rc
+    assert rc["taetigV"] == 3 and "abnahme" not in rc["taetig"] and rc["taetigHer"] == {"Hekatron|Integral IP": ["inspektion"]}, rc
     expect(pg.locator("tr", has_text="Tom Tech")).to_contain_text("eigene Tätigkeiten für Hekatron Integral IP")
     pg.goto(URL + "/#/einstellungen/abgleich/kopplung"); pg.locator('[data-a="bnZugang"]').click();   # 22.12.2026 (gewollt): Kopplungscode unter „Kopplung“
     pg.locator("dialog[open] #kp-los").click(); expect(pg.locator("dialog[open] #kp-code")).to_be_visible()   # seit 1.5: Einmal-Code je Konto (ausführlich: browser_kopplung.py)
