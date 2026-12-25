@@ -9,8 +9,9 @@ nein() { echo "  FEHLER $1"; exit 1; }
 auf() { for _ in $(seq 60); do curl -fsS --max-time 2 $U/geraet/status 2>/dev/null | grep -q '"geraet": *true' && return 0; sleep 0.5; done; return 1; }
 flatpak install --user --noninteractive --reinstall "$1"
 RECHTE=$(flatpak info --user --show-permissions $ID); echo "$RECHTE"
-# Für das eigene Fenster darf das Paket an den Bildschirm (Wayland/X11, Grafikkarte) – sonst an nichts: keine Dateien, keine Kamera, keine fremden Programme
-! echo "$RECHTE" | grep -qE "filesystems|org.freedesktop.Flatpak" && [ "$(echo "$RECHTE" | sed -n 's/^sockets=//p')" = "wayland;fallback-x11;" ] && [ "$(echo "$RECHTE" | sed -n 's/^devices=//p')" = "dri;" ] \
+# Für das eigene Fenster darf das Paket an den Bildschirm (Wayland, ersatzweise X11 – Flatpak führt das als „x11;fallback-x11“ –, Grafikkarte),
+# sonst an nichts: keine Dateien, keine Kamera, keine fremden Programme
+! echo "$RECHTE" | grep -qE "filesystems|org.freedesktop.Flatpak" && [ "$(echo "$RECHTE" | sed -n 's/^sockets=//p')" = "x11;wayland;fallback-x11;" ] && [ "$(echo "$RECHTE" | sed -n 's/^devices=//p')" = "dri;" ] \
   && ja "Sandbox: nur Bildschirm, keine Dateien, Kamera oder fremden Programme" || nein "Sandbox: nur Bildschirm, keine Dateien, Kamera oder fremden Programme"
 flatpak run $ID laptop --ohne-fenster & P=$!
 auf && ja "Servicebuch antwortet als Gerät" || nein "Servicebuch antwortet als Gerät"
