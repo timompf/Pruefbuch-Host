@@ -68,7 +68,6 @@
     </Component>
     <Component Id="MenueLaptop" Directory="MENUE" Guid="F1D2C3B4-8E57-4A69-9C0B-3D4E5F6A7B55" Condition="NOT ALLUSERS=1">
       <Shortcut Id="StartLaptop" Name="BMA Servicebuch" Target="[INSTALLFOLDER]BMA-Servicebuch.exe" Arguments="-I &quot;[INSTALLFOLDER]programm\installiert.py&quot; laptop" WorkingDirectory="INSTALLFOLDER" Icon="symbol.ico" />
-      <Shortcut Id="EndeLaptop" Name="BMA Servicebuch beenden" Target="[INSTALLFOLDER]BMA-Servicebuch.exe" Arguments="-I &quot;[INSTALLFOLDER]programm\installiert.py&quot; beenden" WorkingDirectory="INSTALLFOLDER" Icon="symbol.ico" />
       <RemoveFolder Id="MenueWegLaptop" On="uninstall" />
       <RegistryValue Root="HKCU" Key="SOFTWARE\BMA Servicebuch" Name="Menue" Type="integer" Value="1" KeyPath="yes" />
     </Component>

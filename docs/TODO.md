@@ -4,6 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
+- Eigenes Programmfenster am Laptop (MSI: WebView2, Flatpak: GTK/WebKitGTK) – Claude, Branch `claude/project-thread-a2nuov`. Von Hand zu prüfen – **Timon**: Fenster unter Windows (Drucken, Herunterladen, PDF ansehen, Kamera), Fenster im Flatpak.
 - Installation für Windows und Linux (MSI, Flatpak, Linux-Server): umgesetzt mit Version 1.25.0. Von Hand zu prüfen – **Timon**: Fenster des Windows-Setups, Bluetooth aus dem Flatpak, Start nach einem Neustart.
 
 ## Geplant
