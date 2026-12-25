@@ -5,6 +5,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Kacheln bei breiter Schrift (25.12.2026)
+- **Behoben:** Auf Geräten mit breiter Systemschrift ragten „Ansprechpartner“ und „Dokumente“ in schmalen Fenstern (z. B. Tablet hochkant, 360 px breites Handy) über den Rand ihrer Kachel an Kunde, Objekt und Anlage. In schmalen Kacheln steht der Name jetzt etwas kleiner und wird notfalls getrennt.
+- Dateien: `web/app.css`. Tests: `tests/browser_stammseiten.py` (neu: breite Schrift), `browser_anlagen_handy.py`, `browser_dokument.py`.
+
 ## Version 1.27.0 – Kunde, Objekt und Anlage neu aufgebaut, eigenes Programmfenster, Entsperren per Fingerabdruck (25.12.2026)
 
 ### App per Fingerabdruck oder Gesicht entsperren (25.12.2026)
