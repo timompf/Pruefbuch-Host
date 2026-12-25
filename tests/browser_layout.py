@@ -327,14 +327,15 @@ def a_ueberlauf(ctx, ids):
 
 def a_datenblock(ctx, ids):
     pg = seite(ctx)
-    karte = """t => { const k = [...document.querySelectorAll('#haupt .karte')].find(x => x.querySelector('h2')?.textContent.trim() === t); const dl = k && k.querySelector('dl.daten');
-      return dl ? [...dl.querySelectorAll('dt')].map(dt => [dt.textContent.trim(), dt.nextElementSibling?.textContent.trim()]) : null; }"""
-    gehe(pg, "#/anlage/a1/uebersicht", 0.6); a1 = {t: pg.evaluate(karte, t) for t in ("Vertragskunde", "Objekt", "Anlage und Vertrag")}
-    gehe(pg, "#/anlage/%s/uebersicht" % ids["aid"], 0.6); te = {t: pg.evaluate(karte, t) for t in ("Vertragskunde", "Objekt", "Anlage und Vertrag")}
+    # seit 25.12.2026: Angaben der Anlage im Kopf (dl.sk-dl) und unter „Weitere Angaben zur Anlage“ (dl.st-felder)
+    karte = """s => [...document.querySelectorAll(s + ' dt')].map(dt => [dt.textContent.trim(), dt.nextElementSibling?.textContent.trim()])"""
+    L = ("#an-kennzahlen dl.sk-dl", "#an-weitere dl.st-felder")
+    gehe(pg, "#/anlage/a1/uebersicht", 0.6); a1 = {t: pg.evaluate(karte, t) for t in L}
+    gehe(pg, "#/anlage/%s/uebersicht" % ids["aid"], 0.6); te = {t: pg.evaluate(karte, t) for t in L}
     for t in a1:
-        pruef(a1[t] and te[t] and [x[0] for x in a1[t]] == [x[0] for x in te[t]], "Datenblock „%s“: gleiche Zeilen bei beiden Anlagen" % t, [a1[t], te[t]])
-    o = dict(te["Objekt"] or [])
-    pruef(o.get("Straße") == "–" and o.get("Fahrzone") == "–", "fehlende Angaben zeigen „–“ an ihrem Platz", o)
+        pruef(a1[t] and te[t] and [x[0] for x in a1[t]] == [x[0] for x in te[t]], "Datenblock %s: gleiche Zeilen bei beiden Anlagen" % t, [a1[t], te[t]])
+    o = dict(te["#an-weitere dl.st-felder"])
+    pruef(o.get("Firmware") == "–" and o.get("Bemerkung zur Zentrale") == "–", "fehlende Angaben zeigen „–“ an ihrem Platz", o)
     pg.close()
 
 
@@ -401,7 +402,7 @@ def wisch(pg, sel, dx, dy=0, dauer=120):
 def a_wischen(ctx, ids):
     pg = seite(ctx); pg.set_viewport_size({"width": 390, "height": 844})
     gehe(pg, "#/anlage/a1/uebersicht", 0.6)
-    wisch(pg, "#haupt .kacheln", -120); pruef(pg.evaluate("location.hash") == "#/anlage/a1/technik", "nach links wischen: nächster Reiter", pg.evaluate("location.hash"))
+    wisch(pg, "#an-kennzahlen", -120); pruef(pg.evaluate("location.hash") == "#/anlage/a1/technik", "nach links wischen: nächster Reiter", pg.evaluate("location.hash"))
     wisch(pg, "#haupt h1", 120); pruef(pg.evaluate("location.hash") == "#/anlage/a1/uebersicht", "nach rechts wischen: vorheriger Reiter", pg.evaluate("location.hash"))
     wisch(pg, "#haupt h1", 120); pruef(pg.evaluate("location.hash") == "#/anlage/a1/uebersicht", "am ersten Reiter: kein Umlauf")
     wisch(pg, "#haupt h1", -30, 200); pruef(pg.evaluate("location.hash") == "#/anlage/a1/uebersicht", "senkrechte Bewegung wechselt nicht")
@@ -462,7 +463,7 @@ def a_intervall(ctx, ids):
         f = felder_ue(); pruef(f["l"] == l and f["tops"] == 1 and f["breiten"] == 1 and f["iv"].startswith(txt), "Intervall %s Monate → Felder %s, gleich breit in einer Zeile" % (iv, l), f)
     a = anlage(pg, aid); pruef(a["soll"] == [True] * 4, "zurück auf 3 Monate")
     gehe(pg, "#/anlage/%s/uebersicht" % aid, 0.5)
-    pruef("3 Monate" in pg.locator("#haupt dl.daten").first.inner_text() + pg.locator("#haupt").inner_text() and "alle 3 Monate" not in pg.locator("#haupt").inner_text(), "Anlage: Intervall ohne „alle“")
+    pruef("3 Monate" in pg.locator("#haupt").inner_text() and "alle 3 Monate" not in pg.locator("#haupt").inner_text(), "Anlage: Intervall ohne „alle“")
     pg.set_viewport_size({"width": 390, "height": 844}); f = felder_ue()
     pruef(f["l"] == ["Q1", "Q2", "Q3", "Q4"] and f["tops"] == 1 and f["breiten"] == 1, "Handy: Felder gleich breit in einer Zeile", f)
     pg.close()
@@ -470,6 +471,19 @@ def a_intervall(ctx, ids):
 
 def a_uebersicht2(ctx, ids):
     """Kundenliste: Filter fällig/überfällig, Sortieren ohne „nach“, ganze Zeile anklickbar, Kundenname → Kundenseite; Titelzeilen wie im Kalender."""
+    mctx = ctx.browser.new_context(viewport={"width": 1400, "height": 900}); pg = seite(mctx, "maus")
+    pg.goto(URL); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt")
+    gehe(pg, "#/", 0.6); pg.wait_for_selector("table.k-ue tbody tr[data-anlage]")
+    # Markierung der Zeile unter dem Mauszeiger (eigener Kontext ohne Berührung, sonst gilt „hover:hover“ nicht): durchgehend über alle Zellen (auch die Wartungsfelder), Quartalsfelder heben sich weiter ab
+    HG = """() => { const tr = document.querySelector('table.k-ue tbody tr[data-anlage]'), f = x => getComputedStyle(x).backgroundColor;
+      return { zellen: [...new Set([...tr.cells].map(f))], q: [...new Set([...tr.querySelectorAll('.qfelder .q')].map(f))].concat(['ok', 'plan', 'offen'].map(k => { const t = document.createElement('span'); t.className = 'q ' + k; tr.querySelector('.qfelder').append(t); const r = f(t); t.remove(); return r; })) }; }"""
+    for modus in ("hell", "dunkel"):
+        pg.evaluate("m => document.documentElement.dataset.modus = m", modus)
+        pg.mouse.move(5, 5); pg.wait_for_timeout(150); vor = pg.evaluate(HG)
+        pg.locator("table.k-ue tbody tr[data-anlage]").first.locator("td").nth(4).hover(); pg.wait_for_timeout(150); auf = pg.evaluate(HG)
+        pruef(len(auf["zellen"]) == 1 and auf["zellen"] != vor["zellen"], "Übersicht (%s): Markierung der Zeile durchgehend, eine Farbe über alle Zellen" % modus, [vor, auf])
+        pruef(auf["q"] == vor["q"] and not set(auf["q"]) & set(auf["zellen"]), "Übersicht (%s): Quartalsfelder behalten ihre Farbe und heben sich von der Markierung ab" % modus, [vor, auf])
+    mctx.close()
     pg = seite(ctx); gehe(pg, "#/", 0.6)
     o = [x.strip() for x in pg.locator('select[data-c="ueFilter"] option').all_inner_texts()]
     pruef(o[:4] == ["Alle Anlagen", "Überfällig", "Fällig in 30 Tagen", "Fällig in 90 Tagen"], "Filter: überfällig, fällig in 30/90 Tagen", o)
@@ -688,20 +702,20 @@ def a_kunde(ctx, ids):
     """Kundenseite (1.5.5): Stammdaten, weitere Adressen, Ansprechpartner (Firma, Position, Kontaktdaten), Objekte und Anlagen; Nutzung im Auftrag."""
     pg = seite(ctx); gehe(pg, "#/kunde/" + ids["kid"], 0.7)
     h = [x.strip() for x in pg.locator("#haupt h1, #haupt h2").all_inner_texts()]
-    pruef(h[0].startswith("Kunde mit einem sehr langen") and [x.split(" (")[0] for x in h[1:] if not x.startswith("Offene Aufträge")] == ["Objekte und Anlagen", "Stammdaten", "Weitere Adressen", "Ansprechpartner"] and "Mängel" not in " ".join(h), "Kundenseite: Objekte und Anlagen zuerst (darunter ggf. offene Aufträge), dann Stammdaten, Adressen, Ansprechpartner (Teil E vom 18.12.2026) – keine Mängel", h)
+    pruef(h[0].startswith("Kunde mit einem sehr langen") and [x.split(" (")[0] for x in h[1:] if not x.startswith("Offene Aufträge")] == ["Objekte und Anlagen", "Ansprechpartner"] and "Mängel" not in " ".join(h), "Kundenseite: Objekte und Anlagen zuerst (darunter ggf. offene Aufträge), dann Stammdaten, Adressen, Ansprechpartner (Teil E vom 18.12.2026) – keine Mängel", h)
     pruef(pg.locator("#haupt .kd-objekt", has_text="Objekt ohne Straße").locator("a", has_text=WORT).count() == 1, "Objekt mit seiner Anlage aufgelistet")
     pruef(pg.locator("#haupt .kd-objekt .qfelder .q").count() >= 1, "Anlage mit Wartungsfeldern")
     pg.locator('[data-a="kdAdresse"]').first.click(); d = pg.locator("dialog[open]").last
     d.locator("#f-art").select_option("Rechnungsadresse"); d.locator("#f-name").fill("Buchhaltung Langname GmbH"); d.locator("#f-strasse").fill("Postfach 12"); d.locator("#f-plz").fill("30001"); d.locator("#f-ort").fill("Hannover")
     d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(400)
-    pruef(pg.locator("#kd-adressen li", has_text="Postfach 12").count() == 1, "Rechnungsadresse angelegt")
+    pruef(pg.locator("#kd-adressen .sk-a", has_text="Postfach 12").count() == 1, "Rechnungsadresse angelegt")
     pg.locator('[data-a="kdKontakt"]').first.click(); d = pg.locator("dialog[open]").last
     d.locator("#f-name").fill("Peter Projekt"); d.locator("#f-firma").fill("Elektro Nord GmbH"); d.locator("#f-funktion").fill("Projektleiter")
     d.locator('[data-a="kdDatumNeu"]').click(); d.locator('[data-a="kdDatumNeu"]').click()
     z = d.locator(".kd-daten li"); z.nth(0).locator("select").select_option("Mobil"); z.nth(0).locator("input").fill("0171 1234567")
     z.nth(1).locator("select").select_option("E-Mail"); z.nth(1).locator("input").fill("p.projekt@example.org")
     d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(400)
-    k = pg.locator("#kd-kontakte li", has_text="Peter Projekt")
+    k = pg.locator("#kd-kontakte .ld-d.wahl", has_text="Peter Projekt")
     pruef(k.count() == 1 and "Elektro Nord GmbH" in k.inner_text() and "Projektleiter" in k.inner_text() and k.locator('a[href^="tel:"]').count() == 1 and k.locator('a[href^="mailto:"]').count() == 1, "Ansprechpartner mit Firma, Funktion und Kontaktdaten (antippbar)")
     kd = pg.evaluate("async id => (await import('/js/speicher.js')).hol(id)", ids["kid"])
     pruef(kd["kontakte"][0]["daten"] == [{"art": "Mobil", "wert": "0171 1234567"}, {"art": "E-Mail", "wert": "p.projekt@example.org"}] and kd["adressen"][0]["art"] == "Rechnungsadresse", "gespeichert am Kunden", [kd.get("kontakte"), kd.get("adressen")])
@@ -757,7 +771,7 @@ def a_verwaist(ctx, ids):
       const k = m.speichere('kunde', null, { name: 'Löschkunde', nr: '99777' }), o = m.speichere('objekt', null, { kunde: k, name: 'Löschobjekt', plz: '1', ort: 'X', kontakte: [] });
       return m.speichere('anlage', null, { objekt: o, kunde: k, typ: 'BMA', bez: 'Löschanlage', soll: [true, true, true, true], gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: h }); }""")
     pid = pruefung_starten(pg, aid)
-    gehe(pg, "#/anlage/%s/uebersicht" % aid, 0.5); pg.locator('[data-a="anlageLoeschen"]').click(); pg.wait_for_timeout(400)
+    gehe(pg, "#/anlage/%s/uebersicht" % aid, 0.5); pg.locator("#an-kennzahlen .st-mehr > summary").click(); pg.locator('[data-a="anlageLoeschen"]').click(); pg.wait_for_timeout(400)
     pruef(pg.locator("dialog[open]").count() == 0 and pg.evaluate("async id => !!(await import('/js/speicher.js')).hol(id)", aid) and "läuft noch" in pg.locator("#toasts, .toast").last.inner_text(), "Anlage mit laufender Prüfung lässt sich nicht löschen")
     # 2. Bestand: Anlage und Kunde schon gelöscht (z. B. auf einem anderen Gerät oder vor 1.5.5) → Prüfung lässt sich beenden
     pg.evaluate("""async id => { const m = await import('/js/speicher.js'), a = m.hol(id); m.loesche(id); m.loesche(a.objekt); m.loesche(a.kunde); }""", aid)

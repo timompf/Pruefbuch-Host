@@ -22,7 +22,8 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Mehrere Zentralen** (20.12.2026): Eine Anlage kann aus mehreren Zentralen bestehen; sie stehen in den Geräten, eine davon ist die Hauptzentrale.
 - **Abgleich zeitnah, aber gesammelt** (21.12.2026): Änderungen gehen in App und Laptop (im Browser nur über mobile Daten) kurz gesammelt an den Server (rund 5 s nach der letzten Eingabe, spätestens 30 s), am PC im Browser sofort; nie stunden- oder mengenweise zurückgehalten – sonst gingen bei Verlust des Handys Ergebnisse verloren und Kollegen sähen den Stand zu spät. Fotos und Dateien über mobile Daten standardmäßig nur im WLAN, spätestens nach einem Tag trotzdem (einstellbar je Gerät). Umsetzung: `web/js/abgleichtakt.js`, `lib/abgleichtakt.py`.
 - **Rechte je Rolle einstellbar** (20.12.2026): Was eine Rolle darf (z. B. Inbetriebnahme starten, Kunden-, Objekt- und Anlagendaten ändern), ist nicht fest verdrahtet, sondern in der Rechteverwaltung einstellbar – als Vorgabe der Rolle und je Konto abweichend. Rollen: Benutzer, Monteur, Techniker, Projektleiter, Administrator. Seit 21.12.2026 gehört dazu auch das **automatische Abmelden** nach einer Zeit ohne Eingabe (je Rolle und je Konto, Obergrenze für die Wahl am Gerät).
-- **Installation** (22.12.2026): Es gibt Installationen für Windows (MSI) und Linux (Flatpak für Laptops), so weit wie möglich abgeschottet. Neue Funktionen kommen ohne zusätzliche Rechte der Sandbox aus: Dateien nur über den Browser, Daten nur im eigenen Datenordner, nie im Programmordner.
+- **Installation** (22.12.2026): Es gibt Installationen für Windows (MSI) und Linux (Flatpak für Laptops), so weit wie möglich abgeschottet. Neue Funktionen kommen ohne zusätzliche Rechte der Sandbox aus: Dateien nur über die Dialoge des Systems, Daten nur im eigenen Datenordner, nie im Programmordner.
+- **Eigenes Programmfenster** (25.12.2026): Das installierte Servicebuch am Laptop (MSI, Flatpak) läuft in einem eigenen Fenster, nicht im Browser. Fenster schließen beendet es. Das Flatpak darf dafür an den Bildschirm, sonst an nichts Neues. Der Server bleibt ein Dienst ohne Fenster; Büro-PCs nutzen den Browser. Umsetzung: `installation/fenster.py`.
 
 ## Oberfläche
 - Beim Wählen eines Reiters springt die Reiterliste nicht an den Anfang. Beim Öffnen eines Reiters oder Popups springt der Cursor nicht sofort ins Textfeld.
@@ -108,6 +109,11 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### 23.12.2026 – Vorgänge starten
 - **Startknöpfe einheitlich:** an der Anlage höchstens zwei Schaltflächen – links die eine Hauptaktion (was als Nächstes dran ist), rechts das Menü „＋ Vorgang“ mit fester Reihenfolge. Keine weiteren Startknöpfe in den Reitern.
 - **Alltägliches startet der Techniker selbst, Geplantes nur mit Zuweisung;** Monteure führen Wartungen durch. Alles über die Rechteverwaltung einstellbar, je Rolle und je Konto. Ein neuer Vorgang bekommt dort einen Eintrag (`VORGAENGE` in `web/js/rollenrechte.js` und `server.py`).
+
+### 25.12.2026 – Seiten Kunde, Objekt und Anlage
+- **Der obere Teil folgt einem Raster**, damit keine großen Lücken entstehen: ein Block mit den wichtigsten Angaben, daneben kleine Kacheln mit Zahl und Aufschlüsselung der hinterlegten und verknüpften Einträge. Jede Zeile ist gefüllt.
+- **Liste links, Einzelheiten rechts:** Bei Ansprechpartnern, Objekten und Beteiligten steht links eine kleine Liste, rechts stehen alle Angaben zum gewählten Eintrag. Am Handy und in „Nebeneinander“ klappen sie unter dem Eintrag auf (nie drei Spalten). Adressen und Ansprechpartner zeigen, wozu sie gehören.
+- **Die Übersicht der Anlage ist aufgebaut wie die Kundenseite;** die Bereiche der Anlage stehen am PC als Reiterzeile oben. Umsetzung: `web/js/stammbausteine.js`, Entwurf `docs/superpowers/specs/2026-12-25-stammseiten-raster-design.md`.
 
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.

@@ -1,18 +1,19 @@
 // BMA Servicebuch – Kundenseite (seit 1.5.5): Stammdaten, weitere Adressen (z. B. Rechnungsadresse), Ansprechpartner mit Firma, Position und
 // Kontaktdaten, Objekte mit ihren Anlagen. Adressen und Ansprechpartner stehen im Auftrag zur Auswahl (Ansprechpartner, Rechnungsadresse).
 import { seitenName } from './appleiste.js';
-import { A, UI, $, $$, esc, de, dialog, felder, lesen, pflicht, frage, sortDe, toast, mehrzahl, heute } from './kern.js';
+import { A, UI, $, $$, esc, de, dialog, felder, lesen, pflicht, frage, sortDe, toast, mehrzahl, heute, karteKnopf } from './kern.js';
 import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as VS from './vorschlaege.js';
 import { kontaktFunktion } from './stamm.js';
+import * as SS from './stammseite.js';
+import { kachel, listeDetail, kontaktEintrag, kontaktNeuKnopf, punkteMenue, stern, telLink, mailLink } from './stammbausteine.js';
+import { istHandy } from './breite.js';
 
 export const ADRESSARTEN = ['Rechnungsadresse', 'Lieferadresse', 'Sonstige'];
 export const DATENARTEN = ['Telefon', 'Mobil', 'E-Mail', 'Fax', 'Sonstiges'];
 let KID = '';
 
-const telLink = w => `<a href="tel:${esc(String(w).replace(/[^\d+]/g, ''))}">${esc(w)}</a>`;
-const datumHtml = d => d.art === 'E-Mail' ? `<a href="mailto:${esc(d.wert)}">${esc(d.wert)}</a>` : /Telefon|Mobil|Fax/.test(d.art) ? telLink(d.wert) : esc(d.wert);
 /** Ansprechpartner als eine Zeile, z. B. „Peter Projekt (Elektro Nord GmbH, Projektleiter) · Mobil 0171 …“ */
 export const kontaktText = c => `${c.name}${c.firma || kontaktFunktion(c) ? ` (${[c.firma, kontaktFunktion(c)].filter(Boolean).join(', ')})` : ''}${(c.daten || []).length ? ' · ' + c.daten.map(d => `${d.art} ${d.wert}`).join(' · ') : ''}`;
 export const adressText = (x, mitName = true) => [mitName ? x.name : '', x.strasse, [x.plz, x.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
@@ -23,7 +24,7 @@ export function kundeAnsicht(el, kid) {
   const k = hol(kid);
   if (!k) { el.innerHTML = '<h1>Kunde nicht gefunden</h1><p><a href="#/">Zur Übersicht</a></p>'; return; }
   KID = kid;
-  const ed = F.stammAenderbar('kunde'), edO = F.darf(1) && F.darfStamm('objekt'), edA = F.darf(1) && F.darfStamm('anlage'), jj = new Date().getFullYear(), AD = k.adressen || [], KO = k.kontakte || [];
+  const ed = F.stammAenderbar('kunde'), edO = F.darf(1) && F.darfStamm('objekt'), edA = F.darf(1) && F.darfStamm('anlage'), jj = new Date().getFullYear(), AD = k.adressen || [];
   // Befunde Teil E vom 18.12.2026 (E6, E7): Objekte mit ihren Anlagen stehen oben, jede Anlage genau einmal. Der Wartungsvertrag steht als Marke an der
   // Anlage; ein Objekt, an dem der Kunde nur Vertragskunde einer Anlage ist, erscheint mit „Vertragskunde“ und nur dieser Anlage.
   const Ob = F.objekteVon(kid).sort((x, y) => sortDe(x.objekt.name, y.objekt.name)), verbunden = new Set(Ob.map(x => x.objekt.id));
@@ -36,32 +37,41 @@ export function kundeAnsicht(el, kid) {
   const nMg = [...AnIds].reduce((n, id) => n + F.offeneMaengel(id).length, 0);
   const AU = F.offeneAuftraege().filter(au => F.auftragskundeVon(au)?.id === kid).sort((x, y) => sortDe(y.datum, x.datum) || sortDe(x.nummer, y.nummer));
   const te = liste('termin', x => AnIds.has(x.anlage) && !x.erledigt && x.datum >= heute()).sort((x, y) => sortDe(x.datum, y.datum))[0], teA = te && hol(te.anlage);
-  const stand = [mehrzahl(G.filter(g => g.o).length, 'Objekt', 'Objekte'), mehrzahl(nAn, 'Anlage', 'Anlagen'),
-    nMg ? `<b>${nMg} ${nMg === 1 ? 'offener Mangel' : 'offene Mängel'}</b>` : '', AU.length ? `<b>${AU.length} ${AU.length === 1 ? 'offener Auftrag' : 'offene Aufträge'}</b>` : '',
-    te ? `nächster Termin <a href="#/anlage/${esc(te.anlage)}/termine">${de(te.datum)}${teA ? ' · ' + esc(teA.bez || F.typName(teA.typ)) : ''}</a>` : ''].filter(Boolean).join(' · ');
-  const nr = x => String(x || '').replace(/[^\d+]/g, '');
+  // Kopf im Raster, Objekte und Ansprechpartner als Liste mit Einzelheiten (Entwurf 2026-12-25-stammseiten-raster-design.md)
+  const Obj = G.filter(g => g.o), alleAn = G.flatMap(g => g.An).filter((a, i, L) => L.findIndex(x => x.id === a.id) === i), mitMg = alleAn.filter(a => F.offeneMaengel(a.id).length);
+  const KK = SS.kundeKontakte(k), OK = Obj.flatMap(g => SS.objektKontakte(g.o).map(c => ({ c, o: g.o })));
+  const adr = F.anschrift(k), lang = SS.langerHinweis(k.notiz), bez = a => a.bez || F.typName(a.typ);
+  const adressen = AD.length || ed ? `<div class="sk" id="kd-adressen">${AD.map((x, i) => `<div class="sk-a"><span class="marke grau">${esc(x.art)}</span>${ed ? `<button class="b mini" data-a="kdAdresse" data-i="${i}" aria-label="${esc(x.art)} ${esc(x.name || '')} bearbeiten">Bearbeiten</button>` : ''}${x.name ? `<p><b>${esc(x.name)}</b></p>` : ''}<p>${esc(adressText(x, false)) || '–'}</p>${x.notiz ? `<p class="mut klein">${esc(x.notiz)}</p>` : ''}</div>`).join('')}
+      ${ed ? `<button type="button" class="sk-a neu" data-a="kdAdresse">＋ Adresse${AD.length ? '' : ' (z. B. Rechnungsadresse)'}</button>` : ''}</div>` : '';
+  const objektDetail = ({ o, rolle, An }) => { const h = o && SS.objektKontakte(o)[0];
+    return `<div class="kd-objekt"><div class="ld-k"><h3>${o ? `<a href="#/objekt/${o.id}">${esc(o.name || '–')}</a>` : 'Ohne Objekt'} <span class="marke grau">${esc(rolle)}</span></h3>${o ? `<span class="knopfreihe">${karteKnopf(F.anschrift(o))}${F.stammAenderbar('objekt') ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}" aria-label="${esc(o.name || 'Objekt')} bearbeiten">Bearbeiten</button>` : ''}</span>` : ''}</div>
+      ${o ? `<p>${esc(F.anschrift(o)) || '<span class="mut">Keine Anschrift hinterlegt.</span>'}</p>` : ''}${h ? `<p>${stern(h)}${esc([h.name, h.funktion].filter(Boolean).join(' · '))}${h.daten[0] && h.daten[0].art !== 'E-Mail' ? ` · ${telLink(h.daten[0].wert)}` : ''}</p>` : ''}
+      ${An.length ? `<ul class="schlicht kd-anlagen">${An.map(a => anlageZeile(a, { kid, jj })).join('')}</ul>` : '<p class="leer">Keine Anlagen.</p>'}</div>`; };
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › Kunde</p>
-    <div id="kd-kopf"><div class="titelzeile"><h1>${seitenName(`${esc(k.name || '–')} <small class="mut">${esc(k.nr || '')}</small>`, { titel: k.name || '–', unter: ['Kunde', k.nr].filter(Boolean).join(' ') })}</h1>${edA ? `<div class="knopfreihe"><button class="b primaer" data-a="neueAnlage" data-kunde="${kid}">＋ Objekt / Anlage</button></div>` : ''}</div>
-    ${F.anschrift(k) || k.telefon || k.email ? `<p class="mut" id="kd-anschrift">${[esc(F.anschrift(k)), k.telefon ? `<a href="tel:${esc(nr(k.telefon))}">${esc(k.telefon)}</a>` : '', k.email ? `<a href="mailto:${esc(k.email)}">${esc(k.email)}</a>` : ''].filter(Boolean).join(' · ')}</p>` : ''}
-    <p id="kd-stand">${stand}</p></div>
+    <div id="kd-kopf"><div class="titelzeile"><h1>${seitenName(`${esc(k.name || '–')} <small class="mut">${esc(k.nr || '')}</small>`, { titel: k.name || '–', unter: ['Kunde', k.nr].filter(Boolean).join(' ') })}</h1><div class="knopfreihe st-knoepfe">${edA ? `<button class="b primaer" data-a="neueAnlage" data-kunde="${kid}">＋ Objekt / Anlage</button>` : ''}${ed ? `<button class="b" data-a="kundeBearb" data-id="${kid}" aria-label="Kunde bearbeiten">Bearbeiten</button>` : ''}${punkteMenue([F.darfLoeschen('kunde') && `<button type="button" class="gefahr" data-a="kundeLoeschen" data-id="${kid}">Kunde löschen</button>`])}</div></div>
     ${k.zusammengefuehrt ? `<p class="hinweis" id="kd-zusammengefuehrt">Dieser Kunde wurde ${k.zusammengefuehrt.datum ? `am ${esc(de(k.zusammengefuehrt.datum))} ` : ''}${k.zusammengefuehrt.von ? `von ${esc(k.zusammengefuehrt.von)} ` : ''}in der Klärungsliste in <a href="#/kunde/${esc(k.zusammengefuehrt.in)}">${esc(hol(k.zusammengefuehrt.in)?.name || 'einen anderen Kunden')}</a> zusammengeführt. Er ist ausgeblendet und bleibt nur für Verweise und Verlauf erhalten.</p>`
       : k.ausgeblendet ? `<p class="hinweis" id="kd-ausgeblendet">In der Klärungsliste ausgeblendet${k.ausgeblendet.behalten && hol(k.ausgeblendet.behalten) ? ` (behalten wurde <a href="#/kunde/${esc(k.ausgeblendet.behalten)}">${esc(hol(k.ausgeblendet.behalten).name)}</a>)` : ''}; seine Anlagen wurden gekündigt.</p>` : ''}
     ${k.zusammengefuehrt || k.ausgeblendet ? '' : F.ohneAnlage(kid) ? '<p class="hinweis" id="kd-ohne-anlage">Kunde ohne Anlage – in Übersicht und Suche nur mit „auch ohne Vertrag“ zu finden. Lege mit „＋ Objekt / Anlage“ eine Anlage an.</p>' : F.kundeSichtbar(kid) ? '' : `<p class="hinweis" id="kd-ohne-vertrag">Kunde ohne Wartungsvertrag: Keine seiner Anlagen hat einen Wartungsvertrag. Er erscheint deshalb nicht in der Übersicht und im Suchfenster (dort über den Filter ${nurEhemalig(kid) ? '„Ehemalige Anlagen“' : '„Ohne Wartungsvertrag“'} bzw. den Schalter „auch ohne Vertrag“).</p>`}
-    <div class="titelzeile"><h2>Objekte und Anlagen <span class="mut">(${mehrzahl(G.filter(g => g.o).length, 'Objekt', 'Objekte')} · ${mehrzahl(nAn, 'Anlage', 'Anlagen')}${VA.length ? `, ${VA.length} mit Vertrag bei diesem Kunden` : ''})</span></h2>${edO ? `<div class="knopfreihe"><button class="b klein" data-a="kdObjektVerbinden">Objekt verbinden</button></div>` : ''}</div>
-    <div id="kd-objekte">${G.map(({ o, rolle, An }) => `<section class="karte kd-objekt"><div class="titelzeile"><h3>${o ? `<a href="#/objekt/${o.id}">${esc(o.name || '–')}</a>` : 'Ohne Objekt'} <span class="marke grau">${esc(rolle)}</span></h3>${F.stammAenderbar('objekt') && o ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}</div>${o ? `<p class="mut">${esc(F.anschrift(o)) || '–'}</p>` : ''}
-        ${An.length ? `<ul class="schlicht kd-anlagen">${An.map(a => anlageZeile(a, { kid, jj })).join('')}</ul>` : '<p class="leer">Keine Anlagen.</p>'}</section>`).join('') || '<p class="leer">Keine Objekte.</p>'}</div>
+    <div class="sk" id="kd-stand"><div class="sk-id"><div class="sk-z"><span class="marke blau">Hauptanschrift</span>${karteKnopf(adr, 'b mini')}</div><p>${esc(adr) || '<span class="mut">Keine Anschrift hinterlegt.</span>'}</p>
+        ${k.telefon || k.email ? `<p class="sk-z links">${k.telefon ? telLink(k.telefon) : ''}${k.email ? mailLink(k.email) : ''}</p>` : ''}${k.notiz && !lang ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}</div>
+      ${kachel({ n: Obj.length, name: Obj.length === 1 ? 'Objekt' : 'Objekte', unter: esc(SS.aufteilung(Obj.map(g => g.rolle))), ziel: 'kd-objekte' })}
+      ${kachel({ n: nAn, name: nAn === 1 ? 'Anlage' : 'Anlagen', unter: esc(SS.aufteilung(alleAn.map(a => F.typInfo(a.typ).kurz || F.typName(a.typ)))), ziel: 'kd-objekte' })}
+      ${kachel({ n: AD.length + (adr ? 1 : 0), name: 'Adressen', unter: esc([adr ? 'Haupt' : '', ...new Set(AD.map(x => String(x.art || '').replace(/s?adresse$/i, '')))].filter(Boolean).join(' · ')), ziel: AD.length || ed ? 'kd-adressen' : 'kd-stand' })}
+      ${kachel({ n: KK.length + OK.length, name: 'Ansprechpartner', unter: `${KK.length} Kunde · ${OK.length} vor Ort`, ziel: 'kd-ansprech' })}
+      ${kachel({ n: nMg, name: nMg === 1 ? 'Offener Mangel' : 'Offene Mängel', unter: nMg ? esc(mitMg.slice(0, 2).map(bez).join(' · ') + (mitMg.length > 2 ? ' · …' : '')) : 'keine', warn: nMg > 0, ...(mitMg.length === 1 ? { href: `#/anlage/${mitMg[0].id}/maengel` } : { ziel: 'kd-objekte' }) })}
+      ${kachel({ n: AU.length, name: AU.length === 1 ? 'Offener Auftrag' : 'Offene Aufträge', unter: AU.length ? esc(AU.slice(0, 2).map(au => au.nummer || au.titel || 'Auftrag').join(' · ') + (AU.length > 2 ? ' · …' : '')) : 'keine', ...(AU.length ? { ziel: 'kd-auftraege' } : {}) })}
+      ${kachel({ n: VA.filter(a => a.vertrag !== F.OHNE_VERTRAG).length, name: 'Verträge', unter: `an ${mehrzahl(nAn, 'Anlage', 'Anlagen')}`, ziel: 'kd-objekte' })}
+      ${kachel({ name: 'Nächster Termin', unter: te ? `<span class="da">${esc(de(te.datum))}${teA ? ' · ' + esc(bez(teA)) : ''}</span>` : 'keiner geplant', ...(te ? { href: `#/anlage/${te.anlage}/termine` } : {}) })}</div>
+    ${k.notiz && lang ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}${istHandy() ? '' : adressen}</div>
+    ${VS.hinweisHtml(kid, ...G.map(g => g.o?.id))}
+    <section class="karte ld-karte" id="kd-objekte"><div class="titelzeile"><h2>Objekte und Anlagen</h2>${edO ? '<button class="b klein" data-a="kdObjektVerbinden">Objekt verbinden</button>' : ''}</div>
+      ${listeDetail('kd-objekte:' + kid, 'Objekte', [{ eintraege: G.map(g => { const n = g.An.reduce((s, a) => s + F.offeneMaengel(a.id).length, 0); return { k: (g.o?.id || '-') + ':' + g.rolle, titel: esc(g.o ? g.o.name || '–' : 'Ohne Objekt'), unter: esc(`${g.rolle} · ${mehrzahl(g.An.length, 'Anlage', 'Anlagen')}`), rechts: n ? `<span class="marke rot">${n} ${n === 1 ? 'Mangel' : 'Mängel'}</span>` : '', detail: objektDetail(g) }; }) }], 'Keine Objekte.')}</section>
     ${AU.length ? `<section class="karte" id="kd-auftraege"><h2>Offene Aufträge <span class="mut">(${AU.length})</span></h2><ul class="schlicht kd-liste">${AU.map(au => { const a = hol(F.auftragAnlagen(au)[0] || '');
       return `<li><span><a href="#/auftrag/${encodeURIComponent(au.id)}"><b>${esc([au.nummer, au.titel].filter(Boolean).join(' · ') || 'Auftrag')}</b></a><br><small class="mut">${esc([a ? a.bez || F.typName(a.typ) : '', au.datum ? de(au.datum) : '', au.status].filter(Boolean).join(' · '))}</small></span></li>`; }).join('')}</ul></section>` : ''}
-    ${VS.hinweisHtml(kid, ...G.map(g => g.o?.id))}<div class="spalten dicht">
-    <section class="karte" id="kd-stammdaten"><div class="titelzeile"><h2>Stammdaten</h2>${ed ? `<button class="b klein" data-a="kundeBearb" data-id="${kid}">Bearbeiten</button>` : ''}</div>
-      <dl class="daten">${[['Name', k.name], ['Kundennummer', k.nr], ['Anschrift', F.anschrift(k)], ['Telefon', k.telefon], ['E-Mail', k.email]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${k.notiz ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}
-      ${F.darfLoeschen('kunde') ? `<p><button class="b mini gefahr" data-a="kundeLoeschen" data-id="${kid}">Kunde löschen</button></p>` : ''}</section>
-    <section class="karte"><div class="titelzeile"><h2>Weitere Adressen</h2>${ed ? '<button class="b klein" data-a="kdAdresse">＋ Adresse</button>' : ''}</div>
-      <ul class="schlicht kd-liste" id="kd-adressen">${AD.map((x, i) => `<li><span><b>${esc(x.art)}</b><br>${esc(adressText(x))}${x.notiz ? `<br><small class="mut">${esc(x.notiz)}</small>` : ''}</span>${ed ? `<button class="b mini" data-a="kdAdresse" data-i="${i}">Bearbeiten</button>` : ''}</li>`).join('') || '<li class="mut">Keine weiteren Adressen (z. B. Rechnungsadresse).</li>'}</ul></section>
-    </div>
-    <section class="karte"><div class="titelzeile"><h2>Ansprechpartner</h2>${ed ? '<button class="b klein" data-a="kdKontakt">＋ Ansprechpartner</button>' : ''}</div>
-      ${KO.length ? '' : '<p class="mut klein">Zum Beispiel Projektleiter von Elektrofirmen; im Auftrag als Ansprechpartner auswählbar. Ansprechpartner vor Ort stehen am Objekt.</p>'}
-      <ul class="schlicht kd-liste" id="kd-kontakte">${KO.map((c, i) => `<li><span><b>${esc(c.name)}</b>${c.firma || kontaktFunktion(c) ? `<br>${esc([c.firma, kontaktFunktion(c)].filter(Boolean).join(' · '))}` : ''}${(c.daten || []).map(d => `<br><small class="mut">${esc(d.art)}</small> ${datumHtml(d)}`).join('')}${c.notiz ? `<br><small class="mut">${esc(c.notiz)}</small>` : ''}</span>${ed ? `<button class="b mini" data-a="kdKontakt" data-i="${i}">Bearbeiten</button>` : ''}</li>`).join('') || '<li class="mut">Noch keine Ansprechpartner.</li>'}</ul></section>`;
+    <section class="karte ld-karte" id="kd-ansprech"><div class="titelzeile"><h2>Ansprechpartner</h2>${kontaktNeuKnopf(kid, 'kunde')}</div>
+      <div id="kd-kontakte">${listeDetail('kd-kontakte:' + kid, 'Ansprechpartner', [{ titel: 'Beim Kunden', leer: 'Noch keiner beim Kunden hinterlegt.', eintraege: KK.map(c => kontaktEintrag(c, 'kunde', k)) },
+        { titel: 'Vor Ort an den Objekten', leer: 'Noch keiner an den Objekten hinterlegt.', eintraege: OK.map(({ c, o }) => kontaktEintrag(c, 'objekt', o, Obj.length > 1)) }], 'Noch keine Ansprechpartner. Sie sind im Auftrag auswählbar, zum Beispiel Projektleiter von Elektrofirmen.')}</div></section>
+    ${istHandy() && adressen ? `<section><h2>Weitere Adressen</h2>${adressen}</section>` : ''}`;
 }
 /** Kleine Kundenübersicht (Vorgabe vom 18.12.2026; Befunde Teil E, E13/E14): die wichtigen Angaben für vor Ort – Objekt mit Anschrift und Fahrzone,
  *  Hinweis zum Objekt, Ansprechpartner (Hauptansprechpartner zuerst) mit antippbarer Telefonnummer, Standort der Zentrale, Kunde mit Nummer.
@@ -103,7 +113,7 @@ A.kdAdresse = async el => {
 };
 const datumZeile = (d = { art: 'Telefon', wert: '' }) => `<li><select aria-label="Art">${DATENARTEN.map(a => `<option ${a === d.art ? 'selected' : ''}>${a}</option>`).join('')}</select><input value="${esc(d.wert)}" aria-label="Wert" maxlength="120"><button type="button" class="b mini" data-a="kdDatumWeg" aria-label="Kontaktdatum entfernen">×</button></li>`;
 A.kdKontakt = async el => {
-  const k = hol(KID), L = [...(k.kontakte || [])], i = el.dataset.i === undefined ? -1 : +el.dataset.i, w = i >= 0 ? L[i] : {};
+  const kid = el.dataset.k || KID, k = hol(kid), L = [...(k.kontakte || [])], i = el.dataset.i === undefined ? -1 : +el.dataset.i, w = i >= 0 ? L[i] : {};
   const r = await dialog(i >= 0 ? 'Ansprechpartner bearbeiten' : 'Ansprechpartner', `<div class="raster">${felder([['name', 'Name', 'text', { pflicht: true, max: 120 }], ['firma', 'Firma', 'text', { max: 120, platz: 'z. B. Elektrofirma' }],
     ['funktion', 'Funktion', 'text', { max: 120, platz: 'z. B. Projektleiter' }], ['notiz', 'Notiz', 'text', { max: 300 }]], { ...w, funktion: kontaktFunktion(w) })}</div>
     <h3>Kontaktdaten</h3><ul class="schlicht kd-daten">${(w.daten || []).map(datumZeile).join('')}</ul><button type="button" class="b klein" data-a="kdDatumNeu">＋ Kontaktdaten</button>`, {
@@ -112,10 +122,10 @@ A.kdKontakt = async el => {
       pflicht(d); const x = lesen(d);
       x.daten = $$('.kd-daten li', d).map(li => ({ art: $('select', li).value, wert: $('input', li).value.trim() })).filter(z => z.wert);
       if (x.daten.some(z => z.art === 'E-Mail' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(z.wert))) throw new Error('Bitte eine gültige E-Mail-Adresse eintragen.');
-      delete x.position; if (i >= 0) { const { position, ...alt } = L[i]; L[i] = { ...alt, ...x }; } else L.push(x); VS.stammSpeichern('kunde', KID, { kontakte: L }, { namen: { kontakte: 'Ansprechpartner' } });
+      delete x.position; if (i >= 0) { const { position, ...alt } = L[i]; L[i] = { ...alt, ...x }; } else L.push(x); VS.stammSpeichern('kunde', kid, { kontakte: L }, { namen: { kontakte: 'Ansprechpartner' } });
     }
   });
-  if (r === 'weg' && await frage('Ansprechpartner entfernen', 'Diesen Ansprechpartner entfernen?', 'Entfernen')) { L.splice(i, 1); VS.stammSpeichern('kunde', KID, { kontakte: L }, { namen: { kontakte: 'Ansprechpartner' } }); }
+  if (r === 'weg' && await frage('Ansprechpartner entfernen', 'Diesen Ansprechpartner entfernen?', 'Entfernen')) { L.splice(i, 1); VS.stammSpeichern('kunde', kid, { kontakte: L }, { namen: { kontakte: 'Ansprechpartner' } }); }
   if (r) UI.neuZeichnen();
 };
 A.kdDatumNeu = el => { const u = $('.kd-daten', el.closest('dialog')); u.insertAdjacentHTML('beforeend', datumZeile()); $('li:last-child input', u).focus(); };

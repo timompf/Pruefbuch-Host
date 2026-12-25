@@ -427,10 +427,10 @@ td.qzelle{min-width:13rem;padding-top:6px;padding-bottom:6px}
 .qfelder .q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:2.6rem;padding:3px 2px;border-radius:6px;font-weight:600;line-height:1.15}
 .qfelder .q small{font-size:.8rem;font-weight:600;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .qfelder .q b{font-size:.8rem}
-table.k-ue tbody tr[data-anlage]{cursor:pointer}@media (hover:hover){table.k-ue:not(.karten) tbody tr[data-anlage]:hover>td:not(.qzelle){background:var(--akzent-h)}}
+table.k-ue tbody tr[data-anlage]{cursor:pointer}/* 25.12.2026: Markierung der Zeile durchgehend über alle Zellen, neutral getönt (die rötliche Tönung glich den Feldern „überfällig“, deshalb war die Zelle der Wartungsfelder ausgenommen und die Markierung unterbrochen); roter Strich links als Kennzeichen */
+@media (hover:hover){table.k-ue:not(.karten) tbody tr[data-anlage]:hover>td{background:color-mix(in srgb,var(--text) 6%,var(--flaeche))}table.k-ue:not(.karten) tbody tr[data-anlage]:hover>td:first-child{box-shadow:inset 3px 0 0 var(--akzent)}}
 table.k-ue td[data-l="Intervall"] small{white-space:nowrap}
 /* Teil E (E5): Verweise auf Kunde, Objekt und Anlage sehen überall gleich aus – Verweisfarbe, unterstrichen */
-#ob-zone,#kd-anschrift{margin:.1rem 0 .5rem}#ob-hinweis{margin:.2rem 0 .8rem}
 /* Version 1.5.5: Werkzeugzeilen einheitlich hoch (Übersicht, Kalender, Termine, Vorgänge, Listen) */
 .werkzeug>input,.werkzeug>select,.werkzeug>.b,.werkzeug>.nb-wahl>.b,.werkzeug>label>input,.werkzeug>label>select{height:2.5rem;box-sizing:border-box;padding-top:0;padding-bottom:0}
 .werkzeug>.b{display:inline-flex;align-items:center;justify-content:center}
@@ -462,7 +462,6 @@ body.mit-wechsel main#haupt{padding-bottom:calc(56px + env(safe-area-inset-botto
 ul.kd-liste li,ul.kd-anlagen li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--linie);overflow-wrap:anywhere}
 ul.kd-liste li:last-child,ul.kd-anlagen li:last-child{border-bottom:0}
 ul.kd-anlagen li{grid-template-columns:minmax(0,1fr) minmax(10rem,16rem);align-items:center}ul.kd-anlagen a{text-decoration:none;color:var(--text)}ul.kd-anlagen a b{color:var(--blau);text-decoration:underline}ul.kd-anlagen .az .marke{margin-left:2px;text-decoration:none}
-.kd-objekt{margin-bottom:12px}
 ul.kd-daten li{display:grid;grid-template-columns:8rem minmax(0,1fr) auto;gap:6px;align-items:center;margin-bottom:6px}
 @media (max-width:700px),(max-width:960px) and (max-height:480px){ul.kd-anlagen li{grid-template-columns:minmax(0,1fr)}ul.kd-daten li{grid-template-columns:6.5rem minmax(0,1fr) auto}}
 /* Version 1.5.5: Abstandsskala 4 · 8 · 12 · 16 · 24 px – Karten, Kacheln, Spalten und Seitenränder einheitlich */
@@ -808,7 +807,7 @@ fieldset.gs-reihe{margin-bottom:10px;flex-direction:row;justify-content:flex-sta
 table.mx-tab caption{text-align:left;font-weight:600;padding:6px 8px;color:var(--mut)}table.mx-tab th.zahl{text-align:right}table.mx-tab td.zahl.rot{color:var(--rot);font-weight:700}table.mx-tab td.zahl.offen{font-weight:700}
 table.mx-tab tr.summe td{border-top:2px solid var(--linie);font-weight:700}
 .mx-vorschau{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));grid-auto-rows:1fr;gap:10px}.mx-vorschau .mx-k{display:flex;flex-direction:column;align-items:stretch;min-height:0;border-left-width:1px}.mx-k h3{margin:0 0 4px}.mx-k .mx-kz{display:flex;flex-wrap:wrap;gap:2px 12px;flex:1;align-content:flex-start}.mx-k .mx-kz>span{white-space:nowrap;display:inline-flex;align-items:center;gap:4px}.mx-k .mx-kz .mx-sym{width:16px;height:16px}.mx-k .mx-kz .rot{color:var(--rot)}.mx-k .mx-kz .offen b{font-weight:800}.mx-k .mx-mehr{color:var(--akzent);font-size:.82rem;margin-top:6px;align-self:flex-end}@media (max-width:420px){.mx-vorschau{grid-template-columns:repeat(2,minmax(0,1fr))}.mx-k .mx-kz>span{white-space:normal}}
-.mx-alter h3{margin:0 0 4px}a.an-alter{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;padding:8px 12px;margin-bottom:10px;color:var(--text);text-decoration:none}a.an-alter>b:first-child{color:var(--mut);font-size:.86rem}a.an-alter .rot{color:var(--rot)}a.an-alter .an-alter-mehr{margin-left:auto;color:var(--akzent);font-size:.82rem}a.an-alter:hover{border-color:var(--mut)}table.mx-alter-tab tr.faellig>td:first-child{color:var(--rot);font-weight:700}table.mx-alter-tab td:nth-child(4){white-space:normal}   /* Melderalter-Übersicht unter der Matrix (20.12.2026) */
+.mx-alter h3{margin:0 0 4px}table.mx-alter-tab tr.faellig>td:first-child{color:var(--rot);font-weight:700}table.mx-alter-tab td:nth-child(4){white-space:normal}   /* Melderalter-Übersicht unter der Matrix (20.12.2026) */
 .mx-sym{width:22px;height:22px;vertical-align:middle;margin-right:6px;background:#fff;color:#111;border-radius:3px}
 .kontextmenue{max-width:min(22rem,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow-y:auto}.kontextmenue .kopf{padding:4px 12px}.kontextmenue .bem{padding:0 12px 4px;overflow-wrap:anywhere}
 .kontextmenue hr{border:0;border-top:1px solid var(--linie);margin:4px 0;width:100%}.kontextmenue button:disabled{color:var(--mut);cursor:default}.kontextmenue button:disabled:hover{background:none}
@@ -1101,20 +1100,11 @@ table.liste.karten.k-ue>tbody>tr>td[data-l="Techniker"]{color:var(--mut);font-si
 table.liste.karten.k-ue>tbody>tr>td[data-l="Mängel"],table.liste.karten.k-ue>tbody>tr>td[data-l="Aufträge"]{text-align:right;white-space:nowrap}
 table.liste.karten.k-ue>tbody>tr>td.qzelle .q{min-height:2.1rem;padding:2px 1px}
 table.liste.karten.k-ue>tbody>tr>td.qzelle .q small{font-size:.8rem}table.liste.karten.k-ue>tbody>tr>td.qzelle .q b{font-size:.8rem}
-/* Paket 2 (E14, E16): Anlage › Übersicht – sechs Kennzahlen füllen immer ganze Zeilen (6, 3+3, am Handy 2+2+2 und flach), Block „Vor Ort“ mit der kleinen Kundenübersicht */
-.an-kennzahlen{grid-template-columns:repeat(6,minmax(0,1fr))}
-@media (max-width:1250px){.an-kennzahlen{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:700px),(max-width:960px) and (max-height:480px){
-  .an-kennzahlen{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-  .an-kennzahlen .kachel{padding:8px 10px}.an-kennzahlen .kachel h3{margin:0 0 2px}.an-kennzahlen .kachel p{margin:0}.an-kennzahlen .gross{font-size:1.3rem}
-  .an-kennzahlen .kachel .b{margin-top:4px}.an-kennzahlen .qreihe .q{padding:3px 5px}
-}
+/* Paket 2 (E16): kleine Kundenübersicht „Vor Ort“ in den Vorgängen */
 .vorort p{margin:.2rem 0 .5rem}.vorort .vo-hinweis{margin:.3rem 0 .6rem}
 ul.vo-kontakte{list-style:none;margin:.2rem 0 .6rem;padding:0}
 ul.vo-kontakte>li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:6px 0;border-top:1px solid var(--linie);border-bottom:0}
 ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{font-weight:600;white-space:nowrap}ul.vo-kontakte>li>.vo-mail{overflow-wrap:anywhere;min-width:0}
-/* Paket 3 (E8): Stand des Kunden im Kopf der Kundenseite */
-#kd-stand{margin:.1rem 0 .7rem;font-size:.95rem}#kd-stand b{font-weight:600}
 /* Auftragskette Stufe 1: Auftragsart und Schritte im Auftragsdialog */
 #au-schritte .sc-liste{display:grid;gap:4px;margin:.3rem 0;padding:0}
 #au-schritte .sc-zeile{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 8px;border:1px solid var(--linie);border-radius:6px;background:var(--flaeche)}
@@ -1407,7 +1397,6 @@ table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}tab
   body.nb-an #haupt .seitenmenue a:hover::after,body.nb-an .an-gruppe.hier .an-abschnitte>a:hover::after{background:var(--linie)}
   body.nb-an #haupt .seitenmenue a.aktiv,body.nb-an .an-gruppe.hier .an-abschnitte>a.aktiv{color:var(--akzent);font-weight:600}
   body.nb-an #haupt .seitenmenue a.aktiv::after,body.nb-an .an-gruppe.hier .an-abschnitte>a.aktiv::after{background:var(--akzent)}
-  body.nb-an .an-kennzahlen{grid-template-columns:repeat(3,minmax(0,1fr))}
   body.nb-an .auftragsseite.mit-nav{grid-template-columns:minmax(0,1fr);gap:10px}
   body.nb-an .auftragsnav{position:static;max-height:none;overflow:visible;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0;background:none;border:0;border-radius:0}
   body.nb-an .an-gruppe{display:contents}body.nb-an .an-pf,body.nb-an .an-trenner{display:none}
@@ -1449,8 +1438,8 @@ table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}tab
   :root[data-aufbau=app]:has(body.nb-an) #hauptmenue a{flex-direction:column;gap:3px;padding:7px 2px;font-size:.8rem;line-height:1.15;text-align:center;overflow-wrap:anywhere}
   :root[data-aufbau=app] main#haupt{margin-left:var(--menue-b)}:root[data-aufbau=app] body:not(.nb-an) #wechsel{left:var(--menue-b)}
   :root[data-aufbau=app] body.nb-an main#haupt{margin-left:calc(var(--menue-b) + var(--nb-b))}
-  :root[data-aufbau=app] :is(.karte,.kachel){border-color:transparent;box-shadow:0 1px 2px rgba(0,0,0,.07),0 3px 10px rgba(0,0,0,.05)}
-  :root[data-aufbau=app]:not([data-form]):not([data-farbe=papier]) :is(.karte,.kachel,.nb-eintraege a,.seitenmenue,.auftragsnav,.nb-leer){border-radius:12px}
+  :root[data-aufbau=app] :is(.karte,.kachel,.sk>*){border-color:transparent;box-shadow:0 1px 2px rgba(0,0,0,.07),0 3px 10px rgba(0,0,0,.05)}
+  :root[data-aufbau=app]:not([data-form]):not([data-farbe=papier]) :is(.karte,.kachel,.sk>*,.nb-eintraege a,.seitenmenue,.auftragsnav,.nb-leer){border-radius:12px}
   :root[data-aufbau=app] .nb-eintraege a{border-color:transparent;box-shadow:0 1px 2px rgba(0,0,0,.07)}
   :root[data-aufbau=app] .nb-eintraege a[aria-current]{border-color:var(--akzent)}
 }
@@ -1480,8 +1469,8 @@ table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}tab
   .fussmenue :focus-visible{outline:2px solid var(--blau);outline-offset:-2px}
   :root[data-aufbau=app] body.app-haupt main#haupt{padding-bottom:calc(76px + env(safe-area-inset-bottom))}:root[data-aufbau=app] body.app-haupt #toasts{bottom:calc(72px + env(safe-area-inset-bottom))}
   /* Karten und Listen */
-  :root[data-aufbau=app] :is(.karte,.kachel,table.liste.karten>tbody>tr,.nb-eintraege a){border-color:transparent;box-shadow:0 1px 2px rgba(0,0,0,.07),0 3px 10px rgba(0,0,0,.05)}
-  :root[data-aufbau=app]:not([data-form]):not([data-farbe=papier]) :is(.karte,.kachel,table.liste.karten>tbody>tr,.nb-eintraege a){border-radius:12px}
+  :root[data-aufbau=app] :is(.karte,.kachel,.sk>*,table.liste.karten>tbody>tr,.nb-eintraege a){border-color:transparent;box-shadow:0 1px 2px rgba(0,0,0,.07),0 3px 10px rgba(0,0,0,.05)}
+  :root[data-aufbau=app]:not([data-form]):not([data-farbe=papier]) :is(.karte,.kachel,.sk>*,table.liste.karten>tbody>tr,.nb-eintraege a){border-radius:12px}
   :root[data-aufbau=app] .nb-eintraege{gap:8px}:root[data-aufbau=app] .nb-eintraege a{padding:12px 14px}:root[data-aufbau=app] .nb-e2{white-space:normal}
   :root[data-aufbau=app] .au-aus-liste{display:contents}:root[data-aufbau=app] .titelzeile:has(>.au-aus-liste)>h2{flex:1 1 100%}:root[data-aufbau=app] .titelzeile:has(>.au-aus-liste) .b{flex:1 1 auto;justify-content:center}
   /* Bereiche der Anlage als unterstrichene Reiter wie am PC */
@@ -1510,4 +1499,73 @@ table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}tab
 .rv-start{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr));gap:6px 24px;margin:6px 0 10px}.rv-start>label{display:flex;align-items:center;justify-content:space-between;gap:10px}.rv-start span{min-width:0}#rollenvorgaben td select{width:auto;max-width:100%}.rv-start select{flex:none;width:10.5rem}
 @media (max-width:700px),(max-width:960px) and (max-height:480px){
   .titelzeile>.an-start>#an-haupt{flex:1 1 0;width:auto;min-width:0}.titelzeile>.an-start>#an-vorgang{flex:none;order:9}.an-start>#an-vorgang>summary{width:64px;padding:7px 4px}
+}
+
+/* ---- Kunde, Objekt, Anlage › Übersicht: Kopf im Raster, Liste links und Einzelheiten rechts (25.12.2026, web/js/stammbausteine.js; tests/browser_stammseiten.py) ----
+   Breit sechs Spalten: Block 2 × 2, daneben acht Kacheln. Schmaler und in „Nebeneinander“ vier Spalten, am Handy zwei. Jede Zeile ist gefüllt. */
+.sk{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:0 0 8px}
+.sk>*{background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius);min-width:0;box-sizing:border-box}
+.sk p,.ld p{margin:0}.sk-id{grid-column:span 2;grid-row:span 2;padding:8px 12px;display:flex;flex-direction:column;gap:4px}
+.sk-z{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}.sk-z.links{justify-content:flex-start}.sk-z h2{flex:1 1 8rem;margin:0;font-size:1.05rem}.sk-z .knopfreihe{flex:none;margin:0;width:auto}
+.sk-dl{margin:0;display:grid;gap:4px 24px}.sk-dl>div{display:grid;grid-template-columns:5.6rem minmax(0,1fr);gap:8px}.sk-dl dt{color:var(--mut);font-size:.88rem}.sk-dl dd{margin:0}
+.sk-k{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;align-content:center;padding:8px 12px;min-height:60px;font:inherit;text-align:left;color:var(--text);text-decoration:none}
+button.sk-k{cursor:pointer}:is(a,button).sk-k:hover,.sk-k:has(>.sk-l:hover){border-color:var(--mut)}
+.sk-k>b{grid-row:span 2;align-self:center;min-width:1.2ch;font-size:1.5rem;line-height:1;text-align:right}.sk-k.warn>b{color:var(--rot)}
+.sk-k>:is(span,a){font-weight:600;font-size:.9rem;line-height:1.25}.sk-k>small{color:var(--mut);font-size:.8rem;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sk-k small .da{color:var(--text)}.sk-k small .rot{color:var(--rot)}.sk-k.wort{grid-template-columns:minmax(0,1fr)}.sk-k.breit{grid-column:span 2}
+.sk-l{color:inherit;text-decoration:none}.sk-l::after{content:"";position:absolute;inset:0;border-radius:var(--radius)}
+.sk-k.mit{grid-template-columns:auto minmax(0,1fr) auto;padding-right:8px}@media(max-width:1300px){.sk-k.mit{column-gap:4px}}.sk-k.wort.mit,.sk-k.zf{grid-template-columns:minmax(0,1fr) auto}
+.sk-k>.sk-plus{grid-column:-2;grid-row:1/span 2;align-self:center;position:relative;z-index:1;display:grid;place-items:center;width:32px;height:32px;min-height:0;padding:0;font-size:1rem}
+.sk-k.zf>.qreihe{grid-column:2;grid-row:1/span 2;align-self:center}.sk-k.zf>small{grid-column:1}
+.sk-a{grid-column:span 2;padding:8px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-content:start;font:inherit;color:var(--text)}.sk-a p{grid-column:1/-1}.sk-a>.marke{justify-self:start;align-self:center}
+.sk-a.neu{grid-template-columns:auto;place-content:center;min-height:44px;border-style:dashed;background:none;color:var(--mut);cursor:pointer}.sk-a.neu:hover{border-color:var(--mut);color:var(--text)}
+.sk-a.neu:nth-child(3n+1){grid-column:span 6}.sk-a.neu:nth-child(3n+2){grid-column:span 4}
+
+/* Grundform: Einzelheiten unter dem gewählten Eintrag (Handy und „Nebeneinander“ – nie drei Spalten); am PC daneben, siehe unten */
+.ld-karte{--r:var(--a4);padding:var(--a3) 0 0}.ld-karte>.titelzeile{padding:0 var(--r)}.ld{--stapel:1;margin:8px 0 0;border-top:1px solid var(--linie);border-radius:0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);overflow:clip}.ld-karte .ld-nichts{padding:4px var(--r) 12px}
+.ld-g,.ld-e{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;align-items:center;width:100%;margin:0;font:inherit;text-align:left;color:var(--text);background:none;border:0;border-bottom:1px solid var(--linie);cursor:pointer}
+.ld-g{min-height:36px;padding:4px var(--r);font-size:.84rem;font-weight:600;color:var(--mut);background:var(--grund)}.ld-g::after,.ld-e::after{content:"▸" / "";color:var(--mut)}.ld-g[aria-expanded=true]::after,.ld-e[aria-expanded=true]::after{content:"▾" / ""}
+.ld-e{min-height:52px;padding:8px var(--r);grid-template-columns:minmax(0,1fr) auto auto}.ld-e>small{grid-column:1;grid-row:2;color:var(--mut);font-size:.84rem}.ld-e>.ld-r{grid-column:2;grid-row:1/span 2}.ld-e::after{grid-column:3;grid-row:1/span 2}
+.ld-e.wahl>small{color:var(--text)}.ld-e:hover{background:var(--grund)}.ld-e.wahl{background:var(--akzent-h);box-shadow:inset 3px 0 0 var(--akzent)}
+.ld-leer{padding:8px var(--r);border-bottom:1px solid var(--linie)}.ld :is(.ld-e,.ld-d,.ld-leer).zu,.ld-d:not(.wahl){display:none}.ld>:last-child{border-bottom:0}
+.ld-d{border-bottom:1px solid var(--linie);min-width:0}.ld-i{padding:12px var(--r) 16px;container-type:inline-size}.ld-i p{margin-top:4px}.ld-i .notiz{margin:8px 0}
+.ld.geklappt>.ld-d{display:none}.ld.geklappt>.ld-e.wahl{background:none;box-shadow:none}
+.ld-k{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}.ld-k h3{flex:1 1 12rem;margin:0;font-size:1.1rem}.ld-k .knopfreihe{flex:none;width:auto;margin:0}:is(.ld-k,.sk-z)>.knopfreihe>.b{flex:none;width:auto;white-space:nowrap}.ld-k .marke{font-size:.8rem;vertical-align:middle}
+.ld h4{margin:0;font-size:.84rem;font-weight:600;color:var(--mut)}.ld-k.ap{margin-top:12px}.ld-k>.b{flex:none;width:auto}
+.ld-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;margin-top:12px}
+.ld-a{margin:0}.ld-a>div{display:grid;grid-template-columns:5.6rem minmax(0,1fr);gap:8px;align-items:center;min-height:36px;padding:4px 0;box-sizing:border-box;border-bottom:1px solid var(--linie)}.ld-a>div:last-child{border-bottom:0}.ld-a dt{color:var(--mut);font-size:.88rem}.ld-a dd{margin:0}.ld-a dd,.ld a{overflow-wrap:anywhere}
+.st-kontakte{list-style:none;margin:4px 0 0;padding:0;border-top:1px solid var(--linie)}
+.st-kontakte li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) 7.6rem minmax(0,1.4fr) auto;gap:4px 12px;align-items:center;min-height:44px;padding:4px 0;border-bottom:1px solid var(--linie)}.st-kontakte li:last-child{border-bottom:0}.st-kontakte .mut{font-size:.9rem}
+@container (max-width:760px){
+  .st-kontakte li{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n t" "f b" "m b";gap:0 12px}.st-kontakte li>b{grid-area:n}.st-kontakte li>.mut{grid-area:f;align-self:start}.st-kontakte li>.st-tel{grid-area:t;display:grid;justify-items:end}.st-kontakte li>.st-mail{grid-area:m}.st-kontakte li>.b{grid-area:b;width:auto;margin:4px 0}.st-kontakte li>span:empty{display:none}
+}
+@container (max-width:460px){.ld-2{grid-template-columns:minmax(0,1fr)}}
+.kd-objekt .kd-anlagen{margin-top:8px}
+.st-weitere>summary{cursor:pointer;font-weight:600}.st-weitere>summary small{margin-left:8px;font-weight:400;color:var(--mut)}
+.st-felder{margin:8px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}.st-felder>div{display:grid;grid-template-columns:12rem minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid var(--linie)}.st-felder dt{color:var(--mut);font-size:.88rem}.st-felder dd{margin:0}
+@media (min-width:961px),(min-width:701px) and (min-height:481px){
+  body:not(.nb-an) .ld{--stapel:0;display:grid;grid-template-columns:calc((100% - 16px)/3) minmax(0,1fr);grid-template-rows:repeat(var(--n),auto) minmax(0,1fr)}
+  body:not(.nb-an) .ld>*{grid-column:1}body:not(.nb-an) .ld>.ld-d{grid-column:2;grid-row:1/-1;border-bottom:0;border-left:1px solid var(--linie)}
+  body:not(.nb-an) .ld>.ld-d.wahl{display:block}body:not(.nb-an) .ld .ld-i{position:sticky;top:64px}
+  body:not(.nb-an) .ld>.ld-e::after{content:none}body:not(.nb-an) .ld.geklappt>.ld-e.wahl{background:var(--akzent-h);box-shadow:inset 3px 0 0 var(--akzent)}
+  body:not(.nb-an) .ld>:is(.ld-e,.ld-g):last-of-type{border-bottom:1px solid var(--linie)}
+  body:not(.nb-an) .ld.eins{display:block}body:not(.nb-an) .ld.eins>.ld-d{border-left:0}
+  /* Bereiche der Anlage als Reiterzeile über der Seite, in allen Abschnitten gleich */
+  .seitenlayout.oben{grid-template-columns:minmax(0,1fr);gap:12px}
+  #haupt .seitenlayout.oben>.seitenmenue{position:static;max-height:none;overflow:visible;flex-direction:row;flex-wrap:wrap;gap:0 2px;padding:0;background:none;border:0;border-bottom:1px solid var(--linie);border-radius:0;box-shadow:none}
+  #haupt .seitenlayout.oben>.seitenmenue a{position:relative;display:inline-flex;align-items:center;gap:.3em;min-height:40px;padding:6px 11px;border-radius:6px 6px 0 0;white-space:nowrap;background:none;box-shadow:none;overflow:visible}
+  #haupt .seitenlayout.oben>.seitenmenue a::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:transparent}
+  #haupt .seitenlayout.oben>.seitenmenue a:hover::after{background:var(--linie)}#haupt .seitenlayout.oben>.seitenmenue a.aktiv{color:var(--akzent);font-weight:600}#haupt .seitenlayout.oben>.seitenmenue a.aktiv::after{background:var(--akzent)}:root[data-farbe=papier] #haupt .seitenlayout.oben>.seitenmenue a.aktiv{color:var(--text)}
+}
+@media (max-width:1100px){.sk{grid-template-columns:repeat(4,minmax(0,1fr))}.sk-id{grid-column:1/-1;grid-row:auto}.sk-id .sk-dl{grid-template-columns:repeat(2,minmax(0,1fr))}.sk-a.neu:nth-child(n){grid-column:span 2}.sk-a.neu:nth-child(odd){grid-column:1/-1}}
+body.nb-an .sk{grid-template-columns:repeat(4,minmax(0,1fr))}body.nb-an .sk-id{grid-column:1/-1;grid-row:auto}body.nb-an .sk-id .sk-dl{grid-template-columns:repeat(2,minmax(0,1fr))}body.nb-an .sk-a.neu:nth-child(n){grid-column:span 2}body.nb-an .sk-a.neu:nth-child(odd){grid-column:1/-1}
+@media (max-width:700px){
+  .sk{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:dense}.sk-a,.sk-a.neu:nth-child(n),.sk-k.mit{grid-column:1/-1}.sk-id .sk-dl{grid-template-columns:minmax(0,1fr)}
+  .sk-k{min-height:44px;padding:4px 12px}.sk-k>b{font-size:1.2rem}.sk-k:not(.wort,.mit)>small{display:none}.sk-k:not(.wort,.mit)>b{grid-row:auto}
+  .st-felder{grid-template-columns:minmax(0,1fr)}
+  .sk-k.mit{padding-block:0}.sk-k.mit>:is(.sk-l,span){align-self:end}
+}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){
+  .ld-karte{--r:var(--a3)}.sk-id a,.ld-i :is(p,h3,dd,.st-tel,.st-mail)>a,.kd-liste span>a{display:inline-flex;align-items:center;min-height:44px}ul.kd-anlagen .az>a:not(.marke){display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:44px}.st-knoepfe>.b{flex:1 1 auto!important;white-space:nowrap}.seitenlayout.oben{gap:12px}.sk-k>.sk-plus{width:44px;height:44px}.ld-g{min-height:44px}.st-weitere>summary{margin:-8px 0;padding:12px 0}
+  .ld-k h3{flex-basis:7rem}.ld-i{padding-block:4px 12px}.ld-i .notiz{margin:4px 0}.ld-k.ap{margin-top:4px}
 }

@@ -44,7 +44,7 @@ JS = r"""
     // abgeschnittener Text
     if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA' && el.tagName !== 'SELECT' && el.tagName !== 'svg' && (el.innerText || '').trim()) {
       const s = st(el); const zuBreit = el.scrollWidth > el.clientWidth + 2 && ['hidden', 'clip'].includes(s.overflowX), zuHoch = el.scrollHeight > el.clientHeight + 2 && ['hidden', 'clip'].includes(s.overflowY) && el.clientHeight > 0;
-      if (zuBreit || zuHoch) { if (s.textOverflow === 'ellipsis' || parseInt(s.webkitLineClamp) > 0) gekuerzt.push(name(el)); else abgeschnitten.push(name(el) + (zuBreit ? ' (Breite ' + el.scrollWidth + '>' + el.clientWidth + ')' : ' (Höhe ' + el.scrollHeight + '>' + el.clientHeight + ')')); }
+      if ((zuBreit || zuHoch) && !el.closest('.nur-vorlesen')) { /* nur für Vorlesehilfen: absichtlich 1 px groß */ if (s.textOverflow === 'ellipsis' || parseInt(s.webkitLineClamp) > 0) gekuerzt.push(name(el)); else abgeschnitten.push(name(el) + (zuBreit ? ' (Breite ' + el.scrollWidth + '>' + el.clientWidth + ')' : ' (Höhe ' + el.scrollHeight + '>' + el.clientHeight + ')')); }
     }
   }
   // Überlappungen (Sweep über x)
@@ -92,6 +92,7 @@ ABSTAND_JS = r"""
   for (const k of wurzel.querySelectorAll(KN)) {
     if (!dlg && k.closest('dialog')) continue;
     if (k.closest('svg, .mehr-liste, #menue-feld, .toast, table.matrix, .kalender, .kal, .monat, .wikitext') || !sicht(k)) continue;
+    if (k.matches('.ld-e, .ld-g')) continue;   // Zeilen einer Auswahlliste (stammbausteine.js): durch Linien getrennt, liegen wie Tabellenzeilen aneinander
     const r = k.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
     const p = k.parentElement; if (!gruppen.has(p)) gruppen.set(p, []); gruppen.get(p).push({ k, r });
   }

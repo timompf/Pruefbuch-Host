@@ -35,7 +35,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-VERSION = "1.26.0"
+VERSION = "1.27.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
@@ -2387,6 +2387,12 @@ class Handler(BaseHTTPRequestHandler):
             if bis > time.time():
                 raise Fehler(429, "Zu viele Fehlversuche. Bitte in einer Minute erneut versuchen.")
         d = db()
+        if x.get("bio") and cfg.get("app"):      # Android-App: Geheimnis aus dem Keystore, freigegeben durch Fingerabdruck oder Gesicht (25.12.2026)
+            r = K.bio_entsperren(str(x.get("benutzer") or ""), str(x["bio"]))
+            verlauf(r["name"], "Anmeldung", (str(x.get("geraet", "")) + " (Fingerabdruck/Gesicht)")[:80])
+            if K.gekoppelt():
+                K.anstossen()
+            return self.antwort(200, self.sitzung(d, r["id"], str(x.get("geraet", ""))))
         if cfg.get("geraet") and K.gekoppelt():
             return self.anmelden_geraet(d, x, login, pw, key, n)
         r = d.execute("SELECT * FROM benutzer WHERE login=?", (login,)).fetchone()

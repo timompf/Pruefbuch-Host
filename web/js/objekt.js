@@ -1,7 +1,7 @@
 // BMA Servicebuch – Objektseite (seit 1.8.0, Spec A4): Kunden mit Rolle und Haken „erhält Protokolle“ verbinden, ändern, lösen;
 // Anlagen zuordnen; Ansprechpartner vor Ort. Verbindungen liegen als Felder kr_<kunde> am Objekt (stamm.js).
 import { seitenName } from './appleiste.js';
-import { A, UI, $, esc, dialog, frage, toast, mehrzahl, sortDe, karteKnopf } from './kern.js';
+import { A, UI, $, esc, de, heute, dialog, frage, toast, mehrzahl, sortDe, karteKnopf } from './kern.js';
 import { hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import * as VS from './vorschlaege.js';
@@ -9,6 +9,8 @@ import * as TB from './tab.js';
 import * as ST from './stamm.js';
 import { wahlFeld } from './suchwahl.js';
 import { anlageZeile } from './kunde.js';
+import * as SS from './stammseite.js';
+import { kachel, listeDetail, kontaktEintrag, kontaktNeuKnopf, punkteMenue } from './stammbausteine.js';
 
 let OID = '';
 /** Eingabe der Rolle: frei, mit Vorschlägen aus der Liste „Kundenrollen“; dazu immer der Haken „erhält Protokolle“ */
@@ -29,21 +31,36 @@ export function objektAnsicht(el, oid) {
   if (!o) { el.innerHTML = '<h1>Objekt nicht gefunden</h1><p><a href="#/">Zur Übersicht</a></p>'; return; }
   OID = oid;
   const ed = F.darf(1) && F.darfStamm('objekt'), vk = F.stammAenderbar('objekt'), edA = F.darf(1) && F.darfStamm('anlage'), KL = F.kundenVon(o).map(v => ({ ...v, k: hol(v.kunde) })), An = F.anlagen(a => a.objekt === oid && !a.zusammengefuehrt);
-  // Befunde Teil E vom 18.12.2026 (E10, E11): Reihenfolge nach dem Einsatz – Anschrift, Fahrzone und Hinweis zum Objekt, Ansprechpartner vor Ort,
-  // Anlagen mit ihrem Stand, Kunden; die Auswahl der TAB (einmalige Einstellung) steht unten.
+  // Kopf im Raster, Ansprechpartner als Liste mit Einzelheiten (Entwurf 2026-12-25-stammseiten-raster-design.md). Reihenfolge nach dem Einsatz
+  // (Befunde E10, E11 vom 18.12.2026): Anschrift und Hinweis, Ansprechpartner, Anlagen, Kunden; die Auswahl der TAB (einmalige Einstellung) unten.
+  const KV = SS.objektKontakte(o), KK = KL.filter(v => v.k).flatMap(v => SS.kundeKontakte(v.k).map(c => ({ c, k: v.k }))), bez = a => a.bez || F.typName(a.typ), lang = SS.langerHinweis(o.notiz), adr = F.anschrift(o);
+  const mg = An.filter(a => F.offeneMaengel(a.id).length), nMg = mg.reduce((n, a) => n + F.offeneMaengel(a.id).length, 0), AU = [...new Map(An.flatMap(a => F.offeneAuftraege(a.id)).map(x => [x.id, x])).values()], prot = KL.filter(v => v.k && v.protokolle);
+  const te = liste('termin', x => An.some(a => a.id === x.anlage) && !x.erledigt && x.datum >= heute()).sort((x, y) => sortDe(x.datum, y.datum))[0], teA = te && hol(te.anlage);
+  const tab = TB.geltendeTab({}, o, F.TAB, null, hol('tabzuordnung')), kurz = L => esc(L.slice(0, 2).join(' · ') + (L.length > 2 ? ' · …' : ''));
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › Objekt</p>
-    <div id="ob-kopf"><div class="titelzeile"><h1>${seitenName(`${esc(o.name || '–')} <small class="mut">${esc(F.anschrift(o))}</small>`, { titel: o.name || '–', unter: F.anschrift(o) || 'Objekt' })}</h1>${vk || F.anschrift(o) ? `<div class="knopfreihe">${karteKnopf(F.anschrift(o), 'b')}${vk ? `<button class="b" data-a="objektBearb" data-id="${oid}">Bearbeiten</button>` : ''}</div>` : ''}</div>
-    ${o.zone ? `<p class="mut" id="ob-zone">Fahrzone ${esc(o.zone)}</p>` : ''}${o.notiz ? `<p class="notiz" id="ob-hinweis">${esc(o.notiz)}</p>` : ''}</div>
-    ${VS.hinweisHtml(oid)}<section class="karte"><div class="titelzeile"><h2>Ansprechpartner vor Ort</h2>${vk ? `<button class="b klein" data-a="kontaktNeu" data-o="${oid}">＋ Ansprechpartner</button>` : ''}</div>
-      <ul class="kontakte" id="ob-kontakte">${(o.kontakte || []).filter(x => x.name || x.telefon || x.email).map((x, i) => `<li><span><b>${x.haupt ? '★ ' : ''}${esc(x.name || '')}</b></span><span>${esc(x.funktion || '')}</span><span>${x.telefon ? `<a href="tel:${esc(x.telefon)}">${esc(x.telefon)}</a>` : ''}</span><span>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</span>${vk ? `<button class="b mini" data-a="kontaktBearb" data-o="${oid}" data-i="${i}">Bearbeiten</button>` : ''}</li>`).join('') || '<li class="mut">Keine Ansprechpartner.</li>'}</ul></section>
+    <div id="ob-kopf"><div class="titelzeile"><h1>${seitenName(esc(o.name || '–'), { titel: o.name || '–', unter: adr || 'Objekt' })}</h1><div class="knopfreihe st-knoepfe">${karteKnopf(adr, 'b')}${vk ? `<button class="b" data-a="objektBearb" data-id="${oid}" aria-label="Objekt bearbeiten">Bearbeiten</button>` : ''}${punkteMenue([F.darfLoeschen('objekt') && `<button type="button" class="gefahr" data-a="objektLoeschen" data-id="${oid}">Objekt löschen</button>`])}</div></div>
+    <div class="sk" id="ob-stand"><div class="sk-id"><p>${esc(adr) || '<span class="mut">Keine Anschrift hinterlegt.</span>'}</p>${o.zone ? `<p class="mut" id="ob-zone">Fahrzone ${esc(o.zone)}</p>` : ''}${o.notiz && !lang ? `<p class="notiz" id="ob-hinweis">${esc(o.notiz)}</p>` : ''}</div>
+      ${kachel({ n: An.length, name: An.length === 1 ? 'Anlage' : 'Anlagen', unter: esc(SS.aufteilung(An.map(a => F.typInfo(a.typ).kurz || F.typName(a.typ)))), ziel: 'ob-k-anlagen' })}
+      ${kachel({ n: KL.length, name: KL.length === 1 ? 'Kunde' : 'Kunden', unter: esc(SS.aufteilung(KL.map(v => v.rolle))), ziel: 'ob-k-kunden' })}
+      ${kachel({ n: KV.length + KK.length, name: 'Ansprechpartner', unter: `${KV.length} vor Ort · ${KK.length} Kunden`, ziel: 'ob-ansprech' })}
+      ${kachel({ n: prot.length, name: 'Protokolle an', unter: prot.length ? kurz(prot.map(v => v.k.name || '–')) : 'niemanden', ziel: 'ob-k-kunden' })}
+      ${kachel({ n: nMg, name: nMg === 1 ? 'Offener Mangel' : 'Offene Mängel', unter: nMg ? kurz(mg.map(bez)) : 'keine', warn: nMg > 0, ...(mg.length === 1 ? { href: `#/anlage/${mg[0].id}/maengel` } : { ziel: 'ob-k-anlagen' }) })}
+      ${kachel({ n: AU.length, name: AU.length === 1 ? 'Offener Auftrag' : 'Offene Aufträge', unter: AU.length ? kurz(AU.map(x => x.nummer || x.titel || 'Auftrag')) : 'keine', ...(AU.length === 1 ? { href: `#/auftrag/${encodeURIComponent(AU[0].id)}` } : { ziel: 'ob-k-anlagen' }) })}
+      ${kachel({ name: 'Nächster Termin', unter: te ? `<span class="da">${esc(de(te.datum))}${teA ? ' · ' + esc(bez(teA)) : ''}</span>` : 'keiner geplant', ...(te ? { href: `#/anlage/${te.anlage}/termine` } : {}) })}
+      ${kachel({ name: 'Geltende TAB', unter: tab.profil ? `<span class="da">${esc(tab.profil.name)}</span>${['plz', 'ort'].includes(tab.quelle) ? ' (Vorschlag)' : ''}` : 'keine gewählt', ziel: 'ob-einstellungen' })}</div>
+    ${o.notiz && lang ? `<p class="notiz" id="ob-hinweis">${esc(o.notiz)}</p>` : ''}</div>
+    ${VS.hinweisHtml(oid)}
+    <section class="karte ld-karte" id="ob-ansprech"><div class="titelzeile"><h2>Ansprechpartner</h2>${kontaktNeuKnopf(oid, 'objekt')}</div>
+      <div id="ob-kontakte">${listeDetail('ob-kontakte:' + oid, 'Ansprechpartner', [{ titel: 'Vor Ort', leer: 'Noch keiner vor Ort hinterlegt.', eintraege: KV.map(c => kontaktEintrag(c, 'objekt', o)) },
+        { titel: 'Bei den Kunden', leer: 'Noch keiner bei den Kunden hinterlegt.', eintraege: KK.map(({ c, k }) => kontaktEintrag(c, 'kunde', k, KL.length > 1)) }], 'Noch keine Ansprechpartner.')}</div></section>
     <div class="spalten dicht">
-    <section class="karte"><div class="titelzeile"><h2>Anlagen</h2>${edA ? '<button class="b klein" data-a="obAnlageZuordnen">Anlage zuordnen</button>' : ''}</div>
+    <section class="karte" id="ob-k-anlagen"><div class="titelzeile"><h2>Anlagen</h2>${edA ? '<button class="b klein" data-a="obAnlageZuordnen">Anlage zuordnen</button>' : ''}</div>
       <ul class="schlicht kd-anlagen" id="ob-anlagen">${An.map(a => anlageZeile(a)).join('') || '<li class="mut">Keine Anlagen.</li>'}</ul></section>
-    <section class="karte"><div class="titelzeile"><h2>Kunden</h2>${ed ? '<button class="b primaer klein" data-a="obVerbinden">＋ Kunde verbinden</button>' : ''}</div>
-      <ul class="schlicht kd-liste" id="ob-kunden">${KL.map(v => `<li data-kunde="${esc(v.kunde)}"><span>${v.k ? `<a href="#/kunde/${esc(v.kunde)}"><b>${esc(v.k.name || '–')}</b></a>` : `<b class="mut">unbekannter Kunde</b>`} <span class="marke grau">${esc(v.rolle)}</span>${v.protokolle ? ' <span class="marke blau">erhält Protokolle</span>' : ''}${v.k ? `<br><small class="mut">${esc(F.anschrift(v.k))}</small>` : ''}</span>
-        ${ed ? `<span class="knopfreihe"><button class="b mini" data-a="obRolle" data-id="${esc(v.kunde)}">Rolle ändern</button><button class="b mini" data-a="obLoesen" data-id="${esc(v.kunde)}">lösen</button></span>` : ''}</li>`).join('') || '<li class="mut">Noch kein Kunde verbunden.</li>'}</ul></section>
+    <section class="karte" id="ob-k-kunden"><div class="titelzeile"><h2>Kunden</h2>${ed ? '<button class="b primaer klein" data-a="obVerbinden">＋ Kunde verbinden</button>' : ''}</div>
+      <ul class="schlicht kd-liste" id="ob-kunden">${KL.map(v => { const n = esc(v.k?.name || 'unbekannter Kunde'); return `<li data-kunde="${esc(v.kunde)}"><span>${v.k ? `<a href="#/kunde/${esc(v.kunde)}"><b>${esc(v.k.name || '–')}</b></a>` : `<b class="mut">unbekannter Kunde</b>`} <span class="marke grau">${esc(v.rolle)}</span>${v.protokolle ? ' <span class="marke blau">erhält Protokolle</span>' : ''}${v.k ? `<br><small class="mut">${esc(F.anschrift(v.k))}</small>` : ''}</span>
+        ${ed ? `<span class="knopfreihe"><button class="b mini" data-a="obRolle" data-id="${esc(v.kunde)}" aria-label="Rolle ändern: ${n}">Rolle ändern</button><button class="b mini" data-a="obLoesen" data-id="${esc(v.kunde)}" aria-label="lösen: ${n}">lösen</button></span>` : ''}</li>`; }).join('') || '<li class="mut">Noch kein Kunde verbunden.</li>'}</ul></section>
     </div>
-    <h2>Einstellungen des Objekts</h2>${tabZeile(o, F.darf(1))}`;
+    <section id="ob-einstellungen"><h2>Einstellungen des Objekts</h2>${tabZeile(o, F.darf(1))}</section>`;
 }
 
 /** Kunde mit einem Objekt verbinden (Dialog mit Auswahl, Rolle, Haken) – auch von der Kundenseite aus (kid fest, Objekt wählbar) */

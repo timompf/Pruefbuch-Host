@@ -21,7 +21,7 @@ try:
             # ohne jeden Vorgang: Anlage › Übersicht und Anlage › Dokumente
             pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector('[data-a="dokErstellen"]')
             L.pruefe(not liste(pg, "pruefung"), "Ausgangslage: kein Vorgang an der Anlage")
-            pg.click('.kachel [data-a="dokErstellen"]'); warte(pg, "location.hash.endsWith('/dokumente')"); pg.wait_for_selector("#dk-erzeugen")
+            pg.click('#an-kennzahlen [data-a="dokErstellen"]'); warte(pg, "location.hash.endsWith('/dokumente')"); pg.wait_for_selector("#dk-erzeugen")
             L.pruefe(pg.locator('#doktab [data-dt="dk"]').get_attribute("class") == "aktiv" and pg.locator('[data-a="dokHoch"]').count() == 0, "„Dokumentation erstellen“ öffnet Anlage › Dokumente › Dokumentation erstellen")
             an = lambda art: pg.locator('#dk-erzeugen [data-art="%s"]' % art).is_enabled()
             L.pruefe(an("mgverz") and an("geraete") and an("steuermatrix") and not an("ibnprotokoll"), "ohne Vorgang erzeugbar: Meldegruppen-, Geräteverzeichnis, Steuermatrix; Inbetriebnahmeprotokoll nicht")

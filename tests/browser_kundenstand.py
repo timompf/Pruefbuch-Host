@@ -40,8 +40,8 @@ try:
         pg.set_viewport_size({"width": 390, "height": 844})
         # ---------- E8: Kennzahlen und Marken
         pg.goto(U.host + "/#/kunde/k1"); pg.wait_for_selector("#kd-objekte"); pg.wait_for_timeout(400)
-        st = pg.inner_text("#kd-stand") if pg.locator("#kd-stand").count() else ""
-        L.pruefe(all(w in st for w in ("1 Objekt", "2 Anlagen", "3 offene Mängel", "2 offene Aufträge", "04.03.2031")), "Kopf der Kundenseite: Objekte, Anlagen, offene Mängel, offene Aufträge, nächster Termin", st)
+        st = " ".join(pg.inner_text("#kd-stand").split()) if pg.locator("#kd-stand").count() else ""      # seit 25.12.2026 Kacheln im Raster
+        L.pruefe(all(w in st for w in ("1 Objekt", "2 Anlagen", "3 Offene Mängel", "2 Offene Aufträge", "04.03.2031")), "Kopf der Kundenseite: Objekte, Anlagen, offene Mängel, offene Aufträge, nächster Termin", st)
         L.pruefe(pg.locator('#kd-stand a[href="#/anlage/a2/termine"]').count() == 1 and "EMA Verwaltung" in st, "nächster Termin nennt die Anlage und führt zu ihren Terminen", st)
         L.pruefe(0 < pg.evaluate(Y, "#kd-stand") < pg.evaluate(Y, "#kd-objekte"), "Kennzahlen stehen über den Objekten")
         z1 = pg.locator("#kd-objekte li", has_text="BMZ Halle")
@@ -56,22 +56,21 @@ try:
         L.pruefe(pg.locator('#kd-auftraege a[href="#/auftrag/auS1"]').count() == 1, "Auftrag ist ein Verweis")
         L.pruefe(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Kundenseite ragt am Handy nicht über den Rand")
         pg.goto(U.host + "/#/kunde/k5"); pg.wait_for_selector("#kd-objekte"); pg.wait_for_timeout(300)
-        st5 = pg.inner_text("#kd-stand")
-        L.pruefe("1 Objekt" in st5 and "1 Anlage" in st5 and "Mängel" not in st5 and "Auftr" not in st5 and "Termin" not in st5 and pg.locator("#kd-auftraege").count() == 0,
-                 "Kunde ohne Mängel, Aufträge und Termin: nur Objekte und Anlagen, kein leerer Abschnitt", st5)
+        st5 = " ".join(pg.inner_text("#kd-stand").split())
+        L.pruefe("1 Objekt" in st5 and "1 Anlage" in st5 and "0 Offene Mängel" in st5 and "0 Offene Aufträge" in st5 and "keiner geplant" in st5 and pg.locator("#kd-auftraege").count() == 0,
+                 "Kunde ohne Mängel, Aufträge und Termin: Kacheln stehen an ihrem Platz, kein leerer Abschnitt", st5)
         # ---------- Objektseite: dieselbe Anlagenzeile
         pg.goto(U.host + "/#/objekt/o1"); pg.wait_for_selector("#ob-anlagen"); pg.wait_for_timeout(300)
         L.pruefe(pg.locator('#ob-anlagen a.marke.rot[href="#/anlage/a1/maengel"]').count() == 1 and pg.locator('#ob-anlagen a.marke.gelb[href="#/anlage/a1/vorgaenge"]').count() == 1, "Objektseite: Anlagen mit denselben Marken")
         # ---------- E9: Telefon und E-Mail am Kunden
         pg.goto(U.host + "/#/kunde/k2"); pg.wait_for_selector("#kd-objekte"); pg.wait_for_timeout(300)
         L.pruefe(pg.locator('#kd-kopf a[href^="tel:"]').count() == 0 and pg.locator('#kd-kopf a[href^="mailto:"]').count() == 0, "ohne Telefon und E-Mail steht nichts Leeres im Kopf")
-        pg.click('#kd-stammdaten [data-a="kundeBearb"]'); pg.wait_for_selector("dialog[open] #f-telefon")
+        pg.click('#kd-kopf [data-a="kundeBearb"]'); pg.wait_for_selector("dialog[open] #f-telefon")
         L.pruefe(pg.locator("dialog[open] #f-email").count() == 1 and "Telefon" in pg.inner_text("dialog[open]"), "Kunde bearbeiten: Felder Telefon und E-Mail")
         pg.fill("dialog[open] #f-telefon", "0511 99 88-77"); pg.fill("dialog[open] #f-email", "zentrale@stadtwerke.example"); pg.locator("dialog[open] button[value=ok]").last.click()
         warte(pg, "!!document.querySelector('#kd-kopf a[href^=\"tel:\"]')")
         L.pruefe(hol(pg, "k2").get("telefon") == "0511 99 88-77" and pg.get_attribute('#kd-kopf a[href^="tel:"]', "href") == "tel:0511998877" and pg.get_attribute('#kd-kopf a[href^="mailto:"]', "href") == "mailto:zentrale@stadtwerke.example",
                  "Telefon und E-Mail stehen antippbar im Kopf", pg.inner_text("#kd-kopf"))
-        L.pruefe("0511 99 88-77" in pg.inner_text("#kd-stammdaten"), "Telefon steht auch in den Stammdaten", pg.inner_text("#kd-stammdaten"))
         # 19.12.2026: Telefon und E-Mail stehen auch in den Dialogen „Neuer Kunde“ (freiwillig)
         pg.evaluate("async () => { (await import('./js/app.js')).kundeDialog({ name: 'Neukunde Telefon' }); }"); pg.wait_for_selector("dialog[open] #nd-telefon")
         pg.fill("dialog[open] #nd-nr", "9099"); pg.fill("dialog[open] #nd-strasse", "Weg 1"); pg.fill("dialog[open] #nd-plz", "30159"); pg.fill("dialog[open] #nd-ort", "Hannover")
@@ -80,9 +79,8 @@ try:
         L.pruefe(nk and nk.get("telefon") == "0511 4711" and nk.get("email") == "neu@example.org", "„Neuer Kunde“: Telefon und E-Mail werden gespeichert", nk)
         pg.goto(U.host + "/#/"); pg.wait_for_selector('[data-a="neueAnlage"]'); pg.locator('[data-a="neueAnlage"]').first.click(); pg.wait_for_selector("dialog[open] #nk-kf")
         L.pruefe(pg.locator("dialog[open] #nk-kf #k-telefon").count() == 1 and pg.locator("dialog[open] #nk-kf #k-email").count() == 1 and not pg.evaluate("document.querySelector('dialog[open] #k-telefon').required"), "„Neue Anlage“ mit neuem Kunden: Telefon und E-Mail freiwillig")
-        pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')"); pg.goto(U.host + "/#/kunde/k2"); pg.wait_for_selector("#kd-stammdaten")
-        yl, ys = pg.evaluate(Y, '[data-a="kundeLoeschen"]'), pg.evaluate(Y, "#kd-stammdaten")
-        L.pruefe(yl > ys and pg.locator('#kd-kopf [data-a="kundeLoeschen"]').count() == 0, "„Kunde löschen“ steht nicht mehr neben „＋ Objekt / Anlage“, sondern bei den Stammdaten", (yl, ys))
+        pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')"); pg.goto(U.host + "/#/kunde/k2"); pg.wait_for_selector("#kd-stand")
+        L.pruefe(pg.locator('#kd-kopf .mehr-liste [data-a="kundeLoeschen"]').count() == 1 and not pg.is_visible('[data-a="kundeLoeschen"]') and pg.locator('[data-a="kundeLoeschen"]').count() == 1, "„Kunde löschen“ steht nicht neben „＋ Objekt / Anlage“, sondern unter „⋯“")
         pg.goto(U.host + "/#/"); pg.wait_for_selector("#ue-suche"); pg.fill("#ue-suche", "0511998877"); pg.wait_for_timeout(600)
         L.pruefe(pg.evaluate("document.querySelectorAll('table.ue tbody tr').length") == 1 and "BMA Umspannwerk" in pg.inner_text("table.ue"), "Suche findet den Kunden über seine Telefonnummer")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)

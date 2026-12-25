@@ -5,11 +5,7 @@ Comment=Wartung, Inbetriebnahme und Instandsetzung von Brandmeldeanlagen – auc
 Exec=bma-servicebuch laptop
 Icon=io.github.timompf.Servicebuch
 Terminal=false
-StartupNotify=false
+StartupNotify=true
+StartupWMClass=io.github.timompf.Servicebuch
 Categories=Office;
 Keywords=Wartung;Brandmeldeanlage;BMA;Prüfung;
-Actions=beenden;
-
-[Desktop Action beenden]
-Name=Servicebuch beenden
-Exec=bma-servicebuch beenden

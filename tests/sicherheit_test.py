@@ -678,6 +678,99 @@ def keystore_schicht_um_das_passwortpaket():
         sys.path.remove(os.path.join(BASIS, "lib"))
 
 
+# ---------------------------------------------------------------- Entsperren per Fingerabdruck oder Gesicht (25.12.2026)
+class AppGeraet:
+    """Gekoppeltes Gerät wie in der Android-App (Zugangswert bei jedem Aufruf)."""
+    def __init__(self, U, name, login):
+        self.U, self.name, self.login = U, name, login
+        self.lk = U.start_app(name)
+        s, x = self.req("/geraet/koppeln", {"adresse": U.host, "code": U.code(login), "name": "Handy " + name}); assert s == 200, x
+        self.tok = self.passwort()[1]["token"]
+
+    def req(self, pfad, daten=None, tok=None):
+        return req(self.U.url(self.name), pfad, daten, tok, kopf={"X-SB-Lokal": self.lk})
+
+    def passwort(self, pw=None):
+        return self.req("/api/anmelden", {"login": self.login, "passwort": pw or PW[self.login]})
+
+    def einrichten(self):
+        s, x = self.req("/api/geraet/bio", {"passwort": PW[self.login]}, self.tok); assert s == 200, x
+        self.bio = x
+        return x
+
+    def oeffnen(self, **mehr):
+        return self.req("/api/anmelden", dict({"bio": self.bio["geheimnis"], "benutzer": self.bio["benutzer"]}, **mehr))
+
+    def abmelden(self):
+        self.req("/api/abmelden", {}, self.tok)
+
+    def stand(self):
+        return self.req("/geraet/status")[1]
+
+
+@fall
+def biometrie_entsperrt_ohne_server():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); G = AppGeraet(U, "A1", "tom"); G.req("/api/geraet/jetzt", {}, G.tok)
+        pruefe(G.stand()["bio"] == "", "anfangs nicht eingerichtet", G.stand())
+        s, x = G.req("/api/geraet/bio", {"passwort": "falsch12345"}, G.tok); pruefe(s == 400, "Einrichten nur mit richtigem Passwort", (s, x))
+        s, x = G.req("/api/geraet/bio", {"passwort": PW["tom"]}); pruefe(s == 401, "Einrichten nur angemeldet", (s, x))
+        G.einrichten(); pruefe(G.stand()["bio"] == U.id["tom"], "Status nennt das Konto", G.stand())
+        c = U.db("A1"); p = c.execute("SELECT bio FROM tresor").fetchone()[0]; inhalt = "\n".join(c.iterdump()); c.close()
+        pruefe(p and G.bio["geheimnis"] not in inhalt, "Geheimnis steht nicht in der Datenbank")
+        U.stopp("host"); G.abmelden()
+        pruefe(not G.stand()["offen_daten"], "abgemeldet: Daten verschlossen")
+        s, x = G.oeffnen(bio="x" * 43); pruefe(s == 401, "falsches Geheimnis öffnet nicht", (s, x))
+        s, x = G.oeffnen(benutzer=U.id["admin"]); pruefe(s == 401, "anderes Konto öffnet nicht", (s, x))
+        s, x = G.oeffnen(); pruefe(s == 200 and x["benutzer"]["login"] == "tom", "ohne Server entsperrt", (s, x))
+        s, x = G.req("/api/daten/n1", None, x["token"]); pruefe(s == 200 and "Notiz a1" in json.dumps(x), "Daten lesbar", (s, x))
+        G.abmelden(); pruefe(G.passwort()[0] == 200, "Passwort geht weiterhin"); pruefe(G.stand()["bio"], "Anmeldung mit Passwort lässt das Entsperren bestehen")
+        G.tok = G.oeffnen()[1]["token"]; G.req("/api/geraet/bio_aus", {}, G.tok)
+        pruefe(G.stand()["bio"] == "" and G.oeffnen()[0] == 401, "ausgeschaltet: öffnet nicht mehr")
+    finally:
+        U.ende()
+
+
+@fall
+def biometrie_endet_mit_sperrfrist_uhr_und_neuem_passwort():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); G = AppGeraet(U, "A1", "tom"); G.einrichten()
+        k = float(U.meta("A1", "hub_kontakt"))
+        # Klartext-Zeitstempel verändert: fällt gegen die verschlüsselte Fassung auf
+        U.stopp("host"); G.abmelden(); U.setmeta("A1", "hub_kontakt", k + 5000)
+        s, x = G.oeffnen(); pruefe(s == 403 and x.get("frist"), "veränderte Zeitangaben: gesperrt", (s, x))
+        pruefe(G.stand()["bio"] == "" and not G.stand()["offen_daten"], "danach ist das Entsperren weg")
+        U.start_host(); s, x = G.passwort(); pruefe(s == 200, "mit Server und Passwort wieder offen", (s, x)); G.tok = x["token"]
+        # Sperrfrist abgelaufen
+        G.einrichten(); U.stopp("host"); G.abmelden(); U.setmeta("A1", "hub_kontakt", time.time() - 15 * 86400)
+        s, x = G.oeffnen(); pruefe(s == 403 and x.get("frist"), "Sperrfrist abgelaufen: nur mit Passwort und Server", (s, x))
+        U.start_host(); s, x = G.passwort(); pruefe(s == 200, "wieder mit Passwort", (s, x)); G.tok = x["token"]
+        # Passwort am Server geändert
+        G.einrichten(); G.abmelden()
+        t = req(U.host, "/api/anmelden", {"login": "tom", "passwort": PW["tom"]})[1]["token"]
+        s, x = req(U.host, "/api/passwort", {"alt": PW["tom"], "neu": "tomgeheim2neu"}, t); pruefe(s == 200, "Passwort am Server geändert", x)
+        pruefe(warte(lambda: G.stand()["bio"] == ""), "Entsperren verfällt beim nächsten Kontakt")
+        pruefe(G.oeffnen()[0] == 401 and G.passwort("tomgeheim2neu")[0] == 200, "nur das neue Passwort öffnet")
+    finally:
+        U.ende()
+
+
+@fall
+def biometrie_nur_in_der_app_und_nach_geraetesperre_weg():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom")
+        s, x = req(U.url("G1"), "/api/geraet/bio", {"passwort": PW["tom"]}, T); pruefe(s == 409, "Laptop (geraet.py): nicht vorgesehen", (s, x))
+        s, x = req(U.host, "/api/anmelden", {"bio": "x" * 43, "benutzer": U.id["tom"]}); pruefe(s == 401, "Server nimmt nur das Passwort", (s, x))
+        G = AppGeraet(U, "A1", "tom"); G.einrichten(); G.abmelden()
+        s, x = req(U.host, "/api/kopplung/geraete/" + U.meta("A1", "hub_id"), {"gesperrt": True}, U.A, "PUT"); pruefe(s == 200, "Gerät gesperrt", x)
+        pruefe(warte(lambda: G.stand()["bio"] == "") and G.oeffnen()[0] == 401, "gesperrtes Gerät: kein Entsperren mehr", G.stand())
+    finally:
+        U.ende()
+
+
 def offline_anmelden(U, name, login, offset=0):
     U.stopp(name); U.start_geraet(name, offset=offset)
     return req(U.url(name), "/api/anmelden", {"login": login, "passwort": PW[login]})[0]

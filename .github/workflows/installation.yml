@@ -63,12 +63,12 @@ jobs:
         run: git clone --depth 1 --branch "$ZWEIG" "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" .
       - name: Flatpak einrichten
         run: |
-          sudo apt-get update -q && sudo apt-get install -yq flatpak flatpak-builder desktop-file-utils
+          sudo apt-get update -q && sudo apt-get install -yq flatpak flatpak-builder desktop-file-utils xvfb xdotool wmctrl openbox
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
       - run: dbus-run-session -- sh installation/flatpak/bauen.sh ausgabe
-      - name: Installieren, starten, beenden, entfernen
-        run: dbus-run-session -- bash tests/installation_flatpak.sh ausgabe/*.flatpak
+      - name: Installieren, starten, eigenes Fenster, beenden, entfernen
+        run: dbus-run-session -- xvfb-run -a -s "-screen 0 1400x1000x24" bash tests/installation_flatpak.sh ausgabe/*.flatpak
       - uses: actions/upload-artifact@v4
         with: { name: installation-linux-laptop, path: ausgabe/*.flatpak, compression-level: 0 }
   windows:

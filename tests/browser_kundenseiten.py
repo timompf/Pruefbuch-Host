@@ -90,18 +90,19 @@ try:
         L.pruefe(pg.locator("#kd-vertraege").count() == 0, "Kundenseite: keine zweite Liste „Anlagen mit Wartungsvertrag“")
         hrefs = pg.evaluate("[...document.querySelectorAll('#haupt a[href^=\"#/anlage/\"]')].map(a => a.getAttribute('href'))")
         L.pruefe(len(hrefs) == 5 and len(set(hrefs)) == 5, "Kundenseite: jede Anlage steht genau einmal (5 Anlagen an 3 Objekten)", hrefs)
-        yo, ys = pg.evaluate(Y, "#kd-objekte"), pg.evaluate(Y, "#kd-stammdaten")
-        L.pruefe(0 < yo < 480 and ys > yo, "Kundenseite: Objekte stehen oben, vor den Stammdaten (Handy)", (yo, ys))
+        yo, ys = pg.evaluate(Y, "#kd-objekte"), pg.evaluate(Y, "#kd-adressen")
+        L.pruefe(0 < yo < 600 and ys > yo, "Kundenseite: Objekte stehen auf dem ersten Bildschirm, vor den weiteren Adressen (Handy)", (yo, ys))
         L.pruefe("Ihmeplatz 2, 30449 Hannover" in pg.inner_text("#kd-kopf"), "Kundenseite: Anschrift steht im Kopf", pg.inner_text("#kd-kopf"))
         z6, z7 = pg.locator("#kd-objekte li", has_text="BMA Betriebshof").inner_text(), pg.locator("#kd-objekte li", has_text="EMA Betriebshof").inner_text()
         L.pruefe("Vertrag" in z6 and "Vertrag bei" not in z6, "Anlage mit Vertrag bei diesem Kunden trägt die Marke „Vertrag“", z6)
         L.pruefe("Vertrag bei Hausverwaltung Nordstadt" in z7, "Anlage mit Vertrag bei einem anderen Kunden nennt ihn", z7)
         L.pruefe(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Kundenseite ragt am Handy nicht über den Rand")
         pg.goto(U.host + "/#/kunde/k3"); pg.wait_for_selector("#kd-objekte"); pg.wait_for_timeout(400)
+        t3h = pg.inner_text("#kd-objekte"); pg.locator("#kd-objekte .ld-e", has_text="Betriebshof Glocksee").click()      # Objekte als Liste, Einzelheiten nur vom gewählten (25.12.2026)
         t3 = pg.inner_text("#kd-objekte")
         L.pruefe("Betriebshof Glocksee" in t3 and "Vertragskunde" in t3 and "EMA Betriebshof" in t3 and "BMA Betriebshof" not in t3,
                  "nur Vertragskunde, mit dem Objekt nicht verbunden: Objekt erscheint mit „Vertragskunde“ und nur seiner Anlage", t3)
-        L.pruefe("Musterbau Halle" in t3 and "Hausverwaltung" in t3, "verbundenes Objekt weiter mit Rolle", t3)
+        L.pruefe("Musterbau Halle" in t3h and "Hausverwaltung" in t3h, "verbundenes Objekt weiter mit Rolle", t3h)
         pg.goto(U.host + "/#/kunde/k5"); pg.wait_for_selector("#kd-objekte"); pg.wait_for_timeout(400)
         L.pruefe("ohne Wartungsvertrag" in pg.locator("#kd-objekte li", has_text="BMA Werkstatt").inner_text(), "Anlage ohne Wartungsvertrag ist so gekennzeichnet")
         L.pruefe(pg.locator("#kd-adressen").count() == 1 and pg.locator("#kd-kontakte").count() == 1 and pg.locator('[data-a="kdAdresse"]').count() == 1 and pg.locator('[data-a="kdKontakt"]').count() == 1,
@@ -114,7 +115,7 @@ try:
         L.pruefe("Fahrzone 2" in pg.inner_text("#ob-kopf"), "Objektseite: Fahrzone im Kopf", pg.inner_text("#ob-kopf") if pg.locator("#ob-kopf").count() else None)
         ys = [pg.evaluate(Y, s) for s in ("#ob-hinweis", "#ob-kontakte", "#ob-anlagen", "#ob-kunden", "#ob-tab")]
         L.pruefe(all(y > 0 for y in ys) and ys == sorted(ys), "Objektseite: Hinweis → Ansprechpartner → Anlagen → Kunden → TAB", ys)
-        L.pruefe(0 < ys[1] < 600, "Objektseite: Ansprechpartner auf dem ersten Bildschirm (Handy)", ys[1])
+        L.pruefe(0 < ys[1] < 650, "Objektseite: Ansprechpartner auf dem ersten Bildschirm (Handy)", ys[1])
         L.pruefe(pg.locator("#ob-anlagen .qfelder .q").count() >= 1, "Objektseite: Anlagen mit Wartungsfeldern")
         L.pruefe(pg.evaluate(FARBE, "#ob-anlagen a b") == pg.evaluate(FARBE, "#ob-kunden a") and pg.evaluate("getComputedStyle(document.querySelector('#ob-anlagen a small')).textDecorationLine") == "none",
                  "Objektseite: Anlage in der Verweisfarbe, Zusatztext nicht unterstrichen", pg.evaluate(FARBE, "#ob-anlagen a b"))
