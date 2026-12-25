@@ -20,7 +20,7 @@ try:
             inp = [...document.querySelectorAll('#dk-bloecke .dk-tab tbody tr:first-child input')][0];
             return { voll: bl.width >= e.width - 2, th, ganz: inp.scrollWidth <= inp.clientWidth + 1, offen: document.querySelector('#dk-vorschau-rahmen').open }; }""")
         L.pruefe(m["voll"], "Bausteine in voller Breite", m)
-        L.pruefe(m["th"][1] > 2 * m["th"][2] and m["th"][2] < 200, "Spalte „Prüfpunkt“ breit, „Ergebnis“ schmal", m["th"])
+        L.pruefe(m["th"][1] > 2 * m["th"][2] and m["th"][2] < .2 * sum(m["th"]), "Spalte „Prüfpunkt“ breit, „Ergebnis“ schmal", m["th"])
         L.pruefe(m["ganz"], "Prüfpunkt-Text ohne Abschneiden lesbar", m)
         L.pruefe(not m["offen"], "Vorschau zunächst eingeklappt", m)
         bl = pg.locator("#dk-bloecke").bounding_box(); pg.click("#dk-vorschau-rahmen > summary")

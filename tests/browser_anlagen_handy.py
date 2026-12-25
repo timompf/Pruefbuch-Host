@@ -87,20 +87,20 @@ try:
         L.pruefe(tv.index("Herr Krause") < tv.index("Frau Demir"), "Hauptansprechpartner steht zuerst", tv)
         L.pruefe(pg.get_attribute('#an-vorort a[href^="tel:"]', "href") == "tel:0511123456" and pg.locator('#an-vorort a[href="#/objekt/o1"]').count() == 1, "Telefon ist antippbar, Objekt ist ein Verweis",
                  pg.get_attribute('#an-vorort a[href^="tel:"]', "href"))
-        yv, yk = pg.evaluate(Y, "#an-vorort"), pg.evaluate("(() => { const k = document.querySelector('#ainhalt .kacheln').getBoundingClientRect(); return Math.round(k.height); })()")
+        yv, yk = pg.evaluate(Y, "#an-vorort"), pg.evaluate("(() => { const k = [...document.querySelectorAll('#an-kennzahlen > .sk-k')].map(e => e.getBoundingClientRect()); return Math.round(k[k.length - 1].bottom - k[0].top); })()")
         L.pruefe(0 < yv < 700 and yk <= 330, "„Vor Ort“ beginnt auf dem ersten Bildschirm, die Kennzahlen sind höchstens 330 px hoch", (yv, yk))
         ytel = pg.evaluate("Math.round(document.querySelector('#an-vorort a[href^=\"tel:\"]').getBoundingClientRect().top + scrollY)")
-        L.pruefe(ytel < 1000, "Telefonnummer steht spätestens auf dem zweiten Bildschirm weit oben (bisher 1 615 px)", ytel)
-        kz = pg.locator("#ainhalt .kachel", has_text="Offene Vorgänge")
-        L.pruefe(kz.count() == 1 and kz.locator('a[href="#/anlage/a1/vorgaenge"]').inner_text().strip() == "1", "Kennzahl „Offene Vorgänge“ mit Verweis", kz.inner_text() if kz.count() else None)
-        L.pruefe(pg.locator("#ainhalt ul.kontakte").count() == 1 and pg.locator('#an-vorort [data-a="kontaktNeu"]').count() == 1 and pg.locator('#an-vorort [data-a="kontaktBearb"]').count() == 2,
+        L.pruefe(ytel < 1100, "Telefonnummer steht spätestens auf dem zweiten Bildschirm weit oben (früher 1 615 px; seit 25.12.2026 steht der Block mit den Angaben zur Anlage davor)", ytel)
+        kz = pg.locator('#an-kennzahlen a.sk-k[href="#/anlage/a1/vorgaenge"]')
+        L.pruefe(kz.count() == 1 and "1 Offener Vorgang" in " ".join(kz.inner_text().split()), "Kennzahl „Offene Vorgänge“ mit Verweis", kz.inner_text() if kz.count() else None)
+        L.pruefe(pg.locator("#ainhalt .st-kontakte").count() == 1 and pg.locator('#an-vorort [data-a="kontaktNeu"]').count() == 1 and pg.locator('#an-vorort [data-a="kontaktBearb"]').count() == 2,
                  "Ansprechpartner stehen nur einmal, anlegen und bearbeiten geht im Block „Vor Ort“")
         L.pruefe(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Anlage ragt am Handy nicht über den Rand")
         pg.goto(U.host + "/#/anlage/a7"); pg.wait_for_selector("#an-vorort"); pg.wait_for_timeout(300)
         tv7 = pg.inner_text("#an-vorort")
         L.pruefe("Betriebshof Glocksee" in tv7 and "undefined" not in tv7 and "Fahrzone" not in tv7 and "Zentrale" not in tv7 and pg.locator("#an-vorort .notiz").count() == 0,
                  "Objekt ohne Ansprechpartner, Hinweis, Fahrzone und Standort: keine leeren Angaben", tv7)
-        kz7 = pg.locator("#ainhalt .kachel", has_text="Offene Vorgänge")
+        kz7 = pg.locator("#an-kennzahlen .sk-k", has_text="Offene Vorgänge")
         L.pruefe(kz7.count() == 1 and "0" in kz7.inner_text(), "Kennzahl „Offene Vorgänge“ steht auch bei 0 an ihrem Platz", kz7.inner_text() if kz7.count() else None)
 
         # ---------- PC: Tabelle wie bisher
@@ -110,8 +110,8 @@ try:
         tp = pg.locator('table.ue tr[data-anlage="a1"]').inner_text()
         L.pruefe("Termin planen" in tp and "durchgeführt" in pg.inner_text("p.legende") and "Mängel" not in tp, "PC: „Termin planen“ und Legende wie bisher, Marken ohne Zusatzwort", tp)
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("#an-vorort")
-        L.pruefe(pg.evaluate(Y, "#an-vorort") < pg.evaluate("Math.round([...document.querySelectorAll('#ainhalt .karte h2')].find(h => h.textContent.trim() === 'Vertragskunde').getBoundingClientRect().top + scrollY)"),
-                 "PC: „Vor Ort“ steht vor den Datenblöcken")
+        L.pruefe(pg.evaluate(Y, "#an-vorort") < pg.evaluate(Y, "#an-weitere"),
+                 "PC: „Objekt und Kunden“ steht vor den weiteren Angaben")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
