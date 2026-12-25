@@ -6,7 +6,7 @@
   <name>BMA Servicebuch</name>
   <summary>Wartung von Brandmelde- und Sicherheitsanlagen, auch offline</summary>
   <developer id="io.github.timompf"><name>timompf</name></developer>
-  <description><p>Vollständiges Servicebuch auf dem Laptop. Es öffnet sich im Browser, arbeitet ohne Verbindung und gleicht mit dem Server ab, sobald er erreichbar ist.</p></description>
+  <description><p>Vollständiges Servicebuch auf dem Laptop. Es läuft in einem eigenen Fenster, arbeitet ohne Verbindung und gleicht mit dem Server ab, sobald er erreichbar ist.</p></description>
   <launchable type="desktop-id">io.github.timompf.Servicebuch.desktop</launchable>
   <url type="homepage">https://github.com/timompf/Pruefbuch-Host</url>
   <content_rating type="oars-1.1"/>

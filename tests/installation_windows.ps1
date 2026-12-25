@@ -51,16 +51,38 @@ Pruefe ((Msi @('/x', "`"$Msi`"")) -eq 0) 'Deinstallation'
 Pruefe ((Msi @('/i', "`"$Msi`"")) -eq 0) 'Laptop: Installation'
 Pruefe ((Test-Path "$LP\BMA-Servicebuch.exe") -and -not (Test-Path $PF) -and -not (Get-Service BMAServicebuch -ErrorAction Ignore)) 'nur im Benutzerprofil, kein Dienst'
 Pruefe (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\BMA Servicebuch\BMA Servicebuch.lnk") 'Eintrag im Startmenü'
-Start-Process "$LP\BMA-Servicebuch.exe" -ArgumentList '-I', "`"$LP\programm\installiert.py`"", 'laptop', '--ohne-browser'
+Start-Process "$LP\BMA-Servicebuch.exe" -ArgumentList '-I', "`"$LP\programm\installiert.py`"", 'laptop', '--ohne-fenster'
 foreach ($i in 1..40) { if ((Antwort 48715 '/geraet/status').geraet) { break }; Start-Sleep 1 }
 Pruefe ((Antwort 48715 '/geraet/status').geraet) 'Laptop antwortet als Gerät'
 Pruefe (Test-Path "$LD\daten\servicebuch.db") 'Daten im Benutzerprofil'
 Pruefe ((Msi @('/i', "`"$MsiNeu`"")) -eq 0) 'Laptop: Update bei laufendem Programm'
 Pruefe (Select-String 'VERSION = "99.0.0"' "$LP\programm\server.py" -Quiet) 'neue Version installiert'
-Start-Process "$LP\BMA-Servicebuch.exe" -ArgumentList '-I', "`"$LP\programm\installiert.py`"", 'laptop', '--ohne-browser'
+Start-Process "$LP\BMA-Servicebuch.exe" -ArgumentList '-I', "`"$LP\programm\installiert.py`"", 'laptop', '--ohne-fenster'
 foreach ($i in 1..40) { if (Antwort 48715) { break }; Start-Sleep 1 }
 Pruefe (Antwort 48715) 'startet nach dem Update'
 Start-Process "$LP\BMA-Servicebuch.exe" -ArgumentList '-I', "`"$LP\programm\installiert.py`"", 'beenden' -Wait
 Pruefe (-not (Antwort 48715)) 'Beenden'
+# Eigenes Programmfenster (WebView2): erscheint, zweiter Aufruf öffnet kein zweites, Schließen beendet das Servicebuch
+function Fenster { @(Get-Process BMA-Servicebuch -ErrorAction Ignore | Where-Object { $_.MainWindowTitle -eq 'BMA Servicebuch' }) }
+$start = @('-I', "`"$LP\programm\installiert.py`"", 'laptop')
+Start-Process "$LP\BMA-Servicebuch.exe" -ArgumentList $start
+foreach ($i in 1..60) { if ((Fenster).Count -eq 1 -and (Test-Path "$LD\fenster\EBWebView")) { break }; Start-Sleep 1 }
+if (Test-Path "$LD\fenster\fehler.log") { Get-Content "$LD\fenster\fehler.log" }
+Pruefe ((Fenster).Count -eq 1 -and (Antwort 48715 '/geraet/status').geraet) 'Programmfenster „BMA Servicebuch“ ist offen'
+Pruefe (Test-Path "$LD\fenster\EBWebView") 'Speicher des Fensters im Datenordner'
+Pruefe (-not (Get-Process msedge, chrome, firefox -ErrorAction Ignore | Where-Object { $_.MainWindowTitle -like '*Servicebuch*' })) 'kein Browser geöffnet'
+Start-Process "$LP\BMA-Servicebuch.exe" -ArgumentList $start -Wait
+Start-Sleep 3
+Pruefe ((Fenster).Count -eq 1 -and @(Get-Process BMA-Servicebuch).Count -eq 1) 'zweiter Aufruf öffnet kein zweites Fenster'
+(Fenster)[0].CloseMainWindow() | Out-Null
+foreach ($i in 1..40) { if (-not (Antwort 48715) -and -not (Get-Process BMA-Servicebuch -ErrorAction Ignore)) { break }; Start-Sleep 1 }
+Pruefe (-not (Antwort 48715) -and -not (Get-Process BMA-Servicebuch -ErrorAction Ignore)) 'Fenster schließen beendet das Servicebuch'
+Pruefe (Test-Path "$LD\fenster\groesse.json") 'Fenstergröße gemerkt'
+Start-Process "$LP\BMA-Servicebuch.exe" -ArgumentList $start
+foreach ($i in 1..60) { if ((Fenster).Count -eq 1) { break }; Start-Sleep 1 }
+Start-Process "$LP\BMA-Servicebuch.exe" -ArgumentList '-I', "`"$LP\programm\installiert.py`"", 'beenden' -Wait
+foreach ($i in 1..20) { if (-not (Get-Process BMA-Servicebuch -ErrorAction Ignore)) { break }; Start-Sleep 1 }
+Pruefe (-not (Antwort 48715) -and -not (Get-Process BMA-Servicebuch -ErrorAction Ignore)) '„beenden“ schließt auch das Fenster'
+Pruefe (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\BMA Servicebuch\BMA Servicebuch beenden.lnk")) 'kein Eintrag „beenden“ mehr im Startmenü'
 Pruefe ((Msi @('/x', "`"$MsiNeu`"")) -eq 0 -and -not (Test-Path "$LP\programm") -and (Test-Path "$LD\daten\servicebuch.db")) 'Deinstallation lässt die Daten stehen'
 Write-Host 'Windows-Installation: alles bestanden'; exit 0
