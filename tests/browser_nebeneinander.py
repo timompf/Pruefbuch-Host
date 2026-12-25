@@ -40,7 +40,7 @@ try:
         f = pg.evaluate("(() => { const b = document.querySelector('.nb-wahl [aria-pressed=true]'), c = getComputedStyle(b), a = getComputedStyle(document.documentElement).getPropertyValue('--akzent-h').trim(); const t = document.createElement('i'); t.style.color = a; document.body.append(t); const r = getComputedStyle(t).color; t.remove(); return [c.backgroundColor, r, b.offsetHeight]; })()")
         L.pruefe(f[0] == f[1] and f[2] >= 32, "aktiver Knopf des Schalters in der hellen Akzentfarbe hinterlegt (Bild „Nachher“)", f)
         geh(pg, "#/anlage/a1"); l = pg.evaluate(LAGE)
-        L.pruefe(l["liste"] is None and l["nav"]["r"] <= l["inhalt"]["l"], "Anlage wie bisher: Bereiche links, Inhalt rechts", l)
+        L.pruefe(l["liste"] is None and l["nav"]["b"] <= l["inhalt"]["t"] and l["nav"]["l"] == l["inhalt"]["l"], "Anlage ohne Liste: Bereiche als Reiterzeile über dem Inhalt (seit 25.12.2026 überall gleich)", l)
         L.pruefe(pg.evaluate("h => { window.__e = 0; const o = Element.prototype.animate; Element.prototype.animate = function (...x) { window.__e++; return o.apply(this, x); }; location.hash = h; return new Promise(r => setTimeout(() => { Element.prototype.animate = o; r(window.__e); }, 300)); }", "#/anlage/a2") == 0, "Voreinstellung bleibt ohne Effekte")
         # ---- Nebeneinander: Übersicht
         geh(pg, "#/"); pg.click("#ue-werkzeug .nb-wahl [data-wert=nb]"); pg.wait_for_selector("#nb-liste .nb-eintraege a")
@@ -54,9 +54,9 @@ try:
         L.pruefe(len(n) == 9 and len(set(n)) == 1 and pg.locator("#haupt .seitenmenue [data-mehr], #haupt .seitenmenue details").count() == 0, "alle 9 Bereiche in einer Zeile, nichts hinter „Mehr“ (1440 px)", n)
         L.pruefe(l["breit"] <= 0, "keine Überbreite", l["breit"])
         L.pruefe(pg.locator("#hauptmenue a.aktiv").inner_text().strip() == "Übersicht", "Menüpunkt „Übersicht“ bleibt markiert, solange eine Anlage offen ist")
-        s = pg.evaluate("(() => { const r = s => document.querySelector(s).getBoundingClientRect(), a = r('#nb-allein button'), k = r('#haupt .titelzeile .knopfreihe'), p = r('#haupt .pfad'), h = r('#haupt'); return { frei: a.bottom <= k.top, mitte: Math.abs((a.top + a.bottom) / 2 - (p.top + p.bottom) / 2) < 6, rand: Math.round(h.right - a.right), reihe: new Set([...document.querySelectorAll('.an-kennzahlen .kachel')].map(e => e.offsetTop)).size, strich: getComputedStyle(document.querySelector('#haupt .seitenmenue a.aktiv'), '::after').height, q: [...document.querySelectorAll('#nb-liste .qfelder')].map(e => Math.round(e.getBoundingClientRect().right)) }; })()")
+        s = pg.evaluate("(() => { const r = s => document.querySelector(s).getBoundingClientRect(), a = r('#nb-allein button'), k = r('#haupt .titelzeile .knopfreihe'), p = r('#haupt .pfad'), h = r('#haupt'); return { frei: a.bottom <= k.top, mitte: Math.abs((a.top + a.bottom) / 2 - (p.top + p.bottom) / 2) < 6, rand: Math.round(h.right - a.right), reihe: new Set([...document.querySelectorAll('#an-kennzahlen > .sk-k')].map(e => e.offsetTop)).size, strich: getComputedStyle(document.querySelector('#haupt .seitenmenue a.aktiv'), '::after').height, q: [...document.querySelectorAll('#nb-liste .qfelder')].map(e => Math.round(e.getBoundingClientRect().right)) }; })()")
         L.pruefe(s["frei"] and s["mitte"] and s["rand"] >= 0, "„Seite allein öffnen“ steht rechts in der Pfadzeile, ohne die Knöpfe der Seite zu verdecken", s)
-        L.pruefe(s["reihe"] == 2 and s["strich"] == "3px" and len(set(s["q"])) == 1, "Kennzahlen drei je Zeile, aktiver Bereich unterstrichen, Wartungsfelder der Liste untereinander", s)
+        L.pruefe(s["reihe"] == 2 and s["strich"] == "3px" and len(set(s["q"])) == 1, "Kennzahlen in zwei vollen Zeilen, aktiver Bereich unterstrichen, Wartungsfelder der Liste untereinander", s)
         # leichte Effekte: beim Wechsel ja, beim Neuzeichnen nein, bei „Bewegung reduzieren“ nein
         lauf = "h => { window.__e = 0; const o = Element.prototype.animate; Element.prototype.animate = function (...x) { window.__e++; return o.apply(this, x); }; location.hash = h; return new Promise(r => setTimeout(() => { Element.prototype.animate = o; r(window.__e); }, 300)); }"
         L.pruefe(pg.evaluate(lauf, "#/anlage/a2") >= 1, "Effekt: andere Anlage blendet weich ein")
@@ -73,7 +73,7 @@ try:
         L.pruefe(pg.evaluate("location.hash") == "#/anlage/a2" and pg.evaluate("document.activeElement?.dataset.nb") == "a2", "Tastatur: Enter öffnet, Fokus bleibt in der Liste")
         # ---- Seite allein öffnen
         pg.click("#nb-allein button"); pg.wait_for_timeout(300); l = pg.evaluate(LAGE)
-        L.pruefe(l["liste"] is None and l["nav"]["r"] <= l["inhalt"]["l"] and pg.evaluate("location.hash") == "#/anlage/a2", "„Seite allein öffnen“: Liste weg, Bereiche wieder links", l)
+        L.pruefe(l["liste"] is None and l["nav"]["b"] <= l["inhalt"]["t"] and pg.evaluate("location.hash") == "#/anlage/a2", "„Seite allein öffnen“: Liste weg, Bereiche weiter als Reiterzeile", l)
         geh(pg, "#/"); L.pruefe(pg.is_visible("#nb-liste .nb-eintraege"), "zurück zur Übersicht: wieder nebeneinander")
         # ---- Vorgänge und Auftrag
         geh(pg, "#/vorgaenge/auftraege")

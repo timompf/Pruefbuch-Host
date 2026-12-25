@@ -45,7 +45,7 @@ try:
         L.pruefe(k["anHaupt"] == 1 and sm.locator('#an-vorgang [data-a="anVorgang"]').count() == 1, "Monteur: beginnt nur die Wartung selbst (23.12.2026)", k)
         # seit 21.12.2026: „Bearbeiten“ bleibt, wird aber zum Änderungsvorschlag; Zuordnungen („ändern“) gibt es nicht
         L.pruefe(k["anlageBearb"] == k["kundeBearb"] == k["objektBearb"] == k["kontaktNeu"] == 1 and k["anVertragskunde"] == 0, "Monteur: Bearbeiten nur als Vorschlag, kein Vertragskunde ändern", k)
-        sm.locator('#haupt [data-a="kundeBearb"]').click(); sm.wait_for_selector("dialog[open] .sv-dialoghinweis")
+        sm.locator('#an-vorort .ld-e[data-k^="kunde:"]').first.click(); sm.locator('#haupt [data-a="kundeBearb"]').click(); sm.wait_for_selector("dialog[open] .sv-dialoghinweis")
         L.pruefe("Änderung vorschlagen" in sm.inner_text("dialog[open] h2, dialog[open] header") if sm.locator("dialog[open] h2, dialog[open] header").count() else True, "Monteur: Dialog heißt „… – Änderung vorschlagen“")
         sm.keyboard.press("Escape"); sm.wait_for_timeout(300)
         sm.goto(U.host + "/#/"); sm.wait_for_selector("#haupt h1")
@@ -117,7 +117,7 @@ try:
         for _ in range(2):
             pg.evaluate(SYNC); pg.wait_for_timeout(600); sm.evaluate(SYNC); sm.wait_for_timeout(600)
         sm.goto(U.host + "/#/"); sm.goto(U.host + "/#/anlage/a1"); sm.wait_for_selector('#haupt [data-a="kundeBearb"]')
-        sm.locator('#haupt [data-a="kundeBearb"]').click(); sm.wait_for_selector("dialog[open] .sv-dialoghinweis")
+        sm.wait_for_selector('#an-vorort .ld-d.wahl[data-k^="kunde:"]'); sm.locator('#haupt [data-a="kundeBearb"]').click(); sm.wait_for_selector("dialog[open] .sv-dialoghinweis")
         sm.fill("dialog[open] #f-telefon", "0711 123456"); sm.locator("dialog[open] button.primaer").click(); sm.wait_for_timeout(500)
         v = sm.evaluate("import('./js/speicher.js').then(m => m.liste('stammvorschlag'))")
         L.pruefe(len(v) == 1 and v[0]["felder"] == {"telefon": "0711 123456"} and v[0]["status"] == "offen" and v[0]["namen"].get("telefon", "").startswith("Telefon"), "Vorschlag angelegt: nur das geänderte Feld, mit Bezeichnung", v)

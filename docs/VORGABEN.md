@@ -110,6 +110,11 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Startknöpfe einheitlich:** an der Anlage höchstens zwei Schaltflächen – links die eine Hauptaktion (was als Nächstes dran ist), rechts das Menü „＋ Vorgang“ mit fester Reihenfolge. Keine weiteren Startknöpfe in den Reitern.
 - **Alltägliches startet der Techniker selbst, Geplantes nur mit Zuweisung;** Monteure führen Wartungen durch. Alles über die Rechteverwaltung einstellbar, je Rolle und je Konto. Ein neuer Vorgang bekommt dort einen Eintrag (`VORGAENGE` in `web/js/rollenrechte.js` und `server.py`).
 
+### 25.12.2026 – Seiten Kunde, Objekt und Anlage
+- **Der obere Teil folgt einem Raster**, damit keine großen Lücken entstehen: ein Block mit den wichtigsten Angaben, daneben kleine Kacheln mit Zahl und Aufschlüsselung der hinterlegten und verknüpften Einträge. Jede Zeile ist gefüllt.
+- **Liste links, Einzelheiten rechts:** Bei Ansprechpartnern, Objekten und Beteiligten steht links eine kleine Liste, rechts stehen alle Angaben zum gewählten Eintrag. Am Handy und in „Nebeneinander“ klappen sie unter dem Eintrag auf (nie drei Spalten). Adressen und Ansprechpartner zeigen, wozu sie gehören.
+- **Die Übersicht der Anlage ist aufgebaut wie die Kundenseite;** die Bereiche der Anlage stehen am PC als Reiterzeile oben. Umsetzung: `web/js/stammbausteine.js`, Entwurf `docs/superpowers/specs/2026-12-25-stammseiten-raster-design.md`.
+
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.

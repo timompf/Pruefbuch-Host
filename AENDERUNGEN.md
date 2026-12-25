@@ -24,6 +24,15 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Dateien: `installation/fenster.py` (neu), `installation/installiert.py`, `paket.py`, `anforderungen.txt`, `flatpak/*`, `windows/servicebuch.wxs`, `tests/installation_fenster_test.py` (neu), `tests/installation_flatpak.sh`, `tests/installation_windows.ps1`, `tests/alle.sh`, `.github/workflows/installation.yml`, `web/wiki.json`.
 ### Übersicht: Markierung der Zeile durchgehend (25.12.2026)
 - **Zeile unter dem Mauszeiger:** Die Markierung läuft jetzt in einer Farbe über die ganze Zeile, auch hinter den Wartungsfeldern (Q1–Q4); bisher war sie dort unterbrochen. Sie ist neutral getönt mit rotem Strich am linken Rand, damit sich rote Felder („überfällig“) weiter abheben. Die Wartungsfelder selbst sind unverändert. (`web/app.css`, Test in `tests/browser_layout.py`)
+### Kunde, Objekt und Anlage übersichtlicher (25.12.2026)
+- **Kopf im Raster:** links die wichtigsten Angaben, daneben Kacheln, die zeigen, was hinterlegt und verknüpft ist (z. B. „5 Anlagen: 3 BMA · 1 EMA · 1 SAA“, Adressen, Ansprechpartner, offene Mängel und Aufträge, nächster Termin). Ein Klick führt zum Abschnitt.
+- **Liste links, Einzelheiten rechts** für Objekte, Ansprechpartner sowie Objekt und Kunden einer Anlage. Am Handy und in „Nebeneinander“ klappen die Einzelheiten unter dem Eintrag auf.
+- **Ansprechpartner sind zugeordnet:** Kunden- und Objektseite zeigen beide Gruppen (beim Kunden, vor Ort) mit Zugehörigkeit; an der Anlage stehen sie bei ihrem Objekt oder Kunden. Sie lassen sich überall bearbeiten.
+- **Anlage › Übersicht** ist aufgebaut wie die Kundenseite. Die Bereiche der Anlage stehen am PC als Reiterzeile oben, der Inhalt hat dadurch mehr Breite. „Zuordnung ändern“ bündelt Objekt und Vertragskunde, seltene Angaben sind zugeklappt.
+- **Löschen und QR-Kennung unter „⋯“.** Kunde und Objekt werden auf ihrer eigenen Seite gelöscht, nicht mehr an der Anlage.
+- Behoben: „Bearbeiten“ auf der Objektseite öffnete den falschen Ansprechpartner, wenn davor ein leerer Eintrag stand; Telefonverweise mit Leerzeichen und Klammern.
+- Barrierefreiheit: eindeutige Namen für gleich beschriftete Knöpfe, „Hauptansprechpartner“ wird vorgelesen, Tippflächen am Handy mindestens 44 px.
+- Dateien: `web/js/stammseite.js`, `web/js/stammbausteine.js` (neu), `kunde.js`, `objekt.js`, `anlage.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`. Tests: `tests/stammseite_test.mjs`, `tests/browser_stammseiten.py` (neu); an den neuen Aufbau angepasst: 16 Browsertests.
 
 ## Version 1.26.0 – Startrechte je Vorgang, Melder aus Plänen erkennen (24.12.2026)
 
