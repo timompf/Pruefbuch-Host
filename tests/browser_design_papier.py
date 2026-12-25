@@ -94,7 +94,8 @@ try:
         L.pruefe(rgb(stil(pg, neben, "borderTopColor")) == (139, 144, 152), "hell: Nebenknopf mit Linie #8b9098", stil(pg, neben, "borderTopColor"))
         L.pruefe(stil(pg, "#haupt .karte", "boxShadow") == "none" and stil(pg, "#haupt .karte", "borderTopLeftRadius") == "0px", "hell: Karten eckig und ohne Schatten", [stil(pg, "#haupt .karte", "boxShadow"), stil(pg, "#haupt .karte", "borderTopLeftRadius")])
         L.pruefe(stil(pg, ".kopf", "borderBottomWidth") == "2px" and rgb(stil(pg, ".kopf", "borderBottomColor")) == (165, 82, 75), "hell: rote Linie (2 px, #a5524b) unter der Kopfzeile", [stil(pg, ".kopf", "borderBottomWidth"), stil(pg, ".kopf", "borderBottomColor")])
-        L.pruefe(stil(pg, ".seitenmenue a.aktiv", "boxShadow") != "none" and rgb(stil(pg, ".seitenmenue a.aktiv", "color")) == (39, 43, 49), "hell: aktiver Eintrag im Seitenmenü mit Balken links statt roter Schrift", [stil(pg, ".seitenmenue a.aktiv", "boxShadow"), stil(pg, ".seitenmenue a.aktiv", "color")])
+        balken = pg.evaluate("getComputedStyle(document.querySelector('.seitenmenue a.aktiv'), '::after').backgroundColor")
+        L.pruefe(rgb(balken) == (165, 82, 75) and rgb(stil(pg, ".seitenmenue a.aktiv", "color")) == (39, 43, 49) and stil(pg, ".seitenmenue a.aktiv", "boxShadow") == "none", "hell: aktiver Bereich der Anlage mit Balken (unten, Reiterzeile seit 25.12.2026) statt roter Schrift", [balken, stil(pg, ".seitenmenue a.aktiv", "color")])
         # Knopfvarianten behalten ihre Bedeutung (Vorgabe: aktive Schalter sind in der Akzentfarbe hinterlegt)
         pg.evaluate("""() => { const d = document.createElement('div'); d.id = 't-varianten';
           d.innerHTML = '<button class="b schalter" id="t-an" role="switch" aria-checked="true">an</button><button class="b schalter" id="t-aus" role="switch" aria-checked="false">aus</button>'

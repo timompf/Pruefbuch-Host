@@ -29,7 +29,7 @@ try:
         b, pg = browser(U, p)
         geh = lambda h, ms=700: (pg.goto(U.host + "/" + h), pg.wait_for_timeout(ms))
         pg.set_viewport_size({"width": 1366, "height": 900})
-        for h, name in (("#/statistik", "Statistik"), ("#/anlage/a1", "Anlage › Übersicht")):
+        for h, name in (("#/statistik", "Statistik"),):      # Anlage › Übersicht: seit 25.12.2026 ein Raster, geprüft in browser_stammseiten.py
             geh(h); l = pg.evaluate(LEER)
             L.pruefe(len(l) >= 3 and max(l) <= 40, f"{name}: Karten enden mit ihrem Inhalt, keine leeren Flächen", l)
         geh("#/statistik"); L.pruefe(pg.locator("table.liste.karten").count() == 0, "Statistik am PC: Tabellen bleiben Tabellen")
