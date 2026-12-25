@@ -5,6 +5,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 
 ## In Arbeit
 - App per Fingerabdruck oder Gesicht entsperren (Branch `claude/project-thread-b7i2ym`, hier und in pruefbuch-android; Entwurf `docs/superpowers/specs/2026-12-25-entsperren-biometrie-design.md`). Am echten Handy zu prüfen – **Timon**: Fingerabdruck, Gesicht, neuer Fingerabdruck.
+- Eigenes Programmfenster am Laptop (MSI: WebView2, Flatpak: GTK/WebKitGTK) – Claude, Branch `claude/project-thread-a2nuov`. Von Hand zu prüfen – **Timon**: Fenster unter Windows (Drucken, Herunterladen, PDF ansehen, Kamera), Fenster im Flatpak.
 - Installation für Windows und Linux (MSI, Flatpak, Linux-Server): umgesetzt mit Version 1.25.0. Von Hand zu prüfen – **Timon**: Fenster des Windows-Setups, Bluetooth aus dem Flatpak, Start nach einem Neustart.
 
 ## Geplant
