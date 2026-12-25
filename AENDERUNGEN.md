@@ -22,6 +22,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Server (Dienst), ZIP-Ordner, Docker und Android-App sind unverändert.
 - Hilfe: Wiki › „Installation unter Windows und Linux“. Neue Vorgabe in `docs/VORGABEN.md`. Entwurf: `docs/superpowers/specs/2026-12-25-programmfenster-design.md`.
 - Dateien: `installation/fenster.py` (neu), `installation/installiert.py`, `paket.py`, `anforderungen.txt`, `flatpak/*`, `windows/servicebuch.wxs`, `tests/installation_fenster_test.py` (neu), `tests/installation_flatpak.sh`, `tests/installation_windows.ps1`, `tests/alle.sh`, `.github/workflows/installation.yml`, `web/wiki.json`.
+### Übersicht: Markierung der Zeile durchgehend (25.12.2026)
+- **Zeile unter dem Mauszeiger:** Die Markierung läuft jetzt in einer Farbe über die ganze Zeile, auch hinter den Wartungsfeldern (Q1–Q4); bisher war sie dort unterbrochen. Sie ist neutral getönt mit rotem Strich am linken Rand, damit sich rote Felder („überfällig“) weiter abheben. Die Wartungsfelder selbst sind unverändert. (`web/app.css`, Test in `tests/browser_layout.py`)
 
 ## Version 1.26.0 – Startrechte je Vorgang, Melder aus Plänen erkennen (24.12.2026)
 

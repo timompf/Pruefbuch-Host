@@ -427,7 +427,8 @@ td.qzelle{min-width:13rem;padding-top:6px;padding-bottom:6px}
 .qfelder .q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:2.6rem;padding:3px 2px;border-radius:6px;font-weight:600;line-height:1.15}
 .qfelder .q small{font-size:.8rem;font-weight:600;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .qfelder .q b{font-size:.8rem}
-table.k-ue tbody tr[data-anlage]{cursor:pointer}@media (hover:hover){table.k-ue:not(.karten) tbody tr[data-anlage]:hover>td:not(.qzelle){background:var(--akzent-h)}}
+table.k-ue tbody tr[data-anlage]{cursor:pointer}/* 25.12.2026: Markierung der Zeile durchgehend über alle Zellen, neutral getönt (die rötliche Tönung glich den Feldern „überfällig“, deshalb war die Zelle der Wartungsfelder ausgenommen und die Markierung unterbrochen); roter Strich links als Kennzeichen */
+@media (hover:hover){table.k-ue:not(.karten) tbody tr[data-anlage]:hover>td{background:color-mix(in srgb,var(--text) 6%,var(--flaeche))}table.k-ue:not(.karten) tbody tr[data-anlage]:hover>td:first-child{box-shadow:inset 3px 0 0 var(--akzent)}}
 table.k-ue td[data-l="Intervall"] small{white-space:nowrap}
 /* Teil E (E5): Verweise auf Kunde, Objekt und Anlage sehen überall gleich aus – Verweisfarbe, unterstrichen */
 #ob-zone,#kd-anschrift{margin:.1rem 0 .5rem}#ob-hinweis{margin:.2rem 0 .8rem}
