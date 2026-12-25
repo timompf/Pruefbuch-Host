@@ -1,13 +1,19 @@
 # BMA Servicebuch für Laptops (offline) als Flatpak. Bauen: installation/flatpak/bauen.sh
-# Sandbox: kein Zugriff auf Dateien, Geräte oder andere Programme; nur Netzwerk (Server, Oberfläche unter 127.0.0.1) und Bluetooth (Abgleich mit der App).
+# Sandbox: kein Zugriff auf Dateien, Kamera oder andere Programme; nur Netzwerk (Server, Oberfläche unter 127.0.0.1), Bluetooth (Abgleich mit der App)
+# und der Bildschirm für das eigene Programmfenster (Wayland, ersatzweise X11, Grafikkarte). Gespeichert und geöffnet wird über die Dialoge des Systems (Portal).
+# Laufzeitumgebung org.gnome.Platform: bringt GTK 4, WebKitGTK 6 und die Python-Anbindung für das Fenster mit (installation/fenster.py).
 id: io.github.timompf.Servicebuch
-runtime: org.freedesktop.Platform
-runtime-version: '26.08'
-sdk: org.freedesktop.Sdk
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
 command: bma-servicebuch
 finish-args:
   - --share=network
   - --allow=bluetooth
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
 modules:
   - name: servicebuch
     buildsystem: simple
@@ -18,7 +24,7 @@ modules:
       - install -Dm644 $FLATPAK_ID.metainfo.xml /app/share/metainfo/$FLATPAK_ID.metainfo.xml
       - install -Dm644 programm/web/symbol-192.png /app/share/icons/hicolor/192x192/apps/$FLATPAK_ID.png
       - install -Dm644 programm/web/symbol-512.png /app/share/icons/hicolor/512x512/apps/$FLATPAK_ID.png
-      - PYTHONPATH=/app/servicebuch python3 -c "import installiert as I; I.pakete_einbinden(); import server, socket; assert server.T.AES, 'cryptography fehlt'; assert hasattr(socket, 'AF_BLUETOOTH') and hasattr(socket, 'BTPROTO_RFCOMM'), 'Python ohne Bluetooth'"
+      - PYTHONPATH=/app/servicebuch python3 -c "import installiert as I; I.pakete_einbinden(); import server, socket; assert server.T.AES, 'cryptography fehlt'; assert hasattr(socket, 'AF_BLUETOOTH') and hasattr(socket, 'BTPROTO_RFCOMM'), 'Python ohne Bluetooth'; import fenster; fenster._gtk()"
     sources:
       - type: dir
         path: ../../bau/flatpak-programm

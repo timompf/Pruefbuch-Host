@@ -179,7 +179,7 @@ with sync_playwright() as p:
 
     # Aufbewahrung: Anlage mit jungem Protokoll nicht löschbar, ehemalig setzen
     pg.goto(URL + "/#/anlage/a1")
-    pg.click("text=Anlage löschen")
+    pg.click("#an-kennzahlen .st-mehr > summary"); pg.click("text=Anlage löschen")
     expect(pg.locator("dialog[open]", has_text="10 Jahre aufbewahrt")).to_be_visible()
     ok(pg)
 

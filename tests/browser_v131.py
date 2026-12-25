@@ -45,7 +45,7 @@ with sync_playwright() as p:
     d.locator('[data-a="smMgPlus"]').click(); d.locator(".sm-mg").last.fill("1"); d.locator("#sm-verz").fill("10"); ok(pg); pg.wait_for_timeout(300)
     expect(pg.locator("#sm-liste .sm-gruppe", has_text="Lüftung")).to_contain_text("MG 1")
     # Termin löschen fragt nach
-    pg.goto(URL + "/#/anlage/a1"); pg.click("text=Termin planen"); ok(pg); pg.wait_for_timeout(300)
+    pg.goto(URL + "/#/anlage/a1"); pg.click("#an-kennzahlen [data-a=terminPlanen]"); ok(pg); pg.wait_for_timeout(300)
     pg.goto(URL + "/#/termine"); pg.locator('[data-a="terminBearbeiten"]').first.click()
     pg.locator("dialog[open] button[value=weg]").click()
     expect(pg.locator("dialog[open] h2", has_text="Termin löschen")).to_be_visible()

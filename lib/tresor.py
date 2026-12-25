@@ -6,6 +6,8 @@ Zufall) steht nie im Klartext auf dem Speicher:
     Sperrfrist läuft. Läuft sie ab oder wird das Gerät gesperrt, löscht das Gerät diese Fassung;
   * eingepackt mit einem Geheimnis, das nur der Server kennt (meta tresor_srv) – der Server gibt es nur einem nicht gesperrten Gerät und nur
     gegen das Passwort des gebundenen Kontos heraus. Nach Ablauf der Sperrfrist ist das der einzige Weg zu den Daten.
+  * in der Android-App wahlweise mit einem Geheimnis, das der Android Keystore nur nach Fingerabdruck oder Gesicht freigibt (tresor.bio,
+    25.12.2026). Es steht in der Zeile des Passwortpakets und wird mit ihr gelöscht – Sperrfrist und Gerätesperre gelten also ebenso.
 Im laufenden Programm steht der Schlüssel nur im Arbeitsspeicher (schluessel), solange jemand angemeldet ist.
 
 Verfahren: AES-256-GCM aus dem Paket „cryptography“ (seit 1.5.2 Pflicht für Geräte; in der Android-App immer vorhanden). Jeder Wert ist mit
@@ -188,14 +190,14 @@ def auspacken(passwort, paket):
         return None
 
 
-def einpacken_roh(geheimnis, key=None):
-    """Geräteschlüssel mit dem Geheimnis einpacken, das nur der Server aufbewahrt."""
-    return base64.b64encode(verschl(_key(key), hashlib.sha256(b"sb-srv" + geheimnis).digest())).decode()
+def einpacken_roh(geheimnis, key=None, zweck=b"sb-srv"):
+    """Geräteschlüssel mit einem Geheimnis (32 Byte Zufall) einpacken: sb-srv = bewahrt nur der Server auf, sb-bio = gibt nur der Sensor des Handys frei."""
+    return base64.b64encode(verschl(_key(key), hashlib.sha256(zweck + geheimnis).digest())).decode()
 
 
-def auspacken_roh(geheimnis, paket):
+def auspacken_roh(geheimnis, paket, zweck=b"sb-srv"):
     try:
-        key = entschl(base64.b64decode(paket or ""), hashlib.sha256(b"sb-srv" + geheimnis).digest())
+        key = entschl(base64.b64decode(paket or ""), hashlib.sha256(zweck + geheimnis).digest())
         return key if len(key) == 32 else None
     except (ValueError, TresorFehler):
         return None

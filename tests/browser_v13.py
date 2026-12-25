@@ -120,7 +120,7 @@ with sync_playwright() as p:
 
     # --- QR-Kennung
     pg.goto(URL + "/#/anlage/a1")
-    pg.click("text=QR-Kennung"); expect(pg.locator("dialog[open] .qrbild svg")).to_be_visible()
+    pg.click("#an-kennzahlen .st-mehr > summary"); pg.click("text=QR-Kennung"); expect(pg.locator("dialog[open] .qrbild svg")).to_be_visible()
     kenn = pg.locator("dialog[open] code").inner_text(); pg.locator("dialog[open] [data-zu]").last.click()
     assert pg.evaluate("async k => (await import('./js/qr.js')).qrInhalt(k)", kenn) == kenn, "QR-Code enthält nur die Kennung, keinen Link"
     assert "#/qr/" not in pg.content()

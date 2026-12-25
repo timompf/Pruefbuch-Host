@@ -6,7 +6,7 @@ Hält Programm und Daten getrennt: Der Programmordner wird bei jedem Update erse
 server.py und geraet.py bleiben unverändert; ZIP, Docker und Android-App benutzen diese Datei nicht.
 
   installiert.py server      --ordner O                         Server (Vordergrund; der Windows-Dienst nutzt dienst_win.py)
-  installiert.py laptop      [--ordner O] [--ohne-browser]      Servicebuch auf diesem Gerät; läuft es schon, öffnet nur die Oberfläche
+  installiert.py laptop      [--ordner O] [--ohne-fenster]      Servicebuch auf diesem Gerät im eigenen Fenster (fenster.py); läuft es schon, kommt das Fenster nach vorn
   installiert.py beenden     [--ordner O]                       laufendes Servicebuch auf diesem Gerät beenden
   installiert.py einrichten  --ordner O [--port P] [--von ALT] [--art server|laptop]   Einstellungen anlegen, Daten eines ZIP-Ordners übernehmen
   installiert.py darf        --ordner O                         Rückgabe 1, wenn die Daten von einer neueren Version stammen
@@ -270,10 +270,15 @@ def oeffnen(url):
         webbrowser.open(url)
 
 
-def laptop(ordner, browser=True, port=LAPTOP_PORT):
+def laptop(ordner, fenster=True, port=LAPTOP_PORT, F=None):
+    """Servicebuch auf diesem Gerät im eigenen Programmfenster (fenster.py). Fenster schließen beendet es. Ist hier kein Fenster möglich,
+    öffnet sich wie früher der Browser und das Servicebuch läuft bis „beenden“."""
     url = "http://127.0.0.1:%d" % port
+    if fenster and F is None:
+        pakete_einbinden()
+        import fenster as F
     if (antwortet(port, "/geraet/status") or {}).get("geraet"):
-        if browser:
+        if fenster and not F.nach_vorn():
             oeffnen(url)
         return
     pakete_einbinden()
@@ -288,11 +293,13 @@ def laptop(ordner, browser=True, port=LAPTOP_PORT):
         geraet.start(daten=datenordner(ordner), port=port)
     except OSError as e:
         raise Meldung("Port %d ist durch ein anderes Programm belegt. Bitte dieses beenden und das Servicebuch erneut starten. (%s)" % (port, e))
-    if browser:
-        oeffnen(url)
-    while not os.path.exists(halt):
-        time.sleep(1)
-    os.remove(halt)
+    if not (fenster and F.zeigen(url, ordner, lambda: os.path.exists(halt))):
+        if fenster:
+            oeffnen(url)
+        while not os.path.exists(halt):
+            time.sleep(1)
+    if os.path.exists(halt):
+        os.remove(halt)
     import server
     server.schreib_sperre.acquire(timeout=10)      # laufende Speicherung abwarten
 
@@ -334,7 +341,7 @@ def melden(text, ordner=None, fenster=None):
         print(text, file=sys.stderr)
 
 
-def main(a):
+def main(a, F=None):
     def wert(k, std=None):
         return a[a.index(k) + 1].strip().strip('"') if k in a and a.index(k) + 1 < len(a) else std
     was = a[0] if a else "laptop"
@@ -343,7 +350,7 @@ def main(a):
         if was == "server":
             server_starten(ordner)
         elif was == "laptop":
-            laptop(ordner, "--ohne-browser" not in a, int(wert("--port") or LAPTOP_PORT))
+            laptop(ordner, "--ohne-fenster" not in a and "--ohne-browser" not in a, int(wert("--port") or LAPTOP_PORT), F)
         elif was == "beenden":
             return 0 if beenden(ordner, int(wert("--port") or LAPTOP_PORT)) else 1
         elif was == "einrichten":

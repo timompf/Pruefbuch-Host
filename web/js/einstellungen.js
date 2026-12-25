@@ -18,6 +18,7 @@ import { HANDY as GRENZE } from './breite.js';
 import { handyZeile } from './auftragsnav.js';
 import './ablaufleiste.js';      // Schublade am Handy (navAuf, navZu)
 import { zugang, koppelnHtml, koppelnZeichnen, koppelnHinweise } from './koppeln.js';
+import * as BIO from './biometrie.js';      // Entsperren per Fingerabdruck/Gesicht (nur Android-App)
 
 // Reiter (Gliederung vom Auftraggeber vorgegeben, 22.12.2026): [Schlüssel (Adresse), Name, Mindestrolle, Fuß?, Abschnitte?].
 // Mindestrolle: Stufe (Zahl) oder Verwaltungsrecht (Text, seit 21.12.2026 je Rolle und Konto einstellbar); ein Reiter erscheint, wenn einer seiner Abschnitte erlaubt ist.
@@ -129,12 +130,28 @@ A.logoHoch = async () => {
 
 /** Rollen kurz erklärt (Mein Konto, Benutzer & Rechte) */
 const ROLLEN_TEXT = { Benutzer: 'liest mit', Monteur: 'Instandsetzung, Mängel und Anlagentechnik', Techniker: 'Prüfungen, Mängel, Einsätze und Anlagen', Projektleiter: 'wie Techniker, dazu Aufträge, Stornieren und Klären', Administrator: 'alles, auch Benutzer, Listen und Sicherung' };
+/** Entsperren per Fingerabdruck oder Gesicht (25.12.2026) – nur in der Android-App */
+function bioHtml(gd) {
+  if (!gd?.app || !BIO.bioApp()) return '';
+  const an = BIO.bioBereit(gd) && gd.bio === S.benutzer.id, m = BIO.bioStand().moeglich;
+  return `<div id="bio"><h3>Entsperren per Fingerabdruck oder Gesicht</h3>${anleitungLink('bedienung-entsperren')}
+    <p class="mut">${an ? 'Eingerichtet. Das Passwort geht weiterhin.' : m === 'ja' ? 'Öffnet die App ohne Passwort, auch ohne Verbindung.' : m === 'leer' ? 'Am Handy ist noch kein Fingerabdruck oder Gesicht hinterlegt.' : 'Dieses Handy hat keinen Sensor, den Android dafür zulässt.'}</p>
+    ${an ? '<button class="b" data-a="bioAus">Ausschalten</button>' : m === 'ja' ? '<button class="b" data-a="bioEin">Einrichten …</button>' : m === 'leer' ? '<button class="b" data-a="bioAndroid">Android-Einstellungen öffnen</button>' : ''}</div>`;
+}
+A.bioEin = async () => {
+  const w = await dialog('Entsperren einrichten', felder([['passwort', 'Dein Passwort', 'text', { pflicht: true }]]), { okText: 'Weiter', beiOk: async d => { pflicht(d.querySelector('form')); return { an: await BIO.bioEinrichten(d.querySelector('#f-passwort').value) }; } },
+    d => { const i = d.querySelector('#f-passwort'); i.type = 'password'; i.autocomplete = 'current-password'; });
+  if (w?.an) toast('Eingerichtet. Ab jetzt entsperrst du mit Fingerabdruck oder Gesicht.');
+  if (w) UI.neuZeichnen();
+};
+A.bioAus = async () => { try { await BIO.bioAus(); toast('Ausgeschaltet. Es gilt wieder nur das Passwort.'); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); };
+A.bioAndroid = () => BIO.bioEinstellungen();
 async function konto(c) {
-  const { T } = await geraetTeile();
+  const { T, gd } = await geraetTeile();
   if (!c.isConnected) return;   // inzwischen neu gezeichnet (Hintergrund-Abgleich): diese Fassung verwerfen
   c.innerHTML = `<h2>Mein Konto</h2><dl class="daten"><dt>Name</dt><dd>${esc(S.benutzer.name)}</dd><dt>Anmeldename</dt><dd>${esc(S.benutzer.login)}</dd><dt>Rolle</dt><dd>${esc(S.benutzer.rolle)}${ROLLEN_TEXT[S.benutzer.rolle] ? ` <small class="mut">${esc(ROLLEN_TEXT[S.benutzer.rolle])}</small>` : ''}</dd></dl>
     <h3>Passwort ändern</h3><form id="pwf" class="raster karte">${felder([['alt', 'Bisheriges Passwort', 'text', { pflicht: true }], ['neu', 'Neues Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['neu2', 'Neues Passwort wiederholen', 'text', { pflicht: true }]])}<p class="fehler"></p><button class="b primaer">Ändern</button></form>
-    ${T.abmelden}`;
+    ${bioHtml(gd)}${T.abmelden}`;
   c.querySelectorAll('#pwf input').forEach(i => { i.type = 'password'; });
   c.querySelector('#pwf').addEventListener('submit', async e => {
     e.preventDefault(); const x = lesen(e.target), f = e.target.querySelector('.fehler');
@@ -1024,7 +1041,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._insta
 A.gtInstall = () => window._installEvt?.prompt();
 
 function info(c) {
-  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.26.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
+  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.27.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
     <p class="mut">Was sich in welcher Version geändert hat, steht in <b>AENDERUNGEN.md</b> im Programmordner.</p>
     <p class="mut">${esc(F.KAT.stand)}</p>`;
 }
