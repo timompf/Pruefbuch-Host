@@ -48,6 +48,7 @@ import { listenAnsicht, kalenderAnsicht, statistikAnsicht, eigenerTermin, berich
 import { intervallVon } from './kundenplan.js';
 import { vorgangBeenden } from './vorortui.js';
 import { meinBereichAnsicht } from './meinbereich.js';
+import { bioBereit, bioAnmelden, bioAnbieten, bioAbgelehnt, bioEinrichten, bioLaeuft } from './biometrie.js';      // Fingerabdruck/Gesicht in der Android-App (25.12.2026)
 import * as NB from './nebeneinander.js';      // Ansicht „Liste | Nebeneinander“ (22.12.2026)
 import * as AP from './appleiste.js';      // Aufbau „Wie die App“ am Handy: Hauptmenü unten, Zurück-Pfeil und Name oben (22.12.2026)
 import { konflikteLaden, kopfMarkeEinsetzen } from './konfliktui.js';      // Marke „⚠“ an Feldern mit offenem Konflikt (21.12.2026)
@@ -83,7 +84,7 @@ async function boot() {
   try { await SP.start(); } catch (e) { document.body.innerHTML = `<p class="fehlerseite">Der Speicher dieses Browsers ist nicht verfügbar (${esc(e.message)}). Bitte einen aktuellen Browser verwenden und das private Fenster verlassen.</p>`; return; }
   await F.katalogLaden(); await Promise.all([F.tabLaden(), F.geraetetypenLaden()]); wikiLaden(); LE.starten(document.body);
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
-  SP.beiAbmeldung(() => anmeldung('Bitte erneut anmelden.'));
+  SP.beiAbmeldung(() => anmeldung('Bitte erneut anmelden.', false, true));
   beobachte((ids, quelle) => {
     if (quelle === 'status') return chip();
     if (ids?.includes?.('katalog')) F.katalogAnwenden();
@@ -95,7 +96,7 @@ async function boot() {
   document.addEventListener('change', e => { const a = e.target.closest('[data-c]'); if (a && A[a.dataset.c]) A[a.dataset.c](a, e); });
   document.addEventListener('input', e => { const a = e.target.closest('[data-i]'); if (a && A[a.dataset.i]) A[a.dataset.i](a, e); });
   sperreStarten();
-  if (!S.token || !S.benutzer) return anmeldung();
+  if (!S.token || !S.benutzer) return anmeldung('', false, true);
   if (S.benutzer.wechseln) return passwortPflicht();
   appStarten();
 }
@@ -170,7 +171,8 @@ function sperreStarten() {
 }
 
 // ---------------------------------------------------------------- Anmeldung
-async function anmeldung(meldung = '', ohneServer = false) {
+/** bioSofort: Abfrage von Fingerabdruck/Gesicht gleich zeigen (Start der App) – nach dem Abmelden erst auf Knopfdruck */
+async function anmeldung(meldung = '', ohneServer = false, bioSofort = false) {
   try { const h = sessionStorage.getItem('servicebuch-hinweis'); if (h) { meldung = meldung || h; sessionStorage.removeItem('servicebuch-hinweis'); } } catch (e) { }
   let status = null;
   const g = await SP.geraetStatus();            // Android-App oder geraet.py: das Servicebuch läuft vollständig auf diesem Gerät und ist mit dem Server gekoppelt
@@ -191,15 +193,31 @@ async function anmeldung(meldung = '', ohneServer = false) {
     });
     return;
   }
+  const bio = bioBereit(g);
   document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1>${meldung ? `<p class="hinweis">${esc(meldung)}</p>` : ''}
+    ${bio ? '<div id="anm-bio"><button type="button" class="b primaer">Mit Fingerabdruck oder Gesicht entsperren</button><p class="mut klein">oder mit Passwort anmelden:</p></div>' : ''}
     <form id="anm">${felder([['login', 'Anmeldename', 'text', { pflicht: true }], ['passwort', 'Passwort', 'text', { pflicht: true }]])}
-    <p class="fehler" aria-live="polite"></p><button class="b primaer">Anmelden</button></form>
+    <p class="fehler" aria-live="polite"></p><button class="b${bio ? '' : ' primaer'}">Anmelden</button></form>
     <p class="mut klein">${g ? (g.frist ? 'Die Sperrfrist ist abgelaufen: Die Daten bleiben verschlüsselt, bis du dich mit Verbindung zum Server anmeldest (Netzwerk, VPN oder Bluetooth).' : `Anmelden und Arbeiten gehen auch ohne Verbindung zum Server${g.gekoppelt && g.offline_tage ? ` – bis ${mehrzahl(g.offline_tage, 'Tag', 'Tage')} nach dem letzten Kontakt (Sperrfrist, ${fristRest(g.frist_rest)})` : ''}. Die Daten liegen verschlüsselt auf dem Gerät.`) : status ? 'Server erreichbar.' : 'Keine Verbindung zum Server – Anmeldung ist nur möglich, wenn sich dieser Benutzer auf diesem Gerät schon einmal mit Verbindung angemeldet hat.'}</p>
     ${status?.registrierung ? '<p><button type="button" class="b" data-a="registrieren">Noch kein Zugang? Registrieren</button></p>' : ''}
     ${g ? `<p class="mut klein" id="geraetserver">${g.gekoppelt ? `Dieses Gerät ist an das Konto von <b>${esc(g.gebunden || '?')}</b> gebunden und mit ${esc(g.server)} gekoppelt${g.zuletzt ? ` (letzter Abgleich ${esc(de(g.zuletzt))})` : ''}.${g.fehler ? ` <span class="fehler">${esc(g.fehler)}</span>` : ''}` : 'Dieses Gerät arbeitet ohne Server.'} <button type="button" class="b mini" data-a="geraetKoppeln">${g.gekoppelt ? 'Neu koppeln' : 'Mit Server koppeln'}</button></p>` : ''}</main>`;
   if (g?.login && !$('#f-login').value) $('#f-login').value = g.login;
   $('#f-passwort').type = 'password'; $('#f-passwort').autocomplete = 'current-password'; $('#f-login').autocomplete = 'username';
   if (matchMedia('(pointer: fine)').matches) $('#f-login').focus();      // am Handy nicht sofort die Tastatur öffnen
+  if (bio) {
+    const entsperren = async () => {
+      if (bioLaeuft()) return;
+      const f = $('#anm .fehler'); f.textContent = '';
+      try {
+        const r = await bioAnmelden(geraetName()); if (!r) return;
+        await SP.sitzungSetzen(r); document.body.className = '';
+        if (S.benutzer.wechseln) return passwortPflicht();
+        appStarten();
+      } catch (err) { const z = $('#anm .fehler') || f; z.textContent = err.message; if (!bioBereit(await SP.geraetStatus())) { $('#anm-bio')?.remove(); $('#anm > .b')?.classList.add('primaer'); } }
+    };
+    $('#anm-bio button').addEventListener('click', entsperren);
+    if (bioSofort && !document.hidden) entsperren();
+  }
   $('#anm').addEventListener('submit', async e => {
     e.preventDefault(); const x = lesen(e.target), f = $('.fehler');
     try {
@@ -215,8 +233,16 @@ async function anmeldung(meldung = '', ohneServer = false) {
       document.body.className = '';
       if (S.benutzer.wechseln) return passwortPflicht();
       appStarten();
+      if (g && bioAnbieten(await SP.geraetStatus())) bioFragen(x.passwort);
     } catch (err) { f.textContent = err.message; }
   });
+}
+/** Einmal nach der Anmeldung mit Passwort: Entsperren per Fingerabdruck oder Gesicht einrichten? */
+async function bioFragen(passwort) {
+  const w = await dialog('Schneller entsperren', '<p>Künftig per Fingerabdruck oder Gesicht entsperren statt mit Passwort?</p><p class="mut klein">Später jederzeit unter Einstellungen › Mein Konto › Anmeldung.</p>', { okText: 'Einrichten', abbrechen: 'Nicht jetzt' });
+  if (w !== 'ok') return bioAbgelehnt();
+  try { if (await bioEinrichten(passwort)) toast('Eingerichtet. Ab jetzt entsperrst du mit Fingerabdruck oder Gesicht.'); }
+  catch (e) { toast(e.message, 'fehler'); }
 }
 /** Gerät (Android-App, geraet.py) mit dem Server koppeln – über das Netzwerk oder über Bluetooth: Kopplungs-QR scannen oder Adresse bzw. PC und
  *  Einmal-Code eintippen. Wer noch keinen Code hat, fordert ihn hier mit seinem Konto an; nach der Freigabe koppelt sich das Gerät selbst. */
