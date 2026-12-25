@@ -66,6 +66,8 @@ def schema_nach(d):
             d.execute("ALTER TABLE hubgeraete ADD COLUMN %s TEXT" % neu_sp)
     if "gesperrt_selbst" not in sp:      # seit 1.5.2: Sperre durch das gebundene Konto selbst; "gesperrt" ist die Sperre des Administrators
         d.execute("ALTER TABLE hubgeraete ADD COLUMN gesperrt_selbst INTEGER NOT NULL DEFAULT 0")
+    if "bio" not in [r[1] for r in d.execute("PRAGMA table_info(tresor)")]:
+        d.execute("ALTER TABLE tresor ADD COLUMN bio TEXT")      # Geräteschlüssel, eingepackt für das Entsperren per Fingerabdruck/Gesicht (25.12.2026)
     # Kennzeichen einer vorgemerkten Änderung neben den Feldern (P1.2: wiederherstellen; später listenBasis), JSON. Auf einem Gerät liegt die Tabelle
     # ab dem zweiten Start unter g_hub_aus (darüber die Sicht, die sichten() danach neu anlegt), beim ersten Start und am Server unter hub_aus.
     for t in (roh("hub_aus"), "hub_aus"):
@@ -833,7 +835,51 @@ def tresor_vorhanden():
 def konto_merken(bid, pw):
     """Den geöffneten Schlüssel für dieses Konto mit dessen Passwort einpacken (Anmeldung ohne Verbindung innerhalb der Sperrfrist)."""
     if T.offen():
-        S.db().execute("INSERT OR REPLACE INTO tresor(benutzer,paket) VALUES(?,?)", (bid, T.einpacken(pw)))
+        S.db().execute("INSERT INTO tresor(benutzer,paket) VALUES(?,?) ON CONFLICT(benutzer) DO UPDATE SET paket=excluded.paket", (bid, T.einpacken(pw)))      # bio bleibt
+
+
+def bio_konto():
+    """Konto, das dieses Gerät per Fingerabdruck oder Gesicht entsperren kann ("" = nicht eingerichtet)."""
+    r = S.db().execute("SELECT benutzer FROM tresor WHERE bio IS NOT NULL").fetchone()
+    return r["benutzer"] if r else ""
+
+
+def bio_einrichten(ich, pw):
+    """Android-App: den Geräteschlüssel zusätzlich mit einem neuen Geheimnis einpacken und dieses der App geben. Sie legt es im Android Keystore ab,
+    der es nur nach Fingerabdruck oder Gesicht herausgibt; hier bleibt es nicht gespeichert. Je Gerät ein Konto."""
+    if not S.cfg.get("app"):
+        raise Fehler(409, "Entsperren per Fingerabdruck oder Gesicht gibt es nur in der Android-App.")
+    d, k = S.db(), ("bio", ich["id"])
+    bremse(k)
+    p = d.execute("SELECT paket FROM tresor WHERE benutzer=?", (ich["id"],)).fetchone()
+    if not p or T.auspacken(pw, p["paket"]) is None:
+        bremse_fehler(k)
+        raise Fehler(400, "Das Passwort ist falsch.")
+    bremse_ok(k)
+    geheimnis = secrets.token_urlsafe(32)
+    bio_aus()
+    d.execute("UPDATE tresor SET bio=? WHERE benutzer=?", (T.einpacken_roh(geheimnis.encode(), zweck=b"sb-bio"), ich["id"]))
+    return {"benutzer": ich["id"], "geheimnis": geheimnis}
+
+
+def bio_aus():
+    S.db().execute("UPDATE tresor SET bio=NULL")
+    spuren_tilgen()
+
+
+def bio_entsperren(bid, geheimnis):
+    """Anmeldung mit dem Geheimnis aus dem Android Keystore: gleiche Prüfungen wie mit Passwort ohne Server (Sperrfrist, Uhr, Konto aktiv und gebunden)."""
+    d = S.db()
+    frist_pruefen()
+    if frist_abgelaufen():
+        raise Fehler(403, "Die Sperrfrist ist abgelaufen. Bitte mit Passwort und Verbindung zum Server anmelden (Netzwerk, VPN oder Bluetooth).", {"frist": True})
+    b = d.execute("SELECT b.*, t.bio FROM benutzer b JOIN tresor t ON t.benutzer=b.id WHERE b.id=? AND b.aktiv=1 AND t.bio IS NOT NULL", (bid,)).fetchone()
+    key = T.auspacken_roh(geheimnis.encode(), b["bio"], zweck=b"sb-bio") if b and (not gekoppelt() or bid == m_hol("hub_gebunden")) else None
+    if key is None:
+        raise Fehler(401, "Entsperren ist nicht mehr möglich (z. B. Gerät gesperrt oder Passwort geändert). Bitte mit Passwort anmelden.")
+    T.schluessel = key
+    zeit_pruefen()
+    return b
 
 
 def sperren_lokal(grund=""):
@@ -1106,7 +1152,8 @@ def status():
             "weg": zustand.get("weg") or "", "wahl": m_hol("hub_weg") or "auto", "bt": bt_cfg(), "bt_geladen": bt_geladen(), "bt_max_kb": BT_DATEI_MAX // 1024,
             "abgelehnt": int(m_zahl("hub_abgelehnt")), "hinweis": m_hol("hub_hinweis"), "offen_daten": T.offen(), "verfahren": "AES-256-GCM" if T.AES else "SHAKE-256 mit HMAC-SHA-256", "anfrage": bool(m_hol("hub_anfrage")),
             "datensaetze": d.execute("SELECT COUNT(*) FROM daten WHERE weg=0").fetchone()[0],
-            "dateien": d.execute("SELECT COUNT(*) FROM dateien WHERE weg=0").fetchone()[0], "runde": m_hol("hub_runde", "0"), "partner": P.status()}
+            "dateien": d.execute("SELECT COUNT(*) FROM dateien WHERE weg=0").fetchone()[0], "runde": m_hol("hub_runde", "0"), "partner": P.status(),
+            "bio": bio_konto()}
 
 
 EXTRA = ("wiederherstellen", "listenBasis", "zweiterAbschluss")      # Kennzeichen neben den Feldern, die das Gerät unverändert an den Server weiterreicht
@@ -1948,6 +1995,11 @@ def geraet_api(h, m, t, q, ich):
     if a == "dateiregel":      # Fotos und Dateien über mobile Daten: "" (nur WLAN, spätestens nach einem Tag), "wlan", "sofort"
         m_setz("hub_dateiregel", AT.regel_rein(x.get("regel")))
         return h.antwort(200, sync() if gekoppelt() else status())
+    if a == "bio":             # Entsperren per Fingerabdruck oder Gesicht einrichten bzw. ausschalten (Android-App)
+        return h.antwort(200, bio_einrichten(ich, str(x.get("passwort") or "")))
+    if a == "bio_aus":
+        bio_aus()
+        return h.antwort(200, {"ok": True})
     if a == "hinweis":         # Hinweis auf nicht übernommene Änderungen gelesen
         m_setz("hub_abgelehnt", 0)
         m_setz("hub_hinweis", "")
