@@ -1,6 +1,6 @@
 """Tests des eigenen Programmfensters der Laptop-Installation (installation/fenster.py, installation/installiert.py › laptop).
 Aufruf: python tests/installation_fenster_test.py
-Der Teil mit echtem Fenster läuft nur, wo GTK 4, WebKitGTK 6, xvfb-run und xdotool vorhanden sind (sonst „übersprungen“) – das Flatpak prüft
+Der Teil mit echtem Fenster läuft nur, wo GTK 4, WebKitGTK 6, xvfb-run, xdotool, wmctrl und openbox vorhanden sind (sonst „übersprungen“) – das Flatpak prüft
 tests/installation_flatpak.sh, das Windows-Fenster tests/installation_windows.ps1."""
 import glob, json, os, shutil, socket, subprocess, sys, tempfile, time
 W = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -117,8 +117,8 @@ return True""")
     py = next((x for x in [sys.executable, "/usr/bin/python3", *sorted(glob.glob("/usr/bin/python3.[0-9]*[0-9]"))] if os.path.exists(x) and subprocess.run(
         [x, "-c", "import gi; gi.require_version('Gtk', '4.0'); gi.require_version('WebKit', '6.0'); from gi.repository import Gtk, WebKit"],
         capture_output=True).returncode == 0), None)
-    if not (py and shutil.which("xvfb-run") and shutil.which("xdotool") and shutil.which("dbus-run-session")):
-        print("  übersprungen: echtes Fenster (GTK 4, WebKitGTK 6, xvfb-run, xdotool oder dbus-run-session fehlen)")
+    if not (py and shutil.which("xvfb-run") and shutil.which("xdotool") and shutil.which("wmctrl") and shutil.which("openbox") and shutil.which("dbus-run-session")):
+        print("  übersprungen: echtes Fenster (GTK 4, WebKitGTK 6, xvfb-run, xdotool, wmctrl, openbox oder dbus-run-session fehlen)")
     else:
         l4, p = os.path.join(T, "l4"), freier_port()
         skript = os.path.join(T, "echt.sh")
@@ -127,14 +127,14 @@ return True""")
 PY=%(py)s; I=%(inst)s/installiert.py; O=%(o)s; P=%(p)d
 fenster() { xdotool search --onlyvisible --name "BMA Servicebuch" 2>/dev/null | wc -l; }
 bis() { for _ in $(seq 100); do [ "$(fenster)" = "$1" ] && return 0; sleep 0.3; done; return 1; }
+openbox & sleep 2
 $PY $I laptop --ordner $O --port $P & A=$!
 bis 1 && echo "ok fenster" || echo "FEHLER fenster"
 for _ in $(seq 100); do [ -d $O/fenster/daten ] && break; sleep 0.3; done; sleep 3
 $PY $I laptop --ordner $O --port $P; echo "zweit $?"
 sleep 2; [ "$(fenster)" = 1 ] && kill -0 $A && echo "ok einzeln" || echo "FEHLER einzeln"
-xdotool search --onlyvisible --name "BMA Servicebuch" | head -1 | xargs xdotool windowclose
-for _ in $(seq 100); do kill -0 $A 2>/dev/null || break; sleep 0.3; done
-kill -0 $A 2>/dev/null && { echo "FEHLER ende"; kill $A; } || echo "ok ende"
+wmctrl -c "BMA Servicebuch"
+wait $A && echo "ok ende" || echo "FEHLER ende"
 $PY $I laptop --ordner $O --port $P & A=$!
 bis 1 && echo "ok wieder" || echo "FEHLER wieder"
 $PY $I beenden --ordner $O --port $P; echo "beenden $?"
