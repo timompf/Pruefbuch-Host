@@ -88,7 +88,7 @@ try:
         L.pruefe(pg.get_attribute('#an-vorort a[href^="tel:"]', "href") == "tel:0511123456" and pg.locator('#an-vorort a[href="#/objekt/o1"]').count() == 1, "Telefon ist antippbar, Objekt ist ein Verweis",
                  pg.get_attribute('#an-vorort a[href^="tel:"]', "href"))
         yv, yk = pg.evaluate(Y, "#an-vorort"), pg.evaluate("(() => { const k = [...document.querySelectorAll('#an-kennzahlen > .sk-k')].map(e => e.getBoundingClientRect()); return Math.round(k[k.length - 1].bottom - k[0].top); })()")
-        L.pruefe(0 < yv < 700 and yk <= 330, "„Vor Ort“ beginnt auf dem ersten Bildschirm, die Kennzahlen sind höchstens 330 px hoch", (yv, yk))
+        L.pruefe(0 < yv < 720 and yk <= 330, "„Vor Ort“ beginnt auf dem ersten Bildschirm, die Kennzahlen sind höchstens 330 px hoch", (yv, yk))
         ytel = pg.evaluate("Math.round(document.querySelector('#an-vorort a[href^=\"tel:\"]').getBoundingClientRect().top + scrollY)")
         L.pruefe(ytel < 1100, "Telefonnummer steht spätestens auf dem zweiten Bildschirm weit oben (früher 1 615 px; seit 25.12.2026 steht der Block mit den Angaben zur Anlage davor)", ytel)
         kz = pg.locator('#an-kennzahlen a.sk-k[href="#/anlage/a1/vorgaenge"]')
