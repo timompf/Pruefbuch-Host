@@ -12,6 +12,16 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Gesichtserkennung nur auf Handys, deren Sensor Android dafür zulässt. Browser und Laptop bleiben beim Passwort.
 - Hilfe: Wiki › „App per Fingerabdruck oder Gesicht entsperren“. Braucht die App aus pruefbuch-android mit demselben Stand.
 - Dateien: `web/js/biometrie.js` (neu), `app.js`, `einstellungen.js`, `web/sw.js`, `web/wiki.json`, `lib/kopplung.py`, `lib/tresor.py`, `server.py`. Tests: `tests/browser_entsperren.py` (neu), `tests/sicherheit_test.py`.
+### Eigenes Programmfenster am Laptop (25.12.2026)
+- **Das installierte Servicebuch läuft in einem eigenen Fenster** statt im Browser – unter Windows (MSI, Form „Laptop“) und Linux (Flatpak). Kein Adressfeld, keine Reiter, eigenes Symbol in der Taskleiste.
+- **Fenster schließen beendet das Servicebuch.** Der Eintrag „BMA Servicebuch beenden“ im Startmenü bzw. am Symbol entfällt. Ein zweiter Start holt das offene Fenster nach vorn.
+- Dateien und PDFs öffnen sich in einem weiteren Fenster des Programms, Links nach außen im Browser; Herunterladen fragt nach dem Speicherort. Größe des Fensters wird gemerkt.
+- **Einmal neu anmelden:** Das Fenster hat einen eigenen Speicher (Anmeldung, Darstellung). Daten und Kopplung bleiben.
+- Windows: WebView2 (gehört zu Windows 10/11) über die mitgelieferten Pakete pywebview und pythonnet. Fehlt WebView2, öffnet sich das Servicebuch wie bisher im Browser.
+- Linux: Das Flatpak nutzt jetzt die Laufzeitumgebung GNOME 51 (GTK 4, WebKitGTK 6) und darf an den Bildschirm; weiterhin kein Zugriff auf Dateien oder Kamera (Anlagenkennung dort eintippen statt scannen).
+- Server (Dienst), ZIP-Ordner, Docker und Android-App sind unverändert.
+- Hilfe: Wiki › „Installation unter Windows und Linux“. Neue Vorgabe in `docs/VORGABEN.md`. Entwurf: `docs/superpowers/specs/2026-12-25-programmfenster-design.md`.
+- Dateien: `installation/fenster.py` (neu), `installation/installiert.py`, `paket.py`, `anforderungen.txt`, `flatpak/*`, `windows/servicebuch.wxs`, `tests/installation_fenster_test.py` (neu), `tests/installation_flatpak.sh`, `tests/installation_windows.ps1`, `tests/alle.sh`, `.github/workflows/installation.yml`, `web/wiki.json`.
 
 ## Version 1.26.0 – Startrechte je Vorgang, Melder aus Plänen erkennen (24.12.2026)
 

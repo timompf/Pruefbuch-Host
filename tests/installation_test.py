@@ -106,14 +106,14 @@ try:
 
     # Laptop wie installiert
     l1 = os.path.join(T, "laptop"); p = str(freier_port())
-    pr = start("laptop", "--ordner", l1, "--ohne-browser", "--port", p)
+    pr = start("laptop", "--ordner", l1, "--ohne-fenster", "--port", p)
     pruefe(I.warten(int(p), 30) and (I.antwortet(int(p), "/geraet/status") or {}).get("geraet"), "Laptop antwortet als Gerät")
-    zweit = start("laptop", "--ordner", l1, "--ohne-browser", "--port", p)
+    zweit = start("laptop", "--ordner", l1, "--ohne-fenster", "--port", p)
     pruefe(zweit.wait(20) == 0 and pr.poll() is None, "zweiter Aufruf startet nichts doppelt")
     pruefe(start("beenden", "--ordner", l1, "--port", p).wait(40) == 0 and pr.wait(20) == 0, "Beenden schließt das laufende Servicebuch")
     with socket.socket() as b:
         b.bind(("127.0.0.1", 0)); b.listen()
-        r = start("laptop", "--ordner", l1, "--ohne-browser", "--port", str(b.getsockname()[1])); aus = r.communicate(timeout=30)[0].decode("utf-8")
+        r = start("laptop", "--ordner", l1, "--ohne-fenster", "--port", str(b.getsockname()[1])); aus = r.communicate(timeout=30)[0].decode("utf-8")
         pruefe(r.returncode == 1 and "belegt" in aus and "Traceback" not in aus, "fremdes Programm auf dem Port: verständliche Meldung", aus)
 finally:
     shutil.rmtree(T, ignore_errors=True)
