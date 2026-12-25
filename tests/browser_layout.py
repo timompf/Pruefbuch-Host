@@ -470,6 +470,19 @@ def a_intervall(ctx, ids):
 
 def a_uebersicht2(ctx, ids):
     """Kundenliste: Filter fällig/überfällig, Sortieren ohne „nach“, ganze Zeile anklickbar, Kundenname → Kundenseite; Titelzeilen wie im Kalender."""
+    mctx = ctx.browser.new_context(viewport={"width": 1400, "height": 900}); pg = seite(mctx, "maus")
+    pg.goto(URL); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt")
+    gehe(pg, "#/", 0.6); pg.wait_for_selector("table.k-ue tbody tr[data-anlage]")
+    # Markierung der Zeile unter dem Mauszeiger (eigener Kontext ohne Berührung, sonst gilt „hover:hover“ nicht): durchgehend über alle Zellen (auch die Wartungsfelder), Quartalsfelder heben sich weiter ab
+    HG = """() => { const tr = document.querySelector('table.k-ue tbody tr[data-anlage]'), f = x => getComputedStyle(x).backgroundColor;
+      return { zellen: [...new Set([...tr.cells].map(f))], q: [...new Set([...tr.querySelectorAll('.qfelder .q')].map(f))].concat(['ok', 'plan', 'offen'].map(k => { const t = document.createElement('span'); t.className = 'q ' + k; tr.querySelector('.qfelder').append(t); const r = f(t); t.remove(); return r; })) }; }"""
+    for modus in ("hell", "dunkel"):
+        pg.evaluate("m => document.documentElement.dataset.modus = m", modus)
+        pg.mouse.move(5, 5); pg.wait_for_timeout(150); vor = pg.evaluate(HG)
+        pg.locator("table.k-ue tbody tr[data-anlage]").first.locator("td").nth(4).hover(); pg.wait_for_timeout(150); auf = pg.evaluate(HG)
+        pruef(len(auf["zellen"]) == 1 and auf["zellen"] != vor["zellen"], "Übersicht (%s): Markierung der Zeile durchgehend, eine Farbe über alle Zellen" % modus, [vor, auf])
+        pruef(auf["q"] == vor["q"] and not set(auf["q"]) & set(auf["zellen"]), "Übersicht (%s): Quartalsfelder behalten ihre Farbe und heben sich von der Markierung ab" % modus, [vor, auf])
+    mctx.close()
     pg = seite(ctx); gehe(pg, "#/", 0.6)
     o = [x.strip() for x in pg.locator('select[data-c="ueFilter"] option').all_inner_texts()]
     pruef(o[:4] == ["Alle Anlagen", "Überfällig", "Fällig in 30 Tagen", "Fällig in 90 Tagen"], "Filter: überfällig, fällig in 30/90 Tagen", o)

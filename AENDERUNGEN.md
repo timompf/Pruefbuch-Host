@@ -5,6 +5,9 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Übersicht: Markierung der Zeile durchgehend (25.12.2026)
+- **Zeile unter dem Mauszeiger:** Die Markierung läuft jetzt in einer Farbe über die ganze Zeile, auch hinter den Wartungsfeldern (Q1–Q4); bisher war sie dort unterbrochen. Sie ist neutral getönt mit rotem Strich am linken Rand, damit sich rote Felder („überfällig“) weiter abheben. Die Wartungsfelder selbst sind unverändert. (`web/app.css`, Test in `tests/browser_layout.py`)
+
 ## Version 1.26.0 – Startrechte je Vorgang, Melder aus Plänen erkennen (24.12.2026)
 
 ### Vorgänge starten: Rechte und Schaltflächen an der Anlage (23.12.2026)
