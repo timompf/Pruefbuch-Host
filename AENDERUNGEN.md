@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### App per Fingerabdruck oder Gesicht entsperren (25.12.2026)
+- **Android-App öffnet mit Fingerabdruck oder Gesicht** statt mit Passwort, auch ohne Verbindung. Nach der Anmeldung mit Passwort fragt die App einmal, ob das eingerichtet werden soll; später unter Einstellungen › Mein Konto › Anmeldung (dort auch ausschalten).
+- Beim Start der App erscheint die Abfrage von selbst, nach dem Abmelden auf Knopfdruck. Das Passwort geht immer auch.
+- **Das Passwort bleibt nötig** nach Ablauf der Sperrfrist, bei gesperrtem Gerät, nach einem Passwortwechsel am Server und wenn am Handy ein Fingerabdruck oder Gesicht hinzukommt.
+- Gesichtserkennung nur auf Handys, deren Sensor Android dafür zulässt. Browser und Laptop bleiben beim Passwort.
+- Hilfe: Wiki › „App per Fingerabdruck oder Gesicht entsperren“. Braucht die App aus pruefbuch-android mit demselben Stand.
+- Dateien: `web/js/biometrie.js` (neu), `app.js`, `einstellungen.js`, `web/sw.js`, `web/wiki.json`, `lib/kopplung.py`, `lib/tresor.py`, `server.py`. Tests: `tests/browser_entsperren.py` (neu), `tests/sicherheit_test.py`.
+
 ## Version 1.26.0 – Startrechte je Vorgang, Melder aus Plänen erkennen (24.12.2026)
 
 ### Vorgänge starten: Rechte und Schaltflächen an der Anlage (23.12.2026)
