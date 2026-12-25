@@ -83,9 +83,21 @@ try:
         T = "[...document.querySelectorAll('.seitenmenue a')].map(a => Math.round(a.getBoundingClientRect().top))"
         o1 = pg.evaluate(T); geh(pg, "#/anlage/a1/maengel", "#ainhalt"); o2 = pg.evaluate(T)
         L.pruefe(len(o1) == 9 and len(set(o1)) == 1 and o1 == o2, "alle neun Bereiche in einer Zeile, in jedem Bereich an derselben Stelle", (o1, o2))
+        # ---------- breite Systemschrift (z. B. DejaVu Sans unter Linux, gefunden in GitHub Actions): Namen bleiben in ihrer Kachel
+        BREIT = """() => [...document.querySelectorAll('.sk-k > :is(span, a), .sk-k > small')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim() + ' ' + e.scrollWidth + '>' + e.clientWidth)"""
+        def breite_schrift(breiten):
+            for h, s in (("#/kunde/k1", "#kd-stand"), ("#/objekt/o1", "#ob-stand"), ("#/anlage/a1", "#an-kennzahlen")):
+                geh(pg, h, s); stil = pg.add_style_tag(content="body, button { font-family: 'DejaVu Sans', Verdana, sans-serif !important }"); f = {}
+                for w in breiten:
+                    pg.set_viewport_size({"width": w, "height": 900}); pg.wait_for_timeout(80); l = pg.evaluate(BREIT)
+                    if l or pg.evaluate("document.documentElement.scrollWidth > innerWidth"): f[w] = l
+                stil.evaluate("e => e.remove()"); L.pruefe(not f, "breite Schrift, %s: Text bleibt in den Kacheln, kein Querrollen (%s px)" % (h, ", ".join(map(str, breiten))), f)
+            pg.set_viewport_size({"width": 1440, "height": 950})
+        breite_schrift((320, 360, 390, 701, 768, 860, 1024, 1101, 1201, 1440))
         # ---------- Nebeneinander: nie drei Spalten
         geh(pg, "#/", "#ue-werkzeug"); pg.click("#ue-werkzeug .nb-wahl [data-wert=nb]"); pg.wait_for_selector("#nb-liste .nb-eintraege a"); geh(pg, "#/anlage/a1", "#an-vorort")
         L.pruefe(pg.evaluate(LAGE, "#an-vorort")["unter"] and not pg.evaluate(LUECKEN, "#an-kennzahlen"), "„Nebeneinander“: Einzelheiten unter dem Eintrag, Raster ohne Lücke")
+        breite_schrift((1000, 1180, 1300, 1440))
         geh(pg, "#/", "#nb-liste"); pg.click("#nb-liste .nb-wahl [data-wert=liste]") if pg.locator("#nb-liste .nb-wahl [data-wert=liste]").count() else pg.locator("#nb-liste .nb-wahl button").first.click(); pg.wait_for_timeout(300)
         # ---------- Handy: Einzelheiten unter dem Eintrag, nichts springt, Tippflächen
         pg.set_viewport_size({"width": 390, "height": 844}); geh(pg, "#/anlage/a1", "#an-vorort")
