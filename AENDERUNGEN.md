@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.27.0 – Kunde, Objekt und Anlage neu aufgebaut, eigenes Programmfenster, Entsperren per Fingerabdruck (25.12.2026)
+
 ### App per Fingerabdruck oder Gesicht entsperren (25.12.2026)
 - **Android-App öffnet mit Fingerabdruck oder Gesicht** statt mit Passwort, auch ohne Verbindung. Nach der Anmeldung mit Passwort fragt die App einmal, ob das eingerichtet werden soll; später unter Einstellungen › Mein Konto › Anmeldung (dort auch ausschalten).
 - Beim Start der App erscheint die Abfrage von selbst, nach dem Abmelden auf Knopfdruck. Das Passwort geht immer auch.
@@ -12,6 +14,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Gesichtserkennung nur auf Handys, deren Sensor Android dafür zulässt. Browser und Laptop bleiben beim Passwort.
 - Hilfe: Wiki › „App per Fingerabdruck oder Gesicht entsperren“. Braucht die App aus pruefbuch-android mit demselben Stand.
 - Dateien: `web/js/biometrie.js` (neu), `app.js`, `einstellungen.js`, `web/sw.js`, `web/wiki.json`, `lib/kopplung.py`, `lib/tresor.py`, `server.py`. Tests: `tests/browser_entsperren.py` (neu), `tests/sicherheit_test.py`.
+
 ### Eigenes Programmfenster am Laptop (25.12.2026)
 - **Das installierte Servicebuch läuft in einem eigenen Fenster** statt im Browser – unter Windows (MSI, Form „Laptop“) und Linux (Flatpak). Kein Adressfeld, keine Reiter, eigenes Symbol in der Taskleiste.
 - **Fenster schließen beendet das Servicebuch.** Der Eintrag „BMA Servicebuch beenden“ im Startmenü bzw. am Symbol entfällt. Ein zweiter Start holt das offene Fenster nach vorn.
@@ -22,8 +25,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Server (Dienst), ZIP-Ordner, Docker und Android-App sind unverändert.
 - Hilfe: Wiki › „Installation unter Windows und Linux“. Neue Vorgabe in `docs/VORGABEN.md`. Entwurf: `docs/superpowers/specs/2026-12-25-programmfenster-design.md`.
 - Dateien: `installation/fenster.py` (neu), `installation/installiert.py`, `paket.py`, `anforderungen.txt`, `flatpak/*`, `windows/servicebuch.wxs`, `tests/installation_fenster_test.py` (neu), `tests/installation_flatpak.sh`, `tests/installation_windows.ps1`, `tests/alle.sh`, `.github/workflows/installation.yml`, `web/wiki.json`.
+
 ### Übersicht: Markierung der Zeile durchgehend (25.12.2026)
 - **Zeile unter dem Mauszeiger:** Die Markierung läuft jetzt in einer Farbe über die ganze Zeile, auch hinter den Wartungsfeldern (Q1–Q4); bisher war sie dort unterbrochen. Sie ist neutral getönt mit rotem Strich am linken Rand, damit sich rote Felder („überfällig“) weiter abheben. Die Wartungsfelder selbst sind unverändert. (`web/app.css`, Test in `tests/browser_layout.py`)
+
 ### Kunde, Objekt und Anlage übersichtlicher (25.12.2026)
 - **Kopf im Raster:** links die wichtigsten Angaben, daneben Kacheln, die zeigen, was hinterlegt und verknüpft ist (z. B. „5 Anlagen: 3 BMA · 1 EMA · 1 SAA“, Adressen, Ansprechpartner, offene Mängel und Aufträge, nächster Termin). Ein Klick führt zum Abschnitt.
 - **Liste links, Einzelheiten rechts** für Objekte, Ansprechpartner sowie Objekt und Kunden einer Anlage. Am Handy und in „Nebeneinander“ klappen die Einzelheiten unter dem Eintrag auf.
