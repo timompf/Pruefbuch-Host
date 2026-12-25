@@ -4,9 +4,9 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
-- App per Fingerabdruck oder Gesicht entsperren (Branch `claude/project-thread-b7i2ym`, hier und in pruefbuch-android; Entwurf `docs/superpowers/specs/2026-12-25-entsperren-biometrie-design.md`). Am echten Handy zu prüfen – **Timon**: Fingerabdruck, Gesicht, neuer Fingerabdruck.
-- Eigenes Programmfenster am Laptop (MSI: WebView2, Flatpak: GTK/WebKitGTK) – Claude, Branch `claude/project-thread-a2nuov`. Von Hand zu prüfen – **Timon**: Fenster unter Windows (Drucken, Herunterladen, PDF ansehen, Kamera), Fenster im Flatpak.
-- Seiten Kunde, Objekt und Anlage: Kopf im Raster, Liste links und Einzelheiten rechts (25.12.2026, Branch `claude/project-thread-018vnt`, Entwurf `docs/superpowers/specs/2026-12-25-stammseiten-raster-design.md`): umgesetzt, wartet auf Durchsicht – **Timon**.
+- App per Fingerabdruck oder Gesicht entsperren (umgesetzt mit Version 1.27.0; Entwurf `docs/superpowers/specs/2026-12-25-entsperren-biometrie-design.md`). Am echten Handy zu prüfen – **Timon**: Fingerabdruck, Gesicht, neuer Fingerabdruck.
+- Eigenes Programmfenster am Laptop (MSI: WebView2, Flatpak: GTK/WebKitGTK): umgesetzt mit Version 1.27.0. Von Hand zu prüfen – **Timon**: Fenster unter Windows (Drucken, Herunterladen, PDF ansehen, Kamera), Fenster im Flatpak.
+- Seiten Kunde, Objekt und Anlage: Kopf im Raster, Liste links und Einzelheiten rechts (25.12.2026, Entwurf `docs/superpowers/specs/2026-12-25-stammseiten-raster-design.md`): umgesetzt mit Version 1.27.0, Durchsicht am eigenen Bestand – **Timon**.
 - Installation für Windows und Linux (MSI, Flatpak, Linux-Server): umgesetzt mit Version 1.25.0. Von Hand zu prüfen – **Timon**: Fenster des Windows-Setups, Bluetooth aus dem Flatpak, Start nach einem Neustart.
 
 ## Geplant
