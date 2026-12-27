@@ -490,7 +490,7 @@ function rechteText(b) {
   if (r.kunden?.length) t.push(`${r.kunden.length} Kunde(n)`); if (r.anlagen?.length) t.push(`${r.anlagen.length} Anlage(n)`);
   if (r.typen?.length) t.push('Typen: ' + r.typen.join(', ')); if (r.hersteller?.length) t.push('Hersteller: ' + r.hersteller.join(', '));
   if (Array.isArray(r.taetig)) t.push(`${taetigListe(r, b.rolle).length} von ${Object.keys(F.TAETIGKEITEN).length} Tätigkeiten`);
-  if (Array.isArray(r.verw)) t.push(r.verw.length ? 'Verwaltung: ' + r.verw.map(k => ({ loeschen: 'löschen', import: 'Import', wiki: 'Wiki', kopplung: 'Kopplung', kataloge: 'Kataloge', dateien: 'Dateien', personen: 'Technikerliste', geraete: 'Geräte', sicherung: 'Sicherung', buchen: 'buchen' })[k] || k).join(', ') : 'keine Verwaltungsrechte');
+  if (Array.isArray(r.verw)) t.push(r.verw.length ? 'Verwaltung: ' + r.verw.map(k => ({ loeschen: 'löschen', import: 'Import', wiki: 'Wiki', kopplung: 'Kopplung', kataloge: 'Kataloge', dateien: 'Dateien', personen: 'Technikerliste', geraete: 'Geräte', sicherung: 'Sicherung', buchen: 'buchen', notdienst: 'Notdienst' })[k] || k).join(', ') : 'keine Verwaltungsrechte');
   if (Array.isArray(r.stamm)) t.push(r.stamm.length ? 'Stammdaten: ' + r.stamm.map(k => ({ kunde: 'Kunden', objekt: 'Objekte', anlage: 'Anlagen', vorschlag: 'Vorschläge' })[k]).join(', ') : 'keine Stammdaten');
   if (r.termine) t.push(F.TERMINE[r.termine] || r.termine);
   if (Number.isInteger(r.fotofrist)) t.push(r.fotofrist ? `eigene Fotos löschen bis ${F.fotofristText(r.fotofrist)}` : 'eigene Fotos nicht löschen');
