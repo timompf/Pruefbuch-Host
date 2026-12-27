@@ -55,7 +55,7 @@ export async function pruefungStarten(aid, art) {
   if (!arten.length) { toast(F.startText('wartung', a), 'fehler'); return; }
   const nurAuftrag = arten.map(x => F.startAuswahl(F.PRUEF_TAET[x] || 'wartung', a)).find(x => x.pflicht);      // nur zugewiesen: die Prüfung gehört in den zugewiesenen Auftrag
   const jj = new Date().getFullYear(), qj = quartalVon(heute());
-  const termin = liste('termin', t => t.anlage === aid && !t.erledigt && +t.jahr === jj).sort((x, y) => Math.abs(x.quartal - qj) - Math.abs(y.quartal - qj))[0];
+  const termin = liste('termin', t => t.anlage === aid && !t.erledigt && F.terminMitQuartal(t.art) && +t.jahr === jj).sort((x, y) => Math.abs(x.quartal - qj) - Math.abs(y.quartal - qj))[0];
   const w = { art: arten.includes('Wartung') ? 'Wartung' : arten[0], jahr: String(jj), quartal: String(termin?.quartal || qj), datum: heute(), techniker: S.benutzer.name };
   const ok = await dialog('Prüfung starten', `${anleitungLink('bedienung-wartung')}<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['art', 'Art', 'wahl', { werte: arten, pflicht: true }],
     ['jahr', 'Vertragsjahr', 'wahl', { werte: [jj - 1, jj, jj + 1].map(String), pflicht: true }], ['quartal', 'Quartal dieser Arbeit', 'wahl', { werte: ['1', '2', '3', '4'], pflicht: true }],
