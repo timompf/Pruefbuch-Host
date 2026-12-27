@@ -2,7 +2,8 @@
 // Prüfungen, Mängel, Termine, Einsätze, Notizen/Aufträge, Dokumente, Ereignisse
 import { seitenName } from './appleiste.js';
 import * as VB from './vorbelegung.js';
-import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen, karteKnopf } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen, karteKnopf, bestaetigen } from './kern.js';
+import * as AG from './angaben.js';
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateienListe, api } from './speicher.js';
 import * as F from './fach.js';
@@ -890,7 +891,10 @@ export async function mangelDialog(aid, m = null, vorgabe = {}) {
     <label class="feld breit"><span>Foto</span><input type="file" id="m-foto" accept="image/*" capture="environment"></label></div>`, {
     beiOk: async d => {
       pflicht(d); const x = lesen(d);
-      const mg = $('#m-mg', d)?.value, nr = $('#m-nr', d)?.value;
+      const mg = $('#m-mg', d)?.value, nr = $('#m-nr', d)?.value.trim();
+      if (AG.inZukunft(x.datum, heute())) throw new Error('„Festgestellt am“ darf nicht in der Zukunft liegen.');
+      if (nr && !mg) throw new Error('Zur Melder-Nummer bitte auch die Meldergruppe wählen.');
+      if (nr) { AG.zahlAngabe(nr, 'Melder-Nummer', { min: 1, max: 999 }); if (!F.melderVon(a).some(y => y.mg === +mg && y.nr === +nr)) bestaetigen(d, `In Meldergruppe ${mg} gibt es keinen Melder ${+nr}.`); }
       const bezug = mg ? (nr ? { typ: 'melder', mg: +mg, nr: +nr } : { typ: 'gruppe', mg: +mg }) : (bez.typ && bez.typ !== 'melder' && bez.typ !== 'gruppe' ? bez : { typ: 'frei' });
       const fotos = [...(w.fotos || [])], f = $('#m-foto', d).files[0];
       const id = m?.id || null;
@@ -907,14 +911,18 @@ A.mangelBearb = async el => { const m = hol(el.dataset.id); if (await mangelDial
 export async function mangelAbstellen(id, pid = null) {
   const m = hol(id);
   const ok = await dialog('Mangel abgestellt', `<p>${esc(F.mangelOrt(m))}: ${esc(m.text)}</p><div class="raster">${felder([['datum', 'Abgestellt am', 'datum', { pflicht: true }], ['von', 'Von', 'liste', { werte: F.techniker }], ['bem', 'Bemerkung', 'text']], { datum: heute(), von: S.benutzer.name })}</div>`, {
-    beiOk: d => { pflicht(d); speichere('mangel', id, { status: 'behoben', behoben: { ...lesen(d), pruefung: pid } }); }
+    beiOk: d => {
+      pflicht(d); const x = lesen(d);
+      if (AG.inZukunft(x.datum, heute())) throw new Error('„Abgestellt am“ darf nicht in der Zukunft liegen.');
+      if (m.datum && x.datum < m.datum) throw new Error(`Der Mangel wurde erst am ${de(m.datum)} festgestellt.`);
+      speichere('mangel', id, { status: 'behoben', behoben: { ...x, pruefung: pid } }); }
   });
   return ok;
 }
 A.mangelGeloescht = async el => {
   const m = hol(el.dataset.id);
-  const ok = await dialog('Mangel löschen', `<p>${esc(F.mangelOrt(m))}: ${esc(m.text)}</p><p class="mut">Der Mangel bleibt mit Datum, Name und Grund im Verlauf sichtbar, zählt aber nicht mehr als offen.</p>${felder([['grund', 'Grund (z. B. Fehleingabe)', 'text']])}`, {
-    okText: 'Als gelöscht vermerken', gefahr: true, beiOk: d => { speichere('mangel', m.id, { status: 'geloescht', geloescht: { datum: heute(), von: S.benutzer.name, grund: lesen(d).grund } }); }
+  const ok = await dialog('Mangel löschen', `<p>${esc(F.mangelOrt(m))}: ${esc(m.text)}</p><p class="mut">Der Mangel bleibt mit Datum, Name und Grund im Verlauf sichtbar, zählt aber nicht mehr als offen.</p>${felder([['grund', 'Grund (z. B. Fehleingabe)', 'text', { pflicht: true }]])}`, {
+    okText: 'Als gelöscht vermerken', gefahr: true, beiOk: d => { pflicht(d); speichere('mangel', m.id, { status: 'geloescht', geloescht: { datum: heute(), von: S.benutzer.name, grund: lesen(d).grund } }); }
   });
   if (ok) UI.neuZeichnen();
 };
@@ -927,9 +935,9 @@ function termine(c, a) {
   c.innerHTML = `<div class="titelzeile"><h2>Termine</h2>${ed ? `<button class="b primaer" data-a="terminPlanen" data-id="${a.id}">Termin planen</button>` : ''}</div>
     <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
     ${L.map(t => `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${t.quartal ? `Q${t.quartal}/${t.jahr}` : ''}</td><td>${esc(t.art || t.titel || '')}</td><td>${esc(t.techniker || '')}</td><td>${esc(t.notiz || '')}</td>
-    <td class="aktionen">${ed ? `<button class="b mini" data-a="terminBearbeiten" data-id="${t.id}">Bearbeiten</button>${t.erledigt ? '' : `<button class="b mini" data-a="terminErledigt" data-id="${t.id}">Erledigt</button>`}` : ''}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
+    <td class="aktionen">${ed && F.darfTermin(t) ? `<button class="b mini" data-a="terminBearbeiten" data-id="${t.id}">Bearbeiten</button>${t.erledigt ? '' : `<button class="b mini" data-a="terminErledigt" data-id="${t.id}">Erledigt</button>`}` : ''}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
 }
-A.terminErledigt = el => { speichere('termin', el.dataset.id, { erledigt: true }); UI.neuZeichnen(); };
+A.terminErledigt = el => { if (!F.darfTermin(hol(el.dataset.id))) { toast('Diesen Termin zu ändern ist für dich nicht freigegeben.', 'fehler'); return; } speichere('termin', el.dataset.id, { erledigt: true }); UI.neuZeichnen(); };
 
 // ---------------------------------------------------------------- Vorgänge: Notizen, Aufträge, Einsätze in einem Reiter
 function vorgaenge(c, a) {
@@ -952,7 +960,7 @@ function notizen(c, a) {
     <ul class="notizen">${N.map(n => `<li><small class="mut">${de(n.datum)} · ${esc(n.von || '')} · ${esc(n.art || 'Notiz')}</small><p>${esc(n.text)}</p>${ed ? `<button class="b mini" data-a="notizWeg" data-id="${n.id}">Entfernen</button>` : ''}</li>`).join('') || '<li class="leer">Keine Notizen.</li>'}</ul>
     <div class="titelzeile"><h2>Aufträge</h2>${ed && F.darfTaetig('auftraege', a) ? '<button class="b" data-a="auftragNeu">＋ Auftrag</button>' : ''}</div>
     <table class="liste k-auftrag"><thead><tr><th>Datum</th><th>Nummer</th><th>Titel</th><th>Status</th><th></th></tr></thead><tbody>
-    ${AU.map(x => `<tr><td>${de(x.datum)}</td><td><a href="#/auftrag/${x.id}">${esc(x.nummer || '')}</a>${x.intern ? ' <span class="marke grau">intern</span>' : ''}</td><td>${esc(x.titel || '')}<br><small class="mut">${esc((x.text || '').slice(0, 140))}</small>${(x.positionen || []).length ? `<br><small>${posText(x)}</small>` : ''}</td><td>${esc(x.status || '')}${x.archiv ? ' <small class="mut">(Archiv)</small>' : ''}</td><td>${ed ? `<button class="b mini" data-a="auftragBearb" data-id="${x.id}">Bearbeiten</button> ` : ''}<button class="b mini" data-a="laufzettelWord" data-id="${x.id}">Laufzettel</button></td></tr>`).join('')}</tbody></table>${AU.length ? '' : '<p class="leer">Keine Aufträge.</p>'}`;
+    ${AU.map(x => `<tr><td>${de(x.datum)}</td><td><a href="#/auftrag/${x.id}">${esc(x.nummer || '')}</a>${x.intern ? ' <span class="marke grau">intern</span>' : ''}</td><td>${esc(x.titel || '')}<br><small class="mut">${esc((x.text || '').slice(0, 140))}</small>${(x.positionen || []).length ? `<br><small>${posText(x)}</small>` : ''}</td><td>${esc(x.status || '')}${x.archiv ? ' <small class="mut">(Archiv)</small>' : ''}</td><td>${ed && (F.darfTaetig('auftraege', a) || x.intern) ? `<button class="b mini" data-a="auftragBearb" data-id="${x.id}">Bearbeiten</button> ` : ''}<button class="b mini" data-a="laufzettelWord" data-id="${x.id}">Laufzettel</button></td></tr>`).join('')}</tbody></table>${AU.length ? '' : '<p class="leer">Keine Aufträge.</p>'}`;
 }
 A.notizNeu = async () => { if (await dialog('Notiz', felder([['art', 'Art', 'wahl', { werte: ['Notiz', 'Bemerkung'], std: 'Notiz' }], ['text', 'Text', 'textlang', { pflicht: true, zeilen: 4 }]]), { beiOk: d => { pflicht(d); speichere('notiz', null, { anlage: AID, ...lesen(d), datum: heute(), von: S.benutzer.name }); } })) UI.neuZeichnen(); };
 A.notizWeg = async el => { if (await frage('Notiz entfernen', 'Diese Notiz entfernen?', 'Entfernen')) { loesche(el.dataset.id); UI.neuZeichnen(); } };
@@ -1002,6 +1010,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
     breit: true, beiOk: d => {
       pflicht(d); const x = lesen(d);
       if (w.intern) x.nummer = w.nummer;
+      if (x.frist && x.frist < x.datum) bestaetigen(d, `Die Frist (${de(x.frist)}) liegt vor dem Auftragsdatum (${de(x.datum)}).`);
       if (x.datum > `${+heute().slice(0, 4) + 5}${heute().slice(4)}` || x.datum < '2000-01-01') throw new Error('Das Datum muss zwischen 2000 und fünf Jahren in der Zukunft liegen.');
       if (liste('auftrag', y => y.id !== id && klein(y.nummer) === klein(x.nummer)).length) throw new Error(`Die Auftragsnummer ${x.nummer} gibt es schon.`);
       let ziel = aid;
@@ -1021,8 +1030,8 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
     }
   }, d => { if (id) d.dataset.auftrag = id; d.dataset.anlage = aid || w.anlage || '';
     if (id) return;
-    // Vorschläge folgen Auftragsart und Anlage, bis jemand das Feld selbst ändert (VB.folgtArt); Haken bei „Grund des Besuches“ setzt nur die Auftragsart
-    let vorschlag = '', tkVor = w.techniker || '';
+    // Vorschläge folgen Auftragsart und Anlage, bis jemand das Feld selbst ändert (VB.folgtArt); Haken bei „Grund des Besuches“ setzt die Auftragsart und nimmt sie beim Wechsel zurück
+    let vorschlag = '', tkVor = w.techniker || '', grundVor = [];
     const vorbelegen = () => {
       const an = hol(aid || $('#au-anlage', d)?.value), v = VB.auftragVorgabe({ anlage: an, objekt: F.objektVon(an), art: $('#f-auart', d)?.value || '' }), t = $('#f-titel', d), tk = $('#f-techniker', d);
       if (t) { t.value = VB.folgtArt(t.value, vorschlag, v.titel); vorschlag = v.titel; }
@@ -1030,7 +1039,14 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
       return v;
     };
     d.addEventListener('change', e => {
-      if (e.target.id === 'f-auart') { for (const g of vorbelegen().grund) { const c = d.querySelector(`[data-augrund="${g}"]`); if (c) c.checked = true; } return; }
+      if (e.target.dataset?.augrund) { grundVor = grundVor.filter(g => g !== e.target.dataset.augrund); return; }      // selbst gesetzt: folgt der Auftragsart nicht mehr
+      if (e.target.id === 'f-auart') {
+        const haken = g => d.querySelector(`[data-augrund="${g}"]`), neu = vorbelegen().grund;
+        for (const g of grundVor) if (!neu.includes(g) && haken(g)) haken(g).checked = false;      // Haken der vorigen Auftragsart zurücknehmen
+        grundVor = [...grundVor.filter(g => neu.includes(g)), ...neu.filter(g => haken(g) && !haken(g).checked)];
+        for (const g of neu) if (haken(g)) haken(g).checked = true;
+        return;
+      }
       if (e.target.id !== 'au-anlage') return;
       // Anlage gewählt (nur „＋ Auftrag“ im Reiter Aufträge): alles, was an der Anlage hängt, nachziehen
       const an = hol(e.target.value); d.dataset.anlage = an?.id || ''; vorbelegen();

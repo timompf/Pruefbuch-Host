@@ -4,7 +4,7 @@
 // Ein Auftrag ist mein, wenn `auftrag.techniker` mein ist ODER eine seiner Phasen (Prüfung/Einsatz mit `auftrag` = Auftrags-Id) mir gehört.
 // Priorität ist das vorhandene Auftragsfeld `prioritaet` ('', 'Niedrig', 'Mittel', 'Hoch'). `pausiert === true` am Vorgang ist das gemeinsame Team-Feld.
 
-const TAGE = 7, WARTUNG_TAGE = 30, MAX_TERMINE = 10;
+const TAGE = 7, WARTUNG_TAGE = 30, MAX_TERMINE = 10, MAX_OFFEN = 5;
 const PRIO_RANG = { Hoch: 0, Mittel: 1 };
 const plusTage = (datum, n) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(datum || ''); if (!m) return ''; return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + n)).toISOString().slice(0, 10); };
 /** „Dringend“: Priorität Hoch oder Frist innerhalb der nächsten 7 Tage (auch überfällig); heute = 'YYYY-MM-DD' */
@@ -17,7 +17,7 @@ const mein = (istMein, v) => (Array.isArray(v) ? v : [v]).some(n => typeof n ===
 const fertig = a => !!a.archiv || String(a.status || '').trim().toLowerCase() === 'abgeschlossen';
 const klein = s => String(s || '').toLowerCase();
 
-/** Alles für „Mein Bereich“ → { termine, dringend, vorgaenge, auftraege, wartungen, kunden }.
+/** Alles für „Mein Bereich“ → { termine, termineOffen, dringend, vorgaenge, auftraege, wartungen, kunden }.
  *  Eingabe: { daten: { anlage, termin, auftrag, pruefung, einsatz, aufgabe }, istMein(name), heute: 'YYYY-MM-DD',
  *  faellig(anlage) → { datum, ueberfaellig } | null, kundeVon(anlage) → { id, name } | null,
  *  kundeName?(kundenId) → Name (Auftragskunde `auftrag.kunde`), auftragFertig?(auftrag) → bool (Standard: archiv oder Status „abgeschlossen“; die Oberfläche übergibt `F.auftragFertig`), anlageTitel?(anlage) → Text (Anzeige), phaseName?(vorgang) → Text,
@@ -40,6 +40,12 @@ export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName
   const meineAn = anlagen.filter(a => mein(istMein, a.techniker));
   const termine = liste(daten, 'termin').filter(t => mein(istMein, t.techniker) && t.datum && t.datum >= heute && !t.erledigt)
     .sort((x, y) => String(x.datum).localeCompare(y.datum) || String(x.zeit || '').localeCompare(String(y.zeit || ''))).slice(0, MAX_TERMINE);
+
+  // vergangen, aber nicht erledigt (27.12.2026): die neuesten MAX_OFFEN. Eigene Termine (Besprechung, Urlaub) kennen kein „erledigt“; Termine beendeter Vorgänge und Aufträge zählen nicht
+  const AUF = new Map(liste(daten, 'auftrag').map(x => [x.id, x])), VGA = new Map([...liste(daten, 'einsatz'), ...liste(daten, 'pruefung')].map(x => [x.id, x]));
+  const beendet = t => { const au = AUF.get(t.auftrag), v = VGA.get(t.vorgang); return !!(au && (auftragFertig || fertig)(au)) || !!(v && ['abgeschlossen', 'abgebrochen'].includes(v.status)); };
+  const termineOffen = liste(daten, 'termin').filter(t => mein(istMein, t.techniker) && t.datum && t.datum < heute && !t.erledigt && (t.anlage || t.auftrag) && !beendet(t))
+    .sort((x, y) => String(y.datum).localeCompare(x.datum)).slice(0, MAX_OFFEN).reverse();
 
   const bezugAu = (au, vg) => { const v = vg && phaseVon.get(vg); const k = au ? kundeNameVonAuftrag(au) : '';
     return { auftrag: au ? au.id : '', nummer: au ? au.nummer || '' : '', ...(v ? { phase: v.id, phaseName: phaseName ? phaseName(v) : v.art || '' } : {}), kunde: k }; };
@@ -88,7 +94,7 @@ export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName
   // fertig gemeldete Aufträge (für das Büro: alle, nicht nur eigene), älteste Meldung zuerst
   const gemeldet = liste(daten, 'auftrag').filter(a => !a.intern && !(auftragFertig || fertig)(a) && istGemeldet(a)).sort((x, y) => zeitVon(x.gemeldet).localeCompare(zeitVon(y.gemeldet)) || String(x.id).localeCompare(String(y.id)))
     .map(a => ({ id: a.id, nummer: a.nummer || '', titel: a.titel || '', kunde: kundeNameVonAuftrag(a) || '', zeit: zeitVon(a.gemeldet), von: a.gemeldet.von || '', hinweis: a.gemeldet.hinweis || '' }));
-  return { termine, dringend, vorgaenge, auftraege, wartungen, kunden, gemeldet };
+  return { termine, termineOffen, dringend, vorgaenge, auftraege, wartungen, kunden, gemeldet };
 }
 
 /** Meine Vorgänge filtern: `suche` (alle Wörter im Suchtext, ohne Groß/Klein), `stand` ('laufend'|'pausiert'|'offen'|'alle'/leer; „offen“ = Auftrag noch nie gestartet), `art` ('pruefung'|'einsatz'|'auftrag'/leer). */

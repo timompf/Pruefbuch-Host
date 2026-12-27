@@ -39,8 +39,9 @@ function bericht() {
     r.fuss = `Gesamt ${ist} von ${soll} Wartungen im Jahr ${LI.jahr} durchgeführt${soll ? ` (${Math.round(ist / soll * 100)} %)` : ''}.`;
   } else if (LI.bericht === 'auftraege') {
     r.kopf = ['Kunde', 'Objekt', 'Anlage', 'Datum', 'Nummer', 'Titel', 'Stand', 'Positionen'];
-    for (const x of F.offeneAuftraege().filter(x => ids.has(x.anlage)).sort((p, q) => sortDe(p.datum, q.datum))) {
-      r.zeilen.push([...anl(hol(x.anlage)), de(x.datum), x.nummer || '', x.titel || '', x.status || '', (x.positionen || []).map(p => `${p.anz} ${p.einheit} ${p.artikel}`).join('; ')]); r.links.push(`#/anlage/${x.anlage}/notizen`);
+    for (const x of F.offeneAuftraege().filter(x => F.auftragAnlagen(x).some(i => ids.has(i))).sort((p, q) => sortDe(p.datum, q.datum))) {
+      const an = F.auftragAnlagen(x).find(i => ids.has(i));
+      r.zeilen.push([...anl(hol(an)), de(x.datum), x.nummer || '', x.titel || '', x.status || '', (x.positionen || []).map(p => `${p.anz} ${p.einheit} ${p.artikel}`).join('; ')]); r.links.push(`#/auftrag/${x.id}`);
     }
   } else if (LI.bericht === 'ungeprueft') {
     r.kopf = ['Kunde', 'Objekt', 'Anlage', 'Melder gesamt', 'Geprüft', 'Ungeprüft', 'Ungeprüfte Melder (MG/Nr.)'];
@@ -65,7 +66,7 @@ function bericht() {
   } else if (LI.bericht === 'akkutausch') {
     r.kopf = ['Kunde', 'Objekt', 'Anlage', 'Netzteil', 'Akkus', 'Einbau', 'Tausch fällig'];
     const je = {};
-    for (const a of AL) for (const n of a.netz || []) {
+    for (const a of AL) for (const n of F.notstromDa(a) ? a.netz || [] : []) {
       const t = F.tauschAm(n.einbau); if (!t || t > LI.stichtag) continue;
       const anz = +n.anz || 1, j = Math.max(+t.slice(0, 4), jj()); je[j] = (je[j] || 0) + anz;
       r.zeilen.push([...anl(a), n.ort || '', `${n.anz ? n.anz + ' × ' : ''}${n.ah ? n.ah + ' Ah' : ''} ${n.akku || ''}`.trim(), de(n.einbau), de(t)]); r.links.push(`#/anlage/${a.id}/technik`);
@@ -194,8 +195,8 @@ export function statistikAnsicht(el) {
     return { q, soll, ist, pr: P.filter(p => +p.quartal === q && !F.KEINE_WARTUNG.has(p.art)).length };
   });
   const E = liste('einsatz', e => (e.datum || '').startsWith(String(j)));
-  const proTech = {}; for (const p of P) { const t = p.techniker || p.pruefer || '–'; proTech[t] = (proTech[t] || 0) + 1; }
-  const M = liste('mangel'), neu = M.filter(m => (m.datum || '').startsWith(String(j))).length, ab = M.filter(m => m.status === 'behoben' && (m.behoben?.datum || '').startsWith(String(j))).length;
+  const proTech = {}; for (const p of P) { const T = [].concat(p.techniker || p.pruefer || []).filter(Boolean); for (const t of T.length ? new Set(T) : ['–']) proTech[t] = (proTech[t] || 0) + 1; }      // mehrere Techniker: je Person gezählt
+  const M = liste('mangel'), neu = M.filter(m => F.mangelSichtbar(m) && (m.datum || '').startsWith(String(j))).length, ab = M.filter(m => m.status === 'behoben' && (m.behoben?.datum || '').startsWith(String(j))).length;
   const kachel = (zahl, text) => `<div class="kachel"><b>${zahl}</b><span>${esc(text)}</span></div>`;
   const balken = (wert, max) => `<span class="balken"><i style="width:${max ? Math.round(wert / max * 100) : 0}%"></i></span>`;
   const maxT = Math.max(0, ...Object.values(typen));
