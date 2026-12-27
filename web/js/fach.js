@@ -9,6 +9,7 @@ import * as TB from './tab.js';
 import * as GT from './geraete.js';
 import * as PE from './personen.js';
 import * as RR from './rollenrechte.js';
+import { nennSpannung } from './angaben.js';
 
 export let KAT = null;
 let BASIS = null;
@@ -357,7 +358,7 @@ const plusJahre = (v, n) => { const d = datumTeile(v); return d && n ? `${d.j + 
 // ---------- Netzteile und Akkus
 export const faktor = n => zahl(n.bf || listen().faktor?.[0] || '1,25') || 1;
 export function stunden(n) {
-  const ah = zahl(n.ah), anz = zahl(n.anz) || 0, ub = zahl(n.ub) || 24, ir = zahl(n.ir), ia = zahl(n.ia) || 0;
+  const ah = zahl(n.ah), anz = zahl(n.anz) || 0, ub = nennSpannung(n), ir = zahl(n.ir), ia = zahl(n.ia) || 0;
   const kap = ah * Math.floor(anz / (ub / 12)), h = (kap / faktor(n) - ia * 0.5 / 1000) / (ir / 1000);
   return ir > 0 && isFinite(h) ? Math.max(0, h) : null;
 }
@@ -378,7 +379,7 @@ export function ueberbrueckungText(n) {
 export function tauschAm(einbau) { return plusJahre(einbau, +(hol('vorgaben')?.akkuJahre) || 4); }
 /** Hinweise zu Messwerten – Grenzen (die Akkus haben 12 V; bei 24 V zwei in Reihe) */
 export function messHinweise(n) {
-  const f = (zahl(n.ub) || 12) / 12, h = [], v = k => { const z = zahl(n[k]); return isFinite(z) ? z : null; }, k1 = x => x.toFixed(1).replace('.', ',');
+  const f = nennSpannung(n) / 12, h = [], v = k => { const z = zahl(n[k]); return isFinite(z) ? z : null; }, k1 = x => x.toFixed(1).replace('.', ',');
   const ul = v('ul'), ua = v('ua'), t = v('temp'), ir = v('ir'), ia = v('ia');
   if (ul !== null && (ul < 13 * f || ul > 14.4 * f)) h.push(`Ladespannung ${n.ul} V ist ungewöhnlich (üblich etwa ${k1(13 * f)} bis ${k1(14.4 * f)} V)`);
   if (ua !== null && (ua < 11 * f || ua > 14.4 * f)) h.push(`Akkuspannung ${n.ua} V ist ungewöhnlich (üblich etwa ${k1(11 * f)} bis ${k1(14.4 * f)} V)`);
