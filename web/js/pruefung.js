@@ -390,7 +390,7 @@ const MESS = [['ul', 'Ladespannung (V)'], ['ua', 'Akkuspannung (V)'], ['ir', 'Ru
 function netz(c, p, a) {
   const L = a.netz || [];
   c.innerHTML = `<h2>Netzteile und Akkus</h2><p class="mut">Akku-Einbaudatum zuerst (bearbeitbar), Temperatur zuletzt. Die Überbrückungszeit wird berechnet; reicht sie nicht, wird beim Abschließen ein Mangel angelegt.</p>
-    ${L.map(n => { const w = { einbau: n.einbau, ...(p.netz?.[n.id] || {}) }, nn = { ...n, ...w }, h = F.ueberbrueckung(nn).h, hin = F.messHinweise(nn);
+    ${L.map(n => { const w = { einbau: n.einbau, ...(p.netz?.[n.id] || {}) }, nn = { ...n, ...w }, h = F.ueberbrueckung(nn).h, hin = F.messHinweise(nn, false);
       return `<div class="karte netzteil"><h3>${esc(n.ort)} <small class="mut">${esc(F.akkuName(n))} ${n.anz ? esc(n.anz) + ' × ' : ''}${n.ah ? esc(n.ah) + ' Ah' : ''} · ${esc(n.ub || '')} V · gefordert ${esc(n.din || '–')} h</small></h3>
       <div class="raster">${felder([['einbau', 'Einbaudatum Akku', 'datum'], ...MESS.map(([k, t]) => [k, t, 'zahl'])], w, `nt-${n.id}-`)}
       <label class="feld"><span>Überbrückung (h, berechnet)</span><output class="${h !== null && zahl(n.din) && h < zahl(n.din) ? 'rot' : ''}">${h === null ? '–' : komma(h, 1)}</output>${h === null || F.ueberbrueckung(nn).richtwert ? `<small class="mut">${esc(F.ueberbrueckungText(nn).replace(/^[\d,]+ h – /, ''))}</small>` : ''}</label></div>

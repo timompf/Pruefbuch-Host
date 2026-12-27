@@ -51,10 +51,22 @@ export function nennSpannung(n) {
   const ub = num(n?.ub); if (ub > 0) return ub;
   const m = [num(n?.ul), num(n?.ua)].find(x => x > 0); return m && m < 20 ? 12 : 24;
 }
+/** eigene Ladespannung eines Netzteils (Feld ulv): „14,4–14,6“, „14,4 bis 14,6 V“ oder ein Wert (± 0,2 V) → [von, bis] oder null */
+function ladeAngabe(text) {
+  const T = String(text ?? '').replace(/V\s*$/i, '').split(/\s*(?:-|–|bis)\s*/).map(num); if (T.length > 2 || !T.every(x => x > 0)) return null;
+  const [von, bis] = T.length === 2 ? T : [T[0] - 0.2, T[0] + 0.2]; return von <= bis ? [von, bis] : null;
+}
+/** Grenzen der Ladespannung für alle Hinweise: Angabe am Netzteil, sonst Erhaltungsladung 13,4 bis 13,9 V je 12-V-Akku (Timon 27.12.2026) */
+export function ladeGrenzen(n) {
+  const e = ladeAngabe(n?.ulv), f = nennSpannung(n) / 12, r = x => Math.round(x * 100) / 100;
+  return e ? { von: r(e[0]), bis: r(e[1]), eigen: true } : { von: r(13.4 * f), bis: r(13.9 * f), eigen: false };
+}
+export const ladeAusserhalb = n => { const u = num(n?.ul), g = ladeGrenzen(n); return isFinite(u) && (u < g.von || u > g.bis); };
 const NETZ_ZAHLEN = { ah: 'Nennkapazität', ul: 'Ladespannung', ua: 'Akkuspannung', ir: 'Ruhestrom', ia: 'Alarmstrom' };
 /** Zahlenfelder eines Netzteils prüfen (wirft den Fehlertext) */
 export function netzZahlen(n) {
   for (const [k, name] of Object.entries(NETZ_ZAHLEN)) zahlAngabe(n?.[k], name, { min: 0, max: 1e5 });
+  if (String(n?.ulv ?? '').trim() && !ladeAngabe(n.ulv)) throw new Error('Ladespannung laut Hersteller: bitte einen Bereich wie „14,4–14,6“ oder einen Wert eintragen.');
   zahlAngabe(n?.temp, 'Temperatur', { min: -40, max: 100 });
   const a = zahlAngabe(n?.anz, 'Anzahl Akkus', { min: 0, max: 100 }); if (a !== null && !Number.isInteger(a)) throw new Error('Anzahl Akkus: bitte eine ganze Zahl eintragen.');
 }

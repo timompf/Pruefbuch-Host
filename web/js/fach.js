@@ -9,7 +9,7 @@ import * as TB from './tab.js';
 import * as GT from './geraete.js';
 import * as PE from './personen.js';
 import * as RR from './rollenrechte.js';
-import { nennSpannung } from './angaben.js';
+import { nennSpannung, ladeGrenzen, ladeAusserhalb } from './angaben.js';
 
 export let KAT = null;
 let BASIS = null;
@@ -378,11 +378,12 @@ export function ueberbrueckungText(n) {
 }
 export function tauschAm(einbau) { return plusJahre(einbau, +(hol('vorgaben')?.akkuJahre) || 4); }
 /** Hinweise zu Messwerten – Grenzen (die Akkus haben 12 V; bei 24 V zwei in Reihe) */
-export function messHinweise(n) {
+export function messHinweise(n, lade = true) {   // lade = false: die Ladespannung meldet dort schon plaus.js (plausNetz)
   const f = nennSpannung(n) / 12, h = [], v = k => { const z = zahl(n[k]); return isFinite(z) ? z : null; }, k1 = x => x.toFixed(1).replace('.', ',');
-  const ul = v('ul'), ua = v('ua'), t = v('temp'), ir = v('ir'), ia = v('ia');
-  if (ul !== null && (ul < 13 * f || ul > 14.4 * f)) h.push(`Ladespannung ${n.ul} V ist ungewöhnlich (üblich etwa ${k1(13 * f)} bis ${k1(14.4 * f)} V)`);
-  if (ua !== null && (ua < 11 * f || ua > 14.4 * f)) h.push(`Akkuspannung ${n.ua} V ist ungewöhnlich (üblich etwa ${k1(11 * f)} bis ${k1(14.4 * f)} V)`);
+  const ua = v('ua'), t = v('temp'), ir = v('ir'), ia = v('ia');
+  const g = ladeGrenzen(n), uaMax = Math.max(14.4 * f, g.bis);
+  if (lade && ladeAusserhalb(n)) h.push(`Ladespannung ${n.ul} V ist ungewöhnlich (${g.eigen ? 'laut Hersteller' : 'üblich'} ${k1(g.von)} bis ${k1(g.bis)} V)`);
+  if (ua !== null && (ua < 11 * f || ua > uaMax)) h.push(`Akkuspannung ${n.ua} V ist ungewöhnlich (üblich etwa ${k1(11 * f)} bis ${k1(uaMax)} V)`);
   if (t !== null && (t < 0 || t > 40)) h.push(`Temperatur ${n.temp} °C ist ungewöhnlich`);
   if (ir !== null && ia !== null && ia < ir) h.push('Alarmstrom ist kleiner als Ruhestrom');
   const ub = ueberbrueckung(n), st = ub.h; if (st !== null && zahl(n.din) && st < zahl(n.din)) h.push(`Überbrückungszeit ${k1(st)} h unter gefordert ${n.din} h${ub.richtwert ? ' (Richtwert: Alarmstrom = 2 × Ruhestrom)' : ''}`);

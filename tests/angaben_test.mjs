@@ -42,6 +42,14 @@ t('Melderalter: unlesbar oder in der Zukunft', () => {
 t('Betriebsspannung: Angabe, sonst Messwert, sonst 24 V', () => {
   assert.equal(G.nennSpannung({ ub: '12' }), 12); assert.equal(G.nennSpannung({ ub: '24' }), 24); assert.equal(G.nennSpannung({}), 24); assert.equal(G.nennSpannung({ ul: '13,7' }), 12); assert.equal(G.nennSpannung({ ul: '27,3' }), 24); assert.equal(G.nennSpannung({ ua: '12,9' }), 12);
 });
+t('Ladespannung: eine Grenze je 12 V, abweichende Angabe am Netzteil', () => {
+  assert.deepEqual(G.ladeGrenzen({ ub: '24' }), { von: 26.8, bis: 27.8, eigen: false }); assert.deepEqual(G.ladeGrenzen({ ub: '12' }), { von: 13.4, bis: 13.9, eigen: false });
+  for (const v of ['14,4–14,6', '14.4 - 14.6', '14,4 bis 14,6 V']) assert.deepEqual(G.ladeGrenzen({ ub: '12', ulv: v }), { von: 14.4, bis: 14.6, eigen: true }, v);
+  assert.deepEqual(G.ladeGrenzen({ ub: '12', ulv: '14,5' }), { von: 14.3, bis: 14.7, eigen: true });
+  assert.equal(G.ladeAusserhalb({ ub: '12', ul: '14,5' }), true); assert.equal(G.ladeAusserhalb({ ub: '12', ul: '14,5', ulv: '14,4–14,6' }), false); assert.equal(G.ladeAusserhalb({ ub: '12', ul: '13,6', ulv: '14,4–14,6' }), true);
+  assert.equal(G.ladeAusserhalb({ ub: '24', ul: '28,2' }), true); assert.equal(G.ladeAusserhalb({ ub: '24', ul: '27,8' }), false); assert.equal(G.ladeAusserhalb({ ub: '24', ul: '' }), false);
+  assert.throws(() => G.netzZahlen({ ulv: 'hoch' }), /Hersteller/); assert.throws(() => G.netzZahlen({ ulv: '14,6–14,4' }), /Hersteller/); G.netzZahlen({ ulv: '14,4–14,6' }); G.netzZahlen({ ulv: '' });
+});
 t('Netzteil: Rückfragen und Fehler', () => {
   assert.deepEqual(G.netzFragen({ ub: '24', anz: '2', einbau: '2024-01-01' }, H), []); assert.deepEqual(G.netzFragen({}, H), []);
   assert.match(G.netzFragen({ ub: '24', anz: '3' }, H)[0], /24 V/); assert.match(G.netzFragen({ einbau: '2027-01-01' }, H)[0], /Zukunft/);
