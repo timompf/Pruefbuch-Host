@@ -4,7 +4,7 @@
 import { istHandy } from './breite.js';
 
 /** Hauptseiten (Ziele des Hauptmenüs); alles andere ist eine Seite darunter */
-export const HAUPT = ['', 'mein', 'kalender', 'termine', 'vorgaenge', 'wiki', 'listen', 'statistik', 'einstellungen'];
+export const HAUPT = ['', 'mein', 'kalender', 'termine', 'notdienst', 'vorgaenge', 'wiki', 'listen', 'statistik', 'einstellungen'];
 /** Direkte Ziele unten; „Mehr“ öffnet das gewohnte Menüfeld mit allen Einträgen */
 export const FUSS = ['#/mein', '#/termine', '#/', '#/vorgaenge'];
 /** Was steht wo? menue: Hauptmenü unten, kopf: Zurück-Pfeil und Name oben. Bei offener Tastatur bleibt unten frei. */

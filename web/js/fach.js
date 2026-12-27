@@ -9,6 +9,7 @@ import * as TB from './tab.js';
 import * as GT from './geraete.js';
 import * as PE from './personen.js';
 import * as RR from './rollenrechte.js';
+import { nennSpannung, ladeGrenzen, ladeAusserhalb } from './angaben.js';
 
 export let KAT = null;
 let BASIS = null;
@@ -93,7 +94,7 @@ export const LOESCHEN = { kunde: 2, objekt: 2, anlage: 2, pruefung: 2, mangel: 2
 /** Darf dieses Konto Datensätze der Art löschen – und damit auch gelöschte wiederherstellen (P1.2, ohne Sonderregel „laufende Prüfung verwerfen“)? */
 /** Arten, deren Löschen ein Verwaltungsrecht braucht (21.12.2026) – Kopie von VERW_LOESCHEN in server.py */
 export const VERW_LOESCHEN = { kunde: 'loeschen', objekt: 'loeschen', anlage: 'loeschen', pruefung: 'loeschen', klaerung: 'import', wiki: 'wiki',
-  plan: 'dateien', mangel: 'dateien', ereignisse: 'dateien', person: 'personen' };
+  plan: 'dateien', mangel: 'dateien', ereignisse: 'dateien', person: 'personen', notdienst: 'notdienst', notdiensttausch: 'notdienst' };
 export const darfLoeschen = art => VERW_LOESCHEN[art] ? darf(1) && darfVerw(VERW_LOESCHEN[art]) : stufe() >= (LOESCHEN[art] ?? 1);
 /** Verwaltungsrecht (löschen, import, wiki, kopplung) – Konto vor Rolle, Administrator immer (21.12.2026) */
 export const darfVerw = recht => RR.darfVerw(S.benutzer, recht, hol('rollenrechte'));
@@ -357,7 +358,7 @@ const plusJahre = (v, n) => { const d = datumTeile(v); return d && n ? `${d.j + 
 // ---------- Netzteile und Akkus
 export const faktor = n => zahl(n.bf || listen().faktor?.[0] || '1,25') || 1;
 export function stunden(n) {
-  const ah = zahl(n.ah), anz = zahl(n.anz) || 0, ub = zahl(n.ub) || 24, ir = zahl(n.ir), ia = zahl(n.ia) || 0;
+  const ah = zahl(n.ah), anz = zahl(n.anz) || 0, ub = nennSpannung(n), ir = zahl(n.ir), ia = zahl(n.ia) || 0;
   const kap = ah * Math.floor(anz / (ub / 12)), h = (kap / faktor(n) - ia * 0.5 / 1000) / (ir / 1000);
   return ir > 0 && isFinite(h) ? Math.max(0, h) : null;
 }
@@ -377,11 +378,12 @@ export function ueberbrueckungText(n) {
 }
 export function tauschAm(einbau) { return plusJahre(einbau, +(hol('vorgaben')?.akkuJahre) || 4); }
 /** Hinweise zu Messwerten – Grenzen (die Akkus haben 12 V; bei 24 V zwei in Reihe) */
-export function messHinweise(n) {
-  const f = (zahl(n.ub) || 12) / 12, h = [], v = k => { const z = zahl(n[k]); return isFinite(z) ? z : null; }, k1 = x => x.toFixed(1).replace('.', ',');
-  const ul = v('ul'), ua = v('ua'), t = v('temp'), ir = v('ir'), ia = v('ia');
-  if (ul !== null && (ul < 13 * f || ul > 14.4 * f)) h.push(`Ladespannung ${n.ul} V ist ungewöhnlich (üblich etwa ${k1(13 * f)} bis ${k1(14.4 * f)} V)`);
-  if (ua !== null && (ua < 11 * f || ua > 14.4 * f)) h.push(`Akkuspannung ${n.ua} V ist ungewöhnlich (üblich etwa ${k1(11 * f)} bis ${k1(14.4 * f)} V)`);
+export function messHinweise(n, lade = true) {   // lade = false: die Ladespannung meldet dort schon plaus.js (plausNetz)
+  const f = nennSpannung(n) / 12, h = [], v = k => { const z = zahl(n[k]); return isFinite(z) ? z : null; }, k1 = x => x.toFixed(1).replace('.', ',');
+  const ua = v('ua'), t = v('temp'), ir = v('ir'), ia = v('ia');
+  const g = ladeGrenzen(n), uaMax = Math.max(14.4 * f, g.bis);
+  if (lade && ladeAusserhalb(n)) h.push(`Ladespannung ${n.ul} V ist ungewöhnlich (${g.eigen ? 'laut Hersteller' : 'üblich'} ${k1(g.von)} bis ${k1(g.bis)} V)`);
+  if (ua !== null && (ua < 11 * f || ua > uaMax)) h.push(`Akkuspannung ${n.ua} V ist ungewöhnlich (üblich etwa ${k1(11 * f)} bis ${k1(uaMax)} V)`);
   if (t !== null && (t < 0 || t > 40)) h.push(`Temperatur ${n.temp} °C ist ungewöhnlich`);
   if (ir !== null && ia !== null && ia < ir) h.push('Alarmstrom ist kleiner als Ruhestrom');
   const ub = ueberbrueckung(n), st = ub.h; if (st !== null && zahl(n.din) && st < zahl(n.din)) h.push(`Überbrückungszeit ${k1(st)} h unter gefordert ${n.din} h${ub.richtwert ? ' (Richtwert: Alarmstrom = 2 × Ruhestrom)' : ''}`);
@@ -496,12 +498,16 @@ export function jahresStand(aid, j, ohne) {
 export const AENDERUNG = 'Anlagenänderung';
 export const ibnArt = art => art === 'Inbetriebnahme' || art === 'Meldertausch' || art === AENDERUNG;
 export const KEINE_WARTUNG = new Set(['Inbetriebnahme', 'Meldertausch', AENDERUNG]);
+/** Quartal nur bei Prüfungsterminen (27.12.2026): Wartung und Inspektion gehören zum Quartal, alle anderen Termine nur zu ihrem Datum. Ohne Art (älterer Bestand) = Wartung */
+export const terminMitQuartal = art => !art || /^(wartung|inspektion)(?![a-zäöüß])/i.test(String(art).trim());
+/** Anzeige „Q4/2026“ eines Termins; frühere Termine ohne Datum behalten ihr Quartal, sonst wüsste man nicht, wann sie geplant sind */
+export const terminQuartal = t => t.quartal && (terminMitQuartal(t.art) || !t.datum) ? `Q${t.quartal}/${t.jahr}` : '';
 export function quartalStatus(a, j, q) {
   const soll = (a.soll || [true, true, true, true])[q - 1];
   const fertig = pruefungenVon(a.id).find(p => gueltig(p) && +p.jahr === +j && +p.quartal === q && !KEINE_WARTUNG.has(p.art))
     || ((a.stand || {})[j] || [])[q - 1]?.match?.(/^\d{4}-\d\d-\d\d|^\d\d\.\d\d\.\d{4}/);
   if (fertig) return { s: 'ok', p: fertig.id ? fertig : null };
-  const t = listeVon('termin', 'anlage', a.id, t => t.anlage === a.id && !t.erledigt && (+t.jahr === +j && +t.quartal === q || (!t.quartal && jahrVon(t.datum) === +j && quartalVon(t.datum) === q))).sort((x, y) => sortDe(x.datum, y.datum))[0];
+  const t = listeVon('termin', 'anlage', a.id, t => t.anlage === a.id && !t.erledigt && terminMitQuartal(t.art) && (+t.jahr === +j && +t.quartal === q || (!t.quartal && jahrVon(t.datum) === +j && quartalVon(t.datum) === q))).sort((x, y) => sortDe(x.datum, y.datum))[0];
   if (t) return { s: 'plan', t };
   if (pruefungenVon(a.id).some(p => p.status === 'laufend' && +p.jahr === +j && +p.quartal === q)) return { s: 'plan', laeuft: true };
   if (soll && +a.intervall > 12 && (a.soll || []).filter(Boolean).length === 1) {   // seltener als jährlich (z. B. alle 24 Monate): nicht fällig, solange die letzte Wartung jung genug ist
@@ -577,8 +583,8 @@ export const auftragFertig = x => x.archiv || x.status === listen().auftragstatu
 /** offene echte Aufträge; interne Aufträge (zu Einsätzen ohne Auftrag) zählen hier nicht */
 export const offeneAuftraege = aid => { const f = x => (!aid || auftragHat(x, aid)) && !x.intern && !auftragFertig(x); return aid ? listeVon('auftrag', 'anlage', aid, f) : liste('auftrag', f); };
 /** Anlagen eines Auftrags (seit 1.7.0 mehrere; anlage bleibt die erste) */
-/** Termine, die der Abschluss einer Wartung/Inspektion erledigt: offene Termine der Anlage im Quartal – ohne Auftrags- und Serientermine (1.9.0) */
-export const quartalsTermine = (aid, jahr, quartal) => liste('termin', t => t.anlage === aid && !t.erledigt && !t.auftrag && !t.serie && +t.jahr === +jahr && +t.quartal === +quartal);
+/** Termine, die der Abschluss einer Wartung/Inspektion erledigt: offene Prüfungstermine der Anlage im Quartal – ohne Auftrags- und Serientermine (1.9.0) */
+export const quartalsTermine = (aid, jahr, quartal) => liste('termin', t => t.anlage === aid && !t.erledigt && !t.auftrag && !t.serie && terminMitQuartal(t.art) && +t.jahr === +jahr && +t.quartal === +quartal);
 export const auftragAnlagen = au => au?.anlagen?.length ? [...au.anlagen] : au?.anlage ? [au.anlage] : [];
 export const auftragHat = (au, aid) => auftragAnlagen(au).includes(aid);
 /** Vorgänge, die mit einem Auftrag verknüpft sind (Prüfungen wie IBN/Meldertausch und Einsätze), nach Datum */

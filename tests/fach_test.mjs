@@ -8,6 +8,7 @@ const kern = fs.readFileSync(BASIS + '/web/js/kern.js', 'utf8');
 const zahlSrc = kern.match(/export (const zahl[^\n]*|function zahl[\s\S]*?\n})/);
 const pre = `const RR = await import('${pathToFileURL(BASIS + '/web/js/rollenrechte.js').href}');
 const ST = await import('${pathToFileURL(BASIS + '/web/js/stamm.js').href}');
+const { nennSpannung, ladeGrenzen, ladeAusserhalb } = await import('${pathToFileURL(BASIS + '/web/js/angaben.js').href}');
 const VG = {}; const DBT = { objekt: [], anlage: [] }; const hol = id => id === 'vorgaben' ? VG : Object.values(DBT).flat().find(x => x && x.id === id) || null; const liste = (art, f) => (DBT[art] || []).filter(x => !f || f(x)); const listeVon = (art, feld, wert, f) => liste(art, x => (x[feld] === wert || (x.anlagen || []).includes(wert)) && (!f || f(x))); const S = { benutzer: { rolle: 'Administrator' } };
 const sortDe = (a, b) => String(a||'').localeCompare(String(b||'')); const klein = s => String(s||'').toLowerCase(); const heute = () => '2026-12-04';
 const jahrVon = d => +String(d).slice(0,4); const quartalVon = d => Math.ceil(+String(d).slice(5,7)/3); const esc = s => s; const de = s => s;
@@ -21,6 +22,10 @@ let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console
 t(Math.abs(F.stunden({ ah: '12', anz: '2', ub: '24', ir: '200', ia: '800', bf: '1,25' }) - 46) < 1e-9, 'Überbrückung 24 V', F.stunden({ ah: '12', anz: '2', ub: '24', ir: '200', ia: '800', bf: '1,25' }));
 t(Math.abs(F.stunden({ ah: '7,2', anz: '2', ub: '12', ir: '100', ia: '500', bf: '1,25' }) - (14.4/1.25-0.25)/0.1) < 1e-9, 'zwei parallel an 12 V');
 t(F.stunden({ ah: '12', anz: '1', ub: '24', ir: '200' }) === 0, 'ein Akku an 24 V = keine Kapazität');
+// 27.12.2026: Ladespannung – eine Grenze, Netzteil mit hoher Ladespannung (14,4 bis 14,6 V) ohne Hinweis
+t(F.messHinweise({ ub: '24', ul: '28,2' }).some(x => x.includes('26,8 bis 27,8')), 'Ladespannung 28,2 V an 24 V gemeldet', F.messHinweise({ ub: '24', ul: '28,2' }));
+t(!F.messHinweise({ ub: '12', ul: '14,5', ua: '14,5', ulv: '14,4–14,6' }).length, 'hohe Ladespannung laut Hersteller ohne Hinweis', F.messHinweise({ ub: '12', ul: '14,5', ua: '14,5', ulv: '14,4–14,6' }));
+t(!F.messHinweise({ ub: '24', ul: '28,2' }, false).length, 'Ladespannung in der Wartung nur einmal gemeldet');
 // Lastenheft 16.12. (1.6, A2): Überbrückungszeit mit Richtwert (fehlender Alarmstrom = 2 × Ruhestrom, nur auf Wunsch)
 { const N = { ah: '12', anz: '2', ub: '24', ir: '200', bf: '1,25' }, mit = F.ueberbrueckung({ ...N, ia: '800' });
   t(mit.richtwert === false && Math.abs(mit.h - F.stunden({ ...N, ia: '800' })) < 1e-9, 'A2: mit Alarmstrom → Wert wie stunden, kein Richtwert', mit);

@@ -2,7 +2,7 @@
 // Quelle sind die Teilnehmer aus den Melderdateien (Esser/Hekatron mit Topologie; Hertek/Notifier: Adressreihenfolge gilt als Topologie,
 // im Bild gekennzeichnet, in der Ringliste änderbar). Jedes Gerät einzeln; große Ringe laufen über mehrere Zeilen und Seiten mit
 // Übergangsmarken; das Layout ist fest. Stapeln (Melder + Signalgeber an einer Ringposition) nur auf Wunsch über die Ringliste.
-import { symbolFuer, BHE_SVG, BHE_KASTEN } from './plaene.js';
+import { symbolFuer, BHE_SVG, BHE_KASTEN, BHE_NUR_GEWAEHLT } from './plaene.js';
 import { ZARTEN, zartVonTyp, zartId, zartVon, zKurz, nenntArt } from './zentralenart.js';
 const kopie = x => JSON.parse(JSON.stringify(x));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -325,7 +325,7 @@ export function ringZentraleSetzen(bild, ringId, zid) {
   const b = kopie(bild), r = (b.ringe || []).find(x => x.id === ringId), Z = new Set(b.knoten.filter(k => k.rolle === 'zentrale').map(k => k.id)); if (!r || !Z.has(zid)) return b;
   r.zentrale = zid; for (const k of b.kanten) if (k.ring === ringId) { if (Z.has(k.von)) k.von = zid; if (Z.has(k.nach)) k.nach = zid; } return b;
 }
-export function ringSetzen(bild, ringId, p = {}) { const b = kopie(bild), r = (b.ringe || []).find(x => x.id === ringId); if (r && p.nr != null) { r.nr = String(p.nr).trim().slice(0, 12); r.name = `Ring ${r.nr}`; } return b; }
+export function ringSetzen(bild, ringId, p = {}) { const b = kopie(bild), r = (b.ringe || []).find(x => x.id === ringId); if (r && p.nr != null) { r.nr = String(p.nr).trim().slice(0, 12); r.name = `${ringWort(r)} ${r.nr}`; } return b; }
 /** Zentrale entfernbar? Nur wenn eine andere bleibt und weder Ringe noch Kabel daran hängen */
 export const zentraleEntfernbar = (bild, id) => bild.knoten.filter(k => k.rolle === 'zentrale').length > 1 && bild.knoten.some(k => k.id === id && k.rolle === 'zentrale') && !(bild.ringe || []).some(r => zentraleVon(bild, r.id) === id) && !bild.kanten.some(k => k.von === id || k.nach === id);
 /** Gerät außerhalb der Ringe in der Zeichenreihenfolge unter seinen Geschwistern nach oben (−1) oder unten (+1) schieben */
@@ -495,6 +495,34 @@ export function knotenWeg(bild, id) {
   }
   b.knoten = b.knoten.filter(x => x.id !== id); b.kanten = b.kanten.filter(x => x.von !== id && x.nach !== id); return b;
 }
+// ---------------------------------------------------------------- Einlesen aus BuildWatch
+const DATEI_SYMBOL = { GAS: 'GWG' };   // GAS ist hier der Meldertyp „Gasmelder“ der Brandmeldeanlage
+const DATEI_FORMAT = 'buildwatch-blockschaltbild', DATEI_ROLLEN = ['zentrale', 'melder', 'signalgeber', 'modul', 'steuerung', 'bedienteil', 'standard', 'versorgung', 'zusatz'];
+/** Bild aus der Strangschema-Datei von BuildWatch. Übernommen werden nur bekannte Angaben; Verweise ins Leere sind ein Fehler. */
+export function bildAusDatei(x) {
+  const falsch = t => { throw new Error(t); };
+  if (x?.format !== DATEI_FORMAT || !x.bild) falsch('Das ist keine Blockschaltbild-Datei aus BuildWatch.');
+  if (x.version !== 1) falsch(`Die Datei hat das Format ${x.version}, dieses Programm liest Format 1.`);
+  const B = x.bild, s = (v, n = 60) => String(v ?? '').trim().slice(0, n), kennung = v => /^[A-Za-z0-9_|.-]{1,40}$/.test(String(v)) ? String(v) : falsch('Die Datei enthält eine ungültige Kennung.');
+  const reihe = v => Array.isArray(v) && v.length <= 5000 && v.every(e => e != null) ? v : falsch('Die Datei ist unvollständig.');
+  const mit = (o, k, v) => { if (v !== '' && v != null) o[k] = v; return o; };
+  const knoten = reihe(B.knoten).map(k => {
+    const o = { id: kennung(k.id), name: s(k.name, 120), rolle: DATEI_ROLLEN.includes(k.rolle) ? k.rolle : 'zusatz' };
+    for (const [f, n] of [['typ', 60], ['adresse', 20], ['symbol', 6], ['zusatz', 60], ['abschnitt', 40], ['nr', 12], ['info', 500]]) mit(o, f, s(k[f], n));
+    if (o.symbol) o.symbol = DATEI_SYMBOL[o.symbol] || o.symbol;
+    if (Object.hasOwn(ZARTEN, k.zart)) o.zart = k.zart;
+    if (k.ring) o.ring = kennung(k.ring); if (k.netzAn) o.netzAn = kennung(k.netzAn);
+    if (k.ports) o.ports = reihe(k.ports).filter(p => p?.art === 'ein' || p?.art === 'aus').map(p => ({ art: p.art, text: s(p.text) }));
+    return o; });
+  const kanten = reihe(B.kanten).map(k => ({ id: kennung(k.id), von: kennung(k.von), nach: kennung(k.nach), kabel: s(k.kabel), text: s(k.text), linie: Object.hasOwn(LINIEN, k.linie) ? k.linie : 'durchgehend', farbe: Object.hasOwn(FARBEN, k.farbe) ? k.farbe : '', art: s(k.art, 20) || 'zusatz', ...(k.ring ? { ring: kennung(k.ring) } : {}), ...(k.rueck ? { rueck: true } : {}) }));
+  const ringe = reihe(B.ringe).map(r => ({ id: kennung(r.id), name: `${ringWort(r)} ${s(r.nr, 12)}`, nr: s(r.nr, 12), zentrale: kennung(r.zentrale), sicher: true, ...(r.offen ? { offen: true } : {}), teilnehmer: reihe(r.teilnehmer).map(kennung) }));
+  const K = new Map(knoten.map(k => [k.id, k])), R = new Set(ringe.map(r => r.id)), T = ringe.flatMap(r => r.teilnehmer);
+  if (K.size !== knoten.length || new Set(kanten.map(k => k.id)).size !== kanten.length || R.size !== ringe.length || new Set(T).size !== T.length) falsch('Die Datei enthält doppelte Kennungen.');
+  if (!knoten.some(istZ)) falsch('Die Datei enthält keine Zentrale.');
+  if (kanten.some(k => !K.has(k.von) || !K.has(k.nach) || (k.ring && !R.has(k.ring))) || ringe.some(r => K.get(r.zentrale)?.rolle !== 'zentrale' || !r.teilnehmer.length || r.teilnehmer.some(t => K.get(t)?.ring !== r.id)) || knoten.some(k => (k.ring && !T.includes(k.id)) || (k.netzAn && !K.has(k.netzAn)))
+    || ringe.some(r => { const L = kanten.filter(k => k.ring === r.id), vor = new Map(L.filter(k => !k.rueck).map(k => [k.nach, k.von])); return r.teilnehmer.some((t, i) => vor.get(t) !== (r.teilnehmer[i - 1] ?? r.zentrale)) || L.some(k => k.rueck) === !!r.offen; })) falsch('Die Verbindungen in der Datei passen nicht zusammen.');
+  return { titel: s(B.titel, 80) || 'Blockschaltbild', form: 2, ...(B.teil === 'ringe' || B.teil === 'allgemein' ? { teil: B.teil } : {}), knoten, kanten, ringe, unsicher: false, ...(B.schrift?.anlage ? { schrift: { anlage: s(B.schrift.anlage, 200) } } : {}) };
+}
 // ---------------------------------------------------------------- weitere Arten (G1, G2)
 /** Liste 12.12.2026: zwei Dokumente statt eines – „Zentrale/Peripherie“ (Blätter Allgemein) und „Ringe“ (Ringblätter). Ohne teil (alte Bilder): beides. */
 export const TEIL_TITEL = { allgemein: 'Blockschaltbild Zentrale/Peripherie', ringe: 'Blockschaltbild Ringe' };
@@ -507,7 +535,7 @@ function ringLeitungNeu(b, ring, altKanten, frisch) {
   const vorlage = { kabel: v0.kabel ?? KABEL.ring, linie: v0.linie ?? 'gestrichelt', farbe: v0.farbe ?? '' }, an = x => x ? { kabel: x.kabel, linie: x.linie, farbe: x.farbe, text: x.text || '' } : { ...vorlage, text: '' };
   b.kanten = b.kanten.filter(k => k.ring !== ring.id); let vor = ring.zentrale;
   for (const id of ring.teilnehmer) { b.kanten.push({ id: frisch('k'), von: vor, nach: id, ...an(nachAlt.get(id)), art: 'ring', ring: ring.id }); vor = id; }
-  if (ring.teilnehmer.length) b.kanten.push({ id: frisch('k'), von: vor, nach: ring.zentrale, ...an(rueckAlt), art: 'ring', ring: ring.id, rueck: true });
+  if (ring.teilnehmer.length && !ring.offen) b.kanten.push({ id: frisch('k'), von: vor, nach: ring.zentrale, ...an(rueckAlt), art: 'ring', ring: ring.id, rueck: true });
 }
 const frischFuer = b => { const V = new Set([...b.knoten, ...b.kanten].map(x => x.id)); let n = 0; return p => { let id; do id = p + 'n' + (++n).toString(36); while (V.has(id)); V.add(id); return id; }; };
 /** Ringdaten neu einlesen (erneuter Import bzw. geänderte Ringliste): Verlauf und Teilnehmer der Ringe kommen neu aus der Ringliste; was am Bild von
@@ -523,7 +551,7 @@ export function ringeNeuEinlesen(bild, teilnehmer, netz) {
     const L = R[rk], [znr, rnr] = rk.split('|'), ar = (alt.ringe || []).find(r => r.id === rk);
     let zen = ar?.zentrale && Z.some(z => z.id === ar.zentrale) ? ar.zentrale : (ZR0.find(z => z.nr != null && String(z.nr) === znr) || (ar ? null : Z.length === 1 && Z[0].nr == null ? Z[0] : null) || {}).id;
     if (!zen) { const zn = { id: frisch('BMZ_'), name: Z[0]?.name || 'Brandmelderzentrale', rolle: 'zentrale', nr: znr, ...(Z[0]?.zart ? { zart: Z[0].zart } : {}) }; b.knoten.splice(Z.length ? b.knoten.indexOf(Z[Z.length - 1]) + 1 : 0, 0, zn); Z.push(zn); ZR0.push(zn); zen = zn.id; }
-    const ring = { id: rk, name: ar?.name || `Ring ${rnr}`, nr: ar?.nr ?? rnr, zentrale: zen, sicher: L.every(x => x.topologieSicher), teilnehmer: [] };
+    const ring = { id: rk, name: ar?.name || `Ring ${rnr}`, nr: ar?.nr ?? rnr, zentrale: zen, sicher: L.every(x => x.topologieSicher), ...(ar?.offen ? { offen: true } : {}), teilnehmer: [] };
     for (const t of L) {
       const kn = ringKnoten(t, rk), a0 = altK.get(key(kn)), wieder = a0 && !benutzt.has(a0.id);
       if (wieder) { benutzt.add(a0.id); for (const f of ['symbol', 'abschnitt', 'ports']) if (a0[f] !== undefined) kn[f] = a0[f]; if (a0.name) kn.name = a0.name; } else neu++;
@@ -636,9 +664,9 @@ const BOX = { standard: 'S', modul: 'M', steuerung: 'St', bedienteil: 'ABF', zus
 export function symbolVon(k) {
   if (k.symbol) return k.symbol;
   const t = String(k.typ || '').toUpperCase();
-  if (k.rolle === 'melder') return symbolFuer(k.typ) !== symbolFuer('?') ? k.typ : /MCP|DKM|HAND|HFM/.test(t) ? 'DKM' : /MTD|MULTI|O\/?T/.test(t) ? 'O/T' : /SSD|OSD|ORM|OPT|RAUCH/.test(t) ? 'ORM' : /WÄRME|THERM|TMM|^TD|^T$/.test(t) ? 'T' : '';
+  if (k.rolle === 'melder') return symbolFuer(k.typ) !== symbolFuer('?') && !BHE_NUR_GEWAEHLT.has(k.typ) ? k.typ : /MCP|DKM|HAND|HFM/.test(t) ? 'DKM' : /MTD|MULTI|O\/?T/.test(t) ? 'O/T' : /SSD|OSD|ORM|OPT|RAUCH/.test(t) ? 'ORM' : /WÄRME|THERM|TMM|^TD|^T$/.test(t) ? 'T' : '';
   if (k.rolle === 'signalgeber') return /BLITZ|OPTISCH|FLASH/i.test(t + ' ' + (k.name || '')) ? 'SO' : 'SA';
-  if (k.typ && BHE_SVG[k.typ] && !BHE_KASTEN.has(k.typ)) return k.typ;      // Typ ist ein BHE-Kürzel mit eigenem Symbol (ABF, AT, NG …); Kasten-Kürzel bleiben beschriftete Kästen
+  if (k.typ && BHE_SVG[k.typ] && !BHE_KASTEN.has(k.typ) && !BHE_NUR_GEWAEHLT.has(k.typ)) return k.typ;      // Typ ist ein BHE-Kürzel mit eigenem Symbol (ABF, AT, NG …); Kasten-Kürzel bleiben beschriftete Kästen
   return k.rolle === 'standard' ? '' : ROLLENSYMBOL[k.rolle] || '';
 }
 /** Text im Kasten eines Geräts ohne Symbol (nie die interne Kennung eines hinzugefügten Geräts) */
@@ -842,6 +870,9 @@ function allgemeinSetzen(bild, quer, stich) {
   return { blaetter: fertig, abkuerzen };
 }
 // ---- Ringblätter
+/** Offene Linie (r.offen, z. B. Stich oder Bus ohne Rückleitung, Einlesen aus BuildWatch) heißt „Stich“, sonst „Ring“ */
+export const ringWort = r => r?.offen ? 'Stich' : 'Ring';
+function ringTitel(R) { const G = new Map(); for (const r of R) { const w = ringWort(r); (G.get(w) || G.set(w, []).get(w)).push(r.nr != null ? String(r.nr) : String(r.id).split('|')[1] ?? ''); } return [...G].map(([w, n]) => `${w} ${n.join(', ')}`).join(', '); }
 /** Höhe eines Ein-/Ausgangs am Ringteilnehmer (Kommentar auf bis zu zwei Zeilen) */
 const portHoehe = p => 13 + Math.max(0, zweiZeilen(p.text, 24).length - 1) * 8;
 const portsH = (k, aus) => (k?.ports || []).filter(p => (p.art === 'aus') === aus).reduce((h, p) => h + portHoehe(p), 0);
@@ -904,7 +935,7 @@ function ringBlaetter(bild) {
   return blaetter.map((bl, bi) => {
     let kab = '', ger = ''; const orte = {};   // P5.3: Ort je Teilnehmer (obere linke Ecke des Symbols wie knoten.pos)
     for (const t of bl.teile) {
-      const r = t.r, rname = r.nr != null ? `Ring ${r.nr}` : `Ring ${String(r.id).split('|')[1] ?? r.name ?? ''}`, alle = bild.ringe.find(x => x.id === r.id).teilnehmer.filter(id => K.has(id));
+      const r = t.r, rname = `${ringWort(r)} ${r.nr ?? String(r.id).split('|')[1] ?? r.name ?? ''}`, alle = bild.ringe.find(x => x.id === r.id).teilnehmer.filter(id => K.has(id));
       let vor = null, vorK = null, gi = t.ab, lr = true; const ZEIG = kabelZeigen(bild, r.id), lab = (k, ...p) => ZEIG.has(k.id) ? kabelLabel(k, ...p) : '';
       t.reihen.forEach((reihe, ri) => {
         lr = ri === 0 || reihe.abschnitt ? true : !lr;                    // Schlangenlinie; ein Abschnitt beginnt wieder links
@@ -922,14 +953,14 @@ function ringBlaetter(bild) {
           else if (i === 0) { const xt = vor.cx + (lr ? -58 : 58 + vor.weit); kab += kabelSvg(ef, `M${vor.cx + (lr ? -1 : 1) * SY / 2} ${vor.cy}H${xt}V${cy}H${xin}`, `${lab(ef, xt + (lr ? -5 : 5), (vor.cy + cy) / 2 - 2, lr ? 'end' : 'start')}${komm ? tx(xt + (lr ? -5 : 5), (vor.cy + cy) / 2 + 16, komm, { g: 7, a: lr ? 'end' : 'start', f: farbeVon(ef) }) : ''}`); }
           else kab += kabelSvg(ef, `M${vor.cx + s * SY / 2} ${cy}H${xin}`, `${zeig ? kabelLabel(ef, (vor.cx + cx) / 2, cy + 11) : ''}${KZ.map((zl, zi) => tx((vor.cx + cx) / 2, cy - 5 - (KZ.length - 1 - zi) * 8, zl, { g: 7, a: 'middle', f: farbeVon(ef) })).join('')}`);
           vor = { cx, cy, s, id, fest, weit: (k.ports || []).some(pt => pt.art === 'aus') ? 20 : 0 }; vorK = ef; gi++; });
-        if (ri === 0) { ger += `<g class="ringname" data-ring="${esc(r.id)}"><title>Ring ${esc(r.nr ?? '')}: Zentrale und Nummer ändern</title>${tx(ZR + 8, cyR + 17, rname, { g: 11.5, w: 1 })}</g>`; if (r.sicher === false && t.erster) ger += tx(ZR + 8, cyR + 29, 'Adressreihenfolge', { g: 7, f: '#b26a00' }) + tx(ZR + 8, cyR + 37, 'gilt als Topologie', { g: 7, f: '#b26a00' }); }
+        if (ri === 0) { ger += `<g class="ringname" data-ring="${esc(r.id)}"><title>${ringWort(r)} ${esc(r.nr ?? '')}: Zentrale und Nummer ändern</title>${tx(ZR + 8, cyR + 17, rname, { g: 11.5, w: 1 })}</g>`; if (r.sicher === false && t.erster) ger += tx(ZR + 8, cyR + 29, 'Adressreihenfolge', { g: 7, f: '#b26a00' }) + tx(ZR + 8, cyR + 37, 'gilt als Topologie', { g: 7, f: '#b26a00' }); }
       });
       const lz = t.reihen.at(-1), ende = vor && vor.id === alle.at(-1), rk = rueck.get(r.id);
       if (vor && t.letzter && ende && rk) { const yb = vor.fest ? Math.min(UNTEN - 8, Math.max(lz.y + lz.h - 18, vor.cy + 40)) : lz.y + lz.h - 18, xo = vor.cx + vor.s * (SY / 2 + 26) + (vor.s > 0 ? 2.2 * vor.weit : 0); kab += kabelSvg(rk, `M${vor.cx + vor.s * SY / 2} ${vor.cy}H${xo}V${yb}H${ZR}`, tx(ZR + 8, yb - 5, kurz([ZEIG.has(rk.id) ? rk.kabel : '', rk.text].filter(Boolean).join(' · '), 60), { g: 7.5, f: farbeVon(rk) })); }
       else if (vor && !t.letzter) { const xo = vor.cx + vor.s * (SY / 2 + 40); kab += `<g class="weiter" color="#111"><path d="M${vor.cx + vor.s * SY / 2} ${vor.cy}H${xo}" stroke="#111" stroke-width="1.6" fill="none"/>${pfeil(xo, vor.cy, vor.s > 0 ? 'r' : 'l')}${tx(xo, vor.cy + 16, `Blatt-Nr. ${bi + 2 + bild._ab}`, { g: 8.5, a: vor.s > 0 ? 'end' : 'start' })}</g>`; }
     }
-    const R = [...new Set(bl.teile.map(t => t.r))], namen = R.map(r => r.nr != null ? String(r.nr) : String(r.id).split('|')[1] ?? '');
-    return { art: 'ring', titel: `Ring ${namen.join(', ')}`, zentralen: [bl.z.id], ringe: R.map(r => r.id), orte, inhalt: kab + ger + zentraleSvg(bl.z, OBEN + 8, UNTEN - OBEN - 8, zweiZeilen(`Ring ${namen.join(', ')}`, 20)) };
+    const R = [...new Set(bl.teile.map(t => t.r))], titel = ringTitel(R);
+    return { art: 'ring', titel, zentralen: [bl.z.id], ringe: R.map(r => r.id), orte, inhalt: kab + ger + zentraleSvg(bl.z, OBEN + 8, UNTEN - OBEN - 8, zweiZeilen(titel, 20)) };
   });
 }
 /** Alle Blätter eines Bildes: { art, titel, zentralen, ringe, svg }. o: { kopf, datum, name, firma, hoch } – hoch dreht das Blatt für A4 hoch */

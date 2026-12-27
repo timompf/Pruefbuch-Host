@@ -6,12 +6,13 @@ import { A, UI, esc, de, heute, zahl, komma, frage } from './kern.js';
 import { PLAUS_ARTEN, plausArt, plausZeile } from './plausstand.js';
 import { hol, speichere, S } from './speicher.js';
 import * as F from './fach.js';
+import { ladeGrenzen, ladeAusserhalb } from './angaben.js';
 
 const sid = id => String(id).replace(/[^A-Za-z0-9-]/g, '_');
 
 // ---------- Regeln: Netzteil (Stammdaten; mit Messwerten auch in der Wartung)
 export function plausNetz(n, a, mess) {
-  const l = [], f = (zahl(n.ub) || 12) / 12, id = n.id || 'neu';
+  const l = [], id = n.id || 'neu';
   if (a.typ === 'BMA') {
     const d = zahl(n.din);
     if (String(n.din || '') !== '' && ![4, 30, 72].includes(d)) l.push({ id: `din-${id}`, text: `Geforderte Überbrückungszeit ${n.din} h: Für Brandmeldeanlagen sind 4 h, 30 h oder 72 h vorgesehen.`, quelle: 'DIN VDE 0833-2 6.1.6' });
@@ -19,8 +20,8 @@ export function plausNetz(n, a, mess) {
     if (d === 30 && !F.ueDa(a)) l.push({ id: `din30-${id}`, text: '30 h Überbrückung setzen voraus, dass Störungen jederzeit an einer ständig besetzten Stelle erkannt werden und der Instandhalter binnen 24 h verfügbar ist. Für diese Anlage ist keine Übertragungseinrichtung erfasst.', quelle: 'DIN VDE 0833-2 6.1.6' });
   }
   if (mess) {
-    const ul = zahl(mess.ul), t = zahl(mess.temp);
-    if (isFinite(ul) && (ul < 13.4 * f || ul > 13.9 * f)) l.push({ id: `ul-${id}`, text: `Ladespannung ${komma(ul)} V liegt außerhalb der Erhaltungsladespannung von etwa ${komma(13.5 * f)} bis ${komma(13.8 * f)} V bei 20 °C.`, quelle: 'Herstellerangaben der Akkus; DIN EN 54-4' });
+    const w = { ...n, ul: '', ...mess }, g = ladeGrenzen(w), t = zahl(mess.temp);
+    if (ladeAusserhalb(w)) l.push({ id: `ul-${id}`, text: `Ladespannung ${komma(zahl(w.ul))} V liegt außerhalb ${g.eigen ? `des für dieses Netzteil eingetragenen Bereichs von ${komma(g.von)} bis ${komma(g.bis)} V` : `der Erhaltungsladespannung von ${komma(g.von)} bis ${komma(g.bis)} V bei 20 °C`}.`, quelle: 'Herstellerangaben der Akkus; DIN EN 54-4' });
     if (isFinite(t) && t > 30) l.push({ id: `temp-${id}`, text: `Akkutemperatur ${komma(t)} °C: Über 25 bis 30 °C sinkt die Lebensdauer der Akkus deutlich (Nennwert 20 °C).`, quelle: 'Herstellerangaben; DIN EN 50171' });
   }
   return l;

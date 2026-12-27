@@ -5,6 +5,50 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.28.0 – Notdienstkalender, plausible Eingaben und Abläufe, Blockschaltbild aus BuildWatch (27.12.2026)
+
+### Plausible Eingaben und Abläufe im ganzen Programm (27.12.2026)
+- **Drei einheitliche Regeln:** Unmögliches wird abgewiesen, Ungewöhnliches nachgefragt (noch einmal klicken bestätigt), Widersprüche stehen als Hinweis vor dem Abschluss. Abschlüsse sperrt das nie, und unveränderte ältere Angaben sperren das Speichern nicht.
+- **Termine:** Schließt du einen Schritt oder Auftrag ab, gelten seine Termine bis heute als erledigt; spätere bleiben offen und stehen in Rückfrage und Prüfliste. „Mein Bereich“ zeigt vergangene, nicht erledigte Termine.
+- **Aufträge:** Eine nachgeholte Unterschrift des Kunden verschwindet aus „Unterschrift offen“. Die Kennzahlen „Dokumente“ und „Mängel offen“ führen zur richtigen Stelle. Archivieren eines offenen Auftrags und eine Frist vor dem Auftragsdatum werden nachgefragt. Der Laufzettel-Import wählt keine beliebige Anlage mehr.
+- **Vorgänge:** Meldertausch hängt wie jeder Vorgang an einem Auftrag; Knöpfe und Fenster heißen nach dem Vorgang statt immer „Inbetriebnahme“. Ein geplanter Einsatz bekommt beim Beginnen das Datum des Tages; steht beim Abschluss noch der Tag der Planung, weist die Rückfrage darauf hin. „Voll funktionsfähig“ wird mit allen offenen und neuen Mängeln verglichen.
+- **Mängel:** nicht in der Zukunft, nicht abgestellt vor dem Feststellen, Löschen nur mit Grund.
+- **Stunden und Material:** nichts in der Zukunft, höchstens 24 h je Techniker und Tag über alle Aufträge, Ende nach Beginn, Rücklieferung über der gelieferten Menge wird nachgefragt.
+- **Stammdaten:** „Kein Wartungsvertrag“ stellt das Intervall auf „keine Wartung“. Herstellerliste folgt dem Anlagentyp. „keine“ legt keinen Ansprechpartner „keine“ an, ein entfernter Hauptansprechpartner steht nicht mehr auf dem Laufzettel. E-Mail, PLZ und Wartungszeit werden geprüft. Anlagen mit offenen Aufträgen oder Einsätzen lassen sich nicht löschen.
+- **Anlagentechnik:** Art der Gruppe folgt dem Meldertyp, Normgrenze auch bei „Mehrere anlegen“ und im Entwurf, Melderalter und Akku-Einbau nicht in der Zukunft, Netzteilwerte als Zahl. Ladespannung: überall dieselbe Grenze (13,4 bis 13,9 V je 12 V); für Netzteile mit anderer Ladespannung gibt es das Feld „Ladespannung laut Hersteller“ (z. B. 14,4–14,6). Ohne eingetragene Betriebsspannung wird sie aus den Messwerten erkannt (24-V-Geräte galten sonst als „ungewöhnlich“).
+- **Dokumente:** „Vorlage einlesen (Word/Excel)“ legt wieder ein Dokument an; der Knopf blieb ohne Wirkung.
+- **Statistik und Berichte:** Prüfungen zählen je Techniker, gelöschte Mängel nicht mehr als „neu festgestellt“; „Offene Aufträge“ findet auch weitere Anlagen eines Auftrags.
+- Entwurf: `docs/superpowers/specs/2026-12-27-plausibilitaet-design.md`. Hilfe: Wiki › „Anleitungen – Überblick“.
+- Dateien: `web/js/angaben.js` (neu), `kern.js`, `abschlussauftrag.js`, `anlage.js`, `app.js`, `auftrag.js`, `auftragsbuch.js`, `dokumenteditor.js`, `einsatz.js`, `fach.js`, `ibn.js`, `ibnanlage.js`, `kette.js`, `listen.js`, `meinbereich.js`, `meinliste.js`, `messungui.js`, `plaus.js`, `pruefung.js`, `termine.js`, `vorortui.js`, `web/sw.js`, `web/wiki.json`. Tests: `tests/angaben_test.mjs`, `browser_plausi_ablauf.py`, `browser_plausi_altdaten.py`, `browser_plausi_stamm.py`, `plausi_helfer.py` (neu), `browser_mein.py`, `fach_test.mjs`, `kette_test.mjs`, `meinliste_test.mjs`.
+
+### Quartal nur bei Prüfungsterminen (27.12.2026)
+- **„Termin planen“ fragt Jahr und Quartal nur noch bei Wartung und Inspektion ab.** Bei Inbetriebnahme, Instandsetzung, Begehung und Sonstigem zählt allein das Datum, das dort Pflicht ist. Die Art steht jetzt als erstes Feld.
+- In den Terminlisten steht das Quartal nur noch bei Prüfungsterminen (früher angelegte Termine ohne Datum behalten es).
+- **Behoben:** Ein Termin für eine Instandsetzung oder Begehung ließ die Wartung des Quartals als geplant erscheinen, und der Abschluss der Wartung setzte ihn auf erledigt. Beides gilt jetzt nur noch für Prüfungstermine.
+- Dateien: `web/js/fach.js`, `app.js`, `anlage.js`, `pruefung.js`, `web/wiki.json`. Tests: `tests/browser_termin_quartal.py` (neu), `tests/fach_wartung_test.mjs`.
+
+### Kacheln bei breiter Schrift (25.12.2026)
+- **Behoben:** Auf Geräten mit breiter Systemschrift ragten „Ansprechpartner“ und „Dokumente“ in schmalen Fenstern (z. B. Tablet hochkant, 360 px breites Handy) über den Rand ihrer Kachel an Kunde, Objekt und Anlage. In schmalen Kacheln steht der Name jetzt etwas kleiner und wird notfalls getrennt.
+- Dateien: `web/app.css`. Tests: `tests/browser_stammseiten.py` (neu: breite Schrift), `browser_anlagen_handy.py`, `browser_dokument.py`.
+
+### Blockschaltbild aus BuildWatch einlesen (27.12.2026)
+- **Dokumentation › „Blockschaltbild einlesen (BuildWatch)“** übernimmt das Strangschema, das BuildWatch aus den Kabeln des Plans erzeugt und als Datei gespeichert hat. Es wird ein normales Blockschaltbild der Anlage und lässt sich im Editor ändern. Jedes Einlesen legt ein neues Dokument an; eine falsche oder beschädigte Datei wird mit einer Meldung abgewiesen.
+- **Linien ohne Rückleitung** heißen „Stich“ und bleiben es auch nach Umordnen, Umnummerieren und „Ringdaten neu einlesen“.
+- **37 neue Symbole** für Einbruch, Zutritt, Gefahrenwarnung und Video in der Symbolauswahl (Blockschaltbild, Plan). Die Symbole der Meldertypen sind unverändert.
+- Hilfe: Wiki › „Blockschaltbild und Ringliste“.
+- Dateien: `web/js/blockschaltbild.js`, `bsbeditor.js`, `dokumenteditor.js`, `plaene.js`, `web/wiki.json`. Tests: `tests/buildwatch_test.mjs`, `tests/browser_buildwatch.py`, `tests/beispieldaten/buildwatch_blockschaltbild.json` (erfundene Anlage).
+
+### Notdienstkalender (27.12.2026)
+- **Neuer Menüpunkt „Notdienst“:** Jeder sieht, wer wann Notdienst hat – am PC das ganze Jahr, am Handy die Wochen als Liste, dazu „Jetzt“ und „Dein nächster Dienst“. Der Dienst steht auch im Monatskalender und in „Mein Bereich“; die Seite lässt sich drucken.
+- **Vergeben und vorplanen** mit dem neuen Recht „Notdienst vergeben“ (Vorgabe: Projektleiter, Administrator): einzelne Dienste, freie Wochen reihum, Vertretung sofort eintragen.
+- **Notdienste stehen überall nur mit Wochentag und Datum da.** Uhrzeiten zeigt der Dienst unter „Genaue Dienstzeiten“; eine abweichende Übergabe steht dabei.
+- **Tauschen, abgeben, übernehmen** auf Anfrage, in Schritten geführt (dein Dienst, Dienst des Kollegen, prüfen), auch für einzelne Tage zum Antippen. Der Wechsel gilt mit der Zusage des Kollegen; wer Notdienste vergibt, bekommt einen Hinweis und kann ihn aufheben.
+- **Import der Jahresübersicht** aus PDF oder Excel (zwölf Monatsspalten, Name am ersten Tag des Dienstes) mit Zuordnung der Namen und Vorschau.
+- **Einstellungen › Kataloge › Arbeitszeit & Notdienst:** Arbeitszeiten je Wochentag (Vorgabe Mo–Do 8–17 Uhr, Fr 8–14 Uhr; dann hat niemand Notdienst), übliche Dauer (Vorgabe Fr 14 Uhr bis Fr 8 Uhr), Vorlauf der Erinnerung, Feiertage je Bundesland und eigene freie Tage. An Feiertagen gilt die Arbeitszeit nicht.
+- **Erinnerung mit Vorlauf** in „Mein Bereich“ und als Meldung der Android-App (Vorgabe 14 Tage und 1 Tag vorher; braucht die App aus pruefbuch-android mit demselben Stand).
+- Hilfe: Wiki › „Notdienst: Kalender, Tausch und Übernahme“.
+- Dateien: `web/js/notdienst.js`, `notdiensthinweise.js`, `notdienstseite.js`, `notdienstwechsel.js`, `notdienstplan.js`, `notdienstimport.js`, `pdfposition.js`, `lib/notdienst.py` (alle neu), `server.py`, `lib/kopplung.py`, `web/js/app.js`, `appleiste.js`, `einstellungen.js`, `fach.js`, `listen.js`, `meinbereich.js`, `rollenrechte.js`, `speicher.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`. Tests: `tests/notdienst_test.mjs`, `tests/notdienstimport_test.mjs`, `tests/server_test_notdienst.py`, `tests/browser_notdienst.py` (alle neu).
+
 ## Version 1.27.0 – Kunde, Objekt und Anlage neu aufgebaut, eigenes Programmfenster, Entsperren per Fingerabdruck (25.12.2026)
 
 ### App per Fingerabdruck oder Gesicht entsperren (25.12.2026)

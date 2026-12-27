@@ -2,7 +2,7 @@
 // Übergabe an den Betreiber, Unterweisung – mit Unterschriften und unveränderlichem Protokoll nach dem Abschluss (Änderung nur als Revision).
 // Jeder Einsatz hängt an einem Auftrag; ohne Auftrag entsteht ein interner Auftrag (IA + Jahr + Kalenderwoche + laufende Nummer).
 // Folgeschritte (Unterweisung, Abnahme, Übergabe) werden im selben Auftrag angelegt, nicht als neuer Auftrag.
-import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, bestaetigen } from './kern.js';
 import { internNummer } from './vorgangauftrag.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import { mehrZeilen } from './suche.js';
@@ -12,7 +12,8 @@ import { sigHtml, hatSig, sigBinden, ohneUnterschrift } from './signatur.js';
 import { einsatzHtml, drucken } from './protokoll.js';
 import * as CL from './checklisten.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revMarke, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
-import { voKnopf, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig } from './vorortui.js';
+import { voKnopf, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig, termineText, termineErledigen } from './vorortui.js';
+import { inZukunft, mangelWiderspruch } from './angaben.js';
 import * as VB from './vorbelegung.js';
 
 export const EARTEN = { instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', errichtung: 'Errichtung (alt)', abnahme: 'Begleitung Sachverständigenabnahme', uebergabe: 'Übergabe an den Betreiber', unterweisung: 'Unterweisung', sv: 'Begleitung Sachverständigenabnahme' };
@@ -32,7 +33,7 @@ export const auftragText = au => au ? `${au.nummer || ''}${au.intern ? ' (intern
 /** Sachverständigenabnahme: der Sachverständige der letzten Abnahme an dieser Anlage steht schon da (Vorgabe 19.12.2026, änderbar) */
 const svVorgabe = (aid, art) => { const n = art === 'abnahme' ? VB.letzterSachverstaendiger(liste('einsatz', e => e.anlage === aid), aid) : ''; return n ? { svName: n } : {}; };
 export function einsatzGeplant(aid, art, auftrag, { techniker = '', titel = '' } = {}) {
-  return speichere('einsatz', null, { anlage: aid, art, titel: titel || EARTEN[art] || art, datum: heute(), techniker, auftrag, artName: EARTEN[art] || art, status: 'offen', angelegt: jetztIso(), ...svVorgabe(aid, art), ...(art === 'uebergabe' ? { checkliste: F.vorgaben().uebergabe } : {}) });
+  return speichere('einsatz', null, { anlage: aid, art, titel: titel || EARTEN[art] || art, datum: heute(), geplantAm: heute(), techniker, auftrag, artName: EARTEN[art] || art, status: 'offen', angelegt: jetztIso(), ...svVorgabe(aid, art), ...(art === 'uebergabe' ? { checkliste: F.vorgaben().uebergabe } : {}) });
 }
 /** neuer Einsatz an einer Anlage. vor = {art, titel, auftrag (Kennung), techniker, folgeVon}: z. B. aus einem Auftrag oder als Folgeschritt */
 export async function einsatzNeu(aid, vor = {}) {
@@ -48,6 +49,7 @@ export async function einsatzNeu(aid, vor = {}) {
       : `<label class="feld breit"><span>Auftrag</span><select id="es-auftrag"><option value="">– ohne Auftrag (interner Auftrag wird angelegt) –</option>${AU.map(x => `<option value="${x.id}" ${x.id === vorwahl ? 'selected' : ''}>${esc(x.nummer || '')} · ${esc(x.titel || '')}</option>`).join('')}</select>${vorwahl ? '<small class="mut" id="es-auhinweis">Vorgewählt: der einzige offene Auftrag dieser Anlage. Stunden und Material laufen auf diesen Auftrag.</small>' : ''}</label>${F.darfTaetig('auftraege', a) ? `<div class="feld breit"><button type="button" class="b klein" data-a="auNeuInWahl" data-ziel="es-auftrag" data-anlage="${esc(aid)}">＋ Neuer Auftrag</button></div>` : ''}`}</div>`, {
     okText: 'Anlegen', beiOk: d => {
       pflicht(d); const x = lesen(d);
+      bestaetigen(d, inZukunft(x.datum, heute()) ? `Das Datum ${de(x.datum)} liegt in der Zukunft. Für einen geplanten Besuch reicht ein Termin.` : '');
       let au = fest ? fest.id : $('#es-auftrag', d)?.value || '';
       if (!F.darfStarten(F.EINSATZ_TAET[x.art], a, au)) throw new Error(F.startStand(F.EINSATZ_TAET[x.art], a) ? `„${EARTEN[x.art]}“ beginnst du nur mit Zuweisung: bitte den Auftrag wählen, in dem du stehst.` : F.startText(F.EINSATZ_TAET[x.art], a));
       // ohne Auftrag: interner Auftrag mit eigener Nummer (steht nicht im Reiter „Aufträge“, lässt sich später in einen echten umwandeln)
@@ -92,7 +94,7 @@ export function einsatzAnsicht(el, id, { eingebettet = false } = {}) {
   const a = hol(e.anlage), fertig = e.status === 'abgeschlossen', ed = F.darf(1) && !fertig, au = e.auftrag && hol(e.auftrag);
   const kopf = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a?.id}/vorgaenge">${esc(F.anlageTitel(a))}</a> › Einsatz</p>
     <div class="titelzeile"><h1>${esc(EARTEN[e.art] || e.art)} <small class="mut">${esc(e.titel || '')}</small></h1><div class="knopfreihe">${!fertig && !au ? voKnopf('einsatz', e.id) : ''}${einsatzKnoepfe(e)}</div></div>`}
-    <dl class="daten esauftrag${au?.intern ? ' intern' : ''}"><dt>Auftrag</dt><dd>${au ? `<b>${esc(auftragText(au))}</b> · ${esc(au.titel || '')}${F.darf(1) && !au.intern ? ` <button class="b mini" data-a="auftragBearb" data-id="${au.id}">Auftrag öffnen</button>` : ''}${F.darf(1) && au.intern ? ` <button class="b mini" data-a="auUmwandeln" data-id="${au.id}">In Auftrag umwandeln</button>` : ''}` : '<span class="mut">ohne Auftrag (vor Version 1.4 angelegt)</span>'}</dd></dl>
+    <dl class="daten esauftrag${au?.intern ? ' intern' : ''}"><dt>Auftrag</dt><dd>${au ? `<b>${esc(auftragText(au))}</b> · ${esc(au.titel || '')}${au.intern ? '' : ` <a class="b mini" href="#/auftrag/${esc(au.id)}">Auftrag öffnen</a>`}${F.darf(1) && au.intern ? ` <button class="b mini" data-a="auUmwandeln" data-id="${au.id}">In Auftrag umwandeln</button>` : ''}` : '<span class="mut">ohne Auftrag (vor Version 1.4 angelegt)</span>'}</dd></dl>
     ${fertig ? revFassungen('einsatz', e) + protokollNeuHinweis(e) : revZeile('einsatz', e)}${folge(e)}`;
   if (fertig) { el.innerHTML = kopf + '<iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>'; $('iframe.protokoll').srcdoc = e.protokoll || einsatzHtml(e); protokollNeuErzeugen('einsatz', e); return; }
   const om = liste('mangel', m => m.anlage === e.anlage && F.istOffen(m));
@@ -178,7 +180,9 @@ A.esAfAnsteuerung = el => {
   x.status = 'erledigt'; setz({ anforderungen: L }); toast('Ansteuerung in der Anlage angelegt.'); UI.neuZeichnen();
 };
 A.esPersonNeu = async () => { const x = await dialog('Person', `<div class="raster">${felder([['name', 'Name', 'text', { pflicht: true }], ['funktion', 'Funktion', 'text'], ['telefon', 'Telefon', 'tel'], ['schluessel', 'schlüsselberechtigt', 'check'], ['entscheidung', 'entscheidungsberechtigt', 'check']])}</div>`, { beiOk: d => { pflicht(d); return lesen(d); } }); if (x) { setz({ personen: [...(hol(EID).personen || []), x] }); UI.neuZeichnen(); } };
-A.esPersonWeg = el => { const L = [...(hol(EID).personen || [])]; L.splice(+el.dataset.i, 1); setz({ personen: L }); UI.neuZeichnen(); };
+A.esPersonWeg = async el => { const L = [...(hol(EID).personen || [])], p = L[+el.dataset.i]; if (!p) return;
+  if (hatSig(p) && !await frage('Person entfernen', `${p.name || 'Die Person'} hat schon unterschrieben. Die Unterschrift geht mit verloren.`, 'Entfernen')) return;
+  L.splice(+el.dataset.i, 1); setz({ personen: L }); UI.neuZeichnen(); };
 async function signieren(titel, name) {
   return dialog(titel, `${felder([['name', 'Name', 'text', { pflicht: true, std: name }]])}<canvas id="sigc" width="600" height="200" class="sigflaeche" aria-label="Unterschriftsfeld"></canvas><button type="button" class="b klein" id="sigl">Löschen</button>`, {
     beiOk: d => { pflicht(d); if (d._sig.leer()) throw new Error('Bitte unterschreiben.'); return { name: lesen(d).name, ...sigBinden(d._sig.striche(), 'einsatz:' + EID), sid: uid('u') }; }
@@ -209,23 +213,33 @@ function fehltVor(e) {
   if ((e.anforderungen || []).some(x => x.status === 'offen')) fehlt.push('offene Montage-Anforderungen');
   return fehlt;
 }
+/** Neue Mängel aus dem Textfeld, eine Zeile je Mangel; „keine“ legt keinen an */
+const neueZeilen = e => String(e.neueMaengel || '').split(/\r?\n/).map(z => z.trim()).filter(z => z && !F.NICHTS.test(z));
+/** Passen Ergebnis und Mängel zusammen? Nur ein Hinweis in der Rückfrage; „Weitere Arbeiten erforderlich“ sagt nichts über Mängel */
+function ergebnisHinweis(e) {
+  const offen = liste('mangel', m => m.anlage === e.anlage && F.istOffen(m) && !(e.behoben || []).includes(m.id)), n = offen.length + neueZeilen(e).filter(z => !offen.some(m => m.text === z)).length;
+  if (e.art === 'sv' || e.art === 'abnahme') return e.svErgebnis === 'ohne Mängel' ? '' : mangelWiderspruch('', e.svErgebnis, n);      // „ohne Mängel“ gilt für den SV-Bericht, nicht für alte Mängel der Anlage
+  return e.ergebnis === 'Weitere Arbeiten erforderlich' ? '' : mangelWiderspruch('Anlage voll funktionsfähig', e.ergebnis, n);
+}
 A.esAbschluss = async () => {
   const e = hol(EID);
   if (fehltVor(e).length) { FEHLT = { id: e.id }; UI.neuZeichnen(); requestAnimationFrame(() => $('.abschlusszeile')?.scrollIntoView({ block: 'center' })); return; }      // Liste am Knopf, bleibt stehen (kein Toast)
   FEHLT = { id: '' };
   if (revSigFehlt(e)) { toast('Die Revision braucht eine neue Unterschrift des Technikers.', 'fehler'); return; }
   const offenA = liste('aufgabe', x => x.vorgang === e.id && !x.erledigt && !x.weg);   // 1.9.0: Erinnerung an offene Aufgaben der Phase
-  if (!await frage('Einsatz abschließen', (offenA.length ? `Offene Aufgaben dieses Schritts: ${offenA.map(x => x.titel).join(', ')}. ` : '') + 'Nach dem Abschließen steht das Protokoll fest; Änderungen sind danach nur als neue Fassung (Revision) möglich.', 'Abschließen')) return;
-  for (const mid of e.behoben || []) if (hol(mid)) speichere('mangel', mid, { status: 'behoben', behoben: { datum: e.datum, von: e.techniker, bem: `${EARTEN[e.art]}: ${e.titel || ''}`, einsatz: e.id } });
+  const widerspruch = ergebnisHinweis(e);
+  if (!await frage('Einsatz abschließen', (e.geplantAm && e.datum === e.geplantAm && e.datum < heute() && !inRev(e) ? `Hinweis: Das Datum ${de(e.datum)} ist noch der Tag, an dem der Schritt angelegt wurde. ` : '') + (widerspruch ? `Hinweis: ${widerspruch} ` : '') + termineText(e.id) + (offenA.length ? `Offene Aufgaben dieses Schritts: ${offenA.map(x => x.titel).join(', ')}. ` : '') + 'Nach dem Abschließen steht das Protokoll fest; Änderungen sind danach nur als neue Fassung (Revision) möglich.', 'Abschließen')) return;
+  for (const mid of e.behoben || []) if (hol(mid)) speichere('mangel', mid, { status: 'behoben', behoben: { datum: [e.datum, hol(mid).datum].filter(Boolean).sort().at(-1), von: e.techniker, bem: `${EARTEN[e.art]}: ${e.titel || ''}`, einsatz: e.id } });
   const schon = new Set((e.neueMaengelIds || []).map(i => hol(i)?.text).filter(Boolean));     // Revision: beim ersten Abschluss angelegte Mängel nicht doppelt
   const neu = String(e.neueMaengel || '').split(/\r?\n/).filter(z => z.trim() && !F.NICHTS.test(z.trim()) && !schon.has(z.trim())).map(z => speichere('mangel', null, { anlage: e.anlage, datum: e.datum, von: e.techniker, text: z.trim(), art: 'Defekt', bezug: { typ: 'frei' }, status: 'offen', quelle: e.art === 'sv' || e.art === 'abnahme' ? 'Sachverständigenprüfung' : EARTEN[e.art], fotos: [] }));
   // Abschluss ganz oder gar nicht: Status, Unterschriften und Protokoll gehen als eine Änderung an den Server
   const pap = inRev(e) ? {} : Object.fromEntries(['techniker', 'kunde'].filter(r => e['us_papier_' + r] === undefined && papier(e, r)).map(r => ['us_papier_' + r, { zeit: jetztIso(), von: S.benutzer?.name || '' }]));   // Vorgabe „Papier“ festschreiben
-  const ende = { ...revAbschlussFelder(e), ...pap, status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengelIds: [...(inRev(e) ? e.neueMaengelIds || [] : []), ...neu] };
+  const ende = { ...revAbschlussFelder(e), ...pap, ...(e.geplantAm ? { geplantAm: '' } : {}), status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengelIds: [...(inRev(e) ? e.neueMaengelIds || [] : []), ...neu] };
   if ((e.art === 'unterweisung' || e.art === 'uebergabe') && !altCheckliste(e)) { const c = F.ckVon(e); Object.assign(ende, CL.festschreiben(e, c.vorgabe, c.tabAktiv ? c.tab.profil : null)); }   // 1.9.0: Haken und Texte der Checkliste festschreiben
   if (inRev(e)) { const U = { ...(e.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(e, U[r])) delete U[r]; ende.unterschriften = U; ende.personen = (e.personen || []).map(p => sigAlt(e, p) ? ohneUnterschrift(p) : p); }
   speichere('einsatz', EID, { ...ende, protokoll: einsatzHtml({ ...e, ...ende }) }); vorgangBeenden('einsatz', EID);   // eigenständig: Vor-Ort-Eintrag schließen
   const au = e.auftrag && hol(e.auftrag);       // interner Auftrag: erledigt, wenn alle seine Einsätze abgeschlossen sind
+  termineErledigen('vorgang', e.id);
   internerAuftragFertig(e.id);   // letzter Vorgang des internen Auftrags: Auftrag fertig, Zeiten vor Ort beendet (vorortui.js)
   let nw = 0; if (e.auftrag && !inRev(e)) nw = (await import('./auftragsbuch.js')).nachweiseAusBericht(e.auftrag, { anlage: e.anlage, tage: [], nr: e.id });   // 1.9.0: Buchungen dieser Phase nachgewiesen
   toast('Einsatz abgeschlossen.' + (nw ? ` ${nw === 1 ? '1 Buchung' : nw + ' Buchungen'} als nachgewiesen markiert.` : '')); UI.neuZeichnen();
