@@ -34,7 +34,7 @@ try:
         geh(pg, "#/")
         L.pruefe(pg.locator("#haupt table.liste.k-ue tbody tr").count() == 2 and not pg.is_visible("#nb-liste"), "Voreinstellung „Liste“: Übersicht als Tabelle, keine Listenspalte")
         L.pruefe(pg.evaluate("getComputedStyle(document.querySelector('#hauptmenue')).position") != "fixed" and pg.locator("#hauptmenue .mi").first.is_hidden(), "Klassischer Aufbau: Menü oben, ohne Symbole")
-        L.pruefe([x.strip() for x in pg.locator("#hauptmenue a").all_inner_texts()][:4] == ["Mein Bereich", "Kalender", "Termine", "Übersicht"], "Hauptmenü unverändert beschriftet")
+        L.pruefe([x.strip() for x in pg.locator("#hauptmenue a").all_inner_texts()][:5] == ["Mein Bereich", "Kalender", "Termine", "Notdienst", "Übersicht"], "Hauptmenü unverändert beschriftet")
         s = pg.locator("#ue-werkzeug .nb-wahl")
         L.pruefe(s.is_visible() and s.locator("button[aria-pressed=true]").inner_text().strip() == "Liste", "Schalter „Liste | Nebeneinander“ steht in der Übersicht, „Liste“ gedrückt")
         f = pg.evaluate("(() => { const b = document.querySelector('.nb-wahl [aria-pressed=true]'), c = getComputedStyle(b), a = getComputedStyle(document.documentElement).getPropertyValue('--akzent-h').trim(); const t = document.createElement('i'); t.style.color = a; document.body.append(t); const r = getComputedStyle(t).color; t.remove(); return [c.backgroundColor, r, b.offsetHeight]; })()")
@@ -101,7 +101,7 @@ try:
         L.pruefe([o.strip() for o in pg.locator('[data-k="aufbau"] option').all_inner_texts()] == ["Klassisch", "Wie die App"] and pg.input_value('[data-k="aufbau"]') == "", "Darstellung: Aufbau wählbar, Voreinstellung „Klassisch“")
         pg.select_option('[data-k="aufbau"]', "app"); pg.wait_for_timeout(400)
         m = pg.evaluate("(() => { const n = document.querySelector('#hauptmenue').getBoundingClientRect(), h = document.querySelector('#haupt').getBoundingClientRect(), k = document.querySelector('.kopf').getBoundingClientRect(); return { nl: n.left, nr: Math.round(n.right), nt: Math.round(n.top), kb: Math.round(k.bottom), hl: Math.round(h.left), sym: [...document.querySelectorAll('#hauptmenue .mi')].filter(e => e.getBoundingClientRect().width).length, breit: document.documentElement.scrollWidth - innerWidth }; })()")
-        L.pruefe(pg.evaluate("document.documentElement.dataset.aufbau") == "app" and m["nl"] == 0 and m["nt"] == m["kb"] and m["hl"] >= m["nr"] and m["sym"] == 9 and m["breit"] <= 0, "Wie die App: Menü links unter der Leiste mit 9 Symbolen, Seite daneben", m)
+        L.pruefe(pg.evaluate("document.documentElement.dataset.aufbau") == "app" and m["nl"] == 0 and m["nt"] == m["kb"] and m["hl"] >= m["nr"] and m["sym"] == 10 and m["breit"] <= 0, "Wie die App: Menü links unter der Leiste mit 10 Symbolen, Seite daneben", m)
         L.pruefe(min(pg.evaluate("[...document.querySelectorAll('#hauptmenue a')].map(a => a.offsetHeight)")) >= 40 and pg.locator("#hauptmenue a.aktiv").inner_text().strip() == "Einstellungen", "Menüeinträge mindestens 40 px hoch, aktiver Eintrag markiert")
         pg.emulate_media(reduced_motion="reduce")      # Kontrast im Endzustand messen, nicht mitten im Farbübergang
         for farbe in ("", "marine", "gruen", "apricot", "papier"):

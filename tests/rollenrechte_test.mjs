@@ -42,7 +42,7 @@ t(!RR.nurVorschlag({ rolle: 'Monteur', rechte: { stamm: [] } }, 'kunde') && RR.n
 t(gleich(RR.vorgabe('Techniker', { Techniker: { stamm: ['vorschlag', 'quatsch'] } }).stamm, ['vorschlag']), 'Vorgabe: „vorschlag“ bleibt in der Stammdaten-Liste erhalten');
 
 // Verwaltungsrechte und Sperrfrist je Rolle und Konto (21.12.2026)
-t(Object.keys(RR.VERW_RECHTE).join() === 'loeschen,import,wiki,kopplung,kataloge,dateien,personen,geraete,sicherung,buchen', 'VERW_RECHTE: löschen, Import, Wiki, Kopplung, Kataloge, Dateien, Technikerliste, Geräte, Sicherung, Buchen');
+t(Object.keys(RR.VERW_RECHTE).join() === 'loeschen,import,wiki,kopplung,kataloge,dateien,personen,geraete,sicherung,buchen,notdienst', 'VERW_RECHTE: löschen, Import, Wiki, Kopplung, Kataloge, Dateien, Technikerliste, Geräte, Sicherung, Buchen');
 t(RR.darfVerw({ rolle: 'Projektleiter' }, 'loeschen') && !RR.darfVerw({ rolle: 'Techniker' }, 'loeschen') && !RR.darfVerw({ rolle: 'Monteur' }, 'wiki'), 'darfVerw: Auslieferung wie bisher (ab Projektleiter)');
 t(RR.darfVerw({ rolle: 'Administrator' }, 'kopplung', { Administrator: { verw: [] } }) && !RR.darfVerw({ rolle: 'Benutzer', rechte: { verw: ['wiki'] } }, 'wiki'), 'darfVerw: Administrator immer, Benutzer nie');
 const EV = { Techniker: { verw: ['wiki', 'quatsch'] }, Projektleiter: { verw: ['import'] } };

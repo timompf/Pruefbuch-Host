@@ -63,7 +63,7 @@ try:
         pg.focus("#au-suche"); pg.wait_for_timeout(250); zu = not pg.is_visible("#fussmenue") and not pg.is_visible("#wechsel")
         pg.evaluate("document.activeElement.blur()"); pg.wait_for_timeout(250)
         L.pruefe(zu and pg.is_visible("#fussmenue"), "offene Tastatur: Menü unten weicht und kommt wieder")
-        pg.tap("#fuss-mehr"); pg.wait_for_timeout(200); auf = pg.is_visible("#menue-feld") and pg.locator("#menue-feld nav a").count() == 9
+        pg.tap("#fuss-mehr"); pg.wait_for_timeout(200); auf = pg.is_visible("#menue-feld") and pg.locator("#menue-feld nav a").count() == 10
         pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
         L.pruefe(auf and not pg.is_visible("#menue-feld") and pg.evaluate("document.activeElement.id") == "fuss-mehr", "„Mehr“ öffnet das gewohnte Menüfeld, Fokus kehrt zurück")
         pg.tap("#menue-knopf"); pg.wait_for_timeout(200); L.pruefe(pg.is_visible("#menue-feld"), "☰ öffnet dasselbe Menüfeld"); pg.tap("[data-a=menueZu]"); pg.wait_for_timeout(300)

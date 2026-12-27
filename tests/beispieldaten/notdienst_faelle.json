@@ -1,0 +1,59 @@
+{
+ "_": "Gemeinsame Fälle für web/js/notdienst.js und lib/notdienst.py (Gleichstand). Alle Namen erfunden.",
+ "personen": [
+  {"id": "p1", "name": "Anna Amsel", "konto": "k1"},
+  {"id": "p2", "name": "Bernd Buche"},
+  {"id": "p3", "name": "B. Buche", "zusammengefuehrt": "p2"},
+  {"id": "p4", "name": "Clara Celle", "konto": "k4"},
+  {"id": "p5", "name": "Kreis A", "zusammengefuehrt": "p6"},
+  {"id": "p6", "name": "Kreis B", "zusammengefuehrt": "p5"}
+ ],
+ "kanon": {"p1": "k1", "k1": "k1", "p2": "p2", "p3": "p2", "p4": "k4", "fremd": "fremd"},
+ "dienste": [
+  {"id": "d2", "von": "2027-01-08T14:00", "bis": "2027-01-15T08:00", "person": "p3", "name": "B. Buche"},
+  {"id": "d1", "von": "2027-01-01T14:00", "bis": "2027-01-08T08:00", "person": "p1", "name": "Anna Amsel"},
+  {"id": "d3", "von": "2027-01-15T14:00", "bis": "2027-01-22T08:00", "person": "k4", "name": "Clara Celle"}
+ ],
+ "faelle": [
+  {"name": "ohne Wechsel", "wechsel": [], "erwartet": [["2027-01-01T14:00", "2027-01-08T08:00", "k1"], ["2027-01-08T14:00", "2027-01-15T08:00", "p2"], ["2027-01-15T14:00", "2027-01-22T08:00", "k4"]]},
+  {"name": "offene, abgelehnte, zurückgezogene und aufgehobene Wechsel zählen nicht", "wechsel": [
+    {"id": "w1", "stand": "offen", "teile": [{"von": "2027-01-01T14:00", "bis": "2027-01-08T08:00", "ab": "k1", "an": "k4"}]},
+    {"id": "w2", "stand": "abgelehnt", "entschieden": "2026-12-01T10:00:00", "teile": [{"von": "2027-01-01T14:00", "bis": "2027-01-08T08:00", "ab": "k1", "an": "k4"}]},
+    {"id": "w3", "stand": "aufgehoben", "entschieden": "2026-12-01T10:00:00", "teile": [{"von": "2027-01-01T14:00", "bis": "2027-01-08T08:00", "ab": "k1", "an": "k4"}]}],
+   "erwartet": [["2027-01-01T14:00", "2027-01-08T08:00", "k1"], ["2027-01-08T14:00", "2027-01-15T08:00", "p2"], ["2027-01-15T14:00", "2027-01-22T08:00", "k4"]]},
+  {"name": "Übernahme eines einzelnen Tages", "wechsel": [
+    {"id": "w1", "stand": "angenommen", "entschieden": "2026-12-01T10:00:00", "teile": [{"von": "2027-01-03T08:00", "bis": "2027-01-04T08:00", "ab": "p1", "an": "p4"}]}],
+   "erwartet": [["2027-01-01T14:00", "2027-01-03T08:00", "k1"], ["2027-01-03T08:00", "2027-01-04T08:00", "k4"], ["2027-01-04T08:00", "2027-01-08T08:00", "k1"], ["2027-01-08T14:00", "2027-01-15T08:00", "p2"], ["2027-01-15T14:00", "2027-01-22T08:00", "k4"]]},
+  {"name": "Tausch zweier Zeiträume verschiedener Länge", "wechsel": [
+    {"id": "w1", "stand": "angenommen", "entschieden": "2026-12-01T10:00:00", "teile": [{"von": "2027-01-01T14:00", "bis": "2027-01-08T08:00", "ab": "k1", "an": "k4"}, {"von": "2027-01-16T08:00", "bis": "2027-01-18T08:00", "ab": "k4", "an": "k1"}]}],
+   "erwartet": [["2027-01-01T14:00", "2027-01-08T08:00", "k4"], ["2027-01-08T14:00", "2027-01-15T08:00", "p2"], ["2027-01-15T14:00", "2027-01-16T08:00", "k4"], ["2027-01-16T08:00", "2027-01-18T08:00", "k1"], ["2027-01-18T08:00", "2027-01-22T08:00", "k4"]]},
+  {"name": "Reihenfolge der Zusage entscheidet, Weitergabe und Teilrückgabe", "wechsel": [
+    {"id": "w0", "stand": "angenommen", "entschieden": "2026-12-03T10:00:00", "teile": [{"von": "2027-01-05T08:00", "bis": "2027-01-08T08:00", "ab": "p2", "an": "k1"}]},
+    {"id": "w9", "stand": "angenommen", "entschieden": "2026-12-01T10:00:00", "teile": [{"von": "2027-01-01T14:00", "bis": "2027-01-08T08:00", "ab": "k1", "an": "k4"}]},
+    {"id": "w5", "stand": "angenommen", "entschieden": "2026-12-02T10:00:00", "teile": [{"von": "2027-01-04T08:00", "bis": "2027-01-08T08:00", "ab": "k4", "an": "p2"}]}],
+   "erwartet": [["2027-01-01T14:00", "2027-01-04T08:00", "k4"], ["2027-01-04T08:00", "2027-01-05T08:00", "p2"], ["2027-01-05T08:00", "2027-01-08T08:00", "k1"], ["2027-01-08T14:00", "2027-01-15T08:00", "p2"], ["2027-01-15T14:00", "2027-01-22T08:00", "k4"]]},
+  {"name": "Zeitraum mit Lücke: der Techniker hat nicht durchgehend Dienst, der Wechsel zählt nicht", "wechsel": [
+    {"id": "w1", "stand": "angenommen", "entschieden": "2026-12-01T10:00:00", "teile": [{"von": "2027-01-07T08:00", "bis": "2027-01-10T08:00", "ab": "k1", "an": "k4"}]}],
+   "erwartet": [["2027-01-01T14:00", "2027-01-08T08:00", "k1"], ["2027-01-08T14:00", "2027-01-15T08:00", "p2"], ["2027-01-15T14:00", "2027-01-22T08:00", "k4"]]},
+  {"name": "vollständige Rückgabe ergibt wieder einen Dienst", "wechsel": [
+    {"id": "w1", "stand": "angenommen", "entschieden": "2026-12-01T10:00:00", "teile": [{"von": "2027-01-03T08:00", "bis": "2027-01-04T08:00", "ab": "k1", "an": "k4"}]},
+    {"id": "w2", "stand": "angenommen", "entschieden": "2026-12-02T10:00:00", "teile": [{"von": "2027-01-03T08:00", "bis": "2027-01-04T08:00", "ab": "k4", "an": "k1"}]}],
+   "erwartet": [["2027-01-01T14:00", "2027-01-08T08:00", "k1"], ["2027-01-08T14:00", "2027-01-15T08:00", "p2"], ["2027-01-15T14:00", "2027-01-22T08:00", "k4"]]},
+    {"name": "ein Tausch gilt nur ganz: passt ein Teil nicht mehr zum Plan, zählt der Wechsel nicht", "wechsel": [{"id": "w9", "stand": "angenommen", "entschieden": "2027-01-01T09:00", "teile": [{"von": "2027-01-01T14:00", "bis": "2027-01-08T08:00", "ab": "k1", "an": "p2"}, {"von": "2027-01-15T14:00", "bis": "2027-01-22T08:00", "ab": "p2", "an": "k1"}]}], "erwartet": [["2027-01-01T14:00", "2027-01-08T08:00", "k1"], ["2027-01-08T14:00", "2027-01-15T08:00", "p2"], ["2027-01-15T14:00", "2027-01-22T08:00", "k4"]]}
+  ],
+ "haelt": [
+  ["k1", "2027-01-01T14:00", "2027-01-08T08:00", true],
+  ["k1", "2027-01-03T08:00", "2027-01-04T08:00", true],
+  ["k1", "2027-01-01T08:00", "2027-01-04T08:00", false],
+  ["k1", "2027-01-07T08:00", "2027-01-09T08:00", false],
+  ["k4", "2027-01-03T08:00", "2027-01-04T08:00", false],
+  ["k1", "2027-01-04T08:00", "2027-01-04T08:00", false]
+ ],
+ "ueberschneidet": [
+  ["2027-01-08T08:00", "2027-01-08T14:00", "", null],
+  ["2027-01-08T07:59", "2027-01-08T14:00", "", "d1"],
+  ["2027-01-09T00:00", "2027-01-10T00:00", "", "d2"],
+  ["2027-01-09T00:00", "2027-01-10T00:00", "d2", null]
+ ],
+ "zeit": [["2027-01-08T08:00", true], ["2027-02-29T08:00", false], ["2027-1-8T08:00", false], ["2027-01-08T24:00", false], ["2027-01-08 08:00", false], ["", false], [null, false], [7, false]]
+}

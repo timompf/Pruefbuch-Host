@@ -8,7 +8,7 @@ from sicherheit_test import req
 
 L = Lauf("browser_einstellungen")
 SOLL = [("konto", "Mein Konto", ["Anmeldung", "E-Mail", "Meine Geräte", "Darstellung"]), ("dokumente", "Dokumente", ["Logo", "Vorlagen"]), ("benutzer", "Benutzer & Rechte", ["Benutzer", "Rechte"]),
-        ("kataloge", "Kataloge", ["Anlagentypen", "Hersteller & Typen", "Symbole", "Auswahllisten", "Prüfregeln", "Checklisten & TAB", "Import"]),
+        ("kataloge", "Kataloge", ["Anlagentypen", "Hersteller & Typen", "Symbole", "Auswahllisten", "Prüfregeln", "Checklisten & TAB", "Arbeitszeit & Notdienst", "Import"]),
         ("abgleich", "Geräte & Abgleich", ["Abgleich", "Konflikte", "Kopplung", "Geräte"]), ("server", "Server & Sicherung", []), ("info", "Über das Programm", [])]
 # frühere Adressen (bis 1.24.2) → heutige Stelle
 ALT = {"": "konto", "mail": "konto/mail", "geraet": "konto/geraete", "dieses": "konto/darstellung", "darstellung": "konto/darstellung", "abgleich/darstellung": "konto/darstellung", "dieses/abgleich": "abgleich", "dieses/info": "info",
@@ -67,7 +67,7 @@ try:
             for h in pg.evaluate("[...document.querySelectorAll('#ein-abschnitte a')].map(a => a.getAttribute('href'))") or ["#/einstellungen/" + k]:
                 geh(pg, h); pg.wait_for_timeout(300); n += 1; u = pg.evaluate("document.documentElement.scrollWidth - innerWidth")
                 if u > 1 or pg.fehler: L.pruefe(False, "Handy: %s" % h, [u, pg.fehler])
-        L.pruefe(n == 21 and not pg.fehler, "alle 21 Seiten am Handy ohne Überbreite und Fehler", [n, pg.fehler])
+        L.pruefe(n == 22 and not pg.fehler, "alle 22 Seiten am Handy ohne Überbreite und Fehler", [n, pg.fehler])
         # reine Funktionen: Rechte je Abschnitt, gekoppeltes Gerät, alte Adressen
         r = pg.evaluate("""async () => { const m = await import('/js/einstellungen.js');
           const n = (f, g) => m.einstellungenReiter(f, g).map(t => t[1]), a = (f, g, k) => m.einstellungenAbschnitte(m.einstellungenReiter(f, g).find(t => t[0] === k), f, g).map(x => x[1]);
