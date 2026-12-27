@@ -28,6 +28,12 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 ### Kacheln bei breiter Schrift (25.12.2026)
 - **Behoben:** Auf Geräten mit breiter Systemschrift ragten „Ansprechpartner“ und „Dokumente“ in schmalen Fenstern (z. B. Tablet hochkant, 360 px breites Handy) über den Rand ihrer Kachel an Kunde, Objekt und Anlage. In schmalen Kacheln steht der Name jetzt etwas kleiner und wird notfalls getrennt.
 - Dateien: `web/app.css`. Tests: `tests/browser_stammseiten.py` (neu: breite Schrift), `browser_anlagen_handy.py`, `browser_dokument.py`.
+### Blockschaltbild aus BuildWatch einlesen (27.12.2026)
+- **Dokumentation › „Blockschaltbild einlesen (BuildWatch)“** übernimmt das Strangschema, das BuildWatch aus den Kabeln des Plans erzeugt und als Datei gespeichert hat. Es wird ein normales Blockschaltbild der Anlage und lässt sich im Editor ändern. Jedes Einlesen legt ein neues Dokument an; eine falsche oder beschädigte Datei wird mit einer Meldung abgewiesen.
+- **Linien ohne Rückleitung** heißen „Stich“ und bleiben es auch nach Umordnen, Umnummerieren und „Ringdaten neu einlesen“.
+- **37 neue Symbole** für Einbruch, Zutritt, Gefahrenwarnung und Video in der Symbolauswahl (Blockschaltbild, Plan). Die Symbole der Meldertypen sind unverändert.
+- Hilfe: Wiki › „Blockschaltbild und Ringliste“.
+- Dateien: `web/js/blockschaltbild.js`, `bsbeditor.js`, `dokumenteditor.js`, `plaene.js`, `web/wiki.json`. Tests: `tests/buildwatch_test.mjs`, `tests/browser_buildwatch.py`, `tests/beispieldaten/buildwatch_blockschaltbild.json` (erfundene Anlage).
 
 ## Version 1.27.0 – Kunde, Objekt und Anlage neu aufgebaut, eigenes Programmfenster, Entsperren per Fingerabdruck (25.12.2026)
 
