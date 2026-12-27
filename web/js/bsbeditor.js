@@ -84,6 +84,11 @@ A.rlEntstapeln = el => rlSetzen(el.dataset.feld, L => BS.entstapeln(L, +el.datas
 const blattOpt = d => ({ kopf: d.kopf || {}, datum: d.zeit ? de(String(d.zeit).slice(0, 10)) : '', name: d.von || '', firma: F.vorgaben().firma || '' });
 /** Dokumentblöcke: je Blatt eine Seite, für A4 hoch um 90° gedreht (das Schriftfeld ersetzt die Kopfdaten-Tabelle) */
 export function bsbBloecke(bild, d = {}) { return BS.bsbSeiten(bild, { ...blattOpt(d), hoch: true }).map(svg => ({ art: 'svg', blatt: true, svg })); }
+/** Blockschaltbild aus einer Datei von BuildWatch als Dokument anlegen → Kennung */
+export function bsbAusDatei(a, p, kopf, x, mehr = {}) {
+  const bild = BS.bildAusDatei(x), d = { anlage: a.id, pruefung: p?.id || '', ...mehr, art: 'blockschaltbild', titel: bild.titel, kopf, bild, zeit: jetztIso(), von: S.benutzer.name };
+  return speichere('dokument', null, { ...d, bloecke: bsbBloecke(bild, d) });
+}
 export function bsbErzeugen(a, p, kopf, art = 'anlage', o = {}) {
   const T = o.teilnehmer || BS.tnMitFeld(teilnehmerVon(p));   // _feld: Ringe heißen wie in der Ringliste (P1.11). Rückmeldung 13.12.2026: auch aus dem Import an der Anlage oder aus den Meldegruppen
   // Liste 12.12.2026: 'zentrale' = Zentrale/Peripherie, 'ringe' = Ringe (zwei Dokumente); 'anlage' = beides in einem (bis 1.11.0).
@@ -318,9 +323,9 @@ async function kanteDialog(id) {
   // Liste vom 15.12.2026 (P1.5, E5): Kante Netzteil → Modul (Ringteilnehmer) – Kabel, Linie, Farbe, Kommentar; Enden stehen fest
   const netzModul = !ring && bildVon(d).knoten.some(q => q.id === k.von && q.netzAn === k.nach), fest = !!ring || netzModul;
   const pruefen = dl => { const v = lesen(dl); if (!fest) { pflicht(dl); if (v.von !== k.von || v.nach !== k.nach) BS.kabelFuehren(bildVon(d), id, v.von, v.nach); } return v; };
-  const x = await dialog(ring ? `Ringleitung ${ring.nr != null ? 'Ring ' + ring.nr : ring.name || ''}` : netzModul ? `Kabel Netzteil ${kn(k.von)} – Modul ${kn(k.nach)}` : `Kabel ${kn(k.von)} – ${kn(k.nach)}${n > 1 ? ` (eines von ${n})` : ''}`, `<div class="raster">${felder([['kabel', 'Kabeltyp', 'auswahl', { werte: kabelWerte() }],
+  const x = await dialog(ring ? `Ringleitung ${ring.nr != null ? `${BS.ringWort(ring)} ${ring.nr}` : ring.name || ''}` : netzModul ? `Kabel Netzteil ${kn(k.von)} – Modul ${kn(k.nach)}` : `Kabel ${kn(k.von)} – ${kn(k.nach)}${n > 1 ? ` (eines von ${n})` : ''}`, `<div class="raster">${felder([['kabel', 'Kabeltyp', 'auswahl', { werte: kabelWerte() }],
     ['linie', 'Linie', 'wahl', { werte: Object.entries(BS.LINIEN) }], ['farbe', 'Farbe', 'wahl', { werte: Object.entries(BS.FARBEN).map(([f, v]) => [f || 'schwarz', v[0]]) }], ['text', 'Kommentar', 'text', { max: 60 }],
-    ...(ring ? [['ring', 'Kabeltyp, Linie und Farbe für alle Verbindungen dieses Rings übernehmen', 'check', { breit: true }]] : netzModul ? [] : [['von', 'Kabel von', 'wahl', { werte: enden, pflicht: true }], ['nach', 'Kabel nach', 'wahl', { werte: enden, pflicht: true }]])], { von: k.von, nach: k.nach, kabel: k.kabel || '', linie: linieJetzt(k), farbe: k.farbe || 'schwarz', text: k.text || '' }, 'bk-')}</div>
+    ...(ring ? [['ring', 'Kabeltyp, Linie und Farbe für alle Verbindungen ' + (ring.offen ? 'dieses Stichs' : 'dieses Rings') + ' übernehmen', 'check', { breit: true }]] : netzModul ? [] : [['von', 'Kabel von', 'wahl', { werte: enden, pflicht: true }], ['nach', 'Kabel nach', 'wahl', { werte: enden, pflicht: true }]])], { von: k.von, nach: k.nach, kabel: k.kabel || '', linie: linieJetzt(k), farbe: k.farbe || 'schwarz', text: k.text || '' }, 'bk-')}</div>
     <p class="knopfreihe"><button type="button" class="b klein" data-bk="e30">E30 (rot, durchgehend)</button><button type="button" class="b klein" data-bk="std">Standard (schwarz, ${ring ? 'gestrichelt' : 'durchgehend'})</button></p>`, {
     knoepfe: `${fest ? '' : `<button type="button" class="b" value="mehr" data-bk="mehr" title="Weiteres Kabel zwischen diesen beiden Komponenten; die Angaben oben werden vorher gespeichert">＋ weiteres Kabel</button>${BS.kabelEntfernbar(bildVon(d), id) ? '<button class="b gefahr" value="weniger">Kabel entfernen</button>' : ''}`}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: dl => pruefen(dl) }, dl => dl.addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (!b) return;
@@ -421,7 +426,7 @@ async function zentraleDialog(id) {
 async function ringDialog(rid) {
   const d = hol(DID), bild = bildVon(d), r = bild.ringe.find(x => x.id === rid); if (!r) return;
   const Z = bild.knoten.filter(k => k.rolle === 'zentrale').map(k => [k.id, nameVon(k)]);
-  const x = await dialog(`Ring ${r.nr ?? ''}`, `<div class="raster">${felder([['zentrale', 'liegt an Zentrale', 'wahl', { werte: Z, pflicht: true }], ['nr', 'Nummer des Rings', 'text', { max: 12, pflicht: true }]], { zentrale: BS.zentraleVon(bild, rid), nr: r.nr ?? String(rid).split('|')[1] ?? '' }, 'br-')}</div>
+  const x = await dialog(`${BS.ringWort(r)} ${r.nr ?? ''}`, `<div class="raster">${felder([['zentrale', 'liegt an Zentrale', 'wahl', { werte: Z, pflicht: true }], ['nr', r.offen ? 'Nummer des Stichs' : 'Nummer des Rings', 'text', { max: 12, pflicht: true }]], { zentrale: BS.zentraleVon(bild, rid), nr: r.nr ?? String(rid).split('|')[1] ?? '' }, 'br-')}</div>
     <p class="mut klein">Die Zuordnung kommt aus dem Melderimport und lässt sich hier ändern. Fehlt die Zentrale, zuerst „＋ Zentrale“ anlegen.</p>`, { beiOk: dl => { pflicht(dl); return lesen(dl); } });
   if (x) bildSetzen(BS.ringSetzen(BS.ringZentraleSetzen(bild, rid, x.zentrale), rid, { nr: x.nr }));
 }

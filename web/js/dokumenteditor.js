@@ -75,7 +75,7 @@ export async function dokHtml(d, o = {}) {
  *  ohneListe: nur die Knöpfe zum Erstellen (die Liste der Dokumente des Auftrags zeichnet der Auftrag selbst) */
 export function dokListe(el, a, { p = null, daten = p, kontext = null, auftrag = '', ohneListe = false } = {}) {   // daten: Vorgang, aus dem die Daten stammen (an der Anlage: letzte Inbetriebnahme)
   const L = dokumenteVon(a.id, p?.id || ''), ed = F.darf(1);
-  el.innerHTML = `<div class="titelzeile"><h2>${ohneListe ? 'Dokument erstellen' : 'Dokumentation'}</h2><div class="knopfreihe">${ed ? '<button class="b" data-a="dkNeu">＋ Neu aus Blöcken</button><button class="b" data-a="dkVorlage">Vorlage einlesen (Word/Excel)</button>' : ''}</div></div>${anleitungLink('bedienung-dokumente')}
+  el.innerHTML = `<div class="titelzeile"><h2>${ohneListe ? 'Dokument erstellen' : 'Dokumentation'}</h2><div class="knopfreihe">${ed ? '<button class="b" data-a="dkNeu">＋ Neu aus Blöcken</button><button class="b" data-a="dkVorlage">Vorlage einlesen (Word/Excel)</button><button class="b" data-a="dkBuildWatch" title="Strangschema einlesen, das BuildWatch als Datei gespeichert hat">Blockschaltbild einlesen (BuildWatch)</button>' : ''}</div></div>${anleitungLink('bedienung-dokumente')}
     ${ed && kontext ? (() => { const info = quellenInfo(a, daten, kontext(), p), knopf = (k, n, aktion = 'dkErzeugen', extra = '') => { const q = DS.quellen(k, info); return `<button class="b klein" data-a="${aktion}" data-art="${k}"${extra} ${q.ok ? '' : `disabled title="${esc(q.grund)}"`}>${esc(n)}</button>`; };
       return `<div class="karte"><div class="titelzeile"><h3>Aus den Daten erzeugen</h3><button class="b primaer klein" data-a="dkAlle">Anlagendokumentation erstellen</button></div>
       <div class="knopfreihe" id="dk-erzeugen">${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild', 'pruefprotokoll'].includes(k)).map(([k, n]) => knopf(k, n)).join('')}</div><div class="knopfreihe" id="dk-bsb"><button class="b klein" data-a="dkBsb" data-art="zentrale">Blockschaltbild Zentrale/Peripherie</button><button class="b klein" data-a="dkBsb" data-art="ringe" ${info.ringe ? `title="${esc(info.ringeText)}"` : `disabled title="${esc(info.ringeGrund)}"`}>Blockschaltbild Ringe</button><button class="b klein" data-a="dkBsb" data-art="netzwerk">Blockschaltbild Netzwerk</button><button class="b klein" data-a="dkBsb" data-art="bedienteile">Blockschaltbild Bedienteile</button></div>
@@ -149,6 +149,15 @@ A.dkVorlage = async () => {
     const id = speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', ...auLink(), art: 'frei', titel: f.name.replace(/\.(docx|xlsx)$/i, ''), kopf: kopfVon(a, au), bloecke: D.vorlageZuBloecken(ein), vorlage: f.name, zeit: jetztIso(), von: S.benutzer.name });
     location.hash = dokLink(id);
   } catch (e) { toast('Die Vorlage konnte nicht gelesen werden: ' + e.message, 'fehler'); }
+};
+/** Blockschaltbild einlesen, das BuildWatch aus den Kabeln des Plans erzeugt hat; danach im Editor änderbar wie jedes andere */
+A.dkBuildWatch = async () => {
+  const { a, p } = DOK_KONTEXT, f = await dateiWahl('.json,application/json'); if (!f) return;
+  try {
+    let x; try { x = JSON.parse(await f.text()); } catch { throw new Error('Das ist keine Blockschaltbild-Datei aus BuildWatch.'); }
+    const au = p?.auftrag && hol(p.auftrag);
+    location.hash = dokLink((await import('./bsbeditor.js')).bsbAusDatei(a, p, kopfVon(a, au), x, auLink()));
+  } catch (e) { toast(e.message, 'fehler'); }
 };
 A.dkBsb = async el => {
   const { a, p, kontext } = DOK_KONTEXT, c = kontext(), M = await import('./bsbeditor.js'), art = el.dataset.art;   // an der Anlage: p = null, Daten der Anlage
