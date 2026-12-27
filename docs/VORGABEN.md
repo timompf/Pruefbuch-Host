@@ -115,6 +115,19 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Liste links, Einzelheiten rechts:** Bei Ansprechpartnern, Objekten und Beteiligten steht links eine kleine Liste, rechts stehen alle Angaben zum gewählten Eintrag. Am Handy und in „Nebeneinander“ klappen sie unter dem Eintrag auf (nie drei Spalten). Adressen und Ansprechpartner zeigen, wozu sie gehören.
 - **Die Übersicht der Anlage ist aufgebaut wie die Kundenseite;** die Bereiche der Anlage stehen am PC als Reiterzeile oben. Umsetzung: `web/js/stammbausteine.js`, Entwurf `docs/superpowers/specs/2026-12-25-stammseiten-raster-design.md`.
 
+### 27.12.2026 – Termine
+- **Quartal nur bei Prüfungen:** Jahr und Quartal gibt es nur bei Terminen für Wartung und Inspektion. Alle anderen Termine haben nur ein Datum. Umsetzung: `terminMitQuartal()` in `web/js/fach.js`.
+
+### 27.12.2026 – Plausibilität
+- **Felder und Schritte nur dort, wo sie Sinn ergeben;** was voneinander abhängt, folgt der Auswahl (Anlagentyp → Hersteller, Vertrag → Intervall, Meldertyp → Art der Gruppe).
+- **Unmöglich → Fehler, ungewöhnlich → Rückfrage:** Ein zweiter Klick auf denselben Knopf bestätigt (`bestaetigen()` in `web/js/kern.js`). Regeln stehen in `web/js/angaben.js`, nicht im Dialog. Unveränderte ältere Werte sperren das Speichern nicht.
+- **Abschlüsse sperrt die Plausibilität nie;** Widersprüche stehen als Hinweis in der Rückfrage.
+- **Was zusammengehört, endet zusammen:** Mit einem Schritt oder Auftrag sind seine vergangenen Termine erledigt, künftige werden genannt.
+
+### 27.12.2026 – Notdienst
+- **Notdienste stehen überall nur mit Wochentag und Datum da** („Fr 15.01. bis Fr 22.01.2027“). Die Uhrzeit entfällt für gewöhnlich; sie steht nur in den Einzelheiten des Dienstes, in den Einstellungen und bei einer Übergabe, die von der üblichen abweicht. Umsetzung: `spanne()` in `web/js/notdienst.js`.
+- **Abläufe mit mehreren Entscheidungen führen** (Beispiel Notdienst tauschen): eine Frage je Schritt, Leiste mit den Schritten, bisherige Auswahl sichtbar, am Ende eine Zusammenfassung. Umsetzung: `web/js/notdienstwechsel.js`.
+
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.

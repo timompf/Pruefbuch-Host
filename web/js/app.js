@@ -1,5 +1,6 @@
 // BMA Servicebuch – Start, Anmeldung, Navigation, Übersicht (Wartungsverzeichnis), Kunden/Objekte/Anlagen, Termine, Vorgänge (Aufträge und Einsätze)
-import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen, designVomKonto } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen, designVomKonto, bestaetigen } from './kern.js';
+import * as AG from './angaben.js';
 import * as SP from './speicher.js';
 import { chipZustand, chipEingang } from './chipstand.js';
 import { herkunftLesen } from './rahmen.js';
@@ -48,6 +49,8 @@ import { listenAnsicht, kalenderAnsicht, statistikAnsicht, eigenerTermin, berich
 import { intervallVon } from './kundenplan.js';
 import { vorgangBeenden } from './vorortui.js';
 import { meinBereichAnsicht } from './meinbereich.js';
+import { notdienstAnsicht } from './notdienstseite.js';
+import { menueZahl } from './notdiensthinweise.js';
 import { bioBereit, bioAnmelden, bioAnbieten, bioAbgelehnt, bioEinrichten, bioLaeuft } from './biometrie.js';      // Fingerabdruck/Gesicht in der Android-App (25.12.2026)
 import * as NB from './nebeneinander.js';      // Ansicht „Liste | Nebeneinander“ (22.12.2026)
 import * as AP from './appleiste.js';      // Aufbau „Wie die App“ am Handy: Hauptmenü unten, Zurück-Pfeil und Name oben (22.12.2026)
@@ -359,6 +362,7 @@ A.abmelden = async () => { if (S.offen && !await frage('Abmelden', `${mehrzahl(S
 // ---------------------------------------------------------------- Rahmen und Navigation
 // Symbol je Eintrag: nur im Aufbau „Wie die App“ sichtbar (Menü links), im klassischen Aufbau ausgeblendet
 const MENUE = [['#/mein', 'Mein Bereich', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1.2-3.4 4.3-5 8-5s6.8 1.6 8 5'], ['#/kalender', 'Kalender', 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'], ['#/termine', 'Termine', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2'],
+  ['#/notdienst', 'Notdienst', 'M6 8a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4'],
   ['#/', 'Übersicht', 'M4 20V6l6-3v17M10 9h10v11H4M14 13h2M14 16h2M7 9v.01M7 13v.01M7 17v.01'], ['#/vorgaenge', 'Vorgänge', 'M9 4h6v3H9zM9 5H6v16h12V5h-3M9 12l2 2 4-4M9 17h6'], ['#/wiki', 'Wiki', 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6'],
   ['#/listen', 'Listen', 'M8 6h12M8 12h12M8 18h12M4 6v.01M4 12v.01M4 18v.01'], ['#/statistik', 'Statistik', 'M4 20h16M7 20v-7M12 20V5M17 20v-10'], ['#/einstellungen', 'Einstellungen', 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4']];
 const menueSymbol = d => `<svg class="mi" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
@@ -480,7 +484,7 @@ function zeichnen(el, still) {
     if (z) { location.replace(z + '/' + (unter || ({ einsatz: 'bericht', pruefung: 'schritte' })[seite] || '')); return; } }   // 1.9.0/16.12.2026 (1.0b): nur noch die Auftragsansicht
   if (seite === 'vorgaenge' && !VG_ARTEN.hasOwnProperty(id || '')) { location.replace('#/vorgaenge/' + AU.tab); return; }
   const navZiel = '#/' + ({ einsatz: 'vorgaenge', auftrag: 'vorgaenge', kunde: '' }[seite] ?? seite ?? '');
-  $$('[data-nav]').forEach(a => a.classList.toggle('aktiv', a.dataset.nav === navZiel));
+  $$('[data-nav]').forEach(a => a.classList.toggle('aktiv', a.dataset.nav === navZiel)); menueZahl();
   // Wechsel nur des Unterreiters einer Anlage (z. B. Anlagentechnik › Netzteile): Position halten wie beim Neuzeichnen (seit 1.5.4)
   const pfad = [seite, id, unter].join('/');
   if (!still && seite === 'anlage' && pfad === letzterPfad && teile[3] !== undefined) still = true;
@@ -517,6 +521,7 @@ function zeichnen(el, still) {
     else if (seite === 'qr') qrOeffnen(el, id);
     else if (seite === 'mein') meinBereichAnsicht(el);
     else if (seite === 'kalender') kalenderAnsicht(el);
+    else if (seite === 'notdienst') notdienstAnsicht(el);
     else if (seite === 'statistik') statistikAnsicht(el);
     else if (seite === 'termine') termineListe(el);
     else if (seite === 'einstellungen') einstellungenAnsicht(el, id || '', unter || '');
@@ -617,24 +622,35 @@ A.ueOhneVertrag = () => { UE.filter = 'ohnevertrag'; ueNeu(); };      // Teil E 
 A.ueSort = el => { UE.sort = el.value; ueNeu(); };
 
 // ---------------------------------------------------------------- Termin planen
+/** Felder nach der Art: Wartung/Inspektion mit Jahr und Quartal (Datum freiwillig), alles andere nur mit Datum (Pflicht) */
+function terminFelder(d) {
+  const art = $('#f-art', d), datum = $('#f-datum', d), stern = datum.closest('label').querySelector('span');
+  const stellen = () => {
+    const mitQ = F.terminMitQuartal(art.value);
+    for (const k of ['jahr', 'quartal']) { const f = $('#f-' + k, d); f.required = mitQ; f.closest('label').hidden = !mitQ; }
+    datum.required = !mitQ; stern.firstChild.data = mitQ ? 'Datum' : 'Datum *';
+  };
+  art.addEventListener('change', stellen); stellen();
+}
 export async function terminDialog(aid, t = null, datum = '') {
   const a = hol(aid), jj = new Date().getFullYear();
   const w = t || (datum ? { jahr: jahrVon(datum), quartal: quartalVon(datum), datum, art: 'Wartung', techniker: a.techniker || S.benutzer.name } : { jahr: UE.jahr, quartal: quartalVon(heute()), art: 'Wartung', techniker: a.techniker || S.benutzer.name });
   const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin planen', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([
+    ['art', 'Art', 'wahl', { werte: ['Wartung', 'Inspektion', 'Inbetriebnahme', 'Instandsetzung', 'Begehung', 'Sonstiges'], pflicht: true }],
     ['jahr', 'Jahr', 'wahl', { werte: [jj - 1, jj, jj + 1, jj + 2].map(String), pflicht: true }],
     ['quartal', 'Quartal (manuell wählbar)', 'wahl', { werte: [['1', 'Q1'], ['2', 'Q2'], ['3', 'Q3'], ['4', 'Q4']], pflicht: true }],
     ['datum', 'Datum', 'datum'], ['zeit', 'Uhrzeit', 'zeit'],
-    ['art', 'Art', 'wahl', { werte: ['Wartung', 'Inspektion', 'Inbetriebnahme', 'Instandsetzung', 'Begehung', 'Sonstiges'] }],
-    ['techniker', 'Techniker', 'liste', { werte: F.techniker }], ['notiz', 'Notiz', 'textlang', { zeilen: 2 }]], { ...w, jahr: String(w.jahr), quartal: String(w.quartal) })}</div>`,
+    ['techniker', 'Techniker', 'liste', { werte: F.techniker }], ['notiz', 'Notiz', 'textlang', { zeilen: 2 }]], { ...w, jahr: String(w.jahr || jahrVon(w.datum)), quartal: String(w.quartal || quartalVon(w.datum || heute())) })}</div>`,
     {
       knoepfe: `${t ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
       beiOk: d => {
         const x = lesen(d); pflicht(d);
-        if (x.datum && (jahrVon(x.datum) !== +x.jahr)) throw new Error('Das Datum liegt nicht im gewählten Jahr.');
+        const mitQ = F.terminMitQuartal(x.art);      // Quartal nur bei Prüfungsterminen, sonst zählt allein das Datum
+        if (mitQ && x.datum && (jahrVon(x.datum) !== +x.jahr)) throw new Error('Das Datum liegt nicht im gewählten Jahr.');
         if (!F.darfTermin({ techniker: x.techniker }) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen). Einstellungen › Benutzer & Rechte › Rechte.');
-        speichere('termin', t?.id, { anlage: aid, jahr: +x.jahr, quartal: +x.quartal, datum: x.datum, zeit: x.zeit, art: x.art, techniker: x.techniker, notiz: x.notiz, erledigt: t?.erledigt || false });
+        speichere('termin', t?.id, { anlage: aid, jahr: mitQ ? +x.jahr : jahrVon(x.datum), quartal: mitQ ? +x.quartal : '', datum: x.datum, zeit: x.zeit, art: x.art, techniker: x.techniker, notiz: x.notiz, erledigt: t?.erledigt || false });
       }
-    });
+    }, terminFelder);
   if (ok === 'weg') { if (!await frage('Termin löschen', 'Diesen Termin löschen?', 'Löschen')) return; loesche(t.id); toast('Termin gelöscht.'); }
   else if (ok) toast('Termin gespeichert.');
   if (ok) neuZeichnen();
@@ -646,7 +662,7 @@ A.terminBearbeiten = async el => { const t = hol(el.dataset.id); if (t?.auftrag 
 const KFELD = [['name', 'Kunde (Name)', 'text', { pflicht: true }], ['nr', 'Kundennummer', 'text', { pflicht: true }], ['strasse', 'Straße und Hausnummer', 'text', { pflicht: true }], ['plz', 'PLZ', 'text', { pflicht: true, max: 10 }], ['ort', 'Ort', 'text', { pflicht: true }]];
 const KFELD_MEHR = [['telefon', 'Telefon (Zentrale)', 'text'], ['email', 'E-Mail', 'text']];      // Teil E (E9): freiwillig – in „Kunde bearbeiten“ und seit dem 19.12.2026 auch in den Dialogen „Neuer Kunde“
 const OFELD = () => [['name', 'Objekt (Bezeichnung)', 'text', { pflicht: true }], ['strasse', 'Straße und Hausnummer', 'text', { pflicht: true }], ['plz', 'PLZ', 'text', { pflicht: true, max: 10 }], ['ort', 'Ort', 'text', { pflicht: true }], ['zone', 'Fahrzone', 'wahl', { werte: F.listen().zone }]];
-const HFELD = [['hname', 'Hauptansprechpartner (Name)', 'text', { pflicht: true, hilfe: 'Gibt es keinen, „keine“ eintragen.' }], ['htel', 'Telefon', 'tel', { pflicht: true }], ['hmail', 'E-Mail', 'email']];
+const HFELD = [['hname', 'Hauptansprechpartner (Name)', 'text', { pflicht: true, hilfe: 'Gibt es keinen, „keine“ eintragen.' }], ['htel', 'Telefon', 'tel', { hilfe: 'Nötig, wenn ein Ansprechpartner genannt ist.' }], ['hmail', 'E-Mail', 'email']];
 export const AFELD = (typ) => [['typ', 'Anlagentyp', 'wahl', { werte: Object.entries(F.KAT.typen).map(([k, v]) => [k, v.name]), pflicht: true }], ['bez', 'Bezeichnung der Anlage', 'text', { pflicht: true, platz: 'z. B. BMA Haupthaus' }],
   ['anr', 'Anlagennummer', 'text'], ['vertrag', 'Vertragsart', 'wahl', { werte: F.listen().vertrag, pflicht: true }], ['zeit', 'Wartungszeit im Jahr (h)', 'zahl'],
   ['techniker', 'Zuständiger Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker }],
@@ -673,6 +689,34 @@ export const sollLesen = (d, a = {}) => {
   return { soll: F.sollAus(iv, start), intervall: iv || null, start: iv ? start : null };
 };
 
+/** Anlagendialoge (27.12.2026): Hersteller- und Typliste folgen dem Anlagentyp, das Wartungsintervall dem Vertrag („Kein Wartungsvertrag“ → keine Wartung, zurück → voriges) */
+export function anlageFolgt(d, praefix) {
+  let vorher = '';
+  d.addEventListener('change', e => {
+    if (e.target.id === praefix + 'typ') for (const k of ['hersteller', 'modell']) {
+      const feld = $('#' + praefix + k, d)?.closest('.feld'), w = Object.fromEntries(['hersteller', 'modell'].map(x => [x, $('#' + praefix + x, d)?.value || '']));
+      if (feld) feld.outerHTML = felder(AFELD(e.target.value).filter(f => f[0] === k), w, praefix);
+    }
+    if (e.target.id !== praefix + 'vertrag') return;
+    const iv = $('[data-plan="iv"]', d), ohne = e.target.value === F.OHNE_VERTRAG;
+    if (ohne === (iv.value === '0')) return;
+    if (ohne) { vorher = iv.value; iv.value = '0'; } else if (vorher) iv.value = vorher; else return;
+    A.planWahl(iv);
+  });
+}
+/** Vertrag, Intervall und Wartungszeit der Anlagendialoge prüfen → Wartungszeit als Zahl oder null */
+export function anlagePruefen(d, x, soll) {
+  const zeit = AG.zahlAngabe(x.zeit, 'Wartungszeit im Jahr', { min: 0, max: 2000 });
+  if (!soll.some(Boolean) && x.vertrag !== F.OHNE_VERTRAG) throw new Error('Wähle ein Wartungsintervall (ohne Wartungsvertrag: „keine Wartung“ möglich).');
+  bestaetigen(d, AG.vertragFrage(x.vertrag, soll, F.OHNE_VERTRAG));
+  return zeit || null;
+}
+/** Anschrift und E-Mail von Kunde und Objekt */
+const adressePruefen = (d, x, wer, alt = {}) => {   // alt: bisheriger Datensatz – unveränderte ältere Angaben sperren das Speichern nicht
+  if (x.email !== alt.email && !F.NICHTS.test(x.email || '') && !AG.mailOk(x.email)) throw new Error(`${wer}: Die E-Mail-Adresse sieht nicht gültig aus.`);
+  bestaetigen(d, x.plz === alt.plz || AG.plzOk(x.plz) ? '' : `${wer}: Die PLZ „${x.plz}“ hat nicht fünf Ziffern.`);
+};
+
 // ---------- Eigenständige Anlegen-Dialoge (1.8.0, Spec A5): aus jeder Auswahl „＋ Neu“; Rückgabe: Kennung oder null
 /** Neuen Kunden, neues Objekt bzw. neue Anlage anlegen; vorgabe.name = Suchtext, vorgabe.kunde = Kundenfilter der Auswahl */
 export async function neuAnlegen(art, vorgabe = {}) {
@@ -685,7 +729,7 @@ export async function neuAnlegen(art, vorgabe = {}) {
 export async function kundeDialog({ name = '' } = {}) {
   let id = null;
   await dialog('Neuer Kunde', `<div class="raster">${felder([...KFELD, ...KFELD_MEHR], { name }, 'nd-')}</div>`, {
-    beiOk: d => { pflicht(d); const k = lesen(d);
+    beiOk: d => { pflicht(d); const k = lesen(d); adressePruefen(d, k, 'Kunde');
       if (liste('kunde', x => F.kundeAktiv(x) && klein(x.nr) === klein(k.nr)).length && !d._doppelt) { d._doppelt = true; throw new Error(`Die Kundennummer ${k.nr} gibt es schon. Ist das richtig, noch einmal auf „Speichern“ klicken.`); }
       id = speichere('kunde', null, k); F.NEU_IN_SITZUNG.add(id); }
   });
@@ -694,7 +738,7 @@ export async function kundeDialog({ name = '' } = {}) {
 export async function objektDialog({ name = '', kunde = '' } = {}) {
   let id = null;
   await dialog('Neues Objekt', `<div class="raster">${kunde ? `<p class="feld breit mut">Verbunden mit ${esc(hol(kunde)?.name || 'dem Kunden')} als Betreiber (auf der Objektseite änderbar).</p>` : ''}${felder(OFELD(), { name, ...VB.objektVorgabe(hol(kunde)) }, 'nd-')}</div>`, {      // Vorgabe 19.12.2026 (22:20): Anschrift und Fahrzone des Kunden stehen schon da
-    beiOk: d => { pflicht(d); id = speichere('objekt', null, { ...lesen(d), ...(kunde ? ST.verbindung(kunde, { rolle: 'Betreiber' }) : {}) }); }
+    beiOk: d => { pflicht(d); adressePruefen(d, lesen(d), 'Objekt'); id = speichere('objekt', null, { ...lesen(d), ...(kunde ? ST.verbindung(kunde, { rolle: 'Betreiber' }) : {}) }); }
   });
   return id;
 }
@@ -704,11 +748,12 @@ export async function anlageDialog({ name = '', kunde = '', objekt = '' } = {}) 
     <div class="feld breit"><span>Vertragskunde</span>${wahlFeld('nd-kunde', 'kunde', kunde, { leer: '– kein Vertragskunde –' })}</div>${felder(AFELD('BMA'), { typ: 'BMA', bez: name || F.KAT.typen.BMA?.name || '', techniker: S.benutzer.name }, 'nd-')}${sollFeld({})}</div>`, {
     breit: true, beiOk: d => { pflicht(d); const a = lesen(d), plan = sollLesen(d), oid = $('#nd-objekt', d).value;
       if (!oid) throw new Error('Bitte ein Objekt auswählen (oder mit „＋ Neu“ anlegen).');
-      if (!plan.soll.some(Boolean) && a.vertrag !== 'Kein Wartungsvertrag') throw new Error('Wähle ein Wartungsintervall (ohne Wartungsvertrag: „keine Wartung“ möglich).');
+      const zeit = anlagePruefen(d, a, plan.soll);
       if (a.anr && liste('anlage', x => !x.zusammengefuehrt && x.anr && klein(x.anr) === klein(a.anr)).length) throw new Error('Diese Anlagennummer gibt es schon.');
-      id = speichere('anlage', null, { ...a, zeit: a.zeit ? +String(a.zeit).replace(',', '.') : null, objekt: oid, kunde: $('#nd-kunde', d).value || '', soll: plan.soll, intervall: plan.intervall, start: plan.start, gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: heute() }); }
+      id = speichere('anlage', null, { ...a, zeit, objekt: oid, kunde: $('#nd-kunde', d).value || '', soll: plan.soll, intervall: plan.intervall, start: plan.start, gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: heute() }); }
   }, d => {      // Vorgabe 19.12.2026 (22:20): die Bezeichnung ist mit dem Namen des Anlagentyps vorbelegt und folgt ihm, bis sie jemand selbst schreibt
     let vorschlag = name ? '' : F.KAT.typen.BMA?.name || '';
+    anlageFolgt(d, 'nd-');
     d.addEventListener('change', e => { if (e.target.id !== 'nd-typ') return; const b = $('#nd-bez', d), neu = F.KAT.typen[e.target.value]?.name || ''; if (b) { b.value = VB.folgtArt(b.value, vorschlag, neu); vorschlag = neu; } });
   });
   return id;
@@ -717,7 +762,7 @@ export async function anlageDialog({ name = '', kunde = '', objekt = '' } = {}) 
 A.neueAnlage = async el => {
   const html = `${anleitungLink('bedienung-erste-schritte')}<div class="schritt"><h3>1. Kunde</h3><div class="feld breit"><span>Kunde</span>${wahlFeld('nk-k', 'kunde', '', { leer: 'Neuer Kunde', aktion: 'nkKunde', knopf: 'Vorhandenen Kunden auswählen' })}</div><div class="raster" id="nk-kf">${felder([...KFELD, ...KFELD_MEHR], {}, 'k-')}</div></div>
     <div class="schritt"><h3>2. Objekt und Ansprechpartner</h3><div class="feld breit" id="nk-ow" hidden><span>Objekt</span>${wahlFeld('nk-o', 'objekt', '', { leer: 'Neues Objekt', aktion: 'nkObjekt', knopf: 'Vorhandenes Objekt auswählen' })}</div><div class="raster" id="nk-of"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder(OFELD(), {}, 'o-')}${felder(HFELD, {}, 'o-')}</div></div>
-    <div class="schritt"><h3>3. Anlage und Vertrag</h3><div class="raster" id="nk-af">${felder(AFELD('BMA'), { typ: 'BMA', techniker: S.benutzer.name }, 'a-')}${sollFeld({})}</div></div>
+    <div class="schritt"><h3>3. Anlage und Vertrag</h3><div class="raster" id="nk-af">${felder(AFELD('BMA'), { typ: 'BMA', bez: F.KAT.typen.BMA?.name || '', techniker: S.benutzer.name }, 'a-')}${sollFeld({})}</div></div>
     <p class="mut">Bitte alle Pflichtfelder ausfüllen. Wenn es nichts gibt, „keine“ eintragen.</p>`;
   const ok = await dialog('Neuer Kunde / neue Anlage', html, {
     breit: true, beiOk: d => {
@@ -725,16 +770,23 @@ A.neueAnlage = async el => {
       if (!kid0) pflicht($('#nk-kf', d)); if (!oid0) pflicht($('#nk-of', d)); pflicht($('#nk-af', d));
       const k = lesen($('#nk-kf', d)), o = lesen($('#nk-of', d)), a = lesen($('#nk-af', d)), plan = sollLesen(d), soll = plan.soll;
       if (!kid0 && liste('kunde', x => F.kundeAktiv(x) && klein(x.nr) === klein(k.nr)).length && !d._doppelt) { d._doppelt = true; throw new Error(`Die Kundennummer ${k.nr} gibt es schon. Ist das richtig, noch einmal auf „Speichern“ klicken.`); }
-      if (!soll.some(Boolean) && a.vertrag !== 'Kein Wartungsvertrag') throw new Error('Wähle ein Wartungsintervall (ohne Wartungsvertrag: „keine Wartung“ möglich).');
+      const partner = !oid0 && !!o.hname && !F.NICHTS.test(o.hname.trim());      // „keine“ ist keine Person
+      if (partner && !o.htel) throw new Error('Bitte das Telefon des Ansprechpartners eintragen (oder beim Namen „keine“).');
+      if (partner && !AG.mailOk(o.hmail)) throw new Error('Ansprechpartner: Die E-Mail-Adresse sieht nicht gültig aus.');
+      if (!kid0) adressePruefen(d, k, 'Kunde'); if (!oid0) adressePruefen(d, o, 'Objekt');
+      const zeit = anlagePruefen(d, a, soll);
       if (a.anr && liste('anlage', x => !x.zusammengefuehrt && x.anr && klein(x.anr) === klein(a.anr)).length) throw new Error('Diese Anlagennummer gibt es schon.');
       const kid = kid0 || speichere('kunde', null, k);
       if (!kid0) F.NEU_IN_SITZUNG.add(kid);   // neu angelegter Kunde bleibt in dieser Sitzung erreichbar, auch wenn er (noch) keine Anlage hat
-      const oid = oid0 || speichere('objekt', null, { ...ST.verbindung(kid, { rolle: 'Betreiber' }), name: o.name, strasse: o.strasse, plz: o.plz, ort: o.ort, zone: o.zone, kontakte: [{ name: o.hname, telefon: o.htel, email: o.hmail, haupt: true }] });
-      const aid = speichere('anlage', null, { ...a, zeit: a.zeit ? +a.zeit.replace(',', '.') : null, objekt: oid, kunde: kid, soll, intervall: plan.intervall, start: plan.start, gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: heute() });
+      const oid = oid0 || speichere('objekt', null, { ...ST.verbindung(kid, { rolle: 'Betreiber' }), name: o.name, strasse: o.strasse, plz: o.plz, ort: o.ort, zone: o.zone, ...(partner ? { kontakte: [{ name: o.hname, telefon: o.htel, email: o.hmail, haupt: true }], hname: o.hname, htel: o.htel, hmail: o.hmail } : {}) });
+      const aid = speichere('anlage', null, { ...a, zeit, objekt: oid, kunde: kid, soll, intervall: plan.intervall, start: plan.start, gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: heute() });
       if (kid0 && F.ausblendungAufheben(hol(kid0), hol(aid))) speichere('kunde', kid0, { ausgeblendet: null });   // bewusst neue Anlage mit Vertrag: Kunde nicht mehr ausgeblendet
       return aid;
     }
-  }, d => { if (el?.dataset?.kunde) wahlSetzen($('#nk-k', d).closest('.suchwahl'), el.dataset.kunde); });      // von der Kundenseite: Kunde vorgewählt
+  }, d => {
+    anlageFolgt(d, 'a-'); let vorschlag = F.KAT.typen.BMA?.name || '';      // Bezeichnung folgt dem Anlagentyp wie in „Neue Anlage“
+    d.addEventListener('change', e => { if (e.target.id !== 'a-typ') return; const b = $('#a-bez', d), neu = F.KAT.typen[e.target.value]?.name || ''; b.value = VB.folgtArt(b.value, vorschlag, neu); vorschlag = neu; });
+    if (el?.dataset?.kunde) wahlSetzen($('#nk-k', d).closest('.suchwahl'), el.dataset.kunde); });      // von der Kundenseite: Kunde vorgewählt
   if (ok) { toast('Anlage angelegt.'); location.hash = `#/anlage/${ok}/technik`; }
 };
 A.nkKunde = el => {
@@ -754,15 +806,16 @@ export async function kundeBearbeiten(kid) {
   const k = hol(kid);
   const FL = [...KFELD, ...KFELD_MEHR, ['notiz', 'Notiz (nur hier sichtbar)', 'textlang']];
   if (await dialog(VS.vorschlagTitel('kunde', 'Kunde bearbeiten'), `${VS.vorschlagHinweisDialog('kunde')}<div class="raster">${felder(FL, k)}</div>`, {
-    beiOk: d => { pflicht(d); const x = lesen(d); if (liste('kunde', y => y.id !== kid && F.kundeAktiv(y) && klein(y.nr) === klein(x.nr)).length && !d._dp) { d._dp = 1; throw new Error('Diese Kundennummer gibt es schon. Noch einmal speichern, wenn das richtig ist.'); } VS.stammSpeichern('kunde', kid, x, { namen: VS.namenAus(FL) }); }
+    beiOk: d => { pflicht(d); const x = lesen(d); adressePruefen(d, x, 'Kunde', hol(kid)); if (liste('kunde', y => y.id !== kid && F.kundeAktiv(y) && klein(y.nr) === klein(x.nr)).length && !d._dp) { d._dp = 1; throw new Error('Diese Kundennummer gibt es schon. Noch einmal speichern, wenn das richtig ist.'); } VS.stammSpeichern('kunde', kid, x, { namen: VS.namenAus(FL) }); }
   })) neuZeichnen();
 }
 export async function objektBearbeiten(oid) {
   const o = hol(oid);
   const FL = [...OFELD(), ['notiz', 'Hinweis zum Objekt (Zugang, Schlüssel, Ansprechzeiten)', 'textlang']];
-  if (await dialog(VS.vorschlagTitel('objekt', 'Objekt bearbeiten'), `${VS.vorschlagHinweisDialog('objekt')}<div class="raster"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder(FL, o)}</div>`, { beiOk: d => { pflicht(d); const n = lesen(d); VS.stammSpeichern('objekt', oid, o.adresseVomKunden && ['strasse', 'plz', 'ort'].some(k => k in n && String(n[k] ?? '') !== String(o[k] ?? '')) ? { ...n, adresseVomKunden: false } : n, { namen: { ...VS.namenAus(FL), adresseVomKunden: 'Anschrift wie Kunde' } }); } }, d => { d.dataset.kunde = F.kundenVon(o)[0]?.kunde || ''; })) neuZeichnen();
+  if (await dialog(VS.vorschlagTitel('objekt', 'Objekt bearbeiten'), `${VS.vorschlagHinweisDialog('objekt')}<div class="raster"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder(FL, o)}</div>`, { beiOk: d => { pflicht(d); const n = lesen(d); adressePruefen(d, n, 'Objekt', o); VS.stammSpeichern('objekt', oid, o.adresseVomKunden && ['strasse', 'plz', 'ort'].some(k => k in n && String(n[k] ?? '') !== String(o[k] ?? '')) ? { ...n, adresseVomKunden: false } : n, { namen: { ...VS.namenAus(FL), adresseVomKunden: 'Anschrift wie Kunde' } }); } }, d => { d.dataset.kunde = F.kundenVon(o)[0]?.kunde || ''; })) neuZeichnen();
 }
 const KONTAKT_NAMEN = { kontakte: 'Ansprechpartner', hname: 'Hauptansprechpartner', htel: 'Telefon Hauptansprechpartner', hmail: 'E-Mail Hauptansprechpartner' };
+const OHNE_HAUPT = { hname: '', htel: '', hmail: '' };      // sonst stünde die entfernte Person weiter auf Objektseite und Laufzettel
 export async function kontaktDialog(oid, i = -1) {
   const o = hol(oid), l = [...(o.kontakte || [])], c0 = i >= 0 ? l[i] : { haupt: !l.length };
   // Vor- und Nachname getrennt; ältere Einträge mit nur „Name“ werden beim Öffnen aufgeteilt
@@ -772,12 +825,14 @@ export async function kontaktDialog(oid, i = -1) {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => {
       pflicht(d); const x = lesen(d); x.name = [x.titel, x.vorname, x.nachname].filter(Boolean).join(' ');
-      if (x.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.email)) throw new Error('Die E-Mail-Adresse sieht nicht gültig aus.');
+      if (x.email !== c0.email && !AG.mailOk(x.email)) throw new Error('Die E-Mail-Adresse sieht nicht gültig aus.');
       if (x.haupt) l.forEach(y => { y.haupt = false; }); if (i >= 0) l[i] = x; else l.push(x);
-      const h = l.find(y => y.haupt); VS.stammSpeichern('objekt', oid, { kontakte: l, ...(h ? { hname: h.name, htel: h.telefon || h.mobil || '', hmail: h.email || '' } : {}) }, { namen: KONTAKT_NAMEN });
+      const h = l.find(y => y.haupt); VS.stammSpeichern('objekt', oid, { kontakte: l, ...(h ? { hname: h.name, htel: h.telefon || h.mobil || '', hmail: h.email || '' } : i >= 0 && c0.haupt ? OHNE_HAUPT : {}) }, { namen: KONTAKT_NAMEN });
     }
   });
-  if (ok === 'weg') { l.splice(i, 1); VS.stammSpeichern('objekt', oid, { kontakte: l }, { namen: KONTAKT_NAMEN }); }
+  if (ok === 'weg') {
+    if (!await frage('Ansprechpartner entfernen', `${c0.name || 'Den Ansprechpartner'} vom Objekt entfernen?`, 'Entfernen')) return;
+    l.splice(i, 1); VS.stammSpeichern('objekt', oid, { kontakte: l, ...(c0.haupt ? OHNE_HAUPT : {}) }, { namen: KONTAKT_NAMEN }); }
   if (ok) neuZeichnen();
 }
 
@@ -790,9 +845,9 @@ function termineListe(el) {
     <select data-c="teTech"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === TE.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <label class="check"><input type="checkbox" data-c="teErl" ${TE.erledigt ? 'checked' : ''}> erledigte zeigen</label></div>
     <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Anlage</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
-    ${l.map(t => { const a = hol(t.anlage); return `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${t.quartal ? `Q${t.quartal}/${t.jahr}` : ''}</td><td>${esc(t.art || t.titel || '')}${t.serie ? ' <span title="Serientermin" class="mut">↻</span>' : ''}</td>
+    ${l.map(t => { const a = hol(t.anlage); return `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${esc(F.terminQuartal(t))}</td><td>${esc(t.art || t.titel || '')}${t.serie ? ' <span title="Serientermin" class="mut">↻</span>' : ''}</td>
       <td>${a ? `<a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a>` : `<b>${esc(t.titel || '')}</b> <span class="mut">(ohne Anlage)</span>`}${(() => { const au = t.auftrag && hol(t.auftrag), v = t.vorgang && hol(t.vorgang); return au ? '<br><small class="te-auftrag">Auftrag ' + `<a href="#/auftrag/${esc(au.id)}/${v ? 'phase-' + esc(v.id) : 'termine'}">${esc(au.nummer || '')}</a>${v ? ` <small class="mut">${esc(PH.PHASENARTEN[PH.phasenArt(v, liste('einsatz', x => x.id === v.id).length ? 'einsatz' : 'pruefung')] || '')}</small>` : ''}` + '</small>' : ''; })()}</td><td>${esc(t.techniker || '')}</td><td title="${esc(t.notiz || '')}">${esc(String(t.notiz || '').length > 60 ? String(t.notiz).slice(0, 57) + '…' : t.notiz || '')}</td>
-      <td class="aktionen">${F.darf(1) ? `<button class="b klein" data-a="${t.auftrag ? 'teBearbZentral' : a ? 'terminBearbeiten' : 'terminEigen'}" data-id="${t.id}">Bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>${l.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
+      <td class="aktionen">${F.darfTermin(t) ? `<button class="b klein" data-a="${t.auftrag ? 'teBearbZentral' : a ? 'terminBearbeiten' : 'terminEigen'}" data-id="${t.id}">Bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>${l.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
 }
 A.terminEigen = el => eigenerTermin(hol(el.dataset.id));
 A.teAb = el => { TE.ab = el.value || '0000'; termineListe(haupt()); };
@@ -886,13 +941,16 @@ A.laufzettelEinlesen = async () => {
     if (r.art !== 'laufzettel') throw new Error('Das ist kein Laufzettel (erwartet: „Grund des Besuches“, „Was soll ausgeführt werden“).');
     const knr = (r.kopf.knr || '').trim(), kd = F.kundeFinden(knr, r.kunde);   // zusammengeführte Kunden nie (1.6.0)
     const A_ = kd ? F.anlagenVon(kd.id) : [];
-    const anl = A_.find(a => r.objekt && (r.objekt.includes(a.anr || '§') || r.objekt.toLowerCase().includes((F.objektVon(a)?.name || '§').toLowerCase()))) || A_[0];
+    const anl = A_.find(a => r.objekt && (r.objekt.includes(a.anr || '§') || r.objekt.toLowerCase().includes((F.objektVon(a)?.name || '§').toLowerCase()))) || (A_.length === 1 ? A_[0] : null);      // keine Übereinstimmung bei mehreren Anlagen: nicht raten
     const m = await import('./anlage.js');
     await m.auftragDialog(null, anl?.id || null, { datum: r.datum || heute(), techniker: r.techniker, prioritaet: r.prioritaet, massnahme: r.massnahme, text: r.text, zeit: r.zeit, besonderheiten: r.besonderheiten, material: r.material, grund: r.grund, titel: (r.massnahme || r.text || 'Laufzettel').split('\n')[0].slice(0, 120), status: F.listen().auftragstatus[0] });
     if (!kd) t(`Kunde „${r.kunde || knr}“ wurde nicht gefunden; bitte die Anlage im Auftrag wählen.`, 'fehler');
+    else if (!anl) t(`Kunde „${kd.name || knr}“ hat mehrere Anlagen, keine passt eindeutig zum Laufzettel; bitte die Anlage im Auftrag prüfen.`, 'fehler');
   } catch (e) { toast(e.message, 'fehler'); }
 };
-A.auftragArchiv = el => { const x = hol(el.dataset.id); speichere('auftrag', x.id, { archiv: !x.archiv }); if (!x.archiv) vorgangBeenden('auftrag', x.id); neuZeichnen(); };
+A.auftragArchiv = async el => { const x = hol(el.dataset.id);
+  if (!x.archiv && !F.auftragFertig(x) && !await frage('Auftrag archivieren', `Der Auftrag ${x.nummer || ''} ist noch nicht abgeschlossen (Stand „${x.status || '–'}“). Im Archiv steht er nicht mehr unter den offenen Aufträgen.`, 'Archivieren')) return;
+  speichere('auftrag', x.id, { archiv: !x.archiv }); if (!x.archiv) vorgangBeenden('auftrag', x.id); neuZeichnen(); };
 
 A.kundenImport = () => { location.hash = '#/kundenimport'; };
 A.pruefungNeu = el => pruefungStarten(el.dataset.id, el.dataset.art);      // Startrecht prüfen die Startdialoge (pruefung.js, ibn.js); eine laufende Prüfung wird geöffnet

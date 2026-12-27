@@ -125,10 +125,10 @@ export function sammlung({ kette = [], maengel = [], notizen = [], dateien = [] 
 }
 
 const tag = d => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(d || '')); return m ? `${m[3]}.${m[2]}.${m[1]}` : String(d || ''); };
-/** Prüfliste vor „Fertig melden“ und „Abschließen“: [{ art: 'schritt'|'doku'|'aufgabe'|'stunden'|'nachweis'|'unterschrift', ok, text, ziel }].
- *  kette wie kette() · aufgaben = offene [{ id, titel }] · tageOhneStunden = [{ datum, techniker }] · offeneNachweise = Anzahl · offeneUnterschriften = [{ name, vorgang }].
+/** Prüfliste vor „Fertig melden“ und „Abschließen“: [{ art: 'schritt'|'doku'|'aufgabe'|'stunden'|'nachweis'|'unterschrift'|'termin', ok, text, ziel }].
+ *  kette wie kette() · aufgaben = offene [{ id, titel }] · tageOhneStunden = [{ datum, techniker }] · offeneNachweise = Anzahl · offeneUnterschriften = [{ name, vorgang }] · termine = offene [{ datum, art, titel }], die nach heute liegen oder kein Datum haben.
  *  „Arbeiten“ und „Abschluss“ zählen nicht (die Arbeit endet mit dem Melden). ziel = Abschnitt des Auftrags oder Kennung des Schritts (phase-<id>, schritt-<id>). */
-export function pruefliste({ kette: KE = [], aufgaben = [], tageOhneStunden = [], offeneNachweise = 0, offeneUnterschriften = [] } = {}) {
+export function pruefliste({ kette: KE = [], aufgaben = [], tageOhneStunden = [], offeneNachweise = 0, offeneUnterschriften = [], termine = [] } = {}) {
   const L = [];
   for (const s of (KE || []).filter(x => x && x.art !== 'arbeiten' && x.art !== 'abschluss')) {
     const ziel = s.art === 'doku' ? 'dokumente' : s.vorgang && s.stand !== 'fehlt' ? 'phase-' + s.vorgang : 'schritt-' + s.id, ok = s.stand === 'fertig';
@@ -144,5 +144,6 @@ export function pruefliste({ kette: KE = [], aufgaben = [], tageOhneStunden = []
   L.push({ art: 'nachweis', ok: !n, text: n ? `${n} ${n === 1 ? 'Buchung' : 'Buchungen'} noch nachzuweisen` : 'Alle Buchungen nachgewiesen', ziel: 'zeiten' });
   const U = (offeneUnterschriften || []).filter(Boolean);
   if (U.length) for (const u of U) L.push({ art: 'unterschrift', ok: false, text: `Unterschrift offen: ${u.name || ''}`, ziel: u.vorgang ? 'phase-' + u.vorgang : '' }); else L.push({ art: 'unterschrift', ok: true, text: 'Keine Unterschrift offen', ziel: '' });
+  for (const t of (termine || []).filter(Boolean)) L.push({ art: 'termin', ok: false, text: `Termin offen: ${[tag(t.datum), t.art || t.titel].filter(Boolean).join(' ')}`, ziel: '' });
   return L;
 }

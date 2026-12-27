@@ -34,4 +34,18 @@ t(js.get('1/1')?.q === 3, 'Meldertausch im Juli zählt als Q3 (kein „Qundefine
 const a2 = { id: 'a2', soll: [true, true, true, true], marken: { 2026: { '1/1': 2 }, 2027: { '1/1': 1 } }, gruppen: [{ mg: 1, melder: [{ nr: 1, tauschTs: '2027-02-01 08:00:00' }] }] };
 F.DBT.anlage = [a, a2]; F.DBT.pruefung = [];
 t(F.jahresStand('a2', 2026).has('1/1') && !F.jahresStand('a2', 2027).has('1/1'), 'übernommene Prüfmarken nur im Tauschjahr verworfen');
+// Quartal nur bei Prüfungsterminen (27.12.2026): nur Wartung und Inspektion planen das Quartal
+{
+  const an = { id: 'a9', soll: [true, true, true, true], gruppen: [] }, T = (id, art, x = {}) => ({ id, anlage: 'a9', art, jahr: 2027, quartal: 2, datum: '2027-05-04', ...x });
+  F.DBT.anlage = [an]; F.DBT.pruefung = [];
+  F.DBT.termin = [T('t1', 'Instandsetzung'), T('t2', 'Begehung', { quartal: '' })];
+  t(F.quartalStatus(an, 2027, 2).s === 'offen', 'Instandsetzung und Begehung planen keine Wartung', F.quartalStatus(an, 2027, 2));
+  t(F.quartalsTermine('a9', 2027, 2).length === 0, 'Abschluss der Wartung erledigt keine Instandsetzung', F.quartalsTermine('a9', 2027, 2));
+  t(F.terminQuartal(T('t1', 'Instandsetzung')) === '' && F.terminQuartal(T('t3', 'Wartung')) === 'Q2/2027', 'Anzeige des Quartals nur bei Prüfungen');
+  t(F.terminQuartal(T('t4', 'Instandsetzung', { datum: '' })) === 'Q2/2027', 'früherer Termin ohne Datum: Quartal bleibt sichtbar');
+  for (const art of ['Wartung', 'Inspektion', '']) {
+    F.DBT.termin = [T('t5', art)];
+    t(F.quartalStatus(an, 2027, 2).s === 'plan' && F.quartalsTermine('a9', 2027, 2).length === 1, `„${art}“ plant das Quartal`, F.quartalStatus(an, 2027, 2));
+  }
+}
 console.log(`Wartungsanrechnung: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

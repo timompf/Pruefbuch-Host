@@ -10,15 +10,17 @@ import * as PE from './personen.js';
 import * as PH from './phasen.js';
 import { fuehrung } from './fuehrung.js';
 
+import { hatSig } from './signatur.js';
+import * as VO from './vorortui.js';
 const gleich = (a, b) => PE.schluessel(a) === PE.schluessel(b);
 const ZURUECK = 'servicebuch-fu-zurueck';
 /** Prüfliste des Auftrags aus den lokalen Daten */
 export function prueflisteVon(au, kette, P) {
   const B = liste('buchung', x => x.auftrag === au.id && !x.weg), tage = new Map();
   for (const e of V.eintraege(au)) if (e.bis && V.fehlenStunden(au, B, e.techniker, e.datum, gleich)) tage.set(e.datum + '|' + PE.schluessel(e.techniker), { datum: e.datum, techniker: e.techniker });
-  const US = P.filter(p => p.quelle === 'einsatz').map(p => ({ p, e: hol(p.id) })).filter(({ e }) => e && e.us_spaeter_kunde && !e.us_papier_kunde && !e.unterschrift_kunde && !e.sig_kunde)
+  const US = P.filter(p => p.quelle === 'einsatz').map(p => ({ p, e: hol(p.id) })).filter(({ e }) => e && e.us_spaeter_kunde && !e.us_papier_kunde && !e.unterschriften?.kunde && !(e.personen || []).some(hatSig))
     .map(({ p }) => ({ name: `${p.art === 'uebergabe' ? 'Betreiber' : 'Kunde'} (${PH.reiterName(p)})`, vorgang: p.id }));
-  return K.pruefliste({ kette, aufgaben: liste('aufgabe', x => x.auftrag === au.id && !x.erledigt && !x.weg), tageOhneStunden: [...tage.values()], offeneNachweise: B.filter(b => b.nachweis !== 'nachgewiesen').length, offeneUnterschriften: US });
+  return K.pruefliste({ kette, aufgaben: liste('aufgabe', x => x.auftrag === au.id && !x.erledigt && !x.weg), tageOhneStunden: [...tage.values()], offeneNachweise: B.filter(b => b.nachweis !== 'nachgewiesen').length, offeneUnterschriften: US, termine: VO.termineVon('auftrag', au.id).offen });
 }
 const zielAdresse = (au, z) => z ? `#/auftrag/${au.id}/${z}` : '';
 /** Seite des Schritts „Abschluss“ */
@@ -74,6 +76,7 @@ A.abAbschliessen = async el => {
   const id = el.dataset.au, { au, L } = await daten(id), offen = L.filter(x => !x.ok), letzter = F.listen().auftragstatus.at(-1);
   if (!await frage('Auftrag abschließen', `${offen.length ? `Es ${offen.length === 1 ? 'ist noch 1 Punkt' : `sind noch ${offen.length} Punkte`} offen: ${offen.map(x => x.text).join('; ')}. ` : ''}Der Auftrag ${au.nummer || ''} bekommt den Stand „${letzter}“.`, 'Abschließen')) return;
   speichere('auftrag', id, { status: letzter, verlauf: [...(au.verlauf || []), { stand: letzter, zeit: jetztIso(), von: S.benutzer?.name || '' }], ...V.offeneSchliessen(hol(id), new Date().toTimeString().slice(0, 5)), pausiert: false });
+  VO.termineErledigen('auftrag', id);
   UI.neuZeichnen();
   await (await import('./auftragablage.js')).auftragAblegen(id);      // Dokumente und Pläne an der Anlage ablegen – nach Rückfrage (Liste 12.12.2026)
 };

@@ -1,6 +1,8 @@
 // BMA Servicebuch – Auftragsseite (seit 1.7.0, Spec 1.1/2): mehrere Anlagen, verknüpfte Vorgänge je Anlage, „＋ Vorgang“,
 // Stunden, Material, Lieferscheine, Aufmaß und Nachweis-Stand. Die Kopfdaten bearbeitet weiter der Auftragsdialog (anlage.js).
-import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, komma, zahl, mehrzahl } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, komma, zahl, mehrzahl, bestaetigen } from './kern.js';
+import { inZukunft, nochGeliefert } from './angaben.js';
+import { tagPruefen } from './vorortui.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import * as BU from './buchung.js';
@@ -30,7 +32,7 @@ export function auftragAnsicht(el, id, { ohneBuch = false } = {}) {
   if (!au) { el.innerHTML = '<h1>Auftrag nicht gefunden</h1><p><a href="#/vorgaenge">Zu den Vorgängen</a></p>'; return; }
   const AN = F.auftragAnlagen(au), ed = F.darf(1), V = F.verknuepft(id);
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag</p>
-    <div class="titelzeile"><h1>Auftrag ${esc(au.nummer || '')} <small class="mut">${esc(au.titel || '')}</small></h1><div class="knopfreihe">${ed ? `<button class="b" data-a="auftragBearb" data-id="${id}">Bearbeiten</button>` : ''}${au.intern ? '' : `<button class="b" data-a="laufzettelWord" data-id="${id}">Laufzettel</button>`}</div></div>
+    <div class="titelzeile"><h1>Auftrag ${esc(au.nummer || '')} <small class="mut">${esc(au.titel || '')}</small></h1><div class="knopfreihe">${ed && (F.darfTaetig('auftraege') || au.intern) ? `<button class="b" data-a="auftragBearb" data-id="${id}">Bearbeiten</button>` : ''}${au.intern ? '' : `<button class="b" data-a="laufzettelWord" data-id="${id}">Laufzettel</button>`}</div></div>
     <p class="mut">${de(au.datum)} · ${esc(au.status || '')}${au.techniker ? ' · ' + esc(au.techniker) : ''}${au.zone ? ` · Fahrzone ${esc(au.zone)}` : ''}</p>
     <div class="karte" id="au-anlagen"><div class="titelzeile"><h2>Anlagen <small class="mut">${AN.length}</small></h2>${ed ? '<button class="b klein" data-a="auAnlageNeu">＋ Anlage</button>' : ''}</div>
       <ul class="schlicht">${AN.map((aid, i) => { const a = hol(aid); return `<li data-anlage="${esc(aid)}"><a href="#/anlage/${esc(aid)}">${a ? esc(F.anlageTitel(a)) : 'Anlage nicht verfügbar'}</a>${i === 0 ? ' <small class="mut">(erste Anlage)</small>' : ''}${ed && AN.length > 1 ? ` <button class="b mini" data-a="auAnlageWeg" data-id="${esc(aid)}" title="Anlage aus dem Auftrag entfernen">×</button>` : ''}</li>`; }).join('')}</ul></div>
@@ -123,6 +125,7 @@ A.buStunde = async () => {
       pflicht(d); const x = lesen(d), z = BU.stundenZeile({ ...x, zone: x.zone && x.zone !== zone ? x.zone : '' });   // Zone nur speichern, wenn sie von Auftrag/Kunde abweicht
       if (!F.darfBuchen(au) && PE.schluessel(z.techniker) !== PE.schluessel(S.benutzer.name)) throw new Error('An diesem Auftrag buchst du nur deine eigenen Stunden: andere buchen der Projektleiter und die Techniker des Auftrags (Einstellungen › Benutzer & Rechte › Rechte).');
       if (buchungen(AUID).some(y => y.typ === 'stunde' && y.datum === z.datum && y.techniker === z.techniker)) throw new Error(`Für ${z.techniker} am ${de(z.datum)} gibt es schon eine Zeile. Bitte diese löschen und neu buchen.`);
+      tagPruefen([z]);
       const vg = phaseAus(x); speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || (vg.vorgang && hol(vg.vorgang)?.anlage) || AN[0], ...vg, nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() });
     }
   });
@@ -134,7 +137,13 @@ A.buLieferung = async el => {
     ['text', 'Material (nur ohne Position)', 'text', { max: 150 }], ['menge', 'Menge', 'zahl', { pflicht: true }], ['einheit', 'Einheit (nur ohne Position)', 'text', { max: 10 }],
     ['lieferschein', 'Lieferschein (optional)', 'wahl', { werte: LS.map(l => [l.id, `${l.nummer} · ${de(l.datum)}`]) }], ...(AN.length > 1 ? [['anlage', 'Anlage (optional)', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : []), ...phaseFeld()], { datum: heute(), vorgang: VORG !== 'auftrag' ? VORG : '' }, 'bl-')}
     <div class="feld breit knopfreihe"><button type="button" class="b klein" data-a="blPosNeu">＋ Neue Position</button><button type="button" class="b klein" data-a="blLsNeu">＋ Neuer Lieferschein</button></div></div>`, {
-    beiOk: d => { pflicht(d); const x = lesen(d), z = BU.lieferungZeile({ ...x, pid: x.pid === '-' ? '' : x.pid, rueck }); const vg = phaseAus(x); speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || (vg.vorgang && hol(vg.vorgang)?.anlage) || AN[0], ...vg, nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() }); }
+    beiOk: d => {
+      pflicht(d); const x = lesen(d);
+      if (inZukunft(x.datum, heute())) throw new Error('Das Datum darf nicht in der Zukunft liegen.');
+      if (x.pid !== '-' && String(x.text || '').trim()) throw new Error('Material nur ohne Position eintragen: Position „– Material ohne Position –“ wählen oder das Feld „Material“ leeren.');
+      const z = BU.lieferungZeile({ ...x, pid: x.pid === '-' ? '' : x.pid, rueck });
+      if (rueck) { const da = nochGeliefert(buchungen(AUID), { pid: z.pid || '', text: z.text || '' }); if (z.menge > da) bestaetigen(d, `Bisher ${da > 0 ? `sind nur ${komma(da, 2)}` : 'ist nichts'} geliefert, zurück gehen ${komma(z.menge, 2)}.`); }
+      const vg = phaseAus(x); speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || (vg.vorgang && hol(vg.vorgang)?.anlage) || AN[0], ...vg, nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() }); }
   });
   if (ok) UI.neuZeichnen();
 };
