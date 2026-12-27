@@ -88,16 +88,19 @@ export const gueltigeWechsel = W => (W || []).filter(w => w && w.stand === 'ange
 export function wirksam(dienste, wechsel, K = x => x) {
   const N = K.namen || {};
   let L = (dienste || []).filter(d => zeitOk(d.von) && zeitOk(d.bis) && d.von < d.bis).map(d => { const p = K(d.person); return { von: d.von, bis: d.bis, person: p, name: N[p] || d.name || p, dienst: d.id, wechsel: [] }; }).sort(nachVon);
-  for (const w of gueltigeWechsel(wechsel)) for (const t of w.teile || []) {
-    const ab = K(t.ab), an = K(t.an), neu = [];
-    for (const s of L) {
-      if (s.person !== ab || s.bis <= t.von || s.von >= t.bis) { neu.push(s); continue; }
-      const v = s.von > t.von ? s.von : t.von, b = s.bis < t.bis ? s.bis : t.bis;
-      if (s.von < v) neu.push({ ...s, bis: v });
-      neu.push({ ...s, von: v, bis: b, person: an, name: N[an] || w.namen?.[t.an] || an, wechsel: [...s.wechsel, w.id] });
-      if (b < s.bis) neu.push({ ...s, von: b });
+  for (const w of gueltigeWechsel(wechsel)) {
+    if (!(w.teile || []).every(t => haelt(L, K(t.ab), t.von, t.bis))) continue;      // ein Tausch gilt nur ganz: Wurde der Plan danach geändert, zählt er nicht mehr
+    for (const t of w.teile || []) {
+      const ab = K(t.ab), an = K(t.an), neu = [];
+      for (const s of L) {
+        if (s.person !== ab || s.bis <= t.von || s.von >= t.bis) { neu.push(s); continue; }
+        const v = s.von > t.von ? s.von : t.von, b = s.bis < t.bis ? s.bis : t.bis;
+        if (s.von < v) neu.push({ ...s, bis: v });
+        neu.push({ ...s, von: v, bis: b, person: an, name: N[an] || w.namen?.[t.an] || an, wechsel: [...s.wechsel, w.id] });
+        if (b < s.bis) neu.push({ ...s, von: b });
+      }
+      L = neu.sort(nachVon);
     }
-    L = neu;
   }
   const out = [];
   for (const s of L.sort(nachVon)) {
@@ -148,7 +151,7 @@ export function wochen(ab, bis, E) { const L = []; for (let d = plusTage(ab, (E.
 /** Vorplanen: freie Wochen reihum besetzen; belegte bleiben, wie sie sind, und zählen in `belegt` */
 export function vorplanen(dienste, ab, bis, reihe, E) {
   const neu = []; let belegt = 0;
-  for (const s of wochen(ab, bis, E)) { if (ueberschneidet(dienste, s.von, s.bis)) belegt++; else if (reihe.length) neu.push({ ...s, person: reihe[neu.length % reihe.length] }); }
+  for (const s of wochen(ab, bis, E)) { if (ueberschneidet(dienste, s.von, s.bis)) belegt++; else if (reihe.length && !(neu.at(-1)?.bis > s.von)) neu.push({ ...s, person: reihe[neu.length % reihe.length] }); }
   return { neu, belegt };
 }
 /** Mögliche Übergabezeiten in einem Zeitraum: Beginn, jeder Tag zur üblichen Ende-Uhrzeit, Ende */

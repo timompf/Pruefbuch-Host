@@ -46,6 +46,8 @@ def wirksam(dienste, wechsel, K=lambda x: x):
     L = [{"von": d["von"], "bis": d["bis"], "person": K(d.get("person")), "dienst": d["id"]} for d in dienste
          if zeit_ok(d.get("von")) and zeit_ok(d.get("bis")) and d["von"] < d["bis"]]
     for w in gueltige_wechsel(wechsel):
+        if not all(haelt(L, K(t["ab"]), t["von"], t["bis"]) for t in w.get("teile") or []):
+            continue        # ein Tausch gilt nur ganz: Wurde der Plan danach geändert, zählt er nicht mehr
         for t in w.get("teile") or []:
             ab, an, neu = K(t["ab"]), K(t["an"]), []
             for s in L:
@@ -57,7 +59,7 @@ def wirksam(dienste, wechsel, K=lambda x: x):
                 neu.append(dict(s, von=v, bis=b, person=an))
                 if b < s["bis"]:
                     neu.append(dict(s, von=b))
-            L = neu
+            L = sorted(neu, key=lambda s: s["von"])
     out = []
     for s in sorted(L, key=lambda s: s["von"]):
         l = out[-1] if out else None

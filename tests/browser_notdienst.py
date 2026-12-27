@@ -114,7 +114,9 @@ def main():
 
             # --- Curt sagt zu (Handy)
             cu = anmelden(b, U, "curt", 390, 844, True); L.pruefe("Berta Birke fragt dich" in cu.inner_text("#mein-notdienst"), "Anfrage steht in Mein Bereich", cu.inner_text("#haupt")[:300]); bild(cu, "handy-mein-bereich")
-            cu.locator("#mein-notdienst [data-a=ndZusagen]").click(); dlg(cu); ja(cu); abgleich(cu)
+            cu.context.set_offline(True); cu.locator("#mein-notdienst [data-a=ndZusagen]").click(); dlg(cu); ja(cu); geh(cu, "#/notdienst"); jahr(cu)
+            L.pruefe("noch nicht bestätigt" in cu.locator(".nd-woche").first.inner_text(), "Zusage ohne Verbindung steht als „noch nicht bestätigt“ da", cu.locator(".nd-woche").first.inner_text())
+            cu.context.set_offline(False); abgleich(cu); L.pruefe("noch nicht bestätigt" not in cu.inner_text(".nd-liste"), "nach dem Abgleich bestätigt")
             geh(cu, "#/notdienst"); jahr(cu); L.pruefe(cu.locator(".nd-liste").count() == 1 and breite(cu) <= 0, "Handy: Wochenliste ohne Überbreite", breite(cu)); bild(cu, "handy-liste")
             L.pruefe(min(cu.evaluate("[...document.querySelectorAll('#haupt button')].filter(x=>x.offsetParent).map(x=>x.offsetHeight)")) >= 43, "Handy: Tippflächen mindestens 44 px")
             erster = cu.locator(".nd-woche").first.inner_text(); L.pruefe("Curt Kiefer" in erster and "getauscht" in erster, "Tausch gilt mit der Zusage", erster)
@@ -122,7 +124,7 @@ def main():
             abgleich(pg); L.pruefe("Tausch zwischen Berta Birke und Curt Kiefer" in pg.inner_text(".nd-neu"), "Vergabeberechtigter bekommt einen Hinweis")
 
             # --- Curt gibt zwei Tage ab, ohne Gegentausch
-            geh(cu, "#/notdienst"); jahr(cu); cu.locator('.nd-woche[data-von="%s"]' % zeit(freitag(3), "14:00")).click(); d = dlg(cu); bild(cu, "handy-dienst"); d.locator("[data-a=ndAbgeben]").click(); cu.wait_for_timeout(150); d = dlg(cu)
+            geh(cu, "#/notdienst"); jahr(cu); cu.locator('.nd-woche[data-von="%s"]' % zeit(freitag(3), "14:00")).click(); d = dlg(cu); bild(cu, "handy-dienst"); d.locator("[data-a=ndAbgeben]").click(); cu.wait_for_timeout(150); d = dlg(cu); L.pruefe("Lena Leser" not in d.inner_text(), "Konten ohne Techniker-Rolle stehen nicht zur Wahl")
             d.locator(".nd-anpassen summary").click(); von, bis = zeit(freitag(3) + datetime.timedelta(1), "08:00"), zeit(freitag(3) + datetime.timedelta(3), "08:00")
             d.locator('[data-nw="mein.von"]').select_option(von); d.locator('[data-nw="mein.bis"]').select_option(bis); d.locator('[data-nw="partner"]').select_option(ids["Berta Birke"])
             L.pruefe(d.locator("#nw-vor li").count() == 4, "Vorschau zeigt den geteilten Dienst", d.locator("#nw-vor").inner_text()); L.pruefe(cu.evaluate("(() => { const d = document.querySelector('dialog[open]'); return d.scrollWidth - d.clientWidth; })()") <= 1, "Dialog am Handy ohne Überbreite"); bild(cu, "handy-abgeben")

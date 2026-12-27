@@ -120,6 +120,7 @@ try:
 
     # ---- Direkteintrag, vergangene Zeiträume
     pruefe(code(U, "tom", "w6", anfrage("uebernahme", tom, "pe1", teil(1, 2, tom, "pe1"), stand="angenommen", direkt=True), "notdiensttausch") == 403, "Vertretung direkt eintragen ohne Recht 403")
+    text(U, "tom", "w6a", anfrage("uebernahme", tom, bob, teil(1, 2, tom, bob), direkt=True), "notdiensttausch"); pruefe("direkt" not in U.hol(U.host, U.A, "w6a")["d"], "„direkt“ an einer Anfrage zählt nicht")
     st, _, d = text(U, "paula", "w6", anfrage("uebernahme", tom, "pe1", teil(1, 2, tom, "pe1"), stand="angenommen", direkt=True), "notdiensttausch")
     pruefe(st == 200 and d["entschiedenVon"] == "Paula Projekt", "Vertretung direkt eintragen mit Recht, auch ohne Konto", d)
     alt = (HEUTE - datetime.timedelta(days=3)).isoformat() + "T14:00"; morgen = (HEUTE + datetime.timedelta(days=1)).isoformat() + "T08:00"; ende = (HEUTE + datetime.timedelta(days=4)).isoformat() + "T08:00"

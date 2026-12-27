@@ -1188,9 +1188,10 @@ def notdiensttausch_pruefen(d, ich, rid, row, felder):
         if not isinstance(x.get("nachricht") or "", str) or len(x.get("nachricht") or "") > 500 or not isinstance(x.get("namen") or {}, dict) \
                 or any(not isinstance(n, str) or len(n) > 80 for n in (x.get("namen") or {}).values()):
             raise Fehler(400, "Ungültige Nachricht zur Anfrage.")
+        felder = {k: v for k, v in felder.items() if k in ("art", "antrag", "partner", "teile", "stand", "nachricht", "namen")}
         if x.get("stand") == "angenommen" and recht:        # Vertretung direkt eintragen
             moeglich()
-            return dict(felder, gestellt=genau, entschieden=genau, entschiedenVon=ich["name"])
+            return dict(felder, direkt=True, gestellt=genau, entschieden=genau, entschiedenVon=ich["name"])
         if x.get("stand") != "offen":
             raise Fehler(403, "Eine Anfrage wird erst mit der Zusage des Kollegen gültig.")
         if KN(x["antrag"]) != ich["id"]:

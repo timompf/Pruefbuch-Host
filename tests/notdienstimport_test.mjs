@@ -53,4 +53,13 @@ t(V.map(v => v.stand).join() === 'gleich,anders,anders,ohne,neu', 'neu, gleich, 
 t(V[4].von === '2027-01-29T14:00' && V[4].bis === '2027-02-05T08:00' && V[4].person === 'k2', 'übliche Dauer', V[4]);
 t(V[1].vorhanden.map(d => d.id).join() === 'b' && V[1].getauscht === true && V[2].getauscht === false, 'Abweichung nennt den vorhandenen Dienst und ob er getauscht ist', V[1]);
 t(I.vergleich([{ datum: '2027-01-02', name: 'Buche' }], zu, [], [], E, k)[0].von === '2027-01-02T14:00', 'Beginn = Tag in der Vorlage');
+// Übernehmen: keine Woche geht verloren, auch wenn ein vorhandener Dienst zwei Wochen der Vorlage berührt (Durchsicht 27.12.2026)
+{ const alt = [{ id: 'lang', von: '2027-01-01T14:00', bis: '2027-01-15T08:00', person: 'k3', name: 'Celle' }], zwei = [{ datum: '2027-01-01', name: 'Amsel' }, { datum: '2027-01-08', name: 'Buche' }], beide = { Amsel: 'k1', Buche: 'k2' };
+  const U = I.uebernahme(I.vergleich(zwei, beide, alt, [], E, k), true);
+  t(U.weg.join() === 'lang' && U.neu.map(n => [n.von.slice(5, 10), n.person].join()).join(' ') === '01-01,k1 01-08,k2', 'zweiwöchiger Dienst wird durch beide Wochen ersetzt', U);
+  const H = I.uebernahme(I.vergleich(zwei, { Amsel: 'k1' }, alt, [], E, k), true);
+  t(H.weg.join() === 'lang' && H.neu.some(n => n.person === 'k3' && n.von === '2027-01-08T08:00' && n.bis === '2027-01-15T08:00'), 'nicht ersetzter Rest bleibt beim bisherigen Techniker', H);
+  t(I.uebernahme(I.vergleich(zwei, beide, alt, [], E, k), false).neu.length === 0, 'ohne Häkchen bleibt alles, wie es ist'); }
+{ const A2 = I.auswerten(2027, [[1, 1, 'Amsel'], [1, 8, 'Nikolaus'], [1, 15, 'Buche']].map(([monat, tag, text]) => ({ monat, tag, text })));
+  t(A2.warnungen.some(w => /08\.01\.2027/.test(w)), 'Text am üblichen Wochentag ohne erkannten Namen wird gemeldet', A2.warnungen); }
 console.log(`${ok} bestanden, ${fehl} fehlgeschlagen`); process.exit(fehl ? 1 : 0);

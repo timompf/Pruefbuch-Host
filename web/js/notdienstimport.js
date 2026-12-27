@@ -19,16 +19,17 @@ const KEINE = 'Keine Jahresübersicht erkannt: Es fehlen die zwölf Spalten mit 
 
 /** Zellen {monat, tag, text} → {jahr, eintraege: [{datum, name}], warnungen}. Dienste stehen an dem Wochentag, an dem die meisten Namen stehen; anderes wird gemeldet. */
 export function auswerten(jahr, zellen) {
-  const L = [], je = {};
+  const L = [], je = {}, leer = [];
   for (const z of zellen) {
     if (!(z.tag >= 1 && z.tag <= tageIm(jahr, z.monat))) continue;
-    const name = sauber(z.text), datum = `${jahr}-${p2(z.monat)}-${p2(z.tag)}`; if (!/[a-zäöüß]/i.test(name)) continue;
+    const name = sauber(z.text), datum = `${jahr}-${p2(z.monat)}-${p2(z.tag)}`; if (!/[a-zäöüß]/i.test(name)) { if (/[a-zäöüß]/i.test(z.text)) leer.push({ datum, text: String(z.text).trim() }); continue; }
     L.push({ datum, name }); const w = wochentag(datum); je[w] = (je[w] || 0) + 1;
   }
   if (!L.length) throw new Error('In der Übersicht stehen keine Namen. Erwartet wird der Name am ersten Tag des Notdienstes.');
   const tag = +Object.entries(je).sort((a, b) => b[1] - a[1])[0][0];
   L.sort((a, b) => (a.datum < b.datum ? -1 : 1));
-  return { jahr, eintraege: L.filter(e => wochentag(e.datum) === tag), warnungen: L.filter(e => wochentag(e.datum) !== tag).map(e => `${deD(e.datum)}: „${e.name}“ steht nicht am üblichen Wochentag und wird nicht übernommen.`) };
+  return { jahr, eintraege: L.filter(e => wochentag(e.datum) === tag), warnungen: [...L.filter(e => wochentag(e.datum) !== tag).map(e => `${deD(e.datum)}: „${e.name}“ steht nicht am üblichen Wochentag und wird nicht übernommen.`),
+    ...leer.filter(e => wochentag(e.datum) === tag).map(e => `${deD(e.datum)}: „${e.text}“ gilt als Feiertag, ein Name fehlt. Den Dienst bitte von Hand vergeben.`)] };
 }
 /** Jahr aus Überschriften; mehrere Kandidaten entscheidet der Wochentag der gelesenen Tage */
 function jahrWaehlen(texte, tage) {
@@ -97,4 +98,17 @@ export function vergleich(eintraege, zuordnung, dienste, wechsel, E, K = x => x)
     if (vorhanden.length === 1 && vorhanden[0].von === s.von && vorhanden[0].bis === s.bis && K(vorhanden[0].person) === K(person)) return { ...v, stand: 'gleich' };
     return { ...v, stand: 'anders', getauscht: W.some(w => w.wechsel.length && vorhanden.some(d => d.id === w.dienst)) };
   });
+}
+/** Was die Übernahme ändert → {weg: [Kennungen], neu: [Dienste ohne Kennung], anzahl}. Abweichende Dienste nur mit `ersetzen` und nie, wenn sie getauscht sind.
+ *  Ein ersetzter Dienst wird gelöscht; was von ihm außerhalb der übernommenen Wochen liegt (ab einem Tag), bleibt als eigener Dienst beim bisherigen Techniker. */
+export function uebernahme(V, ersetzen) {
+  const rein = V.filter(x => x.stand === 'neu' || (ersetzen && x.stand === 'anders' && !x.getauscht)), alt = new Map(), neu = rein.map(x => ({ von: x.von, bis: x.bis, person: x.person, vorlage: x.name }));
+  for (const x of rein) for (const d of x.vorhanden) alt.set(d.id, d);
+  const lang = (a, b) => Date.parse(b + 'Z') - Date.parse(a + 'Z') >= 86400000;
+  for (const d of alt.values()) {
+    let z = d.von;
+    for (const x of rein.filter(x => x.von < d.bis && x.bis > d.von).sort((a, b) => (a.von < b.von ? -1 : 1))) { if (z < x.von && lang(z, x.von)) neu.push({ von: z, bis: x.von, person: d.person, name: d.name, notiz: d.notiz || '', quelle: d.quelle }); if (x.bis > z) z = x.bis; }
+    if (z < d.bis && lang(z, d.bis)) neu.push({ von: z, bis: d.bis, person: d.person, name: d.name, notiz: d.notiz || '', quelle: d.quelle });
+  }
+  return { weg: [...alt.keys()], neu, anzahl: rein.length };
 }

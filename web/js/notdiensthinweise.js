@@ -8,14 +8,14 @@ import * as N from './notdienst.js';
 export const jetzt = () => { const d = new Date(); return `${heute()}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 export const ich = () => S.benutzer?.id || '';
 /** Alles, was Seite und Hinweise brauchen: Einstellung E, Grundplan D, Wechsel T, vereinheitlichte Kennung K, wirksamer Dienst W */
-export function stand() {
+export function stand() {      // offen: noch nicht vom Server bestätigt (ohne Verbindung geändert)
   const E = N.einstellung(hol('notdienst')), K = N.kanon(liste('person'), F.technikerKonten()), D = liste('notdienst'), T = liste('notdiensttausch');
-  return { E, K, D, T, W: N.wirksam(D, T, K), name: id => K.namen[K(id)] || T.map(w => w.namen?.[id]).find(Boolean) || D.find(d => d.person === id)?.name || 'unbekannt' };
+  return { E, K, D, T, W: N.wirksam(D, T, K).map(s => ({ ...s, offen: istLokal(s.dienst) || s.wechsel.some(istLokal) })), name: id => K.namen[K(id)] || T.map(w => w.namen?.[id]).find(Boolean) || D.find(d => d.person === id)?.name || 'unbekannt' };
 }
 /** Offene Anfragen: an mich (noch rechtzeitig) und von mir */
 export function anfragen(ST = stand()) {
   const o = ST.T.filter(w => w.stand === 'offen'), z = jetzt();
-  return { anMich: o.filter(w => ST.K(w.partner) === ich() && N.ablauf(w) > z), vonMir: o.filter(w => ST.K(w.antrag) === ich()) };
+  return { anMich: o.filter(w => ST.K(w.partner) === ich() && N.ablauf(w) > z), vonMir: o.filter(w => ST.K(w.antrag) === ich() && N.ablauf(w) > `${vorTagen(7)}T00:00`) };
 }
 
 // ---------- Gesehen: je Konto auf diesem Gerät
@@ -24,7 +24,7 @@ const gesehen = () => { try { return JSON.parse(localStorage.getItem(SCHL()) || 
 const vorTagen = n => N.plusTage(heute(), -n);
 /** Was sich seit dem letzten „Gesehen“ geändert hat: eigene Dienste, Antworten auf eigene Anfragen, für Vergabeberechtigte die Wechsel der anderen */
 export function neuigkeiten(ST = stand()) {
-  const G = gesehen(), z = G.zeit || vorTagen(30), L = [], A_ = N.aenderungen(G.eigen, ST.W.filter(s => s.person === ich()), jetzt());
+  const G = gesehen(), z = G.zeit ?? vorTagen(30), L = [], A_ = N.aenderungen(G.eigen, ST.W.filter(s => s.person === ich()), jetzt());
   const nach = (w, k) => (w[k] || '') > z;
   if (A_.neu.length > 2) L.push({ text: `${A_.neu.length} neue Dienste für dich, der erste ${N.spanne(A_.neu[0].von, A_.neu[0].bis)}` });
   else for (const s of A_.neu) L.push({ text: `Neu für dich: ${N.spanne(s.von, s.bis)}` });
@@ -38,7 +38,7 @@ export function neuigkeiten(ST = stand()) {
   return L;
 }
 A.ndGesehen = () => {
-  const ST = stand(), zeit = ST.T.flatMap(w => [w.entschieden, w.aufgehoben]).filter(Boolean).sort().at(-1) || jetzt();
+  const ST = stand(), zeit = ST.T.flatMap(w => [w.entschieden, w.aufgehoben]).filter(Boolean).sort().at(-1) ?? gesehen().zeit ?? '';      // nur Zeiten des Servers: Die Uhr dieses Geräts kann abweichen
   try { localStorage.setItem(SCHL(), JSON.stringify({ zeit, eigen: ST.W.filter(s => s.person === ich() && s.bis > jetzt()).map(s => ({ von: s.von, bis: s.bis })) })); } catch { /* ohne Speicher: Hinweis kommt wieder */ }
   UI.neuZeichnen();
 };
@@ -57,6 +57,7 @@ export function menueZahl() {
 // ---------- Bausteine
 export const lokalMarke = id => istLokal(id) ? ' <span class="marke gelb" title="Gilt, sobald der Server die Änderung angenommen hat">noch nicht bestätigt</span>' : '';
 const tageBis = d => Math.round((Date.parse(d + 'T00:00Z') - Date.parse(heute() + 'T00:00Z')) / 86400000);
+export const offenMarke = s => s?.offen ? ' <span class="marke gelb" title="Gilt, sobald der Server die Änderung angenommen hat">noch nicht bestätigt</span>' : '';
 export const inTagen = s => { const n = tageBis(s.von.slice(0, 10)); return s.von <= jetzt() ? 'läuft' : n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} Tagen`; };
 /** Eine Anfrage in Worten aus meiner Sicht */
 export function anfrageText(w, ST) {
@@ -82,7 +83,7 @@ export function meinNotdienstHtml() {
   const s = N.naechster(ST.W, ich(), jetzt()), offen = anfragen(ST).anMich.length, da = ST.W.find(x => x.von <= jetzt() && x.bis > jetzt());
   if (!s && !offen && !anfragen(ST).vonMir.length && !neuigkeiten(ST).length) return '';      // wer keinen Notdienst hat, braucht den Abschnitt nicht
   return `<section class="karte mein-teil" data-teil="notdienst" id="mein-notdienst"><div class="mein-kopf"><h2>Notdienst${offen ? ` <span class="zaehler">${mehrzahl(offen, 'Anfrage', 'Anfragen')}</span>` : ''}</h2><a class="b klein" href="#/notdienst">Kalender</a></div>
-    ${anfragenHtml(ST)}${neuigkeitenHtml(ST)}<p>${s ? `<b>${s.von <= jetzt() ? 'Du hast Notdienst' : 'Dein nächster Dienst'}</b> <span class="marke ${N.plusTage(heute(), ST.E.vorlauf) >= s.von.slice(0, 10) ? 'gelb' : 'grau'}">${inTagen(s)}</span><br>${esc(N.spanne(s.von, s.bis))}` : 'Kein eigener Dienst geplant.'}</p>
+    ${anfragenHtml(ST)}${neuigkeitenHtml(ST)}<p>${s ? `<b>${s.von <= jetzt() ? 'Du hast Notdienst' : 'Dein nächster Dienst'}</b> <span class="marke ${N.plusTage(heute(), ST.E.vorlauf) >= s.von.slice(0, 10) ? 'gelb' : 'grau'}">${inTagen(s)}</span>${offenMarke(s)}<br>${esc(N.spanne(s.von, s.bis))}` : 'Kein eigener Dienst geplant.'}</p>${s ? meldungenHtml() : ''}
     ${da && da.person !== ich() ? `<p class="mut klein">Zurzeit: ${esc(da.name)}</p>` : ''}</section>`;
 }
 /** Monatskalender: Funktion Datum → {name, mein, feiertag, zeiten: [Text], getauscht}; tech = Filter (Name) */
@@ -90,7 +91,7 @@ export function kalenderZeilen(tech = '') {
   const ST = stand(), Z = N.dienstzeiten(ST.W, ST.E), klein = s => String(s || '').trim().toLowerCase();
   return d => {
     const i = N.tagInfo(Z, d), t = i.teile.filter(x => !tech || klein(x.name) === klein(tech)), h = t.at(-1);
-    return { feiertag: N.feiertag(d, ST.E), name: h?.name || '', mein: h?.person === ich(), getauscht: !!h?.wechsel.length, zeiten: t.map(x => `${x.ab}–${x.bisUhr} ${x.name}`) };
+    return { feiertag: N.feiertag(d, ST.E), name: h?.name || '', mein: h?.person === ich(), getauscht: !!h?.wechsel.length, offen: !!h?.offen, zeiten: t.map(x => `${x.ab}–${x.bisUhr} ${x.name}`) };
   };
 }
 

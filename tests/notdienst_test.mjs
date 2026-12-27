@@ -63,6 +63,7 @@ gl([N.schichtZu('2027-01-15T13:59', E).von, N.schichtZu('2027-01-15T14:00', E).v
 t(N.wochen('2027-01-01', '2027-12-31', E).length === 53, '53 Schichten 2027', N.wochen('2027-01-01', '2027-12-31', E).length);
 const V = N.vorplanen([D('2027-01-08T14:00', '2027-01-15T08:00', 'z')], '2027-01-01', '2027-01-31', ['a', 'b', 'c'], E);
 gl([V.belegt, V.neu.map(x => [x.von.slice(5, 10), x.person])], [1, [['01-01', 'a'], ['01-15', 'b'], ['01-22', 'c'], ['01-29', 'a']]], 'Vorplanen reihum, Vorhandenes bleibt');
+{ const X = N.vorplanen([], '2027-01-01', '2027-01-31', ['a'], { ...E, startZeit: '08:00', endeZeit: '14:00' }).neu; t(X.every((s, i) => !i || X[i - 1].bis <= s.von), 'Vorplanen erzeugt nie Überschneidungen, auch wenn das Ende nach dem Beginn liegt', X); }
 gl(N.vorplanen([], '2027-01-01', '2027-01-31', [], E).neu, [], 'Vorplanen ohne Reihenfolge');
 
 // Übergabezeiten innerhalb eines Dienstes (Auswahl beim Teilstück)
