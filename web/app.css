@@ -1511,7 +1511,7 @@ table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}tab
 .sk-k{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;align-content:center;padding:8px 12px;min-height:60px;font:inherit;text-align:left;color:var(--text);text-decoration:none}
 button.sk-k{cursor:pointer}:is(a,button).sk-k:hover,.sk-k:has(>.sk-l:hover){border-color:var(--mut)}
 .sk-k>b{grid-row:span 2;align-self:center;min-width:1.2ch;font-size:1.5rem;line-height:1;text-align:right}.sk-k.warn>b{color:var(--rot)}
-.sk-k>:is(span,a){font-weight:600;font-size:.9rem;line-height:1.25}.sk-k>small{color:var(--mut);font-size:.8rem;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sk-k>:is(span,a){font-weight:600;font-size:.9rem;line-height:1.25;overflow-wrap:anywhere;hyphens:auto}.sk-k>small{color:var(--mut);font-size:.8rem;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .sk-k small .da{color:var(--text)}.sk-k small .rot{color:var(--rot)}.sk-k.wort{grid-template-columns:minmax(0,1fr)}.sk-k.breit{grid-column:span 2}
 .sk-l{color:inherit;text-decoration:none}.sk-l::after{content:"";position:absolute;inset:0;border-radius:var(--radius)}
 .sk-k.mit{grid-template-columns:auto minmax(0,1fr) auto;padding-right:8px}@media(max-width:1300px){.sk-k.mit{column-gap:4px}}.sk-k.wort.mit,.sk-k.zf{grid-template-columns:minmax(0,1fr) auto}
@@ -1557,6 +1557,8 @@ button.sk-k{cursor:pointer}:is(a,button).sk-k:hover,.sk-k:has(>.sk-l:hover){bord
   #haupt .seitenlayout.oben>.seitenmenue a::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:transparent}
   #haupt .seitenlayout.oben>.seitenmenue a:hover::after{background:var(--linie)}#haupt .seitenlayout.oben>.seitenmenue a.aktiv{color:var(--akzent);font-weight:600}#haupt .seitenlayout.oben>.seitenmenue a.aktiv::after{background:var(--akzent)}:root[data-farbe=papier] #haupt .seitenlayout.oben>.seitenmenue a.aktiv{color:var(--text)}
 }
+/* schmale Kacheln: Name etwas kleiner, damit er auch mit breiten Systemschriften in eine Zeile passt (sonst Trennung) */
+@media (max-width:380px),(min-width:701px) and (max-width:860px),(min-width:1101px) and (max-width:1200px){.sk-k>:is(span,a){font-size:.8rem}}body.nb-an .sk-k>:is(span,a){font-size:.8rem}
 @media (max-width:1100px){.sk{grid-template-columns:repeat(4,minmax(0,1fr))}.sk-id{grid-column:1/-1;grid-row:auto}.sk-id .sk-dl{grid-template-columns:repeat(2,minmax(0,1fr))}.sk-a.neu:nth-child(n){grid-column:span 2}.sk-a.neu:nth-child(odd){grid-column:1/-1}}
 body.nb-an .sk{grid-template-columns:repeat(4,minmax(0,1fr))}body.nb-an .sk-id{grid-column:1/-1;grid-row:auto}body.nb-an .sk-id .sk-dl{grid-template-columns:repeat(2,minmax(0,1fr))}body.nb-an .sk-a.neu:nth-child(n){grid-column:span 2}body.nb-an .sk-a.neu:nth-child(odd){grid-column:1/-1}
 @media (max-width:700px){
