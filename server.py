@@ -39,6 +39,7 @@ VERSION = "1.27.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
+import notdienst as ND  # noqa: E402  Notdienst: wirksamer Dienst, Prüfungen (27.12.2026)
 import listen as LI  # noqa: E402  Listenfelder je Id zusammenführen (P2.2)
 import phasen as PHS  # noqa: E402  Auftrag mit Phasen (1.9.0)
 import revision2 as R2  # noqa: E402  zweiter Abschluss wird Revision (P4)
@@ -76,6 +77,8 @@ SCHREIBEN = {
     "terminserie": 1,                 # Regel einer Terminserie; Vorkommen sind Termine (1.9.0)
     "einstellung": 3,
     "stammvorschlag": 1,              # Änderungsvorschläge zu Kunden-, Objekt- und Anlagendaten (21.12.2026), bestätigt von jemandem mit dem Stammdaten-Recht
+    "notdienst": 2,                   # Notdienst, Grundplan (27.12.2026): Schreiben nach dem Recht „notdienst“ (VERW_SCHREIBEN), sehen dürfen alle
+    "notdiensttausch": 1,             # Tausch, Übernahme, Vertretung: Anfrage und Antwort der Techniker (notdiensttausch_pruefen)
     "person": 2,                      # Technikerverwaltung: Personen (Name, Schreibweisen, Zusammenführung), ohne Anlagenbezug wie `wiki` (Liste 14.12.2026)
 }
 IMPORTPROTOKOLL = "importlog"         # Einstellung „Importprotokoll“: schreibt schon der Projektleiter (Import ab Projektleiter), löschen nur der Administrator
@@ -294,14 +297,16 @@ VERW_RECHTE = {"loeschen": "Kunden, Objekte, Anlagen und Prüfungen löschen", "
                # weitere Verwaltungsrechte (21.12.2026, Runde 3)
                "kataloge": "Auswahllisten, Anlagentypen, Fristen, Checklisten und Import-Begriffe pflegen", "dateien": "alle Fotos, Dateien, Pläne, Mängel und Ereignisse löschen",
                "personen": "Technikerliste pflegen (anlegen, ändern, zusammenführen)", "geraete": "Geräte koppeln und gekoppelte Geräte verwalten",
-               "sicherung": "Datensicherung, Export und Import eines anderen Servicebuchs", "buchen": "an allen Aufträgen Stunden und Material buchen"}
-VERW_PL = ["loeschen", "import", "wiki", "kopplung", "dateien", "personen", "buchen"]           # Auslieferung Projektleiter: was vorher ab Projektleiter ging
-VERW_SCHREIBEN = {"klaerung": "import", "wiki": "wiki"}                                       # Schreiben dieser Arten: Recht statt Stufe Projektleiter
+               "sicherung": "Datensicherung, Export und Import eines anderen Servicebuchs", "buchen": "an allen Aufträgen Stunden und Material buchen",
+               "notdienst": "Notdienst vergeben, übliche Dauer und Arbeitszeiten einstellen"}
+VERW_PL = ["loeschen", "import", "wiki", "kopplung", "dateien", "personen", "buchen", "notdienst"]           # Auslieferung Projektleiter: was vorher ab Projektleiter ging
+VERW_SCHREIBEN = {"klaerung": "import", "wiki": "wiki", "notdienst": "notdienst"}                                       # Schreiben dieser Arten: Recht statt Stufe Projektleiter
 VERW_LOESCHEN = {"kunde": "loeschen", "objekt": "loeschen", "anlage": "loeschen", "pruefung": "loeschen", "klaerung": "import", "wiki": "wiki",
-                 "plan": "dateien", "mangel": "dateien", "ereignisse": "dateien", "person": "personen"}
+                 "plan": "dateien", "mangel": "dateien", "ereignisse": "dateien", "person": "personen",
+                 "notdienst": "notdienst", "notdiensttausch": "notdienst"}
 # Einstellungen, die statt des Administrators ein Verwaltungsrecht schreibt (21.12.2026); bei „vorgaben“ nur die genannten Felder
 EINST_VERW = {"listen": "kataloge", "katalog": "kataloge", "checklisten": "kataloge", "importvorlagen": "kataloge", "tabzuordnung": "kataloge",
-              "wikikat": "wiki", "technikerverschieden": "personen", IMPORTPROTOKOLL: "import"}
+              "wikikat": "wiki", "technikerverschieden": "personen", "notdienst": "notdienst", IMPORTPROTOKOLL: "import"}
 VORGABEN_VERW = {"akkuJahre": "kataloge", "ohneKomp": "kataloge", "lebensdauer": "kataloge", "pruefergebnisse": "kataloge",
                  "umfang": "geraete", "vorschauTage": "geraete", "sperrfristTage": "geraete"}
 # Termine planen je Rolle bzw. Konto (rollenrechte[Rolle].termine, rechte.termine); sehen dürfen alle
@@ -1115,6 +1120,112 @@ def stammvorschlag_pruefen(d, ich, row, felder, weg, V):
         raise Fehler(403, "Annehmen oder ablehnen darf nur, wer %s darf." % STAMM_RECHTE[za].replace(" anlegen und ändern", " ändern"))
 
 
+def notdienst_daten(d):
+    """(Dienste, Wechsel, kanon) aus der Datenbank – für die Prüfungen der Notdienste"""
+    L = {"notdienst": [], "notdiensttausch": [], "person": []}
+    for r in d.execute("SELECT id,art,d FROM daten WHERE art IN ('notdienst','notdiensttausch','person') AND weg=0"):
+        x = _json(r["d"], {})
+        if isinstance(x, dict):
+            L[r["art"]].append(dict(x, id=r["id"]))
+    return [x for x in L["notdienst"] if ND.zeit_ok(x.get("von")) and ND.zeit_ok(x.get("bis"))], L["notdiensttausch"], ND.kanon(L["person"])
+
+
+def notdienst_konto(d, kid):
+    """Aktives Konto, das Anfragen beantworten kann? Ein gekoppeltes Gerät kennt nicht alle Konten – dort entscheidet erst der Server."""
+    if cfg.get("geraet"):
+        return True
+    r = d.execute("SELECT rolle FROM benutzer WHERE id=? AND aktiv=1", (kid,)).fetchone()
+    return bool(r) and STUFE.get(r["rolle"], 0) >= 1
+
+
+def notdienst_pruefen(d, rid, row, felder):
+    """Dienst des Grundplans: gültige Zeiten, bekannter Techniker, keine Überschneidung (das Recht prüft zusammenfuehren über VERW_SCHREIBEN)."""
+    alt = _json(row["d"], {}) if row and not row["weg"] else {}
+    x = dict(alt, **felder)
+    if not ND.zeit_ok(x.get("von")) or not ND.zeit_ok(x.get("bis")) or x["von"] >= x["bis"]:
+        raise Fehler(400, "Notdienst: Beginn und Ende sind ungültig.")
+    if ND.tage(x["von"], x["bis"]) > ND.MAX_TAGE:
+        raise Fehler(400, "Ein Notdienst dauert höchstens %d Tage." % ND.MAX_TAGE)
+    if not isinstance(x.get("person"), str) or not ID_OK.match(x["person"]):
+        raise Fehler(400, "Notdienst ohne Techniker.")
+    for k, n in (("name", 80), ("quelle", 20), ("notiz", 500)):
+        if felder.get(k) is not None and (not isinstance(felder[k], str) or len(felder[k]) > n):
+            raise Fehler(400, "Notdienst: Angabe „%s“ ist ungültig." % k)
+    dienste, _w, _k = notdienst_daten(d)
+    if x["person"] != alt.get("person") and not cfg.get("geraet") and not d.execute("SELECT 1 FROM benutzer WHERE id=? AND aktiv=1", (x["person"],)).fetchone() \
+            and not d.execute("SELECT 1 FROM daten WHERE id=? AND art='person' AND weg=0", (x["person"],)).fetchone():
+        raise Fehler(400, "Diesen Techniker gibt es nicht (mehr).")
+    u = ND.ueberschneidet(dienste, x["von"], x["bis"], rid)
+    if u:
+        raise Fehler(409, "Der Notdienst überschneidet sich mit dem von %s (%s bis %s)." % (u.get("name") or "einem anderen Techniker", ND.text(u["von"]), ND.text(u["bis"])))
+
+
+def notdiensttausch_pruefen(d, ich, rid, row, felder):
+    """Anfrage zu Tausch oder Übernahme und ihre Antwort (Entscheidung Timon 27.12.2026: die Zusage des Kollegen genügt). Anfragen stellt jeder nur für sich,
+    zusagen und ablehnen darf nur der gefragte Kollege, zurückziehen nur der Antragsteller, aufheben und Vertretungen direkt eintragen, wer Notdienste vergibt.
+    → Felder mit den Zeiten und Namen, die der Server setzt."""
+    felder = {k: v for k, v in felder.items() if k not in ("gestellt", "entschieden", "entschiedenVon", "aufgehoben", "aufgehobenVon")}
+    alt = _json(row["d"], {}) if row and not row["weg"] else {}
+    x, recht, zeit = dict(alt, **felder), darf_verw(ich, "notdienst"), datetime.datetime.now()
+    jetzt_ = zeit.isoformat(timespec="minutes")
+    dienste, wechsel, KN = notdienst_daten(d)
+    wechsel = [w for w in wechsel if w["id"] != rid]
+    W = ND.wirksam(dienste, wechsel, KN)
+    genau = zeit.isoformat(timespec="microseconds")          # Reihenfolge der Zusagen
+
+    def moeglich():
+        for t in x["teile"]:
+            if not ND.haelt(W, KN(t["ab"]), t["von"], t["bis"]):
+                raise Fehler(409, "%s hat den Notdienst vom %s bis %s nicht%s." % ((x.get("namen") or {}).get(t["ab"]) or "Der Techniker", ND.text(t["von"]), ND.text(t["bis"]), " mehr" if alt else ""))
+
+    def rechtzeitig():
+        if min(t["von"] for t in x["teile"]) <= jetzt_:
+            raise Fehler(409, "Der Zeitraum hat schon begonnen. Bitte einen späteren Beginn anfragen.")
+    if not alt:
+        f = ND.teile_fehler(x)
+        if f:
+            raise Fehler(400, f)
+        if not isinstance(x.get("nachricht") or "", str) or len(x.get("nachricht") or "") > 500 or not isinstance(x.get("namen") or {}, dict) \
+                or any(not isinstance(n, str) or len(n) > 80 for n in (x.get("namen") or {}).values()):
+            raise Fehler(400, "Ungültige Nachricht zur Anfrage.")
+        felder = {k: v for k, v in felder.items() if k in ("art", "antrag", "partner", "teile", "stand", "nachricht", "namen")}
+        if x.get("stand") == "angenommen" and recht:        # Vertretung direkt eintragen
+            moeglich()
+            return dict(felder, direkt=True, gestellt=genau, entschieden=genau, entschiedenVon=ich["name"])
+        if x.get("stand") != "offen":
+            raise Fehler(403, "Eine Anfrage wird erst mit der Zusage des Kollegen gültig.")
+        if KN(x["antrag"]) != ich["id"]:
+            raise Fehler(403, "Tausch und Übernahme fragst du nur für dich selbst an.")
+        if not notdienst_konto(d, KN(x["partner"])):
+            raise Fehler(409, "Dieser Techniker kann nicht antworten: Er hat kein Konto, das Anfragen beantworten darf. Eine Vertretung trägt ein, wer Notdienste vergibt.")
+        rechtzeitig(); moeglich()
+        return dict(felder, gestellt=genau)
+    if any(k not in ("stand",) and alt.get(k) != v for k, v in felder.items()):
+        raise Fehler(400, "Eine gestellte Anfrage lässt sich nicht ändern. Bitte zurückziehen und neu anfragen.")
+    neu, vorher = x.get("stand"), alt.get("stand")
+    if neu == vorher:
+        return felder
+    if neu not in ND.STAND or neu == "offen":
+        raise Fehler(400, "Ungültiger Stand der Anfrage.")
+    if neu == "aufgehoben":
+        if not recht:
+            raise Fehler(403, "Einen Wechsel hebt nur auf, wer Notdienste vergibt.")
+        if vorher != "angenommen":
+            raise Fehler(409, "Aufheben lässt sich nur ein gültiger Wechsel.")
+        for w in ND.gueltige_wechsel(wechsel):
+            if (w.get("entschieden") or "~") > (alt.get("entschieden") or "") and any(a["von"] < b["bis"] and b["von"] < a["bis"] for a in alt["teile"] for b in w.get("teile") or []):
+                raise Fehler(409, "Auf diesem Wechsel baut ein späterer auf. Bitte zuerst den späteren aufheben.")
+        return dict(felder, aufgehoben=genau, aufgehobenVon=ich["name"])
+    wer = KN(alt["antrag"] if neu == "zurueckgezogen" else alt["partner"])
+    if wer != ich["id"]:
+        raise Fehler(403, "Zurückziehen kann nur der Antragsteller." if neu == "zurueckgezogen" else "Zusagen oder ablehnen kann nur der gefragte Kollege.")
+    if vorher != "offen":
+        raise Fehler(409, "Die Anfrage ist schon %s." % {"angenommen": "angenommen", "abgelehnt": "abgelehnt", "zurueckgezogen": "zurückgezogen", "aufgehoben": "aufgehoben"}.get(vorher, "erledigt"))
+    if neu == "angenommen":
+        rechtzeitig(); moeglich()
+    return dict(felder, entschieden=genau, entschiedenVon=ich["name"])
+
+
 def stamm_betroffen(art, alt, felder, neu_oder_weg):
     """Berührt die Änderung Stammdaten? Neu, gelöscht oder ein geändertes Stammdatenfeld (unverändert Mitgeschicktes zählt nicht)."""
     if art not in STAMM_RECHTE:
@@ -1541,6 +1652,12 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             raise Fehler(403, "%s ist für dich nicht freigegeben." % STAMM_RECHTE[art], {"ablegen": True} if row and felder and not weg else None)
     if art == "stammvorschlag":
         stammvorschlag_pruefen(d, ich, row, felder, weg, sicht(d, ich))
+    if art == "einstellung" and rid == "notdienst" and not weg and not all(ND.einstellung_ok(k, v) for k, v in felder.items()):
+        raise Fehler(400, "Ungültige Angabe in den Einstellungen zum Notdienst.")
+    if art == "notdienst" and not weg:
+        notdienst_pruefen(d, rid, row, felder)
+    if art == "notdiensttausch" and not weg:
+        felder = notdiensttausch_pruefen(d, ich, rid, row, felder)
     if art in ("termin", "terminserie") and termine_recht(ich) != "alle":
         alt_t = _json(row["d"], {}) if row and not row["weg"] else None
         nur_erledigt = bool(row) and not weg and bool(felder) and set(felder) <= {"erledigt"}   # Erledigt-Haken (z. B. beim Abschluss einer Prüfung) setzt jeder
