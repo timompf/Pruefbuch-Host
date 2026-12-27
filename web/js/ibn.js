@@ -1,7 +1,7 @@
 // BMA Servicebuch – Inbetriebnahme nach den Katalogen (BMA, EMA, SAA/ELA, RWA, Feststellanlage, Sicherheitsbeleuchtung)
 // Jeder Abschnitt ist eine eigene Seite. „Nicht OK“, Messwerte außerhalb der Grenze, zu kurze Überbrückungszeit und zu leise Räume
 // werden beim Abschließen als Mangel angelegt. Danach ist das Protokoll unveränderlich (Storno möglich).
-import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, zahl, komma, mehrzahl } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, zahl, komma, mehrzahl, bestaetigen } from './kern.js';
 import { anleitungLink, anleitungA } from './wiki.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
 import * as RA from './ringabgleich.js';
@@ -29,7 +29,8 @@ import * as KA from './katalogauto.js';
 import { kontrollBlock, klNurSetzen } from './kontrollliste.js';
 import { ibnAnlageAnsicht, melderHinweis, listeEntwurf, entwurfGruppen, listenUebernahme, ergaenzungVerwaist } from './ibnanlage.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
-import { voKnopf, zeitenFuer, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig } from './vorortui.js';
+import { voKnopf, zeitenFuer, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig, termineText, termineErledigen } from './vorortui.js';
+import { inZukunft, mangelWiderspruch } from './angaben.js';
 
 let PID = '';
 /** Liste 12.12.2026: „Netzteile und Akkus“ steht mit auf der Seite „Energieversorgung“ (gespeichert wird getrennt wie bisher).
@@ -70,6 +71,8 @@ function startrecht(v, a, auftrag) {
 }
 /** Feld „Auftrag“ der Startdialoge; nur zugewiesen: Pflicht, der einzige ist vorgewählt */
 const auftragFeld = R => [['auftrag', R.pflicht ? 'Auftrag' : 'Auftrag (optional)', 'wahl', { werte: R.AU.map(x => [x.id, `${x.nummer || ''} · ${x.titel || ''}`]), pflicht: R.pflicht, std: R.pflicht && R.AU.length === 1 ? R.AU[0].id : '' }]];
+/** Beginn in der Zukunft: möglich, aber meist ein Tippfehler – einmal nachfragen */
+const tagFrage = (d, datum) => bestaetigen(d, inZukunft(datum, heute()) ? `Das Datum ${de(datum)} liegt in der Zukunft.` : '');
 export async function ibnStarten(aid, vor0 = {}) {
   const a = hol(aid), zNoetig = !zentraleDa(a), R = startrecht('inbetriebnahme', a, vor0.auftrag);
   if (!R) return null;
@@ -77,7 +80,7 @@ export async function ibnStarten(aid, vor0 = {}) {
       ...(vor0.auftrag ? [] : auftragFeld(R))], { datum: heute(), techniker: S.benutzer.name })}${vor0.auftrag || !F.darfTaetig('auftraege', a) ? '' : `<div class="feld breit"><button type="button" class="b klein" data-a="auNeuInWahl" data-ziel="f-auftrag" data-anlage="${esc(aid)}">＋ Neuer Auftrag</button></div>`}</div>${vor0.auftrag && hol(vor0.auftrag) ? `<p>Verknüpft mit Auftrag <b>${esc(hol(vor0.auftrag).nummer || '')}</b></p>` : ''}`, {
     breit: zNoetig, okText: 'Starten', beiOk: d => {
       pflicht(d); const zt = zNoetig ? zentraleLesen(d) : null; if (zt && (!zt.hersteller || !zt.typ)) throw new Error('Bitte Hersteller und Zentralentyp wählen.');
-      const x = lesen(d), G = F.gruppenVon(a);
+      const x = lesen(d), G = F.gruppenVon(a); tagFrage(d, x.datum);
       // Vorbelegung wird gespeichert, damit sie auch im Protokoll steht. Teil F (19.12.2026): Gerätedaten und alles, was sich sehr unwahrscheinlich
       // geändert hat, kommt aus der Anlage und der letzten abgeschlossenen Inbetriebnahme – „Art der Arbeit“ nie (vorbelegung.js)
       const letzte = VB.letzteInbetriebnahme(liste('pruefung', q => q.anlage === aid), aid);
@@ -119,7 +122,7 @@ export async function meldertauschStarten(aid, vor = {}) {
   const R = startrecht('meldertausch', a, vor.auftrag); if (!R) return null;
   const ok = await dialog('Meldertausch starten', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }], ...(R.pflicht ? auftragFeld(R) : [])], { datum: heute(), techniker: S.benutzer.name })}</div>
     <p class="mut klein">Getauschte Melder gelten als ungeprüft (frühere Prüfungen des Jahres zählen für sie nicht mehr) und beginnen ihr Melderalter neu. Die Prüfung im Meldertausch zählt wie eine Wartungsprüfung des Jahres.</p>`, {
-    okText: 'Starten', beiOk: d => { pflicht(d); const x = lesen(d); const id = speichere('pruefung', null, { anlage: aid, art: 'Meldertausch', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ...(vor.auftrag || x.auftrag ? { auftrag: vor.auftrag || x.auftrag } : {}) }); startenBeimAnlegen('pruefung', id, x.datum); return id; }
+    okText: 'Starten', beiOk: d => { pflicht(d); const x = lesen(d); tagFrage(d, x.datum); const id = speichere('pruefung', null, { anlage: aid, art: 'Meldertausch', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ...(vor.auftrag || x.auftrag ? { auftrag: vor.auftrag || x.auftrag } : {}) }); vorgangAuftragSichern('pruefung', id); startenBeimAnlegen('pruefung', id, x.datum); return id; }
   });
   if (ok) location.hash = `#/ibn/${ok}/anlage`;
   return ok || '';
@@ -153,7 +156,7 @@ export async function aenderungStarten(aid, vor = {}) {
   const R = startrecht('aenderung', a, vor.auftrag); if (!R) return null;
   const ok = await dialog('Anlagenänderung anlegen', `${anleitungLink('bedienung-inbetriebnahme')}<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }], ['titel', 'Was wird geändert?', 'text', { max: 120, platz: 'z. B. Netzteil getauscht, Ring erweitert' }], ...(R.pflicht ? auftragFeld(R) : [])], { datum: heute(), techniker: S.benutzer.name })}</div>
     <p class="mut klein">Die Änderungen entstehen im Entwurf des Vorgangs (Reiter „Anlage“) und gehen beim Abschluss in die Anlage.</p>`, {
-    okText: 'Anlegen', beiOk: d => { pflicht(d); const x = lesen(d); const id = speichere('pruefung', null, { anlage: aid, art: F.AENDERUNG, titel: x.titel || '', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ...(vor.auftrag || x.auftrag ? { auftrag: vor.auftrag || x.auftrag } : {}) });
+    okText: 'Anlegen', beiOk: d => { pflicht(d); const x = lesen(d); tagFrage(d, x.datum); const id = speichere('pruefung', null, { anlage: aid, art: F.AENDERUNG, titel: x.titel || '', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ...(vor.auftrag || x.auftrag ? { auftrag: vor.auftrag || x.auftrag } : {}) });
       vorgangAuftragSichern('pruefung', id); ringeInVorgang(id); startenBeimAnlegen('pruefung', id, x.datum); return id; }
   });
   if (ok) location.hash = `#/ibn/${ok}/anlage`;
@@ -495,12 +498,12 @@ function abschluss(c, p, a, K) {
     ${VZ.length ? `<div class="hinweis" id="ib-vorab"><b>Vor dem Abschließen</b><ul>${VZ.map(z => `<li data-h="${z.id}" id="ib-${z.id}">${esc(z.text)} · <a href="${ziel(z.ziel)}">${esc(z.zielText)}</a></li>`).join('')}</ul><small class="mut">Der Abschluss ist trotzdem möglich.</small></div>` : ''}
     <div class="karte raster" id="ibab">${felder([['ergebnis', 'Ergebnis', 'wahl', { werte: F.KAT.ibnErgebnis, pflicht: true }], ['bem', 'Bemerkungen', 'textlang'], ...(OM.length ? [['abschlussBem', 'Bemerkung zu den noch zu prüfenden Meldern *', 'textlang']] : [])], { ergebnis: p.ergebnis, bem: p.bem, abschlussBem: p.abschlussBem }, 'ia-')}</div>
     ${M.length > 5 ? `<details id="ib-maengel"><summary><b>${M.length} Mängel werden beim Abschließen angelegt</b></summary><ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul></details>` : `<h3>Mängel, die beim Abschließen angelegt werden (${M.length})</h3>${M.length ? `<ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul>` : '<p class="mut">keine</p>'}`}
-    ${revSigBlock('pruefung', p)}<div class="knopfreihe"><button class="b primaer" data-a="ibAbschliessen">Inbetriebnahme abschließen</button></div>`;
+    ${revSigBlock('pruefung', p)}<div class="knopfreihe"><button class="b primaer" data-a="ibAbschliessen">${esc(p.art)} abschließen</button></div>`;
   $$('#ibab [data-k]').forEach(i => i.addEventListener('change', () => speichere('pruefung', PID, { [i.dataset.k]: i.value })));
 }
 A.ibVorschau = () => { const q = hol(PID); autoAbgleich(q, hol(q.anlage)); pruefungDrucken(hol(PID), false); };
 A.ibVerwerfen = async () => {
-  const g = await dialog('Inbetriebnahme abbrechen', `<p>Der Stand bleibt als „abgebrochen“ zur Ansicht erhalten und lässt sich nicht fortsetzen.</p>${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Abbrechen', abbrechen: 'Zurück', beiOk: d => lesen(d).grund || '–' });
+  const g = await dialog(`${hol(PID).art} abbrechen`, `<p>Der Stand bleibt als „abgebrochen“ zur Ansicht erhalten und lässt sich nicht fortsetzen.</p>${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Abbrechen', abbrechen: 'Zurück', beiOk: d => lesen(d).grund || '–' });
   if (!g) return; const p = hol(PID);
   speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } }); vorgangBeenden('pruefung', PID); internerAuftragFertig(PID); location.hash = F.echterAuftrag(p) ? `#/auftrag/${p.auftrag}/phase-${p.id}` : `#/anlage/${p.anlage}/pruefungen`;
 };
@@ -530,8 +533,9 @@ A.ibAbschliessen = async () => {
   const verwaist = rev ? [] : ergaenzungVerwaist(p, hol(a.id)), vw = verwaist.length ? `Die Ergänzung aus dem Import entfällt für ${verwaist.length === 1 ? 'die Steuergruppe' : 'die Steuergruppen'} ${verwaist.map(n => `„${n}“`).join(' und ')} – an der Anlage gelöscht. ` : '';
   // Lastenheft 16.12.2026 (2.6, E1): kein gesondertes Abschlussprotokoll – das Dokument „Inbetriebnahmeprotokoll“ der IBN zählt
   const mitDok = p.art === 'Inbetriebnahme' && !rev, prot = mitDok ? ibnProtokollVon(p.id) : null, ohneProt = mitDok && (!prot || !prot.siegel?.h);
-  const text = `${M.length ? mehrzahl(M.length, 'Mangel wird', 'Mängel werden') + ' angelegt. ' : ''}${vw}${ae ? 'Die Änderungen gehen in die Anlage.' : 'Danach stehen die Prüfdaten fest und lassen sich nur noch stornieren.'}`;
-  if (!ohneProt) { if (!await frage(ae ? 'Anlagenänderung abschließen' : 'Inbetriebnahme abschließen', text, 'Abschließen')) return; }
+  const bleiben = offenM.filter(m => !M.some(x => x.text === m.text)).length, widerspruch = ae ? '' : mangelWiderspruch(F.KAT.ibnErgebnis[0], p.ergebnis, M.length + bleiben);
+  const text = `${widerspruch ? `Hinweis: ${widerspruch} ` : ''}${termineText(p.id)}${M.length ? mehrzahl(M.length, 'Mangel wird', 'Mängel werden') + ' angelegt. ' : ''}${vw}${ae ? 'Die Änderungen gehen in die Anlage.' : 'Danach stehen die Prüfdaten fest und lassen sich nur noch stornieren.'}`;
+  if (!ohneProt) { if (!await frage(`${p.art} abschließen`, text, 'Abschließen')) return; }
   else {
     const w_ = await dialog('Inbetriebnahme abschließen', `<p id="ib-protfrage">${prot ? 'Das Inbetriebnahmeprotokoll ist noch nicht fertiggestellt. Jetzt fertigstellen und unterschreiben?' : 'Inbetriebnahmeprotokoll jetzt anfertigen?'}</p><p class="mut">${esc(text)} Das Protokoll lässt sich auch später anfertigen.</p>`, {
       knoepfe: `<button type="button" class="b" data-zu>Abbrechen</button><button class="b" value="protokoll">${prot ? 'Fertigstellen und unterschreiben' : 'Anfertigen'}</button><button class="b primaer" value="ok">Später – jetzt abschließen</button>` });
@@ -551,6 +555,7 @@ A.ibAbschliessen = async () => {
   if (p.art === 'Inbetriebnahme' && !rev) { const PE = await import('./planeditor.js'); if (PE.planeVon(a.id).length) speichere('pruefung', p.id, { planstand: PE.planstandKopieren(a.id, `Inbetriebnahme ${de(p.datum)}`) }); }   // Planstand als nicht bearbeitbare Kopie für die Dokumentation
   const ck = p.ckab ? (() => { const c = F.ckVon(p); return CL.festschreiben(p, c.vorgabe, c.tabAktiv ? c.tab.profil : null, { offen: c.offen }); })() : {};   // Checkliste Abnahme & Aufschaltung festschreiben
   speichere('pruefung', p.id, { ...revF, ...ck, status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu] });
+  termineErledigen('vorgang', p.id);
   vorgangBeenden('pruefung', p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C)
   internerAuftragFertig(p.id);
   if (p.art === 'Meldertausch') speichere('pruefung', p.id, { protokoll: ibnHtml(hol(p.id)) });   // Meldertausch: Protokoll wie bisher (keine Dokumentart)
@@ -609,6 +614,6 @@ export function ibnKnoepfe(p) {
 }
 A.ibDruck = () => { const p = hol(PID); if (!protokollGesperrt(p)) pruefungDrucken(p, true); };
 A.ibStorno = async () => {
-  const g = await dialog('Inbetriebnahme stornieren', `<p>Das Protokoll bleibt erhalten, gilt aber nicht mehr. Angelegte Mängel bleiben und sollten geprüft werden.</p>${felder([['grund', 'Begründung', 'textlang', { pflicht: true }]])}`, { okText: 'Stornieren', gefahr: true, beiOk: d => { pflicht(d); return lesen(d).grund; } });
+  const g = await dialog(`${hol(PID).art} stornieren`, `<p>Das Protokoll bleibt erhalten, gilt aber nicht mehr. Angelegte Mängel bleiben und sollten geprüft werden.</p>${felder([['grund', 'Begründung', 'textlang', { pflicht: true }]])}`, { okText: 'Stornieren', gefahr: true, beiOk: d => { pflicht(d); return lesen(d).grund; } });
   if (g) { speichere('pruefung', PID, { storno: { grund: g, datum: heute(), von: S.benutzer.name } }); UI.neuZeichnen(); }
 };

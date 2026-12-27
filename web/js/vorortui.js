@@ -8,6 +8,7 @@ import * as F from './fach.js';
 import * as V from './vorort.js';
 import * as PE from './personen.js';
 import * as BU from './buchung.js';
+import * as AG from './angaben.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
 
 const gleich = (a, b) => PE.schluessel(a) === PE.schluessel(b);
@@ -45,6 +46,7 @@ export function vorgangStarten(quelle, id) {
   const z = ziel(quelle, id); if (!z) { if (auftragFehlt(quelle, id)) toast(FEHLT, 'fehler'); return; }
   speichere(z.art, z.id, V.starten(hol(z.id), { jetzt: jetzt(), techniker: techniker(), neueId: uid(), vorgang: z.art === 'auftrag' && quelle !== 'auftrag' ? id : '' }, gleich));   // 1.0b: Phase am Auftrag
   const v = hol(id);
+  if (quelle === 'einsatz' && v?.geplantAm) speichere('einsatz', id, { geplantAm: '', ...(v.datum === v.geplantAm && v.datum < heute() ? { datum: heute() } : {}) });   // geplanter Schritt: Datum = erster Tag vor Ort, außer es wurde selbst gewählt
   if (quelle === 'pruefung' && v && v.status === 'laufend' && !(v.tage || []).includes(heute())) speichere('pruefung', id, { tage: [...(v.tage || []), heute()].sort() });   // wie „＋ Tag“
   // am Auftrag: heute auch in „tage“ meiner übrigen laufenden Prüfungsphasen dieses Auftrags
   if (z.art === 'auftrag') for (const x of V.tageNachtragen(liste('pruefung'), z.id, heute(), istMeinName())) speichere('pruefung', x.id, { tage: x.tage });
@@ -67,6 +69,11 @@ export function vorgangAlleBeenden(quelle, id) {
   const f = V.offeneSchliessen(hol(id), jetzt().slice(11, 16));
   if (Object.keys(f).length) speichere(quelle, id, f);
 }
+/** Offene Termine eines Schritts (feld „vorgang“) oder Auftrags (feld „auftrag“) beim Abschluss (27.12.2026): bis heute → erledigt, spätere bleiben offen */
+export const termineVon = (feld, id) => AG.termineBeimAbschluss(liste('termin', t => t[feld] === id), heute());
+export const termineErledigen = (feld, id) => { for (const t of termineVon(feld, id).erledigt) if (F.darfTermin(t)) speichere('termin', t.id, { erledigt: true }); };
+/** Satz für die Rückfrage vor dem Abschluss eines Schritts */
+export const termineText = id => { const O = termineVon('vorgang', id).offen; return O.length ? `${O.length === 1 ? 'Ein Termin dieses Schritts bleibt' : `${O.length} Termine dieses Schritts bleiben`} offen: ${O.map(t => [t.datum ? de(t.datum) : '', t.art || t.titel].filter(Boolean).join(' ')).join(', ')}. ` : ''; };
 /** Lastenheft 16.12.2026 (1.0a): Ist der beendete Vorgang (Abschluss, Abbruch) der letzte offene seines internen Auftrags, ist der interne Auftrag
  *  fertig: letzter Status, offene Zeiten vor Ort aller Techniker mit der Abschlusszeit beendet – wie früher bei der eigenständigen Prüfung.
  *  Echte Aufträge bleiben unberührt (andere Phasen laufen weiter, fertig meldet der Auftrag selbst). */
@@ -81,6 +88,15 @@ export function internerAuftragFertig(id) {
   return true;
 }
 /** Pausieren: schließt den offenen Eintrag des eigenen Technikers von heute. Am Auftrag: fehlen für heute Stunden, fragt ein Dialog. */
+/** Stundenzeilen vor dem Speichern: kein Tag in der Zukunft, je Techniker und Tag höchstens 24 h einschließlich Fahrzeit – über alle Aufträge */
+export function tagPruefen(zeilen) {
+  const B = liste('buchung', b => b.typ === 'stunde' && !b.weg);
+  zeilen.forEach((z, i) => {
+    if (AG.inZukunft(z.datum, heute())) throw new Error('Stunden bitte erst buchen, wenn sie geleistet sind: Das Datum liegt in der Zukunft.');
+    const da = AG.tagesSumme([...B, ...zeilen.slice(0, i).map(x => ({ ...x, typ: 'stunde' }))], z.datum, z.techniker, gleich), neu = (+z.std || 0) + (+z.fahrzeit || 0);
+    if (da + neu > 24) throw new Error(`${z.techniker} hätte am ${de(z.datum)} mehr als 24 h: ${komma(da, 2)} h sind schon gebucht (alle Aufträge, mit Fahrzeit), dazu kämen ${komma(neu, 2)} h.`);
+  });
+}
 export async function vorgangPausieren(quelle, id) {
   const z = ziel(quelle, id); if (!z) { if (auftragFehlt(quelle, id)) toast(FEHLT, 'fehler'); return; }
   const t = techniker(), h = heute();
@@ -93,7 +109,7 @@ export async function vorgangPausieren(quelle, id) {
   await dialog('Stunden für heute', `<p class="mut">Für heute (${esc(t)}) ist am Auftrag ${esc(au.nummer || '')} noch keine Stundenbuchung erfasst. Vorschlag: die Zeit vor Ort, gerundet auf halbe Stunden.</p>
     <div class="raster">${felder([['std', 'Stunden', 'zahl', { pflicht: true, platz: 'z. B. 7,5' }]], { std: komma(V.vorschlagStunden(min), 2) }, 'vs-')}</div>`, {
     okText: 'Speichern', abbrechen: 'Später', beiOk: d => {
-      pflicht(d); const z2 = BU.stundenZeile({ datum: h, techniker: t, std: lesen(d).std });
+      pflicht(d); const z2 = BU.stundenZeile({ datum: h, techniker: t, std: lesen(d).std }); tagPruefen([z2]);
       return speichere('buchung', null, { ...z2, auftrag: z.id, ...(an ? { anlage: an } : {}), ...(vg ? { vorgang: vg } : {}), nachweis: 'offen', von: t, erfasst: jetztIso() });
     }
   });
@@ -140,6 +156,7 @@ A.voStundenAus = async el => {
       const W = [...d.querySelectorAll('#vs-liste tr[data-zeile]')].filter(tr => tr.querySelector('[data-an]').checked).map(tr => ({ z: VS[+tr.dataset.zeile], std: tr.querySelector('[data-std]').value }));
       if (!W.length) throw new Error('Bitte mindestens eine Zeile wählen.');
       const Z = W.map(({ z, std }) => ({ z, zeile: BU.stundenZeile({ datum: z.datum, techniker: z.techniker, std }) }));      // prüft alle Zeilen, bevor eine gespeichert wird
+      tagPruefen(Z.map(x => x.zeile));
       for (const { z, zeile } of Z) { const an = (z.vorgang && hol(z.vorgang)?.anlage) || AN[0];
         speichere('buchung', null, { ...zeile, auftrag: id, ...(an ? { anlage: an } : {}), ...(z.vorgang ? { vorgang: z.vorgang } : {}), nachweis: 'offen', von: techniker(), erfasst: jetztIso() }); }
       return Z.length;
@@ -150,8 +167,11 @@ A.voStundenAus = async el => {
 A.voBearb = async el => {
   const { art, id, e } = el.dataset, r = hol(id), E = r && V.eintraege(r).find(x => x.id === e); if (!E) return;
   const knoepfe = '<button type="button" class="b" data-zu>Abbrechen</button><button class="b" value="loeschen" data-vo-loeschen>Eintrag löschen</button><button class="b primaer" value="ok">Speichern</button>';
-  const erg = await dialog('Zeit vor Ort bearbeiten', `<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['von', 'Beginn', 'zeit', { pflicht: true }], ['bis', 'Ende', 'zeit', { hilfe: 'leer = läuft noch' }], ['techniker', 'Techniker', 'text', { pflicht: true }]], E, 'vz-')}</div>`, {
-    knoepfe, beiOk: d => { pflicht(d); const x = lesen(d); return speichere(art, id, { ['vo_' + e]: { datum: x.datum, von: x.von, bis: x.bis, techniker: x.techniker, ...(E.vorgang ? { vorgang: E.vorgang } : {}) } }); }
+  const erg = await dialog('Zeit vor Ort bearbeiten', `<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['von', 'Beginn', 'zeit', { pflicht: true }], ['bis', 'Ende', 'zeit', { hilfe: 'leer = läuft noch' }], ['techniker', 'Techniker', 'liste', { werte: F.techniker, pflicht: true }]], E, 'vz-')}</div>`, {
+    knoepfe, beiOk: d => {
+      pflicht(d); const x = lesen(d), f = AG.zeitraumFehler(x.von, x.bis); if (f) throw new Error(`${f} Über Mitternacht bitte zwei Einträge.`);
+      if (AG.inZukunft(x.datum, heute())) throw new Error('Das Datum darf nicht in der Zukunft liegen.');
+      return speichere(art, id, { ['vo_' + e]: { datum: x.datum, von: x.von, bis: x.bis, techniker: x.techniker, ...(E.vorgang ? { vorgang: E.vorgang } : {}) } }); }
   });
   if (erg === 'loeschen') {
     if (!await frage('Eintrag löschen?', `Die Zeit vor Ort vom ${de(E.datum)} (${E.von || '–'} bis ${E.bis || '–'}, ${E.techniker || '–'}) wird gelöscht.`, 'Löschen')) return;

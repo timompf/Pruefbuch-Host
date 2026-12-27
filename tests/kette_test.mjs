@@ -83,7 +83,9 @@ t(K.kette({}).length === 2 && K.ablaufstand({}) === 'geplant' && K.schritteVon(n
   t(off.includes('Aufgabe offen: Melder MG 3 tauschen') && off.includes('Keine Stunden gebucht für den 18.12.2026 (Tom Tech)') && off.includes('2 Buchungen noch nachzuweisen') && off.includes('Unterschrift offen: Betreiber (Übergabe)'), 'Prüfliste: Aufgaben, Tage ohne Stunden, Nachweise, Unterschriften', off);
   t(L.find(x => x.art === 'aufgabe').ziel === 'aufgaben' && L.find(x => x.art === 'stunden').ziel === 'zeiten' && L.find(x => x.text.startsWith('Abnahme')).ziel === 'phase-e2' && L.find(x => x.art === 'unterschrift').ziel === 'phase-e7', 'Prüfliste: Ziele zum Hinspringen', L.map(x => x.ziel));
   const G = K.pruefliste({ kette: [KE[0], KE[1], { ...KE[4], stand: 'fertig' }, KE[5]] });
-  t(G.length >= 5 && G.every(x => x.ok) && ['schritt', 'doku', 'aufgabe', 'stunden', 'nachweis', 'unterschrift'].every(a => G.some(x => x.art === a)), 'alles erledigt → jede Zeile ok, jede Art einmal genannt', G); }
+  t(G.length >= 5 && G.every(x => x.ok) && ['schritt', 'doku', 'aufgabe', 'stunden', 'nachweis', 'unterschrift'].every(a => G.some(x => x.art === a)), 'alles erledigt → jede Zeile ok, jede Art einmal genannt', G);
+  const X = K.pruefliste({ kette: KE, termine: [{ datum: '2027-01-05', art: 'Abnahme' }, { titel: 'Nachschau' }] }).filter(x => x.art === 'termin');
+  t(X.map(x => x.text).join('|') === 'Termin offen: 05.01.2027 Abnahme|Termin offen: Nachschau' && X.every(x => !x.ok) && !G.some(x => x.art === 'termin'), 'Prüfliste: offene Termine, ohne Termine keine Zeile', X); }
 // Teil F (19.12.2026): „Abnahme (Sachverständiger)“ und „Begleitung Sachverständigenprüfung“ sind ein Schritt: „Begleitung Sachverständigenabnahme“
 {
   t(K.SCHRITTNAMEN.abnahme === 'Begleitung Sachverständigenabnahme' && K.SCHRITTNAMEN.sv === K.SCHRITTNAMEN.abnahme, 'ein Name für Abnahme und frühere SV-Begleitung', [K.SCHRITTNAMEN.abnahme, K.SCHRITTNAMEN.sv]);

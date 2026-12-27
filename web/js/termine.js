@@ -6,6 +6,7 @@ import { hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import * as PH from './phasen.js';
 import * as SE from './serie.js';
+import { zeitraumFehler } from './angaben.js';
 
 let ANSICHT = 'datum';
 const WT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -44,7 +45,7 @@ export async function terminDialog(t = null, vor = {}) {
     knoepfe: `${t ? `<button class="b gefahr" value="weg">${t.serie ? 'Absagen' : 'Löschen'}</button>` : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: async d => {
       pflicht(d); const x = lesen(d);
-      if (x.bis && x.zeit && x.bis < x.zeit) throw new Error('„bis“ liegt vor „von“.');
+      { const f = zeitraumFehler(x.zeit, x.bis); if (f) throw new Error(f); }
       const felderT0 = { auftrag: auId || '', techniker: x.techniker || '' };
       if (!F.darfTermin(felderT0) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen oder zu einem Auftrag, für den du zuständig bist). Einstellungen › Benutzer & Rechte › Rechte.');
       const felderT = { auftrag: auId || '', vorgang: x.vorgang || '', anlage: x.anlage || AN[0] || '', art: x.art, datum: x.datum, zeit: x.zeit || '', bis: x.bis || '', techniker: x.techniker || '', notiz: x.notiz || '', jahr: jahrVon(x.datum), quartal: quartalVon(x.datum) };
