@@ -28,7 +28,7 @@ try:
         # bearbeiten: Textabschnitt + Unterschriftsfeld
         pg.click('[data-a="dkBlockNeu"][data-art="text"]'); pg.locator('#dk-bloecke textarea[data-f="text"]').last.fill("Hinweis zur Anlage"); pg.locator('#dk-bloecke textarea[data-f="text"]').last.dispatch_event("change")
         pg.click('[data-a="dkBlockNeu"][data-art="unterschrift"]')
-        warte(pg, "document.querySelector('#dk-vorschau').contentDocument.body.innerText.includes('Hinweis zur Anlage')"); L.gut("Textblock bearbeitet, Vorschau aktuell")
+        warte(pg, "document.querySelector('#dk-vorschau').contentDocument.body?.innerText.includes('Hinweis zur Anlage')"); L.gut("Textblock bearbeitet, Vorschau aktuell")
         # Lastenheft 16.12.2026 (2.5/2.6): erst fertigstellen (Siegel), dann je Rolle unterschreiben („nachholen“)
         pg.click('[data-a="dkFertig"]'); ok(pg)
         warte(pg, "(() => { const t = document.querySelectorAll('.toast'); return t.length && /Fertiggestellt/.test(t[t.length-1].textContent); })()", 60000)
