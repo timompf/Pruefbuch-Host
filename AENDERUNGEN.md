@@ -5,6 +5,20 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Plausible Eingaben und Abläufe im ganzen Programm (27.12.2026)
+- **Drei einheitliche Regeln:** Unmögliches wird abgewiesen, Ungewöhnliches nachgefragt (noch einmal klicken bestätigt), Widersprüche stehen als Hinweis vor dem Abschluss. Abschlüsse sperrt das nie, und unveränderte ältere Angaben sperren das Speichern nicht.
+- **Termine:** Schließt du einen Schritt oder Auftrag ab, gelten seine Termine bis heute als erledigt; spätere bleiben offen und stehen in Rückfrage und Prüfliste. „Mein Bereich“ zeigt vergangene, nicht erledigte Termine.
+- **Aufträge:** Eine nachgeholte Unterschrift des Kunden verschwindet aus „Unterschrift offen“. Die Kennzahlen „Dokumente“ und „Mängel offen“ führen zur richtigen Stelle. Archivieren eines offenen Auftrags und eine Frist vor dem Auftragsdatum werden nachgefragt. Der Laufzettel-Import wählt keine beliebige Anlage mehr.
+- **Vorgänge:** Meldertausch hängt wie jeder Vorgang an einem Auftrag; Knöpfe und Fenster heißen nach dem Vorgang statt immer „Inbetriebnahme“. Ein geplanter Einsatz bekommt beim Beginnen das Datum des Tages; steht beim Abschluss noch der Tag der Planung, weist die Rückfrage darauf hin. „Voll funktionsfähig“ wird mit allen offenen und neuen Mängeln verglichen.
+- **Mängel:** nicht in der Zukunft, nicht abgestellt vor dem Feststellen, Löschen nur mit Grund.
+- **Stunden und Material:** nichts in der Zukunft, höchstens 24 h je Techniker und Tag über alle Aufträge, Ende nach Beginn, Rücklieferung über der gelieferten Menge wird nachgefragt.
+- **Stammdaten:** „Kein Wartungsvertrag“ stellt das Intervall auf „keine Wartung“. Herstellerliste folgt dem Anlagentyp. „keine“ legt keinen Ansprechpartner „keine“ an, ein entfernter Hauptansprechpartner steht nicht mehr auf dem Laufzettel. E-Mail, PLZ und Wartungszeit werden geprüft. Anlagen mit offenen Aufträgen oder Einsätzen lassen sich nicht löschen.
+- **Anlagentechnik:** Art der Gruppe folgt dem Meldertyp, Normgrenze auch bei „Mehrere anlegen“ und im Entwurf, Melderalter und Akku-Einbau nicht in der Zukunft, Netzteilwerte als Zahl. Ladespannung: überall dieselbe Grenze (13,4 bis 13,9 V je 12 V); für Netzteile mit anderer Ladespannung gibt es das Feld „Ladespannung laut Hersteller“ (z. B. 14,4–14,6). Ohne eingetragene Betriebsspannung wird sie aus den Messwerten erkannt (24-V-Geräte galten sonst als „ungewöhnlich“).
+- **Dokumente:** „Vorlage einlesen (Word/Excel)“ legt wieder ein Dokument an; der Knopf blieb ohne Wirkung.
+- **Statistik und Berichte:** Prüfungen zählen je Techniker, gelöschte Mängel nicht mehr als „neu festgestellt“; „Offene Aufträge“ findet auch weitere Anlagen eines Auftrags.
+- Entwurf: `docs/superpowers/specs/2026-12-27-plausibilitaet-design.md`. Hilfe: Wiki › „Anleitungen – Überblick“.
+- Dateien: `web/js/angaben.js` (neu), `kern.js`, `abschlussauftrag.js`, `anlage.js`, `app.js`, `auftrag.js`, `auftragsbuch.js`, `dokumenteditor.js`, `einsatz.js`, `fach.js`, `ibn.js`, `ibnanlage.js`, `kette.js`, `listen.js`, `meinbereich.js`, `meinliste.js`, `messungui.js`, `plaus.js`, `pruefung.js`, `termine.js`, `vorortui.js`, `web/sw.js`, `web/wiki.json`. Tests: `tests/angaben_test.mjs`, `browser_plausi_ablauf.py`, `browser_plausi_altdaten.py`, `browser_plausi_stamm.py`, `plausi_helfer.py` (neu), `browser_mein.py`, `fach_test.mjs`, `kette_test.mjs`, `meinliste_test.mjs`.
+
 ### Quartal nur bei Prüfungsterminen (27.12.2026)
 - **„Termin planen“ fragt Jahr und Quartal nur noch bei Wartung und Inspektion ab.** Bei Inbetriebnahme, Instandsetzung, Begehung und Sonstigem zählt allein das Datum, das dort Pflicht ist. Die Art steht jetzt als erstes Feld.
 - In den Terminlisten steht das Quartal nur noch bei Prüfungsterminen (früher angelegte Termine ohne Datum behalten es).

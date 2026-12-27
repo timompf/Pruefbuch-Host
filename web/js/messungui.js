@@ -4,6 +4,7 @@ import { A, UI, $, $$, esc, de, jetztIso, dialog, frage, felder, lesen, pflicht,
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import * as ME from './messung.js';
+import { zahlAngabe } from './angaben.js';
 
 let PID = '';
 const MS = { art: 'schall', gruppiert: false, markiert: '' };
@@ -47,7 +48,7 @@ async function mpDialog(id) {
     beiOk: d => {
       pflicht(d); const x = lesen(d);
       if (messpunkte(PID, art).some(y => y.id !== id && String(y.nr) === String(x.nr))) throw new Error(`Messpunkt ${x.nr} gibt es schon.`);
-      for (const k of ['ruhe', 'alarm', 'sti']) if (x[k] !== undefined && x[k] !== '' && !isFinite(+String(x[k]).replace(',', '.'))) throw new Error('Messwerte bitte als Zahl (Komma erlaubt).');
+      zahlAngabe(x.ruhe, 'Ruhepegel', { min: 0, max: 140 }); zahlAngabe(x.alarm, 'Alarmschallpegel', { min: 0, max: 140 }); zahlAngabe(x.sti, 'STI-Wert', { min: 0, max: 1 });
       if (x.ueberschrieben && !x.bem) throw new Error('Zum Überschreiben der Bewertung bitte eine Bemerkung eintragen.');
       speichere('messpunkt', id || null, { ...x, art, pruefung: PID, anlage: p.anlage, ...(id ? {} : { von: S.benutzer.name, zeit: jetztIso() }) });
     }
