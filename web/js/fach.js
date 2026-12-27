@@ -93,7 +93,7 @@ export const LOESCHEN = { kunde: 2, objekt: 2, anlage: 2, pruefung: 2, mangel: 2
 /** Darf dieses Konto Datensätze der Art löschen – und damit auch gelöschte wiederherstellen (P1.2, ohne Sonderregel „laufende Prüfung verwerfen“)? */
 /** Arten, deren Löschen ein Verwaltungsrecht braucht (21.12.2026) – Kopie von VERW_LOESCHEN in server.py */
 export const VERW_LOESCHEN = { kunde: 'loeschen', objekt: 'loeschen', anlage: 'loeschen', pruefung: 'loeschen', klaerung: 'import', wiki: 'wiki',
-  plan: 'dateien', mangel: 'dateien', ereignisse: 'dateien', person: 'personen' };
+  plan: 'dateien', mangel: 'dateien', ereignisse: 'dateien', person: 'personen', notdienst: 'notdienst', notdiensttausch: 'notdienst' };
 export const darfLoeschen = art => VERW_LOESCHEN[art] ? darf(1) && darfVerw(VERW_LOESCHEN[art]) : stufe() >= (LOESCHEN[art] ?? 1);
 /** Verwaltungsrecht (löschen, import, wiki, kopplung) – Konto vor Rolle, Administrator immer (21.12.2026) */
 export const darfVerw = recht => RR.darfVerw(S.benutzer, recht, hol('rollenrechte'));
