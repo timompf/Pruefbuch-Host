@@ -1,0 +1,71 @@
+# Notdienstkalender mit Tausch, Übernahme und Import
+
+Stand 27.12.2026. Auftrag: Timon, 27.12.2026. **Entwurf – noch nicht freigegeben.** Offene Entscheidung: wer einem Tausch oder einer Übernahme zustimmen muss (Abschnitt „Tausch und Übernahme“).
+
+## Ziel
+Jeder sieht, wer wann Notdienst hat. Berechtigte verteilen die Dienste im Voraus. Techniker regeln Tausch und Übernahme untereinander, auch für einzelne Tage, ohne dass jemand eine Liste neu schreiben und verteilen muss.
+
+**Nicht enthalten:** Einsätze im Notdienst, Zuschläge und Stundenabrechnung, Feiertage und Ferien, mehrere Personen gleichzeitig im Dienst.
+**Darf nicht passieren:** Ein Zeitraum hat nach einem Tausch zwei Diensthabende oder keinen, oder ein Dienst wechselt, ohne dass die Betroffenen es erfahren.
+
+## Vorgaben des Auftraggebers
+- Notdienste vergibt und plant vor, wer das Recht dazu hat. Sehen dürfen alle alle Notdienste.
+- Übliche Dauer: Freitag 14:00 bis Freitag 08:00, einstellbar durch den Vergabeberechtigten.
+- Techniker werden über ihren Notdienst mit genug Vorlauf benachrichtigt und sehen ihn vollständig im Kalender.
+- Tausch zweier ausgewählter Zeiträume wird beim anderen angefragt. Übernahme ohne Gegenleistung ist möglich. Beides auch für einzelne Tage.
+- Der vorhandene Notdienstkalender (PDF, Jahresübersicht) lässt sich importieren.
+
+## Wege
+| | Gewinn | Preis |
+|---|---|---|
+| **A. Grundplan bleibt, Tausch liegt als eigener Eintrag darüber (vorgeschlagen)** | Ursprünglicher Plan und jeder Wechsel bleiben nachvollziehbar; Rücknahme und neue Fassung des Plans gehen sauber; passt zum Abgleich je Feld | Der wirksame Dienst muss berechnet werden |
+| B. Dienst beim Tausch zerteilen und umschreiben | einfachere Anzeige | Verlauf verloren; zwei offline geänderte Teile ergeben Lücken oder Doppel |
+| C. Vorhandene Termine benutzen | wenig Neues | Termine gelten je Tag, hängen an Anlage und Auftrag und haben andere Rechte |
+
+## Daten
+- `notdienst`: `{von, bis, person, quelle, notiz}`; `von`/`bis` als Ortszeit `JJJJ-MM-TTThh:mm`, `person` = Eintrag der Technikerliste. Grundplan.
+- `notdiensttausch`: `{art: tausch|uebernahme, antrag, partner, teile: [{von, bis, ab, an}], stand: offen|angenommen|abgelehnt|zurueckgezogen|aufgehoben, nachricht, zeit}`. Übernahme hat einen Teil, Tausch zwei.
+- Einstellung `notdienst`: Wochentag und Uhrzeit für Beginn und Ende, Vorlauf der Hinweise in Tagen.
+- **Wirksamer Dienst** = Grundplan, darüber die angenommenen Wechsel in der Reihenfolge ihrer Annahme. Reines Modul `web/js/notdienst.js` ohne Imports, Gegenstück `lib/notdienst.py`, Gleichstand per Test mit gemeinsamen Fällen.
+- Beide Arten haben keine Anlage und sind auch für Konten mit eingeschränkter Sicht vollständig sichtbar.
+
+## Rechte
+- Neues Verwaltungsrecht `notdienst` „Notdienst vergeben und Dauer einstellen“, je Rolle und Konto. Mitgeliefert: Projektleiter; Administrator immer. Wo die Rechte einer Rolle oder eines Kontos schon angepasst sind, muss es einmal angehakt werden.
+- Anfragen stellen und beantworten: jedes Konto ab Monteur, das mit einem Techniker verknüpft ist, nur für den eigenen Dienst bzw. als angefragter Partner.
+- Der Server prüft alles; die Oberfläche blendet nur aus.
+
+## Vergeben und vorplanen
+- **Einzeln:** Woche antippen, Techniker wählen; Zeiten sind vorbelegt und änderbar.
+- **Vorplanen:** Zeitraum und Reihenfolge der Techniker wählen; das Programm füllt die Wochen reihum. Vorschau vor dem Speichern; vorhandene Dienste werden nicht überschrieben.
+- Wochen ohne Dienst stehen als „nicht vergeben“ da. Die Stunden zwischen Freitag 08:00 und 14:00 sind normale Arbeitszeit und keine Lücke.
+- Überschneidungen lehnt das Programm ab. Eine neue übliche Dauer gilt für neue Dienste, nicht rückwirkend.
+
+## Tausch und Übernahme
+- Start am Dienst: „Tauschen“, „Abgeben“ (eigener Dienst) oder „Übernehmen“ (fremder Dienst).
+- Vorbelegt ist der ganze Dienst; „Zeitraum anpassen“ erlaubt einzelne Tage bzw. Beginn und Ende mit Uhrzeit. Übergabe bei Teilstücken standardmäßig um 08:00 (Ende-Uhrzeit der Einstellung).
+- Beim Tausch wählt man zusätzlich den Zeitraum des anderen; beide dürfen verschieden lang sein. Die Vorschau zeigt „vorher“ und „nachher“ für beide.
+- **Wer zustimmen muss (offen, vorgeschlagen: der Kollege):** Mit seiner Zusage gilt der Wechsel; der Vergabeberechtigte bekommt einen Hinweis und kann ihn aufheben.
+- Bei der Zusage prüft der Server, ob beide die Zeiträume noch haben. Sonst wird abgelehnt, mit Begründung. Offene Anfragen enden mit Beginn des Zeitraums; der Antragsteller kann sie vorher zurückziehen.
+- Ohne Verbindung wird die Anfrage oder Zusage vorgemerkt und als „noch nicht bestätigt“ gezeigt; verbindlich ist die Antwort des Servers.
+
+## Hinweise an die Techniker
+Das Programm hat bisher keine Benachrichtigungen; E-Mails gehen nur über das Postfach des jeweiligen Benutzers.
+- **Im Programm:** Bereich „Notdienst“ in „Mein Bereich“ mit nächstem Dienst, offenen Anfragen und Änderungen seit dem letzten Ansehen; Zahl am Menüpunkt.
+- **Am Handy:** Die Android-App meldet eigene Dienste 14 Tage und 1 Tag vorher (einstellbar), auch bei geschlossener App und ohne Verbindung. Dafür fragt sie einmal nach der Erlaubnis für Benachrichtigungen. Eigener Pull Request in pruefbuch-android.
+- **Grenze:** Eine neue Anfrage erscheint, wenn das Servicebuch das nächste Mal geöffnet ist und abgleicht. Sofortige Meldungen bei geschlossener App bräuchten einen fremden Dienst.
+
+## Oberfläche
+- Seite „Notdienst“, erreichbar neben Kalender und Terminliste. Oben: wer jetzt Dienst hat und der eigene nächste Dienst.
+- PC: Jahresübersicht mit zwölf Monatsspalten wie in der bisherigen Vorlage. Handy: Liste nach Wochen. Eigene Dienste hervorgehoben, getauschte gekennzeichnet (nicht nur durch Farbe).
+- Im vorhandenen Monatskalender zeigt jeder Tag den Diensthabenden als schmale Zeile; der Filter „Techniker“ wirkt mit.
+- Drucken der Jahresübersicht. Hilfeseite im Wiki. Übliche Dauer unter Einstellungen › Kataloge › Prüfregeln und direkt auf der Seite „Notdienst“.
+
+## Import
+- Quelle: die Jahresübersicht als PDF (ein Name am ersten Tag des Dienstes) oder als Excel-Datei mit gleichem Aufbau. Gelesen im Browser, auch ohne Verbindung.
+- Ablauf: Datei wählen → Namen den Technikern zuordnen (Vorschläge aus der Technikerliste, sonst neu anlegen) → Vorschau aller Dienste → übernehmen. Feiertagsnamen, Kalenderwochen und Überschriften werden nicht als Techniker gelesen.
+- Dauer aus der Einstellung. Der letzte Dienst des Jahres reicht in das nächste.
+- Erneuter Import: Gleiches wird übersprungen, Abweichungen stehen zur Auswahl gegenüber; von Hand Geändertes und Getauschtes bleibt ohne Auswahl unberührt.
+- Testdaten vollständig erfunden; Vorlage und Namen kommen nicht ins Repository.
+
+## Prüfung
+Rechenmodul und Server testgetrieben (Teilstücke, gleichzeitige Zusagen, Rechte, eingeschränkte Sicht, Zeitumstellung, Jahreswechsel), Import mit erfundener PDF und Excel-Datei, Oberfläche mit Playwright am PC und Handy.
