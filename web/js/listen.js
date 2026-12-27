@@ -5,6 +5,7 @@ import { hol, liste, speichere, loesche, S } from './speicher.js';
 import * as F from './fach.js';
 import { wahlFeld } from './suchwahl.js';
 import { HANDY as GRENZE } from './breite.js';
+import { kalenderZeilen } from './notdiensthinweise.js';
 import { seite, drucken, pruefungHtml, ibnHtml, einsatzHtml } from './protokoll.js';
 
 const jj = () => new Date().getFullYear();
@@ -135,20 +136,22 @@ const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'A
 const HANDY = matchMedia(GRENZE);
 HANDY.addEventListener?.('change', () => { if (location.hash.startsWith('#/kalender')) kalenderAnsicht(document.getElementById('haupt')); });
 const kterm = t => { const a = hol(t.anlage); return `<button class="kterm ${t.erledigt ? 'erledigt' : ''} ${a ? '' : 'eigen'}" data-a="kaTermin" data-id="${t.id}" title="${esc(t.notiz || '')}">${esc(t.zeit || '')} ${esc(a ? F.anlageTitel(a) : t.titel || 'Termin')}<small>${esc(t.art || '')}${t.techniker ? ' · ' + esc(t.techniker) : ''}</small></button>`; };
+/** Notdienst und Feiertag des gewählten Tages (Handy) */
+const tagNotdienst = n => `${n.feiertag ? `<p class="kft">${esc(n.feiertag)}</p>` : ''}${n.zeiten.length ? `<a class="knd${n.mein ? ' mein' : ''}" href="#/notdienst">Notdienst${n.getauscht ? ' ⇄' : ''}<br>${n.zeiten.map(esc).join('<br>')}</a>` : ''}`;
 export function kalenderAnsicht(el) {
   const [y, m] = KA.monat.split('-').map(Number), erster = new Date(y, m - 1, 1), tage = new Date(y, m, 0).getDate(), vorlauf = (erster.getDay() + 6) % 7;
   if (!KA.tag.startsWith(KA.monat)) KA.tag = heute().startsWith(KA.monat) ? heute() : KA.monat + '-01';
   const handy = HANDY.matches;      // Handy: Tage mit Punkten, Termine des gewählten Tages darunter; PC: Termine im Tag
   const T = liste('termin', t => t.datum?.startsWith(KA.monat) && (!KA.tech || t.techniker === KA.tech)).sort((a, b) => sortDe(a.datum + (a.zeit || ''), b.datum + (b.zeit || '')));
   const ohneDatum = liste('termin', t => !t.datum && !t.erledigt && (!KA.tech || t.techniker === KA.tech) && +t.jahr === y && +t.quartal === Math.ceil(m / 3));
-  const tech = [...new Set(liste('termin').map(t => t.techniker).filter(Boolean))].sort(sortDe), ed = F.darf(1), h = heute();
+  const tech = [...new Set(liste('termin').map(t => t.techniker).filter(Boolean))].sort(sortDe), ed = F.darf(1), h = heute(), ND = kalenderZeilen(KA.tech);
   const zellen = [];
   for (let i = 0; i < vorlauf; i++) zellen.push('<td class="leer"></td>');
   for (let d = 1; d <= tage; d++) {
-    const ds = `${KA.monat}-${pad(d)}`, l = T.filter(t => t.datum === ds);
-    zellen.push(handy ? `<td class="${ds === h ? 'heute' : ''} ${ds === KA.tag ? 'gewaehlt' : ''}"><button type="button" class="kaltag" data-a="kaTag" data-d="${ds}" aria-label="${d}. ${MONATE[m - 1]}: ${l.length === 1 ? '1 Termin' : l.length + ' Termine'}" aria-pressed="${ds === KA.tag}"><span class="kz">${d}</span><span class="kpunkte">${l.slice(0, 3).map(t => `<span class="kpunkt ${t.erledigt ? 'erledigt' : ''} ${hol(t.anlage) ? '' : 'eigen'}"></span>`).join('')}${l.length > 3 ? `<small>+${l.length - 3}</small>` : ''}</span></button></td>`
+    const ds = `${KA.monat}-${pad(d)}`, l = T.filter(t => t.datum === ds), nd = ND(ds);
+    zellen.push(handy ? `<td class="${ds === h ? 'heute' : ''} ${ds === KA.tag ? 'gewaehlt' : ''}"><button type="button" class="kaltag" data-a="kaTag" data-d="${ds}" aria-label="${d}. ${MONATE[m - 1]}: ${l.length === 1 ? '1 Termin' : l.length + ' Termine'}${nd.name ? ', Notdienst ' + esc(nd.name) : ''}${nd.feiertag ? ', ' + esc(nd.feiertag) : ''}" aria-pressed="${ds === KA.tag}"><span class="kz${nd.feiertag ? ' ft' : ''}">${d}</span><span class="kpunkte">${nd.mein ? '<span class="kpunkt notdienst"></span>' : ''}${l.slice(0, 3).map(t => `<span class="kpunkt ${t.erledigt ? 'erledigt' : ''} ${hol(t.anlage) ? '' : 'eigen'}"></span>`).join('')}${l.length > 3 ? `<small>+${l.length - 3}</small>` : ''}</span></button></td>`
       : `<td class="${ds === h ? 'heute' : ''}"><div class="tag">${d}${ed ? ` <button class="b mini" data-a="kaNeu" data-d="${ds}" aria-label="Termin am ${d}. anlegen">＋</button>` : ''}</div>
-      ${l.map(kterm).join('')}</td>`);
+      ${nd.feiertag ? `<div class="kft">${esc(nd.feiertag)}</div>` : ''}${nd.name ? `<a class="knd${nd.mein ? ' mein' : ''}" href="#/notdienst" title="${esc(nd.zeiten.join('\n'))}">Notdienst ${esc(nd.name)}${nd.getauscht ? ' ⇄' : ''}</a>` : ''}${l.map(kterm).join('')}</td>`);
   }
   while (zellen.length % 7) zellen.push('<td class="leer"></td>');
   const wochen = []; for (let i = 0; i < zellen.length; i += 7) wochen.push(`<tr>${zellen.slice(i, i + 7).join('')}</tr>`);
@@ -156,7 +159,7 @@ export function kalenderAnsicht(el) {
     <div class="werkzeug"><button class="b" data-a="kaMonat" data-s="-1" aria-label="Vormonat">‹</button><b class="monat">${MONATE[m - 1]} ${y}</b><button class="b" data-a="kaMonat" data-s="1" aria-label="Nächster Monat">›</button>
     <button class="b" data-a="kaMonat" data-s="0">Heute</button><select data-c="kaTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === KA.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
     <div class="tabelle-rahmen"><table class="kalender"><thead><tr>${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(t => `<th>${t}</th>`).join('')}</tr></thead><tbody>${wochen.join('')}</tbody></table></div>
-    ${handy ? `<div id="ka-tag" class="ka-tagliste"><h2>Termine am ${de(KA.tag)}</h2>${T.filter(t => t.datum === KA.tag).map(kterm).join('') || '<p class="leer">Keine Termine.</p>'}${ed ? `<p><button class="b" data-a="kaNeu" data-d="${KA.tag}">＋ Termin an diesem Tag</button></p>` : ''}</div>` : ''}
+    ${handy ? `<div id="ka-tag" class="ka-tagliste"><h2>Termine am ${de(KA.tag)}</h2>${tagNotdienst(ND(KA.tag))}${T.filter(t => t.datum === KA.tag).map(kterm).join('') || '<p class="leer">Keine Termine.</p>'}${ed ? `<p><button class="b" data-a="kaNeu" data-d="${KA.tag}">＋ Termin an diesem Tag</button></p>` : ''}</div>` : ''}
     ${ohneDatum.length ? `<h2>Im Quartal geplant, noch ohne Datum</h2><ul class="schlicht">${ohneDatum.map(t => `<li><button class="b mini" data-a="kaTermin" data-id="${t.id}">Öffnen</button> ${esc(F.anlageTitel(hol(t.anlage)) || t.titel || '')} · ${esc(t.art || '')} · ${esc(t.techniker || '')}</li>`).join('')}</ul>` : ''}`;
 }
 A.kaMonat = el => {
