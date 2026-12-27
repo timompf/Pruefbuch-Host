@@ -22,7 +22,7 @@ export async function dienstDialog(D, s = null) {
   const wechsel = D && ST.T.some(x => ['offen', 'angenommen'].includes(x.stand) && x.teile.some(t => t.von < D.bis && t.bis > D.von));
   const erg = await dialog(D ? 'Notdienst bearbeiten' : 'Notdienst vergeben', `<div class="raster">${felder([['person', 'Techniker', 'auswahl', { werte: [['', '– bitte wählen –'], ...T], pflicht: true, breit: true }]], { person: akt || '' })}
       <label class="feld"><span>Beginn *</span><input type="datetime-local" data-k="von" required value="${esc(w.von)}"></label><label class="feld"><span>Ende *</span><input type="datetime-local" data-k="bis" required value="${esc(w.bis)}"></label>
-      ${felder([['notiz', 'Notiz', 'text', { breit: true, max: 500 }]], D || {})}</div>${wechsel ? '<p class="hinweis">Für diesen Zeitraum gibt es einen Tausch oder eine Anfrage. Der Wechsel bleibt bestehen.</p>' : ''}`, {
+      ${felder([['notiz', 'Notiz', 'text', { breit: true, max: 500 }]], D || {})}</div>${wechsel ? '<p class="hinweis">Für diesen Zeitraum gibt es einen Tausch oder eine Anfrage. Er gilt nur weiter, wenn Techniker und Zeitraum dazu passen.</p>' : ''}`, {
     knoepfe: `${D ? '<button class="b gefahr links" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`, gefahr: false,
     beiOk: d => { pflicht(d); const x = lesen(d); if (!(x.von < x.bis)) throw new Error('Das Ende liegt vor dem Beginn.'); const u = N.ueberschneidet(stand().D, x.von, x.bis, D?.id); if (u) throw new Error(besetzt(u, ST)); return x; }
   }, d => { if (!D) d.querySelector('[data-k="von"]').addEventListener('change', e => { if (e.target.value) d.querySelector('[data-k="bis"]').value = N.schicht(e.target.value.slice(0, 10), ST.E).bis; }); });
@@ -90,17 +90,16 @@ A.ndImport = async el => {
     <h3>Ergebnis</h3><div id="ni-ueber">${ueber()}</div>`, { breit: true, okText: 'Übernehmen', beiOk: () => { const v = V(); if (!v.some(x => x.stand === 'neu' || (ersetzen && x.stand === 'anders' && !x.getauscht))) throw new Error(v.every(x => x.stand === 'ohne') ? 'Bitte mindestens einem Namen einen Techniker zuordnen.' : 'Es gibt nichts zu übernehmen: Alle zugeordneten Dienste sind schon im Kalender.'); } },
   d => d.addEventListener('change', e => { if (e.target.dataset.n) Z[namen[+e.target.dataset.n]] = e.target.value; else if (e.target.id === 'ni-ersetzen') ersetzen = e.target.checked; else return; d.querySelector('.fehler').textContent = ''; const offen = d.querySelector('#ni-ueber details')?.open; d.querySelector('#ni-ueber').innerHTML = ueber(); if (offen) d.querySelector('#ni-ueber details').open = true; if (e.target.id === 'ni-ersetzen') d.querySelector('#ni-ersetzen')?.focus(); }));
   if (!ok) return;
-  let n = 0; const L = V(), neue = {};
+  const U = I.uebernahme(V(), ersetzen), neue = {};
   stapel(() => {
-    for (const x of L) {
-      const tausch = ersetzen && x.stand === 'anders' && !x.getauscht; if (x.stand !== 'neu' && !tausch) continue;
-      const id = Z[x.name] === '+' ? (neue[x.name] ||= speichere('person', null, { name: x.name, aliase: [], aktiv: true })) : Z[x.name];
-      const D = { von: x.von, bis: x.bis, person: id, name: Z[x.name] === '+' ? x.name : nameVon(id, ST), quelle: 'import' };
-      if (tausch) for (const alt of x.vorhanden.slice(1)) loesche(alt.id);
-      speichere('notdienst', tausch ? x.vorhanden[0].id : null, D); n++;
+    for (const id of U.weg) loesche(id);
+    for (const { vorlage, ...x } of U.neu) {
+      if (!vorlage) { speichere('notdienst', null, x); continue; }      // Rest eines ersetzten Dienstes
+      const anlegen = Z[vorlage] === '+', id = anlegen ? (neue[vorlage] ||= speichere('person', null, { name: vorlage, aliase: [], aktiv: true })) : Z[vorlage];
+      speichere('notdienst', null, { von: x.von, bis: x.bis, person: id, name: anlegen ? vorlage : nameVon(id, ST), quelle: 'import' });
     }
   });
-  ND.jahr = R.jahr; toast(`${mehrzahl(n, 'Dienst', 'Dienste')} übernommen.`); UI.neuZeichnen();
+  ND.jahr = R.jahr; toast(`${mehrzahl(U.anzahl, 'Dienst', 'Dienste')} übernommen.`); UI.neuZeichnen();
 };
 
 // ---------- Einstellungen › Kataloge › Arbeitszeit & Notdienst
