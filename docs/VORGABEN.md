@@ -118,6 +118,12 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### 27.12.2026 – Termine
 - **Quartal nur bei Prüfungen:** Jahr und Quartal gibt es nur bei Terminen für Wartung und Inspektion. Alle anderen Termine haben nur ein Datum. Umsetzung: `terminMitQuartal()` in `web/js/fach.js`.
 
+### 27.12.2026 – Plausibilität
+- **Felder und Schritte nur dort, wo sie Sinn ergeben;** was voneinander abhängt, folgt der Auswahl (Anlagentyp → Hersteller, Vertrag → Intervall, Meldertyp → Art der Gruppe).
+- **Unmöglich → Fehler, ungewöhnlich → Rückfrage:** Ein zweiter Klick auf denselben Knopf bestätigt (`bestaetigen()` in `web/js/kern.js`). Regeln stehen in `web/js/angaben.js`, nicht im Dialog.
+- **Abschlüsse sperrt die Plausibilität nie;** Widersprüche stehen als Hinweis in der Rückfrage.
+- **Was zusammengehört, endet zusammen:** Mit einem Schritt oder Auftrag sind seine vergangenen Termine erledigt, künftige werden genannt.
+
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.
