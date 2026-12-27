@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.28.0 – Notdienstkalender, plausible Eingaben und Abläufe, Blockschaltbild aus BuildWatch (27.12.2026)
+
 ### Plausible Eingaben und Abläufe im ganzen Programm (27.12.2026)
 - **Drei einheitliche Regeln:** Unmögliches wird abgewiesen, Ungewöhnliches nachgefragt (noch einmal klicken bestätigt), Widersprüche stehen als Hinweis vor dem Abschluss. Abschlüsse sperrt das nie, und unveränderte ältere Angaben sperren das Speichern nicht.
 - **Termine:** Schließt du einen Schritt oder Auftrag ab, gelten seine Termine bis heute als erledigt; spätere bleiben offen und stehen in Rückfrage und Prüfliste. „Mein Bereich“ zeigt vergangene, nicht erledigte Termine.
@@ -28,12 +30,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 ### Kacheln bei breiter Schrift (25.12.2026)
 - **Behoben:** Auf Geräten mit breiter Systemschrift ragten „Ansprechpartner“ und „Dokumente“ in schmalen Fenstern (z. B. Tablet hochkant, 360 px breites Handy) über den Rand ihrer Kachel an Kunde, Objekt und Anlage. In schmalen Kacheln steht der Name jetzt etwas kleiner und wird notfalls getrennt.
 - Dateien: `web/app.css`. Tests: `tests/browser_stammseiten.py` (neu: breite Schrift), `browser_anlagen_handy.py`, `browser_dokument.py`.
+
 ### Blockschaltbild aus BuildWatch einlesen (27.12.2026)
 - **Dokumentation › „Blockschaltbild einlesen (BuildWatch)“** übernimmt das Strangschema, das BuildWatch aus den Kabeln des Plans erzeugt und als Datei gespeichert hat. Es wird ein normales Blockschaltbild der Anlage und lässt sich im Editor ändern. Jedes Einlesen legt ein neues Dokument an; eine falsche oder beschädigte Datei wird mit einer Meldung abgewiesen.
 - **Linien ohne Rückleitung** heißen „Stich“ und bleiben es auch nach Umordnen, Umnummerieren und „Ringdaten neu einlesen“.
 - **37 neue Symbole** für Einbruch, Zutritt, Gefahrenwarnung und Video in der Symbolauswahl (Blockschaltbild, Plan). Die Symbole der Meldertypen sind unverändert.
 - Hilfe: Wiki › „Blockschaltbild und Ringliste“.
 - Dateien: `web/js/blockschaltbild.js`, `bsbeditor.js`, `dokumenteditor.js`, `plaene.js`, `web/wiki.json`. Tests: `tests/buildwatch_test.mjs`, `tests/browser_buildwatch.py`, `tests/beispieldaten/buildwatch_blockschaltbild.json` (erfundene Anlage).
+
 ### Notdienstkalender (27.12.2026)
 - **Neuer Menüpunkt „Notdienst“:** Jeder sieht, wer wann Notdienst hat – am PC das ganze Jahr, am Handy die Wochen als Liste, dazu „Jetzt“ und „Dein nächster Dienst“. Der Dienst steht auch im Monatskalender und in „Mein Bereich“; die Seite lässt sich drucken.
 - **Vergeben und vorplanen** mit dem neuen Recht „Notdienst vergeben“ (Vorgabe: Projektleiter, Administrator): einzelne Dienste, freie Wochen reihum, Vertretung sofort eintragen.
