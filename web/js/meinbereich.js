@@ -94,8 +94,9 @@ function vorgaengeHtml(alle) {
 
 export function meinBereichAnsicht(el) {
   const D = daten();
-  const termine = D.termine.length ? `<ul class="mein-liste">${D.termine.map(t => { const a = hol(t.anlage), au = t.auftrag && hol(t.auftrag);
-    return zeile(`<b>${esc(de(t.datum))}${t.zeit ? ' ' + esc(t.zeit) : ''}</b> <a href="${terminZiel(t)}">${esc(t.art || t.titel || 'Termin')}</a>
+  const offenT = new Set(D.termineOffen), TE = [...D.termineOffen, ...D.termine];
+  const termine = TE.length ? `<ul class="mein-liste">${TE.map(t => { const a = hol(t.anlage), au = t.auftrag && hol(t.auftrag);
+    return zeile(`<b>${esc(de(t.datum))}${t.zeit ? ' ' + esc(t.zeit) : ''}</b> <a href="${terminZiel(t)}">${esc(t.art || t.titel || 'Termin')}</a>${offenT.has(t) ? ' <span class="marke gelb">nicht erledigt</span>' : ''}
       <br><small class="mut">${a ? esc(F.anlageTitel(a)) : esc(t.titel || '')}${au ? ' · Auftrag ' + esc(au.nummer || '') : ''}</small>`, `data-termin="${esc(t.id)}"`); }).join('')}</ul>` : leer('Keine Termine ab heute.');
   const DART = { wartung: 'Wartung überfällig', auftrag: 'Auftrag', aufgabe: 'Aufgabe' };
   const [dl, dk] = begrenzt('dringend', D.dringend), [wl, wk] = begrenzt('wartungen', D.wartungen);

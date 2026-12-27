@@ -47,6 +47,10 @@ const eing = { daten, istMein, heute, faellig: a => faelligT[a.id] || null, kund
 const r = M.meineDaten(eing);
 const ids = L => L.map(x => x.id);
 // Termine
+{ const T = (id, datum, x = {}) => ({ id, techniker: 'Hans Müller', datum, anlage: 'a1', ...x });
+  const o = M.meineDaten({ ...eing, daten: { ...daten, termin: [T('v1', '2026-12-01'), T('v2', '2026-12-10', { erledigt: true }), T('v3', '2026-12-12', { techniker: 'Eva Alt' }), T('v4', '2026-12-13', { anlage: '' }), T('v5', '2026-12-11', { auftrag: 'u4' }), T('v6', '2026-12-11', { vorgang: 'p3' }),
+    T('v7', '2026-12-14'), ...[2, 3, 4, 5, 6].map(i => T('w' + i, '2026-12-0' + i))] } });
+  t(ids(o.termineOffen).join() === 'w2,w3,w4,w5,w6' && ids(o.termine).join() === 'v7', 'vergangene, nicht erledigte Termine: die 5 neuesten; ohne erledigte, fremde, eigene ohne Anlage und solche beendeter Aufträge und Vorgänge', [ids(o.termineOffen), ids(o.termine)]); }
 t(JSON.stringify(ids(r.termine).slice(0, 3)) === JSON.stringify(['t3', 't1', 'tx0']) && r.termine.length === 10, 'Termine: ab heute, aufsteigend, höchstens 10, ohne fremde/erledigte/vergangene', ids(r.termine));
 // Auftraege
 t(ids(r.auftraege).includes('u1') && ids(r.auftraege).includes('u3') && !ids(r.auftraege).includes('u2') && !ids(r.auftraege).includes('u4'), 'Aufträge: eigene und über Phase, ohne fremde und abgeschlossene', ids(r.auftraege));
