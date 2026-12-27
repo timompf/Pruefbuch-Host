@@ -4,7 +4,7 @@ Aufruf: python tests/browser_plausi_altdaten.py"""
 import sys, os, datetime
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, speichere, warte, ok, technik_frei
+from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, technik_frei
 from plausi_helfer import abschnitt_fuer, auf, fehler, zu, fuell
 
 L = Lauf("Plausibilität bei vorhandenen Daten")
@@ -76,6 +76,16 @@ try:
             L.pruefe("Normgrenze" in f and "MG 1" in f, "Sammeländerung fragt bei überschrittener Normgrenze nach", f); zu(pg)
             pg.click('#mg-auswahl [data-w="typ"]'); pg.wait_for_selector("dialog[open]"); pg.locator("dialog[open] #ma-art").select_option("ORM"); f = fehler(pg); pg.wait_for_timeout(200); zu(pg)
             L.pruefe(not f and [g["typ"] for g in hol(pg, "a1")["gruppen"]] == ["auto", "auto"], "Sammeländerung: Art der Gruppe folgt dem Meldertyp", [f, [g["typ"] for g in hol(pg, "a1")["gruppen"]]])
+        with abschnitt(pg, "Dokument aus Vorlage"):
+            import io, zipfile
+            w = io.BytesIO(); z = zipfile.ZipFile(w, "w"); z.writestr("word/document.xml", '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hinweis aus der Vorlage</w:t></w:r></w:p></w:body></w:document>'); z.close()
+            tabelle = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten", "servex_kundenliste.xlsx"), "rb").read()
+            for name, inhalt in (("Muster.docx", w.getvalue()), ("Liste.xlsx", tabelle)):
+                gehe("/anlage/a1/dokumente", '[data-a="dkVorlage"]')
+                with pg.expect_file_chooser() as fc: pg.click('[data-a="dkVorlage"]')
+                fc.value.set_files({"name": name, "mimeType": "application/octet-stream", "buffer": inhalt}); pg.wait_for_timeout(1200)
+                dk = [d for d in liste(pg, "dokument") if d.get("vorlage") == name]
+                L.pruefe(len(dk) == 1 and dk[0]["bloecke"], f"„Vorlage einlesen“ legt aus {name} ein Dokument an", [dk, pg.fehler[-1:]])
         L.pruefe(not pg.fehler, "keine Fehler im Browser", pg.fehler[:3])
         b.close()
 finally:
