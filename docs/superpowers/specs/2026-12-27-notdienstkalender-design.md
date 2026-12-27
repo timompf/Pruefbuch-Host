@@ -79,3 +79,18 @@ Das Programm hat bisher keine Benachrichtigungen; E-Mails gehen nur über das Po
 
 ## Prüfung
 Rechenmodul und Server testgetrieben (Teilstücke, gleichzeitige Zusagen, Rechte, eingeschränkte Sicht, Zeitumstellung, Jahreswechsel), Import mit erfundener PDF und Excel-Datei, Oberfläche mit Playwright am PC und Handy.
+
+## Nachtrag: Tausch geführt, Datum ohne Uhrzeit (27.12.2026, Rückmeldung Timon)
+
+Durchsicht des ersten Dialogs mit `/design-review` (kein Designsystem hinterlegt; geprüft wurden Gestaltung, Bedienung und Barrierefreiheit):
+
+| Nr. | Schwere | Befund | Lösung |
+| --- | --- | --- | --- |
+| 1 | P1 | Alle Entscheidungen standen gleichzeitig in einem Dialog, ohne Reihenfolge | drei Schritte mit je einer Frage und Schrittleiste |
+| 2 | P1 | Dienste der Kollegen nur in einer Auswahlliste, erst nach dem Öffnen sichtbar | Karten mit Name und Zeitraum, Filter nach Kollege, spätere auf Knopfdruck |
+| 3 | P1 | Einzelne Tage über zwei Listen mit Übergabezeiten | Tage antippen |
+| 4 | P2 | Vorher/Nachher verlangte einen Vergleich von vier Zeiträumen und lag am Handy unter dem Rand | „Du gibst ab“ und „Du bekommst dafür“; der Plan danach nur bei einzelnen Tagen |
+| 5 | P2 | Uhrzeiten in jeder Zeile, am Handy umbrochen | nur Wochentag und Datum |
+| 6 | P2 | „Anfragen“ sagte nicht, was danach gilt | „Anfrage senden“, dazu ein Satz zur Zusage |
+
+Beibehalten: Ein Dialog für alle vier Fälle, Prüfung am Server, übliche Übergabezeiten in den Daten.

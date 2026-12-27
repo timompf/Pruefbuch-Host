@@ -1,7 +1,7 @@
 """Notdienst in der Oberfläche (27.12.2026): vergeben, vorplanen, importieren, anfragen, zusagen, einzelne Tage abgeben, aufheben, Vertretung,
 Arbeitszeiten in den Einstellungen, Kalender, Mein Bereich, Handy ohne Überbreite, Konto „Benutzer“ nur lesend. Alle Namen sind erfunden.
 Start: python3 tests/browser_notdienst.py · Bilder: BILDER=<Ordner>"""
-import datetime, os, sys
+import datetime, os, re, sys
 from playwright.sync_api import sync_playwright
 from ibn_helfer import Lauf, aufbauen, browser, liste, speichere, HIER
 from sicherheit_test import PW, req
@@ -61,6 +61,15 @@ def tag(pg, d):
     pg.click('.nd-jahr td[data-d="%s"]' % d.isoformat()); return dlg(pg)
 
 
+def ohne_uhr(pg, sel="#haupt"):
+    """Vorgabe 27.12.2026: Notdienste stehen nur mit Wochentag und Datum da"""
+    return not re.search(r"\d\d:\d\d", pg.inner_text(sel))
+
+
+def weiter(pg):
+    pg.locator("dialog[open] button[value=ok]").last.click(); pg.wait_for_timeout(120)
+
+
 def breite(pg):
     return pg.evaluate("document.documentElement.scrollWidth - innerWidth")
 
@@ -82,10 +91,10 @@ def main():
 
             # --- vergeben
             pg.click('.nd-jahr td[data-d="%s"]' % freitag(0).isoformat()); d = dlg(pg)
-            L.pruefe(d.locator('[data-k="von"]').input_value() == zeit(freitag(0), "14:00") and d.locator('[data-k="bis"]').input_value() == zeit(freitag(1), "08:00"), "neuer Dienst: Freitag 14 Uhr bis Freitag 8 Uhr vorbelegt")
+            L.pruefe([d.locator('[data-k="%s"]' % k).input_value() for k in ("von", "vonUhr", "bis", "bisUhr")] == [freitag(0).isoformat(), "14:00", freitag(1).isoformat(), "08:00"] and ohne_uhr(pg, "dialog[open]"), "neuer Dienst: Freitag 14 Uhr bis Freitag 8 Uhr vorbelegt, sichtbar sind nur die Tage")
             d.locator('[data-k="person"]').select_option(ids["Berta Birke"]); ja(pg)
             D = liste(pg, "notdienst"); L.pruefe(len(D) == 1 and D[0]["person"] == ids["Berta Birke"] and D[0]["von"] == zeit(freitag(0), "14:00"), "Dienst gespeichert", D)
-            pg.click("[data-a=ndNeu]"); d = dlg(pg); d.locator('[data-k="person"]').select_option(ids["Curt Kiefer"]); d.locator('[data-k="von"]').fill(zeit(freitag(0), "15:00")); d.locator('[data-k="bis"]').fill(zeit(freitag(1), "08:00"))
+            pg.click("[data-a=ndNeu]"); d = dlg(pg); d.locator('[data-k="person"]').select_option(ids["Curt Kiefer"]); d.locator('[data-k="von"]').fill(freitag(0).isoformat()); d.locator('[data-k="von"]').dispatch_event("change"); d.locator(".nd-genau summary").click(); d.locator('[data-k="vonUhr"]').fill("15:00"); d.locator('[data-k="vonUhr"]').dispatch_event("change"); L.pruefe(d.locator('[data-k="bis"]').input_value() == freitag(1).isoformat() and "15:00" in d.locator("#nd-spanne").inner_text(), "Ende zieht nach; abweichende Uhrzeit steht dabei", d.locator("#nd-spanne").inner_text())
             L.pruefe(not ja(pg) and "Überschneidet sich" in d.inner_text(), "Überschneidung wird im Dialog abgelehnt", d.inner_text()[-200:]); d.locator("[data-zu]").first.click()
 
             # --- vorplanen: reihum, belegte Woche bleibt
@@ -107,40 +116,45 @@ def main():
             geh(be, "#/notdienst"); jahr(be); L.pruefe(be.locator("[data-a=ndVorplanen],[data-a=ndNeu],[data-a=ndImport]").count() == 0, "ohne Recht keine Knöpfe zum Vergeben")
             L.pruefe("C. Kiefer" in be.inner_text(".nd-jahr"), "jeder sieht die Dienste der anderen")
             tag(be, freitag(0) + datetime.timedelta(2)).locator("[data-a=ndTauschen]").click(); be.wait_for_timeout(150); d = dlg(be)
-            d.locator('[data-nw="dein.s"]').select_option(zeit(freitag(1), "14:00")); t = d.locator("#nw-vor").inner_text()
-            L.pruefe("Vorher" in t and "Nachher" in t and t.index("Berta Birke") < t.index("Curt Kiefer"), "Tausch zeigt vorher und nachher", t); bild(be, "pc-tausch")
+            L.pruefe(d.locator(".nd-schritte li").count() == 3 and "Welchen Dienst gibst du ab" in d.inner_text() and d.locator('[data-w="dienst"]:checked').input_value() == zeit(freitag(0), "14:00"), "Schritt 1: eigener Dienst vorgewählt", d.inner_text()[:300]); bild(be, "pc-tausch-1")
+            weiter(be); L.pruefe("Welchen Dienst bekommst du dafür" in d.inner_text() and "Du gibst ab" in d.inner_text() and be.evaluate("document.activeElement.classList.contains('nd-frage')"), "Schritt 2: Dienst des Kollegen, eigener bleibt sichtbar", d.inner_text()[:300])
+            weiter(be); L.pruefe("Bitte einen Dienst wählen" in d.inner_text(), "ohne Auswahl geht es nicht weiter"); d.locator('[data-w="dienst"][value="%s"]' % zeit(freitag(1), "14:00")).check(); bild(be, "pc-tausch-2")
+            d.locator('[data-w="zurueck"]').click(); L.pruefe("Welchen Dienst gibst du ab" in d.inner_text(), "Zurück führt zum Schritt davor"); weiter(be); L.pruefe(d.locator('[data-w="dienst"]:checked').count() == 1, "Auswahl bleibt nach Zurück erhalten")
+            weiter(be); t = d.inner_text(); L.pruefe("Du gibst ab" in t and "Du bekommst dafür" in t and "an Curt Kiefer" in t and "sobald Curt Kiefer zusagt" in t and ohne_uhr(be, "dialog[open]"), "Schritt 3 fasst den Tausch zusammen, ohne Uhrzeiten", t); d.locator("#nw-text").fill("Passt das?"); bild(be, "pc-tausch-3")
             L.pruefe(ja(be), "Anfrage gestellt", d.inner_text()[-200:] if be.locator("dialog[open]").count() else None); abgleich(be)
             L.pruefe("wartet auf Antwort" in be.inner_text("#nd-anfragen"), "eigene Anfrage steht offen auf der Seite")
 
             # --- Curt sagt zu (Handy)
-            cu = anmelden(b, U, "curt", 390, 844, True); L.pruefe("Berta Birke fragt dich" in cu.inner_text("#mein-notdienst"), "Anfrage steht in Mein Bereich", cu.inner_text("#haupt")[:300]); bild(cu, "handy-mein-bereich")
+            cu = anmelden(b, U, "curt", 390, 844, True); L.pruefe(all(x in cu.inner_text("#mein-notdienst") for x in ("Berta Birke fragt dich", "Du gibst ab", "Du bekommst dafür", "Passt das?")) and ohne_uhr(cu, "#mein-notdienst"), "Anfrage steht in Mein Bereich", cu.inner_text("#haupt")[:300]); bild(cu, "handy-mein-bereich")
             cu.context.set_offline(True); cu.locator("#mein-notdienst [data-a=ndZusagen]").click(); dlg(cu); ja(cu); geh(cu, "#/notdienst"); jahr(cu)
             L.pruefe("noch nicht bestätigt" in cu.locator(".nd-woche").first.inner_text(), "Zusage ohne Verbindung steht als „noch nicht bestätigt“ da", cu.locator(".nd-woche").first.inner_text())
             cu.context.set_offline(False); abgleich(cu); L.pruefe("noch nicht bestätigt" not in cu.inner_text(".nd-liste"), "nach dem Abgleich bestätigt")
-            geh(cu, "#/notdienst"); jahr(cu); L.pruefe(cu.locator(".nd-liste").count() == 1 and breite(cu) <= 0, "Handy: Wochenliste ohne Überbreite", breite(cu)); bild(cu, "handy-liste")
+            geh(cu, "#/notdienst"); jahr(cu); L.pruefe(cu.locator(".nd-liste").count() == 1 and breite(cu) <= 0, "Handy: Wochenliste ohne Überbreite", breite(cu)); L.pruefe(ohne_uhr(cu), "Seite nennt nur Wochentag und Datum", cu.inner_text("#haupt")[:400]); bild(cu, "handy-liste")
             L.pruefe(min(cu.evaluate("[...document.querySelectorAll('#haupt button')].filter(x=>x.offsetParent).map(x=>x.offsetHeight)")) >= 43, "Handy: Tippflächen mindestens 44 px")
             erster = cu.locator(".nd-woche").first.inner_text(); L.pruefe("Curt Kiefer" in erster and "getauscht" in erster, "Tausch gilt mit der Zusage", erster)
             abgleich(be); L.pruefe("hat deine Anfrage angenommen" in be.inner_text(".nd-neu"), "Antragsteller sieht die Antwort", be.inner_text("#haupt")[:400])
             abgleich(pg); L.pruefe("Tausch zwischen Berta Birke und Curt Kiefer" in pg.inner_text(".nd-neu"), "Vergabeberechtigter bekommt einen Hinweis")
 
             # --- Curt gibt zwei Tage ab, ohne Gegentausch
-            geh(cu, "#/notdienst"); jahr(cu); cu.locator('.nd-woche[data-von="%s"]' % zeit(freitag(3), "14:00")).click(); d = dlg(cu); bild(cu, "handy-dienst"); d.locator("[data-a=ndAbgeben]").click(); cu.wait_for_timeout(150); d = dlg(cu); L.pruefe("Lena Leser" not in d.inner_text(), "Konten ohne Techniker-Rolle stehen nicht zur Wahl")
-            d.locator(".nd-anpassen summary").click(); von, bis = zeit(freitag(3) + datetime.timedelta(1), "08:00"), zeit(freitag(3) + datetime.timedelta(3), "08:00")
-            d.locator('[data-nw="mein.von"]').select_option(von); d.locator('[data-nw="mein.bis"]').select_option(bis); d.locator('[data-nw="partner"]').select_option(ids["Berta Birke"])
-            L.pruefe(d.locator("#nw-vor li").count() == 4, "Vorschau zeigt den geteilten Dienst", d.locator("#nw-vor").inner_text()); L.pruefe(cu.evaluate("(() => { const d = document.querySelector('dialog[open]'); return d.scrollWidth - d.clientWidth; })()") <= 1, "Dialog am Handy ohne Überbreite"); bild(cu, "handy-abgeben")
+            geh(cu, "#/notdienst"); jahr(cu); cu.locator('.nd-woche[data-von="%s"]' % zeit(freitag(3), "14:00")).click(); d = dlg(cu); bild(cu, "handy-dienst"); d.locator("[data-a=ndAbgeben]").click(); cu.wait_for_timeout(150); d = dlg(cu); von, bis = zeit(freitag(3) + datetime.timedelta(1), "08:00"), zeit(freitag(3) + datetime.timedelta(3), "08:00")
+            d.locator('[data-w="tage"]').click(); weiter(cu); L.pruefe("mindestens einen Tag" in d.inner_text(), "ohne Tag geht es nicht weiter"); L.pruefe(d.locator('[data-w="tag"]').count() == 7, "sieben Tage zum Antippen")
+            d.locator('[data-w="tag"][data-i="1"]').tap(); d.locator('[data-w="tag"][data-i="2"]').tap(); L.pruefe(d.locator('[data-w="tag"][aria-pressed=true]').count() == 2 and ohne_uhr(cu, "dialog[open]"), "zwei Tage angetippt", d.locator(".nd-auswahl").inner_text()); bild(cu, "handy-abgeben-1")
+            L.pruefe(min(cu.evaluate("[...document.querySelectorAll('dialog[open] .dlg-inhalt button, dialog[open] footer button, dialog[open] .nd-wahl label')].filter(x=>x.offsetParent).map(x=>x.offsetHeight)")) >= 43, "Dialog: Tippflächen mindestens 44 px")
+            weiter(cu); L.pruefe("Wer soll übernehmen" in d.inner_text() and "Lena Leser" not in d.inner_text(), "Konten ohne Techniker-Rolle stehen nicht zur Wahl"); d.locator('[data-w="partner"][value="%s"]' % ids["Berta Birke"]).check(); bild(cu, "handy-abgeben-2"); weiter(cu)
+            L.pruefe(d.locator(".nd-danach li").count() == 3, "Vorschau zeigt den geteilten Dienst", d.locator("#nw").inner_text()); L.pruefe(cu.evaluate("(() => { const d = document.querySelector('dialog[open]'); return d.scrollWidth - d.clientWidth; })()") <= 1, "Dialog am Handy ohne Überbreite"); bild(cu, "handy-abgeben-3")
             L.pruefe(ja(cu), "einzelne Tage angefragt"); abgleich(cu); abgleich(be); geh(be, "#/notdienst"); be.locator("#nd-anfragen [data-a=ndZusagen]").click(); dlg(be); ja(be); abgleich(be); abgleich(pg)
             wirk = pg.evaluate("async () => (await import('./js/notdiensthinweise.js')).stand().W.map(s => [s.von, s.bis, s.name])")
             L.pruefe([von, bis, "Berta Birke"] in [list(x) for x in wirk] and len(wirk) == 9, "zwei Tage übernommen, Rest bleibt", wirk)
             L.pruefe(len(liste(be, "notdiensttausch")) == 2 and be.locator("#nd-anfragen").count() == 0, "keine offene Anfrage mehr")
 
             # --- Übernehmen und ablehnen
-            tag(be, freitag(5) + datetime.timedelta(1)).locator("[data-a=ndUebernehmen]").click(); be.wait_for_timeout(150); L.pruefe(ja(be), "Dienst eines Kollegen angefragt"); abgleich(be); abgleich(cu); geh(cu, "#/notdienst"); cu.locator("#nd-anfragen [data-a=ndAblehnen]").click(); abgleich(cu); abgleich(be)
+            tag(be, freitag(5) + datetime.timedelta(1)).locator("[data-a=ndUebernehmen]").click(); be.wait_for_timeout(150); weiter(be); L.pruefe("von Curt Kiefer" in dlg(be).inner_text() and ja(be), "Dienst eines Kollegen angefragt"); abgleich(be); abgleich(cu); geh(cu, "#/notdienst"); cu.locator("#nd-anfragen [data-a=ndAblehnen]").click(); abgleich(cu); abgleich(be)
             L.pruefe("abgelehnt" in be.inner_text(".nd-neu"), "Ablehnung kommt an", be.inner_text("#haupt")[:300])
 
             # --- aufheben und Vertretung durch den Vergabeberechtigten
             geh(pg, "#/notdienst"); jahr(pg); d = tag(pg, freitag(3) + datetime.timedelta(1)); bild(pg, "pc-dienst"); d.locator("[data-a=ndAufheben]").first.click(); pg.wait_for_timeout(150); dlg(pg); ja(pg); abgleich(pg)
             L.pruefe(len(pg.evaluate("async () => (await import('./js/notdiensthinweise.js')).stand().W")) == 7, "aufgehobener Wechsel stellt den Dienst davor wieder her"); abgleich(cu); L.pruefe("aufgehoben" in cu.inner_text(".nd-neu"), "Techniker sieht die Aufhebung")
-            tag(pg, freitag(4) + datetime.timedelta(1)).locator("[data-a=ndVertretung]").click(); pg.wait_for_timeout(150); d = dlg(pg); d.locator('[data-nw="partner"]').select_option(ids["Curt Kiefer"]); ja(pg); abgleich(pg)
+            tag(pg, freitag(4) + datetime.timedelta(1)).locator("[data-a=ndVertretung]").click(); pg.wait_for_timeout(150); d = dlg(pg); weiter(pg); d.locator('[data-w="partner"][value="%s"]' % ids["Curt Kiefer"]).check(); weiter(pg); L.pruefe("gilt sofort" in d.inner_text(), "Vertretung: Zusammenfassung"); ja(pg); abgleich(pg)
             L.pruefe(any(w.get("direkt") and w["stand"] == "angenommen" for w in liste(pg, "notdiensttausch")), "Vertretung gilt sofort")
 
             # --- Arbeitszeiten und Feiertage in den Einstellungen
@@ -165,7 +179,7 @@ def main():
             geh(be, "#/kalender"); abgleich(be)
             while str(J) not in be.inner_text(".werkzeug .monat"):
                 be.click("[data-a=kaMonat][data-s='1']")
-            L.pruefe(be.locator(".knd").count() > 15 and be.locator(".knd.mein").count() > 0 and "Neujahr" in be.inner_text(".kalender"), "Monatskalender zeigt Notdienst und Feiertag"); bild(be, "pc-kalender")
+            L.pruefe(be.locator(".knd").count() > 15 and be.locator(".knd.mein").count() > 0 and "Neujahr" in be.inner_text(".kalender") and not any(re.search(r"\d\d:\d\d", x) for x in be.eval_on_selector_all(".knd", "L => L.map(x => x.title + x.textContent)")), "Monatskalender zeigt Notdienst und Feiertag"); bild(be, "pc-kalender")
             geh(cu, "#/kalender"); L.pruefe(breite(cu) <= 0, "Kalender am Handy ohne Überbreite")
 
             # --- Benutzer: nur ansehen
@@ -173,7 +187,7 @@ def main():
 
             # --- Android-App: Erinnerungen übergeben, Meldungen erlauben (Brücke nachgestellt)
             cu.evaluate("() => { window.SBAndroid = { plan: null, an: false, notdienstPlanen(s) { this.plan = JSON.parse(s); }, meldungenErlaubt() { return this.an; }, meldungenErlauben() { this.an = true; window.meldungenErgebnis(true); } }; }")
-            abgleich(cu); plan = cu.evaluate("window.SBAndroid.plan"); L.pruefe(plan and all(x["zeit"] > 1.7e12 and x["titel"] and x["text"] for x in plan) and any("Morgen" in x["titel"] for x in plan), "App bekommt die Erinnerungen als Liste", plan)
+            abgleich(cu); plan = cu.evaluate("window.SBAndroid.plan"); L.pruefe(plan and all(x["zeit"] > 1.7e12 and x["titel"] and x["text"] and ":" not in x["text"] for x in plan) and any("Morgen" in x["titel"] for x in plan), "App bekommt die Erinnerungen als Liste", plan)
             geh(cu, "#/notdienst"); cu.click("[data-a=ndMeldungen]"); cu.wait_for_timeout(200); L.pruefe(cu.locator("[data-a=ndMeldungen]").count() == 0, "Knopf verschwindet, sobald Meldungen erlaubt sind")
 
             # --- dunkel, Handy, alle Seiten
