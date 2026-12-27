@@ -8,7 +8,7 @@ import { anleitungA } from './wiki.js';
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as E from './entwurf.js';
-import { netzRechnungHtml, netzRechnungBinden, GFELD, SFELD, NFELD, GLF, GLSP, glZelle, geraetSichtbar, geraetLesen, katName, feldArt, bereichGeraete, bereichFormular, bereichLesen, bereichZeilen, melderWahlHtml, melderWahlLesen, ringeVon, ueBlockHtml, ueLesen, ueBrandZuordnung, ueEntfernenFragen, ueZusammenDialog } from './anlage.js';
+import { gruppePruefen, gruppeFolgt, netzPruefen, netzRechnungHtml, netzRechnungBinden, GFELD, SFELD, NFELD, GLF, GLSP, glZelle, geraetSichtbar, geraetLesen, katName, feldArt, bereichGeraete, bereichFormular, bereichLesen, bereichZeilen, melderWahlHtml, melderWahlLesen, ringeVon, ueBlockHtml, ueLesen, ueBrandZuordnung, ueEntfernenFragen, ueZusammenDialog } from './anlage.js';
 import { ringlisteBlock } from './bsbeditor.js';
 import { modulRef, modulAdresse } from './blockschaltbild.js';
 import { steuerAusGeraet, istUeGeraet, hauptzentraleSetzen, zentraleFelder } from './geraete.js';
@@ -149,11 +149,12 @@ A.iaGruppeNeu = async () => {
       pflicht(d); const x = lesen(d), mg = +x.mg; if (!(mg >= 1 && mg <= 9999)) throw new Error('Die Gruppennummer muss eine Zahl von 1 bis 9999 sein.');
       const nrs = melderWahlLesen(d); if (!nrs.length) throw new Error('Bitte die Melder angeben (Nr. von – bis).');
       const n = JSON.parse(JSON.stringify(w)); let g = n.gruppen[String(mg)];
+      const ema = hol(p.anlage)?.typ === 'EMA'; gruppePruefen(d, g ? { typ: g.typ, art: x.art || g.art } : x, new Set([...Object.values(g?.melder || {}).filter(m => m.status !== 'entfaellt').map(m => +m.nr), ...nrs]).size, { ema });
       if (!g) g = n.gruppen[String(mg)] = { mg, art: x.art || '', typ: x.typ || 'auto', text: x.text || '', ring: x.ring || '', melder: {} };
       let neu = 0; for (const nr of nrs) if (!g.melder[String(nr)]) { g.melder[String(nr)] = { nr, status: 'neu', ...(g.bestand && x.art && x.art !== g.art ? { art: x.art } : {}) }; neu++; }
       speichereGruppe(n, mg); return neu || 'ok';
     }
-  });
+  }, gruppeFolgt);
   if (ok) UI.neuZeichnen();
 };
 A.iaGruppeWeg = async el => {
@@ -199,7 +200,7 @@ export async function listeDialog(liste, id, el = null, vor = {}) {   // vor: Vo
   if (id && p[feld]?.ersetzt && p[feld]?.weg) { speichere('pruefung', PID, { [feld]: null }); UI.neuZeichnen(); return; }   // „Zurückholen“: Vormerkung aufheben
   const ok = await dialog(`${def[1]} – ${id ? 'Eintrag im Entwurf bearbeiten' : 'neu im Entwurf'}`, `${liste === 'netz' && alt.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(alt.modul))}</p>` : ''}<div class="raster">${felder(def[2], alt)}</div>${liste === 'netz' ? netzRechnungHtml(alt) : ''}${liste === 'geraeteliste' && entwurfListen(a).some(l => l[0] === 'steuer') ? ueBlockHtml(alt) : ''}`, {
     knoepfe: `${id ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = liste === 'geraeteliste' ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)), nid = id || (liste[0] + Date.now().toString(36));
+    beiOk: d => { pflicht(d); const x = liste === 'geraeteliste' ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)), nid = id || (liste[0] + Date.now().toString(36)); if (liste === 'netz') netzPruefen(d, x);
       // Liste vom 14.12.2026 (D4): Gerät mit Haken „als Steuergruppe anlegen“ → sofort Steuergruppe im Entwurf, sofern es den Namen nicht schon gibt.
       // Liste vom 15.12.2026 (P1.5, D4): das Gerät merkt die Id (steuerId). Umbenennen ändert die Entwurfsgruppe (Bestand bleibt gesperrt);
       // eine gelöschte (weg) kommt erst bei erneutem Setzen des Hakens wieder.

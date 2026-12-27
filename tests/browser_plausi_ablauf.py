@@ -1,10 +1,11 @@
 """Browsertest – Plausibilität der Abläufe (Auftrag vom 27.12.2026, Entwurf 2026-12-27-plausibilitaet-design.md):
 Unmögliches wird abgewiesen, Ungewöhnliches nachgefragt, Widersprüche stehen als Hinweis vor dem Abschluss, Zusammengehöriges endet zusammen.
 Aufruf: python tests/browser_plausi_ablauf.py"""
-import sys, os, re, datetime, contextlib
+import sys, os, re, datetime
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok
+from plausi_helfer import abschnitt_fuer, auf, fehler, zu, fuell
 
 L = Lauf("Plausibilität der Abläufe")
 E = lambda rid, art, f: {"id": rid, "art": art, "basis": 0, "felder": f}
@@ -27,37 +28,7 @@ U = aufbauen(anlage={"kunde": "k1", "bez": "BMZ Halle", "vertrag": "Vollwartung"
 ))
 
 
-def auf(pg, ausdruck, sel="dialog[open]"):
-    """Aktion aufrufen, ohne auf den Dialog zu warten, den sie öffnet"""
-    pg.evaluate("a => { import('./js/kern.js').then(async K => { const g = { K, A: K.A, S: await import('./js/speicher.js') }; const [f, d] = a; if (f.startsWith('A.')) K.A[f.slice(2)]({ dataset: d, value: d.value }); else { const [m, fn] = f.split(':'); (await import('./js/' + m))[fn](...d); } }); }", ausdruck)
-    pg.wait_for_selector(sel)
-
-
-@contextlib.contextmanager
-def abschnitt(pg, name):
-    """Ein Absturz in einem Abschnitt zählt als Fehler, die übrigen Abschnitte laufen weiter"""
-    print("—", name)
-    try:
-        yield
-    except Exception as e:
-        L.pruefe(False, name + ": abgebrochen", str(e).split("\n")[0]); zu(pg)
-
-
-def fehler(pg):
-    ok(pg); pg.wait_for_timeout(120)
-    return pg.locator("dialog[open] p.fehler").last.inner_text() if pg.locator("dialog[open]").count() else ""
-
-
-def zu(pg):
-    while pg.locator("dialog[open]").count():
-        pg.evaluate("() => [...document.querySelectorAll('dialog[open]')].at(-1)._fertig(null)"); pg.wait_for_timeout(60)
-
-
-def fuell(pg, **w):
-    for k, v in w.items():
-        f = pg.locator(f'dialog[open] [data-k="{k}"]').last
-        f.select_option(v) if f.evaluate("e => e.tagName") == "SELECT" else f.fill(v)
-
+abschnitt = abschnitt_fuer(L)
 
 try:
     with sync_playwright() as p:

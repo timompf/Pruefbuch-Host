@@ -6,12 +6,13 @@ import { A, UI, esc, de, heute, zahl, komma, frage } from './kern.js';
 import { PLAUS_ARTEN, plausArt, plausZeile } from './plausstand.js';
 import { hol, speichere, S } from './speicher.js';
 import * as F from './fach.js';
+import { nennSpannung } from './angaben.js';
 
 const sid = id => String(id).replace(/[^A-Za-z0-9-]/g, '_');
 
 // ---------- Regeln: Netzteil (Stammdaten; mit Messwerten auch in der Wartung)
 export function plausNetz(n, a, mess) {
-  const l = [], f = (zahl(n.ub) || 12) / 12, id = n.id || 'neu';
+  const l = [], f = nennSpannung({ ...n, ...(mess || {}) }) / 12, id = n.id || 'neu';
   if (a.typ === 'BMA') {
     const d = zahl(n.din);
     if (String(n.din || '') !== '' && ![4, 30, 72].includes(d)) l.push({ id: `din-${id}`, text: `Geforderte Überbrückungszeit ${n.din} h: Für Brandmeldeanlagen sind 4 h, 30 h oder 72 h vorgesehen.`, quelle: 'DIN VDE 0833-2 6.1.6' });
