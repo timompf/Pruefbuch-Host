@@ -1,0 +1,1155 @@
+{
+ "format": "buildwatch-blockschaltbild",
+ "version": 1,
+ "bild": {
+  "titel": "Strangschema",
+  "form": 2,
+  "knoten": [
+   {
+    "id": "z1",
+    "rolle": "zentrale",
+    "name": "Integral IP MX",
+    "zart": "BMA",
+    "zusatz": "BMZ01",
+    "nr": "1"
+   },
+   {
+    "id": "z2",
+    "rolle": "zentrale",
+    "name": "complex 400H",
+    "zart": "EMA",
+    "zusatz": "AZ01",
+    "nr": "1"
+   },
+   {
+    "id": "z3",
+    "rolle": "zentrale",
+    "name": "Rekorder (NVR)",
+    "zart": "SONST",
+    "zusatz": "NVR01"
+   },
+   {
+    "id": "t4",
+    "rolle": "melder",
+    "name": "Handfeuermelder",
+    "typ": "Handfeuermelder",
+    "symbol": "NAM",
+    "adresse": "HM01",
+    "ring": "1|1",
+    "abschnitt": "EG"
+   },
+   {
+    "id": "t5",
+    "rolle": "melder",
+    "name": "Rauchmelder, optisch",
+    "typ": "Rauchmelder, optisch",
+    "symbol": "RMO",
+    "adresse": "RM01",
+    "ring": "1|1",
+    "ports": [
+     {
+      "art": "aus",
+      "text": "PA01, Melder-Parallelanzeige"
+     }
+    ]
+   },
+   {
+    "id": "t6",
+    "rolle": "melder",
+    "name": "Rauchmelder, optisch",
+    "typ": "Rauchmelder, optisch",
+    "symbol": "RMO",
+    "adresse": "RM02",
+    "ring": "1|1"
+   },
+   {
+    "id": "t7",
+    "rolle": "melder",
+    "name": "Mehrfachsensormelder",
+    "typ": "Mehrfachsensormelder",
+    "symbol": "OT",
+    "adresse": "MM01",
+    "ring": "1|1"
+   },
+   {
+    "id": "t8",
+    "rolle": "melder",
+    "name": "Wärmemelder, Maximal",
+    "typ": "Wärmemelder, Maximal",
+    "symbol": "WMM",
+    "adresse": "WM01",
+    "ring": "1|1"
+   },
+   {
+    "id": "t9",
+    "rolle": "modul",
+    "name": "Ein-/Ausgabemodul (Koppler)",
+    "typ": "Ein-/Ausgabemodul (Koppler)",
+    "symbol": "STR",
+    "adresse": "KO01",
+    "ring": "1|1"
+   },
+   {
+    "id": "t10",
+    "rolle": "signalgeber",
+    "name": "Signalgeber, Ton und Blitz",
+    "typ": "Signalgeber, Ton und Blitz",
+    "symbol": "SA",
+    "adresse": "SG01",
+    "ring": "1|1"
+   },
+   {
+    "id": "t11",
+    "rolle": "melder",
+    "name": "Lüftungskanalmelder",
+    "typ": "Lüftungskanalmelder",
+    "symbol": "LKM",
+    "adresse": "LK01",
+    "ring": "1|1"
+   },
+   {
+    "id": "t12",
+    "rolle": "melder",
+    "name": "Rauchmelder, optisch",
+    "typ": "Rauchmelder, optisch",
+    "symbol": "RMO",
+    "adresse": "RM03",
+    "ring": "1|1",
+    "abschnitt": "OG"
+   },
+   {
+    "id": "t13",
+    "rolle": "melder",
+    "name": "Rauchmelder, optisch",
+    "typ": "Rauchmelder, optisch",
+    "symbol": "RMO",
+    "adresse": "RM04",
+    "ring": "1|1"
+   },
+   {
+    "id": "t14",
+    "rolle": "melder",
+    "name": "Mehrfachsensor mit CO",
+    "typ": "Mehrfachsensor mit CO",
+    "symbol": "OKW",
+    "adresse": "MM02",
+    "ring": "1|1"
+   },
+   {
+    "id": "t15",
+    "rolle": "melder",
+    "name": "Ansaugrauchmelder",
+    "typ": "Ansaugrauchmelder",
+    "symbol": "ASR",
+    "adresse": "RAS01",
+    "ring": "1|1"
+   },
+   {
+    "id": "t16",
+    "rolle": "melder",
+    "name": "Linienförmiger Rauchmelder",
+    "typ": "Linienförmiger Rauchmelder",
+    "symbol": "RL",
+    "adresse": "LR01",
+    "ring": "1|1"
+   },
+   {
+    "id": "t17",
+    "rolle": "melder",
+    "name": "Flammenmelder",
+    "typ": "Flammenmelder",
+    "symbol": "FMM",
+    "adresse": "FM01",
+    "ring": "1|1"
+   },
+   {
+    "id": "t18",
+    "rolle": "modul",
+    "name": "Ein-/Ausgabemodul (Koppler)",
+    "typ": "Ein-/Ausgabemodul (Koppler)",
+    "symbol": "STR",
+    "adresse": "KO02",
+    "ring": "1|1"
+   },
+   {
+    "id": "t19",
+    "rolle": "signalgeber",
+    "name": "Signalgeber, akustisch",
+    "typ": "Signalgeber, akustisch",
+    "symbol": "SA",
+    "adresse": "SG02",
+    "ring": "1|1"
+   },
+   {
+    "id": "t20",
+    "rolle": "melder",
+    "name": "Handfeuermelder",
+    "typ": "Handfeuermelder",
+    "symbol": "NAM",
+    "adresse": "HM02",
+    "ring": "1|1"
+   },
+   {
+    "id": "t21",
+    "rolle": "signalgeber",
+    "name": "Signalgeber, optisch",
+    "typ": "Signalgeber, optisch",
+    "symbol": "SO",
+    "adresse": "BL01",
+    "ring": "1|2"
+   },
+   {
+    "id": "t22",
+    "rolle": "signalgeber",
+    "name": "Signalgeber, akustisch",
+    "typ": "Signalgeber, akustisch",
+    "symbol": "SA",
+    "adresse": "SG03",
+    "ring": "1|2"
+   },
+   {
+    "id": "t23",
+    "rolle": "signalgeber",
+    "name": "Signalgeber, Ton und Blitz",
+    "typ": "Signalgeber, Ton und Blitz",
+    "symbol": "SA",
+    "adresse": "SG04",
+    "ring": "1|2"
+   },
+   {
+    "id": "t24",
+    "rolle": "bedienteil",
+    "name": "Bedienteil",
+    "typ": "Bedienteil",
+    "symbol": "ABF",
+    "adresse": "BT01",
+    "ring": "E1|1"
+   },
+   {
+    "id": "t25",
+    "rolle": "melder",
+    "name": "Bewegungsmelder",
+    "typ": "Bewegungsmelder",
+    "symbol": "IM",
+    "adresse": "BM01",
+    "ring": "E1|1"
+   },
+   {
+    "id": "t26",
+    "rolle": "melder",
+    "name": "Dual-Bewegungsmelder",
+    "typ": "Dual-Bewegungsmelder",
+    "symbol": "DU",
+    "adresse": "BM02",
+    "ring": "E1|1"
+   },
+   {
+    "id": "t27",
+    "rolle": "melder",
+    "name": "Decken-Bewegungsmelder 360°",
+    "typ": "Decken-Bewegungsmelder 360°",
+    "symbol": "IMR",
+    "adresse": "BM03",
+    "ring": "E1|1"
+   },
+   {
+    "id": "g28",
+    "rolle": "standard",
+    "name": "FAT01, Feuerwehr-Anzeigetableau",
+    "typ": "FAT",
+    "adresse": "FAT01"
+   },
+   {
+    "id": "g29",
+    "rolle": "standard",
+    "name": "SDA01, Schlüsseldepot-Adapter",
+    "typ": "SDA, Schlüsseldepot-Adapter",
+    "symbol": "SDA",
+    "adresse": "SDA01"
+   },
+   {
+    "id": "g30",
+    "rolle": "standard",
+    "name": "FSE01, Freischaltelement",
+    "typ": "FSE, Freischaltelement",
+    "symbol": "FSE",
+    "adresse": "FSE01"
+   },
+   {
+    "id": "g31",
+    "rolle": "standard",
+    "name": "FBL01, Feuerwehr-Blitzleuchte",
+    "typ": "Feuerwehr-Blitzleuchte",
+    "symbol": "FBL",
+    "adresse": "FBL01"
+   },
+   {
+    "id": "g32",
+    "rolle": "standard",
+    "name": "UEB01, Übertragungseinrichtung Brand",
+    "typ": "ÜE",
+    "adresse": "UEB01"
+   },
+   {
+    "id": "g33",
+    "rolle": "standard",
+    "name": "LKD01, Laufkartendepot",
+    "typ": "LKD",
+    "adresse": "LKD01"
+   },
+   {
+    "id": "g34",
+    "rolle": "standard",
+    "name": "FIBS01, Informations- und Bediensystem",
+    "typ": "FIBS",
+    "adresse": "FIBS01"
+   },
+   {
+    "id": "g35",
+    "rolle": "modul",
+    "name": "MO01, Meldergruppen- und Busmodul",
+    "typ": "Meldergruppen- und Busmodul",
+    "symbol": "ADR",
+    "adresse": "MO01"
+   },
+   {
+    "id": "g36",
+    "rolle": "signalgeber",
+    "name": "SI01, Sirene mit Blitz",
+    "typ": "Sirene mit Blitz",
+    "symbol": "SA",
+    "adresse": "SI01"
+   },
+   {
+    "id": "g37",
+    "rolle": "bedienteil",
+    "name": "SE01, Schalteinrichtung, Blockschloss",
+    "typ": "Schalteinrichtung, Blockschloss",
+    "symbol": "SL",
+    "adresse": "SE01"
+   },
+   {
+    "id": "g38",
+    "rolle": "standard",
+    "name": "UE01, Übertragungseinrichtung Einbruch",
+    "typ": "ÜE",
+    "adresse": "UE01"
+   },
+   {
+    "id": "g39",
+    "rolle": "bedienteil",
+    "name": "LE01, Leser zum Scharfschalten",
+    "typ": "Leser zum Scharfschalten",
+    "symbol": "AW",
+    "adresse": "LE01"
+   },
+   {
+    "id": "g40",
+    "rolle": "melder",
+    "name": "KS01, Körperschallmelder",
+    "typ": "Körperschallmelder",
+    "symbol": "KM",
+    "adresse": "KS01"
+   },
+   {
+    "id": "g41",
+    "rolle": "zusatz",
+    "name": "SW01, PoE-Switch",
+    "typ": "PoE-Switch",
+    "symbol": "SWI",
+    "adresse": "SW01"
+   },
+   {
+    "id": "g42",
+    "rolle": "standard",
+    "name": "FBF01, Feuerwehr-Bedienfeld",
+    "typ": "FBF",
+    "adresse": "FBF01"
+   },
+   {
+    "id": "g43",
+    "rolle": "standard",
+    "name": "FSD01, Feuerwehr-Schlüsseldepot",
+    "typ": "FSD, Feuerwehr-Schlüsseldepot",
+    "symbol": "FSD",
+    "adresse": "FSD01"
+   },
+   {
+    "id": "g44",
+    "rolle": "melder",
+    "name": "MK01, Magnetkontakt, Öffnung",
+    "typ": "Magnetkontakt, Öffnung",
+    "symbol": "MK",
+    "adresse": "MK01"
+   },
+   {
+    "id": "g45",
+    "rolle": "melder",
+    "name": "RK01, Riegelkontakt",
+    "typ": "Riegelkontakt",
+    "symbol": "SK",
+    "adresse": "RK01"
+   },
+   {
+    "id": "g46",
+    "rolle": "melder",
+    "name": "GB01, Glasbruchsensor, Scheibe",
+    "typ": "Glasbruchsensor, Scheibe",
+    "symbol": "GMp",
+    "adresse": "GB01"
+   },
+   {
+    "id": "g47",
+    "rolle": "melder",
+    "name": "RT01, Rolltorkontakt",
+    "typ": "Rolltorkontakt",
+    "symbol": "FZK",
+    "adresse": "RT01"
+   },
+   {
+    "id": "g48",
+    "rolle": "melder",
+    "name": "UM01, Überfallmelder",
+    "typ": "Überfallmelder",
+    "symbol": "ÜM",
+    "adresse": "UM01"
+   },
+   {
+    "id": "g49",
+    "rolle": "melder",
+    "name": "WA01, Wassermelder",
+    "typ": "Wassermelder",
+    "symbol": "WAM",
+    "adresse": "WA01"
+   },
+   {
+    "id": "g50",
+    "rolle": "zusatz",
+    "name": "K01, Bullet-Kamera",
+    "typ": "Bullet-Kamera",
+    "symbol": "KBU",
+    "adresse": "K01"
+   },
+   {
+    "id": "g51",
+    "rolle": "zusatz",
+    "name": "K02, Dome-Kamera",
+    "typ": "Dome-Kamera",
+    "symbol": "KDO",
+    "adresse": "K02"
+   },
+   {
+    "id": "g52",
+    "rolle": "zusatz",
+    "name": "K03, PTZ-Kamera",
+    "typ": "PTZ-Kamera",
+    "symbol": "KPT",
+    "adresse": "K03"
+   },
+   {
+    "id": "g53",
+    "rolle": "zusatz",
+    "name": "K04, 360°-Kamera (Fisheye)",
+    "typ": "360°-Kamera (Fisheye)",
+    "symbol": "KBX",
+    "adresse": "K04"
+   },
+   {
+    "id": "g54",
+    "rolle": "zusatz",
+    "name": "ZK01, Kartenleser",
+    "typ": "Kartenleser",
+    "symbol": "AW",
+    "adresse": "ZK01"
+   },
+   {
+    "id": "g55",
+    "rolle": "zusatz",
+    "name": "AP01, WLAN-Zugangspunkt",
+    "typ": "AP",
+    "adresse": "AP01"
+   },
+   {
+    "id": "g56",
+    "rolle": "zusatz",
+    "name": "MO02, Monitor",
+    "typ": "MO",
+    "adresse": "MO02"
+   },
+   {
+    "id": "n58",
+    "rolle": "versorgung",
+    "name": "NT01",
+    "typ": "Netzteil Brandmeldetechnik",
+    "netzAn": "t9"
+   }
+  ],
+  "kanten": [
+   {
+    "id": "k1",
+    "von": "z1",
+    "nach": "t4",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W01",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1"
+   },
+   {
+    "id": "k2",
+    "von": "t4",
+    "nach": "t5",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W02",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1"
+   },
+   {
+    "id": "k3",
+    "von": "t5",
+    "nach": "t6",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W03",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1"
+   },
+   {
+    "id": "k4",
+    "von": "t6",
+    "nach": "t7",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W04",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1"
+   },
+   {
+    "id": "k5",
+    "von": "t7",
+    "nach": "t8",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W05",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1"
+   },
+   {
+    "id": "k6",
+    "von": "t8",
+    "nach": "t9",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W06",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1"
+   },
+   {
+    "id": "k7",
+    "von": "t9",
+    "nach": "t10",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W07",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1"
+   },
+   {
+    "id": "k8",
+    "von": "t10",
+    "nach": "t11",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W08",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1"
+   },
+   {
+    "id": "k9",
+    "von": "t11",
+    "nach": "t12",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W09",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1"
+   },
+   {
+    "id": "k10",
+    "von": "t12",
+    "nach": "t13",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W10",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1"
+   },
+   {
+    "id": "k11",
+    "von": "t13",
+    "nach": "t14",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W11",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1"
+   },
+   {
+    "id": "k12",
+    "von": "t14",
+    "nach": "t15",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W12",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1"
+   },
+   {
+    "id": "k13",
+    "von": "t15",
+    "nach": "t16",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W13",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1"
+   },
+   {
+    "id": "k14",
+    "von": "t16",
+    "nach": "t17",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W14",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1"
+   },
+   {
+    "id": "k15",
+    "von": "t17",
+    "nach": "t18",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W15",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1"
+   },
+   {
+    "id": "k16",
+    "von": "t18",
+    "nach": "t19",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W16",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1"
+   },
+   {
+    "id": "k17",
+    "von": "t19",
+    "nach": "t20",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W17",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1"
+   },
+   {
+    "id": "k18",
+    "von": "t20",
+    "nach": "z1",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W18",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "1|1",
+    "rueck": true
+   },
+   {
+    "id": "k19",
+    "von": "z1",
+    "nach": "t21",
+    "kabel": "JE-H(St)H 2×2×0,8 E30",
+    "text": "W21",
+    "linie": "durchgehend",
+    "farbe": "rot",
+    "art": "ring",
+    "ring": "1|2"
+   },
+   {
+    "id": "k20",
+    "von": "t21",
+    "nach": "t22",
+    "kabel": "JE-H(St)H 2×2×0,8 E30",
+    "text": "W22",
+    "linie": "durchgehend",
+    "farbe": "rot",
+    "art": "ring",
+    "ring": "1|2"
+   },
+   {
+    "id": "k21",
+    "von": "t22",
+    "nach": "t23",
+    "kabel": "JE-H(St)H 2×2×0,8 E30",
+    "text": "W23",
+    "linie": "durchgehend",
+    "farbe": "rot",
+    "art": "ring",
+    "ring": "1|2"
+   },
+   {
+    "id": "k22",
+    "von": "z2",
+    "nach": "t24",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W34",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "E1|1"
+   },
+   {
+    "id": "k23",
+    "von": "t24",
+    "nach": "t25",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W35",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "E1|1"
+   },
+   {
+    "id": "k24",
+    "von": "t25",
+    "nach": "t26",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W36",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "E1|1"
+   },
+   {
+    "id": "k25",
+    "von": "t26",
+    "nach": "t27",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W37",
+    "linie": "gestrichelt",
+    "farbe": "",
+    "art": "ring",
+    "ring": "E1|1"
+   },
+   {
+    "id": "k26",
+    "von": "z1",
+    "nach": "g28",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W24",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k27",
+    "von": "z1",
+    "nach": "g29",
+    "kabel": "J-Y(St)Y 4×2×0,8",
+    "text": "W26",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k28",
+    "von": "z1",
+    "nach": "g30",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W29",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k29",
+    "von": "z1",
+    "nach": "g31",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W30",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k30",
+    "von": "z1",
+    "nach": "g32",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W31",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k31",
+    "von": "z1",
+    "nach": "g33",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W32",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k32",
+    "von": "z1",
+    "nach": "g34",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W33",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k33",
+    "von": "z1",
+    "nach": "z2",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W50",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k34",
+    "von": "z2",
+    "nach": "g35",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W38",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k35",
+    "von": "z2",
+    "nach": "g36",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W45",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k36",
+    "von": "z2",
+    "nach": "g37",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W46",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k37",
+    "von": "z2",
+    "nach": "g38",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W47",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k38",
+    "von": "z2",
+    "nach": "g39",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W48",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k39",
+    "von": "z2",
+    "nach": "g40",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W49",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k40",
+    "von": "z2",
+    "nach": "g41",
+    "kabel": "Cat. 7 S/FTP",
+    "text": "W59",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k41",
+    "von": "z3",
+    "nach": "g41",
+    "kabel": "Cat. 7 S/FTP",
+    "text": "W51",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k42",
+    "von": "g28",
+    "nach": "g42",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W25",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k43",
+    "von": "g29",
+    "nach": "g43",
+    "kabel": "J-Y(St)Y 4×2×0,8",
+    "text": "W27",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k44",
+    "von": "g29",
+    "nach": "g43",
+    "kabel": "NYM-J 3×1,5",
+    "text": "W28",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k45",
+    "von": "g35",
+    "nach": "g44",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W39",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k46",
+    "von": "g35",
+    "nach": "g45",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W40",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k47",
+    "von": "g35",
+    "nach": "g46",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W41",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k48",
+    "von": "g35",
+    "nach": "g47",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W42",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k49",
+    "von": "g35",
+    "nach": "g48",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W43",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k50",
+    "von": "g35",
+    "nach": "g49",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W44",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k51",
+    "von": "g41",
+    "nach": "g50",
+    "kabel": "Cat. 7 S/FTP",
+    "text": "W52",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k52",
+    "von": "g41",
+    "nach": "g51",
+    "kabel": "Cat. 7 S/FTP",
+    "text": "W53",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k53",
+    "von": "g41",
+    "nach": "g52",
+    "kabel": "Cat. 7 S/FTP",
+    "text": "W54",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k54",
+    "von": "g41",
+    "nach": "g53",
+    "kabel": "Cat. 7 S/FTP",
+    "text": "W55",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k55",
+    "von": "g41",
+    "nach": "g54",
+    "kabel": "Cat. 7 S/FTP",
+    "text": "W56",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k56",
+    "von": "g41",
+    "nach": "g55",
+    "kabel": "Cat. 7 S/FTP",
+    "text": "W57",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k57",
+    "von": "g41",
+    "nach": "g56",
+    "kabel": "Cat. 7 S/FTP",
+    "text": "W58",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "zusatz"
+   },
+   {
+    "id": "k58",
+    "von": "n58",
+    "nach": "t9",
+    "kabel": "J-Y(St)Y 2×2×0,8",
+    "text": "W19",
+    "linie": "durchgehend",
+    "farbe": "",
+    "art": "versorgung"
+   }
+  ],
+  "ringe": [
+   {
+    "id": "1|1",
+    "name": "Ring 1",
+    "nr": "1",
+    "zentrale": "z1",
+    "sicher": true,
+    "teilnehmer": [
+     "t4",
+     "t5",
+     "t6",
+     "t7",
+     "t8",
+     "t9",
+     "t10",
+     "t11",
+     "t12",
+     "t13",
+     "t14",
+     "t15",
+     "t16",
+     "t17",
+     "t18",
+     "t19",
+     "t20"
+    ]
+   },
+   {
+    "id": "1|2",
+    "name": "Stich 2",
+    "nr": "2",
+    "zentrale": "z1",
+    "sicher": true,
+    "offen": true,
+    "teilnehmer": [
+     "t21",
+     "t22",
+     "t23"
+    ]
+   },
+   {
+    "id": "E1|1",
+    "name": "Stich 1",
+    "nr": "1",
+    "zentrale": "z2",
+    "sicher": true,
+    "offen": true,
+    "teilnehmer": [
+     "t24",
+     "t25",
+     "t26",
+     "t27"
+    ]
+   }
+  ],
+  "unsicher": false,
+  "schrift": {
+   "anlage": "Brandmeldeanlage, Einbruchmeldeanlage, Videoanlage"
+  }
+ }
+}
