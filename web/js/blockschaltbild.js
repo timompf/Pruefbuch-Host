@@ -2,7 +2,7 @@
 // Quelle sind die Teilnehmer aus den Melderdateien (Esser/Hekatron mit Topologie; Hertek/Notifier: Adressreihenfolge gilt als Topologie,
 // im Bild gekennzeichnet, in der Ringliste änderbar). Jedes Gerät einzeln; große Ringe laufen über mehrere Zeilen und Seiten mit
 // Übergangsmarken; das Layout ist fest. Stapeln (Melder + Signalgeber an einer Ringposition) nur auf Wunsch über die Ringliste.
-import { symbolFuer, BHE_SVG, BHE_KASTEN } from './plaene.js';
+import { symbolFuer, BHE_SVG, BHE_KASTEN, BHE_NUR_GEWAEHLT } from './plaene.js';
 import { ZARTEN, zartVonTyp, zartId, zartVon, zKurz, nenntArt } from './zentralenart.js';
 const kopie = x => JSON.parse(JSON.stringify(x));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -520,7 +520,7 @@ export function bildAusDatei(x) {
   if (K.size !== knoten.length || new Set(kanten.map(k => k.id)).size !== kanten.length || R.size !== ringe.length || new Set(T).size !== T.length) falsch('Die Datei enthält doppelte Kennungen.');
   if (!knoten.some(istZ)) falsch('Die Datei enthält keine Zentrale.');
   if (kanten.some(k => !K.has(k.von) || !K.has(k.nach) || (k.ring && !R.has(k.ring))) || ringe.some(r => K.get(r.zentrale)?.rolle !== 'zentrale' || !r.teilnehmer.length || r.teilnehmer.some(t => K.get(t)?.ring !== r.id)) || knoten.some(k => (k.ring && !T.includes(k.id)) || (k.netzAn && !K.has(k.netzAn)))
-    || ringe.some(r => { const L = kanten.filter(k => k.ring === r.id), an = new Set(L.filter(k => !k.rueck).map(k => k.nach)); return r.teilnehmer.some(t => !an.has(t)) || L.some(k => k.rueck) === !!r.offen; })) falsch('Die Verbindungen in der Datei passen nicht zusammen.');
+    || ringe.some(r => { const L = kanten.filter(k => k.ring === r.id), vor = new Map(L.filter(k => !k.rueck).map(k => [k.nach, k.von])); return r.teilnehmer.some((t, i) => vor.get(t) !== (r.teilnehmer[i - 1] ?? r.zentrale)) || L.some(k => k.rueck) === !!r.offen; })) falsch('Die Verbindungen in der Datei passen nicht zusammen.');
   return { titel: s(B.titel, 80) || 'Blockschaltbild', form: 2, ...(B.teil === 'ringe' || B.teil === 'allgemein' ? { teil: B.teil } : {}), knoten, kanten, ringe, unsicher: false, ...(B.schrift?.anlage ? { schrift: { anlage: s(B.schrift.anlage, 200) } } : {}) };
 }
 // ---------------------------------------------------------------- weitere Arten (G1, G2)
@@ -664,9 +664,9 @@ const BOX = { standard: 'S', modul: 'M', steuerung: 'St', bedienteil: 'ABF', zus
 export function symbolVon(k) {
   if (k.symbol) return k.symbol;
   const t = String(k.typ || '').toUpperCase();
-  if (k.rolle === 'melder') return symbolFuer(k.typ) !== symbolFuer('?') ? k.typ : /MCP|DKM|HAND|HFM/.test(t) ? 'DKM' : /MTD|MULTI|O\/?T/.test(t) ? 'O/T' : /SSD|OSD|ORM|OPT|RAUCH/.test(t) ? 'ORM' : /WÄRME|THERM|TMM|^TD|^T$/.test(t) ? 'T' : '';
+  if (k.rolle === 'melder') return symbolFuer(k.typ) !== symbolFuer('?') && !BHE_NUR_GEWAEHLT.has(k.typ) ? k.typ : /MCP|DKM|HAND|HFM/.test(t) ? 'DKM' : /MTD|MULTI|O\/?T/.test(t) ? 'O/T' : /SSD|OSD|ORM|OPT|RAUCH/.test(t) ? 'ORM' : /WÄRME|THERM|TMM|^TD|^T$/.test(t) ? 'T' : '';
   if (k.rolle === 'signalgeber') return /BLITZ|OPTISCH|FLASH/i.test(t + ' ' + (k.name || '')) ? 'SO' : 'SA';
-  if (k.typ && BHE_SVG[k.typ] && !BHE_KASTEN.has(k.typ)) return k.typ;      // Typ ist ein BHE-Kürzel mit eigenem Symbol (ABF, AT, NG …); Kasten-Kürzel bleiben beschriftete Kästen
+  if (k.typ && BHE_SVG[k.typ] && !BHE_KASTEN.has(k.typ) && !BHE_NUR_GEWAEHLT.has(k.typ)) return k.typ;      // Typ ist ein BHE-Kürzel mit eigenem Symbol (ABF, AT, NG …); Kasten-Kürzel bleiben beschriftete Kästen
   return k.rolle === 'standard' ? '' : ROLLENSYMBOL[k.rolle] || '';
 }
 /** Text im Kasten eines Geräts ohne Symbol (nie die interne Kennung eines hinzugefügten Geräts) */

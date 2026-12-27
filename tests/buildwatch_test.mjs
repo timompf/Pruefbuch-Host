@@ -39,5 +39,8 @@ t(['knoten', 'kanten', 'ringe'].every(f => fehler(x => { x.bild[f][0] = null; })
 // Meldertypen des Programms behalten Symbol und Gruppe (Vorgabe 22.12.2026); der Gasmelder der Gefahrenwarnung hat ein eigenes Kürzel
 t(P.symbolFuer('GAS') === P.symbolFuer('?') && P.symbolStandard([['GAS', 'Gasmelder']]).gruppen.find(g => g.kuerzel.includes('GAS')).name === 'Brandmelder', 'Meldertyp GAS unverändert');
 { const x = neu(); x.bild.knoten[4].symbol = 'GAS'; const k = B.bildAusDatei(x).knoten[4]; t(k.symbol === 'GWG' && P.symbolFuer('GWG') !== P.symbolFuer('?'), 'Gasmelder aus BuildWatch bekommt sein Symbol', k.symbol); }
+// Vorhandene Bilder: ein Typ, der zufällig wie ein neues Kürzel heißt, bleibt ein beschrifteter Kasten; gewählt gilt das Symbol
+t(['zusatz', 'standard', 'modul', 'melder'].every(rolle => ['SE', 'AM', 'IM', 'SWI'].every(typ => B.symbolVon({ rolle, typ }) !== typ)) && B.symbolVon({ rolle: 'zusatz', typ: 'NG' }) === 'NG' && B.symbolVon({ rolle: 'zusatz', typ: 'x', symbol: 'IM' }) === 'IM', 'neue Kürzel wirken nur als gewähltes Symbol');
+t(fehler(x => { x.bild.kanten[2].von = 't4'; }).includes('passen nicht zusammen'), 'Leitung folgt nicht der Reihenfolge der Teilnehmer');
 t(neu().bild.knoten.every(k => !k.symbol || P.symbolFuer(k.symbol) !== P.symbolFuer('?')), 'jedes Symbol der Datei ist im Programm vorhanden');
 console.log(`buildwatch_test: ${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);

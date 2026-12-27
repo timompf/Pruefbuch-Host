@@ -213,6 +213,8 @@ const BHE_WEITERE = {
   'SWI': ['Switch', 'video', '<rect x="1" y="6" width="22" height="12" fill="#fff" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 10H4.5M10.5 14.5H4.5M13 9h6M13 13h6" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 10l2.6-1.3v2.6zM3 14.5l2.6-1.3v2.6zM21 9l-2.6-1.3v2.6zM21 13l-2.6-1.3v2.6z" fill="currentColor" stroke="none"/>'],
   'S19': ['Schrank 19 Zoll', 'video', '<rect x="2" y="2" width="20" height="20" fill="#fff" stroke="currentColor" stroke-width="1.3"/><path d="M4 4.5h9v3H4zM4 9h9v11H4z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 13h2v2H5z" fill="currentColor" stroke="none"/><text x="17.4" y="12.5" font-size="4.6" font-weight="400" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" fill="currentColor">19″</text>'],
 };
+/** Diese Kürzel gelten nur als gewähltes Symbol, nie über den Typ eines Geräts – sonst änderten sich vorhandene Blockschaltbilder */
+export const BHE_NUR_GEWAEHLT = new Set(Object.keys(BHE_WEITERE));
 BHE.push(...Object.entries(BHE_WEITERE).map(([k, [name, gruppe]]) => [k, name, gruppe]));
 /** BHE-Kürzel zu den Meldertypen des Programms (für Legende und Auswahl) */
 const ALIAS = { ORM: 'RMO', 'O/T': 'OT', ION: 'RMI', T: 'WMD', TDM: 'WMD', TMM: 'WMM', RAS: 'ASR', LRM: 'RL', LWM: 'WLM', FM: 'FMM', DKM: 'NAM', FSE: 'FSE' };
