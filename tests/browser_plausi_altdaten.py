@@ -59,6 +59,13 @@ try:
             auf(pg, ["app.js:kundeBearbeiten", ["k2"]]); fuell(pg, plz="12345", email="a@example.org; b@example.org"); f = fehler(pg); zu(pg); L.pruefe(not f and "b@" in hol(pg, "k2")["email"], "mehrere E-Mail-Adressen erlaubt", f)
             auf(pg, ["app.js:kontaktDialog", ["o2", -1]]); fuell(pg, nachname="Pforte"); pg.locator('dialog[open] [data-k="haupt"]').uncheck(); f = fehler(pg); zu(pg)
             L.pruefe(hol(pg, "o2").get("hname") == "Paul Pförtner" and len(hol(pg, "o2")["kontakte"]) == 1, "vorhandener Hauptansprechpartner bleibt, wenn eine weitere Person dazukommt", [f, hol(pg, "o2").get("hname")])
+        with abschnitt(pg, "Wartung: Ladespannung"):
+            N = {"id": "n1", "ort": "Technik", "anz": "1", "ub": "12", "einbau": T(-30)}
+            speichere(pg, "anlage", "a1", {"netz": [N]}); speichere(pg, "pruefung", "pL", {"netz": {"n1": {"ul": "14,5"}}}); gehe("/pruefung/pL/netz", ".karte.netzteil"); t = pg.inner_text(".karte.netzteil")
+            L.pruefe(t.count("Ladespannung 14,5") == 1 and "13,4 bis 13,9" in t, "Ladespannung wird einmal und mit einer Grenze gemeldet", t)
+            speichere(pg, "anlage", "a1", {"netz": [{**N, "ulv": "14,4–14,6"}]}); pg.wait_for_timeout(200); t = pg.inner_text(".karte.netzteil")
+            L.pruefe("Ladespannung 14,5" not in t, "eingetragene Ladespannung laut Hersteller: kein Hinweis", t)
+            speichere(pg, "anlage", "a1", {"netz": [{"id": "n1", "ort": "Technik", "anz": "2", "ah": "17 Ah", "einbau": "2020-01-01"}]})
         with abschnitt(pg, "Wartung: Vertragsjahr"):
             gehe("/pruefung/pL/kopf", '#kopff [data-k="jahr"]'); s = pg.locator('#kopff [data-k="jahr"]')
             if s.locator('option[value=""]').count(): s.select_option("")
