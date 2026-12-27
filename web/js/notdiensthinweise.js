@@ -26,14 +26,14 @@ const vorTagen = n => N.plusTage(heute(), -n);
 export function neuigkeiten(ST = stand()) {
   const G = gesehen(), z = G.zeit ?? vorTagen(30), L = [], A_ = N.aenderungen(G.eigen, ST.W.filter(s => s.person === ich()), jetzt());
   const nach = (w, k) => (w[k] || '') > z;
-  if (A_.neu.length > 2) L.push({ text: `${A_.neu.length} neue Dienste für dich, der erste ${N.spanne(A_.neu[0].von, A_.neu[0].bis)}` });
-  else for (const s of A_.neu) L.push({ text: `Neu für dich: ${N.spanne(s.von, s.bis)}` });
-  for (const s of A_.weg) L.push({ text: `Nicht mehr dein Dienst: ${N.spanne(s.von, s.bis)}` });
+  if (A_.neu.length > 2) L.push({ text: `${A_.neu.length} neue Dienste für dich, der erste ${N.spanne(A_.neu[0].von, A_.neu[0].bis, ST.E)}` });
+  else for (const s of A_.neu) L.push({ text: `Neu für dich: ${N.spanne(s.von, s.bis, ST.E)}` });
+  for (const s of A_.weg) L.push({ text: `Nicht mehr dein Dienst: ${N.spanne(s.von, s.bis, ST.E)}` });
   for (const w of ST.T) {
     const wer = [w.antrag, w.partner].map(ST.K);
     if (wer[0] === ich() && !w.direkt && nach(w, 'entschieden') && ['angenommen', 'abgelehnt'].includes(w.stand)) L.push({ text: `${ST.name(w.partner)} hat deine Anfrage ${w.stand}.` });
     if (wer.includes(ich()) && w.stand === 'aufgehoben' && nach(w, 'aufgehoben')) L.push({ text: `${w.aufgehobenVon} hat den Wechsel zwischen ${ST.name(w.antrag)} und ${ST.name(w.partner)} aufgehoben.` });
-    if (F.darfVerw('notdienst') && !wer.includes(ich()) && !w.direkt && w.stand === 'angenommen' && nach(w, 'entschieden')) L.push({ text: `${w.art === 'tausch' ? 'Tausch' : 'Übernahme'} zwischen ${ST.name(w.antrag)} und ${ST.name(w.partner)}: ${w.teile.map(t => N.spanne(t.von, t.bis)).join(' und ')}` });
+    if (F.darfVerw('notdienst') && !wer.includes(ich()) && !w.direkt && w.stand === 'angenommen' && nach(w, 'entschieden')) L.push({ text: `${w.art === 'tausch' ? 'Tausch' : 'Übernahme'} zwischen ${ST.name(w.antrag)} und ${ST.name(w.partner)}: ${w.teile.map(t => N.spanne(t.von, t.bis, ST.E)).join(' und ')}` });
   }
   return L;
 }
@@ -61,8 +61,8 @@ export const offenMarke = s => s?.offen ? ' <span class="marke gelb" title="Gilt
 export const inTagen = s => { const n = tageBis(s.von.slice(0, 10)); return s.von <= jetzt() ? 'läuft' : n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} Tagen`; };
 /** Eine Anfrage in Worten aus meiner Sicht */
 export function anfrageText(w, ST) {
-  const m = ich(), wer = id => ST.K(id) === m ? 'Du übernimmst' : `${ST.name(id)} übernimmt`;
-  return w.teile.map(t => `${wer(t.an)} ${N.spanne(t.von, t.bis)}`);
+  const meins = t => ST.K(t.ab) === ich();
+  return [...w.teile].sort((a, b) => meins(b) - meins(a)).map(t => `${meins(t) ? 'Du gibst ab' : w.art === 'tausch' ? 'Du bekommst dafür' : 'Du übernimmst'}: ${N.spanne(t.von, t.bis, ST.E)}`);
 }
 export function anfragenHtml(ST) {
   const { anMich, vonMir } = anfragen(ST); if (!anMich.length && !vonMir.length) return '';
@@ -83,15 +83,15 @@ export function meinNotdienstHtml() {
   const s = N.naechster(ST.W, ich(), jetzt()), offen = anfragen(ST).anMich.length, da = ST.W.find(x => x.von <= jetzt() && x.bis > jetzt());
   if (!s && !offen && !anfragen(ST).vonMir.length && !neuigkeiten(ST).length) return '';      // wer keinen Notdienst hat, braucht den Abschnitt nicht
   return `<section class="karte mein-teil" data-teil="notdienst" id="mein-notdienst"><div class="mein-kopf"><h2>Notdienst${offen ? ` <span class="zaehler">${mehrzahl(offen, 'Anfrage', 'Anfragen')}</span>` : ''}</h2><a class="b klein" href="#/notdienst">Kalender</a></div>
-    ${anfragenHtml(ST)}${neuigkeitenHtml(ST)}<p>${s ? `<b>${s.von <= jetzt() ? 'Du hast Notdienst' : 'Dein nächster Dienst'}</b> <span class="marke ${N.plusTage(heute(), ST.E.vorlauf) >= s.von.slice(0, 10) ? 'gelb' : 'grau'}">${inTagen(s)}</span>${offenMarke(s)}<br>${esc(N.spanne(s.von, s.bis))}` : 'Kein eigener Dienst geplant.'}</p>${s ? meldungenHtml() : ''}
+    ${anfragenHtml(ST)}${neuigkeitenHtml(ST)}<p>${s ? `<b>${s.von <= jetzt() ? 'Du hast Notdienst' : 'Dein nächster Dienst'}</b> <span class="marke ${N.plusTage(heute(), ST.E.vorlauf) >= s.von.slice(0, 10) ? 'gelb' : 'grau'}">${inTagen(s)}</span>${offenMarke(s)}<br>${esc(N.spanne(s.von, s.bis, ST.E))}` : 'Kein eigener Dienst geplant.'}</p>${s ? meldungenHtml() : ''}
     ${da && da.person !== ich() ? `<p class="mut klein">Zurzeit: ${esc(da.name)}</p>` : ''}</section>`;
 }
-/** Monatskalender: Funktion Datum → {name, mein, feiertag, zeiten: [Text], getauscht}; tech = Filter (Name) */
+/** Monatskalender: Funktion Datum → {name, mein, feiertag, wer: [Name …] in der Reihenfolge des Tages, getauscht}; tech = Filter (Name) */
 export function kalenderZeilen(tech = '') {
   const ST = stand(), Z = N.dienstzeiten(ST.W, ST.E), klein = s => String(s || '').trim().toLowerCase();
   return d => {
     const i = N.tagInfo(Z, d), t = i.teile.filter(x => !tech || klein(x.name) === klein(tech)), h = t.at(-1);
-    return { feiertag: N.feiertag(d, ST.E), name: h?.name || '', mein: h?.person === ich(), getauscht: !!h?.wechsel.length, offen: !!h?.offen, zeiten: t.map(x => `${x.ab}–${x.bisUhr} ${x.name}`) };
+    return { feiertag: N.feiertag(d, ST.E), name: h?.name || '', mein: h?.person === ich(), getauscht: !!h?.wechsel.length, offen: !!h?.offen, wer: t.map(x => x.name).filter((n, j, L) => n !== L[j - 1]) };
   };
 }
 

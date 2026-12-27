@@ -137,7 +137,7 @@ const HANDY = matchMedia(GRENZE);
 HANDY.addEventListener?.('change', () => { if (location.hash.startsWith('#/kalender')) kalenderAnsicht(document.getElementById('haupt')); });
 const kterm = t => { const a = hol(t.anlage); return `<button class="kterm ${t.erledigt ? 'erledigt' : ''} ${a ? '' : 'eigen'}" data-a="kaTermin" data-id="${t.id}" title="${esc(t.notiz || '')}">${esc(t.zeit || '')} ${esc(a ? F.anlageTitel(a) : t.titel || 'Termin')}<small>${esc(t.art || '')}${t.techniker ? ' · ' + esc(t.techniker) : ''}</small></button>`; };
 /** Notdienst und Feiertag des gewählten Tages (Handy) */
-const tagNotdienst = n => `${n.feiertag ? `<p class="kft">${esc(n.feiertag)}</p>` : ''}${n.zeiten.length ? `<a class="knd${n.mein ? ' mein' : ''}" href="#/notdienst">Notdienst${n.getauscht ? ' ⇄' : ''}<br>${n.zeiten.map(esc).join('<br>')}</a>` : ''}`;
+const tagNotdienst = n => `${n.feiertag ? `<p class="kft">${esc(n.feiertag)}</p>` : ''}${n.wer.length ? `<a class="knd${n.mein ? ' mein' : ''}" href="#/notdienst">Notdienst${n.getauscht ? ' ⇄' : ''}<br>${esc(n.wer.join(', dann '))}</a>` : ''}`;
 export function kalenderAnsicht(el) {
   const [y, m] = KA.monat.split('-').map(Number), erster = new Date(y, m - 1, 1), tage = new Date(y, m, 0).getDate(), vorlauf = (erster.getDay() + 6) % 7;
   if (!KA.tag.startsWith(KA.monat)) KA.tag = heute().startsWith(KA.monat) ? heute() : KA.monat + '-01';
@@ -151,7 +151,7 @@ export function kalenderAnsicht(el) {
     const ds = `${KA.monat}-${pad(d)}`, l = T.filter(t => t.datum === ds), nd = ND(ds);
     zellen.push(handy ? `<td class="${ds === h ? 'heute' : ''} ${ds === KA.tag ? 'gewaehlt' : ''}"><button type="button" class="kaltag" data-a="kaTag" data-d="${ds}" aria-label="${d}. ${MONATE[m - 1]}: ${l.length === 1 ? '1 Termin' : l.length + ' Termine'}${nd.name ? ', Notdienst ' + esc(nd.name) : ''}${nd.feiertag ? ', ' + esc(nd.feiertag) : ''}" aria-pressed="${ds === KA.tag}"><span class="kz${nd.feiertag ? ' ft' : ''}">${d}</span><span class="kpunkte">${nd.mein ? '<span class="kpunkt notdienst"></span>' : ''}${l.slice(0, 3).map(t => `<span class="kpunkt ${t.erledigt ? 'erledigt' : ''} ${hol(t.anlage) ? '' : 'eigen'}"></span>`).join('')}${l.length > 3 ? `<small>+${l.length - 3}</small>` : ''}</span></button></td>`
       : `<td class="${ds === h ? 'heute' : ''}"><div class="tag">${d}${ed ? ` <button class="b mini" data-a="kaNeu" data-d="${ds}" aria-label="Termin am ${d}. anlegen">＋</button>` : ''}</div>
-      ${nd.feiertag ? `<div class="kft">${esc(nd.feiertag)}</div>` : ''}${nd.name ? `<a class="knd${nd.mein ? ' mein' : ''}" href="#/notdienst" title="${esc(nd.zeiten.join('\n'))}">Notdienst ${esc(nd.name)}${nd.getauscht ? ' ⇄' : ''}${nd.offen ? ' (noch nicht bestätigt)' : ''}</a>` : ''}${l.map(kterm).join('')}</td>`);
+      ${nd.feiertag ? `<div class="kft">${esc(nd.feiertag)}</div>` : ''}${nd.name ? `<a class="knd${nd.mein ? ' mein' : ''}" href="#/notdienst" title="${esc(nd.wer.join(', dann '))}">Notdienst ${esc(nd.name)}${nd.getauscht ? ' ⇄' : ''}${nd.offen ? ' (noch nicht bestätigt)' : ''}</a>` : ''}${l.map(kterm).join('')}</td>`);
   }
   while (zellen.length % 7) zellen.push('<td class="leer"></td>');
   const wochen = []; for (let i = 0; i < zellen.length; i += 7) wochen.push(`<tr>${zellen.slice(i, i + 7).join('')}</tr>`);

@@ -75,10 +75,20 @@ gl(N.aenderungen([{ von: '2027-01-01T14:00', bis: '2027-01-08T08:00' }, { von: '
 gl(N.aenderungen([{ von: '2027-02-05T14:00', bis: '2027-02-12T08:00' }], [], '2027-01-10T00:00').weg.length, 1, 'Änderungen: weggefallen');
 const R = N.erinnerungen(WW, 'b', E, '2027-01-07T12:00');
 gl(R.map(r => r.zeit), ['2027-01-08T09:00', '2027-01-21T09:00'], 'Erinnerungen 14 Tage und 1 Tag vorher');
-t(/Fr\.? 22\.01\.2027/.test(R[0].text) && /14:00/.test(R[0].text) && !!R[0].titel, 'Text der Erinnerung', R[0]);
+t(/Fr\.? 22\.01\.2027/.test(R[0].text) && !/14:00/.test(R[0].text) && !!R[0].titel, 'Text der Erinnerung', R[0]);
 gl(N.erinnerungen(WW, 'b', E, '2027-01-08T09:00').length, 1, 'Vergangene Erinnerung entfällt');
 gl(N.erinnerungen(WW, 'b', N.einstellung({ vorlauf: 0, kurz: 0 }), '2027-01-01T00:00'), [], 'ausgeschaltet');
 gl(N.ablauf({ teile: [{ von: '2027-01-16T08:00' }, { von: '2027-01-03T08:00' }] }), '2027-01-03T08:00', 'Anfrage endet mit dem früheren Beginn');
-gl(N.spanne('2027-01-15T14:00', '2027-01-22T08:00'), 'Fr 15.01. 14:00 bis Fr 22.01.2027 08:00', 'Zeitraum als Text');
+gl(N.spanne('2027-01-15T14:00', '2027-01-22T08:00', E), 'Fr 15.01. bis Fr 22.01.2027', 'Zeitraum nur mit Wochentag und Datum');
+gl(N.spanne('2026-12-25T14:00', '2027-01-01T08:00'), 'Fr 25.12.2026 bis Fr 01.01.2027', 'Zeitraum über den Jahreswechsel');
+gl(N.spanne('2027-01-16T08:00', '2027-01-17T12:30', E), 'Sa 16.01. bis So 17.01.2027 12:30', 'Uhrzeit nur, wenn sie von der üblichen abweicht');
+// einzelne Tage antippen: der Zeitraum bleibt zusammenhängend
+const G7 = N.grenzen({ von: '2027-01-15T14:00', bis: '2027-01-22T08:00' }, E), klick = (von, bis, i) => { const r = N.tagKlick(G7, von, bis, i); return [r.von.slice(8), r.bis.slice(8)]; };
+gl(N.tageVon(G7).map(x => x.text), ['Fr 15.01.', 'Sa 16.01.', 'So 17.01.', 'Mo 18.01.', 'Di 19.01.', 'Mi 20.01.', 'Do 21.01.'], 'sieben Tage zum Antippen');
+gl(N.tageVon(['2027-01-16T02:00', '2027-01-16T08:00', '2027-01-17T08:00']).map(x => x.text), ['Sa 16.01. 02:00', 'Sa 16.01. 08:00'], 'zweimal derselbe Tag: mit Uhrzeit');
+gl(klick('', '', 1), ['16T08:00', '17T08:00'], 'erster Tag'); gl(klick('2027-01-16T08:00', '2027-01-17T08:00', 3), ['16T08:00', '19T08:00'], 'späterer Tag erweitert');
+gl(klick('2027-01-17T08:00', '2027-01-18T08:00', 0), ['15T14:00', '18T08:00'], 'früherer Tag erweitert'); gl(klick('2027-01-16T08:00', '2027-01-19T08:00', 1), ['17T08:00', '19T08:00'], 'erster Tag noch einmal: abwählen');
+gl(klick('2027-01-16T08:00', '2027-01-19T08:00', 3), ['16T08:00', '18T08:00'], 'letzter Tag noch einmal: abwählen'); gl(klick('2027-01-15T14:00', '2027-01-22T08:00', 3), ['15T14:00', '19T08:00'], 'Tag in der Mitte: neues Ende');
+gl(klick('2027-01-16T08:00', '2027-01-17T08:00', 1), ['', ''], 'einziger Tag noch einmal: nichts gewählt'); gl(klick('2027-01-16T10:00', '2027-01-18T12:00', 4), ['16T10:00', '20T08:00'], 'eigene Uhrzeit am Beginn bleibt');
 t(N.kw('2027-01-01') === 53 && N.kw('2027-01-04') === 1 && N.kw('2026-12-31') === 53, 'Kalenderwoche');
 console.log(`${ok} bestanden, ${fehl} fehlgeschlagen`); process.exit(fehl ? 1 : 0);

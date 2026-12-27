@@ -89,7 +89,8 @@ def ueberschneidet(dienste, von, bis, ausser=""):
 
 
 def text(z):
-    return "%s.%s.%s %s" % (z[8:10], z[5:7], z[:4], z[11:])
+    """Zeitpunkt für Meldungen: nur Wochentag und Datum"""
+    return "%s %s.%s.%s" % ("Mo Di Mi Do Fr Sa So".split()[datetime.date.fromisoformat(z[:10]).weekday()], z[8:10], z[5:7], z[:4])
 
 
 def teile_fehler(w):

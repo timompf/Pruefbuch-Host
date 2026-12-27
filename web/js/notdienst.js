@@ -14,7 +14,7 @@ export const TAGE_KURZ = ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 export function kw(d) { const m = zuUtc(d) + (4 - wochentag(d)) * 86400000, j = new Date(m).getUTCFullYear(); return Math.floor((m - Date.UTC(j, 0, 1)) / 604800000) + 1; }
 const UHR = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const uhrOk = u => typeof u === 'string' && UHR.test(u);
-const datumOk = d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && ausUtc(zuUtc(d)) === d;
+export const datumOk = d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && ausUtc(zuUtc(d)) === d;
 /** Gültiger Zeitpunkt „JJJJ-MM-TTThh:mm“? */
 export const zeitOk = z => typeof z === 'string' && z.length === 16 && z[10] === 'T' && datumOk(z.slice(0, 10)) && uhrOk(z.slice(11));
 
@@ -160,6 +160,20 @@ export function grenzen(s, E) {
   for (let d = s.von.slice(0, 10); `${d}T${E.endeZeit}` < s.bis; d = plusTage(d, 1)) if (`${d}T${E.endeZeit}` > s.von) L.push(`${d}T${E.endeZeit}`);
   return [...L, s.bis];
 }
+/** Die Tage zwischen den Übergabezeiten G zum Antippen → [{von, bis, text}]; beginnt ein Tag zweimal, steht die Uhrzeit dabei */
+export function tageVon(G) {
+  const T = G.slice(0, -1).map((von, i) => ({ von, bis: G[i + 1] })), zwei = d => T.filter(x => x.von.slice(0, 10) === d).length > 1;
+  return T.map(x => ({ ...x, text: tagText(x.von, false) + (zwei(x.von.slice(0, 10)) ? ' ' + x.von.slice(11) : '') }));
+}
+/** Tag i antippen: außerhalb erweitert er den Zeitraum, am Rand wählt er ab, in der Mitte wird er das neue Ende → {von, bis}, leer = nichts gewählt */
+export function tagKlick(G, von, bis, i) {
+  const T = tageVon(G); if (!von) return { von: T[i].von, bis: T[i].bis };
+  const a = T.findIndex(x => x.bis > von), b = T.findLastIndex(x => x.von < bis);
+  if (i < a) return { von: T[i].von, bis };
+  if (i > b) return { von, bis: T[i].bis };
+  if (a === b) return { von: '', bis: '' };
+  return i === a ? { von: T[a + 1].von, bis } : { von, bis: T[i === b ? b - 1 : i].bis };
+}
 
 // ---------- Hinweise
 /** Laufender oder nächster Dienst einer Person, sonst null */
@@ -170,14 +184,19 @@ export function aenderungen(alt, neu, jetzt) {
   return { neu: n.filter(s => !A.has(k(s))), weg: a.filter(s => !N.has(k(s))) };
 }
 const tagText = (z, jahr) => `${TAGE_KURZ[wochentag(z.slice(0, 10))]} ${z.slice(8, 10)}.${z.slice(5, 7)}.${jahr ? z.slice(0, 4) : ''}`;
-/** „Fr 15.01. 14:00 bis Fr 22.01.2027 08:00“ */
-export const spanne = (von, bis) => `${tagText(von, von.slice(0, 4) !== bis.slice(0, 4))} ${von.slice(11)} bis ${tagText(bis, true)} ${bis.slice(11)}`;
+/** „Fr 15.01. bis Fr 22.01.2027“: nur Wochentag und Datum; mit Einstellung E steht eine Uhrzeit dabei, wenn sie von den üblichen Übergaben abweicht */
+export function spanne(von, bis, E = null) {
+  const uhr = z => E && ![E.startZeit, E.endeZeit].includes(z.slice(11)) ? ' ' + z.slice(11) : '';
+  return `${tagText(von, von.slice(0, 4) !== bis.slice(0, 4))}${uhr(von)} bis ${tagText(bis, true)}${uhr(bis)}`;
+}
+/** Ein Tag: „Fr 15.01.“ */
+export const tag = z => tagText(z, false);
 /** Erinnerungen am Gerät (Android-App): um 09:00 Uhr, so viele Tage vorher wie eingestellt; 0 = keine */
 export function erinnerungen(W, person, E, jetzt) {
   const L = [];
   for (const s of W) if (s.person === person) for (const n of new Set([E.vorlauf, E.kurz])) {
     const zeit = `${plusTage(s.von.slice(0, 10), -n)}T09:00`;
-    if (n > 0 && zeit > jetzt) L.push({ zeit, titel: n === 1 ? 'Morgen beginnt dein Notdienst' : `Notdienst in ${n} Tagen`, text: `${tagText(s.von, true)} ${s.von.slice(11)} bis ${tagText(s.bis, true)} ${s.bis.slice(11)}` });
+    if (n > 0 && zeit > jetzt) L.push({ zeit, titel: n === 1 ? 'Morgen beginnt dein Notdienst' : `Notdienst in ${n} Tagen`, text: `${tagText(s.von, true)} bis ${tagText(s.bis, true)}` });
   }
   return L.sort((a, b) => (a.zeit < b.zeit ? -1 : 1));
 }
