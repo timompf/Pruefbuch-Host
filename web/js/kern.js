@@ -101,6 +101,13 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
     if (nachOeffnen) nachOeffnen(d);
   });
 }
+/** Ungewöhnliche, aber mögliche Angabe im Dialog: der Text erscheint als Rückfrage, ein weiterer Klick auf „Speichern“ bestätigt ihn.
+ *  Bestätigt ist nur genau dieser Text – nach einer geänderten Angabe wird neu gefragt. Leerer Text: nichts zu fragen. */
+export function bestaetigen(d, text) {
+  if (!text) return;
+  const da = d._bestaetigt ??= new Set(); if (da.has(text)) return;
+  da.add(text); throw new Error(`${text} Stimmt das, noch einmal auf „${d.querySelector('footer button[value="ok"]')?.textContent.trim() || 'Speichern'}“ klicken.`);
+}
 /** Lastenheft 16.12.2026 (1.1, kein Springen): container mit html neu füllen, ohne dass die Seite springt.
  *  Gemerkt und wiederhergestellt werden Rollposition des Fensters und aller gerollten Nachfahren, offene <details> und der Fokus
  *  samt Cursor. Für den ersten Aufbau einer Seite (Adresswechsel) bleibt container.innerHTML = … */
