@@ -708,9 +708,9 @@ export function anlagePruefen(d, x, soll) {
   return zeit || null;
 }
 /** Anschrift und E-Mail von Kunde und Objekt */
-const adressePruefen = (d, x, wer) => {
-  if (!AG.mailOk(x.email)) throw new Error(`${wer}: Die E-Mail-Adresse sieht nicht gültig aus.`);
-  bestaetigen(d, AG.plzOk(x.plz) ? '' : `${wer}: Die PLZ „${x.plz}“ hat nicht fünf Ziffern.`);
+const adressePruefen = (d, x, wer, alt = {}) => {   // alt: bisheriger Datensatz – unveränderte ältere Angaben sperren das Speichern nicht
+  if (x.email !== alt.email && !F.NICHTS.test(x.email || '') && !AG.mailOk(x.email)) throw new Error(`${wer}: Die E-Mail-Adresse sieht nicht gültig aus.`);
+  bestaetigen(d, x.plz === alt.plz || AG.plzOk(x.plz) ? '' : `${wer}: Die PLZ „${x.plz}“ hat nicht fünf Ziffern.`);
 };
 
 // ---------- Eigenständige Anlegen-Dialoge (1.8.0, Spec A5): aus jeder Auswahl „＋ Neu“; Rückgabe: Kennung oder null
@@ -802,13 +802,13 @@ export async function kundeBearbeiten(kid) {
   const k = hol(kid);
   const FL = [...KFELD, ...KFELD_MEHR, ['notiz', 'Notiz (nur hier sichtbar)', 'textlang']];
   if (await dialog(VS.vorschlagTitel('kunde', 'Kunde bearbeiten'), `${VS.vorschlagHinweisDialog('kunde')}<div class="raster">${felder(FL, k)}</div>`, {
-    beiOk: d => { pflicht(d); const x = lesen(d); adressePruefen(d, x, 'Kunde'); if (liste('kunde', y => y.id !== kid && F.kundeAktiv(y) && klein(y.nr) === klein(x.nr)).length && !d._dp) { d._dp = 1; throw new Error('Diese Kundennummer gibt es schon. Noch einmal speichern, wenn das richtig ist.'); } VS.stammSpeichern('kunde', kid, x, { namen: VS.namenAus(FL) }); }
+    beiOk: d => { pflicht(d); const x = lesen(d); adressePruefen(d, x, 'Kunde', hol(kid)); if (liste('kunde', y => y.id !== kid && F.kundeAktiv(y) && klein(y.nr) === klein(x.nr)).length && !d._dp) { d._dp = 1; throw new Error('Diese Kundennummer gibt es schon. Noch einmal speichern, wenn das richtig ist.'); } VS.stammSpeichern('kunde', kid, x, { namen: VS.namenAus(FL) }); }
   })) neuZeichnen();
 }
 export async function objektBearbeiten(oid) {
   const o = hol(oid);
   const FL = [...OFELD(), ['notiz', 'Hinweis zum Objekt (Zugang, Schlüssel, Ansprechzeiten)', 'textlang']];
-  if (await dialog(VS.vorschlagTitel('objekt', 'Objekt bearbeiten'), `${VS.vorschlagHinweisDialog('objekt')}<div class="raster"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder(FL, o)}</div>`, { beiOk: d => { pflicht(d); const n = lesen(d); adressePruefen(d, n, 'Objekt'); VS.stammSpeichern('objekt', oid, o.adresseVomKunden && ['strasse', 'plz', 'ort'].some(k => k in n && String(n[k] ?? '') !== String(o[k] ?? '')) ? { ...n, adresseVomKunden: false } : n, { namen: { ...VS.namenAus(FL), adresseVomKunden: 'Anschrift wie Kunde' } }); } }, d => { d.dataset.kunde = F.kundenVon(o)[0]?.kunde || ''; })) neuZeichnen();
+  if (await dialog(VS.vorschlagTitel('objekt', 'Objekt bearbeiten'), `${VS.vorschlagHinweisDialog('objekt')}<div class="raster"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder(FL, o)}</div>`, { beiOk: d => { pflicht(d); const n = lesen(d); adressePruefen(d, n, 'Objekt', o); VS.stammSpeichern('objekt', oid, o.adresseVomKunden && ['strasse', 'plz', 'ort'].some(k => k in n && String(n[k] ?? '') !== String(o[k] ?? '')) ? { ...n, adresseVomKunden: false } : n, { namen: { ...VS.namenAus(FL), adresseVomKunden: 'Anschrift wie Kunde' } }); } }, d => { d.dataset.kunde = F.kundenVon(o)[0]?.kunde || ''; })) neuZeichnen();
 }
 const KONTAKT_NAMEN = { kontakte: 'Ansprechpartner', hname: 'Hauptansprechpartner', htel: 'Telefon Hauptansprechpartner', hmail: 'E-Mail Hauptansprechpartner' };
 const OHNE_HAUPT = { hname: '', htel: '', hmail: '' };      // sonst stünde die entfernte Person weiter auf Objektseite und Laufzettel
@@ -821,9 +821,9 @@ export async function kontaktDialog(oid, i = -1) {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => {
       pflicht(d); const x = lesen(d); x.name = [x.titel, x.vorname, x.nachname].filter(Boolean).join(' ');
-      if (!AG.mailOk(x.email)) throw new Error('Die E-Mail-Adresse sieht nicht gültig aus.');
+      if (x.email !== c0.email && !AG.mailOk(x.email)) throw new Error('Die E-Mail-Adresse sieht nicht gültig aus.');
       if (x.haupt) l.forEach(y => { y.haupt = false; }); if (i >= 0) l[i] = x; else l.push(x);
-      const h = l.find(y => y.haupt); VS.stammSpeichern('objekt', oid, { kontakte: l, ...(h ? { hname: h.name, htel: h.telefon || h.mobil || '', hmail: h.email || '' } : c0.haupt ? OHNE_HAUPT : {}) }, { namen: KONTAKT_NAMEN });
+      const h = l.find(y => y.haupt); VS.stammSpeichern('objekt', oid, { kontakte: l, ...(h ? { hname: h.name, htel: h.telefon || h.mobil || '', hmail: h.email || '' } : i >= 0 && c0.haupt ? OHNE_HAUPT : {}) }, { namen: KONTAKT_NAMEN });
     }
   });
   if (ok === 'weg') {
@@ -941,6 +941,7 @@ A.laufzettelEinlesen = async () => {
     const m = await import('./anlage.js');
     await m.auftragDialog(null, anl?.id || null, { datum: r.datum || heute(), techniker: r.techniker, prioritaet: r.prioritaet, massnahme: r.massnahme, text: r.text, zeit: r.zeit, besonderheiten: r.besonderheiten, material: r.material, grund: r.grund, titel: (r.massnahme || r.text || 'Laufzettel').split('\n')[0].slice(0, 120), status: F.listen().auftragstatus[0] });
     if (!kd) t(`Kunde „${r.kunde || knr}“ wurde nicht gefunden; bitte die Anlage im Auftrag wählen.`, 'fehler');
+    else if (!anl) t(`Kunde „${kd.name || knr}“ hat mehrere Anlagen, keine passt eindeutig zum Laufzettel; bitte die Anlage im Auftrag prüfen.`, 'fehler');
   } catch (e) { toast(e.message, 'fehler'); }
 };
 A.auftragArchiv = async el => { const x = hol(el.dataset.id);

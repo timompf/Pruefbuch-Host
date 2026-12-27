@@ -120,7 +120,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 
 ### 27.12.2026 – Plausibilität
 - **Felder und Schritte nur dort, wo sie Sinn ergeben;** was voneinander abhängt, folgt der Auswahl (Anlagentyp → Hersteller, Vertrag → Intervall, Meldertyp → Art der Gruppe).
-- **Unmöglich → Fehler, ungewöhnlich → Rückfrage:** Ein zweiter Klick auf denselben Knopf bestätigt (`bestaetigen()` in `web/js/kern.js`). Regeln stehen in `web/js/angaben.js`, nicht im Dialog.
+- **Unmöglich → Fehler, ungewöhnlich → Rückfrage:** Ein zweiter Klick auf denselben Knopf bestätigt (`bestaetigen()` in `web/js/kern.js`). Regeln stehen in `web/js/angaben.js`, nicht im Dialog. Unveränderte ältere Werte sperren das Speichern nicht.
 - **Abschlüsse sperrt die Plausibilität nie;** Widersprüche stehen als Hinweis in der Rückfrage.
 - **Was zusammengehört, endet zusammen:** Mit einem Schritt oder Auftrag sind seine vergangenen Termine erledigt, künftige werden genannt.
 

@@ -19,7 +19,8 @@ export function zahlAngabe(v, name, { min = -Infinity, max = Infinity } = {}) {
 }
 /** Uhrzeiten HH:MM → '' oder Fehlertext */
 export const zeitraumFehler = (von, bis) => !bis ? '' : !von ? 'Bitte auch den Beginn eintragen.' : bis <= von ? 'Das Ende muss nach dem Beginn liegen.' : '';
-export const mailOk = v => !String(v || '').trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v).trim());
+/** eine oder mehrere Adressen, getrennt mit „;“ oder „,“ */
+export const mailOk = v => String(v || '').split(/[;,]/).map(s => s.trim()).filter(Boolean).every(s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s));
 export const plzOk = v => !String(v || '').trim() || /^\d{5}$/.test(String(v).trim());
 /** Anlage ohne Wartungsvertrag, aber mit Wartungsintervall: sie stünde als fällig in Übersicht und Listen */
 export const vertragFrage = (vertrag, soll, ohneVertrag) => vertrag === ohneVertrag && (soll || []).some(Boolean)
