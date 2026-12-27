@@ -142,7 +142,7 @@ def a_meinegeraete(ctx, ids):
     pruef(t == ["Mein Konto", "Dokumente", "Benutzer & Rechte", "Kataloge", "Geräte & Abgleich", "Server & Sicherung", "Über das Programm"], "Reiter der Einstellungen", t)
     ab = lambda: [x.strip() for x in pg.locator("#ein-abschnitte a").all_inner_texts()]
     for tab, soll in (("", ["Anmeldung", "E-Mail", "Meine Geräte", "Darstellung"]), ("dokumente", ["Logo", "Vorlagen"]), ("benutzer", ["Benutzer", "Rechte"]),
-                      ("kataloge", ["Anlagentypen", "Hersteller & Typen", "Symbole", "Auswahllisten", "Prüfregeln", "Checklisten & TAB", "Import"]), ("abgleich", ["Abgleich", "Konflikte", "Kopplung", "Geräte"])):
+                      ("kataloge", ["Anlagentypen", "Hersteller & Typen", "Symbole", "Auswahllisten", "Prüfregeln", "Checklisten & TAB", "Arbeitszeit & Notdienst", "Import"]), ("abgleich", ["Abgleich", "Konflikte", "Kopplung", "Geräte"])):
         gehe(pg, "#/einstellungen/" + tab, 0.8); pruef(ab() == soll, "Abschnitte von %s" % (tab or "Mein Konto"), ab())
     for alt, reiter, abschnitt in (("mail", "Mein Konto", "E-Mail"), ("techniker", "Benutzer & Rechte", "Benutzer"), ("symbole", "Kataloge", "Symbole"), ("hersteller", "Kataloge", "Hersteller & Typen"), ("listen", "Kataloge", "Auswahllisten"),
                                    ("darstellung", "Mein Konto", "Darstellung"), ("dieses/abgleich", "Geräte & Abgleich", "Abgleich"), ("abgleich/darstellung", "Mein Konto", "Darstellung"), ("geraet", "Mein Konto", "Meine Geräte"),
