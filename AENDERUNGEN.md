@@ -5,6 +5,16 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Notdienstkalender (27.12.2026)
+- **Neuer Menüpunkt „Notdienst“:** Jeder sieht, wer wann Notdienst hat – am PC das ganze Jahr, am Handy die Wochen als Liste, dazu „Jetzt“ und „Dein nächster Dienst“. Der Dienst steht auch im Monatskalender und in „Mein Bereich“; die Seite lässt sich drucken.
+- **Vergeben und vorplanen** mit dem neuen Recht „Notdienst vergeben“ (Vorgabe: Projektleiter, Administrator): einzelne Dienste, freie Wochen reihum, Vertretung sofort eintragen.
+- **Tauschen, abgeben, übernehmen** auf Anfrage, auch für einzelne Tage. Der Wechsel gilt mit der Zusage des Kollegen; wer Notdienste vergibt, bekommt einen Hinweis und kann ihn aufheben.
+- **Import der Jahresübersicht** aus PDF oder Excel (zwölf Monatsspalten, Name am ersten Tag des Dienstes) mit Zuordnung der Namen und Vorschau.
+- **Einstellungen › Kataloge › Arbeitszeit & Notdienst:** Arbeitszeiten je Wochentag (Vorgabe Mo–Do 8–17 Uhr, Fr 8–14 Uhr; dann hat niemand Notdienst), übliche Dauer (Vorgabe Fr 14 Uhr bis Fr 8 Uhr), Vorlauf der Erinnerung, Feiertage je Bundesland und eigene freie Tage. An Feiertagen gilt die Arbeitszeit nicht.
+- **Erinnerung mit Vorlauf** in „Mein Bereich“ und als Meldung der Android-App (Vorgabe 14 Tage und 1 Tag vorher; braucht die App aus pruefbuch-android mit demselben Stand).
+- Hilfe: Wiki › „Notdienst: Kalender, Tausch und Übernahme“.
+- Dateien: `web/js/notdienst.js`, `notdiensthinweise.js`, `notdienstseite.js`, `notdienstplan.js`, `notdienstimport.js`, `pdfposition.js`, `lib/notdienst.py` (alle neu), `server.py`, `lib/kopplung.py`, `web/js/app.js`, `appleiste.js`, `einstellungen.js`, `fach.js`, `listen.js`, `meinbereich.js`, `rollenrechte.js`, `speicher.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`. Tests: `tests/notdienst_test.mjs`, `tests/notdienstimport_test.mjs`, `tests/server_test_notdienst.py`, `tests/browser_notdienst.py` (alle neu).
+
 ## Version 1.27.0 – Kunde, Objekt und Anlage neu aufgebaut, eigenes Programmfenster, Entsperren per Fingerabdruck (25.12.2026)
 
 ### App per Fingerabdruck oder Gesicht entsperren (25.12.2026)

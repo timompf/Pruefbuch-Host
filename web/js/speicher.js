@@ -402,7 +402,8 @@ export function ausstehend(max = Infinity) {
     out.push({ id: r.id, art: r.art, basis: r.v, felder, ...(r.wegDirty ? { weg: true } : {}), ...(r.wiederDirty ? { wiederherstellen: true } : {}),
       ...(lb.length ? { listenBasis: Object.fromEntries(lb) } : {}) });
   }
-  return out;
+  // Notdienst: Löschungen zuerst – sonst lehnt der Server einen Dienst ab, der den Platz eines zugleich gelöschten einnimmt (27.12.2026)
+  const vorn = x => +(x.art === 'notdienst' && !!x.weg); return out.sort((a, b) => vorn(b) - vorn(a));
 }
 /** Änderung, die nur das nach einem zweiten Abschluss neu erzeugte Protokoll sendet: genau {protokoll, protokoll_neu: null} (P4.3/P4.4),
  *  bei Prüfungen mit Protokoll als Dokument nur {protokoll_neu: null} (Lastenheft 16.12.2026, 5.0) */
