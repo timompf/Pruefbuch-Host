@@ -178,7 +178,9 @@ A.bsbTnPort = async el => { const id = tnId(el);
   const x = await dialog('Ein- oder Ausgang hinzufügen', `<div class="raster">${felder([['art', 'Art', 'wahl', { werte: [['ein', 'Eingang (Pfeil zum Gerät)'], ['aus', 'Ausgang (Pfeil vom Gerät)']], pflicht: true }], ['text', 'Text am Pfeil', 'text', { max: 60, pflicht: true }]], { art: 'ein' }, 'tp-')}</div>`, { beiOk: dl => { pflicht(dl); return lesen(dl); } });
   if (!x) return; const b = bildVon(hol(DID)), k = b.knoten.find(q => q.id === id); if (k) bildSetzen(BS.portsSetzen(b, id, [...(k.ports || []), { art: x.art, text: x.text }].slice(0, 12))); };
 A.bsbTnPortWeg = el => { const id = tnId(el), b = bildVon(hol(DID)), k = b.knoten.find(q => q.id === id); if (k) bildSetzen(BS.portsSetzen(b, id, (k.ports || []).filter((_, i) => i !== +el.dataset.i))); };
-A.bsbTnWeg = async el => { const id = tnId(el); if (await frage('Teilnehmer entfernen', 'Diesen Teilnehmer aus dem Bild entfernen? Der Ring bleibt geschlossen.', 'Entfernen')) { if (TN_ZEIG === id) TN_ZEIG = ''; bildSetzen(BS.knotenWeg(bildVon(hol(DID)), id)); } };
+/** Hinweis beim Entfernen eines Teilnehmers: Die Leitung wird wieder verbunden */
+const bleibt = id => (bildVon(hol(DID)).ringe || []).find(r => r.teilnehmer.includes(id))?.offen ? 'Die Leitung bleibt verbunden.' : 'Der Ring bleibt geschlossen.';
+A.bsbTnWeg = async el => { const id = tnId(el); if (await frage('Teilnehmer entfernen', 'Diesen Teilnehmer aus dem Bild entfernen? ' + bleibt(id), 'Entfernen')) { if (TN_ZEIG === id) TN_ZEIG = ''; bildSetzen(BS.knotenWeg(bildVon(hol(DID)), id)); } };
 if (typeof document !== 'undefined') document.addEventListener('click', e => { const z = e.target.closest?.('.bsb-tnliste tr[data-tn]'); if (!z || e.target.closest('input,select,button,a')) return;
   TN_ZEIG = TN_ZEIG === z.dataset.tn ? '' : z.dataset.tn; hervorheben(); if (TN_ZEIG) $(`#bsb-svg .geraet[data-id="${CSS.escape(TN_ZEIG)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
 // Liste 13.12.2026: Bild durch Ziehen verschieben (Maus; am Handy rollt der Finger von selbst). Wer zieht, löst danach keinen Klick auf Kabel oder Gerät aus.
@@ -379,7 +381,7 @@ async function geraetDialog(id) {
   if (r === 'einzeln') { bildSetzen(BS.gruppeAufloesen(bildVon(d), id)); return; }
   if (r === 'frueher' || r === 'spaeter') { bildSetzen(BS.ringSchieben(bildVon(d), id, r === 'frueher' ? -1 : 1)); return; }
   if (r === 'hoch' || r === 'runter') { bildSetzen(BS.knotenSchieben(bildVon(d), id, r === 'hoch' ? -1 : 1)); return; }
-  if (r === 'weg') { if (await frage('Gerät entfernen', k.ring ? 'Dieses Gerät aus dem Bild entfernen? Der Ring bleibt geschlossen.' : 'Dieses Gerät mit seinen Kabeln aus dem Bild entfernen?', 'Entfernen')) bildSetzen(BS.knotenWeg(bildVon(d), id)); return; }
+  if (r === 'weg') { if (await frage('Gerät entfernen', k.ring ? 'Dieses Gerät aus dem Bild entfernen? ' + bleibt(id) : 'Dieses Gerät mit seinen Kabeln aus dem Bild entfernen?', 'Entfernen')) bildSetzen(BS.knotenWeg(bildVon(d), id)); return; }
   if (!r) return;
   if (gruppe) { bildSetzen(BS.knotenSetzen(bildVon(d), id, { name: r.name || '', teile: zeilen(r.teile).slice(0, 8).map(t => t.slice(0, 20)) })); return; }
   if (vers) { bildSetzen(BS.knotenSetzen(bildVon(d), id, { name: r.name || '' })); return; }
