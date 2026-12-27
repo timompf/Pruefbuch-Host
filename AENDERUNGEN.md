@@ -5,6 +5,12 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Quartal nur bei Prüfungsterminen (27.12.2026)
+- **„Termin planen“ fragt Jahr und Quartal nur noch bei Wartung und Inspektion ab.** Bei Inbetriebnahme, Instandsetzung, Begehung und Sonstigem zählt allein das Datum, das dort Pflicht ist. Die Art steht jetzt als erstes Feld.
+- In den Terminlisten steht das Quartal nur noch bei Prüfungsterminen (früher angelegte Termine ohne Datum behalten es).
+- **Behoben:** Ein Termin für eine Instandsetzung oder Begehung ließ die Wartung des Quartals als geplant erscheinen, und der Abschluss der Wartung setzte ihn auf erledigt. Beides gilt jetzt nur noch für Prüfungstermine.
+- Dateien: `web/js/fach.js`, `app.js`, `anlage.js`, `pruefung.js`, `web/wiki.json`. Tests: `tests/browser_termin_quartal.py` (neu), `tests/fach_wartung_test.mjs`.
+
 ## Version 1.27.0 – Kunde, Objekt und Anlage neu aufgebaut, eigenes Programmfenster, Entsperren per Fingerabdruck (25.12.2026)
 
 ### App per Fingerabdruck oder Gesicht entsperren (25.12.2026)
