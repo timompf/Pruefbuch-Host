@@ -140,7 +140,7 @@ A.dkNeu = async () => {
   location.hash = dokLink(id);
 };
 A.dkVorlage = async () => {
-  const { a, p } = DOK_KONTEXT, f = (await dateiWahl('.docx,.xlsx'))[0]; if (!f) return;
+  const { a, p } = DOK_KONTEXT, f = await dateiWahl('.docx,.xlsx'); if (!f) return;
   try {
     const buf = await f.arrayBuffer(); let ein;
     if (/\.docx$/i.test(f.name)) ein = await (await import('./word.js')).docxInhalt(buf);
