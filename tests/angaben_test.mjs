@@ -20,6 +20,7 @@ t('Zeitraum: Ende nach Beginn, kein Ende ohne Beginn', () => {
 });
 t('E-Mail und Postleitzahl', () => {
   assert.equal(G.mailOk('a@example.org'), true); assert.equal(G.mailOk(''), true); assert.equal(G.mailOk('a@example'), false); assert.equal(G.mailOk('a example.org'), false);
+  assert.equal(G.mailOk('a@example.org; b@example.org'), true); assert.equal(G.mailOk('a@example.org, b'), false);
   assert.equal(G.plzOk('30159'), true); assert.equal(G.plzOk(''), true); assert.equal(G.plzOk('3015'), false); assert.equal(G.plzOk('D-30159'), false);
 });
 t('Vertrag und Intervall', () => {

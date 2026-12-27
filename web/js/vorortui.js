@@ -46,7 +46,7 @@ export function vorgangStarten(quelle, id) {
   const z = ziel(quelle, id); if (!z) { if (auftragFehlt(quelle, id)) toast(FEHLT, 'fehler'); return; }
   speichere(z.art, z.id, V.starten(hol(z.id), { jetzt: jetzt(), techniker: techniker(), neueId: uid(), vorgang: z.art === 'auftrag' && quelle !== 'auftrag' ? id : '' }, gleich));   // 1.0b: Phase am Auftrag
   const v = hol(id);
-  if (quelle === 'einsatz' && v?.geplantAm) speichere('einsatz', id, { geplantAm: '', ...(v.datum === v.geplantAm && v.datum < heute() ? { datum: heute() } : {}) });   // geplanter Schritt: Datum = erster Tag vor Ort, außer es wurde selbst gewählt
+  if (quelle === 'einsatz' && v?.geplantAm && v.status === 'offen' && !v.rev && !v.rev_nr && !Object.keys(v.unterschriften || {}).length) speichere('einsatz', id, { geplantAm: '', ...(v.datum === v.geplantAm && v.datum < heute() ? { datum: heute() } : {}) });   // geplanter Schritt: Datum = erster Tag vor Ort, außer es wurde selbst gewählt
   if (quelle === 'pruefung' && v && v.status === 'laufend' && !(v.tage || []).includes(heute())) speichere('pruefung', id, { tage: [...(v.tage || []), heute()].sort() });   // wie „＋ Tag“
   // am Auftrag: heute auch in „tage“ meiner übrigen laufenden Prüfungsphasen dieses Auftrags
   if (z.art === 'auftrag') for (const x of V.tageNachtragen(liste('pruefung'), z.id, heute(), istMeinName())) speichere('pruefung', x.id, { tage: x.tage });
@@ -69,9 +69,10 @@ export function vorgangAlleBeenden(quelle, id) {
   const f = V.offeneSchliessen(hol(id), jetzt().slice(11, 16));
   if (Object.keys(f).length) speichere(quelle, id, f);
 }
-/** Offene Termine eines Schritts (feld „vorgang“) oder Auftrags (feld „auftrag“) beim Abschluss (27.12.2026): bis heute → erledigt, spätere bleiben offen */
+/** Offene Termine eines Schritts (feld „vorgang“) oder Auftrags (feld „auftrag“) beim Abschluss (27.12.2026): bis heute → erledigt, spätere bleiben offen.
+ *  Den Erledigt-Haken setzt jeder, auch ohne Terminrecht (server.py: nur_erledigt). */
 export const termineVon = (feld, id) => AG.termineBeimAbschluss(liste('termin', t => t[feld] === id), heute());
-export const termineErledigen = (feld, id) => { for (const t of termineVon(feld, id).erledigt) if (F.darfTermin(t)) speichere('termin', t.id, { erledigt: true }); };
+export const termineErledigen = (feld, id) => { for (const t of termineVon(feld, id).erledigt) speichere('termin', t.id, { erledigt: true }); };
 /** Satz für die Rückfrage vor dem Abschluss eines Schritts */
 export const termineText = id => { const O = termineVon('vorgang', id).offen; return O.length ? `${O.length === 1 ? 'Ein Termin dieses Schritts bleibt' : `${O.length} Termine dieses Schritts bleiben`} offen: ${O.map(t => [t.datum ? de(t.datum) : '', t.art || t.titel].filter(Boolean).join(' ')).join(', ')}. ` : ''; };
 /** Lastenheft 16.12.2026 (1.0a): Ist der beendete Vorgang (Abschluss, Abbruch) der letzte offene seines internen Auftrags, ist der interne Auftrag
@@ -169,7 +170,7 @@ A.voBearb = async el => {
   const knoepfe = '<button type="button" class="b" data-zu>Abbrechen</button><button class="b" value="loeschen" data-vo-loeschen>Eintrag löschen</button><button class="b primaer" value="ok">Speichern</button>';
   const erg = await dialog('Zeit vor Ort bearbeiten', `<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['von', 'Beginn', 'zeit', { pflicht: true }], ['bis', 'Ende', 'zeit', { hilfe: 'leer = läuft noch' }], ['techniker', 'Techniker', 'liste', { werte: F.techniker, pflicht: true }]], E, 'vz-')}</div>`, {
     knoepfe, beiOk: d => {
-      pflicht(d); const x = lesen(d), f = AG.zeitraumFehler(x.von, x.bis); if (f) throw new Error(`${f} Über Mitternacht bitte zwei Einträge.`);
+      pflicht(d); const x = lesen(d), f = x.von === E.von && x.bis === (E.bis || '') ? '' : AG.zeitraumFehler(x.von, x.bis); if (f) throw new Error(`${f} Über Mitternacht bitte zwei Einträge.`);
       if (AG.inZukunft(x.datum, heute())) throw new Error('Das Datum darf nicht in der Zukunft liegen.');
       return speichere(art, id, { ['vo_' + e]: { datum: x.datum, von: x.von, bis: x.bis, techniker: x.techniker, ...(E.vorgang ? { vorgang: E.vorgang } : {}) } }); }
   });

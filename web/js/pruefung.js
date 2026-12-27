@@ -171,6 +171,7 @@ function kopf(c, p, a) {
   zusatzBinden(c);
   $$('#kopff [data-k]').forEach(i => i.addEventListener('change', () => {
     const k2 = i.dataset.k;
+    if ((k2 === 'jahr' || k2 === 'quartal') && !i.value) return UI.neuZeichnen();   // ohne Vertragsjahr und Quartal lässt sich die Arbeit nicht zuordnen
     if (k2 === 'art' || k2 === 'quartal' || k2 === 'jahr') setze({ [k2]: k2 === 'art' ? i.value : +i.value });
     else setze({ kopf: { ...(hol(PID).kopf || {}), [k2]: i.value } });
     UI.neuZeichnen();

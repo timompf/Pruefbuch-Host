@@ -139,7 +139,7 @@ try:
             r = hol(pg, "au8"); L.pruefe(geschl(r) and len(vo(r)) == 1, "Auftrag fertig: offener Eintrag geschlossen", r)
             # Archivieren in der Auftragsliste
             pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('[data-a="auftragArchiv"][data-id="au9"]')
-            pg.click('[data-a="auftragArchiv"][data-id="au9"]'); pg.wait_for_timeout(500)
+            pg.click('[data-a="auftragArchiv"][data-id="au9"]'); pg.wait_for_selector("dialog[open]"); ok(pg); pg.wait_for_timeout(500)   # 27.12.2026: offener Auftrag wird erst nach Rückfrage archiviert
             r = hol(pg, "au9"); L.pruefe(r.get("archiv") is True and geschl(r), "Archiv: offener Eintrag geschlossen", r)
             # Abschluss einer eigenständigen Prüfung schließt auch fremde offene Einträge
             pid = "pf1"   # eigene Prüfung: unabhängig von den Teilen davor (an a2 läuft nach „pausieren“ schon eine, dann öffnet pruefungStarten keinen Dialog)
@@ -164,9 +164,11 @@ try:
             au = hol(pg, "au4")
             L.pruefe(au["vo_zb"]["bis"] == "11:30" and au["vo_za"] == offen and au["vo_zc"]["bis"] == "09:00", "✎ ändert nur das eigene vo_<id>", au)
             L.pruefe("Summe 4:30" in pg.inner_text(T + " tfoot"), "Summe neu", pg.inner_text(T + " tfoot"))
-            # Ende vor Beginn: fehlerhaft
+            # Ende vor Beginn: im Dialog abgewiesen (27.12.2026); ältere Einträge mit solchen Zeiten bleiben als fehlerhaft gekennzeichnet
             pg.click(f'{T} tr[data-vo="zb"] [data-a="voBearb"]'); pg.wait_for_selector("dialog[open] #vz-bis")
-            pg.fill("#vz-bis", "07:00"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            pg.fill("#vz-bis", "07:00"); ok(pg); pg.wait_for_selector("dialog[open] p.fehler")
+            L.pruefe("nach dem Beginn" in pg.inner_text("dialog[open] p.fehler") and hol(pg, "au4")["vo_zb"]["bis"] == "11:30", "Ende vor dem Beginn abgewiesen"); pg.click("dialog[open] [data-zu]")
+            speichere(pg, "auftrag", "au4", {"vo_zb": {**hol(pg, "au4")["vo_zb"], "bis": "07:00"}})
             pg.wait_for_selector(f'{T} tr[data-vo="zb"].fehlerhaft')
             L.pruefe("Summe 1:00" in pg.inner_text(T + " tfoot"), "fehlerhafte Zeile zählt nicht in die Summe")
             # P1.9: Eintrag löschen über ✎ (Rückfrage), Abbrechen ändert nichts
