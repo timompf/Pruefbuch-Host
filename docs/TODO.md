@@ -5,6 +5,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 
 ## In Arbeit
 - https ist Pflicht (28.12.2026, Branch `claude/project-thread-h6l9kn`): umgesetzt. Am echten Server zu prüfen – **Timon**: gekoppeltes Handy wechselt von selbst, Browser am Büro-PC.
+- Automatische Updates über GitHub für alle Installationsarten (28.12.2026, Entwurf `docs/superpowers/specs/2026-12-28-automatische-updates-design.md`, Branch `claude/project-thread-djx9is`): Teil 1 umgesetzt (Freigabe, Unterschrift, Hinweis am Server). Die öffentlichen Schlüssel sind eingetragen. Vor dem nächsten Release: Umgebung `freigabe` mit dem privaten Schlüssel einrichten (`docs/UPDATE-FREIGABE.md`) – **Timon**. Offen: Teil 2 Server und ZIP, Teil 3 Laptop, Flatpak, Docker, Teil 4 App.
 - Server als Docker-Anwendung (28.12.2026): umgesetzt mit Version 1.29.0. Auf dem eigenen Gerät ausprobieren, dabei ein Handy koppeln – **Timon**.
 - Plausibilität der Eingaben und Abläufe (27.12.2026, Entwurf `docs/superpowers/specs/2026-12-27-plausibilitaet-design.md`): umgesetzt mit Version 1.28.0, Durchsicht – **Timon**.
 - Blockschaltbild aus BuildWatch einlesen (27.12.2026): umgesetzt mit Version 1.28.0. Mit einer echten Datei aus BuildWatch und in der App ausprobieren – **Timon**. Möglicher Ausbau: erneutes Einlesen gleicht ein vorhandenes Bild ab, statt ein neues Dokument anzulegen.

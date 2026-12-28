@@ -102,6 +102,7 @@ INLINE = {"pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "
 import partner as P       # noqa: E402  Abgleich App ↔ Laptop ohne Server (seit 21.12.2026)
 import kopplung as K      # noqa: E402  Kopplung von Geräten (Einmal-Code, Gerätebindung, Abgleich Gerät ↔ Server)
 import tresor as T        # noqa: E402  Verschlüsselung der Daten auf Geräten
+import aktualisierung as UPD  # noqa: E402  neue Versionen: Unterschrift prüfen, laden (28.12.2026)
 import btbruecke           # noqa: E402  Bluetooth-Brücke (Kennzeichnung der Anfragen über Bluetooth)
 
 cfg = {}
@@ -2001,9 +2002,47 @@ def postausgang_senden(nur=None):
     return erg
 
 
+# ---------------------------------------------------------------- Updates (28.12.2026)
+update_sperre = threading.Lock()
+
+
+def meta_setzen(k, v):
+    with schreib_sperre:
+        d = db()
+        d.execute("INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (k, str(v)))
+        d.commit()
+
+
+def update_stand():
+    """Was der Administrator sieht. „neu“ nur, solange die freigegebene Version neuer ist als die laufende."""
+    s = json.loads(meta("update_stand") or "{}")
+    neu = s.get("neu")
+    if neu and not UPD.neuer(neu["version"], VERSION):
+        neu = None
+    return {"version": VERSION, "bereit": bool(UPD.SCHLUESSEL), "suchen": meta("update_suchen", "1") == "1", "geprueft": s.get("geprueft"),
+            "fehler": s.get("fehler"), "neu": neu, "seite": "%s/releases/tag/v%s" % (UPD.HOST, neu["version"]) if neu else None}
+
+
+def update_suchen():
+    """Bei GitHub nach einer freigegebenen Version sehen und das Ergebnis merken. Eine schon gefundene Version bleibt bei einem Fehler stehen."""
+    with update_sperre:
+        s = json.loads(meta("update_stand") or "{}")
+        s.update(geprueft=jetzt(), fehler=None)
+        try:
+            i = UPD.suchen()
+            s["neu"] = {"version": i["version"], "datum": i["datum"], "neuerungen": i["neuerungen"]} if UPD.neuer(i["version"], VERSION) else None
+        except UPD.KeineFreigabe:
+            s["neu"] = None
+        except UPD.UpdateFehler as e:
+            s["fehler"] = str(e)
+            log.warning("Update-Suche: %s", e)
+        meta_setzen("update_stand", json.dumps(s, ensure_ascii=False))
+
+
 def hintergrund():
     zuletzt = ""
     mail_zuletzt = time.time()
+    update_naechste = time.time() + 300 + secrets.randbelow(3300)      # nicht alle Server zur selben Minute
     while True:
         time.sleep(30)
         try:
@@ -2021,6 +2060,13 @@ def hintergrund():
                 papierkorb_leeren()
         except Exception:
             log.exception("Fehler bei der nächtlichen Sicherung")
+        try:
+            if time.time() >= update_naechste and not cfg.get("geraet"):
+                update_naechste = time.time() + 86400
+                if UPD.SCHLUESSEL and meta("update_suchen", "1") == "1":
+                    update_suchen()
+        except Exception:
+            log.exception("Fehler bei der Update-Suche")
 
 
 HTTPS_DATEI = []    # Pfad des Zertifikats
@@ -2541,6 +2587,18 @@ class Handler(BaseHTTPRequestHandler):
                 "frei": du.free, "konflikte": d.execute("SELECT COUNT(*) FROM konflikte WHERE erledigt=0").fetchone()[0],
                 "geraete": [dict(r) for r in d.execute("SELECT substr(s.h,1,16) AS k, s.geraet, s.zuletzt, s.angelegt, s.loeschen, b.name FROM sitzungen s JOIN benutzer b ON b.id=s.benutzer ORDER BY s.zuletzt DESC LIMIT 100")],
                 "verlauf": [dict(r) for r in d.execute("SELECT zeit,wer,aktion,ziel FROM verlauf ORDER BY id DESC LIMIT 50")]})
+        if a == "update" and not cfg.get("geraet"):
+            self.darf_recht(ich, "sicherung")
+            if m == "POST":
+                x = self.json_body(4096)
+                if isinstance(x.get("suchen"), bool):
+                    meta_setzen("update_suchen", "1" if x["suchen"] else "0")
+                    verlauf(ich["name"], "Update-Suche " + ("eingeschaltet" if x["suchen"] else "ausgeschaltet"))
+                elif x.get("aktion") == "suchen" and UPD.SCHLUESSEL:
+                    update_suchen()
+                else:
+                    raise Fehler(400, "Unbekannte Aktion.")
+            return self.antwort(200, update_stand())
         raise Fehler(404, "Unbekannte Anfrage.")
 
     # --- Einrichtung und Anmeldung
