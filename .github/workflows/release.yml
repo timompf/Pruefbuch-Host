@@ -1,17 +1,20 @@
 name: Release Hauptprogramm
 # Jeder Push auf main (also jeder zusammengeführte Pull Request): Tests, dann ZIP des Hauptprogramms als Release v<VERSION> (VERSION aus server.py).
+# Danach wartet „Update freigeben“ auf die Bestätigung in der Umgebung „freigabe“: Erst dann melden die Geräte die Version (docs/UPDATE-FREIGABE.md).
+# Eine freigegebene Version wird nie überschrieben: Ein weiterer Push ohne neue Versionsnummer lässt das Release unverändert.
 # Ist das Secret ANDROID_DISPATCH_TOKEN gesetzt (Token mit Schreibrecht auf pruefbuch-android), baut pruefbuch-android danach die App mit diesem Stand.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   release:
+    permissions: { contents: write }
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    outputs: { ver: "${{ steps.v.outputs.ver }}" }
+    outputs: { ver: "${{ steps.v.outputs.ver }}", neu: "${{ steps.v.outputs.neu }}", summe: "${{ steps.zip.outputs.summe }}" }
     steps:
       - name: Quelltext holen
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -24,18 +27,31 @@ jobs:
         run: python -m pip install --quiet cryptography && bash tests/alle.sh
       - name: Version lesen
         id: v
-        run: echo "ver=$(grep -oP '^VERSION = "\K[^"]+' server.py)" >> "$GITHUB_OUTPUT"
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          ver=$(grep -oP '^VERSION = "\K[0-9]+\.[0-9]+\.[0-9]+(?=")' server.py)
+          # Alle Releases lesen statt nach einem zu fragen: Ein Netzfehler darf nicht wie „noch nicht freigegeben“ aussehen
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(any(.assets[]; .name == "update.json")) | .tag_name' > freigegeben.txt
+          neu=ja
+          if grep -qxF "v$ver" freigegeben.txt; then neu=nein; echo "::notice::Version $ver ist schon freigegeben und bleibt unverändert."; fi
+          rm freigegeben.txt
+          echo "ver=$ver" >> "$GITHUB_OUTPUT"; echo "neu=$neu" >> "$GITHUB_OUTPUT"
       - name: ZIP packen (Server, Oberfläche, Tests – ohne docs/, .github/ und Arbeitsdateien)
+        id: zip
+        if: steps.v.outputs.neu == 'ja'
         run: |
           mkdir -p paket/BMA-Servicebuch
           git archive HEAD | tar -x -C paket/BMA-Servicebuch
           (cd paket && zip -qr "../BMA-Servicebuch-${{ steps.v.outputs.ver }}.zip" BMA-Servicebuch)
-      - name: Release
+          echo "summe=$(sha256sum BMA-Servicebuch-*.zip)" >> "$GITHUB_OUTPUT"
+      - name: Release (nicht als „neuestes“ – das setzt erst die Freigabe)
+        if: steps.v.outputs.neu == 'ja'
         env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
         run: |
           gh release delete "v${{ steps.v.outputs.ver }}" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "v${{ steps.v.outputs.ver }}" "BMA-Servicebuch-${{ steps.v.outputs.ver }}.zip" --title "BMA Servicebuch ${{ steps.v.outputs.ver }} (Hauptprogramm)" --notes "Server und Oberfläche für PC bzw. NAS. Die App steht im Repository pruefbuch-android." --latest
+          gh release create "v${{ steps.v.outputs.ver }}" "BMA-Servicebuch-${{ steps.v.outputs.ver }}.zip" --title "BMA Servicebuch ${{ steps.v.outputs.ver }} (Hauptprogramm)" --notes "Server und Oberfläche für PC bzw. NAS. Die App steht im Repository pruefbuch-android." --latest=false
       - name: App bauen lassen (pruefbuch-android)
+        if: steps.v.outputs.neu == 'ja'
         env: { T: "${{ secrets.ANDROID_DISPATCH_TOKEN }}" }
         run: |
           if [ -z "$T" ]; then echo "Kein ANDROID_DISPATCH_TOKEN – App-Bau in pruefbuch-android bitte dort von Hand starten."; exit 0; fi
@@ -44,14 +60,64 @@ jobs:
   # Installationen bauen, prüfen und an das Release hängen. Scheitert das, bleibt das Release mit dem ZIP bestehen.
   installation:
     needs: release
+    if: needs.release.outputs.neu == 'ja'
     permissions: { contents: read }
     uses: ./.github/workflows/installation.yml
   anhaengen:
     name: Installationen an das Release hängen
     needs: [release, installation]
     runs-on: ubuntu-latest
+    permissions: { contents: write }
+    outputs: { summen: "${{ steps.s.outputs.summen }}" }
     steps:
       - uses: actions/download-artifact@v4
         with: { pattern: "installation-*", merge-multiple: true, path: dateien }
       - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
         run: gh release upload "v${{ needs.release.outputs.ver }}" dateien/* --clobber
+      - id: s
+        run: |
+          { echo "summen<<ENDE_SUMMEN"; (cd dateien && sha256sum -- *); echo "ENDE_SUMMEN"; } >> "$GITHUB_OUTPUT"
+  # Einziger Schritt mit dem Schlüssel für Updates. Bewusst ohne fremde Actions und ohne nachgeladene Pakete.
+  freigeben:
+    name: Update freigeben
+    needs: [release, anhaengen]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: freigabe
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", VER: "${{ needs.release.outputs.ver }}" }
+    steps:
+      - name: Quelltext genau dieses Laufs holen
+        run: |
+          git init -q --object-format=sha256 . && git fetch -q --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" "$GITHUB_SHA" && git checkout -q FETCH_HEAD
+          [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ]
+          grep -qxF "VERSION = \"$VER\"" server.py || { echo "::error::Der Lauf gehört nicht zu Version $VER."; exit 1; }
+      - name: Dateien holen und mit den Prüfsummen des Baus vergleichen
+        env: { SUMME_ZIP: "${{ needs.release.outputs.summe }}", SUMMEN: "${{ needs.anhaengen.outputs.summen }}", APP_REPO: "${{ github.repository_owner }}/pruefbuch-android" }
+        run: |
+          mkdir "$RUNNER_TEMP/dateien"
+          gh release download "v$VER" --dir "$RUNNER_TEMP/dateien"
+          curl -fsSL --proto '=https' --proto-redir '=https' -o "$RUNNER_TEMP/dateien/BMA-Servicebuch-$VER.apk" "https://github.com/$APP_REPO/releases/download/v$VER/BMA-Servicebuch-$VER.apk" \
+            || { echo "::error::Die App $VER fehlt in pruefbuch-android. Dort bauen, dann diesen Schritt wiederholen."; exit 1; }
+          printf '%s\n%s\n' "$SUMME_ZIP" "$SUMMEN" > "$RUNNER_TEMP/summen"
+          python3 tools/freigabe.py angaben "$VER" "$RUNNER_TEMP/dateien" "$RUNNER_TEMP/summen" "$RUNNER_TEMP/angaben"
+      - name: Signatur und Version der App prüfen
+        # Zertifikat des Schlüssels seit 1.22.0. Der frühere Schlüssel lag im öffentlichen Repository und gilt als verbraucht.
+        env: { ZERTIFIKAT: df4036e14b342eed6b75760ccb067848d5783bc34317adba54928dbbc72c667a }
+        run: |
+          W=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1); APK="$RUNNER_TEMP/dateien/BMA-Servicebuch-$VER.apk"
+          "$W/apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/zert"
+          [ "$(grep -c 'certificate SHA-256 digest' "$RUNNER_TEMP/zert")" = 1 ] && grep -qF "certificate SHA-256 digest: $ZERTIFIKAT" "$RUNNER_TEMP/zert" || { echo "::error::Die App trägt nicht den gültigen Signaturschlüssel."; exit 1; }
+          "$W/aapt2" dump badging "$APK" | head -n 1 | grep -F "name='de.servicebuch'" | grep -qF "versionName='$VER'" || { echo "::error::Die App hat eine andere Version."; exit 1; }
+      - name: Unterschreiben
+        env: { UPDATE_SCHLUESSEL: "${{ secrets.UPDATE_SCHLUESSEL }}" }
+        run: |
+          [ -n "$UPDATE_SCHLUESSEL" ] || { echo "::error::Das Secret UPDATE_SCHLUESSEL fehlt in der Umgebung „freigabe“ (docs/UPDATE-FREIGABE.md)."; exit 1; }
+          umask 077; trap 'rm -f "$RUNNER_TEMP/k"' EXIT
+          printf '%s\n' "$UPDATE_SCHLUESSEL" > "$RUNNER_TEMP/k"
+          openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/k" -in "$RUNNER_TEMP/angaben.unterschreiben" -out "$RUNNER_TEMP/unterschrift"
+      - name: Mit dem Schlüssel aus dem Programm prüfen, dann veröffentlichen
+        run: |
+          python3 tools/freigabe.py packen "$RUNNER_TEMP/angaben" "$RUNNER_TEMP/unterschrift" "$RUNNER_TEMP/update.json"
+          gh release upload "v$VER" "$RUNNER_TEMP/update.json"
+          gh release edit "v$VER" --latest
