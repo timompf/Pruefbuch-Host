@@ -85,7 +85,9 @@ try:
 
         # PC: Benutzer mit Konto, Technikernamen und Geräten
         pg = anmelden(b, U, 1366, 768, touch=False); abgeglichen(pg); geh(pg, "#/einstellungen/kataloge/symbole"); pg.wait_for_timeout(600)
-        L.pruefe(all(pg.locator("#ein-abschnitte a").nth(i).is_visible() for i in range(7)), "PC: alle 7 Abschnitte der Kataloge sichtbar, nichts hinter „Mehr“")
+        L.pruefe(pg.locator("#ein-abschnitte > a:visible").count() == 8, "PC: alle 8 Abschnitte der Kataloge sichtbar, nichts hinter „Mehr“", pg.locator("#ein-abschnitte > a:visible").all_inner_texts())
+        stil = pg.add_style_tag(content="*{font-family:'DejaVu Sans',Verdana,sans-serif!important}"); pg.set_viewport_size({"width": 1365, "height": 768}); pg.wait_for_timeout(400)
+        L.pruefe(pg.locator("#ein-abschnitte > a:visible").count() == 8, "auch mit breiter Schrift (Linux, GitHub)", pg.locator("#ein-abschnitte > a:visible").all_inner_texts()); stil.evaluate("e => e.remove()"); pg.set_viewport_size({"width": 1366, "height": 768}); pg.wait_for_timeout(300)
         L.pruefe(pg.is_visible(".einstellnav") and not pg.is_visible("#an-handy") and not pg.is_visible(".ein-unter") and pg.locator(".einstellnav").bounding_box()["height"] < 768 - 64, "PC: Menü links ganz sichtbar, ohne Rollen")
         tid = req(U.host, "/api/benutzer", {"login": "tina", "name": "Tina Test", "rolle": "Techniker", "passwort": "start12345"}, U.tok["admin"])[1]["id"]
         tk = req(U.host, "/api/anmelden", {"login": "tina", "passwort": "start12345", "geraet": "Firefox"})[1]["token"]; req(U.host, "/api/passwort", {"alt": "start12345", "neu": "tinageheim1"}, tk)
