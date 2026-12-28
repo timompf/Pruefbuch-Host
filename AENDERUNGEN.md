@@ -5,6 +5,12 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Hinweis auf neue Versionen (28.12.2026)
+- **Mein Bereich und Einstellungen › Server & Sicherung › Updates:** Der Server sucht täglich bei GitHub und meldet dem Administrator eine neue Version mit ihren Neuerungen. Abschaltbar; „Jetzt suchen“ geht jederzeit. Installiert wird vorerst wie bisher von Hand.
+- **Sicher trotz öffentlichem Repository:** Gemeldet wird nur, was freigegeben und unterschrieben ist (Ed25519). Es gehen keine Daten des Servicebuchs an GitHub.
+- **Release:** Eine neue Version erreicht die Geräte erst nach der Bestätigung auf GitHub; eine freigegebene Version wird nie überschrieben. Ablauf: `docs/UPDATE-FREIGABE.md`.
+- Dateien: `lib/aktualisierung.py`, `web/js/updates.js`, `tools/freigabe.py`, `tools/update_schluessel.sh`, `docs/UPDATE-FREIGABE.md` (neu), `server.py`, `web/js/meinbereich.js`, `web/js/einstellungen.js`, `web/sw.js`, `web/wiki.json`, `.github/workflows/release.yml`. Tests: `aktualisierung_test`, `server_test_update`, `browser_update`.
+
 ## Version 1.29.0 – Server als Docker-Anwendung (28.12.2026)
 
 ### Server als Docker-Anwendung (28.12.2026)

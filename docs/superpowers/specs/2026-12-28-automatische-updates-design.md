@@ -1,6 +1,6 @@
 # Automatische Updates über GitHub – Entwurf
 
-Stand 28.12.2026, **noch nicht freigegeben**. Auftrag (Timon): „können wir für alles eine update benachrichtigung und ein automatisches update über das githuhb repository einrichten?“ „Alles“ heißt hier: jede Installationsart von Server und Laptop sowie die Android-App.
+Stand 28.12.2026, **Weg A freigegeben** (Timon, 28.12.2026: „A. achte dabei besonders auf sicherheit, da das repository öffentlich ist“). Auftrag (Timon): „können wir für alles eine update benachrichtigung und ein automatisches update über das githuhb repository einrichten?“ „Alles“ heißt hier: jede Installationsart von Server und Laptop sowie die Android-App.
 
 ## Ziel
 Eine freigegebene Version kommt ohne Handarbeit auf alle Geräte. Wo das System das nicht zulässt, meldet das Programm die neue Version und braucht höchstens eine Bestätigung.
@@ -27,6 +27,22 @@ Eine freigegebene Version kommt ohne Handarbeit auf alle Geräte. Wo das System 
 3. Er prüft, dass ZIP, MSI, Flatpak, `.run` **und** APK mit gleicher Version vorliegen, und hängt `update.json` an das Release: Version, kurze Neuerungen, je Datei Name, Größe und SHA-256.
 4. `update.json` ist mit Ed25519 unterschrieben. Der private Schlüssel liegt nur als Secret in der Umgebung `freigabe`, der öffentliche im Programm. Geprüft wird vor jeder Installation. Die Prüfsumme von GitHub allein reicht nicht: Wer ein Release austauschen kann, tauscht auch sie aus.
 5. Ohne gültige Unterschrift gibt es weder Hinweis noch Update. Niedrigere Versionen werden abgelehnt.
+
+## Sicherheit bei öffentlichem Repository
+Der Quelltext und alle Prüfungen sind bekannt; geschützt ist allein der Schlüssel.
+
+| Angriff | Schutz |
+|---|---|
+| Pull Request von Fremden will an den Schlüssel | Secret liegt nur in der Umgebung `freigabe`: nur Branch `main`, nur nach Bestätigung durch den Besitzer. Der Schritt nutzt keine fremden Actions und lädt keine Pakete nach |
+| Datei am Release wird ausgetauscht | vor der Freigabe: Vergleich mit den Prüfsummen des Baus; danach: Größe und SHA-256 aus den unterschriebenen Angaben |
+| Fremde App unter unserem Namen | Freigabe prüft das Zertifikat der APK; der frühere, öffentlich gewordene Schlüssel wird abgelehnt |
+| Alte Version mit bekannter Lücke anbieten | gleiche und ältere Versionen werden immer abgelehnt |
+| Umleitung auf fremde Server, manipulierte Dateinamen | nur https zu GitHub; Adressen und Namen bildet das Programm selbst |
+| Schadtext in den Neuerungen | Länge begrenzt, Ausgabe nur über `esc()` |
+| Serverdienst übernommen, will über das Update Administratorrechte | Teil 2: Die Aufgabe mit Rechten lädt und prüft selbst, in einem Ordner, den der Dienst nicht beschreiben kann |
+| Schlüssel wird bekannt | Reserveschlüssel, offline aufbewahrt, ist schon in allen Geräten hinterlegt |
+
+**Restrisiken:** Wer das GitHub-Konto des Besitzers übernimmt, kann freigeben (deshalb Zwei-Faktor-Anmeldung). Wer das Netz stört, kann Updates verzögern, aber keine falschen einspielen. Schadcode, der unbemerkt nach `main` gelangt und freigegeben wird, erkennt keine Unterschrift.
 
 ## Reihenfolge
 Der Server prüft täglich bei GitHub und aktualisiert sich zuerst. Gekoppelte Geräte erfahren beim Abgleich die Version ihres Servers und gehen **höchstens bis zu dieser**. So kommt die App nie vor dem Server an; das ist auch für „https ist Pflicht“ (#136) nötig. Ein nicht gekoppelter Laptop prüft selbst.
@@ -63,7 +79,7 @@ Der Serverdienst selbst bekommt keine zusätzlichen Rechte. Er legt nur einen Wu
 3. Windows-Laptop, Flatpak-Quelle, Docker-Image
 4. Android-App (eigener Pull Request in pruefbuch-android)
 
-Teil 1 baut auf #136 auf.
+Teil 1 ist umgesetzt: Freigabe, Prüfung und Hinweis; geladen und installiert wird bis Teil 2 von Hand.
 
 ## Prüfung
 Automatisch: Unterschrift falsch, Datei verändert, ältere Version, Abbruch beim Laden, kein Internet, kaputte neue Version (Rückkehr zur alten), Gerät nie neuer als Server. Installationen auf GitHub gegen eine nachgestellte Update-Quelle. Von Hand (Timon): Android-Bestätigung am echten Handy, Flatpak-Nachfrage, NAS.
