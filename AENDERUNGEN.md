@@ -5,6 +5,15 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### https ist Pflicht (28.12.2026)
+- **Alle Verbindungen aus dem Netz laufen verschlüsselt** – App, Laptop und Browser. Derselbe Port wie bisher (8080) nimmt https an, auch wenn Port 8443 gesperrt ist. Wer `http://…` öffnet, wird umgeleitet; Anmeldung und Daten über http weist der Server ab. Nur der Server-PC selbst darf weiter `http://localhost:8080` verwenden.
+- **Schon gekoppelte Geräte** wechseln beim nächsten Abgleich von selbst auf https, ohne neu zu koppeln. Ist die App neuer als der Server, sendet sie über http nichts mehr; Änderungen bleiben auf dem Gerät, bis der Server aktualisiert ist.
+- **Adresse von Hand eingetippt:** Die App sucht zuerst https, zeigt den Fingerabdruck des Zertifikats und sendet Code und Passwort erst nach der Bestätigung. Den Port muss niemand kennen.
+- **Browser:** Wegen des eigenen Zertifikats warnt er beim ersten Aufruf; „Zertifikat herunterladen“ unter Einstellungen › Mein Konto › Meine Geräte. Anmelden ist einmal neu nötig. Was unter der alten Adresse noch nicht gesendet ist, wird vor der Umleitung als Abgleichsdatei angeboten.
+- **Reverse-Proxy:** muss `X-Forwarded-Proto: https` mitsenden oder den Server über https ansprechen.
+- Das Zertifikat entsteht jetzt immer, auch ohne das Paket `cryptography` und ohne openssl.
+- Dateien: `server.py`, `lib/kopplung.py`, `lib/zertifikat.py` (neu), `web/umzug.html`, `web/js/umzug.js` (neu), `web/js/koppeln.js`, `web/js/app.js`, `web/js/einstellungen.js`, `web/js/speicher.js`, `web/wiki.json`, `docker/LIESMICH.md`, `docker-compose.yml`. Tests: `tests/sicherheit_test.py`, `tests/zertifikat_test.py`, `tests/browser_umzug_https.py` (neu).
+
 ## Version 1.29.0 – Server als Docker-Anwendung (28.12.2026)
 
 ### Server als Docker-Anwendung (28.12.2026)

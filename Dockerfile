@@ -1,6 +1,6 @@
 # BMA Servicebuch als Server im Container. Starten: docker compose up -d --build   (Anleitung: docker/LIESMICH.md)
 FROM python:3.12-slim
-# openssl erzeugt das Zertifikat für https (Geräte), Chromium wandelt Protokolle für den Mail-Versand in PDF, Ghostscript verkleinert und liest Pläne
+# openssl erzeugt das Zertifikat für https, Chromium wandelt Protokolle für den Mail-Versand in PDF, Ghostscript verkleinert und liest Pläne
 RUN apt-get update \
  && apt-get install -y --no-install-recommends chromium fonts-dejavu-core ghostscript openssl \
  && rm -rf /var/lib/apt/lists/*

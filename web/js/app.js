@@ -45,6 +45,7 @@ import { klaerungAnsicht, offeneKlaerungen } from './klaerungsansicht.js';
 import * as VS from './vorschlaege.js';      // Änderungsvorschläge zu Stammdaten (21.12.2026)
 import { wikiAnsicht, wikiLaden, anleitungLink } from './wiki.js';
 import { qrOeffnen } from './qr.js';
+import { mitZertifikat as zertifikatFragen } from './koppeln.js';
 import { listenAnsicht, kalenderAnsicht, statistikAnsicht, eigenerTermin, berichtWaehlen } from './listen.js';
 import { intervallVon } from './kundenplan.js';
 import { vorgangBeenden } from './vorortui.js';
@@ -256,7 +257,7 @@ async function koppelSeite(g, meldung = '', zurueck = false) {
   document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1>${meldung ? `<p class="hinweis">${esc(meldung)}</p>` : ''}<p><b>Gerät mit dem Server koppeln.</b> Dafür brauchst du einen Einmal-Code für dein Konto:
     Dein Administrator zeigt ihn als QR-Code (Einstellungen › Geräte & Abgleich › Kopplung › „Gerät koppeln …“) – oder du forderst ihn unten selbst an.</p>
     <form id="kop">${bt ? `<fieldset class="feld"><legend>Verbindung zum Server</legend><label class="radio"><input type="radio" name="weg" value="netz" checked> Netzwerk (WLAN, VPN)</label> <label class="radio"><input type="radio" name="weg" value="bt"> Bluetooth (PC in der Nähe, ohne Netzwerk)</label></fieldset>` : ''}
-    <div data-weg="netz">${felder([['url', 'Adresse des Servers', 'text', { platz: 'z. B. http://servicebuch:8080', std: g.server && !g.server.startsWith('Bluetooth') ? g.server : '' }]])}</div>
+    <div data-weg="netz">${felder([['url', 'Adresse des Servers', 'text', { platz: 'z. B. servicebuch:8080', std: g.server && !g.server.startsWith('Bluetooth') ? g.server : '' }]])}</div>
     ${bt ? `<div data-weg="bt" hidden><label class="feld"><span>PC mit dem Servicebuch (in Android per Bluetooth gekoppelt)</span>${btAuswahl('kop-bt', g.bt?.adresse)}</label></div>` : ''}
     ${felder([['code', 'Kopplungscode (8 Zeichen)', 'text', { platz: 'ABCD-2345' }], ['name', 'Name dieses Geräts', 'text', { std: geraetName() }]])}
     <p class="fehler" aria-live="polite"></p><div class="knopfreihe"><button type="button" class="b" id="kop-qr">QR-Code scannen</button><button class="b primaer">Koppeln</button></div>
@@ -274,16 +275,7 @@ async function koppelSeite(g, meldung = '', zurueck = false) {
     else { x.adresse = $('#f-url').value.trim(); if (!x.adresse) throw new Error('Bitte die Adresse des Servers angeben.'); }
     return x;
   };
-  const f = $('#kop > .fehler'), mitZertifikat = async (tun, daten) => {
-    try { return await tun(daten); }
-    catch (e) {
-      if (!(e.extra?.zertifikat && e.extra.fingerabdruck)) throw e;
-      const fp = e.extra.fingerabdruck.replace(/(..)(?=.)/g, '$1:').toUpperCase();
-      f.textContent = '';
-      if (await frage('Zertifikat des Servers', `${e.message} Fingerabdruck (SHA-256): ${fp}. Diesem Server dauerhaft vertrauen?`, 'Vertrauen')) return tun({ ...daten, vertrauen: true, fingerabdruck: e.extra.fingerabdruck });
-      return null;
-    }
-  };
+  const f = $('#kop > .fehler'), mitZertifikat = (tun, daten) => zertifikatFragen(d => { f.textContent = 'Verbinde …'; return tun(d).finally(() => { f.textContent = ''; }); }, daten);
   const koppeln = async daten => {
     f.textContent = 'Kopple …';
     try {

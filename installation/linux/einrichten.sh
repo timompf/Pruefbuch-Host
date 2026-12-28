@@ -136,7 +136,7 @@ if [ -n "$FW" ]; then
 fi
 echo
 echo "Fertig: Der Server läuft und startet bei jedem Hochfahren."
-echo "  Oberfläche:  http://localhost:$PORT   (andere Geräte: http://$(uname -n):$PORT)"
+echo "  Oberfläche:  http://localhost:$PORT   (andere Geräte: https://$(uname -n):$PORT)"
 echo "  Daten:       $ORDNER   (in die Datensicherung aufnehmen)"
 [ "$NEU" = 1 ] && [ -z "$VON" ] && echo "  Im Browser zuerst den Administrator anlegen – am besten sofort."
 exit 0
