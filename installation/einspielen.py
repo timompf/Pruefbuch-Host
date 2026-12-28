@@ -70,10 +70,10 @@ def msi_laeuft(pid):
 
 def nachsehen(st, ablage):
     """Windows: Ergebnis des zuletzt gestarteten Setups. None = es läuft noch."""
+    if msi_laeuft(st.get("pid")):       # zuerst: Die neuen Dateien liegen schon da, bevor sich zeigt, ob der Dienst damit startet
+        return None
     if version() == st.get("version"):
         st = dict(st, ergebnis="ok", gescheitert="", text="")
-    elif msi_laeuft(st.get("pid")):
-        return None
     else:
         st = dict(st, ergebnis="fehler", text="Version %s ließ sich nicht einspielen, die bisherige läuft weiter. Einzelheiten: %s" % (st.get("version"), os.path.join(ablage, "msi.log")))
     shutil.rmtree(os.path.join(ablage, "laden"), ignore_errors=True)

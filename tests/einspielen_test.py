@@ -119,6 +119,7 @@ if os.name != "nt":
         run = U.suchen()["dateien"]["run"]; U.suchen = lambda: {"version": "2.0.0", "dateien": {"msi": run}}
         E.main(o, a, um(3)); pruefe(len(gestartet) == 1 and st()["ergebnis"] == "laeuft" and st()["pid"] == 77, "Setup gestartet, Ergebnis offen", st())
         E.main(o, a, um(3, 5)); pruefe(len(gestartet) == 1 and st()["ergebnis"] == "laeuft", "solange es läuft, geschieht nichts")
+        E.version = lambda: "2.0.0"; E.main(o, a, um(3, 6)); pruefe(st()["ergebnis"] == "laeuft", "neue Dateien allein sind noch kein Erfolg", st()); E.version = lambda: "1.0.0"
         laeuft[0] = False; E.main(o, a, um(3, 10)); pruefe(st()["ergebnis"] == "fehler" and "msi.log" in st()["text"] and os.listdir(a) == ["stand.json"], "alte Version noch da: gescheitert", st())
         E.main(o, a, um(3, tag=29)); pruefe(len(gestartet) == 1, "nächste Nacht nicht erneut")
         json.dump(dict(A, jetzt=J), open(wunsch, "w")); E.main(o, a, um(12, tag=29)); E.version = lambda: "2.0.0"; E.main(o, a, um(12, 5, tag=29))
