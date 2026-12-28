@@ -31,10 +31,10 @@ export async function terminDialog(t = null, vor = {}) {
   const P = au ? PH.phasenDesAuftrags(au.id, [...liste('einsatz', e => e.auftrag === au.id).map(e => ({ ...e, quelle: 'einsatz' })), ...liste('pruefung', p => p.auftrag === au.id).map(p => ({ ...p, quelle: 'pruefung' }))]) : [];
   const AN = au ? F.auftragAnlagen(au) : (vor.anlage ? [vor.anlage] : []);
   // Vorgabe 19.12.2026 (22:20): Zweck aus dem Schritt, aus dem der Termin angelegt wird; die Anlage, wenn der Auftrag nur eine hat
-  const ph0 = vor.vorgang ? P.find(p => p.id === vor.vorgang) : null, zweck = VB.terminZweck(ph0?.art, F.listen().terminzweck);
+  const ph0 = vor.vorgang ? P.find(p => p.id === vor.vorgang) : null, zweck = VB.terminZweck(ph0?.art, F.terminArten('anlage'));
   const w = { art: zweck || 'Sonstiges', datum: heute(), techniker: au?.techniker || '', ...(AN.length === 1 ? { anlage: AN[0] } : {}), ...(vor.vorgang && !vor.anlage && hol(vor.vorgang)?.anlage ? { anlage: hol(vor.vorgang).anlage } : {}), ...vor, ...(t || {}), wdh: '' };   // aus einer Phase: deren Anlage
   let id = null;
-  const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin', `<div class="raster">${felder([['art', 'Zweck', 'liste', { werte: F.listen().terminzweck, pflicht: true }], ['datum', 'Datum', 'datum', { pflicht: true }],
+  const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin', `<div class="raster">${felder([['art', 'Art', 'liste', { werte: F.terminArten('anlage'), pflicht: true }], ['datum', 'Datum', 'datum', { pflicht: true }],
       ['zeit', 'Uhrzeit von', 'zeit'], ['bis', 'bis', 'zeit'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }],
       ['anlage', 'Anlage', 'wahl', { werte: AN.map(a => [a, hol(a) ? F.anlageTitel(hol(a), true) : a]) }], ['vorgang', 'Schritt (optional)', 'wahl', { werte: P.map(p => [p.id, PH.reiterName(p) + (p.titel ? ' · ' + p.titel : '')]) }],
       ['notiz', 'Bemerkung', 'textlang', { zeilen: 2, max: 2000 }], ...(t ? [['erledigt', 'erledigt', 'check']] : [['wdh', 'Wiederholung', 'wahl', { werte: [['', 'keine'], ...Object.entries(SE.REGELN)] }]])], w, 'te-')}

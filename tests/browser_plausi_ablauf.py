@@ -87,7 +87,7 @@ try:
         with abschnitt(pg, "Stunden, Zeiten, Material"):
             gehe("/auftrag/auC/zeiten", '[data-a="buStunde"]'); pg.click('[data-a="buStunde"]'); pg.wait_for_selector("dialog[open]")
             fuell(pg, datum=T(1), std="8"); L.pruefe("Zukunft" in fehler(pg), "Stunden in der Zukunft abgewiesen")
-            fuell(pg, datum=T(0), std="20"); fehler(pg); zu(pg)
+            fuell(pg, datum=T(0), std="20"); fehler(pg); fehler(pg); zu(pg)      # seit 28.12.2026 Rückfrage ab 10 h: der zweite Klick bucht
             gehe("/auftrag/auA/zeiten", '[data-a="buStunde"]'); pg.click('[data-a="buStunde"]'); pg.wait_for_selector("dialog[open]")
             fuell(pg, datum=T(0), std="6"); f = fehler(pg); L.pruefe("24" in f and "20" in f, "Tagessumme über alle Aufträge höchstens 24 h", f); zu(pg)
             speichere(pg, "auftrag", "auC", {"vo_x1": {"datum": T(-1), "von": "08:00", "bis": "10:00", "techniker": "Ada Admin"}})

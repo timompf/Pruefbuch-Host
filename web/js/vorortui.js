@@ -1,7 +1,7 @@
 // BMA Servicebuch – Starten, Pausieren, Fortsetzen der Vorgänge (Spec 2026-12-14, C „Pausieren“).
 // Vor-Ort-Einträge stehen je Eintrag in einem Feld vo_<id> am Ziel des Vorgangs (vorort.js: vorgangZiel):
 // Prüfung oder Einsatz mit Auftrag → am Auftrag, sonst am Vorgang selbst. `status` bleibt unverändert; pausiert ist ein eigenes Feld.
-import { A, UI, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, komma, toast } from './kern.js';
+import { A, UI, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, komma, toast, bestaetigen } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
@@ -89,14 +89,17 @@ export function internerAuftragFertig(id) {
   return true;
 }
 /** Pausieren: schließt den offenen Eintrag des eigenen Technikers von heute. Am Auftrag: fehlen für heute Stunden, fragt ein Dialog. */
-/** Stundenzeilen vor dem Speichern: kein Tag in der Zukunft, je Techniker und Tag höchstens 24 h einschließlich Fahrzeit – über alle Aufträge */
-export function tagPruefen(zeilen) {
-  const B = liste('buchung', b => b.typ === 'stunde' && !b.weg);
+/** Stundenzeilen vor dem Speichern: kein Tag in der Zukunft, je Techniker und Tag höchstens 24 h einschließlich Fahrzeit – über alle Aufträge.
+ *  Ab 10 h fragt der Dialog d nach, der zweite Klick bestätigt. */
+export function tagPruefen(zeilen, d) {
+  const B = liste('buchung', b => b.typ === 'stunde' && !b.weg), lang = new Map();
   zeilen.forEach((z, i) => {
     if (AG.inZukunft(z.datum, heute())) throw new Error('Stunden bitte erst buchen, wenn sie geleistet sind: Das Datum liegt in der Zukunft.');
     const da = AG.tagesSumme([...B, ...zeilen.slice(0, i).map(x => ({ ...x, typ: 'stunde' }))], z.datum, z.techniker, gleich), neu = (+z.std || 0) + (+z.fahrzeit || 0);
     if (da + neu > 24) throw new Error(`${z.techniker} hätte am ${de(z.datum)} mehr als 24 h: ${komma(da, 2)} h sind schon gebucht (alle Aufträge, mit Fahrzeit), dazu kämen ${komma(neu, 2)} h.`);
+    lang.set(`${z.datum} ${PE.schluessel(z.techniker)}`, AG.langerTag(z.techniker, de(z.datum), Math.round((da + neu) * 100) / 100));
   });
+  bestaetigen(d, [...lang.values()].filter(Boolean).join(' '));
 }
 export async function vorgangPausieren(quelle, id) {
   const z = ziel(quelle, id); if (!z) { if (auftragFehlt(quelle, id)) toast(FEHLT, 'fehler'); return; }
@@ -110,7 +113,7 @@ export async function vorgangPausieren(quelle, id) {
   await dialog('Stunden für heute', `<p class="mut">Für heute (${esc(t)}) ist am Auftrag ${esc(au.nummer || '')} noch keine Stundenbuchung erfasst. Vorschlag: die Zeit vor Ort, gerundet auf halbe Stunden.</p>
     <div class="raster">${felder([['std', 'Stunden', 'zahl', { pflicht: true, platz: 'z. B. 7,5' }]], { std: komma(V.vorschlagStunden(min), 2) }, 'vs-')}</div>`, {
     okText: 'Speichern', abbrechen: 'Später', beiOk: d => {
-      pflicht(d); const z2 = BU.stundenZeile({ datum: h, techniker: t, std: lesen(d).std }); tagPruefen([z2]);
+      pflicht(d); const z2 = BU.stundenZeile({ datum: h, techniker: t, std: lesen(d).std }); tagPruefen([z2], d);
       return speichere('buchung', null, { ...z2, auftrag: z.id, ...(an ? { anlage: an } : {}), ...(vg ? { vorgang: vg } : {}), nachweis: 'offen', von: t, erfasst: jetztIso() });
     }
   });
@@ -157,7 +160,7 @@ A.voStundenAus = async el => {
       const W = [...d.querySelectorAll('#vs-liste tr[data-zeile]')].filter(tr => tr.querySelector('[data-an]').checked).map(tr => ({ z: VS[+tr.dataset.zeile], std: tr.querySelector('[data-std]').value }));
       if (!W.length) throw new Error('Bitte mindestens eine Zeile wählen.');
       const Z = W.map(({ z, std }) => ({ z, zeile: BU.stundenZeile({ datum: z.datum, techniker: z.techniker, std }) }));      // prüft alle Zeilen, bevor eine gespeichert wird
-      tagPruefen(Z.map(x => x.zeile));
+      tagPruefen(Z.map(x => x.zeile), d);
       for (const { z, zeile } of Z) { const an = (z.vorgang && hol(z.vorgang)?.anlage) || AN[0];
         speichere('buchung', null, { ...zeile, auftrag: id, ...(an ? { anlage: an } : {}), ...(z.vorgang ? { vorgang: z.vorgang } : {}), nachweis: 'offen', von: techniker(), erfasst: jetztIso() }); }
       return Z.length;
