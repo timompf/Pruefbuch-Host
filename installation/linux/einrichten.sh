@@ -63,7 +63,12 @@ HIER=$(cd "$(dirname "$0")" && pwd)
 inst() { "$PY" -I "$HIER/programm/installiert.py" "$@"; }
 # Schreibzugriffe im Datenordner als Dienstkonto: Der Ordner gehört dem Dienst, root dürfte dort in untergeschobene Verweise schreiben (automatische Updates).
 # als_dienst PROGRAMMORDNER …
-als_dienst() { d=$1; shift; runuser -u "$NUTZER" -- "$PY" -I "$d/installiert.py" "$@"; }
+als_dienst() {   # Kontowechsel mit Python: runuser fehlt auf sehr kleinen Systemen (z. B. Fedora ohne util-linux)
+  d=$1; shift
+  "$PY" -I -c 'import os, pwd, sys
+k = pwd.getpwnam(sys.argv[1]); os.initgroups(k.pw_name, k.pw_gid); os.setgid(k.pw_gid); os.setuid(k.pw_uid)
+os.environ["HOME"] = k.pw_dir; os.execv(sys.executable, [sys.executable, "-I"] + sys.argv[2:])' "$NUTZER" "$d/installiert.py" "$@"
+}
 einrichten() { if [ -n "$VON" ]; then inst einrichten "$@"; else als_dienst "$PROG.neu" einrichten "$@"; fi; }
 
 inst darf --ordner "$ORDNER" || ende "Es ist schon eine neuere Version installiert."
