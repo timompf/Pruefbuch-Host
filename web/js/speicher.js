@@ -83,6 +83,13 @@ function persist(recs, weg = []) {
   });
 }
 
+/** Nur lesen, was in diesem Browser liegt (umzug.js): kein Abgleich, keine Anfrage an den Server → Zahl der nicht gesendeten Änderungen und Dateien */
+export async function bestandLesen() {
+  idb = await oeffnen();
+  for (const r of await req(tx('daten').getAll())) einsetzen(r);
+  const sitz = await metaHol('sitzung'); if (sitz) Object.assign(S, { benutzer: sitz.benutzer, kennung: sitz.kennung || '' });
+  return { aenderungen: ausstehend().length, dateien: (await warteschlange()).length };
+}
 export async function start() {
   idb = await oeffnen();
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});

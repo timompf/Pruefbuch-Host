@@ -146,7 +146,7 @@ def bt_starten():
     import btbruecke
     adr = str(S.cfg.get("adresse") or "")
     return btbruecke.start(int(S.cfg["port"]), int(m_zahl("bt_kanal", 22)), "127.0.0.1" if adr in ("", "0.0.0.0", "::") else adr,
-                           tls=bool(S.cfg.get("zertifikat") and S.cfg.get("schluessel")))
+                           tls=False)          # auf diesem Rechner selbst nimmt der Server http an
 
 
 def bt_status():
@@ -330,7 +330,7 @@ def host_hub(h, m, t, q, ich):
         if g:
             aus["umbinden"] = {"an": g["name"]}
         if S.HTTPS:
-            aus["https"] = dict(S.HTTPS)        # das Gerät wechselt selbst auf https (Zertifikat über den Fingerabdruck fest hinterlegt)
+            aus["https"] = dict(S.HTTPS, port=h.https_port())        # das Gerät wechselt selbst auf https (Zertifikat über den Fingerabdruck fest hinterlegt)
         if ich["hub_art"] != "status":      # Mail-Einstellungen ohne Passwort (es verlässt den Server nicht), nur mit dem Daten-Kennwort
             km = d.execute("SELECT d FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
             aus["kontomail"] = {"d": km["d"]} if km else None
@@ -665,12 +665,12 @@ def verbinden(basis, fingerabdruck="", timeout=30):
     return c
 
 
-def zert_fingerabdruck(basis):
+def zert_fingerabdruck(basis, timeout=8):
     u = urlparse(basis)
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
-    with socket.create_connection((u.hostname, u.port or 443), timeout=8) as s:
+    with socket.create_connection((u.hostname, u.port or 443), timeout=timeout) as s:
         with ctx.wrap_socket(s, server_hostname=u.hostname) as t:
             return hashlib.sha256(t.getpeercert(binary_form=True) or b"").hexdigest()
 
@@ -703,12 +703,68 @@ def server_pruefen(basis, fingerabdruck=""):
     return x
 
 
+def klartext(basis):
+    """Ginge die Verbindung unverschlüsselt durchs Netz? http ja; dieser Rechner selbst (127.0.0.1, auch der Bluetooth-Tunnel der App) nein."""
+    u = urlparse(basis or "")
+    return u.scheme == "http" and not re.fullmatch(r"localhost|127(\.\d{1,3}){3}|::1", u.hostname or "")
+
+
+def https_suchen(netz):
+    """Bietet der Server unter dieser http-Adresse auch https an? Gefragt werden der Port, den er in seinem Status nennt, der eingetippte und 8443;
+    gesendet wird dabei nichts Vertrauliches. → (https-Adresse, Fingerabdruck, von diesem Gerät anerkannt?) oder None."""
+    u = urlparse(netz)
+    try:
+        st = server_pruefen(netz)
+    except Fehler:
+        st = {}                          # z. B. der https-Port ohne „https://“ eingetippt
+    ports = [st.get("https"), u.port or 443, 8443]
+    for port in dict.fromkeys(p for p in ports if isinstance(p, int) and 0 < p < 65536):
+        neu = "https://%s:%d" % (u.hostname if ":" not in u.hostname else "[%s]" % u.hostname, port)
+        try:
+            fp = zert_fingerabdruck(neu, timeout=4)
+            x = server_pruefen(neu, fp)
+        except (OSError, Fehler):
+            continue
+        if st.get("kennung") and x.get("kennung") != st["kennung"]:
+            continue                     # dort läuft ein anderes Servicebuch
+        try:
+            server_pruefen(neu)
+            return neu, fp, True         # Zertifikat einer anerkannten Zertifizierungsstelle
+        except Fehler:
+            return neu, fp, False
+    return None
+
+
+def netz_absichern(netz, fp):
+    """http-Adresse eingetippt: durch die https-Adresse desselben Servers ersetzen (Zertifikat vom Benutzer bestätigt, schon hinterlegt oder
+    anerkannt). Bietet der Server kein https an, bleibt es bei einer Fehlermeldung (Vorgabe 28.12.2026: https ist Pflicht). → (Adresse, Fingerabdruck)"""
+    if not klartext(netz):
+        return netz, fp
+    h = https_suchen(netz)
+    if h:
+        neu, ist, anerkannt = h
+        if ist in (fp, m_hol("hub_fp")):
+            return neu, ist
+        if anerkannt:
+            return neu, ""
+        raise Fehler(409, "Der Server bietet eine verschlüsselte Verbindung an (%s) – mit eigenem Zertifikat, das dieses Gerät noch nicht kennt. Den Fingerabdruck zeigt der Server "
+                          "unter Einstellungen › Geräte & Abgleich › Kopplung. Stimmt er überein, kann ihm dieses Gerät dauerhaft vertrauen." % neu, {"zertifikat": True, "fingerabdruck": ist})
+    server_pruefen(netz)                 # nicht erreichbar bzw. kein Servicebuch: das ist dann die Meldung
+    raise Fehler(409, NUR_HTTP % netz)
+
+
+NUR_HTTP = ("Der Server ist unter %s nur unverschlüsselt (http) erreichbar. Das Gerät sendet darüber keine Daten. "
+            "Bitte das Servicebuch am Server aktualisieren, dann nimmt er dort auch https an.")
+
+
 def anfrage(m, p, daten=None, roh=None, timeout=30, basis=None, fp=None, token=None):
     """Anfrage an den gekoppelten Server – über das Netzwerk oder über Bluetooth (ziel). Netz = nicht erreichbar, HostFehler = der Server hat abgelehnt."""
     if not basis:
         w, basis, fp0 = ziel()
         fp = fp0 if fp is None else fp
     fp = fp or ""
+    if klartext(basis) and p.split("?")[0] != "/api/hub/stamm":
+        raise HostFehler(426, NUR_HTTP % basis)      # noch über http gekoppelt: nur die Stammdaten fragen, sie nennen den https-Port (auf_https)
     tok = (m_hol("hub_token") if p.split("?")[0] in STATUS_PFADE else daten_token()) if token is None else token
     kopf, body = {"Accept": "application/json"}, None
     if tok:
@@ -736,6 +792,16 @@ def anfrage(m, p, daten=None, roh=None, timeout=30, basis=None, fp=None, token=N
     if code >= 400:
         raise HostFehler(code, (x.get("fehler") if isinstance(x, dict) else "") or "Fehler %d" % code, x if isinstance(x, dict) else {})
     return x
+
+
+def anfrage_passwort(p, daten):
+    """Anfrage mit Passwort an den gekoppelten Server: spricht ihn das Gerät noch über http an, vorher auf https wechseln, soweit er es anbietet."""
+    if ziel()[0] == "netz" and m_hol("hub_adresse").startswith("http://"):
+        try:
+            auf_https(anfrage("GET", "/api/hub/stamm", timeout=15, token=m_hol("hub_token")).get("https"))
+        except (Netz, HostFehler):
+            pass                         # den Fehler meldet die eigentliche Anfrage
+    return anfrage("POST", p, daten, timeout=15)
 
 
 STATUS_PFADE = ("/api/hub/stamm", "/api/hub/schluessel", "/api/hub/umbunden")     # dafür genügt das Status-Kennwort (auch bei verschlossenen Daten)
@@ -965,7 +1031,7 @@ def entsperren(b, pw, ueber_server=False):
             T.schluessel = key
     elif key is None:
         try:
-            x = anfrage("POST", "/api/hub/schluessel", {"passwort": pw, "dtoken_neu": not m_hol("hub_dtoken")}, timeout=15)
+            x = anfrage_passwort("/api/hub/schluessel", {"passwort": pw, "dtoken_neu": not m_hol("hub_dtoken")})
         except Netz:
             if p:
                 raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
@@ -1145,6 +1211,7 @@ def status():
     b = d.execute("SELECT name,login FROM benutzer WHERE id=?", (m_hol("hub_gebunden"),)).fetchone()
     tage = int(S.cfg.get("offline_tage", 14) or 0)
     return {"geraet": True, "app": bool(S.cfg.get("app")), "version": S.VERSION, "gekoppelt": gekoppelt(), "server": m_hol("hub_adresse"), "fingerabdruck": bool(m_hol("hub_fp")),
+            "klartext": gekoppelt() and klartext(m_hol("hub_adresse")),
             "gebunden": b["name"] if b else "", "login": b["login"] if b else "", "eingerichtet": d.execute("SELECT COUNT(*) FROM benutzer").fetchone()[0] > 0,
             "zuletzt": m_hol("hub_zuletzt"), "kontakt": m_zahl("hub_kontakt"), "offline_tage": tage, "frist": frist_abgelaufen(), "fehler": m_hol("hub_fehler"),
             "frist_rest": max(0, int(tage * 86400 - (time.time() - m_zahl("hub_kontakt", time.time())))) if gekoppelt() and tage > 0 else None,
@@ -1218,6 +1285,7 @@ def ziel_aus(x):
             raise Fehler(409, "Das Zertifikat des Servers passt nicht zum Kopplungs-QR. Bitte beim Administrator prüfen (falscher Server?).")
         fp = ist
     if netz and x.get("weg") != "bt":
+        netz, fp = netz_absichern(netz, fp)
         fp = fp or (m_hol("hub_fp") if netz == m_hol("hub_adresse") else "")
         server_pruefen(netz, fp)          # verständliche Fehler: nicht erreichbar, kein Servicebuch, Zertifikat unbekannt
         return netz, fp, netz, bt, code
@@ -1305,7 +1373,9 @@ def geraet_koppeln(x, sitzung=None):
     spuren_tilgen()
     zustand.update(weg="bt" if ueber_bt else "netz", weg_zeit=time.time())
     try:
-        stamm_holen()
+        st = stamm_holen()
+        if not ueber_bt:
+            auf_https(st.get("https"))   # schon vor der ersten Anmeldung (Passwort)
         if T.offen() and r.get("neu", True):
             m_setz("tresor_srv", "")
             schluessel_hinterlegen()
@@ -1410,7 +1480,7 @@ def stamm_holen(timeout=20):
     kommen seit 1.5.2 nicht mehr aufs Gerät – nur der Passwortstand (pwv): Ändert er sich, verfallen Schlüsselpaket und Sitzungen dieses Kontos.
     Bei verschlossenen Daten genügt das Status-Kennwort (dann ohne Mail-Einstellungen)."""
     try:
-        x = anfrage("GET", "/api/hub/stamm", timeout=timeout, token=daten_token() if T.offen() else m_hol("hub_token"))
+        x = anfrage("GET", "/api/hub/stamm", timeout=timeout, token=daten_token() if T.offen() and not klartext(m_hol("hub_adresse")) else m_hol("hub_token"))      # über http nie das Daten-Kennwort
     except HostFehler as e:
         if e.code != 401 or not T.offen():
             raise
@@ -2057,6 +2127,7 @@ def geraet_api(h, m, t, q, ich):
         except ValueError as e:
             raise Fehler(422, str(e))
         fp = str(x.get("fingerabdruck") or "").lower().replace(":", "") if x.get("vertrauen") else ""
+        basis, fp = netz_absichern(basis, fp)
         st = server_pruefen(basis, fp)
         zustand["weg_zeit"] = 0
         if m_hol("hub_kennung") and st.get("kennung") != m_hol("hub_kennung"):

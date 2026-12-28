@@ -13,7 +13,7 @@ Für NAS (Synology, QNAP …), Linux-Server oder jeden Rechner mit Docker und Co
    ```
    docker compose up -d --build
    ```
-4. `http://192.168.1.10:8080` öffnen und **sofort** den Administrator anlegen.
+4. `https://192.168.1.10:8080` öffnen, die Warnung des Browsers zum eigenen Zertifikat bestätigen und **sofort** den Administrator anlegen.
 
 Synology: Container Manager › Projekt › Erstellen, als Pfad den Programmordner wählen und die vorhandene `docker-compose.yml` verwenden.
 
@@ -22,8 +22,8 @@ Synology: Container Manager › Projekt › Erstellen, als Pfad den Programmordn
 | Name | Vorgabe | Bedeutung |
 | --- | --- | --- |
 | `SB_ADRESSE` | leer | IP-Adresse oder Name dieses Rechners, ohne `http://` und Port. Steht im QR-Code zum Koppeln. Leer: die Adresse, mit der der Browser den Server geöffnet hat |
-| `SB_PORT` | 8080 | Port für den Browser |
-| `SB_HTTPS_PORT` | 8443 | Port für gekoppelte Geräte (https) |
+| `SB_PORT` | 8080 | Port für Browser und Geräte (https; `http://` leitet um) |
+| `SB_HTTPS_PORT` | 8443 | Zusätzlicher Port für Geräte, die mit einer früheren Version gekoppelt wurden (https) |
 | `SB_DATEN` | `./daten` | Ordner für alle Daten |
 | `PUID`, `PGID` | 1000 | Besitzer der Dateien im Datenordner (Zahlen aus dem Befehl `id`) |
 | `TZ` | Europe/Berlin | Zeitzone |
@@ -62,6 +62,7 @@ Wer Docker schon mit einer früheren Version benutzt hat, macht einfach das Upda
 
 ## Wichtig
 
+- **Reverse-Proxy** davor (NAS, nginx, Traefik, Caddy): Er muss `X-Forwarded-Proto: https` mitsenden oder den Server selbst über `https://` ansprechen. Unverschlüsselte Anfragen weist der Server ab.
 - Den ganzen Ordner `daten` in die Datensicherung aufnehmen.
 - Der Datenordner gehört auf eine lokale Platte, nicht auf ein Netzlaufwerk: Die Datenbank (SQLite) kann dort Schaden nehmen.
 - Nur im Büronetz oder über VPN freigeben, nicht direkt im Internet.
