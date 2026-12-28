@@ -4,8 +4,9 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
-- https ist Pflicht (28.12.2026, Branch `claude/project-thread-h6l9kn`): umgesetzt. Am echten Server zu prüfen – **Timon**: gekoppeltes Handy wechselt von selbst, Browser am Büro-PC.
-- Automatische Updates über GitHub für alle Installationsarten (28.12.2026, Entwurf `docs/superpowers/specs/2026-12-28-automatische-updates-design.md`, Branch `claude/project-thread-djx9is`): Teil 1 umgesetzt (Freigabe, Unterschrift, Hinweis am Server). Die öffentlichen Schlüssel sind eingetragen. Vor dem nächsten Release: Umgebung `freigabe` mit dem privaten Schlüssel einrichten (`docs/UPDATE-FREIGABE.md`) – **Timon**. Offen: Teil 2 Server und ZIP, Teil 3 Laptop, Flatpak, Docker, Teil 4 App.
+- Terminarten, mehrtägige Termine und Rückfragen (28.12.2026): umgesetzt mit Version 1.30.0, Durchsicht – **Timon**.
+- https ist Pflicht (28.12.2026): umgesetzt mit Version 1.30.0. Am echten Server zu prüfen – **Timon**: gekoppeltes Handy wechselt von selbst, Browser am Büro-PC.
+- Automatische Updates über GitHub für alle Installationsarten (28.12.2026, Entwurf `docs/superpowers/specs/2026-12-28-automatische-updates-design.md`): Teil 1 umgesetzt mit Version 1.30.0 (Freigabe, Unterschrift, Hinweis am Server). Die öffentlichen Schlüssel sind eingetragen. Freigabe je Version nach `docs/UPDATE-FREIGABE.md` – **Timon**. Offen: Teil 2 Server und ZIP, Teil 3 Laptop, Flatpak, Docker, Teil 4 App.
 - Server als Docker-Anwendung (28.12.2026): umgesetzt mit Version 1.29.0. Auf dem eigenen Gerät ausprobieren, dabei ein Handy koppeln – **Timon**.
 - Plausibilität der Eingaben und Abläufe (27.12.2026, Entwurf `docs/superpowers/specs/2026-12-27-plausibilitaet-design.md`): umgesetzt mit Version 1.28.0, Durchsicht – **Timon**.
 - Blockschaltbild aus BuildWatch einlesen (27.12.2026): umgesetzt mit Version 1.28.0. Mit einer echten Datei aus BuildWatch und in der App ausprobieren – **Timon**. Möglicher Ausbau: erneutes Einlesen gleicht ein vorhandenes Bild ab, statt ein neues Dokument anzulegen.
@@ -16,7 +17,6 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Installation für Windows und Linux (MSI, Flatpak, Linux-Server): umgesetzt mit Version 1.25.0. Von Hand zu prüfen – **Timon**: Fenster des Windows-Setups, Bluetooth aus dem Flatpak, Start nach einem Neustart.
 
 ## Geplant
-- Terminarten, mehrtägige Termine und Rückfragen (28.12.2026, Vorschläge aus der Plausibilitätsprüfung): umgesetzt, Pull Request offen – **Claude**, Branch `claude/project-thread-snplrl`.
 - Melder aus Plänen erkennen (Version 1.26.0) ist bisher nur mit erfundenen Plänen geprüft: mit echten Plänen ausprobieren – **Timon**.
 - Melder aus Plänen erkennen, möglicher Ausbau: Texterkennung (OCR) für Scans und Fotos – braucht ein Zusatzprogramm am Server (z. B. Tesseract), mit dem Auftraggeber klären.
 - Ansicht „Nebeneinander“ und Aufbau „Wie die App“ (22.12.2026, Entwurf `docs/superpowers/specs/2026-12-22-nebeneinander-app-darstellung-design.md`), offen (der Ausbau für Handy und Tablet, Teil 4, ist mit Version 1.25.0 umgesetzt): „Nebeneinander“ für weitere Listen (Kunden, Termine, Instandsetzung); im Aufbau „Wie die App“ die Zahlenkacheln über der Übersicht und die Aktionen der Seite in der oberen Leiste – mit dem Auftraggeber klären.
