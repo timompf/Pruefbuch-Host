@@ -54,6 +54,13 @@ try:
     pruefe("1.10.0" in meldung(I.update_vorbereiten, o, "1.9.9"), "Meldung nennt die Version der Daten")
     db_neu(db, "neu")
     pruefe(I.zurueck(o, "1.10.0") and db_werte(db) == ["alt"] and I.stand(o)["version"] == "1.9.0", "Rückweg holt Datenbank und Version zurück")
+    geheim = os.path.join(T, "geheim.db"); db_neu(geheim, "geheim")
+    for boese in (geheim, "../../geheim.db", "..\\..\\geheim.db"):
+        I._schreiben(os.path.join(o, "installation.json"), {"version": "1.10.0", "vorher": "1.9.0", "sicherung": boese}); I.zurueck(o, "1.10.0")
+        pruefe(db_werte(db) == ["alt"], "Rückweg holt keine fremde Datei: " + os.path.basename(boese))
+    if os.name != "nt":
+        os.symlink(geheim, os.path.join(o, "vor-update", "l.db")); I._schreiben(os.path.join(o, "installation.json"), {"version": "1.10.0", "vorher": "1.9.0", "sicherung": "l.db"}); I.zurueck(o, "1.10.0")
+        pruefe(db_werte(db) == ["alt"], "Rückweg folgt keinem Verweis"); os.remove(os.path.join(o, "vor-update", "l.db"))
     pruefe(not I.zurueck(o, "1.10.0") and db_werte(db) == ["alt"], "Rückweg ohne begonnenes Update ändert nichts")
     for i in range(5):
         with open(os.path.join(o, "vor-update", "2020010%d-000000_1.db" % i), "w"): pass

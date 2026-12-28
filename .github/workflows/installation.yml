@@ -85,15 +85,17 @@ jobs:
       - run: ./installation/windows/bauen.ps1 -Ausgabe ausgabe
       - uses: actions/upload-artifact@v4
         with: { name: installation-windows, path: "ausgabe/*.msi", compression-level: 0 }
-      - name: Zwei Folgeversionen für die Update-Prüfung bauen (99.0.0 geht, 99.1.0 startet absichtlich nicht)
+      - name: Drei Folgeversionen für die Update-Prüfung bauen (99.0.0 und 99.2.0 gehen, 99.1.0 startet absichtlich nicht)
         run: |
           $s = Get-Content server.py -Raw -Encoding utf8
           $s -replace '(?m)^VERSION = "[^"]+"', 'VERSION = "99.0.0"' | Set-Content server.py -NoNewline -Encoding utf8
           ./installation/windows/bauen.ps1 -Ausgabe probe
+          $s -replace '(?m)^VERSION = "[^"]+"', 'VERSION = "99.2.0"' | Set-Content server.py -NoNewline -Encoding utf8
+          ./installation/windows/bauen.ps1 -Ausgabe probe
           ($s -replace '(?m)^VERSION = "[^"]+"', 'VERSION = "99.1.0"') -replace '(?m)^def main\(\):', "def main():`n    raise SystemExit('absichtlich kaputt')" | Set-Content server.py -NoNewline -Encoding utf8
           ./installation/windows/bauen.ps1 -Ausgabe probe
       - name: Installieren, Update, Deinstallation
-        run: ./tests/installation_windows.ps1 -Msi (Get-Item ausgabe/*.msi).FullName -MsiNeu (Get-Item probe/*99.0.0*.msi).FullName -MsiKaputt (Get-Item probe/*99.1.0*.msi).FullName
+        run: ./tests/installation_windows.ps1 -Msi (Get-Item ausgabe/*.msi).FullName -MsiNeu (Get-Item probe/*99.0.0*.msi).FullName -MsiKaputt (Get-Item probe/*99.1.0*.msi).FullName -MsiAuto (Get-Item probe/*99.2.0*.msi).FullName
       - name: Fenster des Setups bedienen (Server und Laptop), mit Bildern
         run: ./tests/installation_fenster.ps1 -Msi (Get-Item ausgabe/*.msi).FullName -Bilder bilder
       - uses: actions/upload-artifact@v4
