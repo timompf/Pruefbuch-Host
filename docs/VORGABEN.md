@@ -6,6 +6,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Die App ist vollständig offline nutzbar. Der Abgleich mit dem Server läuft über die Kopplung (Netzwerk, Bluetooth nur für Stammdaten). Die lokale Datenbank lässt sich bereinigen.
 - **Abgleich App ↔ Laptop** (21.12.2026): App und Laptop desselben Kontos gleichen per Bluetooth auch ohne Server ab; beide übernehmen die Änderungen des anderen, in beide Richtungen; wer den Server erreicht, gibt weiter (ohne Doppel). Dateien bis 2 MB. Bei gleichzeitiger Änderung gilt die spätere, der verworfene Wert bleibt als Konflikt (⚠).
 - Daten liegen nach Möglichkeit verschlüsselt auf dem Server.
+- **https ist Pflicht** (28.12.2026): Verbindungen zum Server aus dem Netz (App, Laptop, Browser) laufen nur über https, notfalls mit eigenem Zertifikat. Unverschlüsselt spricht den Server nur der Server-PC selbst an (localhost).
 - Kunden, Objekte und Anlagen werden getrennt angelegt und einander zugewiesen. Ein Objekt kann mehrere Anlagen und mehrere Kunden (mit Rollen) haben, ein Kunde mehrere Objekte. Aufträge können einen eigenen Kunden haben.
 - Folgeschritte eines Auftrags werden in den bestehenden Auftrag eingebaut, nicht als neuer Auftrag angelegt.
 - Wartungen werden für gewöhnlich ohne Auftrag nach Vertrag bearbeitet (im Hintergrund der interne Auftrag). Die Zuordnung einer Wartung zu einem Auftrag bleibt möglich, ist aber die Ausnahme und kein Pflichtschritt beim Start (18.12.2026).
@@ -24,6 +25,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Rechte je Rolle einstellbar** (20.12.2026): Was eine Rolle darf (z. B. Inbetriebnahme starten, Kunden-, Objekt- und Anlagendaten ändern), ist nicht fest verdrahtet, sondern in der Rechteverwaltung einstellbar – als Vorgabe der Rolle und je Konto abweichend. Rollen: Benutzer, Monteur, Techniker, Projektleiter, Administrator. Seit 21.12.2026 gehört dazu auch das **automatische Abmelden** nach einer Zeit ohne Eingabe (je Rolle und je Konto, Obergrenze für die Wahl am Gerät).
 - **Installation** (22.12.2026): Es gibt Installationen für Windows (MSI) und Linux (Flatpak für Laptops), so weit wie möglich abgeschottet. Neue Funktionen kommen ohne zusätzliche Rechte der Sandbox aus: Dateien nur über die Dialoge des Systems, Daten nur im eigenen Datenordner, nie im Programmordner.
 - **Eigenes Programmfenster** (25.12.2026): Das installierte Servicebuch am Laptop (MSI, Flatpak) läuft in einem eigenen Fenster, nicht im Browser. Fenster schließen beendet es. Das Flatpak darf dafür an den Bildschirm, sonst an nichts Neues. Der Server bleibt ein Dienst ohne Fenster; Büro-PCs nutzen den Browser. Umsetzung: `installation/fenster.py`.
+- **Updates über GitHub, sicher trotz öffentlichem Repository** (28.12.2026): Für jede Installationsart gibt es einen Update-Hinweis und, wo möglich, ein automatisches Update. Geräte nehmen nur Versionen an, die der Auftraggeber auf GitHub freigegeben hat und die gültig unterschrieben sind. Private Schlüssel liegen nie im Repository, in Protokollen oder im Chat.
 
 ## Oberfläche
 - Beim Wählen eines Reiters springt die Reiterliste nicht an den Anfang. Beim Öffnen eines Reiters oder Popups springt der Cursor nicht sofort ins Textfeld.
@@ -123,6 +125,11 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Unmöglich → Fehler, ungewöhnlich → Rückfrage:** Ein zweiter Klick auf denselben Knopf bestätigt (`bestaetigen()` in `web/js/kern.js`). Regeln stehen in `web/js/angaben.js`, nicht im Dialog. Unveränderte ältere Werte sperren das Speichern nicht.
 - **Abschlüsse sperrt die Plausibilität nie;** Widersprüche stehen als Hinweis in der Rückfrage.
 - **Was zusammengehört, endet zusammen:** Mit einem Schritt oder Auftrag sind seine vergangenen Termine erledigt, künftige werden genannt.
+
+### 28.12.2026 – Termine und Arbeitszeit
+- **Eine Terminart-Liste für alle Termine,** einstellbar; jeder Dialog bietet daraus nur an, was zum Termin passt. Umsetzung: `terminArten()` in `web/js/fach.js`, Regeln in `web/js/terminarten.js`. Keine eigenen Listen in Dialogen.
+- **Ein Ereignis = ein Termin,** auch über mehrere Tage (`datum` bis `bisDatum`).
+- **Rückfragen:** ab 10 h Arbeitszeit am Tag und beim Anlegen eines schon abgeschlossenen Auftrags.
 
 ### 27.12.2026 – Notdienst
 - **Notdienste stehen überall nur mit Wochentag und Datum da** („Fr 15.01. bis Fr 22.01.2027“). Die Uhrzeit entfällt für gewöhnlich; sie steht nur in den Einzelheiten des Dienstes, in den Einstellungen und bei einer Übergabe, die von der üblichen abweicht. Umsetzung: `spanne()` in `web/js/notdienst.js`.

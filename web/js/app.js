@@ -12,6 +12,7 @@ import './tasten.js';      // Tasten zum Reiterwechsel unten (seit 1.5.5)
 import { S, hol, liste, speichere, loesche, api, beobachte } from './speicher.js';
 import { suchwort, tippen, ZEILEN, mehrZeilen, neueZahl } from './suche.js';
 import { istDringend } from './meinliste.js';
+import { letzterTag } from './terminarten.js';
 import * as F from './fach.js';
 import * as LE from './leiste.js';
 import * as ST from './stamm.js';
@@ -45,6 +46,7 @@ import { klaerungAnsicht, offeneKlaerungen } from './klaerungsansicht.js';
 import * as VS from './vorschlaege.js';      // Änderungsvorschläge zu Stammdaten (21.12.2026)
 import { wikiAnsicht, wikiLaden, anleitungLink } from './wiki.js';
 import { qrOeffnen } from './qr.js';
+import { mitZertifikat as zertifikatFragen } from './koppeln.js';
 import { listenAnsicht, kalenderAnsicht, statistikAnsicht, eigenerTermin, berichtWaehlen } from './listen.js';
 import { intervallVon } from './kundenplan.js';
 import { vorgangBeenden } from './vorortui.js';
@@ -256,7 +258,7 @@ async function koppelSeite(g, meldung = '', zurueck = false) {
   document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1>${meldung ? `<p class="hinweis">${esc(meldung)}</p>` : ''}<p><b>Gerät mit dem Server koppeln.</b> Dafür brauchst du einen Einmal-Code für dein Konto:
     Dein Administrator zeigt ihn als QR-Code (Einstellungen › Geräte & Abgleich › Kopplung › „Gerät koppeln …“) – oder du forderst ihn unten selbst an.</p>
     <form id="kop">${bt ? `<fieldset class="feld"><legend>Verbindung zum Server</legend><label class="radio"><input type="radio" name="weg" value="netz" checked> Netzwerk (WLAN, VPN)</label> <label class="radio"><input type="radio" name="weg" value="bt"> Bluetooth (PC in der Nähe, ohne Netzwerk)</label></fieldset>` : ''}
-    <div data-weg="netz">${felder([['url', 'Adresse des Servers', 'text', { platz: 'z. B. http://servicebuch:8080', std: g.server && !g.server.startsWith('Bluetooth') ? g.server : '' }]])}</div>
+    <div data-weg="netz">${felder([['url', 'Adresse des Servers', 'text', { platz: 'z. B. servicebuch:8080', std: g.server && !g.server.startsWith('Bluetooth') ? g.server : '' }]])}</div>
     ${bt ? `<div data-weg="bt" hidden><label class="feld"><span>PC mit dem Servicebuch (in Android per Bluetooth gekoppelt)</span>${btAuswahl('kop-bt', g.bt?.adresse)}</label></div>` : ''}
     ${felder([['code', 'Kopplungscode (8 Zeichen)', 'text', { platz: 'ABCD-2345' }], ['name', 'Name dieses Geräts', 'text', { std: geraetName() }]])}
     <p class="fehler" aria-live="polite"></p><div class="knopfreihe"><button type="button" class="b" id="kop-qr">QR-Code scannen</button><button class="b primaer">Koppeln</button></div>
@@ -274,16 +276,7 @@ async function koppelSeite(g, meldung = '', zurueck = false) {
     else { x.adresse = $('#f-url').value.trim(); if (!x.adresse) throw new Error('Bitte die Adresse des Servers angeben.'); }
     return x;
   };
-  const f = $('#kop > .fehler'), mitZertifikat = async (tun, daten) => {
-    try { return await tun(daten); }
-    catch (e) {
-      if (!(e.extra?.zertifikat && e.extra.fingerabdruck)) throw e;
-      const fp = e.extra.fingerabdruck.replace(/(..)(?=.)/g, '$1:').toUpperCase();
-      f.textContent = '';
-      if (await frage('Zertifikat des Servers', `${e.message} Fingerabdruck (SHA-256): ${fp}. Diesem Server dauerhaft vertrauen?`, 'Vertrauen')) return tun({ ...daten, vertrauen: true, fingerabdruck: e.extra.fingerabdruck });
-      return null;
-    }
-  };
+  const f = $('#kop > .fehler'), mitZertifikat = (tun, daten) => zertifikatFragen(d => { f.textContent = 'Verbinde …'; return tun(d).finally(() => { f.textContent = ''; }); }, daten);
   const koppeln = async daten => {
     f.textContent = 'Kopple …';
     try {
@@ -636,7 +629,7 @@ export async function terminDialog(aid, t = null, datum = '') {
   const a = hol(aid), jj = new Date().getFullYear();
   const w = t || (datum ? { jahr: jahrVon(datum), quartal: quartalVon(datum), datum, art: 'Wartung', techniker: a.techniker || S.benutzer.name } : { jahr: UE.jahr, quartal: quartalVon(heute()), art: 'Wartung', techniker: a.techniker || S.benutzer.name });
   const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin planen', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([
-    ['art', 'Art', 'wahl', { werte: ['Wartung', 'Inspektion', 'Inbetriebnahme', 'Instandsetzung', 'Begehung', 'Sonstiges'], pflicht: true }],
+    ['art', 'Art', 'wahl', { werte: F.terminArten('anlage'), pflicht: true }],
     ['jahr', 'Jahr', 'wahl', { werte: [jj - 1, jj, jj + 1, jj + 2].map(String), pflicht: true }],
     ['quartal', 'Quartal (manuell wählbar)', 'wahl', { werte: [['1', 'Q1'], ['2', 'Q2'], ['3', 'Q3'], ['4', 'Q4']], pflicht: true }],
     ['datum', 'Datum', 'datum'], ['zeit', 'Uhrzeit', 'zeit'],
@@ -839,13 +832,13 @@ export async function kontaktDialog(oid, i = -1) {
 // ---------------------------------------------------------------- Termine (Kalender)
 const TE = { ab: heute().slice(0, 8) + '01', tech: '', erledigt: false };
 function termineListe(el) {
-  const l = liste('termin', t => (TE.erledigt || !t.erledigt) && (!TE.tech || t.techniker === TE.tech) && (!t.datum || t.datum >= TE.ab)).sort((a, b) => sortDe(a.datum || `${a.jahr}-${(a.quartal || 1) * 3 - 2}`, b.datum || `${b.jahr}-${(b.quartal || 1) * 3 - 2}`));
+  const l = liste('termin', t => (TE.erledigt || !t.erledigt) && (!TE.tech || t.techniker === TE.tech) && (!t.datum || letzterTag(t) >= TE.ab)).sort((a, b) => sortDe(a.datum || `${a.jahr}-${(a.quartal || 1) * 3 - 2}`, b.datum || `${b.jahr}-${(b.quartal || 1) * 3 - 2}`));
   const tech = [...new Set(liste('termin').map(t => t.techniker).filter(Boolean))].sort(sortDe);
   el.innerHTML = `<div class="titelzeile"><h1>Termine</h1><div class="knopfreihe"><a class="b" href="#/kalender">Kalender</a>${F.darf(1) ? '<button class="b primaer" data-a="kaNeu">＋ Termin</button>' : ''}</div></div><div class="werkzeug"><label>ab <input type="date" value="${TE.ab}" data-c="teAb"></label>
     <select data-c="teTech"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === TE.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <label class="check"><input type="checkbox" data-c="teErl" ${TE.erledigt ? 'checked' : ''}> erledigte zeigen</label></div>
     <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Anlage</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
-    ${l.map(t => { const a = hol(t.anlage); return `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${esc(F.terminQuartal(t))}</td><td>${esc(t.art || t.titel || '')}${t.serie ? ' <span title="Serientermin" class="mut">↻</span>' : ''}</td>
+    ${l.map(t => { const a = hol(t.anlage); return `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) + (letzterTag(t) > t.datum ? ` bis ${de(t.bisDatum)}` : '') : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${esc(F.terminQuartal(t))}</td><td>${esc(t.art || t.titel || '')}${t.serie ? ' <span title="Serientermin" class="mut">↻</span>' : ''}</td>
       <td>${a ? `<a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a>` : `<b>${esc(t.titel || '')}</b> <span class="mut">(ohne Anlage)</span>`}${(() => { const au = t.auftrag && hol(t.auftrag), v = t.vorgang && hol(t.vorgang); return au ? '<br><small class="te-auftrag">Auftrag ' + `<a href="#/auftrag/${esc(au.id)}/${v ? 'phase-' + esc(v.id) : 'termine'}">${esc(au.nummer || '')}</a>${v ? ` <small class="mut">${esc(PH.PHASENARTEN[PH.phasenArt(v, liste('einsatz', x => x.id === v.id).length ? 'einsatz' : 'pruefung')] || '')}</small>` : ''}` + '</small>' : ''; })()}</td><td>${esc(t.techniker || '')}</td><td title="${esc(t.notiz || '')}">${esc(String(t.notiz || '').length > 60 ? String(t.notiz).slice(0, 57) + '…' : t.notiz || '')}</td>
       <td class="aktionen">${F.darfTermin(t) ? `<button class="b klein" data-a="${t.auftrag ? 'teBearbZentral' : a ? 'terminBearbeiten' : 'terminEigen'}" data-id="${t.id}">Bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>${l.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
 }

@@ -64,7 +64,7 @@ try:
     z = req("/api/zugang", token=tok)
     pruefe(z["ips"] == ["192.168.1.10"] and z["ports"]["http"] == 9080 and z["ports"]["https"] == 9443 and z["https"]["port"] == 9443 and not z["hinweis"],
            "Kopplung nennt Adresse und Ports von außen", z)
-    pruefe(z["adressen"] == ["https://192.168.1.10:9443", "http://192.168.1.10:9080"], "Adressen für den QR-Code", z["adressen"])
+    pruefe(z["adressen"] == ["https://192.168.1.10:9080", "https://192.168.1.10:9443"], "Adressen für den QR-Code", z["adressen"])
     aus = halt(p)
     pruefe("Server beendet." in aus, "Strg+C (STOPSIGNAL) beendet geordnet", aus)
     s = os.listdir(os.path.join(o, "vor-update"))

@@ -4,6 +4,7 @@
 import { A, UI, $, esc, de, heute, karteKnopf } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { meinNotdienstHtml } from './notdiensthinweise.js';
+import { updateKarte, updateHolen } from './updates.js';
 import { S, hol, liste } from './speicher.js';
 import * as F from './fach.js';
 import * as PH from './phasen.js';
@@ -97,7 +98,7 @@ export function meinBereichAnsicht(el) {
   const D = daten();
   const offenT = new Set(D.termineOffen), TE = [...D.termineOffen, ...D.termine];
   const termine = TE.length ? `<ul class="mein-liste">${TE.map(t => { const a = hol(t.anlage), au = t.auftrag && hol(t.auftrag);
-    return zeile(`<b>${esc(de(t.datum))}${t.zeit ? ' ' + esc(t.zeit) : ''}</b> <a href="${terminZiel(t)}">${esc(t.art || t.titel || 'Termin')}</a>${offenT.has(t) ? ' <span class="marke gelb">nicht erledigt</span>' : ''}
+    return zeile(`<b>${esc(de(t.datum))}${t.bisDatum > t.datum ? ' bis ' + esc(de(t.bisDatum)) : ''}${t.zeit ? ' ' + esc(t.zeit) : ''}</b> <a href="${terminZiel(t)}">${esc(t.art || t.titel || 'Termin')}</a>${offenT.has(t) ? ' <span class="marke gelb">nicht erledigt</span>' : ''}
       <br><small class="mut">${a ? esc(F.anlageTitel(a)) : esc(t.titel || '')}${au ? ' · Auftrag ' + esc(au.nummer || '') : ''}</small>`, `data-termin="${esc(t.id)}"`); }).join('')}</ul>` : leer('Keine Termine ab heute.');
   const DART = { wartung: 'Wartung überfällig', auftrag: 'Auftrag', aufgabe: 'Aufgabe' };
   const [dl, dk] = begrenzt('dringend', D.dringend), [wl, wk] = begrenzt('wartungen', D.wartungen);
@@ -117,7 +118,7 @@ export function meinBereichAnsicht(el) {
   const gemeldet = F.stufe() >= 2 && (D.gemeldet || []).length ? `<section class="karte mein-teil" data-teil="gemeldet" id="mein-gemeldet"><div class="mein-kopf"><h2>Fertig gemeldet <span class="zaehler">${D.gemeldet.length}</span></h2></div>
     <ul class="mein-liste">${D.gemeldet.map(g => zeile(`<a href="#/auftrag/${encodeURIComponent(g.id)}/schritt-abschluss">${esc([g.nummer, g.titel].filter(Boolean).join(' ') || 'Auftrag')}</a>
       <br><small class="mut">${esc([g.kunde, g.von, g.zeit ? de(g.zeit.slice(0, 10)) : ''].filter(Boolean).join(' · '))}</small>${g.hinweis ? `<br><small>${esc(g.hinweis)}</small>` : ''}`, `data-auftrag="${esc(g.id)}"`)).join('')}</ul></section>` : '';
-  el.innerHTML = `<div class="titelzeile"><h1>Mein Bereich</h1></div>${anleitungLink('bedienung-mein-bereich')}
+  el.innerHTML = `<div class="titelzeile"><h1>Mein Bereich</h1></div>${anleitungLink('bedienung-mein-bereich')}${updateKarte()}
     <div class="mein-raster">${heuteHtml(D)}${meinNotdienstHtml()}${gemeldet}
     ${abschnitt('termine', 'Meine nächsten Termine', termine, '<a class="b klein" href="#/kalender">alle</a>')}
     ${abschnitt('dringend', `Dringend${D.dringend.length ? ` <span class="zaehler">${D.dringend.length}</span>` : ''}`, dringend)}
@@ -125,6 +126,7 @@ export function meinBereichAnsicht(el) {
     ${abschnitt('auftraege', 'Meine Aufträge', auftraege)}
     ${abschnitt('wartungen', 'Meine fälligen Wartungen', wartungen)}
     ${abschnitt('kunden', 'Meine Kunden', kunden)}</div>`;
+  updateHolen();
 }
 
 /** Nur die Liste der Vorgänge neu zeichnen: das Suchfeld bleibt stehen und behält Fokus und Schreibmarke */

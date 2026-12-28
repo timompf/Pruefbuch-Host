@@ -100,7 +100,7 @@ try:
         expect(z).to_contain_text("aktiv"); gut("Administrator sieht das Gerät mit Zuordnung")
 
         # ---- Gerät: Einstellungen › Dieses Gerät
-        pg.goto(GER + "/#/einstellungen/abgleich"); h = pg.locator("#gt-hub"); expect(h).to_contain_text(HOST); expect(h).to_contain_text("Tom Tech"); expect(h).to_contain_text("14 Tage"); gut("Geräteseite: Server, Bindung, Offline-Frist")
+        pg.goto(GER + "/#/einstellungen/abgleich"); h = pg.locator("#gt-hub"); expect(h).to_contain_text(HOST.replace("http:", "https:") + " verschlüsselt"); expect(h).to_contain_text("Tom Tech"); expect(h).to_contain_text("14 Tage"); gut("Geräteseite: Server, Bindung, Offline-Frist")
         assert pg.locator("#haupt", has_text="Abgleich ohne Netz").count() == 0; gut("Abgleichsdatei entfällt auf dem Gerät")
 
         # ---- Server aus: weiterarbeiten

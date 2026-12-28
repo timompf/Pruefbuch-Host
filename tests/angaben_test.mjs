@@ -59,6 +59,9 @@ t('Tagessumme je Techniker über alle Aufträge: Stunden und Fahrzeit', () => {
   const B = [{ typ: 'stunde', datum: H, techniker: 'A', std: 8, fahrzeit: 1 }, { typ: 'stunde', datum: H, techniker: 'B', std: 5 }, { typ: 'stunde', datum: '2026-12-26', techniker: 'A', std: 5 }, { typ: 'stunde', datum: H, techniker: 'A', std: 3, weg: true }, { typ: 'lieferung', datum: H, menge: 3 }];
   assert.equal(G.tagesSumme(B, H, 'A'), 9); assert.equal(G.tagesSumme(B, H, 'a', (x, y) => x.toLowerCase() === y.toLowerCase()), 9); assert.equal(G.tagesSumme([], H, 'A'), 0);
 });
+t('Arbeitszeit: ab 10 h am Tag wird nachgefragt', () => {
+  assert.equal(G.langerTag('Ada', '28.12.2026', 9.75), ''); assert.match(G.langerTag('Ada', '28.12.2026', 10), /Ada.*28\.12\.2026.*10 h/); assert.match(G.langerTag('Ada', '28.12.2026', 11.5), /11,5 h/);
+});
 t('Rücklieferung: höchstens, was geliefert ist', () => {
   const B = [{ typ: 'lieferung', pid: 'p1', menge: 10 }, { typ: 'rueck', pid: 'p1', menge: 4 }, { typ: 'lieferung', text: 'Kabel', menge: 5 }, { typ: 'lieferung', pid: 'p1', menge: 9, weg: true }];
   assert.equal(G.nochGeliefert(B, { pid: 'p1' }), 6); assert.equal(G.nochGeliefert(B, { text: ' kabel ' }), 5); assert.equal(G.nochGeliefert(B, { pid: 'p2' }), 0);

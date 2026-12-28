@@ -25,3 +25,10 @@
 
 ## Nicht enthalten (Vorschläge im Bericht)
 Mehrtägige Abwesenheiten, eine gemeinsame einstellbare Terminart-Liste, Warnung bei Tagesarbeitszeit über 10 h, Abgleich der Grenzwerte für die Ladespannung.
+
+## Nachtrag 28.12.2026: angenommene Vorschläge
+- **Terminarten:** Einstellung `listen.terminart` löst `terminzweck` ab. Fehlt sie, entsteht sie aus der bisherigen Liste und den Arten eigener Termine; gespeichert gilt genau sie. Vorhandene Termine werden nicht umgeschrieben.
+- **Mehrtägig:** `termin.bisDatum` (letzter Tag, leer = eintägig), nur an Terminen ohne Anlage. `termin.bis` bleibt die Uhrzeit.
+- **Arbeitszeit:** Rückfrage ab 10 h (`langerTag`), Grenze 24 h bleibt.
+- **Zuweisung:** Die Einschränkung auf Wartung und Inspektion gab es schon seit 1.26.0; neu ist die einheitliche Erkennung `wartungstermin` in Oberfläche und Server.
+- **Neuer Auftrag:** Rückfrage bei einem Stand, der als fertig gilt (`auftragFertig`).

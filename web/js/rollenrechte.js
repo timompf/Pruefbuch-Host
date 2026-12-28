@@ -152,10 +152,12 @@ export function zugewiesen(au, phasen, meine, schl, ausser = '') {
   const P = (phasen || []).filter(p => !ausser || p.id !== ausser);
   return !!au && zustaendig(au.intern ? {} : au, P, meine, schl);
 }
-/** Wartung oder Inspektion über den Kalender zugewiesen: offener Termin der Anlage, in dem das Konto steht */
+/** Terminart einer Wartung oder Inspektion, auch mit eigenem Zusatz („Wartung BMA“). Ohne Art (älterer Bestand) = Wartung – wie wartungstermin in server.py */
+export const wartungstermin = art => !art || /^(wartung|inspektion)(?![a-zäöüß])/i.test(String(art).trim());
+/** Wartung oder Inspektion über den Kalender zugewiesen: offener Wartungs- oder Inspektionstermin der Anlage, in dem das Konto steht */
 export function terminZugewiesen(termine, meine, schl) {
   const M = new Set(meine);
-  return (termine || []).some(t => !t.erledigt && ['', 'Wartung', 'Inspektion'].includes(t.art || '') && namenVon(t.techniker, schl).some(n => M.has(n)));
+  return (termine || []).some(t => !t.erledigt && wartungstermin(t.art) && namenVon(t.techniker, schl).some(n => M.has(n)));
 }
 /** Darf das Konto diesen Termin anlegen bzw. ändern? recht = termineRecht; eigener Termin: als Techniker eingetragen oder Termin zu einem Auftrag, für den das Konto zuständig ist */
 export function terminErlaubt(recht, t, meine, schl, zustAuftrag = () => false) {
