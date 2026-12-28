@@ -25,6 +25,7 @@ import os
 import re
 import secrets
 import shutil
+import socket
 import sqlite3
 import ssl
 import sys
@@ -52,7 +53,7 @@ STANDARD = {
     "sitzung_tage": 30,            # so lange bleibt ein Gerät angemeldet (auch offline), danach neu anmelden
     "max_antwort_mb": 16,
     "offline_tage": 14,            # so lange nach dem letzten Kontakt mit dem Server ist eine Anmeldung ohne Verbindung möglich
-    "https_port": 8443,            # seit 1.5.2: zusätzlicher https-Port für gekoppelte Geräte (eigenes Zertifikat, Fingerabdruck im Kopplungs-QR); 0 = aus
+    "https_port": 8443,            # zusätzlicher https-Port für früher gekoppelte Geräte; 0 = keiner (der Hauptport nimmt selbst https an)
     "aufbewahrung_jahre": 10,      # Kunden/Objekte/Anlagen mit jüngeren Protokollen lassen sich nicht löschen
     "sicherung_passwort": "",      # gesetzt: nächtliche Sicherungen werden verschlüsselt (.db.enc); lesbar mit python server.py --entschluesseln
     "pdf_browser": "",             # Pfad zu Edge/Chrome/Chromium für Protokolle als PDF im Mail-Versand (leer = selbst suchen)
@@ -2022,12 +2023,13 @@ def hintergrund():
             log.exception("Fehler bei der nächtlichen Sicherung")
 
 
-HTTPS = {}          # {"port", "fp"}: https für Geräte (Zertifikat aus den Einstellungen oder selbst erzeugt)
+HTTPS_DATEI = []    # Pfad des Zertifikats
+HTTPS = {}          # {"port", "fp"}: https des Servers (Zertifikat aus den Einstellungen oder selbst erzeugt)
 
 
 def zertifikat_bereit():
     """Zertifikat für https: aus den Einstellungen, sonst ein eigenes in daten/zertifikat (selbst signiert, 10 Jahre; erzeugt mit dem Paket
-    cryptography oder dem Programm openssl). → (crt, key, Fingerabdruck SHA-256) oder None, wenn keins zur Hand ist."""
+    cryptography, dem Programm openssl oder lib/zertifikat.py). → (crt, key, Fingerabdruck SHA-256) oder None, wenn keins zur Hand ist."""
     if cfg.get("zertifikat") and cfg.get("schluessel"):
         crt, key = pfad(cfg["zertifikat"]), pfad(cfg["schluessel"])
     else:
@@ -2072,12 +2074,20 @@ def zertifikat_erzeugen(crt, key):
         import subprocess
         try:
             subprocess.run([exe, "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-keyout", key, "-out", crt,
-                            "-days", "3650", "-subj", "/CN=BMA Servicebuch %s" % name], check=True, capture_output=True, timeout=60)
+                            "-days", "3650", "-subj", "/CN=BMA Servicebuch %s" % name, "-addext", "subjectAltName=DNS:%s,DNS:localhost,IP:127.0.0.1" % name], check=True, capture_output=True, timeout=60)
             return os.path.exists(crt) and os.path.exists(key)
         except (OSError, subprocess.SubprocessError):
             pass
-    log.warning("Kein Zertifikat für https: weder das Paket cryptography noch das Programm openssl ist vorhanden.")
-    return False
+    try:                                 # ohne Zusatzpaket und ohne openssl (seit 28.12.2026: https ist Pflicht)
+        import zertifikat
+        c, k = zertifikat.erzeugen("BMA Servicebuch " + name, [x for x in (name, "localhost") if x.isascii()], ["127.0.0.1"])
+        for datei, text in ((key, k), (crt, c)):
+            with open(datei, "w", encoding="ascii") as f:
+                f.write(text)
+        return True
+    except (OSError, ValueError):
+        log.exception("Kein Zertifikat für https: %s ist nicht beschreibbar", os.path.dirname(crt))
+        return False
 
 
 def eigene_adressen(host):
@@ -2294,12 +2304,17 @@ class Handler(BaseHTTPRequestHandler):
             if cfg.get("lokal_token") and (p.startswith("/geraet/") or (p.startswith("/api/") and p != "/api/status")) \
                     and not hmac.compare_digest(self.headers.get("X-SB-Lokal") or "", cfg["lokal_token"]):
                 raise Fehler(403, "Nur die App selbst spricht das Servicebuch auf diesem Gerät an.")     # andere Apps erreichen 127.0.0.1 ebenfalls
+            if not cfg.get("geraet") and not self.verschluesselt() and self.nur_https(m, p):
+                return
             if p.startswith("/api/"):
                 self.api(m, p[5:].strip("/"), q)
             elif p.startswith("/geraet/") and cfg.get("geraet"):
                 K.geraet_offen(self, m, p[8:].strip("/"))   # Status und Koppeln – nur auf dem Gerät selbst erreichbar (127.0.0.1)
             elif m == "GET" and p == "/geraet/status":
                 self.antwort(200, {"geraet": False})      # die Oberfläche fragt, ob sie auf einem gekoppelten Gerät läuft (geraet.py, Android-App)
+            elif m == "GET" and p == "/servicebuch.crt" and HTTPS:      # öffentlicher Teil des Zertifikats, um ihm im Browser zu vertrauen
+                with open(HTTPS_DATEI[0], "rb") as f:
+                    self.antwort(200, f.read(), "application/x-x509-ca-cert")
             elif m == "GET":
                 self.statisch(p)
             else:
@@ -2319,6 +2334,35 @@ class Handler(BaseHTTPRequestHandler):
                 self.antwort(500, {"fehler": "Interner Fehler am Server (siehe daten/server.log)."})
             except Exception:
                 pass
+
+    # --- https ist Pflicht (Vorgabe 28.12.2026)
+    def verschluesselt(self):
+        """Kann unterwegs niemand mitlesen? https; Anfragen dieses Rechners selbst (localhost, Bluetooth-Brücke); vorgeschalteter Reverse-Proxy mit https."""
+        return (isinstance(self.connection, ssl.SSLSocket) or self.client_address[0].startswith("127.")
+                or (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower() == "https")
+
+    def https_port(self):
+        """https-Port aus Sicht des Aufrufers: Jeder Port nimmt http und https an – also gilt der, über den er gerade fragt (auch hinter
+        einer Portweiterleitung oder Docker; Port 8443 kann in der Firewall gesperrt sein)."""
+        if not HTTPS:
+            return None
+        try:
+            return urlparse("//" + (self.headers.get("Host") or "")).port or 80
+        except ValueError:
+            return HTTPS["port"]
+
+    def nur_https(self, m, p):
+        """Unverschlüsselte Anfrage aus dem Netz. True = beantwortet; False = harmlos, weiter wie sonst (Programmdateien, Status und die
+        Stammdaten, mit denen ein noch über http gekoppeltes Gerät von https erfährt und umsteigt)."""
+        if p == "/api/status" or (p == "/api/hub/stamm" and m == "GET" and self.headers.get("Authorization", "").startswith("Geraet ")):
+            return False
+        if m == "GET" and p in ("", "/", "/index.html"):
+            self.statisch("/umzug.html")          # leitet auf https um; sichert vorher, was in diesem Browser noch nicht gesendet ist
+            return True
+        if m == "GET" and not p.startswith("/api/"):
+            return False
+        ziel = "https://%s" % re.sub(r"[^A-Za-z0-9.:\[\]\-]", "", self.headers.get("Host") or "")
+        raise Fehler(426, "Der Server nimmt nur noch verschlüsselte Verbindungen an. Bitte %s verwenden – in der App mit dem QR-Code koppeln." % ziel, {"https": ziel})
 
     def bt_grenzen(self, m, a, teile, q):
         """Grenzen für Anfragen über die Bluetooth-Brücke (seit 1.5.2 am Server durchgesetzt): Status und Koppeln; sonst nur gekoppelte Geräte
@@ -2373,7 +2417,7 @@ class Handler(BaseHTTPRequestHandler):
         if a == "status" and m == "GET":
             n = db().execute("SELECT COUNT(*) FROM benutzer").fetchone()[0]
             return self.antwort(200, {"app": "BMA Servicebuch", "version": VERSION, "eingerichtet": n > 0, "kennung": meta("kennung"),
-                                      "registrierung": not cfg.get("geraet") and bool(vorgaben_server(db()).get("registrierung")), "geraet": bool(cfg.get("geraet"))})
+                                      "registrierung": not cfg.get("geraet") and bool(vorgaben_server(db()).get("registrierung")), "geraet": bool(cfg.get("geraet")), "https": self.https_port()})     # https: Port für Geräte, die über http anklopfen
         ger = bool(cfg.get("geraet"))
         if ger and a == "partner":
             return P.api(self, m, teile[1:], q)          # App ↔ Laptop: nur über die Partner-Brücke, mit Partner-Kennwort
@@ -2606,7 +2650,7 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(400, "Das Passwort darf nicht dem Anmeldenamen entsprechen.")
         if cfg.get("geraet") and K.gekoppelt():      # der Server führt die Konten: dort ändern, dann hier übernehmen
             try:
-                hs = K.anfrage("POST", "/api/hub/passwort", {"alt": alt, "neu": neu}, timeout=15)
+                hs = K.anfrage_passwort("/api/hub/passwort", {"alt": alt, "neu": neu})
             except K.Netz:
                 raise Fehler(503, "Das Passwort lässt sich nur mit Verbindung zum Server ändern.")
             except K.HostFehler as e:
@@ -3084,14 +3128,10 @@ class Handler(BaseHTTPRequestHandler):
         """Adressen dieses Servers zum Koppeln (QR-Code, Adresse und Port wählbar): seit 1.5.5 für jedes angemeldete Konto, das seinen
         eigenen Kopplungscode abholt; Benutzerliste und Bluetooth bleiben dem Administrator vorbehalten."""
         adr, name, hinweis = eigene_adressen(self.headers.get("Host") or "")
-        schema = "https" if cfg.get("zertifikat") else "http"
-        host = self.headers.get("Host") or ""
-        port = cfg.get("aussen_port") or cfg["port"]
-        adressen = ["%s://%s:%s" % (schema, a_, port) for a_ in adr]
-        if HTTPS and schema == "http":         # gekoppelte Geräte zuerst über https (Fingerabdruck kommt mit in den QR-Code)
-            adressen = ["https://%s:%s" % (a_, HTTPS["port"]) for a_ in adr] + adressen
-        return self.antwort(200, {"adressen": adressen, "host": host, "name": name, "hinweis": hinweis, "kennung": meta("kennung"), "ips": adr,
-                                  "ports": {"http": port, "https": HTTPS["port"] if HTTPS else None, "schema": schema},
+        host, port = self.headers.get("Host") or "", cfg.get("aussen_port") or cfg["port"]
+        ports = list(dict.fromkeys(x for x in (port, HTTPS.get("port")) if x))      # beide nehmen https an
+        return self.antwort(200, {"adressen": ["https://%s:%s" % (a_, x) for x in ports for a_ in adr], "host": host, "name": name, "hinweis": hinweis, "kennung": meta("kennung"), "ips": adr,
+                                  "ports": {"http": port, "https": HTTPS.get("port"), "schema": "https"},      # http: Hauptport
                                   "https": dict(HTTPS) if HTTPS else None, "registrierung": bool(vorgaben_server(db()).get("registrierung"))})
 
     # --- Mail-Versand: eigener Ausgangsserver je Benutzer, Anhänge als PDF, Postausgang, Versandnachweis
@@ -3390,6 +3430,19 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     request_queue_size = 128
     allow_reuse_address = True
+    tls = None                           # ssl.SSLContext: der Port nimmt dann http und https an (das erste Byte entscheidet)
+
+    def process_request_thread(self, request, client_address):
+        """Je Verbindung im eigenen Thread, damit ein langsamer Verbindungsaufbau die anderen nicht aufhält."""
+        if self.tls:
+            try:
+                request.settimeout(20)
+                if request.recv(1, socket.MSG_PEEK) == b"\x16":        # TLS-Handshake
+                    request = self.tls.wrap_socket(request, server_side=True)
+                request.settimeout(None)
+            except OSError:              # auch ssl.SSLError: z. B. Zertifikat im Browser abgelehnt
+                return self.shutdown_request(request)
+        super().process_request_thread(request, client_address)
 
 
 def admin_cli():
@@ -3528,24 +3581,21 @@ def main():
     if "--admin" in sys.argv:
         return admin_cli()
     srv = Server((cfg["adresse"], int(cfg["port"])), Handler)
-    https = bool(cfg.get("zertifikat") and cfg.get("schluessel"))
-    z = zertifikat_bereit() if https or int(cfg.get("https_port") or 0) else None
-    if z:
-        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-        ctx.load_cert_chain(z[0], z[1])
-    if https and not z:
-        raise SystemExit("Das Zertifikat aus einstellungen.json (zertifikat/schluessel) lässt sich nicht lesen.")
-    if https:
-        srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
-        HTTPS.update(port=int(cfg.get("aussen_port") or cfg["port"]), fp=z[2])
-    elif z:                              # http-Hauptport: zusätzlich https für gekoppelte Geräte
-        try:
+    z = zertifikat_bereit()
+    if not z:
+        raise SystemExit("Das Zertifikat aus einstellungen.json (zertifikat/schluessel) lässt sich nicht lesen." if cfg.get("zertifikat") and cfg.get("schluessel")
+                         else "Ohne Zertifikat startet der Server nicht (https ist Pflicht). Bitte die Rechte des Ordners „zertifikat“ im Datenordner prüfen.")
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.load_cert_chain(z[0], z[1])
+    Server.tls = ctx                     # jeder Port nimmt http und https an; http aus dem Netz wird umgeleitet bzw. abgewiesen (nur_https)
+    HTTPS_DATEI[:] = [z[0]]
+    HTTPS.update(port=int(cfg.get("aussen_port") or cfg["port"]), fp=z[2])
+    if int(cfg.get("https_port") or 0) not in (0, int(cfg["port"])) and not (cfg.get("zertifikat") and cfg.get("schluessel")):
+        try:                             # zusätzlicher Port für Geräte, die ihn aus früheren Versionen kennen
             srv2 = Server((cfg["adresse"], int(cfg["https_port"])), Handler)
-            srv2.socket = ctx.wrap_socket(srv2.socket, server_side=True)
             threading.Thread(target=srv2.serve_forever, daemon=True).start()
-            HTTPS.update(port=cfg.get("aussen_https_port") or srv2.server_address[1], fp=z[2])
-            print("  https für gekoppelte Geräte: Port %s (Fingerabdruck %s…)" % (HTTPS["port"], z[2][:16]))
+            HTTPS.update(port=int(cfg.get("aussen_https_port") or srv2.server_address[1]))
         except OSError as e:
             log.warning("https-Port %s nicht verfügbar: %s", cfg["https_port"], e)
     stamm_umstellen()
@@ -3554,7 +3604,7 @@ def main():
     stand_pruefen()
     stand_merken()
     if os.environ.get("SB_BT_BRUECKE_TEST"):     # Tests: Bluetooth-Brücke mit TCP statt Funk
-        btbruecke.start_tcp(int(os.environ["SB_BT_BRUECKE_TEST"]), int(cfg["port"]), tls=https)
+        btbruecke.start_tcp(int(os.environ["SB_BT_BRUECKE_TEST"]), int(cfg["port"]))
     threading.Thread(target=stand_takt, daemon=True).start()
     if meta("bt_an") == "1":            # Abgleich der App über Bluetooth (Einstellungen › Benutzer)
         ok_bt, txt_bt = K.bt_starten()
@@ -3562,8 +3612,8 @@ def main():
         print("  Bluetooth-Abgleich: %s" % txt_bt)
     eingerichtet = db().execute("SELECT COUNT(*) FROM benutzer").fetchone()[0] > 0
     print("BMA Servicebuch %s – Server läuft" % VERSION)
-    print("  Im Browser öffnen: %s://localhost:%s  (von anderen Geräten: Rechnername oder IP-Adresse statt localhost)"
-          % ("https" if https else "http", cfg["port"]))
+    print("  Im Browser öffnen: http://localhost:%s  (von anderen Geräten: https://RECHNERNAME:%s)" % (cfg["port"], cfg["port"]))
+    print("  Fingerabdruck des Zertifikats (SHA-256): %s" % z[2])
     if not eingerichtet:
         print("  Erster Start: Im Browser den ersten Administrator anlegen.")
     print("  Beenden mit Strg+C. Dieses Fenster muss offen bleiben.")

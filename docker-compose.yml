@@ -14,8 +14,8 @@ services:
     security_opt:
       - no-new-privileges:true
     ports:
-      - "${SB_PORT:-8080}:8080"             # Browser im Büro
-      - "${SB_HTTPS_PORT:-8443}:8443"       # https für gekoppelte Geräte (Zertifikat entsteht beim ersten Start)
+      - "${SB_PORT:-8080}:8080"             # Browser und Geräte (https; http leitet um)
+      - "${SB_HTTPS_PORT:-8443}:8443"       # zusätzlicher https-Port für früher gekoppelte Geräte
     volumes:
       - "${SB_DATEN:-./daten}:/daten"       # alles Bleibende – diesen Ordner in die Datensicherung aufnehmen
     environment:

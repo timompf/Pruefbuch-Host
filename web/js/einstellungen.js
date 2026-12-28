@@ -18,7 +18,7 @@ import * as PE from './personen.js';
 import { HANDY as GRENZE } from './breite.js';
 import { handyZeile } from './auftragsnav.js';
 import './ablaufleiste.js';      // Schublade am Handy (navAuf, navZu)
-import { zugang, koppelnHtml, koppelnZeichnen, koppelnHinweise } from './koppeln.js';
+import { mitZertifikat, zugang, koppelnHtml, koppelnZeichnen, koppelnHinweise } from './koppeln.js';
 import * as BIO from './biometrie.js';      // Entsperren per Fingerabdruck/Gesicht (nur Android-App)
 
 // Reiter (Gliederung vom Auftraggeber vorgegeben, 22.12.2026): [Schlüssel (Adresse), Name, Mindestrolle, Fuß?, Abschnitte?].
@@ -860,7 +860,7 @@ async function geraetTeile() {
     <dt>Wartende Dateien</dt><dd>${w.length}</dd><dt>Offline-Start</dt><dd>${isSecureContext && 'serviceWorker' in navigator ? 'möglich (https bzw. localhost)' : 'nicht möglich – dafür muss der Server über https erreichbar sein'}</dd></dl>
     <p><button class="b" data-a="syncJetzt">Jetzt abgleichen</button> <button class="b" data-a="gtVoll">Alles neu vom Server laden</button> <button class="b" data-a="gtInstall" ${window._installEvt ? '' : 'hidden'}>Als App installieren</button></p>`,
     hub: `${gd ? `<h3>${gd.app ? 'Android-App' : 'Servicebuch auf diesem Gerät'}</h3><p class="mut">Das Servicebuch läuft vollständig auf diesem Gerät, mit eigener Datenbank – alles geht auch ohne Verbindung. Mit dem Server gleicht es von selbst ab, sobald er erreichbar ist.</p>
-    <dl class="daten" id="gt-hub"><dt>Server</dt><dd>${gd.gekoppelt ? esc(gd.server) + (gd.fingerabdruck ? ' (Zertifikat fest hinterlegt)' : '') : '– (ohne Server, eigenständig)'}</dd>${gd.gekoppelt ? `<dt>Gebunden an</dt><dd>${esc(gd.gebunden || '–')}</dd>
+    <dl class="daten" id="gt-hub"><dt>Server</dt><dd>${gd.gekoppelt ? esc(gd.server) + (gd.klartext ? ` <span class="marke rot" id="gt-klartext">unverschlüsselt</span><br><small>Darüber werden keine Daten gesendet. Sobald das Servicebuch am Server aktualisiert ist, wechselt das Gerät beim nächsten Abgleich von selbst auf https.</small>` : gd.fingerabdruck ? ' <span class="marke gruen">verschlüsselt</span> (Zertifikat fest hinterlegt)' : gd.server.startsWith('https://') ? ' <span class="marke gruen">verschlüsselt</span>' : '') : '– (ohne Server, eigenständig)'}</dd>${gd.gekoppelt ? `<dt>Gebunden an</dt><dd>${esc(gd.gebunden || '–')}</dd>
     <dt>Letzter Abgleich mit dem Server</dt><dd>${gd.zuletzt ? de(gd.zuletzt) : 'noch keiner'}${gd.netz ? '' : ' · Server zurzeit nicht erreichbar'}${gd.laeuft ? ' · läuft gerade' : ''}</dd><dt>Noch nicht am Server</dt><dd>${gd.offen === 1 ? '1 Änderung bzw. Datei' : `${gd.offen} Änderungen bzw. Dateien`}</dd>${gd.abgelehnt ? `<dt>Nicht übernommen</dt><dd class="fehler" id="gt-abgelehnt">${gd.abgelehnt} Änderung${gd.abgelehnt === 1 ? '' : 'en'} hat der Server nicht übernommen. ${esc(gd.hinweis || '')} <button class="b mini" data-a="gtHinweisWeg">Gelesen</button></dd>` : ''}
     <dt>Weg zum Server</dt><dd><select data-c="gtWeg" id="gt-weg" aria-label="Weg zum Server"><option value="">automatisch (Netzwerk, sonst Bluetooth)</option><option value="netz" ${gd.wahl === 'netz' ? 'selected' : ''}>nur Netzwerk</option><option value="bt" ${gd.wahl === 'bt' ? 'selected' : ''}>nur Bluetooth</option></select>${gd.weg ? ` · zuletzt über ${gd.weg === 'bt' ? 'Bluetooth' : 'das Netzwerk'}` : ''}</dd>
     <dt>Bluetooth</dt><dd>${gd.bt?.adresse ? `PC „${esc(gd.bt.name || gd.bt.adresse)}“, Kanal ${gd.bt.kanal || 22}` : 'nicht eingerichtet'}${btListe() ? ' <button class="b mini" data-a="gtBt">PC wählen …</button>' : ' (nur in der Android-App)'}${gd.weg === 'bt' ? ` · ${gd.bt_geladen.length} Anlage(n) vollständig geladen` : ''}</dd>
@@ -1006,8 +1006,7 @@ A.gtBt = async () => {
 };
 A.gtHubAdresse = async () => {
   const gd = await SP.geraetStatus(); if (!gd) return;
-  const senden = async daten => { try { await api('geraet/server', { methode: 'POST', daten }); toast('Adresse des Servers geändert.'); }
-    catch (e) { if (e.extra?.zertifikat && e.extra.fingerabdruck && await frage('Zertifikat des Servers', `${e.message} Fingerabdruck (SHA-256): ${e.extra.fingerabdruck.replace(/(..)(?=.)/g, '$1:').toUpperCase()}. Diesem Server dauerhaft vertrauen?`, 'Vertrauen')) return senden({ ...daten, vertrauen: true, fingerabdruck: e.extra.fingerabdruck }); toast(e.message, 'fehler'); } };
+  const senden = async daten => { try { if (await mitZertifikat(d => api('geraet/server', { methode: 'POST', daten: d }), daten)) toast('Adresse des Servers geändert.'); } catch (e) { toast(e.message, 'fehler'); } };
   const w = await dialog('Adresse des Servers ändern', `<p class="mut">Für denselben Server unter anderer Adresse (z. B. Name statt IP-Adresse, VPN). Für einen anderen Server das Gerät leeren und neu koppeln.</p>${felder([['adresse', 'Adresse des Servers', 'text', { pflicht: true, std: gd.server }]])}`, { okText: 'Ändern', beiOk: d => lesen(d.querySelector('form')) });
   if (w) { await senden({ adresse: w.adresse }); UI.neuZeichnen(); }
 };

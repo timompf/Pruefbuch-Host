@@ -1008,8 +1008,137 @@ def geraet_wechselt_von_selbst_auf_https():
         U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom")
         z = req(U.host, "/api/zugang", None, U.A)[1]
         U.jetzt("G1", T)
-        pruefe(U.meta("G1", "hub_adresse") == "https://127.0.0.1:%d" % z["https"]["port"] and U.meta("G1", "hub_fp") == z["https"]["fp"], "beim Abgleich auf https gewechselt", U.meta("G1", "hub_adresse"))
+        pruefe(U.meta("G1", "hub_adresse") == U.host.replace("http:", "https:") and U.meta("G1", "hub_fp") == z["https"]["fp"], "beim Abgleich auf https gewechselt", U.meta("G1", "hub_adresse"))
         pruefe(U.jetzt("G1", T).get("fehler") == "", "Abgleich danach über https")
+    finally:
+        U.ende()
+
+
+def netz_ip():
+    """Adresse dieses Rechners im Netz (nicht 127.0.0.1: dort bleibt http erlaubt, die Daten verlassen den Rechner nicht)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect(("10.255.255.255", 1)); return s.getsockname()[0]
+
+
+@fall
+def eingetippte_adresse_zuerst_https():
+    """28.12.2026: Adresse ohne QR-Code eingetippt – erst https, Fingerabdruck bestätigen, dann erst Code bzw. Passwort senden."""
+    U = Umgebung({"https_port": frei(), "adresse": "0.0.0.0"})
+    try:
+        U.start_host(); U.einrichten(("tom",)); ip = netz_ip()
+        z = req(U.host, "/api/zugang", None, U.A)[1]["https"]; ziel = "https://%s:%d" % (ip, U.hp)
+        pruefe(req(U.host, "/api/status")[1].get("https") == U.hp, "Server nennt im Status den Port, über den gefragt wurde")
+        U.start_geraet("G1"); G = U.url("G1")
+        for adr in ("%s:%d" % (ip, U.hp), "http://%s:%d" % (ip, U.hp), "%s:%d" % (ip, z["port"])):
+            s, x = req(G, "/geraet/anfragen", {"adresse": adr, "login": "tom", "passwort": PW["tom"]})
+            pruefe(s == 409 and x.get("zertifikat") and x.get("fingerabdruck") == z["fp"], "%s: Rückfrage mit Fingerabdruck" % adr.replace(ip, "IP"), (s, x))
+        pruefe(not req(U.host, "/api/kopplung/anfragen", None, U.A)[1]["liste"], "vor der Bestätigung ging nichts an den Server")
+        adr = "%s:%d" % (ip, U.hp)
+        s, x = req(G, "/geraet/koppeln", {"adresse": adr, "code": U.code("tom"), "vertrauen": True, "fingerabdruck": "0" * 64})
+        pruefe(s == 409 and x.get("zertifikat") and not req(G, "/geraet/status")[1]["gekoppelt"], "anderer Fingerabdruck bestätigt: keine Kopplung", (s, x))
+        s, x = req(G, "/geraet/anfragen", {"adresse": adr, "login": "tom", "passwort": PW["tom"], "vertrauen": True, "fingerabdruck": z["fp"]})
+        pruefe(s == 200 and x.get("status") == "offen", "nach der Bestätigung: Code über https angefordert", (s, x))
+        aid = req(U.host, "/api/kopplung/anfragen", None, U.A)[1]["liste"][0]["id"]
+        req(U.host, "/api/kopplung/anfragen/" + aid, {"aktion": "frei"}, U.A)
+        s, x = req(G, "/geraet/anfrage")
+        pruefe(s == 200 and x.get("status") == "gekoppelt" and U.meta("G1", "hub_adresse") == ziel and U.meta("G1", "hub_fp") == z["fp"], "gekoppelt über https, Zertifikat hinterlegt", (s, x))
+        T = U.anmelden("G1", "tom"); st = U.jetzt("G1", T)
+        pruefe(st.get("fehler") == "" and st.get("klartext") is False, "Abgleich über https, keine Warnung", st)
+        s, x = req(G, "/api/geraet/server", {"adresse": adr}, T)
+        pruefe(s == 200 and U.meta("G1", "hub_adresse") == ziel and U.meta("G1", "hub_fp") == z["fp"], "Adresse geändert: bekanntes Zertifikat, weiter https ohne Rückfrage", (s, x))
+    finally:
+        U.ende()
+
+
+class NurHttp:
+    """Nachgestellter älterer Server ohne https: merkt sich, was ankommt."""
+    def __init__(self, kennung="alt"):
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        self.pfade = pfade = []
+
+        class H(BaseHTTPRequestHandler):
+            def do_GET(self):
+                pfade.append(self.path)
+                b = json.dumps({"app": "BMA Servicebuch", "kennung": kennung}).encode()
+                self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+
+            def do_POST(self):
+                pfade.append(self.path); self.send_error(500)
+
+            def log_message(self, *a):
+                pass
+        self.srv = HTTPServer(("0.0.0.0", 0), H); self.adresse = "http://%s:%d" % (netz_ip(), self.srv.server_address[1])
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+
+@fall
+def geraet_sendet_nichts_ueber_http():
+    """28.12.2026: Server ohne https (ältere Version) – kein Code, kein Passwort, keine Daten über http."""
+    U, alt = Umgebung(), NurHttp()
+    try:
+        U.start_host(); U.einrichten(("tom",)); U.start_geraet("G1"); G = U.url("G1")
+        for pfad, d in (("/geraet/anfragen", {"login": "tom", "passwort": PW["tom"]}), ("/geraet/koppeln", {"code": "ABCD2345"})):
+            s, x = req(G, pfad, dict(d, adresse=alt.adresse)); pruefe(s == 409 and "unverschlüsselt" in x["fehler"], pfad + ": abgelehnt", (s, x))
+        s, x = req(G, "/geraet/koppeln", {"adresse": "http://%s:1" % netz_ip(), "code": "ABCD2345"}); pruefe(s == 502, "nicht erreichbar bleibt „nicht erreichbar“", (s, x))
+        T = U.koppeln("G1", "tom")
+        U.setmeta("G1", "hub_adresse", alt.adresse); U.setmeta("G1", "hub_fp", "")      # wie vor dem Update gekoppelt, Server noch alt
+        U.sync(G, T, {"id": "n9", "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "offen"}})
+        st = U.jetzt("G1", T)
+        pruefe(st.get("klartext") is True and st.get("offen", 0) >= 1, "Status meldet „unverschlüsselt“, Änderungen bleiben auf dem Gerät", st)
+        pruefe(set(alt.pfade) <= {"/api/status", "/api/hub/stamm"}, "nur Status und Stammdaten gefragt", alt.pfade)
+    finally:
+        alt.srv.shutdown(); U.ende()
+
+
+@fall
+def http_aus_dem_netz_abgewiesen():
+    """28.12.2026: https ist Pflicht. Der Hauptport nimmt beides an: https von überall, http nur von diesem Rechner selbst."""
+    import ssl, http.client
+    U = Umgebung({"adresse": "0.0.0.0"})
+    try:
+        U.start_host(); U.einrichten(("tom",)); netz = "http://%s:%d" % (netz_ip(), U.hp)
+        s, x = req(netz, "/api/anmelden", {"login": "tom", "passwort": PW["tom"]}); pruefe(s == 426 and x.get("https") == netz.replace("http:", "https:"), "Anmelden über http abgewiesen", (s, x))
+        for pfad in ("/api/sync?seit=0", "/api/zugang", "/api/hub/stamm"):
+            s, x = req(netz, pfad, None, U.A); pruefe(s == 426, "%s über http abgewiesen" % pfad, (s, x))
+        s, x = req(netz, "/"); pruefe(s == 200 and b"js/umzug.js" in x, "Startseite über http leitet um", s)
+        s, x = req(netz, "/api/sync?seit=0", None, U.A, kopf={"X-Forwarded-Proto": "https"}); pruefe(s == 200, "Reverse-Proxy mit https davor", (s, x))
+        c = http.client.HTTPSConnection(netz_ip(), U.hp, context=ssl._create_unverified_context(), timeout=20)
+        c.request("GET", "/api/sync?seit=0", headers={"Authorization": "Bearer " + U.A}); pruefe(c.getresponse().status == 200, "derselbe Port mit https"); c.close()
+        c = http.client.HTTPSConnection(netz_ip(), U.hp, context=ssl._create_unverified_context(), timeout=20)
+        c.request("GET", "/servicebuch.crt"); b = c.getresponse().read().decode(); c.close()
+        import hashlib
+        pruefe(hashlib.sha256(ssl.PEM_cert_to_DER_cert(b)).hexdigest() == tls_fp(U.hp), "Zertifikat herunterladbar, ohne Schlüssel")
+        with socket.create_connection((netz_ip(), U.hp)):          # stille Verbindung hält die anderen nicht auf
+            pruefe(req(netz, "/api/status", timeout=5)[0] == 200, "Server antwortet neben einer stillen Verbindung")
+    finally:
+        U.ende()
+
+
+@fall
+def ueber_http_gekoppeltes_geraet_steigt_um():
+    """28.12.2026: Vor dem Update über http gekoppelt, Port 8443 gesperrt – das Gerät wechselt auf https am bisherigen Port und verliert nichts."""
+    U = Umgebung({"adresse": "0.0.0.0"})
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom"); netz = "http://%s:%d" % (netz_ip(), U.hp)
+        U.stopp("host")
+        U.sync(U.url("G1"), T, {"id": "n8", "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "vor dem Update"}})
+        U.setmeta("G1", "hub_adresse", netz); U.setmeta("G1", "hub_fp", "")
+        U.start_host(); st = U.jetzt("G1", T)
+        pruefe(U.meta("G1", "hub_adresse") == netz.replace("http:", "https:") and st.get("fehler") == "" and st.get("klartext") is False, "von selbst auf https am selben Port", st)
+        pruefe(U.hol(U.host, U.A, "n8").get("d", {}).get("text") == "vor dem Update", "offene Änderung ist angekommen", U.hol(U.host, U.A, "n8"))
+    finally:
+        U.ende()
+
+
+@fall
+def erste_anmeldung_schon_ueber_https():
+    """28.12.2026: Auch wenn über http gekoppelt wurde, geht das Passwort der ersten Anmeldung über https."""
+    U = mit_https()
+    try:
+        U.start_host(); U.einrichten(("tom",)); U.start_geraet("G1")
+        s, x = req(U.url("G1"), "/geraet/koppeln", {"adresse": U.host, "code": U.code("tom")}); pruefe(s == 200, "gekoppelt", x)
+        pruefe(U.meta("G1", "hub_adresse").startswith("https://"), "vor der Anmeldung auf https gewechselt", U.meta("G1", "hub_adresse"))
+        U.anmelden("G1", "tom")
     finally:
         U.ende()
 
