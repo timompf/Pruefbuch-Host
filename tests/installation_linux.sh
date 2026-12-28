@@ -35,24 +35,25 @@ if sh "$R" --ja </dev/null; then nein "ältere Version müsste abgelehnt werden"
 antwort $P && ja "ältere Version abgelehnt, Server läuft weiter" || nein "ältere Version abgelehnt, Server läuft weiter"
 # Automatische Updates: GitHub ist durch einen Ordner ersetzt, unterschrieben wird mit einem Wegwerf-Schlüssel (installation_update.py)
 systemctl is-active -q bma-servicebuch-update.timer && ja "Update-Aufgabe eingeschaltet" || nein "Update-Aufgabe eingeschaltet"
-S=/var/lib/bma-servicebuch-update
+S=/var/lib/bma-servicebuch-update; NETZ=/var/lib/bma-probe-netz      # nicht in /tmp: Die Aufgabe hat ein eigenes (PrivateTmp)
 [ "$(stat -c '%U %a' $S)" = "root 755" ] && ja "Ablage der Updates gehört root" || nein "Ablage der Updates gehört root"
 systemctl stop bma-servicebuch-update.timer
 H="$(dirname "$0")/installation_update.py"
 update() { "$PY" "$H" wunsch "$O"; systemctl start bma-servicebuch-update.service || true; }
-"$PY" "$H" anbieten "$T/kaputt" 99.1.0 "$T/netz" "$R"
+"$PY" "$H" anbieten "$T/kaputt" 99.1.0 "$NETZ" "$R"
 # Ein übernommener Dienst legt Verweise aus: root darf dort nichts schreiben
 echo unberuehrt > /etc/bma-probe; ln -s /etc/bma-probe $O/einstellungen.json.neu; ln -s /etc/bma-probe $O/installation.json.neu
 update; sleep 2
+grep -q '"gescheitert": "99.1.0"' $S/stand.json || { cat $S/stand.json; journalctl -u bma-servicebuch-update -n 40 --no-pager; nein "Setup lief mit den Verweisen"; }
 [ "$(cat /etc/bma-probe)" = unberuehrt ] && ja "untergeschobene Verweise werden nicht mit root-Rechten beschrieben" || nein "untergeschobene Verweise werden nicht mit root-Rechten beschrieben"
 grep -q 'VERSION = "99.0.0"' /opt/bma-servicebuch/server.py && antwort $P && ja "… und die bisherige Version läuft weiter" || nein "… und die bisherige Version läuft weiter"
 rm -f $O/einstellungen.json.neu $O/installation.json.neu /etc/bma-probe
 update; sleep 3
-grep -q '"fehler"' $S/stand.json && antwort $P && [ "$(lies)" = eins ] && grep -q 'VERSION = "99.0.0"' /opt/bma-servicebuch/server.py && ja "kaputte Version von selbst zurückgenommen" || { cat $S/stand.json; nein "kaputte Version von selbst zurückgenommen"; }
-"$PY" "$H" anbieten "$T/neu" 99.2.0 "$T/netz" "$R"
-echo x >> "$T/netz/BMA-Servicebuch-Server-99.2.0-linux-x86_64.run"; update
-grep -q 'VERSION = "99.0.0"' /opt/bma-servicebuch/server.py && ja "veränderte Datei nicht eingespielt" || nein "veränderte Datei nicht eingespielt"
-"$PY" "$H" anbieten "$T/neu" 99.2.0 "$T/netz" "$R"; update
+grep -q '"fehler"' $S/stand.json && grep -q '"gescheitert": "99.1.0"' $S/stand.json && journalctl -u bma-servicebuch-update --no-pager | grep -q "bisherige Version samt Daten ist wieder da" && antwort $P && [ "$(lies)" = eins ] && grep -q 'VERSION = "99.0.0"' /opt/bma-servicebuch/server.py && ja "kaputte Version von selbst zurückgenommen" || { cat $S/stand.json; nein "kaputte Version von selbst zurückgenommen"; }
+"$PY" "$H" anbieten "$T/neu" 99.2.0 "$NETZ" "$R"
+echo x >> "$NETZ/BMA-Servicebuch-Server-99.2.0-linux-x86_64.run"; update
+grep -q "stimmt nicht" $S/stand.json && grep -q 'VERSION = "99.0.0"' /opt/bma-servicebuch/server.py && ja "veränderte Datei nicht eingespielt" || nein "veränderte Datei nicht eingespielt"
+"$PY" "$H" anbieten "$T/neu" 99.2.0 "$NETZ" "$R"; update
 antwort $P && [ "$(lies)" = eins ] && grep -q 'VERSION = "99.2.0"' /opt/bma-servicebuch/server.py && grep -q '"ok"' $S/stand.json && ja "freigegebene Version selbst eingespielt" || { cat $S/stand.json; journalctl -u bma-servicebuch-update -n 40 --no-pager; nein "freigegebene Version selbst eingespielt"; }
 [ ! -e $S/laden ] && ja "geladene Datei wieder gelöscht" || nein "geladene Datei wieder gelöscht"
 sh "$R" --deinstallieren </dev/null
@@ -62,5 +63,5 @@ sh "$R" --deinstallieren </dev/null
 mkdir "$T/zip"; mv $O/daten "$T/zip/daten"; rm -rf $O; echo '{"port": 8090, "daten": "daten"}' > "$T/zip/einstellungen.json"
 sh "$R" --ja --uebernehmen "$T/zip" </dev/null || nein "Übernahme"
 antwort 8090 && [ "$(lies)" = eins ] && [ -f "$T/zip/daten/servicebuch.db" ] && ja "Übernahme aus dem ZIP-Ordner, Original bleibt" || nein "Übernahme aus dem ZIP-Ordner, Original bleibt"
-sh "$R" --deinstallieren </dev/null; rm -rf "$T"
+sh "$R" --deinstallieren </dev/null; rm -rf "$T" "$NETZ"
 echo "Linux-Installation: alles bestanden"

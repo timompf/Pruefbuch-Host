@@ -99,7 +99,7 @@ if os.name != "nt":
             import hashlib
             U.suchen = lambda: {"version": v, "dateien": {"run": {"groesse": len(inhalt), "sha256": hashlib.sha256(inhalt).hexdigest()}}}
             U.oeffnen = lambda url: io.BytesIO(inhalt)
-        st = lambda: json.load(open(os.path.join(a, "stand.json")))
+        st = lambda: json.load(open(os.path.join(a, "stand.json")))     # a: aktuelle Ablage
         biete(); E.main(o, a, um(3)); pruefe(not os.path.exists(spur) and os.listdir(a) == [], "ohne Wunschdatei geschieht nichts")
         json.dump(A, open(wunsch, "w")); E.main(o, a, um(12)); pruefe(not os.path.exists(spur), "außerhalb des Zeitfensters nichts")
         E.main(o, a, um(3)); pruefe(open(spur).read() == "--ja\n" and st()["ergebnis"] == "ok" and os.listdir(a) == ["stand.json"], "eingespielt, Ablage aufgeräumt", os.listdir(a))
@@ -110,6 +110,21 @@ if os.name != "nt":
         os.remove(wunsch); open(wunsch, "w").write('{"modus": "auto", "x": "' + "x" * 9000 + '"}'); pruefe(E.lesen(wunsch) == {}, "zu große Datei verworfen")
         for x in ("", "[1]", "[" * 5000, "\xff"):
             open(wunsch, "w", encoding="latin-1").write(x); pruefe(E.lesen(wunsch) == {}, "unlesbar: %r" % x[:5])
+
+        print("Aufgabe mit Rechten (Windows, Setup nachgestellt)")
+        a = os.path.join(t, "ablage2"); os.mkdir(a); json.dump(A, open(wunsch, "w")); biete("2.0.0")
+        gestartet, laeuft = [], [True]
+        E.WINDOWS, E.msi_laeuft = True, lambda pid: laeuft[0] and pid == 77
+        E.msi_starten = lambda p, log: gestartet.append(open(p, "rb").read()) or 77
+        run = U.suchen()["dateien"]["run"]; U.suchen = lambda: {"version": "2.0.0", "dateien": {"msi": run}}
+        E.main(o, a, um(3)); pruefe(len(gestartet) == 1 and st()["ergebnis"] == "laeuft" and st()["pid"] == 77, "Setup gestartet, Ergebnis offen", st())
+        E.main(o, a, um(3, 5)); pruefe(len(gestartet) == 1 and st()["ergebnis"] == "laeuft", "solange es läuft, geschieht nichts")
+        laeuft[0] = False; E.main(o, a, um(3, 10)); pruefe(st()["ergebnis"] == "fehler" and "msi.log" in st()["text"] and os.listdir(a) == ["stand.json"], "alte Version noch da: gescheitert", st())
+        E.main(o, a, um(3, tag=29)); pruefe(len(gestartet) == 1, "nächste Nacht nicht erneut")
+        json.dump(dict(A, jetzt=J), open(wunsch, "w")); E.main(o, a, um(12, tag=29)); E.version = lambda: "2.0.0"; E.main(o, a, um(12, 5, tag=29))
+        pruefe(len(gestartet) == 2 and st()["ergebnis"] == "ok" and not st()["gescheitert"], "auf Knopfdruck erneut, neue Version läuft", st())
+        os.symlink(o, os.path.join(t, "um")); pruefe(E.main(os.path.join(t, "um"), a, um(3, tag=30)) == 1, "umgeleiteter Datenordner: abgelehnt")
+        E.WINDOWS = False
     U.suchen = echt
 
 print("ZIP")

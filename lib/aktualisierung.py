@@ -42,6 +42,10 @@ class UpdateFehler(Exception):
     """Verständliche Meldung für den Administrator."""
 
 
+class Laeuft(Exception):
+    """Die Installation läuft nach dem Ende dieses Programms weiter (Windows); das Ergebnis stellt der nächste Durchlauf fest."""
+
+
 class KeineFreigabe(UpdateFehler):
     """Am Release hängt (noch) keine update.json."""
 
@@ -277,6 +281,8 @@ def durchlauf(w, stand, zeit, installiert, einspielen, merken):
             merken(stand)
             einspielen(info, beginnt)
             stand.update(ergebnis="ok", gescheitert="")
+    except Laeuft as e:
+        stand["pid"] = e.args[0]
     except KeineFreigabe:
         stand.update(ergebnis="aktuell", version=installiert, text="")
     except UpdateFehler as e:
