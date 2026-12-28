@@ -5,6 +5,15 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Server als Docker-Anwendung (28.12.2026)
+- **Ein Befehl zum Starten und Aktualisieren:** `docker compose up -d --build`. Eigene Werte (Adresse, Ports, Datenordner, Benutzer) stehen in einer Datei `.env`, die `docker-compose.yml` bleibt unverändert. Anleitung: `docker/LIESMICH.md`, kurz auch im Wiki › „Installieren unter Windows und Linux“.
+- **Behoben:** Der QR-Code zum Koppeln enthielt im Container dessen interne Adresse, die kein Handy erreicht. Jetzt steht dort die Adresse des Rechners (`SB_ADRESSE`), sonst die, mit der der Browser den Server geöffnet hat; über `localhost` erklärt ein Hinweis, was fehlt. Geänderte Ports gelten auch für die Geräte.
+- **Behoben:** `einstellungen.json` lag unerreichbar im Image. Sie liegt jetzt im Datenordner, z. B. für das Passwort der Sicherungen.
+- **Update mit Sicherung:** Vor dem ersten Start einer neuen Version wird die Datenbank nach `daten/vor-update` kopiert; eine ältere Version startet nicht auf neueren Daten.
+- Der Server läuft ohne root-Rechte, beendet sich beim Stopp geordnet und meldet Docker seinen Zustand. Der Datenordner landet beim Bau nicht mehr im Bauverzeichnis von Docker.
+- Bestehende Docker-Installationen: einfach aktualisieren, der Datenordner passt. Die Dateien darin gehören danach dem Benutzer 1000 (änderbar mit `PUID`, `PGID`).
+- Dateien: `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `docker/start.py`, `docker/LIESMICH.md` (neu), `server.py`, `web/js/koppeln.js`, `web/wiki.json`, `.github/workflows/docker.yml` (neu). Tests: `tests/docker_start_test.py`, `tests/docker_test.sh` (neu).
+
 ## Version 1.28.0 – Notdienstkalender, plausible Eingaben und Abläufe, Blockschaltbild aus BuildWatch (27.12.2026)
 
 ### Plausible Eingaben und Abläufe im ganzen Programm (27.12.2026)

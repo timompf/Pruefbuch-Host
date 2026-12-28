@@ -1,14 +1,27 @@
-# Synology: Container Manager → Projekt → dieses Verzeichnis wählen. Die Daten (Datenbank, Dateien, Sicherungen) liegen unter ./daten –
-# diesen Ordner in die Datensicherung aufnehmen. Erreichbar unter http://NAS:8080, nur im Büronetz bzw. über VPN freigeben.
+# BMA Servicebuch als Server. Starten und aktualisieren: docker compose up -d --build   (Anleitung: docker/LIESMICH.md)
+# Eigene Werte in eine Datei „.env“ neben diese Datei schreiben, hier muss nichts geändert werden.
+# Nur im Büronetz bzw. über VPN freigeben, nicht direkt im Internet.
 services:
   bma-servicebuch:
     build: .
+    image: bma-servicebuch
     container_name: bma-servicebuch
+    hostname: bma-servicebuch
     restart: unless-stopped
+    init: true
+    shm_size: 256m                          # Chromium (PDF) braucht mehr als die üblichen 64 MB
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
     ports:
-      - "8080:8080"
-      - "8443:8443"     # https für gekoppelte Geräte (seit 1.5.2, Zertifikat entsteht beim ersten Start)
+      - "${SB_PORT:-8080}:8080"             # Browser im Büro
+      - "${SB_HTTPS_PORT:-8443}:8443"       # https für gekoppelte Geräte (Zertifikat entsteht beim ersten Start)
     volumes:
-      - ./daten:/daten
+      - "${SB_DATEN:-./daten}:/daten"       # alles Bleibende – diesen Ordner in die Datensicherung aufnehmen
     environment:
-      - TZ=Europe/Berlin
+      TZ: "${TZ:-Europe/Berlin}"
+      SB_ADRESSE: "${SB_ADRESSE:-}"         # IP-Adresse oder Name dieses Rechners im Netz, für den Kopplungs-QR
+      SB_PORT: "${SB_PORT:-8080}"
+      SB_HTTPS_PORT: "${SB_HTTPS_PORT:-8443}"
+      PUID: "${PUID:-1000}"                 # Besitzer der Dateien im Datenordner (Zahlen aus dem Befehl „id“)
+      PGID: "${PGID:-1000}"

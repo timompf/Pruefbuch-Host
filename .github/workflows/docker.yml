@@ -1,0 +1,23 @@
+name: Docker
+# Baut das Image wie beim Benutzer (docker compose) und prüft es. Nur bei Änderungen, die den Container betreffen; veröffentlicht nichts.
+on:
+  pull_request:
+    branches: [main]
+    paths: ["Dockerfile", ".dockerignore", "docker-compose.yml", "docker/**", "tests/docker_*", ".github/workflows/docker.yml", "lib/pdfwandler.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: docker-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  image:
+    name: Image bauen und prüfen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # SHA-256-Objektformat: actions/checkout kann es nicht → selbst klonen (wie tests.yml)
+      - name: Quelltext holen
+        env: { GH_TOKEN: "${{ github.token }}", ZWEIG: "${{ github.head_ref || github.ref_name }}" }
+        run: git clone --depth 1 --branch "$ZWEIG" "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" .
+      - run: bash tests/docker_test.sh

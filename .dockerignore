@@ -1,0 +1,10 @@
+# Nur das Programm ins Image: Daten, Zugangsdaten und Entwicklungsdateien bleiben draußen
+*
+!server.py
+!geraet.py
+!einstellungen.json
+!lib
+!web
+!docker/start.py
+**/__pycache__
+**/*.pyc
