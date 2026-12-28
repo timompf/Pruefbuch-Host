@@ -5,7 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
-- **Einstellungen › Kataloge:** Alle acht Abschnitte stehen am PC in einer Zeile, auch mit breiter Systemschrift (z. B. unter Linux); „Arbeitszeit & Notdienst“ rutscht nicht mehr hinter „Mehr“ (`web/app.css`, Test `browser_einstellungen.py`).
+## Version 1.29.0 – Server als Docker-Anwendung (28.12.2026)
+
 ### Server als Docker-Anwendung (28.12.2026)
 - **Ein Befehl zum Starten und Aktualisieren:** `docker compose up -d --build`. Eigene Werte (Adresse, Ports, Datenordner, Benutzer) stehen in einer Datei `.env`, die `docker-compose.yml` bleibt unverändert. Anleitung: `docker/LIESMICH.md`, kurz auch im Wiki › „Installieren unter Windows und Linux“.
 - **Behoben:** Der QR-Code zum Koppeln enthielt im Container dessen interne Adresse, die kein Handy erreicht. Jetzt steht dort die Adresse des Rechners (`SB_ADRESSE`), sonst die, mit der der Browser den Server geöffnet hat; über `localhost` erklärt ein Hinweis, was fehlt. Geänderte Ports gelten auch für die Geräte.
@@ -14,6 +15,9 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Der Server läuft ohne root-Rechte, beendet sich beim Stopp geordnet und meldet Docker seinen Zustand. Der Datenordner landet beim Bau nicht mehr im Bauverzeichnis von Docker.
 - Bestehende Docker-Installationen: einfach aktualisieren, der Datenordner passt. Die Dateien darin gehören danach dem Benutzer 1000 (änderbar mit `PUID`, `PGID`).
 - Dateien: `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `docker/start.py`, `docker/LIESMICH.md` (neu), `server.py`, `web/js/koppeln.js`, `web/wiki.json`, `.github/workflows/docker.yml` (neu). Tests: `tests/docker_start_test.py`, `tests/docker_test.sh` (neu).
+
+### Abschnitte der Kataloge bei breiter Schrift (27.12.2026)
+- **Einstellungen › Kataloge:** Alle acht Abschnitte stehen am PC in einer Zeile, auch mit breiter Systemschrift (z. B. unter Linux); „Arbeitszeit & Notdienst“ rutscht nicht mehr hinter „Mehr“ (`web/app.css`, Test `browser_einstellungen.py`).
 
 ## Version 1.28.0 – Notdienstkalender, plausible Eingaben und Abläufe, Blockschaltbild aus BuildWatch (27.12.2026)
 
