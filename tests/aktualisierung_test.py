@@ -66,6 +66,10 @@ def paket(k=K, daten=None, zweck=U.ZWECK):
     return U.packen(daten, k.sign(zweck + daten))
 
 
+pruefe(len(U.SCHLUESSEL) == len(set(U.SCHLUESSEL)) == 2 and all(U._punkt(bytes.fromhex(k)) and not U._gleich(U._mal(8, U._punkt(bytes.fromhex(k))), (0, 1, 1, 0)) for k in U.SCHLUESSEL),
+       "hinterlegt: zwei verschiedene, gültige öffentliche Schlüssel")
+scheitert(lambda: U.lesen(paket()), "mit den hinterlegten Schlüsseln gilt keine fremde Unterschrift")
+U.SCHLUESSEL = []
 scheitert(lambda: U.lesen(paket()), "ohne hinterlegten Schlüssel gilt nichts")
 U.SCHLUESSEL = [roh_pub(K).hex(), roh_pub(RESERVE).hex()]
 I = U.lesen(paket())
