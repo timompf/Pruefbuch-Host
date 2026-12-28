@@ -19,7 +19,10 @@ import urllib.parse
 import urllib.request
 
 # Öffentliche Schlüssel (hex), erzeugt mit tools/update_schluessel.sh: erst der aktive, dann die Reserve. Leer = Update-Prüfung aus.
-SCHLUESSEL = []
+SCHLUESSEL = [
+    "62a8bab017e13b084af28cc33428ae794a57d512954b781a77d196229eb9638d",      # aktiv (28.12.2026)
+    "f473c074ada4f33732ed15377113add7e44db3907fe7227a0b0993138e997298",      # Reserve (28.12.2026)
+]
 
 ZWECK = b"BMA-Servicebuch-Update-1\n"       # steht vor den unterschriebenen Daten: Eine Unterschrift für etwas anderes gilt hier nie
 HOST, APP = "https://github.com/timompf/Pruefbuch-Host", "https://github.com/timompf/pruefbuch-android"
