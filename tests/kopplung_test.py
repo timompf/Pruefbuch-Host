@@ -125,7 +125,7 @@ try:
     s, x = req(GER, "/geraet/koppeln", {"adresse": "http://127.0.0.1:1", "code": CODE}); pruefe(s == 502, "Server nicht erreichbar: verständlicher Fehler", x)
     s, x = req(GER, "/geraet/koppeln", {"qr": "%s/#k=%s-%s" % (HOST, CODE[:4], CODE[4:]), "name": "Tablet 7"}); pruefe(s == 200 and x["benutzer"]["login"] == "tom", "Koppeln mit QR-Inhalt (Adresse + Code)", x)
     s, x = req(GER, "/geraet/koppeln", {"adresse": HOST, "code": CODE}); pruefe(s == 403, "Code gilt nur einmal", x)
-    s, st = req(GER, "/geraet/status"); pruefe(st["gekoppelt"] and st["gebunden"] == "Tom Tech" and st["server"] == HOST and st["eingerichtet"], "Gerät gekoppelt und an Tom gebunden", st)
+    s, st = req(GER, "/geraet/status"); pruefe(st["gekoppelt"] and st["gebunden"] == "Tom Tech" and st["server"] == HOST.replace("http:", "https:") and st["eingerichtet"], "Gerät gekoppelt und an Tom gebunden", st)
     s, x = req(HOST, "/api/kopplung/geraete", None, A); G = x["liste"][0]
     pruefe(len(x["liste"]) == 1 and G["name"] == "Tablet 7" and G["benutzer"] == TOM and G["benutzer_name"] == "Tom Tech", "Server: gekoppeltes Gerät mit Zuordnung", x)
     s, x = req(HOST, "/api/kopplung/geraete", None, T_HOST); pruefe(len(x["liste"]) == 1 and not x["admin"], "Tom sieht nur seine Geräte")
@@ -364,7 +364,7 @@ try:
     s, x = req(GER, "/api/dateien?anlage=a1&name=vomgeraet.jpg&kat=Foto", None, T, "POST", roh=b"\xff\xd8" + os.urandom(200 * 1024)); FGG = x["id"]
     s, x = req(GER, "/api/dateien?anlage=a1&name=mini.jpg&kat=Foto", None, T, "POST", roh=b"\xff\xd8mini"); FGK = x["id"]
     st = jetzt(T); pruefe(req(HOST, "/api/dateien/" + FGK, None, A)[1] == b"\xff\xd8mini" and req(HOST, "/api/dateien/" + FGG, None, A)[0] == 404 and st["offen"] == 1, "Bluetooth: kleines Foto geht hoch, das große wartet auf das Netzwerk", st["offen"])
-    s, st = req(GER, "/api/geraet/server", {"adresse": HOST}, T); pruefe(s == 200 and st["weg"] == "netz" and st["server"] == HOST, "Netzwerkadresse nachgetragen: Abgleich wechselt von selbst ins Netzwerk", st)
+    s, st = req(GER, "/api/geraet/server", {"adresse": HOST}, T); pruefe(s == 200 and st["weg"] == "netz" and st["server"] == HOST.replace("http:", "https:"), "Netzwerkadresse nachgetragen: Abgleich wechselt von selbst ins Netzwerk", st)
     warte(lambda: req(GER, "/geraet/status")[1]["offen"] == 0 and req(HOST, "/api/dateien/" + FGG, None, A)[0] == 200, "Netzwerk: das große Foto des Geräts kommt nach")
     jetzt(T); pruefe(hol(GER, T, "n8")["d"]["text"] == "andere Anlage" and req(GER, "/api/dateien/" + FG, None, T)[1] == gross, "Netzwerk: alles Übrige und das große Bild sind da")
     s, st = req(GER, "/api/geraet/weg", {"wahl": "bt"}, T); pruefe(s == 200 and st["weg"] == "bt" and st["wahl"] == "bt", "Weg von Hand auf Bluetooth gestellt", st)
