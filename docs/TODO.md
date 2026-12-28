@@ -4,6 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
+- Automatische Updates über GitHub für alle Installationsarten (28.12.2026, Entwurf `docs/superpowers/specs/2026-12-28-automatische-updates-design.md`, Branch `claude/project-thread-djx9is`): Entwurf wartet auf Freigabe – **Timon**.
 - Server als Docker-Anwendung (28.12.2026): umgesetzt mit Version 1.29.0. Auf dem eigenen Gerät ausprobieren, dabei ein Handy koppeln – **Timon**.
 - Plausibilität der Eingaben und Abläufe (27.12.2026, Entwurf `docs/superpowers/specs/2026-12-27-plausibilitaet-design.md`): umgesetzt mit Version 1.28.0, Durchsicht – **Timon**.
 - Blockschaltbild aus BuildWatch einlesen (27.12.2026): umgesetzt mit Version 1.28.0. Mit einer echten Datei aus BuildWatch und in der App ausprobieren – **Timon**. Möglicher Ausbau: erneutes Einlesen gleicht ein vorhandenes Bild ab, statt ein neues Dokument anzulegen.
