@@ -19,6 +19,7 @@ export function koppelnHtml(z, code = '') {
   const ports = [...(z.ports?.https ? [['https', `https · Port ${z.ports.https} (empfohlen, verschlüsselt)`]] : []), ['http', `http · Port ${z.ports?.http}`], ['eigen', 'eigener Port (z. B. Portweiterleitung) …']];
   const host = hosts.includes(g.adresse) ? g.adresse : hosts[0] || location.hostname, port = ports.some(p => p[0] === g.port) ? g.port : ports[0][0];
   return `<div class="koppelinfo" data-code="${esc(code)}">
+    ${z.hinweis ? `<p class="hinweis">${esc(z.hinweis)}</p>` : ''}
     <div class="raster"><label class="feld"><span>Adresse des Servers</span><select data-k="adresse">${hosts.map(h => `<option ${h === host ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select><small class="mut">die Adresse, unter der das Smartphone den Server erreicht (WLAN, VPN)</small></label>
     <label class="feld"><span>Port</span><select data-k="port">${ports.map(([v, t]) => `<option value="${v}" ${v === port ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
     <label class="feld" ${port === 'eigen' ? '' : 'hidden'}><span>Eigener Port</span><input data-k="eigen" inputmode="numeric" value="${esc(g.eigen || '')}" placeholder="z. B. 9443"></label>
