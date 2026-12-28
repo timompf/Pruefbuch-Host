@@ -1257,6 +1257,11 @@ def start_stand(ich, v, anlage=None):
     return "selbst" if v in (rc["selbst"] if isinstance(rc.get("selbst"), list) else rollen_vorgabe(ich["rolle"])["selbst"]) else "zugewiesen"
 
 
+def wartungstermin(art):
+    """Terminart einer Wartung oder Inspektion, auch mit eigenem Zusatz („Wartung BMA“); ohne Art (älterer Bestand) = Wartung. Wie wartungstermin in web/js/rollenrechte.js."""
+    return not art or bool(re.match(r"(wartung|inspektion)(?![a-zäöüß])", str(art).strip(), re.I))
+
+
 def vorgang_zugewiesen(d, ich, art, rid, x):
     """Ist der neue Vorgang x (Prüfung oder Einsatz) dem Konto zugewiesen? Zuständig für seinen Auftrag; ein interner Auftrag zählt nur mit einem
     anderen eigenen Vorgang darin (Folgeschritt). Wer Aufträge anlegen darf, weist sich mit dem Auftrag selbst zu. Wartung und Inspektion: auch ein
@@ -1273,7 +1278,7 @@ def vorgang_zugewiesen(d, ich, art, rid, x):
         meine = meine_namen(d, ich)
         for t in d.execute("SELECT d FROM daten WHERE anlage=? AND art='termin' AND weg=0", (x.get("anlage"),)):
             td = _json(t["d"], {})
-            if not td.get("erledigt") and (td.get("art") or "") in ("", "Wartung", "Inspektion") and _namen(td.get("techniker")) & meine:
+            if not td.get("erledigt") and wartungstermin(td.get("art")) and _namen(td.get("techniker")) & meine:
                 return True
     return False
 

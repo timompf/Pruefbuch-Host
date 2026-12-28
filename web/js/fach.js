@@ -9,6 +9,7 @@ import * as TB from './tab.js';
 import * as GT from './geraete.js';
 import * as PE from './personen.js';
 import * as RR from './rollenrechte.js';
+import { terminarten, artenFuer } from './terminarten.js';
 import { nennSpannung, ladeGrenzen, ladeAusserhalb } from './angaben.js';
 
 export let KAT = null;
@@ -192,9 +193,10 @@ export const abmeldenText = RR.abmeldenText;
 
 /** Auswahllisten: Auslieferungsstand, überschrieben durch die Einstellungen des Administrators */
 // kundenrolle (1.8.0): Vorschläge, die Rolle ist frei eingebbar
-// terminzweck (1.9.0, Spec B5): Zwecke der Termine im Auftrag (Administrator)
-export const TERMINZWECKE = ['Wartung', 'Inspektion', 'Inbetriebnahme', 'Instandsetzung', 'Störungseinsatz', 'Montage', 'Lieferung', 'Baubesprechung', 'Begehung', 'Sachverständigenabnahme', 'Unterweisung', 'Übergabe', 'Sonstiges'];
-export function listen() { const e = hol('listen') || {}; const l = { kundenrolle: [...ST.ROLLEN], terminzweck: [...TERMINZWECKE], ...KAT.listen }; for (const [k, v] of Object.entries(e)) if (Array.isArray(v)) l[k] = v; return l; }
+// terminart (28.12.2026): eine einstellbare Liste für alle Termine, siehe terminarten.js
+export function listen() { const e = hol('listen') || {}; const l = { kundenrolle: [...ST.ROLLEN], ...KAT.listen }; for (const [k, v] of Object.entries(e)) if (Array.isArray(v)) l[k] = v; l.terminart = terminarten(e); return l; }
+/** Terminarten für die Auswahl: ort 'anlage' (auch im Auftrag) oder 'eigen' (ohne Anlage) */
+export const terminArten = ort => artenFuer(listen().terminart, ort);
 /** Kapazität (Ah) aus der Typbezeichnung gängiger Serien: WP7.2-12, NP7-12, SB12-7.2V0 */
 export const akKap = t => { const m = String(t || '').match(/^(?:WP|NP)(\d+(?:\.\d+)?)-12|^SB12-(\d+(?:\.\d+)?)/i); return m ? (m[1] || m[2]) : ''; };
 const AKT = l => l.map(t => ({ t, kap: akKap(t) }));
@@ -499,7 +501,7 @@ export const AENDERUNG = 'Anlagenänderung';
 export const ibnArt = art => art === 'Inbetriebnahme' || art === 'Meldertausch' || art === AENDERUNG;
 export const KEINE_WARTUNG = new Set(['Inbetriebnahme', 'Meldertausch', AENDERUNG]);
 /** Quartal nur bei Prüfungsterminen (27.12.2026): Wartung und Inspektion gehören zum Quartal, alle anderen Termine nur zu ihrem Datum. Ohne Art (älterer Bestand) = Wartung */
-export const terminMitQuartal = art => !art || /^(wartung|inspektion)(?![a-zäöüß])/i.test(String(art).trim());
+export const terminMitQuartal = RR.wartungstermin;
 /** Anzeige „Q4/2026“ eines Termins; frühere Termine ohne Datum behalten ihr Quartal, sonst wüsste man nicht, wann sie geplant sind */
 export const terminQuartal = t => t.quartal && (terminMitQuartal(t.art) || !t.datum) ? `Q${t.quartal}/${t.jahr}` : '';
 export function quartalStatus(a, j, q) {

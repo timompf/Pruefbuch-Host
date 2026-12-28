@@ -79,10 +79,12 @@ t(RR.zugewiesen(AU, [], ['bau bob'], schl) && !RR.zugewiesen(AU, [], ['tech tom'
 const IA = { id: 'ia', intern: true, techniker: 'Tom Tech' };
 t(!RR.zugewiesen(IA, [{ id: 'p1', techniker: ['Tom Tech'] }], ['tech tom'], schl, 'p1') && RR.zugewiesen(IA, [{ id: 'p1', techniker: ['Tom Tech'] }], ['tech tom'], schl, 'p2'), 'zugewiesen: interner Auftrag nur mit einem anderen eigenen Vorgang (Folgeschritt)');
 t(RR.terminZugewiesen([{ techniker: 'Tom Tech', art: 'Wartung' }], ['tech tom'], schl) && !RR.terminZugewiesen([{ techniker: 'Tom Tech', erledigt: true }, { techniker: 'Bob Bau' }, { techniker: 'Tom Tech', art: 'Begehung' }], ['tech tom'], schl), 'terminZugewiesen: offener eigener Wartungstermin');
+const tz = art => RR.terminZugewiesen([{ techniker: 'Tom Tech', art }], ['tech tom'], schl);
+t(tz('') && tz('Inspektion') && tz('Wartung BMA') && tz('wartung') && !tz('Montage') && !tz('Wartungsvertrag besprechen') && !tz('Urlaub / Abwesenheit'), 'terminZugewiesen: nur Wartungs- und Inspektionstermine, auch mit eigenem Zusatz in der Terminart');
 
 // Gleichstand mit server.py
 const py = `import sys, json; sys.path[:0] = [${JSON.stringify(BASIS)}, ${JSON.stringify(BASIS + '/lib')}]; import server as S
-print(json.dumps({"rollen": S.ROLLEN, "stufe": S.STUFE, "vorgabe": S.ROLLEN_VORGABE, "stamm": S.STAMM_RECHTE, "anlage": sorted(S.STAMM_ANLAGE), "frei": {k: sorted(v) for k, v in S.STAMM_FREI.items()}, "taetig": list(S.TAETIGKEITEN), "vorgaenge": S.VORGAENGE, "dok": S.DOK_RECHTE, "dokNamen": S.DOK_RECHT_NAMEN, "abmelden": S.ABMELDEN_MIN, "zusatz": S.STAMM_ZUSATZ, "verw": S.VERW_RECHTE, "sperr": S.SPERRFRIST_TAGE, "termine": S.TERMINE, "foto": S.FOTOFRIST_STD, "fotoStd": S.FOTOFRIST_VORGABE}))`;
+print(json.dumps({"rollen": S.ROLLEN, "stufe": S.STUFE, "vorgabe": S.ROLLEN_VORGABE, "stamm": S.STAMM_RECHTE, "anlage": sorted(S.STAMM_ANLAGE), "frei": {k: sorted(v) for k, v in S.STAMM_FREI.items()}, "taetig": list(S.TAETIGKEITEN), "vorgaenge": S.VORGAENGE, "dok": S.DOK_RECHTE, "dokNamen": S.DOK_RECHT_NAMEN, "abmelden": S.ABMELDEN_MIN, "zusatz": S.STAMM_ZUSATZ, "verw": S.VERW_RECHTE, "sperr": S.SPERRFRIST_TAGE, "termine": S.TERMINE, "foto": S.FOTOFRIST_STD, "fotoStd": S.FOTOFRIST_VORGABE, "tz": [S.wartungstermin(a) for a in [None, "", "Wartung", "Inspektion", "Wartung BMA", "wartung", "Montage", "Wartungsvertrag besprechen", "Vorwartung", "Wartungä"]]}))`;
 const SRV = JSON.parse(execFileSync('python3', ['-c', py], { encoding: 'utf8' }));
 t(gleich(SRV.rollen, RR.ROLLEN) && gleich(SRV.stufe, RR.STUFE), 'ROLLEN und STUFE gleichen server.py', SRV.rollen);
 t(gleich(SRV.vorgabe, RR.ROLLEN_VORGABE), 'ROLLEN_VORGABE gleicht server.py', SRV.vorgabe);
@@ -93,4 +95,5 @@ t(gleich(SRV.verw, RR.VERW_RECHTE) && gleich(SRV.sperr, RR.SPERRFRIST_TAGE), 'VE
 t(gleich(SRV.termine, RR.TERMINE) && gleich(SRV.foto, RR.FOTOFRIST_STD) && SRV.fotoStd === RR.FOTOFRIST_VORGABE, 'TERMINE und FOTOFRIST gleichen server.py');
 t(SRV.taetig.every(k => RR.vorgabe('Projektleiter').taetig.includes(k)), 'Projektleiter: alle Tätigkeiten von server.py bekannt');
 t(gleich(SRV.vorgaenge, RR.VORGAENGE) && gleich(SRV.taetig, RR.ALLE_TAETIG), 'VORGAENGE und TAETIGKEITEN gleichen server.py');
+t(gleich(SRV.tz, [null, '', 'Wartung', 'Inspektion', 'Wartung BMA', 'wartung', 'Montage', 'Wartungsvertrag besprechen', 'Vorwartung', 'Wartungä'].map(RR.wartungstermin)), 'wartungstermin gleicht server.py', SRV.tz);
 console.log(`\nRollenrechte: ${ok} bestanden, ${fehl} fehlgeschlagen`); process.exit(fehl ? 1 : 0);
