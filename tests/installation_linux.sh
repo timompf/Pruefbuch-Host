@@ -33,7 +33,30 @@ if sh "$T/kaputt/einrichten.sh" --ja </dev/null; then nein "kaputtes Update müs
 sleep 3; antwort $P && [ "$(lies)" = eins ] && grep -q 'VERSION = "99.0.0"' /opt/bma-servicebuch/server.py && ja "gescheitertes Update: alte Version läuft wieder" || nein "gescheitertes Update: alte Version läuft wieder"
 if sh "$R" --ja </dev/null; then nein "ältere Version müsste abgelehnt werden"; fi
 antwort $P && ja "ältere Version abgelehnt, Server läuft weiter" || nein "ältere Version abgelehnt, Server läuft weiter"
+# Automatische Updates: GitHub ist durch einen Ordner ersetzt, unterschrieben wird mit einem Wegwerf-Schlüssel (installation_update.py)
+systemctl is-active -q bma-servicebuch-update.timer && ja "Update-Aufgabe eingeschaltet" || nein "Update-Aufgabe eingeschaltet"
+S=/var/lib/bma-servicebuch-update
+[ "$(stat -c '%U %a' $S)" = "root 755" ] && ja "Ablage der Updates gehört root" || nein "Ablage der Updates gehört root"
+systemctl stop bma-servicebuch-update.timer
+H="$(dirname "$0")/installation_update.py"
+update() { "$PY" "$H" wunsch "$O"; systemctl start bma-servicebuch-update.service || true; }
+"$PY" "$H" anbieten "$T/kaputt" 99.1.0 "$T/netz" "$R"
+# Ein übernommener Dienst legt Verweise aus: root darf dort nichts schreiben
+echo unberuehrt > /etc/bma-probe; ln -s /etc/bma-probe $O/einstellungen.json.neu; ln -s /etc/bma-probe $O/installation.json.neu
+update; sleep 2
+[ "$(cat /etc/bma-probe)" = unberuehrt ] && ja "untergeschobene Verweise werden nicht mit root-Rechten beschrieben" || nein "untergeschobene Verweise werden nicht mit root-Rechten beschrieben"
+grep -q 'VERSION = "99.0.0"' /opt/bma-servicebuch/server.py && antwort $P && ja "… und die bisherige Version läuft weiter" || nein "… und die bisherige Version läuft weiter"
+rm -f $O/einstellungen.json.neu $O/installation.json.neu /etc/bma-probe
+update; sleep 3
+grep -q '"fehler"' $S/stand.json && antwort $P && [ "$(lies)" = eins ] && grep -q 'VERSION = "99.0.0"' /opt/bma-servicebuch/server.py && ja "kaputte Version von selbst zurückgenommen" || { cat $S/stand.json; nein "kaputte Version von selbst zurückgenommen"; }
+"$PY" "$H" anbieten "$T/neu" 99.2.0 "$T/netz" "$R"
+echo x >> "$T/netz/BMA-Servicebuch-Server-99.2.0-linux-x86_64.run"; update
+grep -q 'VERSION = "99.0.0"' /opt/bma-servicebuch/server.py && ja "veränderte Datei nicht eingespielt" || nein "veränderte Datei nicht eingespielt"
+"$PY" "$H" anbieten "$T/neu" 99.2.0 "$T/netz" "$R"; update
+antwort $P && [ "$(lies)" = eins ] && grep -q 'VERSION = "99.2.0"' /opt/bma-servicebuch/server.py && grep -q '"ok"' $S/stand.json && ja "freigegebene Version selbst eingespielt" || { cat $S/stand.json; journalctl -u bma-servicebuch-update -n 40 --no-pager; nein "freigegebene Version selbst eingespielt"; }
+[ ! -e $S/laden ] && ja "geladene Datei wieder gelöscht" || nein "geladene Datei wieder gelöscht"
 sh "$R" --deinstallieren </dev/null
+[ ! -e /etc/systemd/system/bma-servicebuch-update.timer ] && [ ! -e $S ] && ja "Deinstallation entfernt die Update-Aufgabe" || nein "Deinstallation entfernt die Update-Aufgabe"
 [ ! -d /opt/bma-servicebuch ] && [ "$(lies)" = eins ] && ! antwort $P 2>/dev/null && ja "Deinstallation lässt die Daten stehen" || nein "Deinstallation lässt die Daten stehen"
 # Übernahme aus einem ZIP-Ordner
 mkdir "$T/zip"; mv $O/daten "$T/zip/daten"; rm -rf $O; echo '{"port": 8090, "daten": "daten"}' > "$T/zip/einstellungen.json"

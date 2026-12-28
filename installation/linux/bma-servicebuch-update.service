@@ -1,0 +1,17 @@
+[Unit]
+Description=BMA Servicebuch: freigegebene Updates einspielen
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=@PYTHON@ -I /opt/bma-servicebuch/einspielen.py
+Environment=PYTHONUNBUFFERED=1
+TimeoutStartSec=30min
+UMask=0022
+PrivateTmp=yes
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectClock=yes
+RestrictRealtime=yes
+LockPersonality=yes

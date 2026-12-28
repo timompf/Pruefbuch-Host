@@ -79,7 +79,13 @@ Der Serverdienst selbst bekommt keine zusätzlichen Rechte. Er legt nur einen Wu
 3. Windows-Laptop, Flatpak-Quelle, Docker-Image
 4. Android-App (eigener Pull Request in pruefbuch-android)
 
-Teil 1 ist umgesetzt: Freigabe, Prüfung und Hinweis; geladen und installiert wird bis Teil 2 von Hand.
+Teil 1 ist umgesetzt: Freigabe, Prüfung und Hinweis.
+
+Teil 2a ist umgesetzt (Linux-Server, ZIP), Teil 2b (Windows-Server) folgt:
+- Der Dienst schreibt `update-wunsch.json` (Modus, Zeitfenster, Zufallswert je Knopfdruck). `einspielen.py` läuft als root alle fünf Minuten, liest nur diese Angaben und schreibt sein Ergebnis nach `/var/lib/bma-servicebuch-update/stand.json`.
+- `einrichten.sh` arbeitet im Datenordner als Dienstkonto. Vorher hätte ein übernommener Dienst dort Verweise auslegen können, in die root beim Update schreibt.
+- ZIP: laden, prüfen, entpacken, Probelauf mit Kopie der Datenbank, Tausch, Neustart. Windows nur über `Server starten.cmd`, weil sonst niemand das Programm wieder startet. Hier schützt keine Rechtetrennung: Der Server darf seine eigenen Dateien ändern.
+- Ein abgebrochener Download wird in der nächsten Nacht wiederholt, eine gescheiterte Installation nicht.
 
 ## Prüfung
 Automatisch: Unterschrift falsch, Datei verändert, ältere Version, Abbruch beim Laden, kein Internet, kaputte neue Version (Rückkehr zur alten), Gerät nie neuer als Server. Installationen auf GitHub gegen eine nachgestellte Update-Quelle. Von Hand (Timon): Android-Bestätigung am echten Handy, Flatpak-Nachfrage, NAS.

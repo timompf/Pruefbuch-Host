@@ -103,6 +103,7 @@ import partner as P       # noqa: E402  Abgleich App ↔ Laptop ohne Server (sei
 import kopplung as K      # noqa: E402  Kopplung von Geräten (Einmal-Code, Gerätebindung, Abgleich Gerät ↔ Server)
 import tresor as T        # noqa: E402  Verschlüsselung der Daten auf Geräten
 import aktualisierung as UPD  # noqa: E402  neue Versionen: Unterschrift prüfen, laden (28.12.2026)
+import zipupdate as ZU      # noqa: E402  Update im ZIP-Ordner (28.12.2026)
 import btbruecke           # noqa: E402  Bluetooth-Brücke (Kennzeichnung der Anfragen über Bluetooth)
 
 cfg = {}
@@ -2009,6 +2010,63 @@ def postausgang_senden(nur=None):
 
 # ---------------------------------------------------------------- Updates (28.12.2026)
 update_sperre = threading.Lock()
+UPDATE = {}             # {"art", "ordner", "stand"}: setzt installation/installiert.py, wenn eine eigene Aufgabe mit Rechten einspielt (einspielen.py)
+
+
+def update_wunsch():
+    return UPD.wunsch_pruefen(dict(UPD.STANDARD, **json.loads(meta("update_wunsch") or "{}")))
+
+
+def update_wunsch_gilt():
+    """Ist die tägliche Suche aus, wird auch nachts nichts gesucht und eingespielt."""
+    w = update_wunsch()
+    return w if meta("update_suchen", "1") == "1" else dict(w, modus="melden")
+
+
+def update_wunsch_setzen(**x):
+    w = dict(update_wunsch(), **x)
+    meta_setzen("update_wunsch", json.dumps(w))
+    update_wunsch_hinterlegen()
+
+
+def update_wunsch_hinterlegen():
+    """Installierter Server: Wunsch für die Aufgabe mit Rechten ablegen."""
+    if UPDATE:
+        p = os.path.join(UPDATE["ordner"], "update-wunsch.json")
+        with open(p + ".neu", "w", encoding="utf-8") as f:
+            json.dump(update_wunsch_gilt(), f)
+        os.replace(p + ".neu", p)
+
+
+def update_art():
+    return UPDATE.get("art") or ("zip" if ZU.moeglich(BASIS, cfg) else None)
+
+
+def update_ergebnis():
+    """Letzter Durchlauf des Einspielens."""
+    if not UPDATE:
+        return json.loads(meta("update_ergebnis") or "{}")
+    try:
+        with open(UPDATE["stand"], encoding="utf-8") as f:
+            d = json.load(f)
+            return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def update_zip_durchlauf():
+    """ZIP-Ordner: im Hintergrund einspielen und neu starten."""
+    def einspielen(info, beginnt):
+        log.info("Update auf Version %s", info["version"])
+        sicherung_machen()
+        ZU.einspielen(info, BASIS, pfad(cfg["daten"]), VERSION, beginnt)
+
+    alt = update_ergebnis()
+    neu = UPD.durchlauf(update_wunsch_gilt(), alt, datetime.datetime.now(), VERSION, einspielen, lambda s: meta_setzen("update_ergebnis", json.dumps(s, ensure_ascii=False)))
+    if neu.get("ergebnis") == "ok" and neu != alt:
+        log.info("Neustart mit Version %s", neu["version"])
+        schreib_sperre.acquire(timeout=30)          # laufende Speicherung abwarten; bleibt bis zum Neustart gesperrt
+        ZU.neu_starten(BASIS)
 
 
 def meta_setzen(k, v):
@@ -2024,8 +2082,11 @@ def update_stand():
     neu = s.get("neu")
     if neu and not UPD.neuer(neu["version"], VERSION):
         neu = None
+    w, e = update_wunsch(), update_ergebnis()
     return {"version": VERSION, "bereit": bool(UPD.SCHLUESSEL), "suchen": meta("update_suchen", "1") == "1", "geprueft": s.get("geprueft"),
-            "fehler": s.get("fehler"), "neu": neu, "seite": "%s/releases/tag/v%s" % (UPD.HOST, neu["version"]) if neu else None}
+            "fehler": s.get("fehler"), "neu": neu, "einspielen": update_art(), "wunsch": {k: w[k] for k in ("modus", "von", "bis")},
+            "wartet": bool(w["jetzt"]) and w["jetzt"] != e.get("wunsch"), "ergebnis": {k: str(e.get(k) or "") for k in ("ergebnis", "version", "zeit", "text", "gescheitert")},
+            "seite": "%s/releases/tag/v%s" % (UPD.HOST, neu["version"]) if neu else None}
 
 
 def update_suchen():
@@ -2072,6 +2133,11 @@ def hintergrund():
                     update_suchen()
         except Exception:
             log.exception("Fehler bei der Update-Suche")
+        try:
+            if UPD.SCHLUESSEL and not UPDATE and not cfg.get("geraet") and update_art() == "zip":
+                update_zip_durchlauf()
+        except Exception:
+            log.exception("Fehler beim Update")
 
 
 HTTPS_DATEI = []    # Pfad des Zertifikats
@@ -2598,7 +2664,18 @@ class Handler(BaseHTTPRequestHandler):
                 x = self.json_body(4096)
                 if isinstance(x.get("suchen"), bool):
                     meta_setzen("update_suchen", "1" if x["suchen"] else "0")
+                    update_wunsch_hinterlegen()
                     verlauf(ich["name"], "Update-Suche " + ("eingeschaltet" if x["suchen"] else "ausgeschaltet"))
+                elif x.get("modus") in ("auto", "melden") and update_art():
+                    update_wunsch_setzen(modus=x["modus"])
+                    verlauf(ich["name"], "Updates: " + ("automatisch einspielen" if x["modus"] == "auto" else "nur melden"))
+                elif isinstance(x.get("von"), str) and isinstance(x.get("bis"), str) and update_art():
+                    if not (UPD.UHR.fullmatch(x["von"]) and UPD.UHR.fullmatch(x["bis"])) or x["von"] == x["bis"]:
+                        raise Fehler(400, "Bitte zwei verschiedene Uhrzeiten angeben.")
+                    update_wunsch_setzen(von=x["von"], bis=x["bis"])
+                elif x.get("aktion") == "einspielen" and update_art() and update_stand()["neu"]:
+                    update_wunsch_setzen(jetzt=secrets.token_hex(8))
+                    verlauf(ich["name"], "Update angestoßen", update_stand()["neu"]["version"])
                 elif x.get("aktion") == "suchen" and UPD.SCHLUESSEL:
                     update_suchen()
                 else:
@@ -3666,6 +3743,7 @@ def main():
     threading.Thread(target=hintergrund, daemon=True).start()
     stand_pruefen()
     stand_merken()
+    update_wunsch_hinterlegen()
     if os.environ.get("SB_BT_BRUECKE_TEST"):     # Tests: Bluetooth-Brücke mit TCP statt Funk
         btbruecke.start_tcp(int(os.environ["SB_BT_BRUECKE_TEST"]), int(cfg["port"]))
     threading.Thread(target=stand_takt, daemon=True).start()
