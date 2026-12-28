@@ -31,6 +31,7 @@ sys.dont_write_bytecode = True      # der Programmordner ist schreibgeschützt b
 HIER = os.path.dirname(os.path.abspath(__file__))
 PROGRAMM = HIER if os.path.exists(os.path.join(HIER, "server.py")) else os.path.dirname(HIER)
 LAPTOP_PORT = 48715                 # wie geraet.py: Der Browserspeicher hängt am Port
+UPDATE_ABLAGE = "/var/lib/bma-servicebuch-update"      # Linux-Server: gehört root (einspielen.py)
 SICHERUNGEN = 3                     # so viele Datenbanken „vor dem Update“ bleiben liegen
 
 
@@ -246,6 +247,8 @@ def server_modul(ordner):
         einrichten(ordner)
     import server
     server.EINST = os.path.join(ordner, "einstellungen.json")
+    if os.path.exists(os.path.join(PROGRAMM, "einspielen.py")) and os.path.isdir(UPDATE_ABLAGE):
+        server.UPDATE.update(art="run", ordner=ordner, stand=os.path.join(UPDATE_ABLAGE, "stand.json"))
     return server
 
 

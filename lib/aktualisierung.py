@@ -225,3 +225,63 @@ def laden(info, art, ordner, installiert):
     finally:
         if os.path.lexists(teil):
             os.remove(teil)
+
+
+# ---------------------------------------------------------------- Wann einspielen? (gemeinsam für ZIP und installation/einspielen.py)
+UHR = re.compile(r"([01]\d|2[0-3]):[0-5]\d", re.A)
+STANDARD = {"modus": "auto", "von": "02:00", "bis": "04:00", "jetzt": ""}
+
+
+def wunsch_pruefen(d):
+    """Einstellungen des Administrators. Unbekanntes wird verworfen; kaputte Angaben heißen „nur melden“, nie „einspielen“."""
+    d = d if isinstance(d, dict) else {}
+    w = {"modus": "auto" if d.get("modus") == "auto" else "melden", "jetzt": ""}
+    for k in ("von", "bis"):
+        w[k] = d[k] if isinstance(d.get(k), str) and UHR.fullmatch(d[k]) else STANDARD[k]
+    if isinstance(d.get("jetzt"), str) and re.fullmatch(r"[0-9a-f]{16}", d["jetzt"]):
+        w["jetzt"] = d["jetzt"]
+    return w
+
+
+def faellig(w, stand, zeit):
+    """'jetzt' (Knopf, je Druck einmal), 'nacht' (im Zeitfenster, einmal je Tag) oder None."""
+    if w["jetzt"] and w["jetzt"] != stand.get("wunsch"):
+        return "jetzt"
+    uhr = zeit.strftime("%H:%M")
+    drin = w["von"] <= uhr < w["bis"] if w["von"] < w["bis"] else uhr >= w["von"] or uhr < w["bis"]
+    return "nacht" if w["modus"] == "auto" and drin and stand.get("gesucht") != zeit.date().isoformat() else None
+
+
+def durchlauf(w, stand, zeit, installiert, einspielen, merken):
+    """Ein Durchlauf: suchen und einspielen(info, beginnt). einspielen ruft beginnt() nach dem Laden auf: Ab da gilt der Versuch als gescheitert, bis er gelingt
+    (auch bei Stromausfall). Eine gescheiterte Version kommt nachts nicht wieder an die Reihe, nur auf Knopfdruck; ein abgebrochener Download schon."""
+    was = faellig(w, stand, zeit)
+    if not was:
+        return stand
+    davor, stand = stand, dict(stand, wunsch=w["jetzt"], zeit=zeit.isoformat(timespec="seconds"))
+    if was == "nacht":
+        stand["gesucht"] = zeit.date().isoformat()
+    try:
+        info = suchen()
+        v = info["version"]
+        if not neuer(v, installiert):
+            stand.update(ergebnis="aktuell", version=installiert, text="")
+        elif was == "nacht" and stand.get("gescheitert") == v:
+            stand["zeit"] = davor.get("zeit")
+        else:
+            def beginnt():
+                stand["gescheitert"] = v
+                merken(stand)
+
+            stand.update(ergebnis="laeuft", version=v, text="")
+            merken(stand)
+            einspielen(info, beginnt)
+            stand.update(ergebnis="ok", gescheitert="")
+    except KeineFreigabe:
+        stand.update(ergebnis="aktuell", version=installiert, text="")
+    except UpdateFehler as e:
+        stand.update(ergebnis="fehler", text=str(e))
+    except OSError as e:
+        stand.update(ergebnis="fehler", text="Das Update ließ sich nicht einspielen (%s)." % e)
+    merken(stand)
+    return stand

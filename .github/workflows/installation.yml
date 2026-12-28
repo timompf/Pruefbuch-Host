@@ -4,7 +4,7 @@ name: Installation
 on:
   pull_request:
     branches: [main]
-    paths: ["installation/**", "tests/installation_*", ".github/workflows/installation.yml", "geraet.py"]
+    paths: ["installation/**", "tests/installation_*", ".github/workflows/installation.yml", "geraet.py", "lib/aktualisierung.py"]
   workflow_dispatch:
   workflow_call:
 permissions:
