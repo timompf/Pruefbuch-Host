@@ -99,6 +99,7 @@ td.q.ok,.q.ok{background:var(--gruen-h);color:var(--gruen)}td.q.plan,.q.plan{bac
 .inhalt{min-width:0}
 .unterreiter{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--linie);margin-bottom:8px}
 .unterreiter a{padding:7px 12px;text-decoration:none;color:var(--text);border-bottom:2px solid transparent}.unterreiter a.aktiv{border-color:var(--akzent);color:var(--akzent);font-weight:600}
+@media (min-width:1101px) and (max-width:1500px){#ein-abschnitte>a{padding-inline:7px}}      /* acht Abschnitte der Kataloge passen auch mit breiter Schrift in eine Zeile */
 @media (max-width:820px),(max-width:960px) and (max-height:480px){.seitenlayout{grid-template-columns:1fr}.seitenmenue{position:static;flex-direction:row;overflow-x:auto}.seitenmenue a{white-space:nowrap}
   main#haupt{padding:10px}.kopf{gap:6px 8px}.wer{display:none}
   .kopf nav{order:5;flex-basis:100%;flex-wrap:nowrap;overflow-x:auto}.kopf nav a{white-space:nowrap}.kopf .marke{flex:1}}

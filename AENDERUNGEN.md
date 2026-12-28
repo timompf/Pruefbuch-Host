@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Einstellungen › Kataloge:** Alle acht Abschnitte stehen am PC in einer Zeile, auch mit breiter Systemschrift (z. B. unter Linux); „Arbeitszeit & Notdienst“ rutscht nicht mehr hinter „Mehr“ (`web/app.css`, Test `browser_einstellungen.py`).
+
 ## Version 1.28.0 – Notdienstkalender, plausible Eingaben und Abläufe, Blockschaltbild aus BuildWatch (27.12.2026)
 
 ### Plausible Eingaben und Abläufe im ganzen Programm (27.12.2026)
