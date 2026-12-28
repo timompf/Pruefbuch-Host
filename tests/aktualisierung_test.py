@@ -87,7 +87,7 @@ pruefe(U.neuer("1.30.0", "1.9.9") and not U.neuer("1.29.0", "1.29.0") and not U.
 
 print("Adressen")
 for u, soll in (("https://github.com/x", True), ("https://release-assets.githubusercontent.com/x", True), ("http://github.com/x", False), ("https://github.com.example.org/x", False),
-                ("https://example.org/github.com", False), ("https://xgithubusercontent.com/", False), ("https://a@github.com/", False), ("https://github.com:8443/", False), ("file:///etc/passwd", False)):
+                ("https://example.org/github.com", False), ("https://xgithubusercontent.com/", False), ("https://github.com@example.org/x", False), ("https://github.com:8443/", False), ("file:///etc/passwd", False)):
     pruefe(U.adresse_erlaubt(u) == soll, "%s %s" % ("erlaubt:" if soll else "gesperrt:", u))
 scheitert(lambda: U._Weiter().redirect_request(None, None, 302, "", {}, "https://example.org/x"), "Umleitung auf fremde Adresse")
 scheitert(lambda: U.oeffnen("http://github.com/x"), "http")
