@@ -174,7 +174,7 @@ A.kaTag = el => { KA.tag = el.dataset.d; kalenderAnsicht($('#haupt')); $('#ka-ta
 export async function eigenerTermin(t = null, datum = '') {
   const w = t || { datum: datum || heute(), techniker: S.benutzer.name, art: 'Sonstiges' };
   const ok = await dialog(t ? 'Eigenen Termin bearbeiten' : 'Eigener Termin', `${t ? '' : `<div class="feld breit"><span>Termin an einer Anlage (Wartung, Instandsetzung …)</span>${wahlFeld('et-anlage', 'anlage', '', { aktion: 'etAnlage' })}</div>`}<p class="mut">${t ? 'Ein' : 'Oder ein'} Termin ohne Anlage, z. B. Schulung, Besprechung, Urlaub oder Werkstatt:</p><div class="raster">${felder([
-    ['titel', 'Titel', 'text', { pflicht: true, max: 120 }], ['datum', 'Datum (erster Tag)', 'datum', { pflicht: true }], ['bisDatum', 'letzter Tag (nur bei mehreren Tagen)', 'datum'], ['zeit', 'Uhrzeit', 'zeit'],
+    ['titel', 'Titel', 'text', { pflicht: true, max: 120 }], ['datum', 'Datum (erster Tag)', 'datum', { pflicht: true }], ['bisDatum', 'Letzter Tag (nur bei mehreren Tagen)', 'datum'], ['zeit', 'Uhrzeit', 'zeit'],
     ['art', 'Art', 'wahl', { werte: F.terminArten('eigen') }], ['techniker', 'Techniker', 'liste', { werte: F.techniker }],
     ['notiz', 'Notiz', 'textlang', { zeilen: 2 }]], w)}</div>`, {
     knoepfe: `${t ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
