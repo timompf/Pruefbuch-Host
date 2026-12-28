@@ -1051,6 +1051,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
         if (!art) throw new Error('Jede Position braucht eine Artikelbezeichnung.');
         const ep = g('ep'), pid = tr.dataset.pid || 'p' + Date.now().toString(36) + pos.length; pos.push({ pid, anz: String(anz), einheit: g('einheit'), artikel: art, ...(ep ? { ep: true, ep_ok: ep === 'ok' } : {}) });
       }
+      if (!id && F.auftragFertig({ status: x.status })) bestaetigen(d, `Der neue Auftrag wird gleich als „${x.status}“ angelegt und steht damit nicht bei den offenen Aufträgen.`);
       const verlauf = [...(w.verlauf || [])];
       if (!id || x.status !== w.status) verlauf.push({ stand: x.status, zeit: jetztIso(), von: S.benutzer.name });
       sc = SC ? SC.schritteLesen(d, w) : null; if (sc) sc.anlage = ziel;

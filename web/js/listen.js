@@ -1,9 +1,10 @@
 // BMA Servicebuch – Listen und Auswertungen (Druck/CSV), Monatskalender mit eigenen Terminen, Statistik
 // Auswertungen, Kalender, Statistik, Wartungsverzeichnis, Akku-/Meldertausch.
-import { A, UI, $, esc, de, heute, dialog, felder, lesen, pflicht, toast, sortDe, bereiche, mehrzahl, herunterladen, pad, frage } from './kern.js';
+import { A, UI, $, esc, de, heute, dialog, felder, lesen, pflicht, toast, sortDe, bereiche, mehrzahl, herunterladen, pad, frage, bestaetigen } from './kern.js';
 import { hol, liste, speichere, loesche, S } from './speicher.js';
 import * as F from './fach.js';
 import { wahlFeld } from './suchwahl.js';
+import { letzterTag, amTag, imMonat, bisFehler, bisFrage } from './terminarten.js';
 import { HANDY as GRENZE } from './breite.js';
 import { kalenderZeilen } from './notdiensthinweise.js';
 import { seite, drucken, pruefungHtml, ibnHtml, einsatzHtml } from './protokoll.js';
@@ -136,23 +137,23 @@ const KA = { monat: heute().slice(0, 7), tech: '', tag: '' };      // tag: am Ha
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const HANDY = matchMedia(GRENZE);
 HANDY.addEventListener?.('change', () => { if (location.hash.startsWith('#/kalender')) kalenderAnsicht(document.getElementById('haupt')); });
-const kterm = t => { const a = hol(t.anlage); return `<button class="kterm ${t.erledigt ? 'erledigt' : ''} ${a ? '' : 'eigen'}" data-a="kaTermin" data-id="${t.id}" title="${esc(t.notiz || '')}">${esc(t.zeit || '')} ${esc(a ? F.anlageTitel(a) : t.titel || 'Termin')}<small>${esc(t.art || '')}${t.techniker ? ' · ' + esc(t.techniker) : ''}</small></button>`; };
+const kterm = (t, tag = t.datum) => { const a = hol(t.anlage); return `<button class="kterm ${t.erledigt ? 'erledigt' : ''} ${a ? '' : 'eigen'}" data-a="kaTermin" data-id="${t.id}" title="${esc(t.notiz || '')}">${esc(tag === t.datum ? t.zeit || '' : '')} ${esc(a ? F.anlageTitel(a) : t.titel || 'Termin')}<small>${esc(t.art || '')}${t.techniker ? ' · ' + esc(t.techniker) : ''}${letzterTag(t) > tag ? ' · bis ' + esc(de(t.bisDatum)) : ''}</small></button>`; };
 /** Notdienst und Feiertag des gewählten Tages (Handy) */
 const tagNotdienst = n => `${n.feiertag ? `<p class="kft">${esc(n.feiertag)}</p>` : ''}${n.wer.length ? `<a class="knd${n.mein ? ' mein' : ''}" href="#/notdienst">Notdienst${n.getauscht ? ' ⇄' : ''}<br>${esc(n.wer.join(', dann '))}</a>` : ''}`;
 export function kalenderAnsicht(el) {
   const [y, m] = KA.monat.split('-').map(Number), erster = new Date(y, m - 1, 1), tage = new Date(y, m, 0).getDate(), vorlauf = (erster.getDay() + 6) % 7;
   if (!KA.tag.startsWith(KA.monat)) KA.tag = heute().startsWith(KA.monat) ? heute() : KA.monat + '-01';
   const handy = HANDY.matches;      // Handy: Tage mit Punkten, Termine des gewählten Tages darunter; PC: Termine im Tag
-  const T = liste('termin', t => t.datum?.startsWith(KA.monat) && (!KA.tech || t.techniker === KA.tech)).sort((a, b) => sortDe(a.datum + (a.zeit || ''), b.datum + (b.zeit || '')));
+  const T = liste('termin', t => imMonat(t, KA.monat) && (!KA.tech || t.techniker === KA.tech)).sort((a, b) => sortDe(a.datum + (a.zeit || ''), b.datum + (b.zeit || '')));
   const ohneDatum = liste('termin', t => !t.datum && !t.erledigt && (!KA.tech || t.techniker === KA.tech) && +t.jahr === y && +t.quartal === Math.ceil(m / 3));
   const tech = [...new Set(liste('termin').map(t => t.techniker).filter(Boolean))].sort(sortDe), ed = F.darf(1), h = heute(), ND = kalenderZeilen(KA.tech);
   const zellen = [];
   for (let i = 0; i < vorlauf; i++) zellen.push('<td class="leer"></td>');
   for (let d = 1; d <= tage; d++) {
-    const ds = `${KA.monat}-${pad(d)}`, l = T.filter(t => t.datum === ds), nd = ND(ds);
+    const ds = `${KA.monat}-${pad(d)}`, l = T.filter(t => amTag(t, ds)), nd = ND(ds);
     zellen.push(handy ? `<td class="${ds === h ? 'heute' : ''} ${ds === KA.tag ? 'gewaehlt' : ''}"><button type="button" class="kaltag" data-a="kaTag" data-d="${ds}" aria-label="${d}. ${MONATE[m - 1]}: ${l.length === 1 ? '1 Termin' : l.length + ' Termine'}${nd.name ? ', Notdienst ' + esc(nd.name) : ''}${nd.feiertag ? ', ' + esc(nd.feiertag) : ''}" aria-pressed="${ds === KA.tag}"><span class="kz${nd.feiertag ? ' ft' : ''}">${d}</span><span class="kpunkte">${nd.mein ? '<span class="kpunkt notdienst"></span>' : ''}${l.slice(0, 3).map(t => `<span class="kpunkt ${t.erledigt ? 'erledigt' : ''} ${hol(t.anlage) ? '' : 'eigen'}"></span>`).join('')}${l.length > 3 ? `<small>+${l.length - 3}</small>` : ''}</span></button></td>`
       : `<td class="${ds === h ? 'heute' : ''}"><div class="tag">${d}${ed ? ` <button class="b mini" data-a="kaNeu" data-d="${ds}" aria-label="Termin am ${d}. anlegen">＋</button>` : ''}</div>
-      ${nd.feiertag ? `<div class="kft">${esc(nd.feiertag)}</div>` : ''}${nd.name ? `<a class="knd${nd.mein ? ' mein' : ''}" href="#/notdienst" title="${esc(nd.wer.join(', dann '))}">Notdienst ${esc(nd.name)}${nd.getauscht ? ' ⇄' : ''}${nd.offen ? ' (noch nicht bestätigt)' : ''}</a>` : ''}${l.map(kterm).join('')}</td>`);
+      ${nd.feiertag ? `<div class="kft">${esc(nd.feiertag)}</div>` : ''}${nd.name ? `<a class="knd${nd.mein ? ' mein' : ''}" href="#/notdienst" title="${esc(nd.wer.join(', dann '))}">Notdienst ${esc(nd.name)}${nd.getauscht ? ' ⇄' : ''}${nd.offen ? ' (noch nicht bestätigt)' : ''}</a>` : ''}${l.map(t => kterm(t, ds)).join('')}</td>`);
   }
   while (zellen.length % 7) zellen.push('<td class="leer"></td>');
   const wochen = []; for (let i = 0; i < zellen.length; i += 7) wochen.push(`<tr>${zellen.slice(i, i + 7).join('')}</tr>`);
@@ -160,7 +161,7 @@ export function kalenderAnsicht(el) {
     <div class="werkzeug"><button class="b" data-a="kaMonat" data-s="-1" aria-label="Vormonat">‹</button><b class="monat">${MONATE[m - 1]} ${y}</b><button class="b" data-a="kaMonat" data-s="1" aria-label="Nächster Monat">›</button>
     <button class="b" data-a="kaMonat" data-s="0">Heute</button><select data-c="kaTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === KA.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
     <div class="tabelle-rahmen"><table class="kalender"><thead><tr>${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(t => `<th>${t}</th>`).join('')}</tr></thead><tbody>${wochen.join('')}</tbody></table></div>
-    ${handy ? `<div id="ka-tag" class="ka-tagliste"><h2>Termine am ${de(KA.tag)}</h2>${tagNotdienst(ND(KA.tag))}${T.filter(t => t.datum === KA.tag).map(kterm).join('') || '<p class="leer">Keine Termine.</p>'}${ed ? `<p><button class="b" data-a="kaNeu" data-d="${KA.tag}">＋ Termin an diesem Tag</button></p>` : ''}</div>` : ''}
+    ${handy ? `<div id="ka-tag" class="ka-tagliste"><h2>Termine am ${de(KA.tag)}</h2>${tagNotdienst(ND(KA.tag))}${T.filter(t => amTag(t, KA.tag)).map(t => kterm(t, KA.tag)).join('') || '<p class="leer">Keine Termine.</p>'}${ed ? `<p><button class="b" data-a="kaNeu" data-d="${KA.tag}">＋ Termin an diesem Tag</button></p>` : ''}</div>` : ''}
     ${ohneDatum.length ? `<h2>Im Quartal geplant, noch ohne Datum</h2><ul class="schlicht">${ohneDatum.map(t => `<li><button class="b mini" data-a="kaTermin" data-id="${t.id}">Öffnen</button> ${esc(F.anlageTitel(hol(t.anlage)) || t.titel || '')} · ${esc(t.art || '')} · ${esc(t.techniker || '')}</li>`).join('')}</ul>` : ''}`;
 }
 A.kaMonat = el => {
@@ -173,11 +174,17 @@ A.kaTag = el => { KA.tag = el.dataset.d; kalenderAnsicht($('#haupt')); $('#ka-ta
 export async function eigenerTermin(t = null, datum = '') {
   const w = t || { datum: datum || heute(), techniker: S.benutzer.name, art: 'Sonstiges' };
   const ok = await dialog(t ? 'Eigenen Termin bearbeiten' : 'Eigener Termin', `${t ? '' : `<div class="feld breit"><span>Termin an einer Anlage (Wartung, Instandsetzung …)</span>${wahlFeld('et-anlage', 'anlage', '', { aktion: 'etAnlage' })}</div>`}<p class="mut">${t ? 'Ein' : 'Oder ein'} Termin ohne Anlage, z. B. Schulung, Besprechung, Urlaub oder Werkstatt:</p><div class="raster">${felder([
-    ['titel', 'Titel', 'text', { pflicht: true, max: 120 }], ['datum', 'Datum', 'datum', { pflicht: true }], ['zeit', 'Uhrzeit', 'zeit'],
-    ['art', 'Art', 'wahl', { werte: ['Sonstiges', 'Besprechung', 'Schulung', 'Urlaub / Abwesenheit', 'Werkstatt', 'Angebot / Begehung'] }], ['techniker', 'Techniker', 'liste', { werte: F.techniker }],
+    ['titel', 'Titel', 'text', { pflicht: true, max: 120 }], ['datum', 'Datum (erster Tag)', 'datum', { pflicht: true }], ['bisDatum', 'Letzter Tag (nur bei mehreren Tagen)', 'datum'], ['zeit', 'Uhrzeit', 'zeit'],
+    ['art', 'Art', 'wahl', { werte: F.terminArten('eigen') }], ['techniker', 'Techniker', 'liste', { werte: F.techniker }],
     ['notiz', 'Notiz', 'textlang', { zeilen: 2 }]], w)}</div>`, {
     knoepfe: `${t ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = lesen(d); if (!F.darfTermin({ techniker: x.techniker }) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen). Einstellungen › Benutzer & Rechte › Rechte.'); speichere('termin', t?.id, { anlage: '', ...x, jahr: +x.datum.slice(0, 4), quartal: Math.ceil(+x.datum.slice(5, 7) / 3), erledigt: t?.erledigt || false }); }
+    beiOk: d => {
+      pflicht(d); const x = lesen(d), f = bisFehler(x.datum, x.bisDatum); if (f) throw new Error(f);
+      if (x.bisDatum === x.datum) x.bisDatum = '';
+      if (!F.darfTermin({ techniker: x.techniker }) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen). Einstellungen › Benutzer & Rechte › Rechte.');
+      if (x.datum !== t?.datum || x.bisDatum !== (t?.bisDatum || '')) bestaetigen(d, bisFrage(x.datum, x.bisDatum));
+      speichere('termin', t?.id, { anlage: '', ...x, jahr: +x.datum.slice(0, 4), quartal: Math.ceil(+x.datum.slice(5, 7) / 3), erledigt: t?.erledigt || false });
+    }
   });
   if (ok === 'weg' && await frage('Termin löschen', 'Diesen Termin löschen?', 'Löschen')) loesche(t.id);
   if (ok) UI.neuZeichnen();

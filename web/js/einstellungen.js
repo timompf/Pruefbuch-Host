@@ -4,6 +4,7 @@ import { kabelListe } from './blockschaltbild.js';
 import { feldLesbar } from './abschluss.js';
 import * as SP from './speicher.js';
 import { S, hol, liste, speichere, api } from './speicher.js';
+import { updatesHtml } from './updates.js';
 import * as F from './fach.js';
 import * as PL from './plaene.js';
 import * as TB from './tab.js';
@@ -18,7 +19,7 @@ import * as PE from './personen.js';
 import { HANDY as GRENZE } from './breite.js';
 import { handyZeile } from './auftragsnav.js';
 import './ablaufleiste.js';      // Schublade am Handy (navAuf, navZu)
-import { zugang, koppelnHtml, koppelnZeichnen, koppelnHinweise } from './koppeln.js';
+import { mitZertifikat, zugang, koppelnHtml, koppelnZeichnen, koppelnHinweise } from './koppeln.js';
 import * as BIO from './biometrie.js';      // Entsperren per Fingerabdruck/Gesicht (nur Android-App)
 
 // Reiter (Gliederung vom Auftraggeber vorgegeben, 22.12.2026): [Schlüssel (Adresse), Name, Mindestrolle, Fuß?, Abschnitte?].
@@ -600,10 +601,10 @@ A.bnBearb = el => bnDialog(JSON.parse(el.dataset.w));
 // Typen bzw. Einträge, darunter Neu / Umbenennen / Entfernen; geändert wird eine Arbeitskopie, übernommen mit „Liste speichern“.
 const LISTEN_NAMEN = { art: 'Wartungsarten', punkt: 'Prüfergebnisse (Prüfpunkte, Steuergruppen, Geräte)', zustand: 'Anlagenzustände', frist: 'Austauschfristen Melder (Jahre)',
   din: 'Überbrückungszeiten BMA (h)', emaDin: 'Überbrückungszeiten EMA (h)', faktor: 'Bemessungsfaktor (erster Eintrag = Vorbelegung)',
-  auftragstatus: 'Auftragsstatus (letzter Eintrag = erledigt)', vertrag: 'Vertragsarten', terminzweck: 'Terminzwecke', zone: 'Fahrzonen',
+  auftragstatus: 'Auftragsstatus (letzter Eintrag = erledigt)', vertrag: 'Vertragsarten', terminart: 'Terminarten (Anlage, Auftrag, eigene Termine)', zone: 'Fahrzonen',
   kundenrolle: 'Kundenrollen (Vorschläge; Rolle ist frei eingebbar)', emaAlarm: 'EMA Alarmtypen', emaMelder: 'EMA Meldertypen', kabel: 'Kabeltypen (Blockschaltbild)' };
 /** Themen der Auswahllisten (Seite „Auswahllisten“, Neuordnung 20.12.2026) */
-const LISTEN_GRUPPEN = [['Prüfung und Wartung', ['art', 'punkt', 'zustand', 'frist']], ['Energieversorgung', ['din', 'emaDin', 'faktor']], ['Aufträge und Termine', ['auftragstatus', 'vertrag', 'terminzweck', 'zone']],
+const LISTEN_GRUPPEN = [['Prüfung und Wartung', ['art', 'punkt', 'zustand', 'frist']], ['Energieversorgung', ['din', 'emaDin', 'faktor']], ['Aufträge und Termine', ['auftragstatus', 'vertrag', 'terminart', 'zone']],
   ['Kunden', ['kundenrolle']], ['Einbruchmeldeanlagen', ['emaAlarm', 'emaMelder']], ['Blockschaltbild', ['kabel']]];
 const HGRUPPEN = { hersteller: 'Brandmeldeanlagen', emaHersteller: 'Einbruchmeldeanlagen', ueHersteller: 'Übertragungseinrichtungen' };
 let LE = null;
@@ -634,7 +635,7 @@ function listen(c, teil = LE?.teil || 'listen') {
         <p class="knopfreihe links">${knopf('leA', 'neu', 'Neu')}${knopf('leA', 'um', 'Umbenennen', !!y)}${knopf('leA', 'weg', 'Entfernen', !!y)}</p></div>
       <div><label for="le-at">Typen${y ? ' von ' + esc(y.n) : ''}</label><select id="le-at" size="7">${(y ? y.t : []).map((t, i) => `<option value="${i}">${esc(t.t)}${t.kap ? ' – ' + esc(String(t.kap).replace('.', ',')) + ' Ah' : ''}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leA', 'tneu', 'Neu', !!y)}${knopf('leA', 'tum', 'Ändern', !!(y && y.t.length))}${knopf('leA', 'tweg', 'Entfernen', !!(y && y.t.length))}</p></div></div>${fuss('a')}</div>`,
-    l: `<div class="karte" id="le-l"><h3>Listen nach Thema</h3><p class="mut klein">Links die Liste wählen, rechts ihre Einträge bearbeiten. „Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ legen Mängel an und sollten erhalten bleiben. ${anleitungA('bedienung-listen')}</p>
+    l: `<div class="karte" id="le-l"><h3>Listen nach Thema</h3><p class="mut klein">Links die Liste wählen, rechts ihre Einträge bearbeiten. „Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ legen Mängel an und sollten erhalten bleiben. Terminarten, die mit „Wartung“ oder „Inspektion“ beginnen, zählen als Prüfungstermin (Quartal, Zuweisung). ${anleitungA('bedienung-listen')}</p>
       <div class="hed"><div><label for="le-ll">Liste</label><select id="le-ll" size="12" data-c="leWahl" data-w="ls">${LISTEN_GRUPPEN.map(([g, K]) => `<optgroup label="${esc(g)}">${K.map(k => `<option value="${k}" ${k === LE.ls ? 'selected' : ''}>${esc(LISTEN_NAMEN[k])} (${LE.l[k].length})</option>`).join('')}</optgroup>`).join('')}</select></div>
       <div><label for="le-le">Einträge</label><select id="le-le" size="8">${E.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leL', 'neu', 'Neu')}${knopf('leL', 'um', 'Umbenennen', !!E.length)}${knopf('leL', 'weg', 'Entfernen', !!E.length)}${knopf('leL', 'auf', '▲', E.length > 1)}${knopf('leL', 'ab', '▼', E.length > 1)}</p></div></div>${fuss('l')}</div>`,
@@ -763,8 +764,9 @@ A.leSpeichern = el => {
 
 async function server(c) {
   c.innerHTML = '<h2>Server &amp; Sicherung</h2><p class="mut">Lade …</p>';
-  let x, s; try { [x, s] = await Promise.all([api('serverinfo'), api('sicherung')]); } catch (e) { c.innerHTML = `<h2>Server &amp; Sicherung</h2><p class="hinweis">${esc(e.message)}</p>`; return; }
+  let x, s, u; try { [x, s, u] = await Promise.all([api('serverinfo'), api('sicherung'), api('update')]); } catch (e) { c.innerHTML = `<h2>Server &amp; Sicherung</h2><p class="hinweis">${esc(e.message)}</p>`; return; }
   c.innerHTML = `<h2>Server &amp; Sicherung</h2><h3>Zustand</h3><dl class="daten"><dt>Version</dt><dd>${esc(x.version)}</dd><dt>Datensätze</dt><dd>${x.datensaetze}</dd><dt>Dateien</dt><dd>${x.dateien[0]} (${komma(x.dateien[1] / 1073741824, 2)} GB)</dd><dt>Freier Platz</dt><dd>${komma(x.frei / 1073741824, 1)} GB</dd><dt>Änderungsstand</dt><dd>${x.seq}</dd></dl>
+    ${updatesHtml(u)}
     <h3>Sicherung</h3><p class="mut">Der Server sichert die Datenbank jede Nacht (Ordner daten/sicherung). Dateien liegen in daten/dateien – bitte den ganzen Ordner „daten“ in die Datensicherung der Firma aufnehmen.</p>
     <p><button class="b" data-a="svSichern">Jetzt sichern</button> <button class="b" data-a="svExport">Alle Daten als JSON exportieren</button></p><p class="mut klein">Der JSON-Export enthält alle Datensätze lesbar (ohne Dokumente und Fotos), z. B. zur Ablage oder Auswertung.</p>
     <table class="liste eng"><tbody>${s.liste.slice(0, 10).map(f => `<tr><td>${esc(f.name)}</td><td>${komma(f.groesse / 1048576, 1)} MB</td></tr>`).join('')}</tbody></table>
@@ -860,7 +862,7 @@ async function geraetTeile() {
     <dt>Wartende Dateien</dt><dd>${w.length}</dd><dt>Offline-Start</dt><dd>${isSecureContext && 'serviceWorker' in navigator ? 'möglich (https bzw. localhost)' : 'nicht möglich – dafür muss der Server über https erreichbar sein'}</dd></dl>
     <p><button class="b" data-a="syncJetzt">Jetzt abgleichen</button> <button class="b" data-a="gtVoll">Alles neu vom Server laden</button> <button class="b" data-a="gtInstall" ${window._installEvt ? '' : 'hidden'}>Als App installieren</button></p>`,
     hub: `${gd ? `<h3>${gd.app ? 'Android-App' : 'Servicebuch auf diesem Gerät'}</h3><p class="mut">Das Servicebuch läuft vollständig auf diesem Gerät, mit eigener Datenbank – alles geht auch ohne Verbindung. Mit dem Server gleicht es von selbst ab, sobald er erreichbar ist.</p>
-    <dl class="daten" id="gt-hub"><dt>Server</dt><dd>${gd.gekoppelt ? esc(gd.server) + (gd.fingerabdruck ? ' (Zertifikat fest hinterlegt)' : '') : '– (ohne Server, eigenständig)'}</dd>${gd.gekoppelt ? `<dt>Gebunden an</dt><dd>${esc(gd.gebunden || '–')}</dd>
+    <dl class="daten" id="gt-hub"><dt>Server</dt><dd>${gd.gekoppelt ? esc(gd.server) + (gd.klartext ? ` <span class="marke rot" id="gt-klartext">unverschlüsselt</span><br><small>Darüber werden keine Daten gesendet. Sobald das Servicebuch am Server aktualisiert ist, wechselt das Gerät beim nächsten Abgleich von selbst auf https.</small>` : gd.fingerabdruck ? ' <span class="marke gruen">verschlüsselt</span> (Zertifikat fest hinterlegt)' : gd.server.startsWith('https://') ? ' <span class="marke gruen">verschlüsselt</span>' : '') : '– (ohne Server, eigenständig)'}</dd>${gd.gekoppelt ? `<dt>Gebunden an</dt><dd>${esc(gd.gebunden || '–')}</dd>
     <dt>Letzter Abgleich mit dem Server</dt><dd>${gd.zuletzt ? de(gd.zuletzt) : 'noch keiner'}${gd.netz ? '' : ' · Server zurzeit nicht erreichbar'}${gd.laeuft ? ' · läuft gerade' : ''}</dd><dt>Noch nicht am Server</dt><dd>${gd.offen === 1 ? '1 Änderung bzw. Datei' : `${gd.offen} Änderungen bzw. Dateien`}</dd>${gd.abgelehnt ? `<dt>Nicht übernommen</dt><dd class="fehler" id="gt-abgelehnt">${gd.abgelehnt} Änderung${gd.abgelehnt === 1 ? '' : 'en'} hat der Server nicht übernommen. ${esc(gd.hinweis || '')} <button class="b mini" data-a="gtHinweisWeg">Gelesen</button></dd>` : ''}
     <dt>Weg zum Server</dt><dd><select data-c="gtWeg" id="gt-weg" aria-label="Weg zum Server"><option value="">automatisch (Netzwerk, sonst Bluetooth)</option><option value="netz" ${gd.wahl === 'netz' ? 'selected' : ''}>nur Netzwerk</option><option value="bt" ${gd.wahl === 'bt' ? 'selected' : ''}>nur Bluetooth</option></select>${gd.weg ? ` · zuletzt über ${gd.weg === 'bt' ? 'Bluetooth' : 'das Netzwerk'}` : ''}</dd>
     <dt>Bluetooth</dt><dd>${gd.bt?.adresse ? `PC „${esc(gd.bt.name || gd.bt.adresse)}“, Kanal ${gd.bt.kanal || 22}` : 'nicht eingerichtet'}${btListe() ? ' <button class="b mini" data-a="gtBt">PC wählen …</button>' : ' (nur in der Android-App)'}${gd.weg === 'bt' ? ` · ${gd.bt_geladen.length} Anlage(n) vollständig geladen` : ''}</dd>
@@ -1006,8 +1008,7 @@ A.gtBt = async () => {
 };
 A.gtHubAdresse = async () => {
   const gd = await SP.geraetStatus(); if (!gd) return;
-  const senden = async daten => { try { await api('geraet/server', { methode: 'POST', daten }); toast('Adresse des Servers geändert.'); }
-    catch (e) { if (e.extra?.zertifikat && e.extra.fingerabdruck && await frage('Zertifikat des Servers', `${e.message} Fingerabdruck (SHA-256): ${e.extra.fingerabdruck.replace(/(..)(?=.)/g, '$1:').toUpperCase()}. Diesem Server dauerhaft vertrauen?`, 'Vertrauen')) return senden({ ...daten, vertrauen: true, fingerabdruck: e.extra.fingerabdruck }); toast(e.message, 'fehler'); } };
+  const senden = async daten => { try { if (await mitZertifikat(d => api('geraet/server', { methode: 'POST', daten: d }), daten)) toast('Adresse des Servers geändert.'); } catch (e) { toast(e.message, 'fehler'); } };
   const w = await dialog('Adresse des Servers ändern', `<p class="mut">Für denselben Server unter anderer Adresse (z. B. Name statt IP-Adresse, VPN). Für einen anderen Server das Gerät leeren und neu koppeln.</p>${felder([['adresse', 'Adresse des Servers', 'text', { pflicht: true, std: gd.server }]])}`, { okText: 'Ändern', beiOk: d => lesen(d.querySelector('form')) });
   if (w) { await senden({ adresse: w.adresse }); UI.neuZeichnen(); }
 };
@@ -1042,7 +1043,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._insta
 A.gtInstall = () => window._installEvt?.prompt();
 
 function info(c) {
-  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.29.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
+  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.30.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
     <p class="mut">Was sich in welcher Version geändert hat, steht in <b>AENDERUNGEN.md</b> im Programmordner.</p>
     <p class="mut">${esc(F.KAT.stand)}</p>`;
 }

@@ -82,6 +82,9 @@ const GLEICH = (a, b) => String(a || '').trim() === String(b || '').trim();
 /** gebuchte Stunden samt Fahrzeit eines Technikers an einem Tag, über alle Aufträge */
 export const tagesSumme = (buchungen, datum, techniker, gleich = GLEICH) => Math.round((buchungen || [])
   .filter(b => b && !b.weg && b.typ === 'stunde' && b.datum === datum && gleich(b.techniker, techniker)).reduce((s, b) => s + (+b.std || 0) + (+b.fahrzeit || 0), 0) * 100) / 100;
+/** Ab 10 h am Tag wird nachgefragt (28.12.2026); mehr als 24 h weist der Dialog ab */
+export const LANGER_TAG = 10;
+export const langerTag = (techniker, tag, summe) => (summe >= LANGER_TAG ? `${techniker} kommt am ${tag} auf ${String(summe).replace('.', ',')} h (alle Aufträge, mit Fahrzeit).` : '');
 /** gelieferte Menge abzüglich der Rücklieferungen – je Position (pid) oder je Material ohne Position (text) */
 export const nochGeliefert = (buchungen, { pid = '', text = '' }) => Math.round((buchungen || [])
   .filter(b => b && !b.weg && (b.typ === 'lieferung' || b.typ === 'rueck') && (pid ? b.pid === pid : !b.pid && eins(b.text) === eins(text))).reduce((s, b) => s + (b.typ === 'rueck' ? -1 : 1) * (+b.menge || 0), 0) * 1000) / 1000;

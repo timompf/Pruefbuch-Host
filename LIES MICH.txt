@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.29.0
+BMA Servicebuch – Version 1.30.0
 ================================
 
 Programm für Wartung, Inspektion, Inbetriebnahme und Instandsetzung von Brandmelde- und weiteren
@@ -115,6 +115,16 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
 - Dokumentversionen (Revision, Gültig ab, ersetzte Versionen), Vorgaben (Firma im Protokoll, Akkutausch-Jahre …),
   Ansprechpartner mit Vor- und Nachname, Designs je Gerät, „Abgleich per Datei“ für Geräte ohne Netz,
   verschlüsselte Sicherungen.
+
+
+Neu in Version 1.30.0 (28.12.2026)
+- WICHTIG: Zuerst den Server aktualisieren, danach App und Laptops. Eine neue App sendet an einen alten Server ohne https
+  keine Daten; Änderungen bleiben so lange auf dem Gerät.
+- https ist Pflicht für App, Laptop und Browser. Gekoppelte Geräte wechseln von selbst. Der Browser warnt beim ersten
+  Aufruf vor dem eigenen Zertifikat, danach einmal neu anmelden. Am Server-PC geht weiter http://localhost:8080.
+- Updates: Der Server meldet dem Administrator neue, freigegebene Versionen (Einstellungen › Server & Sicherung).
+- Termine: eine einstellbare Liste der Terminarten, eigene Termine über mehrere Tage (z. B. Urlaub).
+- Rückfrage ab 10 h Arbeitszeit am Tag und beim Anlegen eines schon abgeschlossenen Auftrags.
 
 
 Neu in Version 1.29.0 (28.12.2026)
@@ -780,7 +790,7 @@ ERSTER START (ZIP)
 2. „Server starten.cmd“ doppelklicken (Linux: ./start.sh). Das Fenster muss offen bleiben (oder Autostart).
 3. Windows-Firewall: Port 8080 (TCP, eingehend) erlauben – „Autostart einrichten.cmd“ erledigt das.
 4. Im Browser http://localhost:8080 öffnen und den ersten Administrator anlegen.
-   Von anderen Geräten: http://NAME-DES-SERVERS:8080 (oder die IP-Adresse).
+   Von anderen Geräten: https://NAME-DES-SERVERS:8080 (oder die IP-Adresse).
 5. Unter Einstellungen › Benutzer die Kolleginnen und Kollegen mit Startpasswort anlegen
    (mindestens zwei Administratoren). Beim ersten Anmelden legt jede Person ein eigenes Passwort fest.
 6. Daten übernehmen: Übersicht › „Kundenliste importieren“ (Servex-Kundenliste, Excel/CSV).
@@ -827,14 +837,19 @@ Python bitte „für alle Benutzer“ installieren (nicht die Microsoft-Store-Fa
 
 HTTPS
 -----
-Seit 1.5.2 für gekoppelte Geräte von selbst: Der Server erzeugt beim ersten Start ein eigenes Zertifikat in daten\zertifikat (mit dem
-Python-Paket cryptography – „py -3 -m pip install cryptography“ – oder dem Programm openssl; im Docker-Container immer) und nimmt https
-zusätzlich auf Port 8443 an („https_port“, 0 = aus; „Autostart einrichten.cmd“ gibt den Port in der Firewall frei). Browser bleiben bei http
-auf dem Hauptport. Ist weder cryptography noch openssl vorhanden, bleibt es bei http (Hinweis in daten\server.log).
-Für Browser mit https: Zertifikat und Schlüssel (PEM) in den Programmordner legen und in einstellungen.json eintragen:
-  "zertifikat": "server.crt", "schluessel": "server.key", "port": 8443
-Das Zertifikat muss auf den Geräten als vertrauenswürdig gelten (Firmen-Zertifizierungsstelle oder öffentliches
-Zertifikat). Alternativ einen Reverse-Proxy (IIS, nginx, Caddy) davorstellen.
+Pflicht für alle Verbindungen aus dem Netz (App, Laptop, Browser). Derselbe Port (8080) nimmt https an; wer http://… öffnet, wird auf https
+umgeleitet, alles andere über http weist der Server ab. Nur der Server-PC selbst darf weiter http://localhost:8080 verwenden.
+Das Zertifikat erzeugt der Server beim ersten Start selbst (daten\zertifikat, 10 Jahre gültig). Bitte nicht löschen: gekoppelte Geräte
+vertrauen genau diesem Zertifikat. Schon gekoppelte Geräte wechseln nach dem Update von selbst auf https.
+Browser warnen beim ersten Aufruf vor dem eigenen Zertifikat. Entweder die Warnung bestätigen („Erweitert › Weiter“) oder dem Zertifikat
+vertrauen: https://NAME-DES-SERVERS:8080/servicebuch.crt herunterladen und auf dem PC unter „Vertrauenswürdige Stammzertifizierungsstellen“
+installieren; danach den Server über seinen Rechnernamen öffnen (nicht über die IP-Adresse). Zertifikate, die eine frühere Version mit openssl
+erzeugt hat, enthalten den Rechnernamen nicht – dort bleibt es beim Bestätigen.
+Eigenes Zertifikat der Firma: Zertifikat und Schlüssel (PEM) in den Programmordner legen und in einstellungen.json eintragen:
+  "zertifikat": "server.crt", "schluessel": "server.key"
+Es muss auf den Geräten als vertrauenswürdig gelten (Firmen-Zertifizierungsstelle oder öffentliches Zertifikat).
+„https_port“ (Standard 8443, 0 = keiner) ist ein zusätzlicher Port für Geräte, die mit einer früheren Version gekoppelt wurden.
+Reverse-Proxy (IIS, nginx, Caddy) davor: Er muss die Kopfzeile „X-Forwarded-Proto: https“ mitsenden oder den Server über https ansprechen.
 
 
 SCHNITTSTELLE MITHÖREN
@@ -870,8 +885,8 @@ adresse, port, daten (Datenordner, z. B. "D:\\Servicebuch-Daten"), zertifikat, s
 sicherung_uhrzeit ("02:00"), sicherung_tage (14), papierkorb_tage (30), sitzung_tage (30 – so lange bleibt ein
 Gerät angemeldet, auch ohne Verbindung), max_antwort_mb (16), offline_tage (14 – so lange nach dem letzten
 Kontakt mit dem Server ist eine Anmeldung ohne Verbindung möglich; 0 = ohne Frist), aufbewahrung_jahre (10 – so
-lange sind Anlagen mit Protokollen vor dem Löschen geschützt), sicherung_passwort (leer = unverschlüsselt), https_port (8443 – https für
-gekoppelte Geräte mit eigenem Zertifikat; 0 = aus).
+lange sind Anlagen mit Protokollen vor dem Löschen geschützt), sicherung_passwort (leer = unverschlüsselt), https_port (8443 – zusätzlicher https-Port für früher
+gekoppelte Geräte; 0 = keiner).
 
 
 GRENZEN UND HINWEISE (bitte lesen)

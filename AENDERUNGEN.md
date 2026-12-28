@@ -5,6 +5,33 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.30.0 – https ist Pflicht, Hinweis auf neue Versionen, Terminarten (28.12.2026)
+
+**Reihenfolge beim Aktualisieren: zuerst der Server, danach App und Laptops.** Eine neue App sendet an einen alten Server ohne https keine Daten; Änderungen bleiben so lange auf dem Gerät.
+
+### https ist Pflicht (28.12.2026)
+- **Alle Verbindungen aus dem Netz laufen verschlüsselt** – App, Laptop und Browser. Derselbe Port wie bisher (8080) nimmt https an, auch wenn Port 8443 gesperrt ist. Wer `http://…` öffnet, wird umgeleitet; Anmeldung und Daten über http weist der Server ab. Nur der Server-PC selbst darf weiter `http://localhost:8080` verwenden.
+- **Schon gekoppelte Geräte** wechseln beim nächsten Abgleich von selbst auf https, ohne neu zu koppeln. Ist die App neuer als der Server, sendet sie über http nichts mehr; Änderungen bleiben auf dem Gerät, bis der Server aktualisiert ist.
+- **Adresse von Hand eingetippt:** Die App sucht zuerst https, zeigt den Fingerabdruck des Zertifikats und sendet Code und Passwort erst nach der Bestätigung. Den Port muss niemand kennen.
+- **Browser:** Wegen des eigenen Zertifikats warnt er beim ersten Aufruf; „Zertifikat herunterladen“ unter Einstellungen › Mein Konto › Meine Geräte. Anmelden ist einmal neu nötig. Was unter der alten Adresse noch nicht gesendet ist, wird vor der Umleitung als Abgleichsdatei angeboten.
+- **Reverse-Proxy:** muss `X-Forwarded-Proto: https` mitsenden oder den Server über https ansprechen.
+- Das Zertifikat entsteht jetzt immer, auch ohne das Paket `cryptography` und ohne openssl.
+- Dateien: `server.py`, `lib/kopplung.py`, `lib/zertifikat.py` (neu), `web/umzug.html`, `web/js/umzug.js` (neu), `web/js/koppeln.js`, `web/js/app.js`, `web/js/einstellungen.js`, `web/js/speicher.js`, `web/wiki.json`, `docker/LIESMICH.md`, `docker-compose.yml`. Tests: `tests/sicherheit_test.py`, `tests/zertifikat_test.py`, `tests/browser_umzug_https.py` (neu).
+
+### Hinweis auf neue Versionen (28.12.2026)
+- **Mein Bereich und Einstellungen › Server & Sicherung › Updates:** Der Server sucht täglich bei GitHub und meldet dem Administrator eine neue Version mit ihren Neuerungen. Abschaltbar; „Jetzt suchen“ geht jederzeit. Installiert wird vorerst wie bisher von Hand.
+- **Sicher trotz öffentlichem Repository:** Gemeldet wird nur, was freigegeben und unterschrieben ist (Ed25519). Es gehen keine Daten des Servicebuchs an GitHub.
+- **Release:** Eine neue Version erreicht die Geräte erst nach der Bestätigung auf GitHub; eine freigegebene Version wird nie überschrieben. Ablauf: `docs/UPDATE-FREIGABE.md`.
+- Dateien: `lib/aktualisierung.py`, `web/js/updates.js`, `tools/freigabe.py`, `tools/update_schluessel.sh`, `docs/UPDATE-FREIGABE.md` (neu), `server.py`, `web/js/meinbereich.js`, `web/js/einstellungen.js`, `web/sw.js`, `web/wiki.json`, `.github/workflows/release.yml`. Tests: `aktualisierung_test`, `server_test_update`, `browser_update`.
+
+### Terminarten, mehrtägige Termine und Rückfragen (28.12.2026)
+- **Eine Liste für alle Termine:** An der Anlage, im Auftrag und ohne Anlage stehen dieselben Terminarten zur Auswahl, einstellbar unter Einstellungen › Kataloge › Auswahllisten › „Terminarten“ (bisher „Terminzwecke“). Angeboten wird, was passt: Urlaub nur ohne Anlage, Wartung und Inspektion nur mit Anlage. Eigene Einträge und die Art vorhandener Termine bleiben.
+- **Eigener Termin über mehrere Tage:** Mit dem Feld „letzter Tag“ genügt für Urlaub oder Schulung ein Termin. Er steht an jedem Tag im Kalender und bis zum letzten Tag in der Terminliste und in „Mein Bereich“.
+- **Arbeitszeit:** Ab 10 h je Techniker und Tag (alle Aufträge, mit Fahrzeit) fragt das Programm vor dem Buchen nach.
+- **Neuer Auftrag:** Mit dem Stand „Abgeschlossen“ wird er erst nach einer Rückfrage angelegt.
+- **Zuweisung einer Wartung:** Es zählen Wartungs- und Inspektionstermine, jetzt auch mit eigenem Zusatz in der Terminart (z. B. „Wartung BMA“).
+- Dateien: `web/js/terminarten.js` (neu), `angaben.js`, `anlage.js`, `app.js`, `auftragsbuch.js`, `einstellungen.js`, `fach.js`, `listen.js`, `meinbereich.js`, `meinliste.js`, `rollenrechte.js`, `termine.js`, `vorortui.js`, `server.py`, `web/sw.js`, `web/wiki.json`. Tests: `tests/terminarten_test.mjs`, `tests/browser_terminarten.py` (neu).
+
 ## Version 1.29.0 – Server als Docker-Anwendung (28.12.2026)
 
 ### Server als Docker-Anwendung (28.12.2026)
