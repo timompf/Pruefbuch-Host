@@ -57,6 +57,7 @@ STANDARD = {
     "sicherung_passwort": "",      # gesetzt: nächtliche Sicherungen werden verschlüsselt (.db.enc); lesbar mit python server.py --entschluesseln
     "pdf_browser": "",             # Pfad zu Edge/Chrome/Chromium für Protokolle als PDF im Mail-Versand (leer = selbst suchen)
     "ghostscript": "",             # Pfad zu Ghostscript für „PDF verkleinern“ bei Plänen (leer = selbst suchen)
+    "container": False, "aussen_adresse": "", "aussen_port": 0, "aussen_https_port": 0,   # setzt docker/start.py: Adresse und Ports, unter denen Geräte den Container erreichen
     "mail_takt_min": 5,            # so oft versucht der Server, wartende Mails aus dem Postausgang zu senden
 }
 ROLLEN = ["Benutzer", "Monteur", "Techniker", "Projektleiter", "Administrator"]
@@ -2079,6 +2080,32 @@ def zertifikat_erzeugen(crt, key):
     return False
 
 
+def eigene_adressen(host):
+    """(Adressen, Name, Hinweis): unter welchen Adressen Geräte diesen Server erreichen. host = Host-Kopfzeile der Anfrage."""
+    import socket as so
+    name, adr = so.gethostname(), []
+    if cfg.get("container"):          # die eigenen Adressen des Containers erreicht kein Gerät: eingestellte Adresse, sonst die, über die der Browser kommt
+        a = cfg.get("aussen_adresse") or re.sub(r":\d*$", "", host)
+        if a and a not in ("localhost", "[::1]") and not a.startswith("127."):
+            return [a], a, ""
+        return [], name, ("Der Server läuft in Docker und kennt seine Adresse im Netz nicht. Bitte SB_ADRESSE in der Datei .env eintragen "
+                          "oder das Servicebuch über die IP-Adresse des Rechners statt über localhost öffnen.")
+    try:
+        for i in so.getaddrinfo(name, None, so.AF_INET):
+            if not i[4][0].startswith("127.") and i[4][0] not in adr:
+                adr.append(i[4][0])
+    except OSError:
+        pass
+    try:
+        with so.socket(so.AF_INET, so.SOCK_DGRAM) as x:
+            x.connect(("10.255.255.255", 1))
+            if x.getsockname()[0] not in adr and not x.getsockname()[0].startswith("127."):
+                adr.insert(0, x.getsockname()[0])
+    except OSError:
+        pass
+    return adr, name, ""
+
+
 def stand_pfad():
     return os.path.join(pfad(cfg["daten"]), "stand.json")
 
@@ -3056,28 +3083,15 @@ class Handler(BaseHTTPRequestHandler):
     def zugang(self, ich):
         """Adressen dieses Servers zum Koppeln (QR-Code, Adresse und Port wählbar): seit 1.5.5 für jedes angemeldete Konto, das seinen
         eigenen Kopplungscode abholt; Benutzerliste und Bluetooth bleiben dem Administrator vorbehalten."""
-        import socket as so
-        adr = []
-        try:
-            for i in so.getaddrinfo(so.gethostname(), None, so.AF_INET):
-                if not i[4][0].startswith("127.") and i[4][0] not in adr:
-                    adr.append(i[4][0])
-        except OSError:
-            pass
-        try:
-            with so.socket(so.AF_INET, so.SOCK_DGRAM) as x:
-                x.connect(("10.255.255.255", 1))
-                if x.getsockname()[0] not in adr and not x.getsockname()[0].startswith("127."):
-                    adr.insert(0, x.getsockname()[0])
-        except OSError:
-            pass
+        adr, name, hinweis = eigene_adressen(self.headers.get("Host") or "")
         schema = "https" if cfg.get("zertifikat") else "http"
         host = self.headers.get("Host") or ""
-        adressen = ["%s://%s:%s" % (schema, a_, cfg["port"]) for a_ in adr]
+        port = cfg.get("aussen_port") or cfg["port"]
+        adressen = ["%s://%s:%s" % (schema, a_, port) for a_ in adr]
         if HTTPS and schema == "http":         # gekoppelte Geräte zuerst über https (Fingerabdruck kommt mit in den QR-Code)
             adressen = ["https://%s:%s" % (a_, HTTPS["port"]) for a_ in adr] + adressen
-        return self.antwort(200, {"adressen": adressen, "host": host, "name": so.gethostname(), "kennung": meta("kennung"), "ips": adr,
-                                  "ports": {"http": cfg["port"], "https": HTTPS["port"] if HTTPS else None, "schema": schema},
+        return self.antwort(200, {"adressen": adressen, "host": host, "name": name, "hinweis": hinweis, "kennung": meta("kennung"), "ips": adr,
+                                  "ports": {"http": port, "https": HTTPS["port"] if HTTPS else None, "schema": schema},
                                   "https": dict(HTTPS) if HTTPS else None, "registrierung": bool(vorgaben_server(db()).get("registrierung"))})
 
     # --- Mail-Versand: eigener Ausgangsserver je Benutzer, Anhänge als PDF, Postausgang, Versandnachweis
@@ -3524,13 +3538,13 @@ def main():
         raise SystemExit("Das Zertifikat aus einstellungen.json (zertifikat/schluessel) lässt sich nicht lesen.")
     if https:
         srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
-        HTTPS.update(port=int(cfg["port"]), fp=z[2])
+        HTTPS.update(port=int(cfg.get("aussen_port") or cfg["port"]), fp=z[2])
     elif z:                              # http-Hauptport: zusätzlich https für gekoppelte Geräte
         try:
             srv2 = Server((cfg["adresse"], int(cfg["https_port"])), Handler)
             srv2.socket = ctx.wrap_socket(srv2.socket, server_side=True)
             threading.Thread(target=srv2.serve_forever, daemon=True).start()
-            HTTPS.update(port=srv2.server_address[1], fp=z[2])
+            HTTPS.update(port=cfg.get("aussen_https_port") or srv2.server_address[1], fp=z[2])
             print("  https für gekoppelte Geräte: Port %s (Fingerabdruck %s…)" % (HTTPS["port"], z[2][:16]))
         except OSError as e:
             log.warning("https-Port %s nicht verfügbar: %s", cfg["https_port"], e)

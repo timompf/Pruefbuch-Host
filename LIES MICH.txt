@@ -700,7 +700,7 @@ Neu in Version 1.4 (Protokolle bearbeiten, Mail, Pläne, Android-App)
 - Kundenliste: geänderter Kundenname bei gleicher Kunden-Nr. und geänderte Anlagennummer werden als Änderung erkannt (statt Konflikt bzw.
   doppelter Anlage), Summen- und Zwischenzeilen werden mit Hinweis übersprungen.
 - Handy: Kopfzeile und Knopfleisten im Raster, Textfelder wachsen mit dem Text, nichts ragt über den Bildschirm.
-- Android-App: siehe unten (seit 1.5 mit eigener Datenbank). Docker-Dateien für den Server auf einem NAS: Dockerfile, docker-compose.yml.
+- Android-App: siehe unten (seit 1.5 mit eigener Datenbank). Server auf einem NAS mit Docker: docker\LIESMICH.md.
 
 
 ANDROID-APP UND GERÄTE (seit 1.5: vollständig ohne Verbindung nutzbar; seit 1.5.1: Bluetooth, Verschlüsselung, Sperrfrist)
@@ -907,7 +907,7 @@ lib\kopplung.py               Kopplung: Einmal-Code, Anfragen, gekoppelte Gerät
 lib\tresor.py                 Verschlüsselung der Daten auf Geräten (Schlüssel, Sperrfrist)
 lib\btbruecke.py              Bluetooth-Brücke des Servers (RFCOMM → Server)
 android\                      Android-App (Chaquopy + WebView), gebaut über .github\workflows\android.yml
-Dockerfile, docker-compose.yml  Server im Container (NAS), mit Chromium und Ghostscript
+Dockerfile, docker-compose.yml, docker\  Server im Container (NAS, Linux), Anleitung: docker\LIESMICH.md
 mitlesen.py                   Schnittstellen-Helfer (Laptop an der Zentrale)
 Server starten.cmd / start.sh Server starten
 Autostart einrichten.cmd      Start beim Hochfahren (Windows, als Administrator)
