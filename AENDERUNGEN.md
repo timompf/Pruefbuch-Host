@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Terminarten, mehrtägige Termine und Rückfragen (28.12.2026)
+- **Eine Liste für alle Termine:** An der Anlage, im Auftrag und ohne Anlage stehen dieselben Terminarten zur Auswahl, einstellbar unter Einstellungen › Kataloge › Auswahllisten › „Terminarten“ (bisher „Terminzwecke“). Angeboten wird, was passt: Urlaub nur ohne Anlage, Wartung und Inspektion nur mit Anlage. Eigene Einträge und die Art vorhandener Termine bleiben.
+- **Eigener Termin über mehrere Tage:** Mit dem Feld „letzter Tag“ genügt für Urlaub oder Schulung ein Termin. Er steht an jedem Tag im Kalender und bis zum letzten Tag in der Terminliste und in „Mein Bereich“.
+- **Arbeitszeit:** Ab 10 h je Techniker und Tag (alle Aufträge, mit Fahrzeit) fragt das Programm vor dem Buchen nach.
+- **Neuer Auftrag:** Mit dem Stand „Abgeschlossen“ wird er erst nach einer Rückfrage angelegt.
+- **Zuweisung einer Wartung:** Es zählen Wartungs- und Inspektionstermine, jetzt auch mit eigenem Zusatz in der Terminart (z. B. „Wartung BMA“).
+- Dateien: `web/js/terminarten.js` (neu), `angaben.js`, `anlage.js`, `app.js`, `auftragsbuch.js`, `einstellungen.js`, `fach.js`, `listen.js`, `meinbereich.js`, `meinliste.js`, `rollenrechte.js`, `termine.js`, `vorortui.js`, `server.py`, `web/sw.js`, `web/wiki.json`. Tests: `tests/terminarten_test.mjs`, `tests/browser_terminarten.py` (neu).
+
 ## Version 1.29.0 – Server als Docker-Anwendung (28.12.2026)
 
 ### Server als Docker-Anwendung (28.12.2026)
