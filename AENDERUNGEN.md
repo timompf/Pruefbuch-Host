@@ -18,6 +18,13 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Sicher trotz öffentlichem Repository:** Gemeldet wird nur, was freigegeben und unterschrieben ist (Ed25519). Es gehen keine Daten des Servicebuchs an GitHub.
 - **Release:** Eine neue Version erreicht die Geräte erst nach der Bestätigung auf GitHub; eine freigegebene Version wird nie überschrieben. Ablauf: `docs/UPDATE-FREIGABE.md`.
 - Dateien: `lib/aktualisierung.py`, `web/js/updates.js`, `tools/freigabe.py`, `tools/update_schluessel.sh`, `docs/UPDATE-FREIGABE.md` (neu), `server.py`, `web/js/meinbereich.js`, `web/js/einstellungen.js`, `web/sw.js`, `web/wiki.json`, `.github/workflows/release.yml`. Tests: `aktualisierung_test`, `server_test_update`, `browser_update`.
+### Terminarten, mehrtägige Termine und Rückfragen (28.12.2026)
+- **Eine Liste für alle Termine:** An der Anlage, im Auftrag und ohne Anlage stehen dieselben Terminarten zur Auswahl, einstellbar unter Einstellungen › Kataloge › Auswahllisten › „Terminarten“ (bisher „Terminzwecke“). Angeboten wird, was passt: Urlaub nur ohne Anlage, Wartung und Inspektion nur mit Anlage. Eigene Einträge und die Art vorhandener Termine bleiben.
+- **Eigener Termin über mehrere Tage:** Mit dem Feld „letzter Tag“ genügt für Urlaub oder Schulung ein Termin. Er steht an jedem Tag im Kalender und bis zum letzten Tag in der Terminliste und in „Mein Bereich“.
+- **Arbeitszeit:** Ab 10 h je Techniker und Tag (alle Aufträge, mit Fahrzeit) fragt das Programm vor dem Buchen nach.
+- **Neuer Auftrag:** Mit dem Stand „Abgeschlossen“ wird er erst nach einer Rückfrage angelegt.
+- **Zuweisung einer Wartung:** Es zählen Wartungs- und Inspektionstermine, jetzt auch mit eigenem Zusatz in der Terminart (z. B. „Wartung BMA“).
+- Dateien: `web/js/terminarten.js` (neu), `angaben.js`, `anlage.js`, `app.js`, `auftragsbuch.js`, `einstellungen.js`, `fach.js`, `listen.js`, `meinbereich.js`, `meinliste.js`, `rollenrechte.js`, `termine.js`, `vorortui.js`, `server.py`, `web/sw.js`, `web/wiki.json`. Tests: `tests/terminarten_test.mjs`, `tests/browser_terminarten.py` (neu).
 
 ## Version 1.29.0 – Server als Docker-Anwendung (28.12.2026)
 

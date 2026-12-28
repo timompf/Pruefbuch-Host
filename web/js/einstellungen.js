@@ -601,10 +601,10 @@ A.bnBearb = el => bnDialog(JSON.parse(el.dataset.w));
 // Typen bzw. Einträge, darunter Neu / Umbenennen / Entfernen; geändert wird eine Arbeitskopie, übernommen mit „Liste speichern“.
 const LISTEN_NAMEN = { art: 'Wartungsarten', punkt: 'Prüfergebnisse (Prüfpunkte, Steuergruppen, Geräte)', zustand: 'Anlagenzustände', frist: 'Austauschfristen Melder (Jahre)',
   din: 'Überbrückungszeiten BMA (h)', emaDin: 'Überbrückungszeiten EMA (h)', faktor: 'Bemessungsfaktor (erster Eintrag = Vorbelegung)',
-  auftragstatus: 'Auftragsstatus (letzter Eintrag = erledigt)', vertrag: 'Vertragsarten', terminzweck: 'Terminzwecke', zone: 'Fahrzonen',
+  auftragstatus: 'Auftragsstatus (letzter Eintrag = erledigt)', vertrag: 'Vertragsarten', terminart: 'Terminarten (Anlage, Auftrag, eigene Termine)', zone: 'Fahrzonen',
   kundenrolle: 'Kundenrollen (Vorschläge; Rolle ist frei eingebbar)', emaAlarm: 'EMA Alarmtypen', emaMelder: 'EMA Meldertypen', kabel: 'Kabeltypen (Blockschaltbild)' };
 /** Themen der Auswahllisten (Seite „Auswahllisten“, Neuordnung 20.12.2026) */
-const LISTEN_GRUPPEN = [['Prüfung und Wartung', ['art', 'punkt', 'zustand', 'frist']], ['Energieversorgung', ['din', 'emaDin', 'faktor']], ['Aufträge und Termine', ['auftragstatus', 'vertrag', 'terminzweck', 'zone']],
+const LISTEN_GRUPPEN = [['Prüfung und Wartung', ['art', 'punkt', 'zustand', 'frist']], ['Energieversorgung', ['din', 'emaDin', 'faktor']], ['Aufträge und Termine', ['auftragstatus', 'vertrag', 'terminart', 'zone']],
   ['Kunden', ['kundenrolle']], ['Einbruchmeldeanlagen', ['emaAlarm', 'emaMelder']], ['Blockschaltbild', ['kabel']]];
 const HGRUPPEN = { hersteller: 'Brandmeldeanlagen', emaHersteller: 'Einbruchmeldeanlagen', ueHersteller: 'Übertragungseinrichtungen' };
 let LE = null;
@@ -635,7 +635,7 @@ function listen(c, teil = LE?.teil || 'listen') {
         <p class="knopfreihe links">${knopf('leA', 'neu', 'Neu')}${knopf('leA', 'um', 'Umbenennen', !!y)}${knopf('leA', 'weg', 'Entfernen', !!y)}</p></div>
       <div><label for="le-at">Typen${y ? ' von ' + esc(y.n) : ''}</label><select id="le-at" size="7">${(y ? y.t : []).map((t, i) => `<option value="${i}">${esc(t.t)}${t.kap ? ' – ' + esc(String(t.kap).replace('.', ',')) + ' Ah' : ''}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leA', 'tneu', 'Neu', !!y)}${knopf('leA', 'tum', 'Ändern', !!(y && y.t.length))}${knopf('leA', 'tweg', 'Entfernen', !!(y && y.t.length))}</p></div></div>${fuss('a')}</div>`,
-    l: `<div class="karte" id="le-l"><h3>Listen nach Thema</h3><p class="mut klein">Links die Liste wählen, rechts ihre Einträge bearbeiten. „Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ legen Mängel an und sollten erhalten bleiben. ${anleitungA('bedienung-listen')}</p>
+    l: `<div class="karte" id="le-l"><h3>Listen nach Thema</h3><p class="mut klein">Links die Liste wählen, rechts ihre Einträge bearbeiten. „Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ legen Mängel an und sollten erhalten bleiben. Terminarten, die mit „Wartung“ oder „Inspektion“ beginnen, zählen als Prüfungstermin (Quartal, Zuweisung). ${anleitungA('bedienung-listen')}</p>
       <div class="hed"><div><label for="le-ll">Liste</label><select id="le-ll" size="12" data-c="leWahl" data-w="ls">${LISTEN_GRUPPEN.map(([g, K]) => `<optgroup label="${esc(g)}">${K.map(k => `<option value="${k}" ${k === LE.ls ? 'selected' : ''}>${esc(LISTEN_NAMEN[k])} (${LE.l[k].length})</option>`).join('')}</optgroup>`).join('')}</select></div>
       <div><label for="le-le">Einträge</label><select id="le-le" size="8">${E.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leL', 'neu', 'Neu')}${knopf('leL', 'um', 'Umbenennen', !!E.length)}${knopf('leL', 'weg', 'Entfernen', !!E.length)}${knopf('leL', 'auf', '▲', E.length > 1)}${knopf('leL', 'ab', '▼', E.length > 1)}</p></div></div>${fuss('l')}</div>`,

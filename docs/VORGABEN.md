@@ -126,6 +126,11 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Abschlüsse sperrt die Plausibilität nie;** Widersprüche stehen als Hinweis in der Rückfrage.
 - **Was zusammengehört, endet zusammen:** Mit einem Schritt oder Auftrag sind seine vergangenen Termine erledigt, künftige werden genannt.
 
+### 28.12.2026 – Termine und Arbeitszeit
+- **Eine Terminart-Liste für alle Termine,** einstellbar; jeder Dialog bietet daraus nur an, was zum Termin passt. Umsetzung: `terminArten()` in `web/js/fach.js`, Regeln in `web/js/terminarten.js`. Keine eigenen Listen in Dialogen.
+- **Ein Ereignis = ein Termin,** auch über mehrere Tage (`datum` bis `bisDatum`).
+- **Rückfragen:** ab 10 h Arbeitszeit am Tag und beim Anlegen eines schon abgeschlossenen Auftrags.
+
 ### 27.12.2026 – Notdienst
 - **Notdienste stehen überall nur mit Wochentag und Datum da** („Fr 15.01. bis Fr 22.01.2027“). Die Uhrzeit entfällt für gewöhnlich; sie steht nur in den Einzelheiten des Dienstes, in den Einstellungen und bei einer Übergabe, die von der üblichen abweicht. Umsetzung: `spanne()` in `web/js/notdienst.js`.
 - **Abläufe mit mehreren Entscheidungen führen** (Beispiel Notdienst tauschen): eine Frage je Schritt, Leiste mit den Schritten, bisherige Auswahl sichtbar, am Ende eine Zusammenfassung. Umsetzung: `web/js/notdienstwechsel.js`.

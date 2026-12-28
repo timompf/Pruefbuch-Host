@@ -38,7 +38,7 @@ export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName
   const kundeNameVonAuftrag = au => { const n = au.kunde && kundeName && kundeName(au.kunde); if (n) return n; const a = A.get(au.anlage) || (Array.isArray(au.anlagen) ? au.anlagen.map(i => A.get(i)).find(Boolean) : null); const k = kundeAn(a); return k ? k.name : ''; };
 
   const meineAn = anlagen.filter(a => mein(istMein, a.techniker));
-  const termine = liste(daten, 'termin').filter(t => mein(istMein, t.techniker) && t.datum && t.datum >= heute && !t.erledigt)
+  const termine = liste(daten, 'termin').filter(t => mein(istMein, t.techniker) && t.datum && (t.bisDatum > t.datum ? t.bisDatum : t.datum) >= heute && !t.erledigt)      // mehrtägig: bis zum letzten Tag
     .sort((x, y) => String(x.datum).localeCompare(y.datum) || String(x.zeit || '').localeCompare(String(y.zeit || ''))).slice(0, MAX_TERMINE);
 
   // vergangen, aber nicht erledigt (27.12.2026): die neuesten MAX_OFFEN. Eigene Termine (Besprechung, Urlaub) kennen kein „erledigt“; Termine beendeter Vorgänge und Aufträge zählen nicht
