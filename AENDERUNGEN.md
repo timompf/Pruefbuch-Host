@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Kunden nachträglich zusammenführen (29.12.2026)
+- **Kundenseite › ⋯ › „Mit anderem Kunden zusammenführen …“:** Zwei beliebige Kunden lassen sich zusammenführen, auch mit ganz verschiedenen Namen. Bisher ging das nur in der Klärungsliste bei Kunden, die das Programm selbst als mögliches Doppel fand. Vermutlich gleiche Kunden stehen in der Auswahl oben.
+- **Ein Dialog:** welcher Kunde bleibt, welche Angaben gelten, und „Das passiert“ als Vorschau. Objekte, Anlagen, Verträge, Aufträge, Ansprechpartner und Adressen gehen über; der andere Kunde wird ausgeblendet, nicht gelöscht.
+- Derselbe Weg steht unter Vorgänge › Klärung als „Kunden zusammenführen …“.
+- **Behoben:** Telefon, E-Mail und Fahrzone des anderen Kunden gingen beim Zusammenführen bisher nicht mit über. Leere Angaben werden jetzt ergänzt, abweichende stehen in der Notiz.
+- Rechte wie bei der Klärungsliste, dazu das Ändern von Kunden-, Objekt- und Anlagendaten.
+- Dateien: `web/js/kundezusammen.js` (neu), `web/js/klaerung.js`, `web/js/kunde.js`, `web/js/klaerungsansicht.js`, `web/js/suchwahl.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `tests/browser_kunden_zusammen.py` (neu), `tests/klaerung_test.mjs`.
+
 ## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
 
 **Diese Version noch einmal von Hand installieren: zuerst der Server, danach App und Laptops.** Ab dann aktualisieren sich alle selbst, sobald eine Version freigegeben ist.

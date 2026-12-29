@@ -122,6 +122,37 @@ const nWeg = s => [...s.recs.values()].filter(r => r.weg).length;
   pruefe(S.zeilen.find(x => x.key === 'kunde.name').diff && !S.zeilen.find(x => x.key === 'kunde.ort').diff, 'Unterschiede je Feld markiert (Name verschieden, Ort gleich)', S.zeilen.map(x => [x.key, x.diff]));
 }
 
+// ---------- 1b. Kunden von Hand zusammenführen (Kundenseite, 29.12.2026): Vorschau schreibt nichts, Telefon/E-Mail gehen nicht verloren, offener Fall zum Paar wird erledigt
+{
+  const start = [
+    K('k1', { name: 'Nordwerk GmbH', nr: '1', strasse: 'Weg 1', plz: '30159', ort: 'Hannover', telefon: '0511 1', email: '' }),
+    K('k2', { name: 'Hallenbau Süd', nr: '2', strasse: 'Ring 9', plz: '30161', ort: 'Hannover', telefon: '0511 2', email: 'info@sued.example', fz: '3' }),
+    K('k3', { name: 'Dritter', nr: '3' }), O('o2', { name: 'Lager', kr_k2: { kunde: 'k2', rolle: 'Betreiber', protokolle: true } }),
+    { id: 'klP', art: 'klaerung', d: { schluessel: 'bestand|kunde|k1|k2', art: 'kunde', bestand: true, grund: 'ähnlicher Name', kandidaten: ['k2', 'k1'], status: 'offen', verlauf: [] } },
+    { id: 'klD', art: 'klaerung', d: { schluessel: 'bestand|kunde|k2|k3', art: 'kunde', bestand: true, grund: 'ähnlicher Name', kandidaten: ['k2', 'k3'], status: 'offen', verlauf: [] } },
+    { id: 'sv1', art: 'stammvorschlag', d: { ziel_art: 'kunde', ziel: 'k2', status: 'offen', felder: { ort: 'Celle' } } },
+  ];
+  const s = speicherNeu(start), vorher = zustand(s);
+  const P = KL.planenKunden('k1', 'k2', {}, ctxFuer(s));
+  pruefe(P.ok && P.ops.length > 0 && zustand(s) === vorher, 'planenKunden: Vorschau schreibt nichts', P);
+  pruefe(P.texte.some(t => t.includes('„Lager“')) && P.texte.some(t => /Änderungsvorschl/.test(t)), 'Vorschau nennt Objekte und offene Änderungsvorschläge', P.texte);
+  const r = KL.zusammenfuehrenKunden('k1', 'k2', {}, s, ctxFuer(s)), k = s.hol('k1');
+  pruefe(r.ok && s.hol('k2').zusammengefuehrt?.in === 'k1' && !!s.hol('o2').kr_k1, 'verschiedene Namen: trotzdem zusammengeführt', r);
+  pruefe(k.telefon === '0511 1' && k.email === 'info@sued.example' && k.fz === '3', 'Telefon des Ziels bleibt, leere Felder (E-Mail, Fahrzone) werden ergänzt', k);
+  pruefe(/Telefon 0511 2/.test(k.notiz || ''), 'abweichendes Telefon steht in der Notiz', k.notiz);
+  const f = s.hol('klP'), d = s.hol('klD');
+  pruefe(f.status === 'erledigt' && f.entscheidung?.aktion === 'zusammen' && f.entscheidung.ziel === 'k1' && f.verlauf.length === 1, 'offener Fall zum selben Paar ist erledigt', f);
+  pruefe(d.status === 'offen' && JSON.stringify(d.kandidaten) === '["k1","k3"]', 'anderer offener Fall verweist auf den bleibenden Kunden', d);
+  for (const [a, b, t] of [['k1', 'k1', 'derselbe Kunde'], ['k1', 'k2', 'Quelle schon zusammengeführt'], ['k2', 'k3', 'Ziel schon zusammengeführt'], ['k1', 'kx', 'unbekannter Kunde']])
+    { const z0 = zustand(s), x = KL.zusammenfuehrenKunden(a, b, {}, s, ctxFuer(s)); pruefe(!x.ok && x.fehler && zustand(s) === z0, `abgelehnt: ${t}`, x); }
+}
+// Vorschläge für die Auswahl: ähnliche Kunden mit Grund, ohne sich selbst, zusammengeführte und ausgeblendete
+{
+  const kd = [{ id: 'a', name: 'Kröger Elektro GmbH', nr: '1' }, { id: 'b', name: 'Kroeger Elektro', nr: '' }, { id: 'c', name: 'Bäckerei Sonne', nr: '9' }, { id: 'd', name: 'Kröger Elektro GmbH', zusammengefuehrt: { in: 'a' } }, { id: 'e', name: 'Kröger Elektro GmbH', ausgeblendet: { behalten: 'a' } }];
+  const m = KL.aehnlicheKunden('a', kd);
+  pruefe(m.size === 1 && !!m.get('b'), 'aehnlicheKunden: nur der ähnliche aktive Kunde', [...m]);
+}
+
 // ---------- 2. Anlagen zusammenführen: Historie auf beiden Seiten → verweigert; eine Seite ohne Historie → ok
 {
   const start = [K('k1', { name: 'Kunze Metall GmbH', nr: '7' }), O('o1', { kunde: 'k1', name: 'Halle' }),

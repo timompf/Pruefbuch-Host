@@ -6,11 +6,12 @@ import { suchwort, tippen } from './suche.js';
 import * as F from './fach.js';
 import * as KL from './klaerung.js';
 import { anwenden } from './importuebernahme.js';
+import './kundezusammen.js';   // Aktion „Kunden zusammenführen …“
 
 const Z = { suche: '', art: '', grund: '', status: 'offen', fall: {}, dok: {}, meldung: '', eigeneBleiben: 0 };   // fall: Kennung → { wahl, links, richtung }
 /** Speicher für anwenden() über speicher.js (wie beim Import): Rücksetzen mit Schnappschuss, neue Datensätze spurlos verwerfen */
-const SPEICHER = { hol, speichere, alle: art => liste(art), schnappschuss, zuruecksetzen, entferne: verwerfeNeu };
-const ctx = (extra = {}) => ({ hol, alle: art => liste(art), uid: art => uid(art[0]), von: S.benutzer?.name || '', datum: heute(), zeit: jetztIso(),   // Ortszeit für den Verlauf
+export const SPEICHER = { hol, speichere, alle: art => liste(art), schnappschuss, zuruecksetzen, entferne: verwerfeNeu };
+export const ctx = (extra = {}) => ({ hol, alle: art => liste(art), uid: art => uid(art[0]), von: S.benutzer?.name || '', datum: heute(), zeit: jetztIso(),   // Ortszeit für den Verlauf
   db: { benutzer: F.technikerListe(), vertraege: F.listen().vertrag, hersteller: F.herstellerListe(), typen: F.KAT.typen, vorlagen: hol('importvorlagen') || {} }, darfTypen: F.darfVerw('kataloge'), eigenerTyp: F.eigenerTyp, ...extra });
 export const offeneKlaerungen = () => liste('klaerung', k => k.status !== 'erledigt').length;
 const zustand = fid => (Z.fall[fid] = Z.fall[fid] || { wahl: {}, links: '', richtung: 'links' });
@@ -47,7 +48,7 @@ function listeHtml() {
   // Lastenheft 16.12.2026 (G4): alle Felder der sichtbaren offenen Fälle gesammelt auf „vorhanden“ oder „importiert“ (eigene Werte bleiben)
   const offenL = L.filter(f => f.status !== 'erledigt'), stand = offenL.length && offenL.length <= 200 ? KL.wahlStand(wahlenVon(offenL)) : '';   // Stand nur bei überschaubarer Liste berechnen (Laufzeit)
   const alleK = offenL.length ? `<div class="schalterreihe" id="kl-alle" role="group" aria-label="Alle Felder der angezeigten Fälle"><span class="pw-name">Alle Felder:</span>${[['vorhanden', 'vorhanden'], ['importiert', 'importiert']].map(([w, t]) => `<button type="button" class="b schalter" data-a="klAlle" data-w="${w}" aria-checked="${stand === w}">${t}</button>`).join('')}<small class="mut" id="kl-alle-stand">${stand === 'gemischt' ? 'gemischt' : ''}${Z.eigeneBleiben ? ` · ${mehrzahl(Z.eigeneBleiben, 'Feld mit eigenem Wert bleibt', 'Felder mit eigenem Wert bleiben')}` : ''}</small></div>` : '';
-  return `<div class="titelzeile"><h2>Klärungsliste <small class="mut">(<span id="kl-offen">${n}</span> offen)</small></h2><div class="knopfreihe"><button class="b" data-a="klDoppel">Mögliche Doppel suchen</button></div></div>
+  return `<div class="titelzeile"><h2>Klärungsliste <small class="mut">(<span id="kl-offen">${n}</span> offen)</small></h2><div class="knopfreihe"><button class="b" data-a="kundeZusammen">Kunden zusammenführen …</button><button class="b" data-a="klDoppel">Mögliche Doppel suchen</button></div></div>
     <p class="mut kl-erklaerung">Unklare Kunden und Anlagen aus dem Kundenlisten-Import und mögliche Doppel im Bestand. Je Fall: vorhanden und importiert nebeneinander, Feldwahl, dann entscheiden – Zusammenführen, nur einen behalten, beide behalten oder später.</p>
     ${Z.meldung ? `<p class="hinweis" id="kl-meldung">${esc(Z.meldung)}</p>` : ''}
     <div class="werkzeug"><input type="search" id="kl-suche" placeholder="Suchen ab 2 Zeichen: Kunde, Kunden-Nr., Objekt, Anlagennummer, Datei …" value="${esc(Z.suche)}" data-i="klSuche" aria-label="Klärungsfälle suchen">

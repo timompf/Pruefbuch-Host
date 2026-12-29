@@ -26,21 +26,22 @@ export function text(art, id) {
   return art === 'anlage' ? F.anlageTitel(x) : art === 'objekt' ? [x.name, F.anschrift(x)].filter(Boolean).join(' – ') : [x.name, x.nr ? `(${x.nr})` : ''].filter(Boolean).join(' ');
 }
 
-/** Suchfenster öffnen → Kennung des gewählten Eintrags oder null */
-export async function waehle(art, { titel = '', kunde = '' } = {}) {
+/** Suchfenster öffnen → Kennung des gewählten Eintrags oder null. aus: Kennungen, die nicht wählbar sind; neu: false = ohne „＋ Neu“;
+ *  auchOhne: Schalter „auch ohne Vertrag“ schon an; vorne: Map(Kennung → Grund) – diese Einträge stehen oben mit dem Grund */
+export async function waehle(art, { titel = '', kunde = '', aus = [], neu = true, auchOhne = false, vorne = new Map() } = {}) {
   // mit vorgegebenem Kunden (z. B. Objekte des gewählten Kunden) wird nichts ausgeblendet: der Kunde ist schon ausdrücklich gewählt
-  const E = eintraege(art, kunde).map(e => ({ ...e, ohne: !kunde && e.ohne, such: klein(e.such) })).sort((a, b) => sortDe(a.titel + a.unter, b.titel + b.unter)), nOhne = E.filter(e => e.ohne).length;
+  const E = eintraege(art, kunde).filter(e => !aus.includes(e.id)).map(e => ({ ...e, ohne: !kunde && e.ohne, such: klein(e.such) })).sort((a, b) => vorne.has(b.id) - vorne.has(a.id) || sortDe(a.titel + a.unter, b.titel + b.unter)), nOhne = E.filter(e => e.ohne).length;
   let suchText = '';
-  const neuKnopf = () => F.darf(1) ? `<button class="sw-neu" value="__neu"><b>＋ Neu: ${suchText ? `„${esc(suchText)}“` : `${esc(NAME[art])}`} anlegen</b><small>wenn es den passenden Eintrag noch nicht gibt</small></button>` : '';   // „＋ Neu“ (1.8.0, Spec A5)
+  const neuKnopf = () => neu && F.darf(1) ? `<button class="sw-neu" value="__neu"><b>＋ Neu: ${suchText ? `„${esc(suchText)}“` : `${esc(NAME[art])}`} anlegen</b><small>wenn es den passenden Eintrag noch nicht gibt</small></button>` : '';   // „＋ Neu“ (1.8.0, Spec A5)
   const zeichne = d => {
     suchText = $('#sw-suche', d).value.trim();
     const w = klein(suchwort($('#sw-suche', d).value)).split(/\s+/).filter(Boolean), auch = !!$('#sw-ohne', d)?.checked, T = E.filter(e => (auch || !e.ohne) && w.every(x => e.such.includes(x)));
-    $('#sw-treffer', d).innerHTML = T.length ? T.slice(0, MAX).map(e => `<button class="sw-treffer" value="${esc(e.id)}"><b>${esc(e.titel)}</b><small>${esc(e.unter)}</small></button>`).join('')
+    $('#sw-treffer', d).innerHTML = T.length ? T.slice(0, MAX).map(e => `<button class="sw-treffer" value="${esc(e.id)}"><b>${esc(e.titel)}${vorne.has(e.id) ? ` <span class="marke lila">${esc(vorne.get(e.id))}</span>` : ''}</b><small>${esc(e.unter)}</small></button>`).join('')
       + (T.length > MAX ? `<p class="mut sw-mehr">${T.length - MAX} weitere Treffer – bitte die Suche eingrenzen.</p>` : '') + neuKnopf()
       : `<p class="leer sw-leer">${E.length ? `Kein Treffer. Suche nach Name, Kundennummer, Ort oder Anlage.${nOhne && !auch ? ' Kunden ohne Wartungsvertrag bzw. ohne Anlage zeigt der Schalter „auch ohne Vertrag“.' : ''}` : `Noch nichts angelegt.`}</p>` + neuKnopf();
   };
   const r = await dialog(titel || `${NAME[art]} auswählen`, `<input type="search" id="sw-suche" placeholder="Suchen ab 2 Zeichen: Name, Kundennummer, Ort, Anlage …" aria-label="Suchen" autocomplete="off" enterkeyhint="search">
-    ${nOhne ? `<label class="check sw-ohne"><input type="checkbox" id="sw-ohne"> auch ohne Vertrag <small class="mut">(${nOhne} ${NAME[art] === 'Kunde' ? (nOhne === 1 ? 'Kunde' : 'Kunden') : 'Einträge'} ohne Wartungsvertrag bzw. ohne Anlage)</small></label>` : ''}
+    ${nOhne ? `<label class="check sw-ohne"><input type="checkbox" id="sw-ohne" ${auchOhne ? 'checked' : ''}> auch ohne Vertrag <small class="mut">(${nOhne} ${NAME[art] === 'Kunde' ? (nOhne === 1 ? 'Kunde' : 'Kunden') : 'Einträge'} ohne Wartungsvertrag bzw. ohne Anlage)</small></label>` : ''}
     <div id="sw-treffer" class="sw-liste" aria-live="polite"></div>`, { knoepfe: '<button type="button" class="b" data-zu>Abbrechen</button>' }, d => {
     d.classList.add('sw-dialog'); zeichne(d);
     $('#sw-suche', d).addEventListener('input', () => zeichne(d));
