@@ -201,7 +201,7 @@ try:
         pg.evaluate("async () => { const m = await import('./js/pruefung.js'); m.pruefungStarten('a1', 'Wartung'); }"); pg.wait_for_selector("dialog[open]"); ok(pg); wid = vorgang_offen(pg); ruhe(pg)
         pg.set_viewport_size({"width": 390, "height": 844})
         pg.goto(U.host + "/#/pruefung/%s/melder" % wid); pg.wait_for_selector('.melder-matrix [data-k="1/1"]'); ruhe(pg)
-        L.pruefe(pg.locator("#rf-karte").count() == 1 and "noch kein Melder" in pg.inner_text("#rf-karte") and pg.evaluate("() => !!(document.querySelector('.melder-matrix').compareDocumentPosition(document.querySelector('#rf-karte')) & Node.DOCUMENT_POSITION_FOLLOWING)"),
+        L.pruefe(pg.locator("#rf-karte").count() == 1 and "Noch kein Melder" in pg.inner_text("#rf-karte") and pg.evaluate("() => !!(document.querySelector('.melder-matrix').compareDocumentPosition(document.querySelector('#rf-karte')) & Node.DOCUMENT_POSITION_FOLLOWING)"),
                  "Karte „Reihenfolge der Auslösung“ steht unter der Melder-Matrix", pg.inner_text("#rf-karte") if pg.locator("#rf-karte").count() else None)
         for k in ("1/2", "1/1", "1/3"):
             pg.click('.melder-matrix [data-k="%s"]' % k); ruhe(pg)

@@ -147,6 +147,23 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Tablet hochkant:** Das Hauptmenü zeigt alle Einträge.
 - Bericht: `docs/befunde/2026-12-29-einstellungen.md`
 - Dateien: `web/js/ungespeichert.js`, `web/js/checklisteneditor.js` (neu), `web/js/checklisten.js`, `web/wiki.json`, `web/js/einstellungen.js`, `web/js/vorgaben.js`, `web/js/katalogeditor.js`, `web/js/konfliktui.js`, `web/js/abschluss.js`, `web/js/kern.js`, `web/js/app.js`, `web/js/mail.js`, `web/js/notdienstplan.js`, `web/app.css`, `web/sw.js`. Test: `tests/browser_einstellungen_popups.py` (neu)
+### Knappe Texte im ganzen Programm (29.12.2026)
+- **„Das passiert“ und weitere Rückfragen** zeigen je Zeile ein Zeichen, ein Stichwort und eine kurze Angabe statt ganzer Sätze: Kunden und Techniker zusammenführen, Klärungsliste, Prüfung abschließen und abbrechen, Einsatz abschließen, Gerät zuordnen, Daten löschen, Kopplung aufheben, Anlage löschen, Ringdaten neu einlesen, Inbetriebnahme und Auftrag abschließen, Protokoll stornieren, Dokument fertigstellen, Meldegruppe löschen, TAB wechseln, Plan ablegen, Updates, Abgleichsdatei und Datenbank bereinigen.
+- **Jeder Punkt hat eine eigene Zeile**, der Zusatz steht gedämpft darunter.
+- **Erklärungen** in Ansichten und Fenstern sind auf ein bis zwei kurze Sätze gekürzt. Was dort wegfiel, steht in der Hilfe (Inbetriebnahme, Wartung, Mängel, Klärungsliste, Aufträge, Melderprüfung, Installation).
+- Noch nicht gekürzt sind Texte, die in den offenen Pull Requests #143, #144, #146, #148 und #150 oder in den Auftragsansichten und der Geräteliste gerade geändert werden.
+- Reihenfolge nach der Zeit: Was vorher zu erledigen ist, steht gelb hinterlegt oben, was danach zu beachten ist, unten; feste Abläufe sind nummeriert.
+- „Prüfung abschließen“ nennt vorher, wie viele und welche Mängel angelegt werden. Bei „Prüfung abbrechen“ heißt der zweite Knopf „Weiter prüfen“ statt „Abbrechen“.
+- Dateien: `web/js/folgen.js` (neu), `web/js/kern.js`, `web/js/klaerung.js`, `web/js/klaerungsansicht.js`, `web/js/kundezusammen.js`, `web/js/pruefung.js`, `web/js/einsatz.js`, `web/js/vorortui.js`, `web/js/anlage.js`, `web/js/bsbeditor.js`, `web/js/einstellungen.js`, `web/js/qr.js`, `web/js/angaben.js`, `web/app.css`, `web/sw.js`, `tests/folgen_test.mjs` (neu), `tests/klaerung_test.mjs`, `tests/browser_personen.py`, `tests/browser_import.py`, `tests/browser_blockschaltbild.py`, `tests/browser_geraete.py`, `tests/browser_ibn_arbeitsplatz.py`, `tests/browser_teil_f.py`, `web/js/abschlussauftrag.js`, `web/js/app.js`, `web/js/bedienung.js`, `web/js/dokumenteditor.js`, `web/js/ibn.js`, `web/js/ibnanlage.js`, `web/js/importansicht.js`, `web/js/importe.js`, `web/js/importzentrale.js`, `web/js/katalogeditor.js`, `web/js/kontrollliste.js`, `web/js/koppeln.js`, `web/js/kunde.js`, `web/js/kundenimport.js`, `web/js/mail.js`, `web/js/objekt.js`, `web/js/phasenteile.js`, `web/js/planeditor.js`, `web/js/planerkennungui.js`, `web/js/plangeraete.js`, `web/js/reihenfolgeliste.js`, `web/js/revision.js`, `web/js/speicher.js`, `web/js/updates.js`, `web/js/vorschlaege.js`, `web/js/wiki.js`, `web/wiki.json`.
+
+### Kunden nachträglich zusammenführen (29.12.2026)
+- **Kundenseite › ⋯ › „Mit anderem Kunden zusammenführen …“:** Zwei beliebige Kunden lassen sich zusammenführen, auch mit ganz verschiedenen Namen. Bisher ging das nur in der Klärungsliste bei Kunden, die das Programm selbst als mögliches Doppel fand. Vermutlich gleiche Kunden stehen in der Auswahl oben.
+- **Ein Dialog:** welcher Kunde bleibt, welche Angaben gelten, und „Das passiert“ als Vorschau. Objekte, Anlagen, Verträge, Aufträge, Ansprechpartner und Adressen gehen über; der andere Kunde wird ausgeblendet, nicht gelöscht.
+- **Nichts wird überschrieben:** Gewählt wird nur, wie der Kunde künftig geführt wird. Die andere Anschrift bleibt als weitere Adresse, die andere Nummer als weitere Kunden-Nummer, anderer Name und anderes Kürzel in der Notiz. Das steht an jeder Angabe und in der Vorschau; es gilt auch in der Klärungsliste für zwei vorhandene Kunden.
+- Derselbe Weg steht unter Vorgänge › Klärung als „Kunden zusammenführen …“.
+- **Behoben:** Telefon, E-Mail und Fahrzone des anderen Kunden gingen beim Zusammenführen bisher nicht mit über. Leere Angaben werden jetzt ergänzt, abweichende stehen in der Notiz.
+- Rechte wie bei der Klärungsliste, dazu das Ändern von Kunden-, Objekt- und Anlagendaten.
+- Dateien: `web/js/kundezusammen.js` (neu), `web/js/klaerung.js`, `web/js/kunde.js`, `web/js/klaerungsansicht.js`, `web/js/suchwahl.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `tests/browser_kunden_zusammen.py` (neu), `tests/klaerung_test.mjs`.
 
 ## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
 

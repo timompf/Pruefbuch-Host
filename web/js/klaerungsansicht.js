@@ -1,16 +1,19 @@
 // BMA Servicebuch – Klärungsliste (Spec 4.5): Liste der Fälle (Vorgänge › Klärung) und Fallansicht #/vorgaenge/klaerung/<id>.
 // Darstellung und Bedienung; die Regeln (Gegenüberstellung, Feldwahl, Entscheidungen, Doppelsuche) stehen rein in klaerung.js.
+import { folgenHtml } from './folgen.js';
+import { anleitungA } from './wiki.js';
 import { A, UI, $, $$, esc, de, dialog, toast, klein, sortDe, heute, uid, jetztIso, mehrzahl } from './kern.js';
 import { hol, liste, speichere, S, schnappschuss, zuruecksetzen, verwerfeNeu, stapel, dateienListe, warteschlange } from './speicher.js';
 import { suchwort, tippen } from './suche.js';
 import * as F from './fach.js';
 import * as KL from './klaerung.js';
 import { anwenden } from './importuebernahme.js';
+import './kundezusammen.js';   // Aktion „Kunden zusammenführen …“
 
 const Z = { suche: '', art: '', grund: '', status: 'offen', fall: {}, dok: {}, meldung: '', eigeneBleiben: 0 };   // fall: Kennung → { wahl, links, richtung }
 /** Speicher für anwenden() über speicher.js (wie beim Import): Rücksetzen mit Schnappschuss, neue Datensätze spurlos verwerfen */
-const SPEICHER = { hol, speichere, alle: art => liste(art), schnappschuss, zuruecksetzen, entferne: verwerfeNeu };
-const ctx = (extra = {}) => ({ hol, alle: art => liste(art), uid: art => uid(art[0]), von: S.benutzer?.name || '', datum: heute(), zeit: jetztIso(),   // Ortszeit für den Verlauf
+export const SPEICHER = { hol, speichere, alle: art => liste(art), schnappschuss, zuruecksetzen, entferne: verwerfeNeu };
+export const ctx = (extra = {}) => ({ hol, alle: art => liste(art), uid: art => uid(art[0]), von: S.benutzer?.name || '', datum: heute(), zeit: jetztIso(),   // Ortszeit für den Verlauf
   db: { benutzer: F.technikerListe(), vertraege: F.listen().vertrag, hersteller: F.herstellerListe(), typen: F.KAT.typen, vorlagen: hol('importvorlagen') || {} }, darfTypen: F.darfVerw('kataloge'), eigenerTyp: F.eigenerTyp, ...extra });
 export const offeneKlaerungen = () => liste('klaerung', k => k.status !== 'erledigt').length;
 const zustand = fid => (Z.fall[fid] = Z.fall[fid] || { wahl: {}, links: '', richtung: 'links' });
@@ -47,8 +50,8 @@ function listeHtml() {
   // Lastenheft 16.12.2026 (G4): alle Felder der sichtbaren offenen Fälle gesammelt auf „vorhanden“ oder „importiert“ (eigene Werte bleiben)
   const offenL = L.filter(f => f.status !== 'erledigt'), stand = offenL.length && offenL.length <= 200 ? KL.wahlStand(wahlenVon(offenL)) : '';   // Stand nur bei überschaubarer Liste berechnen (Laufzeit)
   const alleK = offenL.length ? `<div class="schalterreihe" id="kl-alle" role="group" aria-label="Alle Felder der angezeigten Fälle"><span class="pw-name">Alle Felder:</span>${[['vorhanden', 'vorhanden'], ['importiert', 'importiert']].map(([w, t]) => `<button type="button" class="b schalter" data-a="klAlle" data-w="${w}" aria-pressed="${stand === w}">${t}</button>`).join('')}<small class="mut" id="kl-alle-stand">${stand === 'gemischt' ? 'gemischt' : ''}${Z.eigeneBleiben ? ` · ${mehrzahl(Z.eigeneBleiben, 'Feld mit eigenem Wert bleibt', 'Felder mit eigenem Wert bleiben')}` : ''}</small></div>` : '';
-  return `<div class="titelzeile"><h2>Klärungsliste <small class="mut">(<span id="kl-offen">${n}</span> offen)</small></h2><div class="knopfreihe"><button class="b" data-a="klDoppel">Mögliche Doppel suchen</button></div></div>
-    <p class="mut kl-erklaerung">Unklare Kunden und Anlagen aus dem Kundenlisten-Import und mögliche Doppel im Bestand. Je Fall: vorhanden und importiert nebeneinander, Feldwahl, dann entscheiden – Zusammenführen, nur einen behalten, beide behalten oder später.</p>
+  return `<div class="titelzeile"><h2>Klärungsliste <small class="mut">(<span id="kl-offen">${n}</span> offen)</small></h2><div class="knopfreihe"><button class="b" data-a="kundeZusammen">Kunden zusammenführen …</button><button class="b" data-a="klDoppel">Mögliche Doppel suchen</button></div></div>
+    <p class="mut kl-erklaerung">Unklare Kunden und Anlagen aus dem Import und mögliche Doppel im Bestand. Je Fall vergleichen und entscheiden. ${anleitungA('bedienung-importbegriffe')}</p>
     ${Z.meldung ? `<p class="hinweis" id="kl-meldung">${esc(Z.meldung)}</p>` : ''}
     <div class="werkzeug"><input type="search" id="kl-suche" placeholder="Suchen ab 2 Zeichen: Kunde, Kunden-Nr., Objekt, Anlagennummer, Datei …" value="${esc(Z.suche)}" data-i="klSuche" aria-label="Klärungsfälle suchen">
       <select data-c="klArt" aria-label="Art">${opt('', 'Kunden und Anlagen', Z.art)}${opt('kunde', 'Kunden', Z.art)}${opt('anlage', 'Anlagen', Z.art)}</select>
@@ -114,7 +117,7 @@ function fallHtml(f) {
   const knoepfe = offen ? KL.AKTIONEN.map(k => `<button class="b ${k === 'zusammen' ? 'primaer' : ''}" data-a="klAktion" data-k="${k}" ${k === 'zusammen' && gesperrt ? 'disabled aria-describedby="kl-sperre"' : ''}>${KL.aktionText(f, k)}</button>`).join('') : '';
   const varianten = !bestand && S.varianten.length ? `<details class="karte" id="kl-varianten" ${S.varianten.length > 1 ? 'open' : ''}><summary>Schreibweisen in der Datei (${S.varianten.length})</summary>
     <ul class="schlicht">${S.varianten.map(v => `<li>${esc(v.name || '–')}${v.nr ? ` · Kunden-Nr. ${esc(v.nr)}` : ''}${v.anschrift ? ` · ${esc(v.anschrift)}` : ''} <small class="mut">(Zeile ${esc(v.zeile)})</small></li>`).join('')}</ul></details>` : '';
-  const izeilen = !bestand && S.art === 'kunde' && S.importZeilen.length ? `<div class="karte" id="kl-zeilen"><h3>Zeilen aus der Datei</h3><p class="mut klein">Beim Zusammenführen kommen diese Anlagen zum vorhandenen Kunden (erkannt nach denselben Regeln wie beim Import), bei „Nur Import übernehmen“ und „Beide behalten“ zum neuen Kunden.</p>
+  const izeilen = !bestand && S.art === 'kunde' && S.importZeilen.length ? `<div class="karte" id="kl-zeilen"><h3>Zeilen aus der Datei</h3><p class="mut klein">Beim Zusammenführen kommen diese Anlagen zum vorhandenen Kunden, sonst zum neuen.</p>
     <div class="tabelle-rahmen"><table class="liste k-klzeilen"><thead><tr><th>Zeile</th><th>Objekt</th><th>Typ</th><th>Anlagennummer</th><th>Techniker</th><th>Vertrag</th></tr></thead><tbody>
     ${S.importZeilen.map(r => `<tr><td>${esc(r.zeile)}</td><td>${esc(r.bez || '')}${r.sstr || r.sort ? `<br><small class="mut">${esc([r.sstr, r.sort].filter(Boolean).join(', '))}</small>` : ''}</td><td>${esc(r.aart || '')}</td><td>${esc(r.anr || '')}</td><td>${esc(r.tech || '')}</td><td>${esc(r.wtyp || '')}</td></tr>`).join('')}</tbody></table></div></div>` : '';
   const bestandInfo = bestand && S.art === 'kunde' ? `<div class="spalten kl-objekte">${['links', 'rechts'].map(s => { const kid = S.ids[s].kunde, ob = F.objekteVon(kid).map(x => x.objekt);
@@ -182,8 +185,7 @@ A.klAktion = async el => {
   const P = KL.planen(f, k, opt, c);
   if (!P.ok) { toast(P.fehler, 'fehler'); return; }
   const titel = KL.aktionText(f, k);
-  const ok = await dialog(`Das passiert: ${titel}`, `<ul class="kl-passiert" id="kl-passiert">${P.texte.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-    <p class="mut klein">Geschrieben wird erst nach „${esc(titel)}“ – ganz oder gar nicht.</p>`, { okText: titel });
+  const ok = await dialog(`Das passiert: ${titel}`, `${P.satz ? `<p>${esc(P.satz)}</p>` : ''}${folgenHtml(P.zeilen, 'kl-passiert')}`, { okText: titel });
   if (!ok) return;
   const r = stapel(() => KL.entscheiden(hol(fid), k, opt, SPEICHER, ctx({ dateien: c.dateien })));
   if (!r.ok) { toast(r.fehler, 'fehler'); still(); return; }

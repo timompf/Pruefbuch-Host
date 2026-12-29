@@ -122,7 +122,7 @@ if (typeof document !== 'undefined') {
     e.preventDefault(); e.stopImmediatePropagation();
     const Z = qq('.mz[data-k]', mx).filter(sichtbar), von = Z.find(x => x.dataset.k === mLetzte.k), K = await import('./kern.js');
     if (!von) { mLetzte = { mx: mx.id, k }; return; }
-    if (['mangel', 'np', 'pnm'].some(c => von.classList.contains(c))) { K.toast('Umschalt-Klick überträgt nur „geprüft“ oder „offen“. Mangel und „nicht möglich“ brauchen je Melder eine Angabe – für ganze Gruppen steht das im Menü der Gruppe („⋯“).'); return; }
+    if (['mangel', 'np', 'pnm'].some(c => von.classList.contains(c))) { K.toast('Umschalt-Klick überträgt nur „geprüft“ oder „offen“. Mangel und „nicht möglich“ stehen im Menü der Gruppe („⋯“).'); return; }
     const stand = von.classList.contains('ok') ? 'ok' : '', P = await import('./pruefung.js'), pid = pidJetzt();
     for (const x of bereichVonBis(Z.map(y => y.dataset.k), mLetzte.k, k)) if (x !== mLetzte.k) await P.melderErgebnis(pid, x, stand);
     mLetzte = { mx: mx.id, k }; K.UI.neuZeichnen();

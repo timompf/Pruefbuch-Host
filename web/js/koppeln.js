@@ -12,7 +12,7 @@ export async function mitZertifikat(tun, daten) {
   catch (e) {
     const fp = e.extra?.zertifikat && !daten.vertrauen && e.extra.fingerabdruck;
     if (!fp) throw e;
-    const ja = await frage('Zertifikat des Servers', `${e.message} Fingerabdruck (SHA-256): ${fp.replace(/(..)(?=.)/g, '$1:').toUpperCase()}. Diesem Server dauerhaft vertrauen?`, 'Vertrauen');
+    const ja = await frage('Zertifikat des Servers', [e.message, ['vorher', 'Vergleichen', 'Fingerabdruck (SHA-256)', fp.replace(/(..)(?=.)/g, '$1:').toUpperCase()], ['ok', 'Vertrauen', 'Dieses Gerät vertraut dem Server dauerhaft']], 'Vertrauen');
     return ja ? tun({ ...daten, vertrauen: true, fingerabdruck: fp }) : null;
   }
 }
@@ -65,5 +65,5 @@ export function koppelnHinweise(z, bt = null) {
     <dt>Netzwerk</dt><dd>${(z.ips || []).map(esc).join(', ') || '–'} · Port ${[...new Set([z.ports?.http, z.ports?.https].filter(Boolean))].map(esc).join(' oder ')} (https)</dd>
     ${z.https?.fp ? `<dt>Zertifikat (https)</dt><dd><small class="fp">${esc(z.https.fp.match(/.{1,4}/g).join(' '))}</small><br><a href="servicebuch.crt" download>Zertifikat herunterladen</a> <small class="mut">(auf PCs als vertrauenswürdig hinterlegen, dann warnt der Browser nicht mehr)</small></dd>` : ''}
     <dt>Bluetooth</dt><dd>${bt ? (bt.moeglich ? (bt.laeuft ? `bereit, Kanal ${esc(bt.kanal)}, PC „${esc(bt.pc)}“ – vorher im Betriebssystem und in Android koppeln` : 'aus (Einstellungen › Geräte & Abgleich › Kopplung)') : 'auf diesem Rechner nicht möglich') : 'Einstellungen › Geräte & Abgleich › Kopplung'}</dd></dl>
-    <p class="mut klein">Von unterwegs: über das VPN der Firma statt einer Portfreigabe ins Internet. Nach dem Koppeln liegt eine verschlüsselte Kopie der Daten auf dem Smartphone; ohne Kontakt zum Server bleibt sie bis zur Sperrfrist nutzbar.</p>`;
+    <p class="mut klein">Von unterwegs geht es über das VPN der Firma. Danach arbeitet das Smartphone auch ohne Verbindung.</p>`;
 }
