@@ -87,8 +87,7 @@ with sync_playwright() as p:
     pg.fill(".ketitel >> nth=0", "Probegruppe"); pg.click('[data-a="ckSpeichern"]'); pg.wait_for_timeout(300); g = ((hol(pg, "checklisten") or {}).get("unterweisung") or {}).get("ema") or [{}]
     L.pruefe(g[0].get("gruppe") == "Probegruppe" and g[0]["punkte"][0]["text"] == "Erste Zeile zweite Zeile" and g[0]["punkte"][0]["id"] == "u_ema_stoerung" and g[0]["punkte"][-1]["kat"] == "P-TAB", "gespeichert, umformulierter Punkt behält seine Kennung", g[0])
     geh(pg, "kataloge/symbole"); L.pruefe(not gefragt(pg), "nach dem Speichern keine Frage")
-    print("- Was ist neu")
-    geh(pg, "info"); pg.wait_for_selector("#info-neu details"); L.pruefe(pg.locator("#info-neu details").count() == 10 and pg.locator("#info-neu details[open]").count() == 1 and "AENDERUNGEN" not in pg.inner_text("#einh"), "Über das Programm zeigt die letzten zehn Versionen, die neueste offen")
+    geh(pg, "info"); L.pruefe("AENDERUNGEN" not in pg.inner_text("#einh") and "Version" in pg.inner_text("#einh"), "Über das Programm verweist nicht auf eine Datei im Programmordner")
     print("- Listen zum Antippen")
     geh(pg, "kataloge/listen"); waehle(pg, "#le-ll", "vertrag"); waehle(pg, "#le-le", index=1); w = pg.locator("#le-le label").nth(1).inner_text(); pg.locator('#le-l [data-w="auf"]').click(); pg.wait_for_timeout(150)
     L.pruefe(pg.locator("#le-le label:has(:checked)").all_inner_texts() == [w] and pg.locator("#le-le label").first.inner_text() == w, "▲ verschiebt, der Eintrag bleibt gewählt", pg.locator("#le-le label").all_inner_texts())

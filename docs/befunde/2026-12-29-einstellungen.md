@@ -39,7 +39,7 @@ Keine.
 | Koppeln | „geraet.py“ und lange Erklärungen im Popup | S | ✅ kurz, Rest in der Hilfe |
 | Meine Geräte | Eigene Geräte standen hinter Serverangaben, fremde Anfragen ohne Überschrift | S | ✅ |
 | Checklisten | Bearbeitung als Textfeld mit Kürzeln („P:“, „# Gruppe“) | L | ✅ Liste mit Text, Kennzeichen, Normbezug, ↑ ↓; „＋ Mehrere …“ für eingefügte Aufzählungen |
-| Über das Programm | Verweist auf eine Datei im Programmordner, am Handy unerreichbar | M | ✅ „Was ist neu“ mit den letzten zehn Versionen, auch ohne Verbindung |
+| Über das Programm | Verweist auf eine Datei im Programmordner, am Handy unerreichbar | M | ✅ Verweis entfernt; eine Liste der Neuerungen im Programm ist nicht gewünscht (Timon, 29.12.2026) |
 | Tablet hochkant (820 px) | Hauptmenü: „Einstellungen“ rechts abgeschnitten (betrifft alle Seiten) | S | ✅ alle Einträge sichtbar (820 px eine Zeile, 768 px zwei) |
 
 ## P3
@@ -56,4 +56,4 @@ Keine.
 ## Offen
 Kein Befund. Auf einem echten Android-Handy noch ansehen: Listen zum Antippen und mitwachsende Textfelder (ältere WebView ohne `field-sizing` rechnet die Höhe per Skript).
 
-Technik: `web/js/ungespeichert.js` (Formulare über `data-sichern="Name"`, Arbeitskopien über `arbeitskopie()`), `nurBei()` in `web/js/kern.js`, Test `tests/browser_einstellungen_popups.py`. Listen zum Antippen: `wahlliste()` und `wachsen()` in `web/js/kern.js`; Checklisten: `web/js/checklisteneditor.js`; „Was ist neu“: `tools/neuerungen.py` erzeugt `web/neuerungen.json`.
+Technik: `web/js/ungespeichert.js` (Formulare über `data-sichern="Name"`, Arbeitskopien über `arbeitskopie()`), `nurBei()` in `web/js/kern.js`, Test `tests/browser_einstellungen_popups.py`. Listen zum Antippen: `wahlliste()` und `wachsen()` in `web/js/kern.js`; Checklisten: `web/js/checklisteneditor.js`.
