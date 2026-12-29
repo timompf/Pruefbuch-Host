@@ -194,7 +194,7 @@ def a_meinegeraete(ctx, ids):
         except Exception: pass
         pruef(pg.locator('#einh a[data-anleitung="%s"]' % art).count() >= 1, "Einstellungen › %s verlinkt die Anleitung %s" % (tab, art))
     gehe(pg, "#/einstellungen/checklisten", 1.0); pg.locator('#einh a[data-anleitung="bedienung-checklisten"]').first.click()
-    pruef(pg.locator("dialog#anleitung-popup[open]").count() == 1 and "P-TAB" in pg.inner_text("dialog#anleitung-popup"), "„Hilfe“ öffnet den Wiki-Artikel als Fenster"); pg.keyboard.press("Escape")
+    pruef(pg.locator("dialog#anleitung-popup[open]").count() == 1 and "Pflicht laut TAB" in pg.inner_text("dialog#anleitung-popup"), "„Hilfe“ öffnet den Wiki-Artikel als Fenster"); pg.keyboard.press("Escape")
     pruef(pg.evaluate("(() => { const m = document.querySelector('.seitenmenue'); return getComputedStyle(m).overflowY === 'auto' && m.offsetHeight <= innerHeight - 64 && m.scrollHeight >= m.clientHeight; })()"), "lange Seitenleiste passt ins Fenster (eigene Bildlaufleiste)")
     namen = pg.evaluate("async () => { const F = await import('/js/fach.js'); return ['RWA', 'SAA', 'SIBE'].map(k => [F.typName(k), F.typInfo(k).kurz]); }")
     pruef(namen == [["Rauch-Wärme-Abzug", "RWA"], ["Sprachalarmierungsanlage", "SAA"], ["Sicherheitsbeleuchtung", "SiBe"]], "Anlagentypen umbenannt", namen)
