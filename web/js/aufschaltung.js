@@ -29,11 +29,22 @@ export function hakenAus(ibn) {
     if (!k.startsWith('ck_') || !w || !(w.an || w.wert || w.frei)) continue;
     f[k] = { an: !!w.an, ...(w.wert ? { wert: w.wert } : {}), ...(w.frei ? { frei: true, text: w.text, gruppe: w.gruppe || '' } : {}) };
   }
+  for (const [s, x] of IBN_PUNKTE) if (ibn?.['i_' + s]?.[x]?.e === 'OK' && !f['ck_' + x]) f['ck_' + x] = { an: true };   // in der Inbetriebnahme schon mit „OK“ geprüft
   if (ibn?.tab) f.tab = ibn.tab;
   return f;
 }
 /** Hat der Katalog dieser Anlagenart Punkte zur Aufschaltung an die Feuerwehr (BMA)? Dann liegen seine Abschnitte mit Merkmal checkliste im Vorgang „Aufschaltung“, sonst sind es Prüfpunkte der Inbetriebnahme. */
 export const mitAufschaltung = katalog => (katalog?.abschnitte || []).some(s => s.id === 'aufschaltung' && s.checkliste);
+/** Punkte der Checkliste, die auch Prüfpunkte der BMA-Inbetriebnahme sind (Vorgabe 29.12.2026): Ohne Aufschaltung zur Feuerwehr stünden sie sonst nirgends. [Abschnitt, Punkt] */
+export const IBN_PUNKTE = [['unterlagen', 'u02'], ['unterlagen', 'u04'], ['uebergabe', 'g08']];
+const beantwortet = w => !!(w && (w.e || w.wert || w.bem));
+/** Abschnitte des Katalogs für eine Inbetriebnahme: mit ckab stehen die Abschnitte mit Merkmal checkliste im Vorgang „Aufschaltung“, bis auf IBN_PUNKTE.
+ *  Eine Inbetriebnahme, die vorher abgeschlossen wurde (Punkte nie beantwortet), bleibt ohne sie. */
+export function ibnAbschnitte(p, abschnitte) {
+  if (!p?.ckab) return abschnitte || [];
+  const da = p.status === 'laufend' || IBN_PUNKTE.some(([s, x]) => beantwortet(p['i_' + s]?.[x]));
+  return (abschnitte || []).map(s => !s.checkliste ? s : { ...s, p: da ? (s.p || []).filter(x => IBN_PUNKTE.some(([a, b]) => a === s.id && b === x[0])) : [] }).filter(s => !s.checkliste || s.p.length);
+}
 /** Laufende Inbetriebnahme mit früherer Checkliste an einer Anlage ohne Aufschaltungspunkte (29.12.2026): erledigte Punkte → Prüfpunkte i_<abschnitt>, Punkte ohne Prüfpunkt → Bemerkung.
  *  Vorhandene Ergebnisse bleiben. ckab: false = die Punkte stehen in den Prüfpunkten. */
 export function inPruefpunkte(p, abschnitte, stand) {

@@ -154,8 +154,7 @@ export function ibnHtml(p) {
   if (!mt) h += `<h2>Angaben zur Anlage</h2><table>${K.kopf.map(x => `<tr><th style="width:45%">${esc(x[1])}</th><td>${esc(Array.isArray(W[x[0]]) ? W[x[0]].join(', ') : W[x[0]] || '')}</td></tr>`).join('')}</table>`;
   const wert = (x, w = {}) => x[2] === 'p' || x[2] === 'a' ? `${w.anz ? esc(w.anz) + ' × ' : ''}<span class="${w.e === 'Nicht OK' ? 'rot' : ''}">${esc(w.e || '–')}</span>` : `${esc(w.wert || '–')} ${esc(x[3]?.e || '')}`;
   const tab = (P, W2) => `<table><tr><th style="width:50%">Prüfpunkt</th><th style="width:16%">Ergebnis</th><th>Bemerkung</th></tr>${P.map(x => `<tr><td>${esc(x[1])}</td><td>${wert(x, W2?.[x[0]])}</td><td>${esc(W2?.[x[0]]?.bem || '')}</td></tr>`).join('')}</table>`;
-  for (const s of mt ? [] : K.abschnitte) {
-    if (s.checkliste && p.ckab) continue;      // seit der Checkliste „Abnahme & Aufschaltung“ (Spec 2026-12-11) dort
+  for (const s of mt ? [] : AS.ibnAbschnitte(p, K.abschnitte)) {      // Abschnitte der Checkliste „Abnahme & Aufschaltung“ stehen im Vorgang „Aufschaltung“
     const S2 = p['i_' + s.id] || {};
     if (s.liste === 'schall' && !(S2.raeume || []).length) continue;      // seit 1.7.0 im Reiter „Schallmessung“ (eigener Abschnitt)
     if (!(s.liste === 'netzteile' && K.abschnitte.some(x => x.id === 'energie' && !x.liste))) h += `<h2>${esc(s.t)}</h2>`;   // Netzteile stehen im Abschnitt „Energieversorgung“ (Liste 12.12.2026)

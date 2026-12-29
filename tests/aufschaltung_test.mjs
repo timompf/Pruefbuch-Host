@@ -15,6 +15,13 @@ t(gleich(AS.vorgabe([], { id: 'x', typ: 'BMA' }), {}) && AS.vorgabe([], { id: 'x
 // Haken der Inbetriebnahme
 t(gleich(AS.hakenAus({ ck_a: { an: true, text: 'fest', kat: 'P' }, ck_b: { an: false, text: 'x' }, ck_w6: { an: true, wert: 'HM 1' }, ck_f1: { an: false, frei: true, text: 'eigen', gruppe: 'G' }, ck_c: null, tab: 'peine', bem: 'n' }),
   { ck_a: { an: true }, ck_w6: { an: true, wert: 'HM 1' }, ck_f1: { an: false, frei: true, text: 'eigen', gruppe: 'G' }, tab: 'peine' }) && gleich(AS.hakenAus(null), {}), 'Haken, Werte, eigene Punkte und TAB übernommen, feste Texte nicht');
+// Prüfpunkte der BMA-Inbetriebnahme aus der Checkliste (29.12.2026)
+{ const AB = lies('katalog.json').ibn.BMA.abschnitte, kurz = L => L.filter(s => s.checkliste).map(s => s.id + ':' + s.p.map(x => x[0]).join('+')).join(), n = AB.filter(s => !s.checkliste).length;
+  const l = AS.ibnAbschnitte({ ckab: true, status: 'laufend' }, AB), z = AS.ibnAbschnitte({ ckab: true, status: 'abgeschlossen' }, AB);
+  t([...kurz(l).split(',')].sort().join() === 'uebergabe:g08,unterlagen:u02+u04' && l.length === n + 2, 'laufende BMA-Inbetriebnahme: Unterlagen, Montage und Errichterbescheinigung als Prüfpunkte', kurz(l));
+  t(z.length === n && kurz(AS.ibnAbschnitte({ ckab: true, status: 'abgeschlossen', i_unterlagen: { u02: { e: 'OK' } } }, AB)).includes('u02'), 'vorher abgeschlossene bleibt unverändert, beantwortete Punkte stehen im Protokoll');
+  t(AS.ibnAbschnitte({ ckab: false }, AB) === AB, 'ältere Inbetriebnahme: alle Abschnitte');
+  t(gleich(AS.hakenAus({ i_unterlagen: { u02: { e: 'OK' }, u04: { e: 'Nicht OK' } }, i_uebergabe: { g08: { e: 'OK' } }, ck_g08: { an: true, wert: 'x' } }), { ck_g08: { an: true, wert: 'x' }, ck_u02: { an: true } }), '„OK“ in der Inbetriebnahme hakt den Punkt der Aufschaltung ab'); }
 // Frühere Checkliste an Anlagen ohne Aufschaltungspunkte → Prüfpunkte (29.12.2026)
 { const AB = [{ id: 'doku', checkliste: true, p: [['d01', 'Betriebsbuch', 'p'], ['d02', 'Aufkleber', 'p'], ['d03', 'Text', 't']] }, { id: 'zentrale', p: [['z1', 'Z', 'p']] }];
   const f = AS.inPruefpunkte({ bem: 'alt', ck_d01: { an: true }, ck_d02: { an: true }, ck_d03: { an: true, wert: 'W' }, ck_z1: { an: true }, i_doku: { d02: { e: 'Nicht OK' } } }, AB, [{ punkte: [{ id: 'd01', an: true, text: 'Betriebsbuch' }, { id: 'f1', an: true, text: 'Eigener Punkt' }, { id: 'ab_sv', an: false, text: 'offen' }] }]);

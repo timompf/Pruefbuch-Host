@@ -10,12 +10,13 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Feuerwehr:** Es gilt die ganze Checkliste „Abnahme & Aufschaltung“ mit den Punkten der geltenden TAB. Nichts ist vorangekreuzt.
 - **NSL:** kurze eigene Checkliste ohne TAB, bei Einbruchmeldeanlagen mit Sabotage und Scharf/Unscharf. Änderbar unter Einstellungen › Kataloge › Checklisten & TAB.
 - **Die Checkliste „Abnahme & Aufschaltung“ steht nicht mehr in der Inbetriebnahme.** Sie erscheint im Auftrag, sobald eine Aufschaltung zur Feuerwehr angelegt ist.
+- **Brandmeldeanlage:** Ausführungsunterlagen, vollständige Montage und Errichterbescheinigung stehen jetzt in den Prüfpunkten der Inbetriebnahme, auch ohne Aufschaltung. Sind sie dort mit „OK“ geprüft, hakt eine danach angelegte Aufschaltung sie gleich ab.
 - **Schon Ausgefülltes bleibt:** Haken laufender Inbetriebnahmen gehen in die Aufschaltung über; ohne Aufschaltung stehen sie im Protokoll der Inbetriebnahme. Abgeschlossene Inbetriebnahmen und ihre Protokolle bleiben unverändert.
 - **Anlagen ohne Feuerwehr-Punkte (EMA, SAA, RWA, FSA, Sicherheitsbeleuchtung, sonstige):** „Dokumentation“ und „Übergabe und Abnahme“ stehen wieder bei den Prüfpunkten der Inbetriebnahme; erledigte Punkte werden dorthin übernommen.
 - **Abschluss** mit Konzessionär bzw. NSL, Datum und Unterschrift; danach Aufschaltungsprotokoll. Die Anlage zeigt „Feuerwehr (…) seit …“.
 - **Starten:** Projektleiter und Admin selbst, Techniker nach Zuweisung, Monteur nicht; einstellbar in der Rechteverwaltung.
 - Im Kopf eines Vorgangs steht der Titel nicht mehr doppelt, wenn er so heißt wie der Vorgang.
-- Dateien: `web/js/aufschaltung.js`, `web/js/aufschaltungui.js` (neu), `web/js/phasen.js`, `kette.js`, `startknopf.js`, `vorbelegung.js`, `terminarten.js`, `auftragsbuch.js`, `app.js`, `anlage.js`, `fach.js`, `rollenrechte.js`, `einstellungen.js`, `einsatz.js`, `protokoll.js`, `phasenteile.js`, `auftrag.js`, `ibn.js`, `kurzhinweis.js`, `checklisten.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `server.py`. Tests: `aufschaltung_test`, `browser_aufschaltung` (neu)
+- Dateien: `web/js/aufschaltung.js`, `web/js/aufschaltungui.js` (neu), `web/js/phasen.js`, `kette.js`, `startknopf.js`, `vorbelegung.js`, `terminarten.js`, `auftragsbuch.js`, `app.js`, `anlage.js`, `fach.js`, `rollenrechte.js`, `einstellungen.js`, `einsatz.js`, `protokoll.js`, `phasenteile.js`, `auftrag.js`, `ibn.js`, `kurzhinweis.js`, `dokument.js`, `checklisten.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `server.py`. Tests: `aufschaltung_test`, `browser_aufschaltung` (neu)
 
 ## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
 
