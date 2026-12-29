@@ -88,7 +88,7 @@ try:
         speichere(pg, "pruefung", pid3, {"eg_1": {"mg": 1, "art": "ORM", "typ": "auto", "text": "Flur EG", "ring": "1", "bestand": True, "melder": {"1": {"nr": 1, "status": "entfaellt"}, "2": {"nr": 2, "status": "bestand"}, "3": {"nr": 3, "status": "bestand", "tauschTs": m3.get("tauschTs")}}}})
         pg.goto(U.host + "/#/ibn/%s/abschluss" % pid3); pg.wait_for_selector("#ibab"); pg.select_option("#ia-ergebnis", index=1)
         pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]")
-        expect(pg.locator("dialog[open]")).to_contain_text("entfällt"); L.gut("Rückfrage zu entfallenden Meldern")
+        expect(pg.locator("dialog[open]")).to_contain_text("fehlt in der importierten Liste"); L.gut("Rückfrage zu entfallenden Meldern")
         pg.locator("dialog[open] [data-entf]").first.check(); ok(pg)
         pg.wait_for_selector("dialog[open]"); ok(pg)
         warte(pg, "document.querySelector('iframe.protokoll, #ib-protokoll')", 10000)   # 16.12.2026 (2.6): IBN verlinkt das Protokolldokument
