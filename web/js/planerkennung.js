@@ -1,6 +1,12 @@
 // BMA Servicebuch – Melder aus der Beschriftung eines Plans erkennen (23.12.2026): reine Logik ohne Imports.
 // Eingabe sind die Texte der Planseiten (lib/pdfwandler.py pdf_texte): [{ r: Höhe/Breite, t: [[Text, x, y, h], …] }], x/y relativ zur Seite, h = Schriftgröße/Breite.
 // Aus einem Bild gelesene Texte (planlesen.js, 29.12.2026) haben zusätzlich die Farbe des Schilds und die Sicherheit 0…1.
+/** Alle Beschriftungen eines Plans: Text der PDF (texte) und aus dem Bild gelesene (texteBild). Wo beide etwas haben, gilt die PDF. */
+export function texteVon(p) {
+  const P = p?.texte || [], B = p?.texteBild || []; if (!B.length) return P;
+  return Array.from({ length: Math.max(P.length, B.length) }, (_, i) => { const a = P[i] || {}, b = B[i] || {}, r = a.r || b.r || 1, T = (a.t || []).filter(t => /\d/.test(t[0]));
+    return { r, t: [...(a.t || []), ...(b.t || []).filter(z => !T.some(t => Math.hypot(t[1] - z[1], (t[2] - z[2]) * r) <= 1.5 * Math.max(t[3], z[3])))] }; });
+}
 /** Schreibweisen „Meldegruppe/Meldernummer“, die auf Plänen vorkommen */
 export const STILE = { beide: '3/12 und 3 - 12', schraeg: '3/12', strich: '3 - 12', punkt: '3.12', unter: '3 über 12' };
 const TRENNER = { beide: '[/\\-–—−]', schraeg: '\\/', strich: '[-–—−]', punkt: '\\.' };

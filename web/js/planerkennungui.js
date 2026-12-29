@@ -15,12 +15,12 @@ const zahl = (n, ein, mehr) => `${n} ${n === 1 ? ein : mehr}`;
 /** Melder der Anlage samt Entwurf einer laufenden Inbetriebnahme (kontext), Adresse aus der Anlage */
 const melderVon = (a, kontext) => { const AN = F.gruppenVon(a).flatMap(g => (g.melder || []).map(m => ({ key: `${g.mg}/${m.nr}`, art: m.art || g.art || '', adresse: m.adresse || '' }))), da = new Set(AN.map(m => m.key)); return [...AN, ...kontext.filter(m => !da.has(m.key))]; };
 const stand = (planId, kontext, stil) => { const p = hol(planId), a = hol(p.anlage) || {};
-  const T = E.treffer(p.texte, stil, TYPEN()), aufPlan = new Set(liste('marker', m => m.plan === planId && istMelder(m) && m.ref).map(m => m.ref)), sicher = t => (t.sicher ?? 1) >= PB.SICHER;
+  const T = E.treffer(E.texteVon(p), stil, TYPEN()), aufPlan = new Set(liste('marker', m => m.plan === planId && istMelder(m) && m.ref).map(m => m.ref)), sicher = t => (t.sicher ?? 1) >= PB.SICHER;
   return { ...E.vorschlag(T.filter(t => sicher(t) || aufPlan.has(t.ref)), melderVon(a, kontext), aufPlan, a.gruppen || []), unsicher: T.filter(t => !sicher(t) && !aufPlan.has(t.ref)) }; };
 /** Steht im Plan überhaupt eine Beschriftung aus MG und Nr.? */
-export const erkannt = planId => !!E.stileFinden(hol(planId)?.texte, TYPEN()).wahl;
+export const erkannt = planId => !!E.stileFinden(E.texteVon(hol(planId)), TYPEN()).wahl;
 /** Gibt es im Plan etwas zu tun (verknüpfen oder vorschlagen)? */
-export function lohnt(planId, kontext) { const p = hol(planId), { wahl } = E.stileFinden(p?.texte, TYPEN(), new Set(melderVon(hol(p?.anlage) || {}, kontext).map(m => m.key))); if (!wahl) return false; const V = stand(planId, kontext, wahl); return V.verknuepfen.length + V.neu.length + V.unsicher.length > 0; }
+export function lohnt(planId, kontext) { const p = hol(planId), { wahl } = E.stileFinden(E.texteVon(p), TYPEN(), new Set(melderVon(hol(p?.anlage) || {}, kontext).map(m => m.key))); if (!wahl) return false; const V = stand(planId, kontext, wahl); return V.verknuepfen.length + V.neu.length + V.unsicher.length > 0; }
 
 const typwahl = (wert, erste, name) => `<select data-pe="typ" aria-label="${esc(name)}">${erste}${F.melderTypGruppen().map(g => `<optgroup label="${esc(g.name)}">${g.werte.map(([k, t]) => `<option value="${esc(k)}" ${wert === k ? 'selected' : ''}>${esc(k)} – ${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select>`;
 const jeGruppe = T => { const G = new Map(); for (const t of T) G.set(t.mg, [...(G.get(t.mg) || []), t.nr]); return [...G].map(([mg, N]) => `MG ${mg}: ${E.bereiche(N)}`).join(' · '); };
@@ -42,8 +42,8 @@ function inhalt(V) {
 /** Dialog „Melder erkennen“ → true, wenn etwas übernommen wurde. kontext = Melder für die Auswahl (Anlage bzw. Entwurf der Inbetriebnahme) */
 export async function erkennen(planId, kontext) {
   if (!erkannt(planId) && !await PB.texteHolen(planId, 'Melder erkennen')) return false;
-  const p = hol(planId), { stile, wahl } = E.stileFinden(p.texte, TYPEN(), new Set(melderVon(hol(p.anlage) || {}, kontext).map(m => m.key)));
-  if (!wahl) { await dialog('Melder erkennen', `<p>Es wurde keine Beschriftung aus Meldegruppe und Meldernummer erkannt (z. B. 3/12).</p>${p.gelesen === 'bild' ? '<p class="mut klein">Ein größeres oder schärferes Bild des Plans kann helfen.</p>' : ''}${anleitungLink('bedienung-plaene')}`, { okText: 'Schließen', abbrechen: '' }); return false; }
+  const p = hol(planId), { stile, wahl } = E.stileFinden(E.texteVon(p), TYPEN(), new Set(melderVon(hol(p.anlage) || {}, kontext).map(m => m.key)));
+  if (!wahl) { await dialog('Melder erkennen', `<p>Es wurde keine Beschriftung aus Meldegruppe und Meldernummer erkannt (z. B. 3/12).</p>${p.texteBild ? '<p class="mut klein">Ein größeres oder schärferes Bild des Plans kann helfen.</p>' : ''}${anleitungLink('bedienung-plaene')}`, { okText: 'Schließen', abbrechen: '' }); return false; }
   let stil = wahl, V = stand(planId, kontext, stil);
   const zaehlen = d => { for (const li of $$('.pe-gruppen li', d)) { const M = $$('[data-pe="melder"]', li), an = M.filter(x => x.checked).length, g = $('[data-pe="gruppe"]', li); g.checked = an > 0; g.indeterminate = an > 0 && an < M.length; }
     const z = $('#pe-anzahl', d); if (z) z.textContent = `${$$('[data-pe="melder"]:checked', d).length} von ${$$('[data-pe="melder"]', d).length} gewählt`; };

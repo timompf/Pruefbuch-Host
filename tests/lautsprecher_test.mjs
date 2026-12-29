@@ -58,4 +58,19 @@ const TN = L.teilnehmerLs(voll);
 assert.deepEqual(TN.map(t => [t.ring, t.adresse, t.pos, t.rolle, t.offen]), [['3A', '3A/1', 1, 'lautsprecher', true], ['3B', '3B/1', 1, 'lautsprecher', true], ['5', '5/1', 1, 'lautsprecher', true], ['5', '5/2', 2, 'lautsprecher', true], ['5', '5/3', 3, 'lautsprecher', true]]);
 assert.ok(TN.every(t => !t.topologieSicher)); assert.equal(TN[0].ort, 'Flur');
 assert.deepEqual(L.teilnehmerLs([{ 'saa-lnr': '9' }]), []);
+
+// laufende Nummer vor der Linie ist keine Lautsprechernummer; „Lautsprecher“ ohne wiederholte Linie ist die Anzahl
+R = L.tabelleLs([['Nr.', 'Linie', 'Anzahl'], ['1', '3A', '12'], ['2', '3B', '9']]); assert.deepEqual(R.L.map(x => [x.kreis, x.nr, x.anz]), [['3A', undefined, 12], ['3B', undefined, 9]]);
+R = L.tabelleLs([['Nr.', 'Linie', 'Ort'], ['1', '3A', 'EG'], ['2', '3B', 'OG']]); assert.deepEqual(R.L.map(x => [x.kreis, x.nr]), [['3A', undefined], ['3B', undefined]]);
+R = L.tabelleLs([['Linie', 'Lautsprecher', 'Ort'], ['3A', '12', 'EG'], ['3B', '9', 'OG']]); assert.deepEqual(R.L.map(x => [x.kreis, x.nr, x.anz]), [['3A', undefined, 12], ['3B', undefined, 9]]);
+R = L.tabelleLs([['Linie', 'Lautsprecher', 'Ort'], ['3A', '1', 'Flur'], ['', '2', 'Lager'], ['3B', '1', 'Bad']]); assert.deepEqual(R.L.map(x => [x.kreis, x.nr]), [['3A', 1], ['3A', 2], ['3B', 1]]);
+
+// Laufender Vorgang: was inzwischen aus dem Plan in die Anlage kam, geht beim Abschluss nicht verloren
+{ const E2 = [{ kreis: '3A', nr: 7, zu: '', etage: 'OG' }], bestand = [{ id: 'x1', 'saa-lnr': '3A', 'saa-lanz': '1', ls: [{ nr: 1 }] }], u = L.uebernehmenLs(bestand, E2, id);
+  const p = { el_sssaalinien_x1: { id: 'x1', 'saa-lnr': '3A', 'saa-lanz': '1', 'saa-lber': 'geändert', ls: [{ nr: 1, ort: 'Neu' }], ersetzt: true }, el_sssaalinien_x9: { id: 'x9', weg: true, ersetzt: true }, el_steuer_x1: { id: 'x1' } };
+  const f = L.entwurfErgaenzen(p, u.linien, E2); assert.deepEqual(Object.keys(f), ['el_sssaalinien_x1']); assert.deepEqual(f.el_sssaalinien_x1.ls, [{ nr: 1, ort: 'Neu' }, { nr: 7, etage: 'OG' }]); assert.equal(f.el_sssaalinien_x1.ersetzt, true); assert.equal(f.el_sssaalinien_x1['saa-lber'], 'geändert');
+  assert.deepEqual(L.entwurfErgaenzen({}, u.linien, E2), {});
+  // neue Linie im Entwurf, die es in der Anlage inzwischen gibt: zusammengeführt statt doppelt
+  const Z = L.linienDazu([{ id: 'x1', 'saa-lnr': '3A', 'saa-lanz': '1', ls: [{ nr: 2 }] }], [{ id: 'y1', 'saa-lnr': 'Linie 3A', 'saa-lanz': '2', 'saa-lber': 'Halle', ls: [{ nr: 1, ort: 'Tor' }] }, { id: 'y2', 'saa-lnr': 'EG Flur', 'saa-lanz': '4' }]);
+  assert.deepEqual(Z, [{ id: 'x1', 'saa-lnr': '3A', 'saa-lanz': '2', 'saa-lab': 'A', 'saa-lber': 'Halle', ls: [{ nr: 1, ort: 'Tor' }, { nr: 2 }] }, { id: 'y2', 'saa-lnr': 'EG Flur', 'saa-lanz': '4' }]); }
 console.log('lautsprecher_test: ok');
