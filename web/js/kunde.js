@@ -1,7 +1,7 @@
 // BMA Servicebuch – Kundenseite (seit 1.5.5): Stammdaten, weitere Adressen (z. B. Rechnungsadresse), Ansprechpartner mit Firma, Position und
 // Kontaktdaten, Objekte mit ihren Anlagen. Adressen und Ansprechpartner stehen im Auftrag zur Auswahl (Ansprechpartner, Rechnungsadresse).
 import { seitenName } from './appleiste.js';
-import { A, UI, $, $$, esc, de, dialog, felder, lesen, pflicht, frage, sortDe, toast, mehrzahl, heute, karteKnopf } from './kern.js';
+import { A, UI, $, $$, esc, escz, de, dialog, felder, lesen, pflicht, frage, sortDe, toast, mehrzahl, heute, karteKnopf } from './kern.js';
 import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as VS from './vorschlaege.js';
@@ -41,7 +41,7 @@ export function kundeAnsicht(el, kid) {
   const Obj = G.filter(g => g.o), alleAn = G.flatMap(g => g.An).filter((a, i, L) => L.findIndex(x => x.id === a.id) === i), mitMg = alleAn.filter(a => F.offeneMaengel(a.id).length);
   const KK = SS.kundeKontakte(k), OK = Obj.flatMap(g => SS.objektKontakte(g.o).map(c => ({ c, o: g.o })));
   const adr = F.anschrift(k), lang = SS.langerHinweis(k.notiz), bez = a => a.bez || F.typName(a.typ);
-  const adressen = AD.length || ed ? `<div class="sk" id="kd-adressen">${AD.map((x, i) => `<div class="sk-a"><span class="marke grau">${esc(x.art)}</span>${ed ? `<button class="b mini" data-a="kdAdresse" data-i="${i}" aria-label="${esc(x.art)} ${esc(x.name || '')} bearbeiten">Bearbeiten</button>` : ''}${x.name ? `<p><b>${esc(x.name)}</b></p>` : ''}<p>${esc(adressText(x, false)) || '–'}</p>${x.notiz ? `<p class="mut klein">${esc(x.notiz)}</p>` : ''}</div>`).join('')}
+  const adressen = AD.length || ed ? `<div class="sk" id="kd-adressen">${AD.map((x, i) => `<div class="sk-a"><span class="marke grau">${esc(x.art)}</span>${ed ? `<button class="b mini" data-a="kdAdresse" data-i="${i}" aria-label="${esc(x.art)} ${esc(x.name || '')} bearbeiten">Bearbeiten</button>` : ''}${x.name ? `<p><b>${esc(x.name)}</b></p>` : ''}<p>${esc(adressText(x, false)) || '–'}</p>${x.notiz ? `<p class="mut klein">${escz(x.notiz)}</p>` : ''}</div>`).join('')}
       ${ed ? `<button type="button" class="sk-a neu" data-a="kdAdresse">＋ Adresse${AD.length ? '' : ' (z. B. Rechnungsadresse)'}</button>` : ''}</div>` : '';
   const objektDetail = ({ o, rolle, An }) => { const h = o && SS.objektKontakte(o)[0];
     return `<div class="kd-objekt"><div class="ld-k"><h3>${o ? `<a href="#/objekt/${o.id}">${esc(o.name || '–')}</a>` : 'Ohne Objekt'} <span class="marke grau">${esc(rolle)}</span></h3>${o ? `<span class="knopfreihe">${karteKnopf(F.anschrift(o))}${F.stammAenderbar('objekt') ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}" aria-label="${esc(o.name || 'Objekt')} bearbeiten">Bearbeiten</button>` : ''}</span>` : ''}</div>
@@ -104,7 +104,7 @@ A.kdObjektVerbinden = async () => (await import('./objekt.js')).verbindenDialog(
 A.kdAdresse = async el => {
   const k = hol(KID), L = [...(k.adressen || [])], i = el.dataset.i === undefined ? -1 : +el.dataset.i, w = i >= 0 ? L[i] : { art: 'Rechnungsadresse' };
   const r = await dialog(i >= 0 ? 'Adresse bearbeiten' : 'Weitere Adresse', `<div class="raster">${felder([['art', 'Art', 'wahl', { werte: ADRESSARTEN, pflicht: true }], ['name', 'Name / Firma', 'text', { pflicht: true, max: 120 }],
-    ['strasse', 'Straße und Hausnummer', 'text', { max: 120 }], ['plz', 'PLZ', 'text', { max: 10 }], ['ort', 'Ort', 'text', { max: 80 }], ['notiz', 'Notiz', 'text', { max: 300 }]], w)}</div>`, {
+    ['strasse', 'Straße und Hausnummer', 'text', { max: 120 }], ['plz', 'PLZ', 'text', { max: 10 }], ['ort', 'Ort', 'text', { max: 80 }], ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 300 }]], w)}</div>`, {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => { pflicht(d); const x = lesen(d); if (i >= 0) L[i] = x; else L.push(x); VS.stammSpeichern('kunde', KID, { adressen: L }, { namen: { adressen: 'Weitere Adressen' } }); }
   });
@@ -115,7 +115,7 @@ const datumZeile = (d = { art: 'Telefon', wert: '' }) => `<li><select aria-label
 A.kdKontakt = async el => {
   const kid = el.dataset.k || KID, k = hol(kid), L = [...(k.kontakte || [])], i = el.dataset.i === undefined ? -1 : +el.dataset.i, w = i >= 0 ? L[i] : {};
   const r = await dialog(i >= 0 ? 'Ansprechpartner bearbeiten' : 'Ansprechpartner', `<div class="raster">${felder([['name', 'Name', 'text', { pflicht: true, max: 120 }], ['firma', 'Firma', 'text', { max: 120, platz: 'z. B. Elektrofirma' }],
-    ['funktion', 'Funktion', 'text', { max: 120, platz: 'z. B. Projektleiter' }], ['notiz', 'Notiz', 'text', { max: 300 }]], { ...w, funktion: kontaktFunktion(w) })}</div>
+    ['funktion', 'Funktion', 'text', { max: 120, platz: 'z. B. Projektleiter' }], ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 300 }]], { ...w, funktion: kontaktFunktion(w) })}</div>
     <h3>Kontaktdaten</h3><ul class="schlicht kd-daten">${(w.daten || []).map(datumZeile).join('')}</ul><button type="button" class="b klein" data-a="kdDatumNeu">＋ Kontaktdaten</button>`, {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => {

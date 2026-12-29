@@ -26,7 +26,17 @@ const BMA_UE = [   // Zugehörigkeit geprüft (Spec 2026-12-11, Tabelle Z): Inbe
 ];
 const spez = (pre, punkte) => [g('Allgemein', [[pre + '_bedienung', 'P', 'Bedienung und Anzeigen der Anlage erklärt'], [pre + '_stoerung', 'P', 'Verhalten bei Störung erklärt'], [pre + '_pflichten', 'P', 'Prüf- und Wartungspflichten des Betreibers erläutert']]), g('Anlagenspezifisch', punkte)];
 const ueSpez = (pre, punkte) => [g('Allgemein', [[pre + '_doku', 'P', 'Dokumentation und Protokolle übergeben'], [pre + '_unterw', 'P', 'Unterweisung des Betreibers durchgeführt'], [pre + '_uebergang', 'P', 'Übergang der Verantwortung bestätigt']]), g('Anlagenspezifisch', punkte)];
+/** Aufschaltung zu einer NSL (29.12.2026): kurze Liste ohne TAB, alles Empfehlung – die Vorgaben kommen aus dem Vertrag mit der NSL, nicht aus einer Norm */
+const nsl = (mehr = []) => [
+  g('Vorbereitung: Vertrag und Daten', [['nsl_vertrag', 'E', 'Vertrag über die Aufschaltung zwischen Betreiber und NSL liegt vor'], ['nsl_objekt', 'E', 'Objektdaten an die NSL gemeldet (Anschrift, Zufahrt, Anlagentyp, Errichter)'],
+    ['nsl_personen', 'E', 'Ansprechpartner mit Rückrufnummern und Reihenfolge gemeldet'], ['nsl_plan', 'E', 'Maßnahmen je Meldung mit Betreiber und NSL abgestimmt (Alarmplan)'], ['nsl_kennwort', 'E', 'Kennwort für Rückfragen und Abmeldungen vereinbart']]),
+  g('Vorbereitung: Übertragung', [['nsl_geraet', 'E', 'Übertragungsgerät eingebaut, Energieversorgung und Akku geprüft'], ['nsl_wege', 'E', 'Übertragungswege eingerichtet (Hauptweg, Ersatzweg)'], ['nsl_belegung', 'E', 'Belegung der Meldungen mit der NSL abgeglichen']]),
+  g('Test mit der NSL', [['nsl_testbetrieb', 'E', 'Test bei der NSL angemeldet'], ['nsl_alarm', 'E', 'Alarm bei der NSL angekommen'], ['nsl_stoerung', 'E', 'Störung bei der NSL angekommen (auch Netz- und Akkustörung)'],
+    ...mehr, ['nsl_ersatzweg', 'E', 'Ersatzweg geprüft'], ['nsl_routine', 'E', 'Routinemeldung bzw. Überwachung der Verbindung geprüft']]),
+  g('Abschluss', [['nsl_scharf', 'E', 'Test beendet, NSL hat die Aufschaltung bestätigt'], ['nsl_betreiber', 'E', 'Betreiber über Ablauf bei Alarm und Abmelden vor Arbeiten informiert'], ['nsl_buch', 'E', 'Aufschaltung im Betriebsbuch eingetragen']]),
+];
 export const VORGABE = {
+  nsl: { sonst: nsl(), ema: nsl([['nsl_sabotage', 'E', 'Sabotage und Überfall bei der NSL angekommen (falls vorhanden)'], ['nsl_schaltung', 'E', 'Scharf- und Unscharfmeldung angekommen (falls vereinbart)']]) },
   unterweisung: { bma: BMA_U,
     saa: spez('u_saa', [['u_saa_durchsage', 'E', 'Durchsagen und Alarmtexte erklärt'], ['u_saa_sprechstelle', 'E', 'Feuerwehr-Sprechstelle gezeigt']]),
     ema: spez('u_ema', [['u_ema_scharf', 'E', 'Scharf- und Unscharfschalten geübt'], ['u_ema_codes', 'E', 'Codes und Berechtigungen vergeben']]),

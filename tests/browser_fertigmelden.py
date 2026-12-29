@@ -58,8 +58,8 @@ try:
         warte(pt, "(document.querySelector('#au-stand') || {}).innerText === 'fertig gemeldet'"); L.gut("Marke „fertig gemeldet“")
         au = hol(pt, "auF")
         L.pruefe(au["gemeldet"]["hinweis"].startswith("Schild wird") and au["gemeldet"]["von"] == "Tom Tech" and all(v.get("bis") for k, v in au.items() if k.startswith("vo_")), "Meldung gespeichert, laufende Zeit vor Ort beendet", {k: v for k, v in au.items() if k.startswith("vo_") or k == "gemeldet"})
-        pt.goto(U.host + "/#/mein"); pt.wait_for_selector("#me-vg"); pt.wait_for_timeout(300)
-        L.pruefe("A-2026-600" not in pt.inner_text("#me-vg") and pt.locator("#mein-gemeldet").count() == 0, "der Auftrag fehlt in „Meine Vorgänge“; Techniker sieht keinen Abschnitt „Fertig gemeldet“", pt.inner_text("#me-vg")[:200])
+        pt.goto(U.host + "/#/mein"); pt.wait_for_selector("#me-au"); pt.wait_for_timeout(300)
+        L.pruefe("fertig gemeldet" in pt.inner_text('#me-au li[data-mein="auF"]') and pt.locator("#mein-gemeldet").count() == 0, "der Auftrag steht in „Meine Aufträge“ als „fertig gemeldet“; Techniker sieht keinen Abschnitt „Fertig gemeldet“", pt.inner_text("#me-au")[:200])
         # ---------- Büro: Mein Bereich, Zurückgeben
         beide(pt, pg)
         pg.goto(U.host + "/#/mein"); pg.wait_for_selector("#mein-gemeldet")

@@ -26,7 +26,7 @@ try:
         L.pruefe([g["mg"] for g in a["gruppen"]] == [1] and len(a["gruppen"][0]["melder"]) == 3, "a.gruppen bleibt unverändert", a["gruppen"])
         L.pruefe("eg_1" in pr and "eg_2" in pr and pr["eg_1"]["melder"]["2"]["status"] == "umbau" and len(pr["eg_2"]["melder"]) == 4, "IBN hat getrennte Felder eg_1 und eg_2", list(k for k in pr if k.startswith("eg_")))
         pg.click('#ia-reiter [data-r="netz"]'); pg.click('[data-a="iaListeNeu"][data-l="netz"]'); pg.fill("dialog[open] #f-ort", "UV 2. OG"); ok(pg)
-        expect(pg.locator('table[data-liste="netz"]')).to_contain_text("UV 2. OG"); L.gut("Netzteil im Entwurf angezeigt"); pg.click('#ia-reiter [data-r="mg"]')
+        expect(pg.locator('.sl[data-liste="netz"]')).to_contain_text("UV 2. OG"); L.gut("Netzteil im Entwurf angezeigt"); pg.click('#ia-reiter [data-r="mg"]')
         L.pruefe(len(hol(pg, "a1")["netz"]) == 1, "Netzteil im Entwurf nicht in a.netz")
         pg.click('[data-a="iaHolen"]'); pg.click('dialog[open] .gwchip[data-mg="1"]'); pg.check('dialog[open] input[name="ih-melder"][value="nur"]'); pg.fill("dialog[open] #ih-von", "3"); pg.select_option("dialog[open] #f-art", "getauscht"); ok(pg)
         expect(pg.locator('#ia-matrix [data-k="1/3"]')).to_have_class(re.compile("ent-getauscht")); L.gut("Melder per Dialog als getauscht gekennzeichnet")
@@ -35,10 +35,12 @@ try:
         # ---------------- A4: Notizen
         ibn_zu(pg, "kopf"); pg.wait_for_selector("#ib-notizen")
         # 16.12.2026 (1.0a): die IBN hat einen (internen) Auftrag – To-dos stehen dort unter „Aufgaben“, die Notiz-Art „To-do“ entfällt hier
-        L.pruefe(pg.locator('#no-art option[value="todo"]').count() == 0, "IBN mit Auftrag: keine Notiz-Art To-do (Aufgaben im Auftrag)")
+        L.pruefe(pg.locator('#ib-notizen [name=nz-art][value="todo"]').count() == 0, "IBN mit Auftrag: keine Notiz-Art To-do (Aufgaben im Auftrag)")
         for art, text in (("frei", "Schlüssel beim Hausmeister"), ("protokoll", "Melder 3/4 neu beschriftet")):
-            pg.select_option("#no-art", art); pg.fill("#no-text", text); pg.click('[data-a="noNeu"]')
-            expect(pg.locator("#ib-notizen")).to_contain_text(text)
+            pg.check('#ib-notizen [name=nz-art][value="bem"]'); pg.fill("#ib-notizen .nz-text", text); pg.click('#ib-notizen [data-a="nzNeu"]')
+            expect(pg.locator("#ib-notizen .nz-listen")).to_contain_text(text)
+            if art == "protokoll":      # 29.12.2026 (gewollte Änderung): Bemerkung mit Haken „ins Protokoll“ statt eigener Notizart
+                pg.check("#ib-notizen li:has-text('%s') [data-c=\"nzProt\"]" % text)
         L.gut("zwei Notizen angelegt")
         pr = hol(pg, pid); no = [v for k, v in pr.items() if k.startswith("no_")]
         L.pruefe(len(no) == 2 and {n.get("art") for n in no} == {"frei", "protokoll"}, "Notizen als eigene Felder no_<id>", no)

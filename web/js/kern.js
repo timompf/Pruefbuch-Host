@@ -8,6 +8,8 @@ export const A = {};
 export const UI = { neuZeichnen: () => {} };
 export const $ = (s, w = document) => w.querySelector(s);
 export const $$ = (s, w = document) => [...w.querySelectorAll(s)];
+/** wie esc(), Zeilenumbrüche bleiben sichtbar – für Notizen, Bemerkungen und andere Texte mit mehreren Zeilen */
+export const escz = v => esc(v).replace(/\r?\n/g, '<br>');
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** Knopf „Karte“: öffnet die Anschrift in der Karten-App (geo:; die Android-App reicht den Verweis weiter). Ohne Anschrift leer. */
 export const karteKnopf = (adr, kl = 'b klein') => adr ? `<a class="${kl}" data-karte href="geo:0,0?q=${encodeURIComponent(adr)}" title="In der Karten-App öffnen">Karte</a>` : '';
@@ -63,7 +65,7 @@ export function toast(text, art = '') {
 // ---------- Dialoge (Popup-Fenster)
 let offen = [];
 let DLG_NR = 0;   // eindeutige Kennung der Überschrift: Vorlesehilfen nennen den Titel des Dialogs
-export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = null, okText = 'Speichern', abbrechen = 'Abbrechen', schliessbar = true, gefahr } = {}, nachOeffnen = null) {
+export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = null, okText = 'Speichern', abbrechen = 'Abbrechen', schliessbar = true, gefahr, start: erstes = '' } = {}, nachOeffnen = null) {
   return new Promise(res => {
     const d = document.createElement('dialog');
     d.className = 'dlg' + (breit ? ' breit' : ''); const tid = 'dlg-titel-' + (++DLG_NR); d.setAttribute('aria-labelledby', tid);
@@ -77,9 +79,9 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
     d.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault();
       const wert = e.submitter?.value || 'ok';
-      if (wert !== 'ok' || !beiOk) return fertig(wert);
+      if ((wert !== 'ok' && wert !== 'weiter') || !beiOk) return fertig(wert);
       const f = d.querySelector('.fehler'); f.textContent = '';
-      try { const r = await beiOk(d); if (r === false) return; fertig(r === undefined ? true : r); }
+      try { const r = await beiOk(d); if (r === false) return; fertig(wert === 'weiter' ? 'weiter' : r === undefined ? true : r); }   // „Speichern und nächstes“ (29.12.2026)
       catch (err) { f.textContent = err.message || String(err); }
     });
     // Lastenheft 16.12.2026 (1.2): Ohne Gefahr hat „OK“ den Fokus und Enter (auch im einzeiligen Feld) bestätigt; mit Gefahr (Löschen, Verwerfen …)
@@ -95,7 +97,8 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
     });
     d.setAttribute('tabindex', '-1');
     d.showModal();
-    const start = istGefahr ? d.querySelector('footer [data-zu]') : okKnopf;
+    // erstes (29.12.2026): beim Neuanlegen am PC gleich ins erste Feld
+    const start = istGefahr ? d.querySelector('footer [data-zu]') : (erstes && matchMedia('(hover:hover) and (pointer:fine)').matches && d.querySelector(erstes)) || okKnopf;
     (start || d).focus({ preventScroll: true });      // nicht ins erste Textfeld springen (am Handy ginge sofort die Tastatur auf); Tab bzw. Antippen führt hinein
     d._fertig = fertig;
     if (nachOeffnen) nachOeffnen(d);
@@ -149,6 +152,23 @@ export function zustandHerstellen(c, z) {
   const ae = document.activeElement;
   if (z.fokus && (!ae || ae === document.body)) { const el = finde(c, z.fokus.key); if (el) { el.focus({ preventScroll: true }); try { if (z.fokus.a != null && el.setSelectionRange) el.setSelectionRange(z.fokus.a, z.fokus.e); } catch { /* Feldart ohne Cursor */ } } }
   rollen(); requestAnimationFrame(rollen);
+}
+// Angefangene Eingaben (29.12.2026): Felder, die erst ein Knopf speichert (ohne eigene Aktion data-c/data-i), verlieren ihren Text nicht, wenn die Seite
+// ohne Zutun des Benutzers neu gezeichnet wird – z. B. nach dem Tippen neben das Feld, sobald ein Abgleich wartet.
+const GETIPPT = new WeakSet();
+const eingabeFeld = e => e?.matches?.('textarea, select, input:not([type=file]):not([type=password]):not([type=button]):not([type=submit]):not([type=radio])') && !e.dataset.c && !e.dataset.i && !e.closest('dialog');
+if (typeof document !== 'undefined') for (const ev of ['input', 'change']) document.addEventListener(ev, e => { if (e.isTrusted !== false && eingabeFeld(e.target)) GETIPPT.add(e.target); }, true);
+const feldWert = e => e.type === 'checkbox' ? e.checked : e.value;
+const vorgabeWert = e => e.type === 'checkbox' ? e.defaultChecked : e.tagName === 'SELECT' ? ([...e.options].find(o => o.defaultSelected) || e.options[0])?.value ?? '' : e.defaultValue;
+const feldSchluessel = e => e.id ? '#' + CSS.escape(e.id) : e.dataset.k ? `[data-k="${CSS.escape(e.dataset.k)}"]` : '';
+/** getippte, noch nicht gespeicherte Werte eines Bereichs → [[Selektor, Wert, gespeicherter Wert beim Zeichnen]] */
+export const eingabenSichern = c => c ? [...c.querySelectorAll('textarea, select, input')].filter(e => GETIPPT.has(e) && feldWert(e) !== vorgabeWert(e)).map(e => [feldSchluessel(e), feldWert(e), vorgabeWert(e)]).filter(([k]) => k && c.querySelectorAll(k).length === 1) : [];
+/** Werte nach dem Neuzeichnen zurücksetzen; Ansichten, die nachladen, bekommen sie etwas später. Was der Benutzer inzwischen selbst ändert, bleibt;
+ *  steht im Feld inzwischen ein anderer gespeicherter Wert (selbst gespeichert oder vom Abgleich), gilt dieser. */
+export function eingabenHerstellen(c, L) {
+  if (!c || !L?.length) return;
+  const ort = location.hash, setzen = () => { if (location.hash !== ort) return; for (const [k, w, alt] of L) { const e = c.querySelector(k); if (!e || GETIPPT.has(e) || vorgabeWert(e) !== alt) continue; if (e.type === 'checkbox') e.checked = w; else e.value = w; GETIPPT.add(e); taWachs(e); } };
+  setzen(); for (const ms of [0, 150, 600]) setTimeout(setzen, ms);
 }
 export function neuZeichnen(c, html) {
   if (!c) return;
@@ -279,6 +299,8 @@ export function felder(liste, werte = {}, praefix = 'f-') {
     return `<label class="feld${breit}"${fuer}><span>${esc(name)}${opt.pflicht ? ' *' : ''}${km}</span>${feld}${hilfe}</label>`;
   }).join('');
 }
+/** Bemerkungsfeld in einer Zeile oder Tabelle: eine Zeile hoch, Enter macht einen Umbruch, wächst mit dem Text (taWachs; attr: fertige Attribute, wert: Text) */
+export const zeilenFeld = (attr, wert) => `<textarea rows="1" data-waechst ${attr}>${esc(wert)}</textarea>`;
 /** liest Felder mit data-k aus einem Bereich */
 export function lesen(bereich) {
   const o = {};

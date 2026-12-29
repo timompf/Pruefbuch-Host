@@ -26,6 +26,7 @@ const hertek = ';Teilnehmer-Info\nKnoten, Loop, Adresse, MG-Nr, Beschreibung, Te
 P = L.hvHertekCsv(hertek);
 pruefe(P && P.rows.length === 3 && P.rows[1][2] === 'O/T' && P.rows[2][2] === 'DKM' && P.rows[1][3] === 'Lager Nord', 'Hertek CSV: Typen und Gruppentext');
 pruefe(P.skip.some(s => /Signalgeber/.test(s.t)), 'Hertek CSV: Signalgeber übersprungen');
+pruefe(P.steuerungen?.length === 1 && P.steuerungen[0].rolle === 'signalgeber' && P.steuerungen[0].ring === '1' && P.steuerungen[0].adresse === '3' && P.steuerungen[0].text === 'Halle', 'Hertek CSV: Signalgeber als Steuerung ' + JSON.stringify(P.steuerungen));
 // Hertek Excel (Zeilen wie aus xXlsx)
 P = L.hvHertekXlsx([['Teilnehmer aktuell'], ['Loop', 'Adresse', 'MG', 'Meldernummer', 'Beschreibung', 'Teilnehmertyp'], ['1', '4', '7', '1', 'Küche', 'Wärmemelder'], ['1', '5', '7', '2', 'Küche', 'Optisch']]);
 pruefe(P && P.rows.length === 3 && P.rows[1][2] === 'T' && P.rows[2][2] === 'ORM', 'Hertek Excel');
@@ -79,7 +80,7 @@ pruefe(T.typNorm('Signalgeber') === '' && T.typNorm('Freischaltelement') === 'FS
   const e = P.teilnehmer.find(t => t.ring === '113' && t.pos === 1); pruefe(e && e.mg === 87 && e.nr === 6 && e.typ === 'TDIFF', 'Esser: Leitung 113, KA 1 = MG 87/6');
   pruefe(P.rows.length > 1 && P.einz, 'Esser Melderservice auch als Melderliste lesbar');
   P = L.hvHertekSemikolon(bsp('hertek_teilnehmer.csv'));
-  pruefe(P && zahl(P, 'melder') === 211 && zahl(P, 'signalgeber') === 16 && zahl(P, 'modul') === 5 && P.teilnehmer.every(t => !t.topologieSicher), 'Hertek: Teilnehmer je Rolle, Topologie aus Adressreihenfolge ' + JSON.stringify(P && ['melder', 'signalgeber', 'modul'].map(r => zahl(P, r))));
+  pruefe(P && zahl(P, 'melder') === 211 && zahl(P, 'signalgeber') === 16 && zahl(P, 'steuerung') === 3 && zahl(P, 'eingang') === 2 && zahl(P, 'modul') === 0 && P.teilnehmer.every(t => !t.topologieSicher), 'Hertek: Teilnehmer je Rolle, Topologie aus Adressreihenfolge ' + JSON.stringify(P && ['melder', 'signalgeber', 'steuerung', 'eingang', 'modul'].map(r => zahl(P, r))));
   const h = P.teilnehmer.filter(t => t.zentrale === '1' && t.ring === '1'); pruefe(h[0].adresse === '1' && h[0].pos === 1 && h[1].pos === 2, 'Hertek: pos nach Adresse');
   P = L.hvHertekSemikolon('Knoten;Loop;Adresse;MG-Nr.;Teilnehmertext;Teilnehmertyp;Teilnehmer Info;Melder-Nr.\n1;1;74;45;;opt. Rauchmelder;2;3\n1;1;74.1;45;;Signalgeber;;\n1;1;75;45;;opt. Rauchmelder;2;4\n');
   const sg = P && P.teilnehmer.find(t => t.adresse === '74.1'); pruefe(sg && sg.rolle === 'signalgeber' && sg.pos === 2, 'Hertek: Sub-Adresse 74.1 als Text erhalten, Signalgeber an 74'); }

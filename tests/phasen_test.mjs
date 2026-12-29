@@ -14,12 +14,12 @@ t(P.ABSCHNITT_NAMEN.ueberblick === 'Angaben', 'der verbliebene Überblick heißt
 t(j(A.abnahme) === E1 && j(A.sv) === j(A.abnahme), 'Abnahme, SV', A.abnahme);
 t(j(A.uebergabe) === 'checkliste bericht dokumente notizen bemerkungen maengel', 'Übergabe: Checkliste zuerst', A.uebergabe);
 t(j(A.unterweisung) === 'checkliste bericht dokumente notizen bemerkungen', 'Unterweisung: Checkliste zuerst, ohne Mängel', A.unterweisung);
-t(j(A.ibn) === 'ueberblick anlage pruefpunkte pruefung schallmessung maengel checkliste bericht plaene dokumentation notizen bemerkungen', 'Inbetriebnahme: Reihenfolge nach Teil F (19.12.2026) – Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht, danach „Mehr“', A.ibn);
+t(j(A.ibn) === 'ueberblick anlage pruefpunkte pruefung schallmessung maengel bericht plaene dokumentation notizen bemerkungen', 'Inbetriebnahme: Reihenfolge nach Teil F (19.12.2026) – Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht, danach „Mehr“', A.ibn);
 t(P.ABSCHNITT_NAMEN.pruefung === 'Melder', 'Reiter „Prüfung“ heißt „Melder“', P.ABSCHNITT_NAMEN.pruefung);
-t(P.abschnittZiel('ibn', 'checkliste').ziel === 'phase' && P.abschnittZiel('ibn', 'checkliste').abschnitt === 'checkliste', 'IBN-Checkliste zeichnet der Auftrag');
+t(P.abschnittZiel('ibn', 'checkliste').aktiv !== 'checkliste' && P.abschnittZiel('aufschaltung', 'checkliste').abschnitt === 'checkliste', '29.12.2026: Checkliste in der Aufschaltung, nicht in der Inbetriebnahme – alter Link öffnet den Hauptabschnitt', P.abschnittZiel('ibn', 'checkliste'));
 t(j(A.meldertausch) === 'ueberblick anlage pruefung dokumente notizen bemerkungen maengel bericht', 'Meldertausch', A.meldertausch);
 t(j(A.wartung) === 'schritte dokumente notizen bemerkungen maengel abschluss' && j(A.inspektion) === j(A.wartung), 'Wartung, Inspektion', A.wartung);
-t(j(A.aenderung) === 'ueberblick anlage dokumente notizen abschluss', 'Anlagenänderung', A.aenderung);
+t(j(A.aenderung) === 'ueberblick anlage dokumente notizen bemerkungen abschluss', 'Anlagenänderung (Bemerkungen seit 29.12.2026)', A.aenderung);
 t(Object.values(A).every(L => !L.some(k => ['zeiten', 'material', 'aufgaben'].includes(k))), 'keine Phase führt Zeiten, Material oder Aufgaben');
 t(P.AUFTRAG_ABSCHNITTE.join() === 'uebersicht,bericht,zeiten,material,aufgaben', 'Abschnitte des Auftrags', P.AUFTRAG_ABSCHNITTE);
 t(!('errichtung' in P.PHASENARTEN_NEU) && P.PHASENARTEN_NEU.aenderung === 'Anlagenänderung' && P.PHASENARTEN.errichtung === 'Errichtung (alt)', 'Errichtung nicht mehr neu anlegbar, alt lesbar', P.PHASENARTEN_NEU);
@@ -79,7 +79,7 @@ t(P.auftragRoute('au1', 'schritt-s1').schritt === 's1' && P.auftragRoute('au1', 
 for (const art of Object.keys(P.ABSCHNITTE)) { const T = P.teilen(art), alle = [...T.haupt, ...T.mehr];
   t(alle.length === P.ABSCHNITTE[art].length && P.ABSCHNITTE[art].every(k => alle.includes(k)) && new Set(alle).size === alle.length, 'teilen vollständig und disjunkt: ' + art, T);
   t(T.mehr.join() === P.ABSCHNITTE[art].filter(k => T.mehr.includes(k)).join(), 'Mehr in der Reihenfolge der Abschnitte: ' + art); }
-t(P.teilen('ibn').haupt.join() === 'ueberblick,anlage,pruefpunkte,pruefung,schallmessung,maengel,checkliste,bericht' && P.teilen('ibn').mehr.join() === 'plaene,dokumentation,notizen,bemerkungen', 'IBN: Hauptabschnitte und „Mehr“ (Teil F)', P.teilen('ibn'));
+t(P.teilen('ibn').haupt.join() === 'ueberblick,anlage,pruefpunkte,pruefung,schallmessung,maengel,bericht' && P.teilen('ibn').mehr.join() === 'plaene,dokumentation,notizen,bemerkungen', 'IBN: Hauptabschnitte und „Mehr“ (Teil F)', P.teilen('ibn'));
 t(P.teilen('stoerung').haupt.join() === 'bericht,dokumente,notizen' && P.teilen('abnahme').haupt.join() === 'bericht,dokumente,notizen' && P.teilen('errichtung').haupt.join() === 'ueberblick,bericht,dokumente,notizen', 'Einsatz: Hauptabschnitte', P.teilen('stoerung').haupt);
 t(P.teilen('unterweisung').haupt.join() === 'checkliste,bericht,dokumente' && P.teilen('meldertausch').haupt.join() === 'ueberblick,anlage,pruefung,bericht' && P.teilen('wartung').haupt.join() === 'schritte,maengel,abschluss', 'weitere Phasenarten');
 t(P.teilen('gibtsnicht').haupt[0] === 'ueberblick', 'unbekannte Art wie Errichtung');

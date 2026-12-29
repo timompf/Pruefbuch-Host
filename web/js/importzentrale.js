@@ -9,6 +9,7 @@ import * as F from './fach.js';
 import * as SG from './steuergruppen.js';
 import * as IA from './importabgleich.js';
 import * as ZA from './zentralenausbau.js';
+import * as NZ from './netzzentrale.js';
 import { hauptzentraleSetzen, zentraleFelder, istBaugruppe, znrVon } from './geraete.js';
 
 const SITZ = new Map();          // Anlage-Id → { P, dateien } – gelesene Datei dieser Sitzung (für Melder, Ringe, Steuergruppen)
@@ -160,11 +161,12 @@ A.izUebernehmen = async el => {
     const hz = b === 'zentrale' && K.iv?.haupt ? L.find(x => x.kat === 'zentrale' && !istBaugruppe(x) && znrVon(x) === String(K.iv.haupt)) : null;
     const L2 = b === 'zentrale' ? hauptzentraleSetzen(L, hz?.id) : L;
     listeSchreiben(K, 'geraeteliste', vorher, L2, b === 'zentrale' ? zentraleFelder(K.a, L2) : {});
+    if (b === 'zentrale') { const N = K.netz().map(sauber), N2 = NZ.ausImport(N, L2); if (N2 !== N) listeSchreiben(K, 'netz', N, N2, {}); }   // Netzgeräte, die vor ihrer Zentrale übernommen wurden
     was = [kText(['neuer Eintrag', 'neue Einträge'], n), kText(['Eintrag ergänzt', 'Einträge ergänzt'], m)].filter(Boolean).join(', ') || 'nichts geändert';
   } else if (b === 'netz') {
     const vorher = K.netz().map(sauber), L = vorher.map(x => ({ ...x })); let n = 0;
     for (const r of offenE(R.netz)) { if (r.status === 'neu') { L.push({ id: uid('n').slice(0, 12), ...r.neu }); n++; } else { const i = L.findIndex(x => String(x.id) === String(r.bestand.id)); if (i >= 0) L[i] = sauber(IA.uebernehmen(r)); } }
-    listeSchreiben(K, 'netz', vorher, L, {}); was = kText(['Netzteil', 'Netzteile'], n) || 'Netzteile ergänzt';
+    listeSchreiben(K, 'netz', vorher, NZ.ausImport(L, K.gl()), {}); was = kText(['Netzteil', 'Netzteile'], n) || 'Netzteile ergänzt';
   }
   const iv = { ...K.iv, erledigt: { ...(K.iv?.erledigt || {}), [b]: true } };
   speichere(K.ziel.art, K.ziel.id, { iv_zentrale: iv, ...(an ? { [`imp_${Date.now().toString(36)}`]: { zeit: jetztIso(), von: S.benutzer?.name || '', dateien: K.iv?.dateien || [], was: [`${{ zentrale: 'Zentrale/Baugruppen', netz: 'Netzteile', geraete: 'Geräte' }[b]}: ${was}`] } } : {}) });

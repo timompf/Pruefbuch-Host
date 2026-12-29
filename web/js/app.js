@@ -1,5 +1,5 @@
 // BMA Servicebuch – Start, Anmeldung, Navigation, Übersicht (Wartungsverzeichnis), Kunden/Objekte/Anlagen, Termine, Vorgänge (Aufträge und Einsätze)
-import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen, designVomKonto, bestaetigen } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen, eingabenSichern, eingabenHerstellen, designVomKonto, bestaetigen } from './kern.js';
 import * as AG from './angaben.js';
 import * as SP from './speicher.js';
 import { chipZustand, chipEingang } from './chipstand.js';
@@ -14,6 +14,7 @@ import { suchwort, tippen, ZEILEN, mehrZeilen, neueZahl } from './suche.js';
 import { istDringend } from './meinliste.js';
 import { letzterTag } from './terminarten.js';
 import * as F from './fach.js';
+import * as ZW from './zuweisung.js';
 import * as LE from './leiste.js';
 import * as ST from './stamm.js';
 import * as VB from './vorbelegung.js';
@@ -410,7 +411,7 @@ function chip() {
 A.syncJetzt = () => SP.abgleich();
 A.registrieren = async () => {
   const ok = await dialog('Zugang beantragen', `<p class="mut">Ein Administrator prüft den Antrag und gibt den Zugang frei.</p><div class="raster">${felder([['name', 'Vor- und Nachname', 'text', { pflicht: true, max: 80 }], ['login', 'Anmeldename', 'text', { pflicht: true, max: 40, platz: 'z. B. m.muster' }],
-    ['passwort', 'Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['bemerkung', 'Bemerkung (z. B. Abteilung)', 'text', { max: 300 }]], {}, 'rg-')}</div>`, {
+    ['passwort', 'Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['bemerkung', 'Bemerkung (z. B. Abteilung)', 'textlang', { zeilen: 2, max: 300 }]], {}, 'rg-')}</div>`, {
     okText: 'Beantragen', beiOk: async d => { pflicht(d); const x = lesen(d); await api('registrieren', { methode: 'POST', daten: x }); }
   });
   if (ok) toast('Antrag gesendet. Du kannst dich anmelden, sobald ein Administrator den Zugang freigegeben hat.');
@@ -418,8 +419,11 @@ A.registrieren = async () => {
 document.addEventListener('focusin', e => { if (e.target.id === 'rg-passwort') e.target.type = 'password'; });
 
 let zeichnenTimer = null;
-function neuZeichnenBald() { clearTimeout(zeichnenTimer); zeichnenTimer = setTimeout(() => { const ae = document.activeElement; if (ae && (haupt()?.contains(ae) || nbFeld()?.contains(ae)) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) { ae.addEventListener('blur', () => neuZeichnenBald(), { once: true }); return; } if (!$('dialog[open]')) zeigen(true); }, 400); }
-export function neuZeichnen() { zeigen(true); }
+function neuZeichnenBald() { clearTimeout(zeichnenTimer); zeichnenTimer = setTimeout(() => { const ae = document.activeElement; if (ae && (haupt()?.contains(ae) || nbFeld()?.contains(ae)) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) { ae.addEventListener('blur', () => neuZeichnenBald(), { once: true }); return; } if (!$('dialog[open]')) zeigenMitEingaben(); }, 400); }
+/** Neuzeichnen, das der Benutzer nicht mit einem Knopf ausgelöst hat: angefangene Eingaben bleiben stehen */
+function zeigenMitEingaben() { const el = haupt(), E = eingabenSichern(el); zeigen(true); eingabenHerstellen(el, E); }
+let AUSLOESER = ''; for (const ev of ['click', 'change']) document.addEventListener(ev, () => { AUSLOESER = ev; }, true);      // Knopf (z. B. „Speichern“, „Eintragen“) oder Auswahl bzw. Häkchen
+export function neuZeichnen() { if (AUSLOESER === 'change') zeigenMitEingaben(); else zeigen(true); }
 UI.neuZeichnen = neuZeichnen;
 UI.ketteVon = ketteVon;      // Kopf der Anlage (anlage.js): ein direkter Import wäre ein Kreis anlage → auftrag → ibn → anlage
 
@@ -849,10 +853,10 @@ A.teErl = el => { TE.erledigt = el.checked; termineListe(haupt()); };
 
 // ---------------------------------------------------------------- Vorgänge: Aufträge und Einsätze aller Anlagen (seit 1.5.3 ein Reiter)
 const AU = { max: ZEILEN, suche: '', filter: 'offen', tab: 'auftraege', stand: '', tech: '' };      // stand = Ablaufstand (Auftragskette Stufe 1), tech = Techniker des Auftrags
-const VGTAB = [['auftraege', 'Aufträge'], ['instandsetzung', 'Instandsetzung'], ['ibn', 'Inbetriebnahme'], ['abnahme', 'Sachverständigenabnahme'], ['uebergabe', 'Übergabe / Unterweisung'], ['klaerung', 'Klärung'], ['vorschlaege', 'Änderungsvorschläge']];
+const VGTAB = [['auftraege', 'Aufträge'], ['instandsetzung', 'Instandsetzung'], ['ibn', 'Inbetriebnahme'], ['abnahme', 'Sachverständigenabnahme'], ['aufschaltung', 'Aufschaltung'], ['uebergabe', 'Übergabe / Unterweisung'], ['klaerung', 'Klärung'], ['vorschlaege', 'Änderungsvorschläge']];
 // Teil F (19.12.2026): kein Reiter „Errichtung“ mehr; frühere SV-Begleitungen stehen bei der Sachverständigenabnahme, neu anlegbar ist nur diese (VG_NEU)
-const VG_ARTEN = { auftraege: null, instandsetzung: ['instandsetzung', 'stoerung'], ibn: [], abnahme: ['abnahme', 'sv'], uebergabe: ['uebergabe', 'unterweisung'], klaerung: [], vorschlaege: [] };
-const VG_KURZ = { instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', abnahme: 'Sachverständigenabnahme', uebergabe: 'Übergabe', unterweisung: 'Unterweisung' };
+const VG_ARTEN = { auftraege: null, instandsetzung: ['instandsetzung', 'stoerung'], ibn: [], abnahme: ['abnahme', 'sv'], aufschaltung: ['aufschaltung'], uebergabe: ['uebergabe', 'unterweisung'], klaerung: [], vorschlaege: [] };
+const VG_KURZ = { instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', abnahme: 'Sachverständigenabnahme', aufschaltung: 'Aufschaltung', uebergabe: 'Übergabe', unterweisung: 'Unterweisung' };
 const VG_NEU = k => VG_ARTEN[k].filter(a => a !== 'sv');
 const IBN_STAND = p => p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : '<span class="marke gelb">läuft</span>';
 function vorgaengeAnsicht(el, unter, fall = '') {
@@ -886,9 +890,9 @@ function vorgaengeAnsicht(el, unter, fall = '') {
   }
   const l = liste('auftrag', x => x.zusammengefuehrt ? false : AU.filter === 'intern' ? !!x.intern : !x.intern && (AU.filter === 'alle' || (AU.filter === 'offen' ? !F.auftragFertig(x) : AU.filter === 'archiv' ? !!x.archiv : F.auftragFertig(x) && !x.archiv))).map(x => ({ x, a: hol(x.anlage) }))
     .filter(({ x, a }) => passt(() => [x.nummer, x.titel, x.text, x.status, F.anlageTitel(a), (x.positionen || []).map(p => p.artikel).join(' ')]))
-    .filter(({ x }) => (!AU.stand || ablaufstandVon(x) === AU.stand) && (!AU.tech || [].concat(x.techniker || []).includes(AU.tech)))
+    .filter(({ x }) => (!AU.stand || ablaufstandVon(x) === AU.stand) && (!AU.tech || ZW.alle(x).includes(AU.tech)))
     .sort((p, q) => sortDe(q.x.datum, p.x.datum) || sortDe(p.x.nummer, q.x.nummer));
-  const TECH = [...new Set([...F.techniker(), ...liste('auftrag', x => !x.zusammengefuehrt).flatMap(x => [].concat(x.techniker || []))].filter(Boolean))].sort(sortDe);
+  const TECH = [...new Set([...F.techniker(), ...liste('auftrag', x => !x.zusammengefuehrt).flatMap(x => ZW.alle(x))].filter(Boolean))].sort(sortDe);
   // Lastenheft 16.12.2026 (1.0b): Phasen des Auftrags aufklappbar, jede öffnet in der Auftragsansicht
   const phasenZelle = x => { const P = phasenVon(x.id); return !P.length ? '' : `<details class="au-phasen-zeile"><summary>${P.length} ${P.length === 1 ? 'Schritt' : 'Schritte'}</summary><ul class="schlicht">${P.map(p => `<li><a href="#/auftrag/${esc(x.id)}/phase-${esc(p.id)}">${esc(PH.reiterName(p))}</a> <small class="mut">${p.datum ? de(p.datum) : ''}</small></li>`).join('')}</ul></details>`; };
   /** Marken in der Auftragsliste: „dringend“ (Regel wie in „Mein Bereich“, nur offene Aufträge) und die Frist */

@@ -64,8 +64,8 @@ try:
             L.pruefe(pg.evaluate("document.documentElement.scrollWidth") <= 412, "Handy: nichts läuft seitlich über", pg.evaluate("document.documentElement.scrollWidth"))
             pg.set_viewport_size({"width": 1280, "height": 900})
         if TEIL in ("alle", "review"):
-            pg.goto(U.host + "/#/auftrag/au9/phase-p96/checkliste"); pg.wait_for_selector("#ph-checkliste")
-            L.pruefe(pg.locator('.phasenkopf [data-a="ibVorschau"]').count() == 1, "IBN: Kopfknöpfe auch im Abschnitt Checkliste")
+            pg.goto(U.host + "/#/auftrag/au9/phase-p96/bericht"); pg.wait_for_selector("#ibab")
+            L.pruefe(pg.locator('.phasenkopf [data-a="ibVorschau"]').count() == 1, "IBN: Kopfknöpfe auch im Abschnitt Bericht")
             pg.goto(U.host + "/#/auftrag/au9/phase-p98"); pg.wait_for_selector('.phasenkopf [data-a="ibDruck"]')
             L.pruefe(pg.locator('#ph-inhalt [data-a="ibDruck"]').count() == 0 and pg.locator("#ph-inhalt .vorgangstitel, #ph-inhalt h1").count() == 0, "abgeschlossene IBN: Knöpfe im Kopf, kein eigener Titel")
             pg.goto(U.host + "/#/auftrag/au9/phase-pw/schritte"); pg.wait_for_selector("#ph-inhalt .seitenmenue")

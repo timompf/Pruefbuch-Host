@@ -1,5 +1,5 @@
 // BMA Servicebuch – Einstellungen: Mein Konto, Dokumente, Benutzer & Rechte, Kataloge, Geräte & Abgleich, Server & Sicherung
-import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, designSetzen, designGilt, DESIGN_TEILE, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest } from './kern.js';
+import { A, UI, $, $$, esc, escz, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, designSetzen, designGilt, DESIGN_TEILE, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest } from './kern.js';
 import { kabelListe } from './blockschaltbild.js';
 import { feldLesbar } from './abschluss.js';
 import * as SP from './speicher.js';
@@ -72,9 +72,9 @@ let CK = { liste: 'unterweisung', art: 'bma' };
 const CK_ARTEN = { bma: 'Brandmeldeanlage', saa: 'Sprachalarmierung / ELA', ema: 'Einbruchmeldeanlage', rwa: 'RWA', sibe: 'Sicherheitsbeleuchtung', fsa: 'Feststellanlage', sonst: 'Sonstige' };
 async function checklistenAnsicht(c) {
   const CL = await import('./checklisten.js'), eigen = hol('checklisten') || {}, eigene = !!eigen?.[CK.liste]?.[CK.art]?.length;
-  c.innerHTML = `<h2>Checklisten &amp; TAB</h2><p class="mut">Die Punkte, die in Unterweisung, Übergabe und bei „Abnahme &amp; Aufschaltung“ abgehakt werden. Im Dokument erscheinen nur abgehakte Punkte.</p>${anleitungLink('bedienung-checklisten')}
-    <div class="karte"><h3>Checkliste bearbeiten</h3><div class="werkzeug"><select data-c="ckListe" id="ck-liste" aria-label="Checkliste"><option value="unterweisung" ${CK.liste === 'unterweisung' ? 'selected' : ''}>Unterweisung</option><option value="uebergabe" ${CK.liste === 'uebergabe' ? 'selected' : ''}>Übergabe</option><option value="ibn" ${CK.liste === 'ibn' ? 'selected' : ''}>Abnahme & Aufschaltung (IBN)</option></select>
-      <select data-c="ckArt" id="ck-art" aria-label="Anlagenart">${Object.entries(CK_ARTEN).map(([k, n]) => `<option value="${k}" ${CK.art === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+  c.innerHTML = `<h2>Checklisten &amp; TAB</h2><p class="mut">Die Punkte, die in Unterweisung, Übergabe, bei „Abnahme &amp; Aufschaltung“ und bei der Aufschaltung zur NSL abgehakt werden. Im Dokument erscheinen nur abgehakte Punkte.</p>${anleitungLink('bedienung-checklisten')}
+    <div class="karte"><h3>Checkliste bearbeiten</h3><div class="werkzeug"><select data-c="ckListe" id="ck-liste" aria-label="Checkliste"><option value="unterweisung" ${CK.liste === 'unterweisung' ? 'selected' : ''}>Unterweisung</option><option value="uebergabe" ${CK.liste === 'uebergabe' ? 'selected' : ''}>Übergabe</option><option value="ibn" ${CK.liste === 'ibn' ? 'selected' : ''}>Abnahme & Aufschaltung (Feuerwehr)</option><option value="nsl" ${CK.liste === 'nsl' ? 'selected' : ''}>Aufschaltung zur NSL</option></select>
+      <select data-c="ckArt" id="ck-art" aria-label="Anlagenart">${Object.entries(CK_ARTEN).filter(([k]) => CK.liste !== 'ibn' || k === 'bma').map(([k, n]) => `<option value="${k}" ${CK.art === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
       <span class="marke ${eigene ? 'blau' : 'grau'}">${eigene ? 'eigene Liste' : 'mitgelieferte Vorgabe (Recherche, bis zur eigenen Liste)'}</span></div>
     <textarea id="ck-text" aria-label="Punkte der Checkliste" rows="24" class="breit mono" spellcheck="false">${esc(CL.alsText(CL.vorgabeFuer(CK.liste, CK.art, eigen, ckKatalog())))}</textarea>
     <p class="mut klein">„# Gruppe“, darunter je Zeile „P: …“ (Norm-Pflicht), „P-TAB: …“ (Pflicht laut TAB) oder „E: …“ (Empfehlung), Normbezug in [ ]. Wirkt auf offene Schritte.</p>
@@ -97,7 +97,7 @@ A.tzNeu = () => { const ort = $('#tz-ort')?.value.trim(), tab = $('#tz-tab')?.va
   speichere('einstellung', 'tabzuordnung', { [TB.ortFeld(ort)]: /^\d{5}$/.test(ort) ? { plz: ort, tab } : { ort, tab } }); UI.neuZeichnen(); };
 A.tzTab = el => { const alt = (hol('tabzuordnung') || {})[el.dataset.feld]; if (alt) speichere('einstellung', 'tabzuordnung', { [el.dataset.feld]: { ...alt, tab: el.value } }); };
 A.tzWeg = async el => { if (await frage('Zuordnung entfernen', 'Diesen eigenen Eintrag entfernen? Danach gilt wieder die mitgelieferte Zuordnung.', 'Entfernen')) { speichere('einstellung', 'tabzuordnung', { [el.dataset.feld]: null }); UI.neuZeichnen(); } };
-A.ckListe = el => { CK.liste = el.value; UI.neuZeichnen(); };
+A.ckListe = el => { CK.liste = el.value; if (CK.liste === 'ibn') CK.art = 'bma'; UI.neuZeichnen(); };
 A.ckArt = el => { CK.art = el.value; UI.neuZeichnen(); };
 A.ckSpeichern = async () => {
   const CL = await import('./checklisten.js'); let G;
@@ -179,7 +179,7 @@ const rvZeiten = e => Object.fromEntries(['abmelden', 'sperrfrist', 'fotofrist']
 function rvZeitSetzen(r, k, wert) {
   const alt = (hol('rollenrechte') || {})[r], z = { ...rvZeiten(alt), [k]: wert };
   if (wert === null || (k === 'abmelden' && !wert)) delete z[k];
-  const neu = F.ROLLEN_EINSTELLBAR.includes(r) && rvAngepasst(alt) ? { ...F.rollenVorgabe(r), abmelden: 0, sperrfrist: null, ...z } : Object.keys(z).length ? z : null;
+  const neu = F.ROLLEN_EINSTELLBAR.includes(r) && rvAngepasst(alt) ? { ...F.rollenVorgabe(r), tv: F.TAETIG_V, abmelden: 0, sperrfrist: null, ...z } : Object.keys(z).length ? z : null;
   speichere('einstellung', 'rollenrechte', { [r]: neu });
 }
 const HANDY = matchMedia(GRENZE);
@@ -215,12 +215,12 @@ function rollenVorgabenHtml() {
 A.rvSetzen = el => {
   const r = el.dataset.rolle, v = F.rollenVorgabe(r), L = new Set(v[el.dataset.art]);
   el.checked ? L.add(el.dataset.k) : L.delete(el.dataset.k);
-  speichere('einstellung', 'rollenrechte', { [r]: { ...v, [el.dataset.art]: [...L] } }); toast(`Vorgabe für ${r} gespeichert. Sie gilt ab dem nächsten Abgleich der Geräte.`); UI.neuZeichnen();
+  speichere('einstellung', 'rollenrechte', { [r]: { ...v, tv: F.TAETIG_V, [el.dataset.art]: [...L] } }); toast(`Vorgabe für ${r} gespeichert. Sie gilt ab dem nächsten Abgleich der Geräte.`); UI.neuZeichnen();
 };
 /** Startrecht eines Vorgangs je Rolle (23.12.2026): taetig = darf durchführen, selbst = auch ohne Zuweisung */
 A.rvStart = el => {
   const { rolle: r, v } = el.dataset, V = F.rollenVorgabe(r), ohne = L => L.filter(x => x !== v);
-  speichere('einstellung', 'rollenrechte', { [r]: { ...V, taetig: [...ohne(V.taetig), ...(el.value ? [v] : [])], selbst: [...ohne(V.selbst), ...(el.value === 'selbst' ? [v] : [])] } });
+  speichere('einstellung', 'rollenrechte', { [r]: { ...V, tv: F.TAETIG_V, taetig: [...ohne(V.taetig), ...(el.value ? [v] : [])], selbst: [...ohne(V.selbst), ...(el.value === 'selbst' ? [v] : [])] } });
   toast(`${r}: ${F.VORGAENGE[v]} – ${START.find(x => x[0] === el.value)[1]}.`); UI.neuZeichnen();
 };
 /** Automatisch abmelden je Rolle (21.12.2026): auch für Benutzer und Administrator; bei den übrigen Rollen bleiben die anderen Vorgaben erhalten (ein Feld je Rolle) */
@@ -229,7 +229,7 @@ A.rvAbmelden = el => {
   rvZeitSetzen(r, 'abmelden', m);
   toast(m ? `${r}: abmelden nach ${F.abmeldenText(m)} ohne Eingabe.` : `${r}: keine Vorgabe zum Abmelden.`);
 };
-A.rvTermine = el => { const r = el.dataset.rolle; speichere('einstellung', 'rollenrechte', { [r]: { ...F.rollenVorgabe(r), termine: el.value } }); toast(`${r}: ${F.TERMINE[el.value]}.`); UI.neuZeichnen(); };
+A.rvTermine = el => { const r = el.dataset.rolle; speichere('einstellung', 'rollenrechte', { [r]: { ...F.rollenVorgabe(r), tv: F.TAETIG_V, termine: el.value } }); toast(`${r}: ${F.TERMINE[el.value]}.`); UI.neuZeichnen(); };
 A.rvFotofrist = el => { const r = el.dataset.rolle, h = +el.value; rvZeitSetzen(r, 'fotofrist', h); toast(h ? `${r}: eigene Fotos bis ${F.fotofristText(h)} nach dem Hochladen löschen.` : `${r}: eigene Fotos nicht selbst löschen.`); };
 A.rvSperrfrist = el => { const r = el.dataset.rolle, t = el.value === '' ? null : +el.value; rvZeitSetzen(r, 'sperrfrist', t); toast(t === null ? `${r}: allgemeine Sperrfrist.` : `${r}: Sperrfrist ${sperrText(t)}.`); };
 A.rvAuslieferung = async () => {
@@ -299,7 +299,7 @@ async function benutzer(c) {
   const vorschlaege = PE_GRUPPEN.length ? `<div class="karte pe-vorschlaege"><h3>Vermutlich dieselbe Person (${PE_GRUPPEN.length})</h3>
     <ul class="knopfspalte">${PE_GRUPPEN.map((g, i) => `<li data-g="${i}"><span><b title="Dieser Name bleibt (im Dialog änderbar)">${esc(g.ziel.name)}</b> · ${g.eintraege.slice(1).map(e => esc(e.name)).join(' · ')} <small class="mut">(${esc(peGruende(g))})</small></span>
       <span class="knopfreihe"><button class="b mini primaer" data-a="peVorschlag" data-g="${i}">Zusammenführen …</button><button class="b mini" data-a="peVerschieden" data-g="${i}" title="Nicht mehr vorschlagen">Verschiedene Personen</button></span></li>`).join('')}</ul></div>` : '';
-  const offene = antraege.length ? `<div class="karte hinweis"><h3>Offene Registrierungen</h3><table class="liste eng"><tbody>${antraege.map(b => `<tr><td><b>${esc(b.name)}</b> (${esc(b.login)})<br><small class="mut">${de(b.antrag.datum)}${b.antrag.bemerkung ? ' – ' + esc(b.antrag.bemerkung) : ''}</small></td>
+  const offene = antraege.length ? `<div class="karte hinweis"><h3>Offene Registrierungen</h3><table class="liste eng"><tbody>${antraege.map(b => `<tr><td><b>${esc(b.name)}</b> (${esc(b.login)})<br><small class="mut">${de(b.antrag.datum)}${b.antrag.bemerkung ? ' – ' + escz(b.antrag.bemerkung) : ''}</small></td>
       <td><select id="rg-${b.id}" aria-label="Rolle">${F.ROLLEN.map(r => `<option ${r === 'Techniker' ? 'selected' : ''}>${r}</option>`).join('')}</select></td><td><button class="b mini primaer" data-a="rgFrei" data-id="${b.id}">Freigeben</button> <button class="b mini gefahr" data-a="rgAb" data-id="${b.id}">Ablehnen</button></td></tr>`).join('')}</tbody></table></div>` : '';
   const name = (e, i) => `<label class="check"><input type="checkbox" data-pe="${i}" aria-label="${esc(e.name)} auswählen" ${e.nurKonto ? 'hidden' : ''}> <span>${esc(e.name)}${e.person?.kuerzel || e.konto?.kuerzel ? ` <small class="mut">${esc(e.person?.kuerzel || e.konto.kuerzel)}</small>` : ''}</span></label>${e.vorschlag || inGruppe.has(e) ? ' <span class="marke gelb" title="Ähnliche Schreibweise – siehe Vorschläge oben">vermutlich dieselbe Person</span>' : ''}${e.person?.aktiv === false ? ' <span class="marke grau" title="Wird in Auswahllisten nicht mehr angeboten">als Techniker inaktiv</span>' : ''}${e.konto && e.konto.aktiv !== false && PE.namenMehrdeutig(e.konto, liste('person'), PE_KONTEN) ? ' <span class="marke rot pe-mehrdeutig" title="Ein anderes Konto oder eine Person eines anderen Kontos hat denselben Namen – „nur zugewiesene Anlagen“ erkennt dieses Konto erst über eine zugeordnete Person">⚠ Name mehrdeutig – bitte eine Person zuordnen</span>' : ''}${e.person?.aliase?.length ? `<br><small class="mut">auch: ${esc(e.person.aliase.join(', '))}</small>` : ''}`;
   const konto = e => { const b = e.konto, re = admin ? rechteText(b) : 'keine';
@@ -397,7 +397,7 @@ async function hubAnfragen() {
   const z = $('#hubanfragen'); if (!z) return;
   let r; try { r = await api('kopplung/anfragen'); } catch (e) { z.innerHTML = `<p class="mut">${esc(e.message)}</p>`; return; }
   const eigen = r.liste.find(a => a.eigen && ['offen', 'frei'].includes(a.status)), offen = r.darf ? r.liste.filter(a => a.status === 'offen') : [], zuletzt = r.liste.find(a => a.eigen && a.status === 'abgelehnt');
-  z.innerHTML = `${r.darf ? (offen.length ? `<table class="liste eng" id="ka-offen"><thead><tr><th>Angefordert</th><th>Konto</th><th>Gerät</th><th>Bemerkung</th><th></th></tr></thead><tbody>${offen.map(a => `<tr><td>${de(a.zeit)}</td><td>${esc(a.benutzer_name || '?')}</td><td>${esc(a.geraet || '')}</td><td><small>${esc(a.bemerkung || '')}</small></td>
+  z.innerHTML = `${r.darf ? (offen.length ? `<table class="liste eng" id="ka-offen"><thead><tr><th>Angefordert</th><th>Konto</th><th>Gerät</th><th>Bemerkung</th><th></th></tr></thead><tbody>${offen.map(a => `<tr><td>${de(a.zeit)}</td><td>${esc(a.benutzer_name || '?')}</td><td>${esc(a.geraet || '')}</td><td><small>${escz(a.bemerkung || '')}</small></td>
     <td class="aktionen"><button class="b mini primaer" data-a="kcTun" data-id="${esc(a.id)}" data-w="frei">Freigeben</button> <button class="b mini" data-a="kcTun" data-id="${esc(a.id)}" data-w="ablehnen">Ablehnen</button></td></tr>`).join('')}</tbody></table>` : '<p class="mut">Keine offenen Anfragen.</p>') : ''}
     ${z.dataset.nurFreigabe ? '' : `<p id="ka-eigen">${eigen ? (eigen.status === 'frei' ? `Deine Anfrage wurde von ${esc(eigen.von || '')} freigegeben. <button class="b primaer" data-a="kcAbholen" data-id="${esc(eigen.id)}">Code anzeigen (einmalig)</button>`
     : `Deine Anfrage vom ${de(eigen.zeit)}${eigen.geraet ? ' für „' + esc(eigen.geraet) + '“' : ''} wartet auf die Freigabe (Administrator oder wer Kopplungen freigeben darf). <button class="b mini" data-a="kcTun" data-id="${esc(eigen.id)}" data-w="zurueck">Zurückziehen</button>`)
@@ -405,7 +405,7 @@ async function hubAnfragen() {
 }
 A.kcNeu = async () => {
   const w = await dialog('Kopplungscode anfordern', `<p class="mut">Für die Android-App auf deinem Gerät. Die Anfrage gibt ein Administrator frei oder wer Kopplungen freigeben darf (als Administrator bekommst du den Code sofort); danach holst du hier einmalig den Einmal-Code ab (15 Minuten gültig) und gibst ihn in der App ein.</p>
-    <div class="raster">${felder([['name', 'Welches Gerät?', 'text', { platz: 'z. B. Diensthandy' }], ['bemerkung', 'Bemerkung', 'text']])}</div>`, { okText: 'Anfordern', beiOk: d => lesen(d.querySelector('form')) });
+    <div class="raster">${felder([['name', 'Welches Gerät?', 'text', { platz: 'z. B. Diensthandy' }], ['bemerkung', 'Bemerkung', 'textlang', { zeilen: 2 }]])}</div>`, { okText: 'Anfordern', beiOk: d => lesen(d.querySelector('form')) });
   if (!w) return;
   let x; try { x = await api('kopplung/anfragen', { methode: 'POST', daten: w }); } catch (e) { toast(e.message, 'fehler'); return hubAnfragen(); }
   if (x.status === 'frei') return codeAbholen(x.id);      // Administrator: ohne Freigabe (seit 1.5.3)
@@ -563,7 +563,7 @@ A.bnRechte = async el => {
     ${Object.entries({ ...F.STAMM_RECHTE, ...F.STAMM_ZUSATZ }).map(([k, t]) => `<label class="check"><input type="checkbox" data-rcs="${k}" ${(Array.isArray(r.stamm) ? r.stamm : F.rollenVorgabe(b.rolle).stamm).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}
     <p class="mut klein">Betrifft Anlegen, Bearbeiten und Löschen. Ohne das Recht, aber mit „vorschlagen“ wird eine Änderung zum Vorschlag, den jemand mit dem Recht übernimmt (Vorgänge › Änderungsvorschläge). Technische Daten der Anlage (Meldegruppen, Netzteile, Steuergruppen …) pflegen Prüfung, Inbetriebnahme und Einsätze weiter mit.</p></fieldset>
     <fieldset class="feld breit"><legend>Abweichende Tätigkeiten je Hersteller und Fabrikat</legend><p class="mut klein">Für Anlagen dieses Herstellers (und Fabrikats, wenn angegeben) gilt statt der Liste oben nur, was hier angekreuzt ist. Das genauere Fabrikat geht vor dem Hersteller.</p>
-    <table class="liste eng" id="rc-her"><thead><tr><th>Hersteller</th><th>Fabrikat</th><th>Erlaubte Tätigkeiten</th><th></th></tr></thead><tbody>${Object.entries(r.taetigHer || {}).map(([k, tl]) => herZeile(k, r.taetigV >= 3 ? tl : F.taetigErgaenzen(tl), H)).join('')}</tbody></table>
+    <table class="liste eng" id="rc-her"><thead><tr><th>Hersteller</th><th>Fabrikat</th><th>Erlaubte Tätigkeiten</th><th></th></tr></thead><tbody>${Object.entries(r.taetigHer || {}).map(([k, tl]) => herZeile(k, F.taetigHerListe(tl, r.taetigV), H)).join('')}</tbody></table>
     <datalist id="rc-herl">${[...new Set([...H, ...F.herstellerListe()])].map(h => `<option value="${esc(h)}">`).join('')}</datalist><button type="button" class="b klein" id="rc-herneu">＋ Regel</button></fieldset>
     <fieldset class="feld breit" id="rc-dok"><legend>Dokumente</legend><label class="check"><input type="checkbox" id="rc-dokalle" ${Array.isArray(r.dok) ? '' : 'checked'}> Vorgabe der Rolle</label><br>
     ${Object.entries(F.DOK_RECHT_NAMEN).map(([k, t]) => `<label class="check"><input type="checkbox" data-rcd="${k}" ${(Array.isArray(r.dok) ? r.dok : F.rollenVorgabe(b.rolle).dok).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}
@@ -577,10 +577,10 @@ A.bnRechte = async el => {
     breit: true, beiOk: async d => {
       const sel = id => [...$('#' + id, d).selectedOptions].map(o => o.value);
       const rechte = { kunden: sel('rc-k'), anlagen: sel('rc-a'), typen: sel('rc-t'), hersteller: sel('rc-h'), zugewiesen: $('#rc-zug', d).checked, ...($('#rc-alle', d).checked ? {} : { taetig: [...[...d.querySelectorAll('[data-rcw]')].filter(s => s.value).map(s => s.dataset.rcw), ...[...d.querySelectorAll('[data-rct]:checked')].map(c => c.dataset.rct)],
-        selbst: [...d.querySelectorAll('[data-rcw]')].filter(s => s.value === 'selbst').map(s => s.dataset.rcw), taetigV: 3 }) };
+        selbst: [...d.querySelectorAll('[data-rcw]')].filter(s => s.value === 'selbst').map(s => s.dataset.rcw), taetigV: F.TAETIG_V }) };
       const her = {};
       for (const tr of d.querySelectorAll('#rc-her tbody tr')) { const h = tr.querySelector('[data-hr="h"]').value.trim(), m = tr.querySelector('[data-hr="m"]').value.trim(); if (!h) continue; her[m ? `${h}|${m}` : h] = [...tr.querySelectorAll('[data-hr="t"]:checked')].map(c => c.value); }
-      if (Object.keys(her).length) Object.assign(rechte, { taetigHer: her, taetigV: 3 });
+      if (Object.keys(her).length) Object.assign(rechte, { taetigHer: her, taetigV: F.TAETIG_V });
       if (!$('#rc-stammalle', d).checked) rechte.stamm = [...d.querySelectorAll('[data-rcs]:checked')].map(c => c.dataset.rcs);   // 20.12.2026
       if (!$('#rc-dokalle', d).checked) rechte.dok = [...d.querySelectorAll('[data-rcd]:checked')].map(c => c.dataset.rcd);   // 16.12.2026 (2.6, 7)
       if (!$('#rc-verwalle', d).checked) rechte.verw = [...d.querySelectorAll('[data-rcv]:checked')].map(c => c.dataset.rcv);   // 21.12.2026
@@ -602,10 +602,10 @@ A.bnBearb = el => bnDialog(JSON.parse(el.dataset.w));
 const LISTEN_NAMEN = { art: 'Wartungsarten', punkt: 'Prüfergebnisse (Prüfpunkte, Steuergruppen, Geräte)', zustand: 'Anlagenzustände', frist: 'Austauschfristen Melder (Jahre)',
   din: 'Überbrückungszeiten BMA (h)', emaDin: 'Überbrückungszeiten EMA (h)', faktor: 'Bemessungsfaktor (erster Eintrag = Vorbelegung)',
   auftragstatus: 'Auftragsstatus (letzter Eintrag = erledigt)', vertrag: 'Vertragsarten', terminart: 'Terminarten (Anlage, Auftrag, eigene Termine)', zone: 'Fahrzonen',
-  kundenrolle: 'Kundenrollen (Vorschläge; Rolle ist frei eingebbar)', emaAlarm: 'EMA Alarmtypen', emaMelder: 'EMA Meldertypen', kabel: 'Kabeltypen (Blockschaltbild)' };
+  kundenrolle: 'Kundenrollen (Vorschläge; Rolle ist frei eingebbar)', emaAlarm: 'EMA Alarmtypen', emaMelder: 'EMA Meldertypen', kabel: 'Kabeltypen (Blockschaltbild)', steuerart: 'Weitere Steuerungsarten' };
 /** Themen der Auswahllisten (Seite „Auswahllisten“, Neuordnung 20.12.2026) */
 const LISTEN_GRUPPEN = [['Prüfung und Wartung', ['art', 'punkt', 'zustand', 'frist']], ['Energieversorgung', ['din', 'emaDin', 'faktor']], ['Aufträge und Termine', ['auftragstatus', 'vertrag', 'terminart', 'zone']],
-  ['Kunden', ['kundenrolle']], ['Einbruchmeldeanlagen', ['emaAlarm', 'emaMelder']], ['Blockschaltbild', ['kabel']]];
+  ['Kunden', ['kundenrolle']], ['Einbruchmeldeanlagen', ['emaAlarm', 'emaMelder']], ['Blockschaltbild', ['kabel']], ['Steuergruppen', ['steuerart']]];
 const HGRUPPEN = { hersteller: 'Brandmeldeanlagen', emaHersteller: 'Einbruchmeldeanlagen', ueHersteller: 'Übertragungseinrichtungen' };
 let LE = null;
 addEventListener('hashchange', () => { LE = null; });
@@ -621,6 +621,7 @@ function listen(c, teil = LE?.teil || 'listen') {
   const H = LE.h[LE.gruppe]; LE.hs = Math.max(0, Math.min(LE.hs, H.length - 1)); const x = H[LE.hs];
   LE.as = Math.max(0, Math.min(LE.as, LE.ak.length - 1)); const y = LE.ak[LE.as], E = LE.l[LE.ls];
   LE.sg = Math.max(0, Math.min(LE.sg, LE.sy.length - 1)); const SG = LE.sy[LE.sg], SW = SG ? SG.werte : []; LE.ss = Math.max(0, Math.min(LE.ss, SW.length - 1)); const sym = SW[LE.ss];
+  const gew = (id, i) => LE.pos?.[id] === i ? 'selected' : '';
   const knopf = (akt, w, text, an = true) => `<button type="button" class="b mini" data-a="${akt}" data-w="${w}" ${an ? '' : 'disabled'}>${text}</button>`;
   const fuss = k => `<p class="knopfreihe links"><button class="b primaer" data-a="leSpeichern" data-k="${k}">Liste speichern</button> <span class="mut" id="le-m-${k}">${esc(LE.m[k] || '')}</span></p>`;
   const K = {
@@ -628,16 +629,16 @@ function listen(c, teil = LE?.teil || 'listen') {
       <select data-c="leGruppe" aria-label="Art der Anlagen">${Object.entries(HGRUPPEN).map(([k, n]) => `<option value="${k}" ${k === LE.gruppe ? 'selected' : ''}>${n}</option>`).join('')}</select></p>
       <div class="hed"><div><label for="le-hh">Hersteller</label><select id="le-hh" size="8" data-c="leWahl" data-w="hs">${H.map((h, i) => `<option value="${i}" ${i === LE.hs ? 'selected' : ''}>${esc(h.n)}${leBenutzt(h.n) ? ` (${leBenutzt(h.n)})` : ''}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leH', 'neu', 'Neu')}${knopf('leH', 'um', 'Umbenennen', !!x)}${knopf('leH', 'weg', 'Entfernen', !!x)}</p></div>
-      <div><label for="le-ht">Typen${x ? ' von ' + esc(x.n) : ''}</label><select id="le-ht" size="8">${(x ? x.t : []).map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select>
+      <div><label for="le-ht">Typen${x ? ' von ' + esc(x.n) : ''}</label><select id="le-ht" size="8" data-c="leMerk">${(x ? x.t : []).map((t, i) => `<option value="${i}" ${gew('le-ht', i)}>${esc(t)}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leH', 'tneu', 'Neu', !!x)}${knopf('leH', 'tum', 'Umbenennen', !!(x && x.t.length))}${knopf('leH', 'tweg', 'Entfernen', !!(x && x.t.length))}</p></div></div>${fuss('h')}</div>`,
     a: `<div class="karte" id="le-a"><h3>Akkus: Hersteller und Typen</h3><p class="mut klein">Auswahl bei den Akkus eines Netzteils. Kapazität je Akku in Ah – der gewählte Typ trägt sie beim Netzteil ein.</p>
       <div class="hed"><div><label for="le-ah">Hersteller</label><select id="le-ah" size="7" data-c="leWahl" data-w="as">${LE.ak.map((h, i) => `<option value="${i}" ${i === LE.as ? 'selected' : ''}>${esc(h.n)}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leA', 'neu', 'Neu')}${knopf('leA', 'um', 'Umbenennen', !!y)}${knopf('leA', 'weg', 'Entfernen', !!y)}</p></div>
-      <div><label for="le-at">Typen${y ? ' von ' + esc(y.n) : ''}</label><select id="le-at" size="7">${(y ? y.t : []).map((t, i) => `<option value="${i}">${esc(t.t)}${t.kap ? ' – ' + esc(String(t.kap).replace('.', ',')) + ' Ah' : ''}</option>`).join('')}</select>
+      <div><label for="le-at">Typen${y ? ' von ' + esc(y.n) : ''}</label><select id="le-at" size="7" data-c="leMerk">${(y ? y.t : []).map((t, i) => `<option value="${i}" ${gew('le-at', i)}>${esc(t.t)}${t.kap ? ' – ' + esc(String(t.kap).replace('.', ',')) + ' Ah' : ''}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leA', 'tneu', 'Neu', !!y)}${knopf('leA', 'tum', 'Ändern', !!(y && y.t.length))}${knopf('leA', 'tweg', 'Entfernen', !!(y && y.t.length))}</p></div></div>${fuss('a')}</div>`,
     l: `<div class="karte" id="le-l"><h3>Listen nach Thema</h3><p class="mut klein">Links die Liste wählen, rechts ihre Einträge bearbeiten. „Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ legen Mängel an und sollten erhalten bleiben. Terminarten, die mit „Wartung“ oder „Inspektion“ beginnen, zählen als Prüfungstermin (Quartal, Zuweisung). ${anleitungA('bedienung-listen')}</p>
       <div class="hed"><div><label for="le-ll">Liste</label><select id="le-ll" size="12" data-c="leWahl" data-w="ls">${LISTEN_GRUPPEN.map(([g, K]) => `<optgroup label="${esc(g)}">${K.map(k => `<option value="${k}" ${k === LE.ls ? 'selected' : ''}>${esc(LISTEN_NAMEN[k])} (${LE.l[k].length})</option>`).join('')}</optgroup>`).join('')}</select></div>
-      <div><label for="le-le">Einträge</label><select id="le-le" size="8">${E.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select>
+      <div><label for="le-le">Einträge</label><select id="le-le" size="8" data-c="leMerk">${E.map((t, i) => `<option value="${i}" ${gew('le-le', i)}>${esc(t)}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leL', 'neu', 'Neu')}${knopf('leL', 'um', 'Umbenennen', !!E.length)}${knopf('leL', 'weg', 'Entfernen', !!E.length)}${knopf('leL', 'auf', '▲', E.length > 1)}${knopf('leL', 'ab', '▼', E.length > 1)}</p></div></div>${fuss('l')}</div>`,
     s: `<div class="karte" id="le-s"><h3>Symbole in Plänen und Blockschaltbild</h3><p class="mut klein">Gruppen, Reihenfolge und ausgeblendete Symbole in „Symbol wählen“. ${anleitungA('bedienung-listen')}</p>
       <div class="hed"><div><label for="le-sg">Gruppen</label><select id="le-sg" size="9" data-c="leWahl" data-w="sg">${LE.sy.map((g, i) => `<option value="${i}" ${i === LE.sg ? 'selected' : ''}>${esc(g.name)} (${g.werte.filter(w => !w[2]).length}${g.werte.some(w => w[2]) ? ' + ' + g.werte.filter(w => w[2]).length + ' ausgeblendet' : ''})</option>`).join('')}</select>
@@ -687,7 +688,7 @@ A.leGT = async el => {
   }
   speichere('einstellung', 'listen', { geraetetypen: L }); toast('Gerätetypen gespeichert.'); leNeu({ gt: 'Gespeichert.' });
 };
-const leNeu = (m = {}) => { LE.m = m; const c = $('#einh'); if (c) listen(c, LE.teil); };
+const leNeu = (m = {}) => { LE.m = m; LE.pos = {}; const c = $('#einh'); if (c) listen(c, LE.teil); };
 const leIdx = id => { const s = $('#' + id); return s && s.value !== '' ? +s.value : -1; };
 /** Name erfragen: nicht leer, höchstens 60 Zeichen, noch nicht in der Liste */
 async function leName(titel, alt, liste, feld = 'Name') {
@@ -714,6 +715,8 @@ A.leS = async el => {
 };
 A.leSymSpeichern = () => { speichere('einstellung', 'listen', { symbole: PL.symbolEinstellung(LE.sy) }); toast('Symbole gespeichert.'); leNeu({ s: 'Gespeichert.' }); };
 A.leSymVorgabe = async () => { if (!await frage('Vorgabe wiederherstellen', 'Gruppen, Reihenfolge und ausgeblendete Symbole auf die Vorgabe zurücksetzen?', 'Zurücksetzen')) return; speichere('einstellung', 'listen', { symbole: null }); LE.sy = PL.symbolOrdnung(F.MELDERTYPEN, null); LE.sg = 0; LE.ss = 0; toast('Vorgabe wiederhergestellt.'); leNeu({ s: 'Vorgabe wiederhergestellt.' }); };
+/** Gewählten Eintrag (Listen ohne eigene Aktion) merken: zeichnet der Abgleich die Seite neu, bleibt er gewählt; leNeu() hebt die Wahl auf */
+A.leMerk = el => { LE.pos = { ...LE.pos, [el.id]: +el.value }; };
 A.leGruppe = el => { LE.gruppe = el.value; LE.hs = 0; leNeu(); };
 A.leWahl = el => { LE[el.dataset.w] = el.dataset.w === 'ls' ? el.value : +el.value; if (el.dataset.w === 'sg') LE.ss = 0; leNeu(['sg', 'ss'].includes(el.dataset.w) ? { s: LE.m.s || '' } : {}); };
 A.leH = async el => {
@@ -751,7 +754,7 @@ A.leL = async el => {
     if (i < 0) { toast('Bitte zuerst einen Eintrag in der Liste anklicken.', 'fehler'); return; }
     if (w === 'um') { const n = await leName('Eintrag umbenennen', E[i], E, 'Eintrag'); if (!n) return; E[i] = n; }
     else if (w === 'weg') E.splice(i, 1);
-    else { const j = i + (w === 'auf' ? -1 : 1); if (j < 0 || j >= E.length) return; [E[i], E[j]] = [E[j], E[i]]; leNeu(); const s = $('#le-le'); if (s) s.value = String(j); return; }
+    else { const j = i + (w === 'auf' ? -1 : 1); if (j < 0 || j >= E.length) return; [E[i], E[j]] = [E[j], E[i]]; leNeu(); const s = $('#le-le'); if (s) { s.value = String(j); A.leMerk(s); } return; }
   }
   leNeu();
 };

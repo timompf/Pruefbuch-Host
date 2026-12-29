@@ -1,7 +1,7 @@
 // BMA Servicebuch – Revisionen der Prüf- und Einsatzprotokolle: ein abgeschlossenes Protokoll wieder öffnen,
 // ändern, neu unterschreiben und abschließen. Die frühere Fassung bleibt erhalten (R01, R02 …). Der Server sichert die gültige Fassung selbst
 // (rev.basis) und vergibt die Nummern; ohne Verbindung arbeitet das Gerät mit seiner eigenen Sicherung weiter.
-import { A, UI, esc, de, dialog, frage, felder, lesen, toast, jetztIso, pad, uid } from './kern.js';
+import { A, UI, esc, escz, de, dialog, frage, felder, lesen, toast, jetztIso, pad, uid } from './kern.js';
 import { S, hol, speichere, api, liste, NACH_ABGLEICH, abschluesseLesen, abschluesseSchreiben } from './speicher.js';
 import * as F from './fach.js';
 import { sigHtml, hatSig, sigBinden } from './signatur.js';
@@ -36,7 +36,7 @@ export const revKnopf = (art, x) => revErlaubt(x) ? `<button class="b" data-a="r
 /** Hinweisleiste in der Bearbeitung */
 export function revZeile(art, x) {
   if (!inRev(x)) return '';
-  return `<div class="karte hinweis revbar" id="revbar"><b>Protokoll in Bearbeitung – Revision ${revName(revNr(x))}</b>${x.rev.grund ? ' · ' + esc(x.rev.grund) : ''}${x.rev.bem ? ' · ' + esc(x.rev.bem) : ''}
+  return `<div class="karte hinweis revbar" id="revbar"><b>Protokoll in Bearbeitung – Revision ${revName(revNr(x))}</b>${x.rev.grund ? ' · ' + esc(x.rev.grund) : ''}${x.rev.bem ? ' · ' + escz(x.rev.bem) : ''}
     <br><span class="mut">Begonnen ${de(x.rev.seit)} von ${esc(x.rev.von || '')}. Bis zum erneuten Abschließen gilt die bisherige Fassung ${revName(revNr(x) - 1)}. Zum Abschließen muss der Techniker neu unterschreiben.</span>
     <div class="knopfreihe"><button class="b klein" data-a="revAlt" data-art="${art}" data-id="${x.id}" data-nr="${revNr(x) - 1}">Bisherige Fassung ansehen</button>
     <button class="b klein gefahr" data-a="revVerwerfen" data-art="${art}" data-id="${x.id}">Bearbeitung verwerfen</button></div></div>`;
@@ -57,7 +57,7 @@ export async function revBeginnen(art, x, { vorbelegt = null, hinweis = '', bem 
   const n = revNr(x) + 1;
   const w = await dialog('Protokoll bearbeiten', `<p>Das abgeschlossene Protokoll wird wieder geöffnet. Beim erneuten Abschließen entsteht die Fassung <b>${revName(n)}</b>; dafür ist eine neue Unterschrift des Technikers nötig.
     Die bisherige Fassung ${revName(n - 1)} bleibt erhalten und gilt bis dahin weiter. „Bearbeitung verwerfen“ stellt sie wieder her.</p>${hinweis ? `<p class="hinweis">${esc(hinweis)}</p>` : ''}
-    <div class="raster">${felder([['grund', 'Begründung (freiwillig)', 'wahl', { werte: REV_GRUENDE.filter(g => g !== ZUSAMMEN_GRUND) }], ['bem', 'Bemerkung (freiwillig)', 'text', { max: 500, breit: true }]], { bem }, 'rv-')}</div>`, { okText: 'Bearbeiten', beiOk: d => lesen(d) });
+    <div class="raster">${felder([['grund', 'Begründung (freiwillig)', 'wahl', { werte: REV_GRUENDE.filter(g => g !== ZUSAMMEN_GRUND) }], ['bem', 'Bemerkung (freiwillig)', 'textlang', { zeilen: 2, max: 500 }]], { bem }, 'rv-')}</div>`, { okText: 'Bearbeiten', beiOk: d => lesen(d) });
   if (!w) return false;
   const basis = { ...x }; delete basis.id; delete basis._v; delete basis.rev;
   // html immer mitsenden: nach einem zweiten Abschluss hat der Server evtl. noch das Protokoll der Fassung davor (P4.4)

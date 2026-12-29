@@ -5,6 +5,89 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Steuerungen und Steuergruppen (29.12.2026)
+- **Übersicht der Steuergruppen neu:** je Gruppe eine Zeile mit Nummer, Art, Auslöser, Ausgang und letzter Prüfung, geordnet nach Art. **Ein Klick klappt die Einzelheiten auf** und öffnet nicht mehr das Bearbeiten; „Bearbeiten“ ist ein eigener Knopf in der Zeile. „Angaben fehlen“ zeigt unvollständige Gruppen, ab zehn Gruppen gibt es eine Suche. Gleich in Anlagentechnik und Vorgang.
+- **Neue Steuerungsarten in Gruppen**, darunter eigene Arten für Übertragung Brand, Störung, Abschaltung, Sabotage und Technik. Ältere Einträge „ÜE-Meldung“ zeigt das Programm nach ihrer Meldung an. Eigene Arten: Einstellungen › Kataloge › Auswahllisten.
+- **Ausgang:** potentialfrei, 24 V, 12 V, 230 V schaltend oder Bus/Schnittstelle, dazu Strom, Kontaktart, Arbeits- oder Ruhestrom, Leitungsüberwachung, Rückmeldung, Nummer an der Zentrale und Ziel der Meldung. Der Dialog zeigt nur passende Felder.
+- **Import:** Esser, Hekatron, Hertek, Notifier NF und INSPIRE liefern je nach Datei Nummer, Art, Auslöser, Ausgang und Anschluss. Bekannte Auslöser kommen in die Steuermatrix. An vorhandenen Gruppen füllt der Import nur leere Felder.
+- **Übertragungsgeräte:** Die Meldung „Störung“ bekommt beim Anlegen gleich ihre Zuordnung in der Steuermatrix.
+- Wartung, Protokoll und Dokumente zeigen Nummer, Auslöser und Ausgang der Steuergruppe.
+- Dateien: `web/js/steuerarten.js`, `web/js/steuerdialog.js`, `web/js/steuerliste.js` (neu), `web/js/steuergruppen.js`, `web/js/sgkarte.js`, `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/importe.js`, `web/js/importzusammen.js`, `web/js/esserbericht.js`, `web/js/datacenter.js`, `web/js/integralxml.js`, `lib/importe.py`, `web/js/pruefung.js`, `web/js/protokoll.js`, `web/js/dokument.js`, `web/js/steuermatrixui.js`, `web/js/einstellungen.js`, `web/sw.js`, `web/app.css`, `web/wiki.json`
+
+### Import mit echten Herstellerdateien geprüft (29.12.2026)
+- **Behoben – Hekatron Integral, Teilnehmerdaten als XML:** Meldergruppen, Steuerungen und Eingänge kamen mit einer um 1 zu niedrigen Nummer an. **Anlagen, deren Melder aus dieser XML-Datei stammen, bitte prüfen;** CSV und DataCenter waren richtig.
+- **Behoben – DataCenter „Text“ (.txt):** Die Datei wird jetzt gelesen.
+- **Steuerungen ohne Text** („Steuerung 104“) bleiben einzelne Gruppen und stehen nach Nummer geordnet. Namen werden nicht mehr abgeschnitten, „kein Zusatztext“ ist kein Name mehr.
+- **Neue Arten:** Türsteuerung, Anzeige/Tableau, Musikabschaltung, Jalousie/Sonnenschutz und Reserve für nicht belegte Ausgänge. Der Import erkennt sie, dazu Brandschutztore, Hausruf, Wählgeräte und Signalgeber am Ringbus.
+- Eine Hekatron-Revisionsliste im Melder-Import nennt jetzt den richtigen Ort zum Einlesen.
+- Dateien: `web/js/integralxml.js`, `web/js/importe.js`, `web/js/steuergruppen.js`, `web/js/steuerarten.js`, `lib/importe.py`; Tests `tests/integralxml_test.mjs`, `tests/steuergruppen_test.mjs`, `tests/steuerarten_test.mjs`.
+
+### Netzteil mit Zentrale verknüpfen (29.12.2026)
+- **„Gehört zu Zentrale“** im Netzteil: Das Netzteil einer Zentrale braucht weder Hersteller noch Typ. Zu jeder Zentrale gehört höchstens ein Netzteil; belegte Zentralen sind gesperrt und nennen ihr Netzteil. Die Übersichten der Netzteile und Geräte zeigen die Verknüpfung.
+- Eingelesene Netzgeräte werden gleich mit ihrer Zentrale verknüpft. Im Geräteverzeichnis zählt das Netzteil einer Zentrale nicht extra.
+- Dateien: `web/js/netzzentrale.js` (neu), `web/js/anlagelisten.js`, `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/importzentrale.js`, `web/js/geraete.js`, `web/sw.js`, `web/wiki.json`; Tests `tests/netzzentrale_test.mjs`, `tests/browser_netz_zentrale.py`.
+
+### Anlage schneller anlegen (29.12.2026)
+- **Alle Übersichten zeigen das Wichtigste in der Zeile:** Netzteile (Akku, Überbrückung, Akkutausch), Geräte, Bereiche und weitere Listen, an der Anlage und im Vorgang. Ein Klick klappt die Einzelheiten auf, „Bearbeiten“ ist ein eigener Knopf.
+- **„Mehrere anlegen“** für Netzteile, Steuergruppen, Bereiche und Geräte; für Meldegruppen jetzt auch im Vorgang. Enter führt zur nächsten Zeile, Nummer und gleichbleibende Angaben kommen mit, Zeilen aus Excel lassen sich einfügen.
+- **„Speichern und neu“** legt gleich den nächsten Eintrag an, **„Kopieren“** gibt es auch bei Netzteilen und Geräten.
+- **Steuergruppe:** Die nächste Nummer ist vorgeschlagen, die Bezeichnung ist freiwillig. Steht bei älteren Einträgen nur eine Zahl als Name, zeigt das Programm sie als Nummer.
+- **Inbetriebnahme › Anlage:** Die Reiter zeigen die Anzahl der Einträge, „Weiter“ führt zum nächsten Reiter. Der Netzteil-Dialog ist gegliedert, Messwerte stehen getrennt.
+- Beim Anlegen am PC steht der Cursor im ersten Feld.
+- **Behoben:** Änderungen an vorhandenen Einträgen weiterer Listen (z. B. bei Rauch- und Wärmeabzug) gingen beim Abschluss verloren. Am Handy blieb „Mehr“ nach der Auswahl eines Reiters offen.
+- Dateien: `web/js/eintragsliste.js`, `web/js/mehrere.js`, `web/js/anlagelisten.js` (neu), `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/steuerliste.js`, `web/js/steuerdialog.js`, `web/js/steuerarten.js`, `web/js/steuergruppen.js`, `web/js/kern.js`, `web/js/leiste.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`
+### Notizen und Bemerkungen in jedem Schritt (29.12.2026)
+- **Knopf „Notizen“ im Kopf jedes Schritts**, in jedem Abschnitt, mit der Zahl der Einträge (am Handy neben „⋯“). Auf den Seiten des Auftrags gilt er dem Auftrag.
+- **„Nur für mich“:** Notizen, die nur das eigene Konto sieht, auf allen eigenen Geräten. Sie kommen nie in ein Protokoll und bleiben nach dem Abschluss änderbar.
+- **„Bemerkung“:** für alle Kollegen, mit Haken „ins Protokoll“. Vor dem Abschließen zeigt die Karte „Bemerkungen fürs Protokoll“ alle Bemerkungen zum Anhaken. Neue Bemerkungen sind zunächst ohne Haken.
+- Einträge lassen sich bearbeiten und nennen die Stelle, an der sie entstanden.
+- **Geändert:** Der Abschnitt „Notizen“ zeigt nur noch eigene Notizen. Bisherige gemeinsame Notizen und To-dos stehen unter „Bemerkungen“, nichts wird nachträglich privat.
+- **Behoben:** Bemerkungen fehlten im Protokoll von Wartung und Inspektion.
+- **Reihenfolge:** zuerst den Server aktualisieren, dann App und Laptops; ein älterer Server nimmt Notizen „nur für mich“ nicht an.
+- Dateien: `web/js/notizenui.js` (neu), `web/js/notizen.js`, `web/js/phasenteile.js`, `web/js/phasen.js`, `web/js/auftrag.js`, `web/js/ibn.js`, `web/js/einsatz.js`, `web/js/pruefung.js`, `web/js/protokoll.js`, `web/js/speicher.js`, `web/app.css`, `web/wiki.json`, `server.py`, `lib/kopplung.py`. Tests: `server_test_eigennotiz`, `browser_notizen_schritte` (neu), `notizen_test`
+
+### Zeilenumbrüche in allen Notizen und Bemerkungen (29.12.2026)
+- **Enter macht einen Umbruch** in jedem Notiz-, Bemerkungs- und Kommentarfeld. Die kurzen Felder in Listen und Tabellen (z. B. Bemerkung am Prüfpunkt) bleiben eine Zeile hoch und wachsen mit dem Text.
+- **Umbrüche bleiben erhalten** in Listen, an Kunde, Objekt und Anlage, in Protokollen und Dokumenten; ebenso bei Mängeltexten.
+- **Behoben:** Die Bemerkung zur Abstellung eines Mangels wurde in der Mängelliste ungeschützt als HTML ausgegeben.
+- Dateien: `web/js/kern.js` (`escz`, `zeilenFeld`), die Seiten mit solchen Feldern, `web/app.css`, `tests/browser_umbrueche.py` (neu)
+
+### Angefangene Eingaben bleiben stehen (29.12.2026)
+- **Behoben:** Tippte man neben ein Feld, zeichnete der wartende Abgleich die Seite neu und löschte Text, den erst ein Knopf speichert (z. B. eine Notiz in der App). Der Text bleibt jetzt stehen, ebenso wenn ein Häkchen oder eine Auswahl die Seite neu zeichnet.
+- Dateien: `web/js/kern.js` (`eingabenSichern`, `eingabenHerstellen`), `web/js/app.js`, `web/js/ibn.js`, `tests/browser_eingaben_halten.py` (neu)
+
+### Auswahllisten: gewählter Eintrag bleibt gewählt (29.12.2026)
+- **Behoben:** Zeichnete der Abgleich die Einstellungen im Hintergrund neu, ging der gewählte Eintrag in Auswahllisten und Typenlisten verloren; „Entfernen“ tat dann nichts.
+- Dateien: `web/js/einstellungen.js`, `tests/browser_terminarten.py`
+### Vorgang „Aufschaltung“ (29.12.2026)
+- **Neuer Vorgang „Aufschaltung“** an der Anlage, als Schritt im Auftrag und als Terminart. Beim Anlegen wählt man **Feuerwehr (über Konzessionär)** oder **Notruf- und Serviceleitstelle (NSL)**; das Ziel lässt sich später ändern.
+- **Feuerwehr:** Es gilt die ganze Checkliste „Abnahme & Aufschaltung“ mit den Punkten der geltenden TAB. Nichts ist vorangekreuzt.
+- **NSL:** kurze eigene Checkliste ohne TAB, bei Einbruchmeldeanlagen mit Sabotage und Scharf/Unscharf. Änderbar unter Einstellungen › Kataloge › Checklisten & TAB.
+- **Die Checkliste „Abnahme & Aufschaltung“ steht nicht mehr in der Inbetriebnahme.** Sie erscheint im Auftrag, sobald eine Aufschaltung zur Feuerwehr angelegt ist.
+- **Brandmeldeanlage:** Ausführungsunterlagen, vollständige Montage und Errichterbescheinigung stehen jetzt in den Prüfpunkten der Inbetriebnahme, auch ohne Aufschaltung. Sind sie dort mit „OK“ geprüft, hakt eine danach angelegte Aufschaltung sie gleich ab.
+- **Schon Ausgefülltes bleibt:** Haken laufender Inbetriebnahmen gehen in die Aufschaltung über; ohne Aufschaltung stehen sie im Protokoll der Inbetriebnahme. Abgeschlossene Inbetriebnahmen und ihre Protokolle bleiben unverändert.
+- **Anlagen ohne Feuerwehr-Punkte (EMA, SAA, RWA, FSA, Sicherheitsbeleuchtung, sonstige):** „Dokumentation“ und „Übergabe und Abnahme“ stehen wieder bei den Prüfpunkten der Inbetriebnahme; erledigte Punkte werden dorthin übernommen.
+- **Abschluss** mit Konzessionär bzw. NSL, Datum und Unterschrift; danach Aufschaltungsprotokoll. Die Anlage zeigt „Feuerwehr (…) seit …“.
+- **Starten:** Projektleiter und Admin selbst, Techniker nach Zuweisung, Monteur nicht; einstellbar in der Rechteverwaltung.
+- Im Kopf eines Vorgangs steht der Titel nicht mehr doppelt, wenn er so heißt wie der Vorgang.
+- Dateien: `web/js/aufschaltung.js`, `web/js/aufschaltungui.js` (neu), `web/js/phasen.js`, `kette.js`, `startknopf.js`, `vorbelegung.js`, `terminarten.js`, `auftragsbuch.js`, `app.js`, `anlage.js`, `fach.js`, `rollenrechte.js`, `einstellungen.js`, `einsatz.js`, `protokoll.js`, `phasenteile.js`, `auftrag.js`, `ibn.js`, `kurzhinweis.js`, `dokument.js`, `checklisten.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `server.py`. Tests: `aufschaltung_test`, `browser_aufschaltung` (neu)
+### „Mein Bereich“: ein Eintrag je Auftrag (29.12.2026)
+- **„Meine Vorgänge“ entfällt.** „Meine Aufträge“ zeigt je Auftrag genau eine Zeile: Schritte mit Stand, laufender Schritt, Ablaufstand, Frist. Der Klick auf die Zeile öffnet den Auftrag. Suche und Filter sind dorthin gewandert.
+- Wartungen und Einsätze ohne Auftrag stehen als eine Zeile, z. B. „Wartung – BMZ Halle“.
+- **Dringend:** Fällige Aufgaben stehen unter ihrem Auftrag statt als eigene Einträge.
+- Filter „Stand“ nutzt dieselben Namen wie die Marke am Auftrag (in Arbeit, pausiert, geplant, fertig gemeldet).
+- Dateien: `web/js/meinliste.js`, `web/js/meinbereich.js`, `web/js/heute.js`, `web/app.css`, `web/wiki.json`. Tests: `meinliste_test`, `browser_mein`, `browser_fertigmelden`, `browser_auftrag_einheitlich`
+### Mehrere Techniker je Auftrag und Anlage, Hauptzuständiger (29.12.2026)
+- **Mehrere Techniker:** Im Auftrag unter „Planung“ steht je Techniker eine Zeile, „＋ Techniker“ fügt weitere hinzu. Hat der Auftrag mehrere Anlagen, lassen sich in der Übersicht unter „Anlagen“ auch jeder Anlage Techniker zuweisen. Alle Zugewiesenen sehen den Auftrag in „Mein Bereich“, starten ihre Schritte und buchen.
+- **Hauptzuständig:** Schalter je Techniker, für den ganzen Auftrag oder eine Anlage. Dann kennzeichnet nur er Stunden und Material als nachgewiesen (verbucht) und ändert oder löscht verbuchte Zeilen. Seine eigenen Stunden bucht weiter jeder. Ohne Hauptzuständigen bleibt alles wie bisher.
+- **Je Anlage:** Stunden, Material, Aufgaben und Berichte lassen sich einer Anlage oder dem ganzen Auftrag zuordnen und danach filtern. Neuer Abschnitt Arbeiten › „Je Anlage“ mit Summen je Anlage und Ausdruck. Bei mehreren Anlagen gilt eine Stundenzeile je Tag, Techniker und Anlage.
+- **Behoben:** Meldete man sich am Laptop oder in der App nach abgelaufener Sperrfrist mit Verbindung zum Server an, konnte sich das Gerät sofort wieder sperren (`lib/kopplung.py`).
+- Ältere Buchungen ohne gewählte Anlage zählen wie bisher zur ersten Anlage des Auftrags.
+- Dateien: `web/js/zuweisung.js`, `web/js/zuweisungui.js`, `web/js/jeanlage.js` (neu), `server.py`, `web/js/auftragsbuch.js`, `web/js/auftrag.js`, `web/js/anlage.js`, `web/js/vorortui.js`, `web/js/phasenteile.js`, `web/js/fach.js`, `web/js/rollenrechte.js`, `web/js/personen.js`, `web/js/meinliste.js`, `web/js/auftragsnav.js`, `web/js/phasen.js`, `web/js/termine.js`, `web/js/schritte.js`, `web/js/word.js`, `web/js/app.js`, `web/app.css`, `web/wiki.json`, `web/sw.js`
+
+### Anmeldung am Gerät bleibt bei unvollständiger Serverantwort (29.12.2026)
+- **Behoben:** Antwortete unter der Serveradresse ein alter oder fremder Dienst ohne Kontenliste, löschte das Gerät beim Abgleich Konten, Anmeldung und Schlüssel. Jetzt bleibt alles unverändert, und das Gerät meldet den Fehler (`lib/kopplung.py`).
+
 ## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
 
 **Diese Version noch einmal von Hand installieren: zuerst der Server, danach App und Laptops.** Ab dann aktualisieren sich alle selbst, sobald eine Version freigegeben ist.

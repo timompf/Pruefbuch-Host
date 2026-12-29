@@ -4,6 +4,7 @@
 import { A, UI, $, $$, esc, uid, dialog, felder, lesen, pflicht, frage, toast } from './kern.js';
 import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
+import * as ZW from './zuweisung.js';
 import * as K from './kette.js';
 
 /** Schritte, die das Büro anlegen kann (ohne „abschluss“, der steht immer am Ende) */
@@ -71,7 +72,7 @@ export async function einsaetzeAnlegen(auftragId, anlageId, neu, uebernehmen = t
   for (const n of neu) {
     // bisheriger Auftrag bekommt nachträglich Schritte: ein vorhandener Einsatz dieser Art (noch in keinem Schritt) wird übernommen statt verdoppelt
     const vorh = !uebernehmen ? null : liste('einsatz', e => e.auftrag === auftragId && e.art === n.art && !e.geloescht && !belegt.has(e.id) && (!anlageId || e.anlage === anlageId)).sort((x, y) => String(x.datum || '').localeCompare(String(y.datum || '')))[0];
-    const eid = vorh ? vorh.id : E.einsatzGeplant(anlageId, n.art, auftragId, { techniker: au?.techniker || '' }); belegt.add(eid); patch['sch_' + n.sid] = { ...(au?.['sch_' + n.sid] || { art: n.art, pos: 99 }), vorgang: eid, anlage: anlageId }; }
+    const eid = vorh ? vorh.id : E.einsatzGeplant(anlageId, n.art, auftragId, { techniker: ZW.vorschlag(au, anlageId) }); belegt.add(eid); patch['sch_' + n.sid] = { ...(au?.['sch_' + n.sid] || { art: n.art, pos: 99 }), vorgang: eid, anlage: anlageId }; }
   speichere('auftrag', auftragId, patch);
 }
 /** „＋ Schritt“ (Büro): ein Dialog – Anlage und Art; der Schritt steht danach am Ende der Kette, vor „Abschluss“ */

@@ -44,7 +44,7 @@ try:
             pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("h1")
             pid = ibn_starten(pg)
             ibn_zu(pg, "anlage"); pg.wait_for_selector("#ia-reiter")
-            R = pg.locator("#ia-reiter a").all_inner_texts()
+            R = pg.locator("#ia-reiter a").all_text_contents()   # auch Reiter, die bei breiterer Schrift in „Mehr“ stehen
             L.pruefe("Geräte" in R and "Zusätzliche Komponenten" not in R, "Unterreiter „Geräte“ statt „Zusätzliche Komponenten“", R)
             reiter_klicken(pg, '#ia-reiter [data-r="geraeteliste"]'); pg.wait_for_selector('[data-a="iaListeNeu"][data-l="geraeteliste"]')
             # FSD von Hekatron
@@ -89,7 +89,7 @@ try:
             m = [x for x in eintraege(pg, pid, "geraeteliste") if x.get("kat") == "modul"]
             L.pruefe(len(m) == 1 and m[0]["alsSteuer"] is True and m[0]["typ"] == mo[0][1] and not m[0].get("unterart"), "Modul mit alsSteuer gespeichert", m)
             # Bearbeiten: Werte und Sichtbarkeit wie gespeichert
-            pg.click('table[data-liste="geraeteliste"] tr:has-text("FSD basic PZ") [data-a="iaListeBearb"]'); pg.wait_for_selector("dialog[open] #f-kat")
+            pg.click('.sl[data-liste="geraeteliste"] .sl-zeile:has-text("FSD basic PZ") [data-a="iaListeBearb"]'); pg.wait_for_selector("dialog[open] #f-kat")
             L.pruefe(pg.input_value("dialog[open] #f-kat") == "fwp" and sichtbar(pg, "dialog[open] #f-unterart") and pg.input_value("dialog[open] #f-typ") == "FSD basic PZ", "Bearbeiten: Kategorie, Unterart und Typ vorbelegt")
             pg.click("dialog[open] [data-zu]")
             # Netzteil mit Hersteller Hertek
@@ -108,10 +108,10 @@ try:
             L.pruefe(any(x.get("typ") == "FSD basic PZ" and x.get("kat") == "fwp" for x in a.get("geraeteliste", [])), "nach Abschluss: FSD in a.geraeteliste", a.get("geraeteliste"))
             L.pruefe(any(x.get("typ") == "BNW562" and x.get("hersteller") == "Hertek" for x in a.get("netz", [])), "nach Abschluss: Netzteil mit Typ in a.netz", a.get("netz"))
             pg.goto(U.host + "/#/anlage/a1/technik/geraeteliste"); pg.wait_for_selector('[data-a="glNeu"]')
-            t = pg.inner_text("#haupt table.liste")
+            t = pg.locator('.sl[data-liste="geraeteliste"]').evaluate("e => e.textContent")   # auch die zugeklappten Einzelheiten
             L.pruefe("FSD basic PZ" in t and "Hekatron" in t and "G 103133" in t and "Feuerwehrperipherie" in t and "FSD" in t, "Anlagentechnik › Geräteaufstellung zeigt das FSD mit Kategorie", t)
             L.pruefe("Altgerät <b>fett</b>" in t and "Sonstige" in t, "Eintrag ohne Kategorie erscheint als „Sonstige“, maskiert", t)
-            L.pruefe(pg.locator("#haupt table.liste thead th").all_inner_texts().count("als Steuergruppe anlegen") == 0, "Häkchen ist keine Spalte der Aufstellung")
+            L.pruefe("als Steuergruppe anlegen" not in t, "Häkchen ist keine Spalte der Aufstellung")
             # Bearbeiten in der Anlagentechnik: Altgerät → kat „sonstige“; Hersteller/Typ-Auswahl wie in der IBN
             i = [x["id"] for x in hol(pg, "a1")["geraeteliste"]].index("galt")
             pg.click('[data-a="glBearb"][data-i="%d"]' % i); pg.wait_for_selector("dialog[open] #f-kat")
@@ -172,8 +172,8 @@ try:
             L.pruefe(sorted(x["gruppe"] for x in es) == ["Klappe Nord", "Steuerung Aufzug <i>"], "Haken: je Bezeichnung eine Steuergruppe im Entwurf, keine Dublette zu Bestand („Lüftung“) oder Entwurf", es)
             sa = [x for x in es if x["gruppe"] == "Steuerung Aufzug <i>"][0]; kn = [x for x in es if x["gruppe"] == "Klappe Nord"][0]
             L.pruefe(sa["art"] == "Sonstiges" and str(sa.get("anz")) == "2" and "anz" not in kn and sa.get("id"), "Steuergruppe im Entwurf: Art Sonstiges, Anzahl übernommen, ohne Anzahl kein Feld anz", es)
-            reiter_klicken(pg, '#ia-reiter [data-r="steuer"]'); pg.wait_for_selector('table[data-liste="steuer"]')
-            L.pruefe("Steuerung Aufzug <i>" in pg.inner_text('table[data-liste="steuer"]') and "Klappe Nord" in pg.inner_text('table[data-liste="steuer"]'), "Steuergruppe steht sofort in der Liste Steuergruppen der IBN (maskiert)")
+            reiter_klicken(pg, '#ia-reiter [data-r="steuer"]'); pg.wait_for_selector('#sg-uebersicht')
+            L.pruefe("Steuerung Aufzug <i>" in pg.inner_text('#sg-uebersicht') and "Klappe Nord" in pg.inner_text('#sg-uebersicht'), "Steuergruppe steht sofort in der Liste Steuergruppen der IBN (maskiert)")
             pg.goto(U.host + "/#/ibn/" + pid); ibn_zu(pg, "dokumentation"); pg.click('#dk-bsb [data-art="zentrale"]'); pg.wait_for_selector("dialog[open] #bo-cat7"); ok(pg)
             warte(pg, "location.hash.startsWith('#/dokument/') && !location.hash.includes('%s')" % d1); d2 = pg.evaluate("location.hash.split('/')[2].split('?')[0]"); pg.wait_for_selector("#bsb-editor")
             n2 = hol(pg, d2)
@@ -189,8 +189,8 @@ try:
             L.pruefe(len(neu) == 1 and neu[0]["art"] == "Sonstiges" and str(neu[0].get("anz")) == "2" and neu[0].get("id"), "Modul mit Haken: Steuergruppe (Bezeichnung, Sonstiges, Anzahl)", st)
             L.pruefe(len([x for x in st if x["gruppe"].strip().lower() == "lüftung"]) == 1 and not any(x["gruppe"] == "Koppler ohne Haken" for x in st) and len(st) == 3, "Abschluss übernimmt die Entwurfs-Steuergruppen: vorhandene nicht doppelt, Modul ohne Haken keine Steuergruppe", st)
             L.pruefe(hol(pg, alt_id)["bild"] == alt_json[0] and hol(pg, alt_id)["bloecke"] == alt_json[1], "gespeichertes Blockschaltbild nach allem unverändert")
-            pg.goto(U.host + "/#/anlage/a2/technik/steuer"); pg.wait_for_selector("#sg-karten")   # 16.12.2026 (3.1 B1): Karten
-            L.pruefe("Steuerung Aufzug <i>" in pg.inner_text("#sg-karten"), "Steuergruppe in der Anlagentechnik, maskiert")
+            pg.goto(U.host + "/#/anlage/a2/technik/steuer"); pg.wait_for_selector("#sg-uebersicht")   # 29.12.2026: Übersicht statt Karten
+            L.pruefe("Steuerung Aufzug <i>" in pg.inner_text("#sg-uebersicht"), "Steuergruppe in der Anlagentechnik, maskiert")
         if teil("technik"):
             # Anlagentechnik › Geräteaufstellung (ohne IBN): ÜE-Gerät setzt ue, Haken legt eine Steuergruppe der Anlage an
             def geraet(kat, bez, unterart="", anz="", haken=False):
@@ -251,9 +251,9 @@ try:
             L.pruefe(hol(pg, "a4")["geraeteliste"][0]["kat"] == "netzteil", "vorhandenes Netzteil-Gerät bleibt beim Speichern Netzteil")
             # IBN › Geräte: Kategorie und Typ wie in der Anlagentechnik
             pid = ibn_starten(pg, "a4")
-            ibn_zu(pg, "anlage"); pg.wait_for_selector("#ia-reiter"); reiter_klicken(pg, '#ia-reiter [data-r="geraeteliste"]'); pg.wait_for_selector('table[data-liste="geraeteliste"]')
-            th = pg.locator('table[data-liste="geraeteliste"] thead th').all_inner_texts(); tx = pg.inner_text('table[data-liste="geraeteliste"] tbody')
-            L.pruefe("Kategorie" in th and "Typ" in th and "Bezeichnung" in th, "IBN › Geräte: Spalten Kategorie, Bezeichnung, Typ", th)
+            ibn_zu(pg, "anlage"); pg.wait_for_selector("#ia-reiter"); reiter_klicken(pg, '#ia-reiter [data-r="geraeteliste"]'); pg.wait_for_selector('.sl[data-liste="geraeteliste"]')
+            th = pg.locator('.sl[data-liste="geraeteliste"] .sl-kopfzeile span').all_inner_texts(); tx = pg.inner_text('.sl[data-liste="geraeteliste"] .sl-liste')
+            L.pruefe(th[:3] == ["Gerät", "Hersteller und Typ", "Anzahl"], "IBN › Geräte: Spalten Gerät (mit Kategorie), Hersteller und Typ, Anzahl", th)
             L.pruefe("Feuerwehrperipherie" in tx and "FBF 4000" in tx and "Bedienfeld <b>Ost</b>" in tx and "Netzteil" in tx, "IBN › Geräte: Kategorie (mit Unterart) und Typ je Zeile, maskiert", tx)
         if teil("steuervorschlag"):
             # Liste 14.12.2026 (E4): Inspire-Zip in laufender IBN → Vorschlag Steuergruppen und Geräte aus dem Import, erst „Übernehmen“ (bis P2.3 „Freigeben“) legt Steuergruppen an
@@ -266,7 +266,7 @@ try:
             pg.wait_for_selector("#mi-ibn"); L.pruefe("Inspire" in pg.inner_text("#mi-vorschau"), "Inspire-Zip über den Server gelesen", pg.inner_text("#mi-vorschau")[:200])
             ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
             pr = hol(pg, pid)
-            L.pruefe(pr.get("sgv") and len(pr["sgv"]["gruppen"]) == 2, "Vorschlag an der Prüfung gemerkt (sgv, zwei Gruppen)", pr.get("sgv"))
+            L.pruefe(pr.get("sgv") and [g["art"] for g in pr["sgv"]["gruppen"]] == ["Sirene/Akustik", "Brandschutzklappe", "Übertragung Brand", "Übertragung Störung", "Feuerwehr-Schlüsseldepot"], "Vorschlag an der Prüfung gemerkt (sgv; seit 29.12.2026 auch die Ausgänge der Übertragungskarte)", pr.get("sgv"))
             L.pruefe(not eintraege(pg, pid, "steuer"), "bis zum „Übernehmen“ keine neue Steuergruppe im Entwurf")
             warte_tn(pg, pid, 2)
             tn = {k: v for k, v in hol(pg, pid).items() if k.startswith("tn_")}
@@ -279,7 +279,7 @@ try:
             for i in gid(): pg.check('#sg-vorschlag [data-sgwahl="%s"]' % i)
             pg.click('#sg-vorschlag [data-a="sgZusammen"]'); warte(pg, "document.querySelectorAll('#sg-vorschlag [data-sgwahl]').length === 1")
             v = hol(pg, pid)["sgv"]["gruppen"]
-            L.pruefe(len(v) == 1 and len(v[0]["mitglieder"]) == 3, "zwei Gruppen zusammengelegt", v)
+            L.pruefe(len(v) == 1 and len(v[0]["mitglieder"]) == 6, "alle Gruppen zusammengelegt", v)
             # Signalgeber „Sirene OG“ herausnehmen (Aufteilen) → eigene Gruppe
             k_og = pg.evaluate("() => [...document.querySelectorAll('#sg-vorschlag [data-sgm]')].find(c => c.closest('li').textContent.includes('Sirene OG')).dataset.sgm")
             pg.check('#sg-vorschlag [data-sgm="%s"]' % k_og); pg.click('#sg-vorschlag [data-a="sgAufteilen"]')
@@ -293,7 +293,7 @@ try:
             pg.select_option('#sg-vorschlag select[data-sgk="%s"]' % k_eg, v[1]["id"])
             warte(pg, "(() => { const t = document.querySelector('#sg-vorschlag'); return t && t.querySelectorAll('[data-sgwahl]').length === 2; })()")
             v = hol(pg, pid)["sgv"]["gruppen"]
-            L.pruefe(len(v) == 2 and sorted(len(g["mitglieder"]) for g in v) == [1, 2] and k_eg in v[1]["mitglieder"], "Signalgeber verschoben", v)
+            L.pruefe(len(v) == 2 and sorted(len(g["mitglieder"]) for g in v) == [2, 4] and k_eg in v[1]["mitglieder"], "Signalgeber verschoben", v)
             # Gruppe der Klappe umbenennen, Art ändern
             pg.fill('#sg-vorschlag input[data-f="gruppe"][data-id="%s"]' % v[0]["id"], "Klappen <b>OG</b>"); pg.press('#sg-vorschlag input[data-f="gruppe"][data-id="%s"]' % v[0]["id"], "Tab")
             warte(pg, "true"); pg.select_option('#sg-vorschlag select[data-f="art"][data-id="%s"]' % v[0]["id"], "Brandschutzklappe")
@@ -316,8 +316,8 @@ try:
             n = eintraege(pg, pid, "netz")
             L.pruefe(len(n) == 1 and n[0]["ort"] == "Ladeteil der Zentrale" and n[0]["akkutyp"] == "NP38-12" and n[0]["akku"] == "Yuasa", "Ladeteil → Netzteile und Akkus (mit Akkutyp), nicht in die Geräteliste", n)
             L.pruefe(len(eintraege(pg, pid, "geraeteliste")) == 1, "Netzteil nicht in der Geräteliste")
-            reiter("geraeteliste"); pg.wait_for_selector('table[data-liste="geraeteliste"]')
-            L.pruefe("Ansteuerung ÜE" in pg.inner_text('table[data-liste="geraeteliste"]'), "ÜE steht in der Geräteliste")
+            reiter("geraeteliste"); pg.wait_for_selector('.sl[data-liste="geraeteliste"]')
+            L.pruefe("Ansteuerung ÜE" in pg.inner_text('.sl[data-liste="geraeteliste"]'), "ÜE steht in der Geräteliste")
             # Übernehmen (P2.3, vorher „Freigeben“) – P1.11: zweite Sitzung übernimmt denselben Vorschlag ohne Verbindung → je Gruppe genau ein Feld el_steuer_sg…
             reiter("steuer"); pg.wait_for_selector("#sg-vorschlag")
             def warte_sp(seite, bedingung):
@@ -353,13 +353,13 @@ try:
             L.pruefe(len(felder_pg) == 2 and all(k.startswith("el_steuer_sg") for k in felder_pg), "zweimal „Übernehmen“ auf zwei Sitzungen: genau ein Feld el_steuer_sg… je Gruppe", felder_pg)
             L.pruefe(felder_db == felder_pg, "am Server dieselben zwei Felder", felder_db)
             st = sorted(eintraege(pg, pid, "steuer"), key=lambda x: x["anz"])
-            L.pruefe(len(st) == 2 and [x["anz"] for x in st] == [1, 2] and st[0]["orte"] == "Klappe Lüftung OG" and st[0]["art"] == "Brandschutzklappe" and st[0]["gruppe"] == "Klappen <b>OG</b>"
-                     and st[1]["orte"] == "Sirene OG\nSirene EG" and st[1]["art"] == "Sirene/Akustik", "Übernehmen → Steuergruppen im Entwurf mit Anzahl und Ortstexten", st)
+            L.pruefe(len(st) == 2 and [x["anz"] for x in st] == [2, 4] and st[1]["orte"].startswith("Klappe Lüftung OG\nÜE: Brand") and st[1]["art"] == "Brandschutzklappe" and st[1]["gruppe"] == "Klappen <b>OG</b>"
+                     and st[0]["orte"] == "Sirene OG\nSirene EG" and st[0]["art"] == "Sirene/Akustik", "Übernehmen → Steuergruppen im Entwurf mit Anzahl und Ortstexten", st)
             ids = [x["id"] for x in st]
             L.pruefe(len(set(ids)) == 2 and "sg1" not in ids and all(("el_steuer_" + i) in hol(pg, pid) for i in ids), "neue Ids ohne Kollision mit dem Bestand (sg1)", ids)
             sgv = hol(pg, pid).get("sgv")
             L.pruefe(not sgv or not sgv.get("gruppen"), "Vorschlag nach „Übernehmen“ erledigt", sgv)
-            t = pg.inner_text('table[data-liste="steuer"]')
+            t = pg.inner_text('#sg-uebersicht')
             L.pruefe("Alt" in t and "Klappen <b>OG</b>" in t, "Steuergruppen-Liste zeigt Bestand und freigegebene Gruppen", t)
             ZIP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten", "inspire_export.zip")
             def importieren():
@@ -382,7 +382,7 @@ try:
             pr = hol(pg, pid); speichere(pg, "pruefung", pid, {"el_steuer_" + i: {**pr["el_steuer_" + i], "weg": True} for i in ids})
             importieren(); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
             v = hol(pg, pid)["sgv"]["gruppen"]
-            L.pruefe(len(v) == 2, "nach dem Entfernen der Steuergruppen wieder zwei Gruppen vorgeschlagen", v)
+            L.pruefe(len(v) == 5, "nach dem Entfernen der Steuergruppen wieder fünf Gruppen vorgeschlagen", v)
             reiter("steuer"); pg.wait_for_selector("#sg-vorschlag")
             pg.fill('#sg-vorschlag input[data-f="gruppe"][data-id="%s"]' % v[0]["id"], "Von Hand"); pg.press('#sg-vorschlag input[data-f="gruppe"][data-id="%s"]' % v[0]["id"], "Tab")
             warte(pg, "true"); L.pruefe(hol(pg, pid)["sgv"]["gruppen"][0]["gruppe"] == "Von Hand", "Vorschlag von Hand bearbeitet")
@@ -460,11 +460,11 @@ try:
             pg.locator('#ringliste [data-a="rlNetzteil"][data-adresse="D12"]').click(); pg.wait_for_selector("dialog[open] #f-ort")
             pg.fill("dialog[open] #f-ort", "NT Steuerung"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
             L.pruefe(sorted(x["modul"] for x in eintraege(pg, pid, "netz")) == ["tn_1_1#97", "tn_1_1#D12"], "zweites Netzteil an Adresse D12", eintraege(pg, pid, "netz"))
-            pg.evaluate("document.querySelector('#ia-reiter [data-r=\"netz\"]').click()"); pg.wait_for_selector('table[data-liste="netz"]')
-            t = pg.inner_text('table[data-liste="netz"]')
+            pg.evaluate("document.querySelector('#ia-reiter [data-r=\"netz\"]').click()"); pg.wait_for_selector('.sl[data-liste="netz"]')
+            t = pg.inner_text('.sl[data-liste="netz"]')
             L.pruefe("an Modul 97" in t and "an Modul D12" in t, "Netzteilliste zeigt „an Modul <Adresse>“", t)
-            L.pruefe("<b>" not in pg.inner_html('table[data-liste="netz"]').replace("&lt;b&gt;", ""), "Netzteilliste maskiert die Bezeichnung (esc)")
-            pg.locator('table[data-liste="netz"] tr:has-text("NT Lager") [data-a="iaListeBearb"]').first.click(); pg.wait_for_selector("dialog[open] #f-ort")
+            L.pruefe(pg.locator('.sl[data-liste="netz"] b b').count() == 0 and "&lt;b&gt;" in pg.inner_html('.sl[data-liste="netz"]'), "Netzteilliste maskiert die Bezeichnung (esc)")
+            pg.locator('.sl[data-liste="netz"] .sl-zeile:has-text("NT Lager") [data-a="iaListeBearb"]').first.click(); pg.wait_for_selector("dialog[open] #f-ort")
             L.pruefe("an Modul" in pg.inner_text("dialog[open] #nt-modul"), "Bearbeiten: Dialog zeigt das Modul weiter an")
             pg.fill("dialog[open] #f-ort", "NT Lager neu"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
             N = {x["ort"]: x for x in eintraege(pg, pid, "netz")}
@@ -497,7 +497,7 @@ try:
             N = {x["ort"]: x for x in eintraege(pg, pid, "netz")}
             L.pruefe(N["NT Steuerung"].get("modul") == "tn_1_Loop2#D12", "Auswahl setzt den Verweis im Entwurf", N)
             # Anlagentechnik › Netzteile: Hinweis mit Auswahl, der Benutzer ordnet zu; nur der gewählte Eintrag ändert sich
-            pg.goto(U.host + "/#/anlage/a1/technik/netz"); pg.wait_for_selector('select[data-c="netzModul"]')
+            pg.goto(U.host + "/#/anlage/a1/technik/netz"); pg.locator('.sl-zeile[data-id="nb"]', has_text="Modul nicht gefunden").locator(".sl-kopf").click(); pg.wait_for_selector('select[data-c="netzModul"]')   # Zeile zeigt die Marke, Auswahl steht in den Einzelheiten
             L.pruefe(pg.locator('[data-verweis]').count() == 1 and "Modul nicht gefunden" in pg.inner_text('[data-verweis="nb"]'), "Anlagentechnik: Hinweis am Netzteil im Bestand")
             o = [x[1] for x in optionen(pg, 'select[data-c="netzModul"]')]
             L.pruefe(o == ["", "tn_1_Loop1#97", "tn_1_Loop1#D12", "tn_1_Loop2#D12"], "Anlagentechnik: Auswahl der Module aus der Ringliste der IBN", o)
@@ -539,7 +539,7 @@ try:
             ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
             m = [x for x in eintraege(pg, pid, "geraeteliste") if x.get("bez") == "Lüftung A"][0]; st = eintraege(pg, pid, "steuer")
             L.pruefe(len(st) == 1 and st[0]["gruppe"] == "Lüftung A" and m.get("steuerId") == st[0]["id"], "Gerät merkt die Id seiner Steuergruppe (steuerId)", [m, st])
-            bearb = lambda mid: (pg.click('table[data-liste="geraeteliste"] [data-a="iaListeBearb"][data-id="%s"]' % mid), pg.wait_for_selector("dialog[open] #f-kat"))
+            bearb = lambda mid: (pg.click('.sl[data-liste="geraeteliste"] [data-a="iaListeBearb"][data-id="%s"]' % mid), pg.wait_for_selector("dialog[open] #f-kat"))
             bearb(m["id"]); pg.fill("dialog[open] #f-bez", "Lüftung B"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
             st = eintraege(pg, pid, "steuer")
             L.pruefe(len(st) == 1 and st[0]["gruppe"] == "Lüftung B" and st[0]["id"] == m["steuerId"], "Umbenennen des Geräts benennt die gemerkte Steuergruppe um (keine neue)", st)
@@ -578,8 +578,8 @@ try:
             try:
                 pg.reload(); pg.wait_for_selector("#haupt")
                 pg.goto(U.host + "/#/ibn/" + pid); ibn_zu(pg, "anlage"); pg.wait_for_selector("#ia-reiter")
-                reiter_klicken(pg, '#ia-reiter [data-r="geraeteliste"]'); pg.wait_for_selector('table[data-liste="geraeteliste"]')
-                zeile = pg.inner_text('table[data-liste="geraeteliste"]')
+                reiter_klicken(pg, '#ia-reiter [data-r="geraeteliste"]'); pg.wait_for_selector('.sl[data-liste="geraeteliste"]')
+                zeile = pg.inner_text('.sl[data-liste="geraeteliste"]')
                 L.pruefe("Feuerwehrperipherie" in zeile and "Depot Muster" in zeile, "offline: Geräteliste zeigt „Feuerwehrperipherie“ statt „Sonstige“", zeile[:300])
             finally:
                 pg.context.set_offline(False)
@@ -617,9 +617,9 @@ try:
             L.pruefe(H == ["BMZ Halle 2"], "nur die zuletzt gewählte Hauptzentrale", GL)
             bg = [g for g in GL if g["bez"] == "Ringmodul"]
             L.pruefe(bg and bg[0].get("unterart") == "Baugruppe" and bg[0].get("znr") == "2" and bg[0].get("steckplatz") == "3" and "haupt" not in bg[0] and "prod" not in bg[0], "Baugruppe mit Zentrale-Nr. und Steckplatz, leere Felder nicht gespeichert", bg)
-            t = pg.inner_text("#haupt table.liste")
+            t = pg.locator('.sl[data-liste="geraeteliste"]').evaluate("e => e.textContent")   # auch die zugeklappten Einzelheiten
             L.pruefe("Hauptzentrale" in t and "Zentrale 2 · Steckplatz 3" in t, "Aufstellung zeigt Hauptzentrale und Steckplatz", t[:400])
-            reihe = [x for x in pg.locator("#haupt table.liste tbody tr").all_inner_texts() if "BMZ Halle" in x or "Ringmodul" in x]
+            reihe = [x for x in pg.locator('.sl[data-liste="geraeteliste"] .sl-zeile').all_inner_texts() if "BMZ Halle" in x or "Ringmodul" in x]
             L.pruefe(len(reihe) == 3 and "BMZ Halle 1" in reihe[0] and "BMZ Halle 2" in reihe[1] and "Ringmodul" in reihe[2], "Reihenfolge je Zentrale: Zentrale, dann ihre Baugruppen", reihe)
             a = hol(pg, "a3")
             L.pruefe(a.get("hersteller") == "Hekatron", "Hersteller der Anlage aus der Hauptzentrale", a.get("hersteller"))

@@ -2,6 +2,7 @@
 // einlesen und aus den Servex-Vorlagen (web/vorlagen bzw. eigene Vorlagen unter Einstellungen › Dokumente › Vorlagen) erzeugen.
 import { zipLesen, zipSchreiben } from './dateien.js';
 import { api } from './speicher.js';
+import { namenText } from './zuweisung.js';
 import { geraetelisteZeilen } from './geraete.js';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', W14 = 'http://schemas.microsoft.com/office/word/2010/wordml';
@@ -91,7 +92,7 @@ function kopfBlock(doc, a, o, k, typName) {
 }
 export async function laufzettelErzeugen(au, a, o, k) {
   const { z, doc } = await oeffnen(await vorlageLaden('laufzettel'));
-  rechtsDaneben(doc, 'Techniker:', au.techniker || ''); rechtsDaneben(doc, 'Datum:', (au.datum || '').split('-').reverse().join('.'));
+  rechtsDaneben(doc, 'Techniker:', namenText(au.techniker)); rechtsDaneben(doc, 'Datum:', (au.datum || '').split('-').reverse().join('.'));
   rechtsDaneben(doc, 'Kunde:', k?.name || ''); rechtsDaneben(doc, 'Kunden-Nr.:', a?.knr || k?.nr || '');
   rechtsDaneben(doc, 'Straße:', o?.strasse || k?.strasse || ''); rechtsDaneben(doc, 'PLZ-Ort:', [o?.plz || k?.plz, o?.ort || k?.ort].filter(Boolean).join(' '));
   rechtsDaneben(doc, 'Zuständig:', o?.hname || ''); rechtsDaneben(doc, 'Telefon:', o?.htel || ''); rechtsDaneben(doc, 'E-Mail:', o?.hmail || '');

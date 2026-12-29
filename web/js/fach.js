@@ -1,14 +1,16 @@
 // BMA Servicebuch – Fachlogik: Katalog, Auswahllisten, Anlagen, Melder, Netzteile, Quartale, Mängel
 import { hol, liste, listeVon, S } from './speicher.js';
 import * as PE_ from './pruefergebnis.js';
-import { heute, jahrVon, quartalVon, zahl, sortDe, klein } from './kern.js';
+import { de, heute, jahrVon, quartalVon, zahl, sortDe, klein, escz } from './kern.js';
 import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
 import * as ST from './stamm.js';
 import * as CL from './checklisten.js';
+import * as AS from './aufschaltung.js';
 import * as TB from './tab.js';
 import * as GT from './geraete.js';
 import * as PE from './personen.js';
 import * as RR from './rollenrechte.js';
+import * as ZW from './zuweisung.js';
 import { terminarten, artenFuer } from './terminarten.js';
 import { nennSpannung, ladeGrenzen, ladeAusserhalb } from './angaben.js';
 
@@ -49,18 +51,28 @@ export let TAB = { profile: [] };
 export async function tabLaden() { try { TAB = await (await fetch('tab.json', { cache: 'no-cache' })).json(); } catch (e) { /* offline ohne Cache: nur Grundlisten */ } return TAB; }
 /** Geltende TAB eines Vorgangs (Einsatz oder Prüfung): Vorgang → Objekt der Anlage → Ort (Objekt, sonst Vertragskunde) → keine */
 export function tabVon(v) { const a = hol(v?.anlage), o = a?.objekt ? hol(a.objekt) : null; const k = vertragskundeVon(a); return TB.geltendeTab(v, o, TAB, k ? { plz: k.plz, ort: k.ort } : null, hol('tabzuordnung')); }
-/** Liste der Checkliste eines Vorgangs: 'unterweisung' | 'uebergabe' | 'ibn' | '' */
-export const ckListeVon = v => v?.art === 'unterweisung' || v?.art === 'uebergabe' ? v.art : v?.art === 'Inbetriebnahme' ? 'ibn' : '';
+/** Liste der Checkliste eines Vorgangs: 'unterweisung' | 'uebergabe' | 'ibn' (Abnahme & Aufschaltung: Aufschaltung zur Feuerwehr; Inbetriebnahme nur für Haken aus der Zeit davor) | 'nsl' | '' */
+export const ckListeVon = v => v?.art === 'unterweisung' || v?.art === 'uebergabe' ? v.art : v?.art === 'Inbetriebnahme' ? 'ibn' : v?.art === 'aufschaltung' ? ({ feuerwehr: 'ibn', nsl: 'nsl' })[v.asZiel] || '' : '';
 /** Checkliste eines Vorgangs: Grundliste (eigene oder mitgelieferte) + TAB; { liste, vorgabe, tab: { profil, quelle }, tabAktiv } */
 export function ckVon(v) {
-  const liste = ckListeVon(v), a = hol(v?.anlage), tab = tabVon(v), tabAktiv = tab.profil.id !== 'keine';
-  const grund = CL.vorgabeFuer(liste || 'uebergabe', CL.anlagenart(a), hol('checklisten') || {}, KAT?.ibn?.[a?.typ] || KAT?.ibn?.ALLG);
-  return { liste, vorgabe: CL.mitTab(grund, liste, tabAktiv ? tab.profil : null), tab, tabAktiv, offen: liste === 'ibn' };   // Teil F: „Abnahme & Aufschaltung“ beginnt ohne Vorbelegung
+  const liste = ckListeVon(v), a = hol(v?.anlage), tab = tabVon(v), tabAktiv = liste !== 'nsl' && tab.profil.id !== 'keine';
+  const fw = v?.art === 'aufschaltung' && liste === 'ibn';      // Aufschaltung zur Feuerwehr: immer die ganze Liste der Brandmeldeanlage
+  const grund = CL.vorgabeFuer(liste || 'uebergabe', fw ? 'bma' : CL.anlagenart(a), hol('checklisten') || {}, (fw ? KAT?.ibn?.BMA : KAT?.ibn?.[a?.typ]) || KAT?.ibn?.ALLG);
+  return { liste, vorgabe: CL.mitTab(grund, liste, tabAktiv ? tab.profil : null), tab, tabAktiv, offen: liste === 'ibn' || liste === 'nsl' };   // Teil F: „Abnahme & Aufschaltung“ beginnt ohne Vorbelegung
 }
 /** Stand der Checkliste eines Vorgangs (festgeschrieben: nur die gespeicherten Felder) */
 export const ckStand = v => { const c = ckVon(v); return CL.checklisteStand(v, c.vorgabe, { tabAktiv: c.tabAktiv, offen: c.offen }); };
+/** Inbetriebnahme mit Checkliste „Abnahme & Aufschaltung“ im selben Auftrag (jüngste) */
+export const ibnMitCheckliste = (auftrag, anlage) => !auftrag ? null : listeVon('pruefung', 'auftrag', auftrag).filter(p => p.anlage === anlage && p.art === 'Inbetriebnahme' && p.ckab && p.status !== 'abgebrochen')
+  .sort((x, y) => sortDe(y.datum, x.datum))[0] || null;
+/** Aufschaltung zur Feuerwehr im Auftrag dieser Inbetriebnahme oder null: Sie führt die Checkliste, das Protokoll der Inbetriebnahme verweist darauf.
+ *  Eine schon abgeschlossene (festgeschriebene) Inbetriebnahme behält ihre Liste als Nachweis. */
+export const ckBeiAufschaltung = p => p?.art !== 'Inbetriebnahme' || !p.ckab || p.ckfest || !p.auftrag ? null
+  : listeVon('einsatz', 'auftrag', p.auftrag).find(e => e.anlage === p.anlage && e.art === 'aufschaltung' && e.asZiel === 'feuerwehr') || null;
+/** „Feuerwehr (Konzessionär) seit 12.01.2027“ aus der letzten abgeschlossenen Aufschaltung, sonst '' */
+export const aufschaltungStand = aid => { const e = AS.letzte(liste('einsatz', x => x.anlage === aid), aid); return e ? `${AS.ZIEL_KURZ[e.asZiel]}${AS.stelle(e) ? ` (${AS.stelle(e)})` : ''} seit ${de(e.asDatum)}` : ''; };
 /** TAB-Zeile fürs Dokument: festgeschrieben aus cktab, sonst die geltende */
-export const ckTabText = v => { const t = v?.ckfest ? v.cktab : (() => { const g = tabVon(v); return g.profil.id === 'keine' ? null : g.profil; })(); return t ? `${t.name}${t.stand ? ', Stand ' + t.stand : ''}` : ''; };
+export const ckTabText = v => { if (ckListeVon(v) === 'nsl') return ''; const t = v?.ckfest ? v.cktab : (() => { const g = tabVon(v); return g.profil.id === 'keine' ? null : g.profil; })(); return t ? `${t.name}${t.stand ? ', Stand ' + t.stand : ''}` : ''; };
 export const basisTyp = k => BASIS?.typen[k] || null;
 const fnv = s => { let h = 0x811c9dc5; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
 /** Kennung eines neuen Prüfpunkts: gleicher Name wie ein vorhandener Punkt = gleiche Kennung (Ergebnisse bleiben vergleichbar) */
@@ -108,6 +120,10 @@ const meineSchluessel = () => [...PE.meineNamen(S.benutzer, liste('person'), tec
 export const zustaendig = au => RR.zustaendig(au, au ? [...liste('einsatz', e => e.auftrag === au.id && !e.weg), ...liste('pruefung', p => p.auftrag === au.id && !p.weg)] : [], meineSchluessel(), PE.schluessel);
 /** Stunden und Material an diesem Auftrag buchen: mit Recht „buchen“ überall, sonst nur zuständig; eigene Stunden bucht jeder (Server: buchung_erlaubt) */
 export const darfBuchen = au => darf(1) && (darfVerw('buchen') || zustaendig(au));
+/** Buchung als verbucht (nachgewiesen) kennzeichnen bzw. verbucht ändern (29.12.2026): mit Hauptzuständigem nur er – wie verbuchen_pruefen in server.py */
+export const darfVerbuchen = (au, b) => darf(1) && ZW.darfVerbuchen(au, b, meineSchluessel(), PE.schluessel, stufe());
+/** Anlage der eigenen Zuweisung ('' = keine oder mehrere) – Vorbelegung beim Buchen */
+export const meineAnlage = au => ZW.meineAnlage(au, meineSchluessel(), PE.schluessel);
 /** Diesen Termin planen (anlegen, ändern, löschen)? t = Termin bzw. geplante Fassung; ohne t: überhaupt Termine planen */
 export function darfTermin(t = null) {
   if (!darf(1)) return false;
@@ -144,13 +160,13 @@ export const NUR_VOLLE_SICHT = 'Kundenlisten-Import und Klärungsliste nur mit u
 /** seit 1.4: Einsatzarten einzeln, Revision und Mail-Versand; für einen Hersteller oder ein Fabrikat kann eine eigene Liste gelten (rechte.taetigHer) */
 export const TAETIGKEITEN = RR.TAETIGKEITEN, VORGAENGE = RR.VORGAENGE;
 // Teil F (19.12.2026): die Tätigkeit „Errichtung / Montage“ entfällt; frühere Errichtungen zählen zur Instandsetzung
-export const EINSATZ_TAET = { instandsetzung: 'instandsetzung', stoerung: 'stoerung', errichtung: 'instandsetzung', abnahme: 'abnahme', sv: 'abnahme', uebergabe: 'uebergabe', unterweisung: 'uebergabe' };
+export const EINSATZ_TAET = { instandsetzung: 'instandsetzung', stoerung: 'stoerung', errichtung: 'instandsetzung', abnahme: 'abnahme', sv: 'abnahme', aufschaltung: 'aufschaltung', uebergabe: 'uebergabe', unterweisung: 'uebergabe' };
 /** Tätigkeit einer Prüfung nach ihrer Art – wie vorgang_taetigkeit in server.py */
 export const PRUEF_TAET = { Wartung: 'wartung', Inspektion: 'inspektion', Inbetriebnahme: 'inbetriebnahme', Meldertausch: 'meldertausch', Anlagenänderung: 'aenderung' };
 export const darfTaetig = (t, anlage = null) => stufe() >= 3 || RR.taetigListe(S.benutzer, hol('rollenrechte'), anlage).includes(t);
 /** Startrecht (23.12.2026) für einen Vorgang an dieser Anlage: 'selbst' | 'zugewiesen' | '' (nein) */
 export const startStand = (v, anlage = null) => RR.startStand(S.benutzer, v, hol('rollenrechte'), anlage);
-export const taetigListe = ich => RR.taetigListe(ich, hol('rollenrechte')), selbstListe = ich => RR.selbstListe(ich, hol('rollenrechte')), taetigErgaenzen = RR.taetigErgaenzen;
+export const taetigListe = ich => RR.taetigListe(ich, hol('rollenrechte')), selbstListe = ich => RR.selbstListe(ich, hol('rollenrechte')), taetigErgaenzen = RR.taetigErgaenzen, TAETIG_V = RR.TAETIG_V, taetigHerListe = RR.taetigHerListe;
 export const darfSelbst = (v, anlage = null) => startStand(v, anlage) === 'selbst';
 const vorgaengeIn = id => [...listeVon('einsatz', 'auftrag', id), ...listeVon('pruefung', 'auftrag', id)];
 /** Vorgang in diesem Auftrag zugewiesen? (Auftrag ohne den Vorgang ausser; interne Aufträge nur mit einem anderen eigenen Vorgang) */
@@ -548,8 +564,8 @@ export const istOffen = m => m.status !== 'behoben' && m.status !== 'geloescht' 
 export const mangelSichtbar = m => m.status !== 'geloescht' && m.status !== MANGEL_DOPPELT;
 export function mangelStatusHtml(m, lang = false) {
   if (m.status === MANGEL_DOPPELT) return '<span class="marke grau">doppelt (erledigt)</span>';
-  if (m.status === 'behoben') return `<span class="marke gruen">abgestellt ${(m.behoben?.datum || '').split('-').reverse().join('.')}</span>${lang ? `<br><small class="mut">${m.behoben?.von || ''} ${m.behoben?.bem || ''}</small>` : ''}`;
-  if (m.status === 'geloescht') return `<span class="marke grau">gelöscht ${(m.geloescht?.datum || '').split('-').reverse().join('.')}</span>${lang ? `<br><small class="mut">${m.geloescht?.von || ''} ${m.geloescht?.grund || ''}</small>` : ''}`;
+  if (m.status === 'behoben') return `<span class="marke gruen">abgestellt ${(m.behoben?.datum || '').split('-').reverse().join('.')}</span>${lang ? `<br><small class="mut">${escz(m.behoben?.von || '')} ${escz(m.behoben?.bem || '')}</small>` : ''}`;
+  if (m.status === 'geloescht') return `<span class="marke grau">gelöscht ${(m.geloescht?.datum || '').split('-').reverse().join('.')}</span>${lang ? `<br><small class="mut">${escz(m.geloescht?.von || '')} ${escz(m.geloescht?.grund || '')}</small>` : ''}`;
   return '<span class="marke rot">offen</span>';
 }
 export const offeneMaengel = aid => listeVon('mangel', 'anlage', aid, m => m.anlage === aid && istOffen(m)).sort((a, b) => sortDe(a.datum, b.datum));

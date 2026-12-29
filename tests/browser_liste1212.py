@@ -46,7 +46,7 @@ try:
             # Rückmeldung 13.12.2026: Tab läuft durch alle Felder der Zeile, dann zur nächsten Antwort
             weg = []
             for _ in range(4): pg.keyboard.press("Tab"); weg.append(aktiv(pg))
-            L.pruefe(weg == [["BUTTON", "e4", "Nicht OK"], ["INPUT", "e4", "e"], ["INPUT", "e4", "bem"], ["BUTTON", "e5", "OK"]], "Tab: OK → Nicht OK → anderes Ergebnis → Bemerkung → nächste Antwort", weg)
+            L.pruefe(weg == [["BUTTON", "e4", "Nicht OK"], ["INPUT", "e4", "e"], ["TEXTAREA", "e4", "bem"], ["BUTTON", "e5", "OK"]], "Tab: OK → Nicht OK → anderes Ergebnis → Bemerkung → nächste Antwort", weg)
             pg.keyboard.press("n")
             warte(pg, "document.querySelector('#iinhalt [data-id=\"e5\"][data-e=\"Nicht OK\"]').classList.contains('rot')")
             L.pruefe(hol(pg, pid)["i_energie"]["e5"]["e"] == "Nicht OK" and aktiv(pg)[1] == "e5", "Taste N setzt „Nicht OK“", aktiv(pg))
@@ -54,16 +54,16 @@ try:
             for _ in range(40):
                 pg.keyboard.press("Tab"); weg.append(aktiv(pg))
                 if weg[-1] == ["INPUT", "ul", "wert"]: break
-            L.pruefe(weg[-1] == ["INPUT", "ul", "wert"] and ["INPUT", "e5", "bem"] in weg and not any(x is None or x[0] == "BODY" for x in weg), "Tab erreicht über die Bemerkungen den Messwert des Netzteils", weg)
+            L.pruefe(weg[-1] == ["INPUT", "ul", "wert"] and ["TEXTAREA", "e5", "bem"] in weg and not any(x is None or x[0] == "BODY" for x in weg), "Tab erreicht über die Bemerkungen den Messwert des Netzteils", weg)
             pg.keyboard.type("27,3"); weg = []
             for _ in range(6):
                 pg.keyboard.press("Tab"); pg.wait_for_timeout(150); weg.append(aktiv(pg))
                 if weg[-1] == ["INPUT", "ir", "wert"]: break
             warte(pg, "(document.querySelector('#iinhalt input[data-id=\"ul\"]') || {}).value === '27,3'")
-            L.pruefe(weg == [["INPUT", "ul", "bem"], ["INPUT", "ir", "wert"]] and hol(pg, pid)["i_netz"]["n1"]["ul"]["wert"] == "27,3", "Messwert gespeichert; Tab führt über die Bemerkung zum nächsten Messwert", weg)
+            L.pruefe(weg == [["TEXTAREA", "ul", "bem"], ["INPUT", "ir", "wert"]] and hol(pg, pid)["i_netz"]["n1"]["ul"]["wert"] == "27,3", "Messwert gespeichert; Tab führt über die Bemerkung zum nächsten Messwert", weg)
             # Tab aus einem Textfeld in das nächste Feld derselben Zeile: gespeichert wird beim Verlassen, der Fokus bleibt im Zielfeld
             pg.locator('#iinhalt input.anders[data-id="e4"]').focus(); pg.keyboard.type("entfällt"); pg.keyboard.press("Tab"); pg.wait_for_timeout(350)
-            L.pruefe(aktiv(pg) == ["INPUT", "e4", "bem"] and hol(pg, pid)["i_energie"]["e4"]["e"] == "entfällt", "Tab von „anderes Ergebnis“ in die Bemerkung derselben Zeile hält den Fokus", aktiv(pg))
+            L.pruefe(aktiv(pg) == ["TEXTAREA", "e4", "bem"] and hol(pg, pid)["i_energie"]["e4"]["e"] == "entfällt", "Tab von „anderes Ergebnis“ in die Bemerkung derselben Zeile hält den Fokus", aktiv(pg))
             pg.keyboard.type("siehe Notiz"); pg.keyboard.press("Tab"); pg.wait_for_timeout(350)
             L.pruefe(aktiv(pg) == ["BUTTON", "e5", "OK"] and hol(pg, pid)["i_energie"]["e4"]["bem"] == "siehe Notiz", "Tab aus der Bemerkung führt zur nächsten Antwort", aktiv(pg))
             st = pg.inner_text('.seitenmenue a[data-reiter="energie"] .stand')
@@ -109,7 +109,7 @@ try:
             ok(pg); pg.wait_for_timeout(300)
             B = hol(pg, "a1")["bereiche"]; fw = [x for x in B if x["name"] == "Flur West"][0]
             L.pruefe(fw.get("eltern") == "b1" and "Hausmeister" in fw.get("notiz", "") and sorted(fw.get("geraete", [])) == ["netz:n1", "steuer:s1"] and fw.get("mg") == [2, 3], "Unterbereich mit Notizen, Geräten und Meldegruppen gespeichert", fw)
-            z = pg.locator("#tinhalt table.k-bereiche tbody tr")
+            z = pg.locator("#tinhalt .sl-zeile")
             L.pruefe(z.count() == 2 and z.nth(1).get_attribute("data-tiefe") == "1" and "Aufzug" in z.nth(1).inner_text() and "BMZ" in z.nth(1).inner_text() and "Hausmeister" in z.nth(1).inner_text(), "Baum: Unterbereich eingerückt unter „Erdgeschoss“, zeigt Geräte und Notiz", z.nth(1).inner_text())
             pg.locator('[data-a="berBearb"]').first.click(); d = pg.locator("dialog[open]")
             L.pruefe("Flur West" not in d.locator("#f-eltern option").all_text_contents(), "ein Bereich kann nicht unter seinen eigenen Unterbereich gehängt werden")
@@ -121,15 +121,15 @@ try:
             pg.goto(U.host + "/#/ibn/%s/anlage" % pid); pg.wait_for_selector("#ia-reiter")
             R = [t.strip() for t in pg.locator("#ia-reiter [data-a='iaReiter']").all_text_contents()]
             L.pruefe(R[:3] == ["Import & Zentrale", "Meldegruppen und Melder", "Ringe"] and {"Netzteile", "Steuergruppen", "Bereiche", "Geräte"} <= set(R), "Reiter je Abschnitt", R)
-            L.pruefe(pg.locator("#ia-matrix").count() == 1 and pg.locator('#iinhalt table[data-liste]').count() == 0, "erster Reiter zeigt nur Meldegruppen und Melder")
-            pg.locator("#ia-reiter [data-a='iaReiter']", has_text="Bereiche").click(); pg.wait_for_selector('#iinhalt table[data-liste="bereiche"]')
-            L.pruefe(pg.locator("#ia-matrix").count() == 0 and pg.locator('#iinhalt table[data-liste]').count() == 1, "Reiter „Bereiche“ zeigt nur die Bereiche")
+            L.pruefe(pg.locator("#ia-matrix").count() == 1 and pg.locator('#iinhalt .sl[data-liste]').count() == 0, "erster Reiter zeigt nur Meldegruppen und Melder")
+            pg.locator("#ia-reiter [data-a='iaReiter']", has_text="Bereiche").click(); pg.wait_for_selector('#iinhalt .sl[data-liste="bereiche"]')
+            L.pruefe(pg.locator("#ia-matrix").count() == 0 and pg.locator('#iinhalt .sl[data-liste]').count() == 1, "Reiter „Bereiche“ zeigt nur die Bereiche")
             pg.locator('.titelzeile [data-a="iaListeNeu"]').click(); d = pg.locator("dialog[open]"); d.locator("#f-name").fill("Technikraum"); d.locator("#f-eltern").select_option(label="Flur West"); d.locator("#f-notiz").fill("nur mit Begleitung")
             L.pruefe(d.locator("#f-mg").count() == 0 and d.locator("#gw-chips .gwchip").count() == 3, "Entwurf: Bereich mit Kacheln der Meldegruppen"); d.locator('.gwchip[data-mg="3"]').click(); ok(pg)
-            pg.wait_for_selector('#iinhalt table[data-liste="bereiche"] tr[data-tiefe="1"]')
+            pg.wait_for_selector('#iinhalt .sl[data-liste="bereiche"] .sl-zeile[data-tiefe="1"]')
             e = [v for k, v in hol(pg, pid).items() if k.startswith("el_bereiche_")]
             L.pruefe(len(e) == 1 and e[0].get("eltern") == B[0]["id"] and e[0].get("notiz") == "nur mit Begleitung" and e[0].get("mg") == [3], "Entwurf: Unterbereich unter einem Bestandsbereich mit Notiz und Meldegruppe", e)
-            kn = pg.locator('#iinhalt .titelzeile [data-a="iaListeNeu"]').bounding_box(); tb = pg.locator('#iinhalt table[data-liste="bereiche"]').bounding_box()
+            kn = pg.locator('#iinhalt .titelzeile [data-a="iaListeNeu"]').bounding_box(); tb = pg.locator('#iinhalt .sl[data-liste="bereiche"]').bounding_box()
             L.pruefe(kn["y"] + kn["height"] <= tb["y"] + 1, "„＋ Neu im Entwurf“ überlappt die Tabelle nicht (Foto 1)", [kn, tb])
             # Rückmeldung 13.12.2026: „In Inbetriebnahme holen“ über Kacheln und Felder statt Nummernlisten
             st = lambda mg: {k: v.get("status") for k, v in (hol(pg, pid).get("eg_%d" % mg) or {}).get("melder", {}).items()}

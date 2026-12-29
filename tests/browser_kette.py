@@ -36,9 +36,9 @@ try:
         L.pruefe(pg.locator("dialog[open] #f-auart").count() == 1 and pg.evaluate("() => [...document.querySelectorAll('dialog[open] h3.au-stufe')].map(h => h.textContent.trim().slice(1).trim()).join('|')") == "Auftragsart|Auftrag|Kunde und Ansprechpartner|Planung|Schritte|Positionen", "„Auftrag anlegen“: Auftragsart zuerst, dann Abschnitte in fester Reihenfolge", pg.evaluate("() => [...document.querySelectorAll('dialog[open] h3.au-stufe')].map(h => h.textContent.trim()).join('|')"))
         ZAEHL = "() => { const Z = [...document.querySelectorAll('dialog[open] #sc-liste .sc-zeile')]; return [Z.filter(z => z.querySelector('[data-schritt]').checked).length, Z.filter(z => !z.querySelector('[data-schritt]').checked).length, Z.map(z => z.dataset.art).join(' ')]; }"
         pg.select_option("dialog[open] #f-auart", "neuanlage"); pg.wait_for_timeout(200)
-        L.pruefe(pg.evaluate(ZAEHL) == [6, 0, "arbeiten ibn doku abnahme uebergabe unterweisung"], "„Neuanlage“ schlägt sechs angehakte Schritte vor", pg.evaluate(ZAEHL))
+        L.pruefe(pg.evaluate(ZAEHL) == [6, 1, "arbeiten ibn doku abnahme aufschaltung uebergabe unterweisung"], "„Neuanlage“ schlägt sechs angehakte Schritte vor", pg.evaluate(ZAEHL))
         pg.select_option("dialog[open] #f-auart", "erweiterung"); pg.wait_for_timeout(200)
-        L.pruefe(pg.evaluate(ZAEHL)[:2] == [4, 2], "„Erweiterung / Änderung“: vier angehakt, zwei abgewählt", pg.evaluate(ZAEHL))
+        L.pruefe(pg.evaluate(ZAEHL)[:2] == [4, 3], "„Erweiterung / Änderung“: vier angehakt, drei abgewählt", pg.evaluate(ZAEHL))
         pg.select_option("dialog[open] #f-auart", "neuanlage"); pg.wait_for_timeout(200)
         pg.fill("dialog[open] #f-nummer", "A-2026-200"); pg.fill("dialog[open] #f-titel", "Neubau Lager <b>Nord</b>")
         pg.locator("dialog[open] button[value=ok]").last.click(); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(600)

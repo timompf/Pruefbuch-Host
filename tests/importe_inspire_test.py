@@ -42,12 +42,14 @@ def test_melderzeilen():
 def test_teilnehmer():
     P = I.inspire_zip(B.erzeuge())
     T = P["teilnehmer"]
-    pruefe("9 Teilnehmer auf den Ringen", len(T) == 9, len(T))
-    st = [t for t in T if t["rolle"] in ("signalgeber", "steuerung")]
+    pruefe("9 Teilnehmer auf den Ringen", sum(t["ring"] != "" for t in T) == 9, len(T))
+    ue = [t for t in T if t.get("typ") == "fare_fre_module"]   # 29.12.2026: Übertragungen und Schlüsseldepot als Steuerungen
+    pruefe("FARE, FRE und Schlüsseldepot als Steuerungen", [(t["zweck"], t["ort"], t["rolle"]) for t in ue] == [("FARE", "ÜE: Brand", "steuerung"), ("FRE", "ÜE: Störung", "steuerung"), ("KEYSAFE", "Feuerwehr-Schlüsseldepot", "steuerung")], ue)
+    st = [t for t in T if t["rolle"] in ("signalgeber", "steuerung") and t["ring"]]
     pruefe("3 Teilnehmer mit Rolle signalgeber/steuerung", len(st) == 3, [(t["rolle"], t["adresse"]) for t in st])
     pruefe("2 Signalgeber", sum(t["rolle"] == "signalgeber" for t in st) == 2)
     kl = [t for t in st if t["rolle"] == "steuerung"]
-    pruefe("Klappenausgang mit Zweck DAMPER_OUTPUT", len(kl) == 1 and kl[0].get("zweck") == "DAMPER_OUTPUT", kl)
+    pruefe("Klappenausgang mit Zweck DAMPER_OUTPUT", len(kl) == 1 and kl[0].get("zweck") == "DAMPER_OUTPUT" and kl[0]["sg"] == {"ueberw": "Nein"}, kl)
     pruefe("Klappenausgang: Ring 2, Modul 91, Kanal 1, Ort", kl and (kl[0]["ring"], kl[0]["adresse"], kl[0].get("kanal"), kl[0]["ort"]) == ("2", "M91", 1, "Klappe Lüftung OG"), kl)
     pruefe("alle topologieSicher False", all(t["topologieSicher"] is False for t in T))
     pruefe("Zentrale aus der Panel-ID", all(t["zentrale"] == "1" for t in T))
@@ -88,7 +90,7 @@ def test_eingabemodul():
     T = P["teilnehmer"]
     e = [t for t in T if t["rolle"] == "eingang"]
     pruefe("Eingangskanal des E/A-Moduls → Rolle eingang", len(e) == 1 and e[0]["ort"] == "Sabotage Testdepot" and e[0].get("kanal") == 4, e)
-    s = [t for t in T if t["rolle"] == "steuerung" and t["ring"] == ""]
+    s = [t for t in T if t["rolle"] == "steuerung" and t["ring"] == "" and t["typ"] != "fare_fre_module"]
     pruefe("Steuerausgang des E/A-Moduls → Rolle steuerung ohne Ring", len(s) == 1 and s[0]["adresse"] == "Steckplatz 6.1", s)
     pruefe("Melderzeilen unverändert (6)", len(P["rows"]) == 7)
 
@@ -206,15 +208,16 @@ def test_nf_export():
          "Ring 1/ Modul Adr.: 5\tSteuer\tKlappe OG\t120\t1\tSteuergruppe",
          "Ring 2/ Modul Adr.: 7\tAKUSTIK\tsteu. 101 SIR. 1. OG Raum 7\t101\t1\tSirenen",
          "Ring 2/ Modul Adr.:  8\tÜBW\tSprühwasser Halle 2\t98\t1\tÜberwachung",
+         "Ring 2/ Modul Adr.: 10\tRELAIS\tAufzug\t121\t1\tSteuergruppe",
          "Ring 2/ Modul Adr.: 9\tISOLATOR\tiso\t5\t1\tx"]
     P = I.notifier_export("\n".join(z))
     pruefe("NF-Export: 1 Melderzeile", len(P["rows"]) == 2 and P["rows"][1][:3] == ["1", "1", "O/T"], P["rows"])
     T = P.get("teilnehmer", [])
-    pruefe("NF-Export: Rollen steuerung/signalgeber/eingang", sorted(t["rolle"] for t in T) == ["eingang", "signalgeber", "steuerung"], T)
+    pruefe("NF-Export: Rollen steuerung/signalgeber/eingang", sorted(t["rolle"] for t in T) == ["eingang", "signalgeber", "steuerung", "steuerung"], T)
     sg = next((t for t in T if t["rolle"] == "signalgeber"), {})
     pruefe("NF-Export: Signalgeber Ring 2, Adresse M7, MG 101, Ort", (sg.get("ring"), sg.get("adresse"), sg.get("mg"), sg.get("nr"), sg.get("ort")) == ("2", "M7", 101, 1, "steu. 101 SIR. 1. OG Raum 7"), sg)
     pruefe("NF-Export: Hinweis nur noch für ISOLATOR", [s["t"] for s in P["skip"]] == ["kein Melder (ISOLATOR)"], P["skip"])
-    pruefe("NF-Export: pos je Ring ab 1", [(t["ring"], t["pos"]) for t in T] == [("1", 1), ("2", 1), ("2", 2)], T)
+    pruefe("NF-Export: pos je Ring ab 1", [(t["ring"], t["pos"]) for t in T] == [("1", 1), ("2", 1), ("2", 2), ("2", 3)], T)
 
 
 def test_meldung_mit_wiki():

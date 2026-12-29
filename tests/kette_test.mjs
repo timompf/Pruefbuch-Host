@@ -9,8 +9,8 @@ const st = p => K.phasenStand(p), stand = (L, art) => L.find(s => s.art === art)
 // Vorschläge wie im Entwurf, Abschnitt 1
 t(j(K.vorschlag('stoerung')) === 'instandsetzung+ stoerung-', 'Störung / Instandsetzung', j(K.vorschlag('stoerung')));
 t(j(K.vorschlag('meldertausch')) === 'meldertausch+', 'Meldertausch');
-t(j(K.vorschlag('erweiterung')) === 'arbeiten+ ibn+ doku+ abnahme- uebergabe+ unterweisung-', 'Erweiterung', j(K.vorschlag('erweiterung')));
-t(j(K.vorschlag('neuanlage')) === 'arbeiten+ ibn+ doku+ abnahme+ uebergabe+ unterweisung+', 'Neuanlage');
+t(j(K.vorschlag('erweiterung')) === 'arbeiten+ ibn+ doku+ abnahme- aufschaltung- uebergabe+ unterweisung-', 'Erweiterung', j(K.vorschlag('erweiterung')));
+t(j(K.vorschlag('neuanlage')) === 'arbeiten+ ibn+ doku+ abnahme+ aufschaltung- uebergabe+ unterweisung+', 'Neuanlage');
 t(j(K.vorschlag('sonstiges')) === 'arbeiten+' && j(K.vorschlag('gibtsnicht')) === 'arbeiten+', 'Sonstiges und Unbekanntes');
 t(Object.keys(K.AUFTRAGSARTEN).join(' ') === 'stoerung meldertausch erweiterung neuanlage sonstiges' && K.SCHRITTNAMEN.arbeiten === 'Arbeiten' && K.SCHRITTNAMEN.doku === 'Dokumentation' && K.SCHRITTNAMEN.ibn === 'Inbetriebnahme', 'Namen');
 t(K.STAND_NAMEN.laeuft === 'läuft' && K.STAND_NAMEN.fertig === 'abgeschlossen' && K.STAND_ZEICHEN.geplant === '○' && K.STAND_ZEICHEN.revision === '↻' && K.ABLAUF_NAMEN.gemeldet === 'fertig gemeldet', 'Wörter und Zeichen der Stände');
