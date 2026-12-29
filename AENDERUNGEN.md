@@ -5,6 +5,16 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Notizen und Bemerkungen in jedem Schritt (29.12.2026)
+- **Knopf „Notizen“ im Kopf jedes Schritts**, in jedem Abschnitt, mit der Zahl der Einträge (am Handy neben „⋯“). Auf den Seiten des Auftrags gilt er dem Auftrag.
+- **„Nur für mich“:** Notizen, die nur das eigene Konto sieht, auf allen eigenen Geräten. Sie kommen nie in ein Protokoll und bleiben nach dem Abschluss änderbar.
+- **„Bemerkung“:** für alle Kollegen, mit Haken „ins Protokoll“. Vor dem Abschließen zeigt die Karte „Bemerkungen fürs Protokoll“ alle Bemerkungen zum Anhaken. Neue Bemerkungen sind zunächst ohne Haken.
+- Einträge lassen sich bearbeiten und nennen die Stelle, an der sie entstanden.
+- **Geändert:** Der Abschnitt „Notizen“ zeigt nur noch eigene Notizen. Bisherige gemeinsame Notizen und To-dos stehen unter „Bemerkungen“, nichts wird nachträglich privat.
+- **Behoben:** Bemerkungen fehlten im Protokoll von Wartung und Inspektion.
+- **Reihenfolge:** zuerst den Server aktualisieren, dann App und Laptops; ein älterer Server nimmt Notizen „nur für mich“ nicht an.
+- Dateien: `web/js/notizenui.js` (neu), `web/js/notizen.js`, `web/js/phasenteile.js`, `web/js/phasen.js`, `web/js/auftrag.js`, `web/js/ibn.js`, `web/js/einsatz.js`, `web/js/pruefung.js`, `web/js/protokoll.js`, `web/js/speicher.js`, `web/app.css`, `web/wiki.json`, `server.py`, `lib/kopplung.py`. Tests: `server_test_eigennotiz`, `browser_notizen_schritte` (neu), `notizen_test`
+
 ## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
 
 **Diese Version noch einmal von Hand installieren: zuerst der Server, danach App und Laptops.** Ab dann aktualisieren sich alle selbst, sobald eine Version freigegeben ist.

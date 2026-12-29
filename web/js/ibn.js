@@ -22,6 +22,7 @@ import * as KH from './kurzhinweis.js';
 import { reihenfolgeKarte } from './reihenfolgeliste.js';
 import * as MX from './meldermatrix.js';
 import * as NO from './notizen.js';
+import * as NU from './notizenui.js';
 import * as CL from './checklisten.js';
 import * as DST from './dokstand.js';
 import { zuordnungenVon } from './steuermatrixui.js';
@@ -328,15 +329,7 @@ IBN_ZUSATZ.push((p, a) => {
 export const OFFENE_MELDER = (p, a) => F.typInfo(a.typ).melder ? ENT.offeneMelder(ENT.entwurfMitBestand(p, a.gruppen), melderErg(p), ENT.unsichere(p)) : [];
 
 // ---------------------------------------------------------------- Notizen (Spec 1.6): frei, To-do, fürs Protokoll – je Notiz ein Feld no_<id>
-function notizenBlock(el, p) {
-  const N = NO.notizenAusPruefung(p);
-  el.insertAdjacentHTML('beforeend', `<div class="karte" id="ib-notizen"><h3>Notizen <small class="mut">${N.length}</small></h3>
-    ${N.length ? `<ul class="notizliste knopfspalte">${N.map(n => `<li class="no-${n.art}"><span>${n.art === 'todo' ? `<label class="check"><input type="checkbox" data-c="noErledigt" data-id="${esc(n.id)}" ${n.erledigt ? 'checked' : ''}> ` : ''}<span class="marke ${n.art === 'protokoll' ? 'blau' : n.art === 'todo' ? 'gelb' : 'grau'}">${esc(NO.ARTEN[n.art])}</span> ${esc(n.text)}${n.art === 'todo' ? '</label>' : ''} <small class="mut">${de(n.ts)}${n.von ? ' · ' + esc(n.von) : ''}</small></span><button class="b mini" data-a="noWeg" data-id="${esc(n.id)}" title="Notiz löschen">×</button></li>`).join('')}</ul>` : '<p class="mut klein">Noch keine Notizen. To-dos erscheinen beim Abschluss als Erinnerung, Vermerke „fürs Protokoll“ stehen in den Bemerkungen des Protokolls.</p>'}
-    <div class="notizneu"><select id="no-art" aria-label="Art der Notiz">${Object.entries(NO.ARTEN).filter(([k]) => k !== 'todo' || !p.auftrag).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select><input id="no-text" aria-label="Notiz" placeholder="Notiz …" maxlength="500"><button class="b" data-a="noNeu">＋ Notiz</button></div></div>`);
-}
-A.noNeu = () => { const t = $('#no-text').value.trim(); if (!t) return; const f = NO.notizFelder($('#no-art').value, t, jetztIso(), uid()); const k = Object.keys(f)[0]; f[k].von = S.benutzer.name; speichere('pruefung', PID, f); UI.neuZeichnen(); };
-A.noErledigt = el => { const k = 'no_' + el.dataset.id, n = hol(PID)[k]; if (n) speichere('pruefung', PID, { [k]: { ...n, erledigt: el.checked, erledigtTs: el.checked ? jetztIso() : '' } }); };
-A.noWeg = async el => { const k = 'no_' + el.dataset.id, n = hol(PID)[k]; if (n && await frage('Notiz löschen', 'Diese Notiz löschen?', 'Löschen')) { speichere('pruefung', PID, { [k]: { ...n, weg: true } }); UI.neuZeichnen(); } };
+function notizenBlock(el, p) { el.insertAdjacentHTML('beforeend', NU.karte('pruefung', p.id, 'alle', { eid: 'ib-notizen' })); }
 const ohneAus = id => { const A_ = { ...(hol(PID).ibkAus || {}) }; if (!A_[id]) return {}; delete A_[id]; return { ibkAus: A_ }; };      // geänderte Angabe ist nicht mehr „übernommen“
 A.ibKopf = el => { const W = { ...(hol(PID).ibk || {}) }; W[el.dataset.id] = el.value; speichere('pruefung', PID, { ibk: W, ...ohneAus(el.dataset.id) }); };
 A.ibKopfM = el => { const W = { ...(hol(PID).ibk || {}) }, id = el.dataset.id; W[id] = $$(`[data-c="ibKopfM"][data-id="${id}"]:checked`).map(i => i.value); speichere('pruefung', PID, { ibk: W, ...ohneAus(id) }); };
@@ -498,7 +491,7 @@ function abschluss(c, p, a, K) {
     ${VZ.length ? `<div class="hinweis" id="ib-vorab"><b>Vor dem Abschließen</b><ul>${VZ.map(z => `<li data-h="${z.id}" id="ib-${z.id}">${esc(z.text)} · <a href="${ziel(z.ziel)}">${esc(z.zielText)}</a></li>`).join('')}</ul><small class="mut">Der Abschluss ist trotzdem möglich.</small></div>` : ''}
     <div class="karte raster" id="ibab">${felder([['ergebnis', 'Ergebnis', 'wahl', { werte: F.KAT.ibnErgebnis, pflicht: true }], ['bem', 'Bemerkungen', 'textlang'], ...(OM.length ? [['abschlussBem', 'Bemerkung zu den noch zu prüfenden Meldern *', 'textlang']] : [])], { ergebnis: p.ergebnis, bem: p.bem, abschlussBem: p.abschlussBem }, 'ia-')}</div>
     ${M.length > 5 ? `<details id="ib-maengel"><summary><b>${M.length} Mängel werden beim Abschließen angelegt</b></summary><ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul></details>` : `<h3>Mängel, die beim Abschließen angelegt werden (${M.length})</h3>${M.length ? `<ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul>` : '<p class="mut">keine</p>'}`}
-    ${revSigBlock('pruefung', p)}<div class="knopfreihe"><button class="b primaer" data-a="ibAbschliessen">${esc(p.art)} abschließen</button></div>`;
+    ${NU.abschlussKarte('pruefung', p.id)}${revSigBlock('pruefung', p)}<div class="knopfreihe"><button class="b primaer" data-a="ibAbschliessen">${esc(p.art)} abschließen</button></div>`;
   $$('#ibab [data-k]').forEach(i => i.addEventListener('change', () => speichere('pruefung', PID, { [i.dataset.k]: i.value })));
 }
 A.ibVorschau = () => { const q = hol(PID); autoAbgleich(q, hol(q.anlage)); pruefungDrucken(hol(PID), false); };

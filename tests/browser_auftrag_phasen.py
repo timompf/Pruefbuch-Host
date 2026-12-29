@@ -83,10 +83,11 @@ try:
             L.pruefe(len(nb) == 1 and nb[0].get("vorgang") == "e91" and nb[0].get("auftrag") == "au9", "Stunden aus der Phase tragen die Phase", nb)
             pg.goto(B + "/material"); pg.wait_for_selector("#au-inhalt #au-material")
             L.pruefe(pg.locator("#au-inhalt #au-aufmass").count() == 1, "Material mit Aufmaß der Phase")
-            pg.goto(B + "/notizen"); pg.wait_for_selector("#ph-frei")
-            pg.fill("#ph-notiz", "Schlüssel beim Hausmeister"); pg.click('[data-a="phNotiz"]'); warte(pg, "document.querySelector('#ph-frei') && document.querySelector('#ph-frei').innerText.includes('Hausmeister')")
-            pg.goto(B + "/bemerkungen"); pg.wait_for_selector("#ph-protokoll")
-            pg.fill("#ph-notiz", "Kabelweg geändert"); pg.click('[data-a="phNotiz"]'); warte(pg, "document.querySelector('#ph-protokoll') && document.querySelector('#ph-protokoll').innerText.includes('Kabelweg')")
+            # 29.12.2026 (gewollte Änderung): Notizen = nur für mich; Bemerkungen gemeinsam, ins Protokoll nur mit Haken
+            pg.goto(B + "/notizen"); pg.wait_for_selector("#ph-notizen")
+            pg.fill("#ph-notizen .nz-text", "Schlüssel beim Hausmeister"); pg.click('#ph-notizen [data-a="nzNeu"]'); warte(pg, "document.querySelector('#ph-notizen .nz-listen').innerText.includes('Hausmeister')")
+            pg.goto(B + "/bemerkungen"); pg.wait_for_selector("#ph-bemerkungen")
+            pg.fill("#ph-bemerkungen .nz-text", "Kabelweg geändert"); pg.click('#ph-bemerkungen [data-a="nzNeu"]'); pg.check("#ph-bemerkungen li:has-text('Kabelweg') [data-c=\"nzProt\"]")
             pg.goto(B + "/maengel"); pg.wait_for_selector("#ph-maengel")
             pg.click('[data-a="phMangel"]'); pg.wait_for_selector("dialog[open] #f-text"); pg.fill("dialog[open] #f-text", "Brandschott offen"); ok(pg)
             warte(pg, "document.querySelector('#ph-maengel') && document.querySelector('#ph-maengel').innerText.includes('Brandschott')")
@@ -106,8 +107,8 @@ try:
             n = pg.evaluate("async () => { const m = await import('./js/auftragsbuch.js'); return m.nachweiseAusBericht('au9', { anlage: 'a1', tage: [], nr: 'e91' }); }")
             L.pruefe(n == 2 and hol(pg, "b91")["nachweis"] == "nachgewiesen" and hol(pg, "b92")["nachweis"] == "offen", "Abschluss weist nur Buchungen dieser Phase nach", [n, hol(pg, "b92")])
             speichere(pg, "einsatz", "e91", {"status": "abgeschlossen"})
-            pg.goto(B + "/notizen"); pg.wait_for_selector("#ph-frei")
-            L.pruefe(pg.locator('#ph-frei [data-a="phNotiz"]').count() == 0, "abgeschlossene Phase: nur lesen")
+            pg.goto(B + "/bemerkungen"); pg.wait_for_selector("#ph-bemerkungen")
+            L.pruefe(pg.locator('#ph-bemerkungen [data-a="nzNeu"]').count() == 0, "abgeschlossene Phase: Bemerkungen nur lesen")
             pg.goto(B + "/zeiten"); warte(pg, "location.hash.endsWith('/zeiten/e91')"); pg.wait_for_selector("#au-inhalt #au-stunden")
             L.gut("Zeiten der Phase → Auftrag › Zeiten, gefiltert auf die Phase (16.12.2026, 1.0b)")
         if TEIL in ("alle", "aufgaben"):
@@ -129,11 +130,11 @@ try:
             ag = [x for x in liste(pg, "aufgabe") if x.get("titel") == "Melder MG 3 setzen"][0]
             L.pruefe(ag["erledigt"] is True and ag.get("erledigtVon") and ag.get("erledigtAm"), "abhaken setzt erledigt, von, am", ag)
             # Abschlussprüfung I6: mit Auftrag keine neuen To-dos (Aufgaben); vorhandene To-dos bleiben sichtbar
-            pg.goto(U.host + "/#/auftrag/au9/phase-p96/ueberblick"); pg.wait_for_selector("#no-art")
-            L.pruefe(pg.locator('#no-art option[value="todo"]').count() == 0, "IBN mit Auftrag: Notizart To-do nicht mehr angeboten")
+            pg.goto(U.host + "/#/auftrag/au9/phase-p96/ueberblick"); pg.wait_for_selector("#ib-notizen")
+            L.pruefe(pg.locator('#ib-notizen [name=nz-art][value="todo"]').count() == 0, "IBN mit Auftrag: Notizart To-do nicht mehr angeboten")
             speichere(pg, "einsatz", "e92", {"no_alt1": {"id": "alt1", "art": "todo", "text": "Spätes To-do von 1.8", "ts": "2026-12-10 10:00:00"}})
-            pg.goto(U.host + "/#/auftrag/au9/phase-e92/notizen"); pg.wait_for_selector("#ph-frei")
-            L.pruefe("Spätes To-do von 1.8" in pg.inner_text("#ph-frei") and "To-do" in pg.inner_text("#ph-frei"), "To-do eines alten Geräts unter Notizen sichtbar", pg.inner_text("#ph-frei"))
+            pg.goto(U.host + "/#/auftrag/au9/phase-e92/bemerkungen"); pg.wait_for_selector("#ph-bemerkungen")
+            L.pruefe("Spätes To-do von 1.8" in pg.inner_text("#ph-bemerkungen") and "To-do erledigt" in pg.inner_text("#ph-bemerkungen"), "To-do eines alten Geräts unter Bemerkungen sichtbar", pg.inner_text("#ph-bemerkungen"))
             # Abschlussprüfung I5: gelöschte Phase – Aufgaben bleiben ohne Phase bearbeitbar
             speichere(pg, "einsatz", "e97", {"anlage": "a1", "auftrag": "au9", "art": "instandsetzung", "titel": "wird gelöscht", "datum": "2026-12-04", "status": "offen"})
             speichere(pg, "aufgabe", "ag97", {"auftrag": "au9", "vorgang": "e97", "anlage": "a1", "titel": "Aufgabe der gelöschten Phase", "erledigt": False})

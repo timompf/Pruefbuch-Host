@@ -1,11 +1,11 @@
 // BMA Servicebuch – Abschnitte eines Phasenreiters (1.9.0, Spec B3): Überblick, Dokumente, Notizen, Bemerkungen, Mängel, Checkliste (Zeiten, Material, Aufgaben seit dem 16.12.2026 am Auftrag).
-// Notizen und Bemerkungen sind Notizen am Vorgang (je Notiz ein Feld no_<id>; Bemerkungen = Art „fürs Protokoll“).
+// Notizen (nur für mich) und Bemerkungen (gemeinsam, wahlweise ins Protokoll): notizenui.js.
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, frage, toast, komma, dialog, felder, lesen } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere, dateiAblegen, dateiUrl, dateienListe, warteschlange, api } from './speicher.js';
 import * as F from './fach.js';
 import * as PH from './phasen.js';
-import * as NO from './notizen.js';
+import * as NU from './notizenui.js';
 import * as AG from './aufgaben.js';
 import * as CL from './checklisten.js';
 import * as TB from './tab.js';
@@ -71,29 +71,14 @@ const TEILE = {
     ziel.innerHTML = (fehler ? `<p class="mut klein">${esc(fehler)}</p>` : '') + (Z.length ? `<ul class="schlicht">${Z.map(f => `<li data-datei="${esc(f.id)}"><a href="#" data-a="phDateiAuf" data-id="${esc(f.id)}">${esc(f.name)}</a> <small class="mut">${esc(f.kat || '')}</small>${f.warte ? ' <span class="marke gelb">wartet auf Upload</span>' : ''}${F.darfDateiLoeschen(f) && !f.warte ? ` <button class="b mini gefahr" data-a="phDateiWeg" data-id="${esc(f.id)}">entfernen</button>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Noch keine Dokumente.</p>');
   },
   checkliste(d, au, ph) { checkliste(d, ph); },
-  notizen(d) { notizen(d, 'frei', 'Notizen', 'Freitext, erscheint nicht im Protokoll.'); },
-  bemerkungen(d) { notizen(d, 'protokoll', 'Bemerkungen', 'Erscheinen im Protokoll dieses Schritts unter „Bemerkungen“.'); },
+  notizen(d, au, ph) { d.innerHTML = NU.karte(ph.quelle, ph.id, 'eigen', { eid: 'ph-notizen' }); },
+  bemerkungen(d, au, ph) { d.innerHTML = NU.karte(ph.quelle, ph.id, 'bem', { eid: 'ph-bemerkungen' }); },
   maengel(d, au, ph) {
     const M = liste('mangel', m => (m.vorgang === ph.id || m.pruefung === ph.id) && F.mangelSichtbar(m));
     d.innerHTML = `<div class="karte" id="ph-maengel"><div class="titelzeile"><h3>Mängel dieses Schritts <small class="mut">${M.length}</small></h3>${darf() ? '<button class="b klein" data-a="phMangel">＋ Mangel</button>' : ''}</div>${anleitungLink('bedienung-maengel')}
       ${M.length ? `<ul class="schlicht">${M.map(m => `<li>${esc(F.mangelOrt(m))}: ${esc(m.text)} ${F.istOffen(m) ? '<span class="marke rot">offen</span>' : '<span class="marke gruen">behoben</span>'}</li>`).join('')}</ul>` : '<p class="leer">Keine Mängel.</p>'}
       <p class="mut klein">Erscheinen im Protokoll dieses Schritts und in der Mängelverfolgung der Anlage.</p></div>`;
   },
-};
-function notizen(d, nart, titel, hilfe) {
-  const v = hol(PH_.id), N = NO.notizenAusPruefung(v).filter(n => n.art === nart || (nart === 'frei' && n.art === 'todo')), ed = darf();   // To-dos (z. B. von Geräten vor 1.9.0) bleiben unter Notizen sichtbar
-  d.innerHTML = `<div class="karte" id="ph-${nart}"><h3>${esc(titel)} <small class="mut">${N.length}</small></h3><p class="mut klein">${esc(hilfe)}</p>
-    ${N.length ? `<ul class="notizliste">${N.map(n => `<li>${n.art === 'todo' ? `<span class="marke gelb">To-do${n.erledigt ? ' erledigt' : ''}</span> ` : ''}${esc(n.text)} <small class="mut">${esc(n.von || '')} ${de(n.ts)}</small>${ed ? ` <button class="b mini" data-a="phNotizWeg" data-id="${esc(n.id)}">löschen</button>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Noch nichts eingetragen.</p>'}
-    ${ed ? `<div class="notizneu"><textarea id="ph-notiz" aria-label="${nart === 'protokoll' ? 'Bemerkung fürs Protokoll' : 'Notiz'}" rows="2" maxlength="2000" placeholder="${nart === 'protokoll' ? 'Bemerkung fürs Protokoll …' : 'Notiz …'}"></textarea><button class="b" data-a="phNotiz" data-art="${nart}">＋ Eintragen</button></div>` : ''}</div>`;
-}
-A.phNotiz = el => {
-  const t = $('#ph-notiz')?.value.trim(); if (!t) return;
-  const f = NO.notizFelder(el.dataset.art, t, jetztIso(), uid()); f[Object.keys(f)[0]].von = S.benutzer.name;
-  speichere(art(), PH_.id, f); UI.neuZeichnen();
-};
-A.phNotizWeg = async el => {
-  const k = 'no_' + el.dataset.id, n = hol(PH_.id)?.[k];
-  if (n && await frage('Eintrag löschen', 'Diesen Eintrag löschen?', 'Löschen')) { speichere(art(), PH_.id, { [k]: { ...n, weg: true } }); UI.neuZeichnen(); }
 };
 A.phMangel = async () => {
   const quelle = ['sv', 'abnahme'].includes(PH_.art) ? 'Sachverständigenprüfung' : PH.PHASENARTEN[PH_.art];

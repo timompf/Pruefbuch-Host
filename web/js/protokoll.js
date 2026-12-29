@@ -116,7 +116,8 @@ export function pruefungTeile(p) {
   const tx = p.texte || {};
   const pl = p.plaus || [];
   if (pl.length) h += `<h2>Hinweise der Plausibilitätsprüfung</h2>${pl.map(x => `<p class="${x.ok ? '' : 'rot'}">${esc(x.text)} <span class="mut">(${esc(x.quelle || '')})</span><br><span class="mut">${esc(x.ok ? plausText(x) : 'Nicht als zulässige Abweichung bestätigt.')}</span></p>`).join('')}`;
-  h += `<h2>Abschluss</h2><div class="grid"><div><b>Veränderte Umgebung:</b> ${esc(tx.umgebung || '–')}</div><div><b>Veränderte Überwachung:</b> ${esc(tx.ueberwachung || '–')}</div><div><b>Veränderte Nutzung:</b> ${esc(tx.nutzung || '–')}</div><div><b>Anlagenzustand:</b> <span class="${p.zustand && p.zustand !== F.KAT.zustandGut ? 'rot' : ''}">${esc(p.zustand || '–')}</span></div></div>${tx.notiz ? `<p><b>Bemerkungen:</b> ${esc(tx.notiz)}</p>` : ''}${zeigeZusatz('abschluss')}`;
+  const bemerk = [tx.notiz, protokollText(notizenAusPruefung(p))].filter(x => String(x || '').trim()).join('\n');   // 29.12.2026: angehakte Bemerkungen auch bei Wartung und Inspektion
+  h += `<h2>Abschluss</h2><div class="grid"><div><b>Veränderte Umgebung:</b> ${esc(tx.umgebung || '–')}</div><div><b>Veränderte Überwachung:</b> ${esc(tx.ueberwachung || '–')}</div><div><b>Veränderte Nutzung:</b> ${esc(tx.nutzung || '–')}</div><div><b>Anlagenzustand:</b> <span class="${p.zustand && p.zustand !== F.KAT.zustandGut ? 'rot' : ''}">${esc(p.zustand || '–')}</span></div></div>${bemerk ? `<p><b>Bemerkungen:</b> ${esc(bemerk).replace(/\n/g, '<br>')}</p>` : ''}${zeigeZusatz('abschluss')}`;
   const inhalt = h, html = seite(`${titel} ${a.bez || ''} ${de(p.datum)}`, kopfH + h.replace(/^<div class="storno">[\s\S]*?<\/div>/, '') + sigs(p.unterschriften, [['techniker', 'Techniker'], ['betreiber', 'Betreiber']]));
   return { titel, angaben: angaben.filter(x => x[1]), inhalt, html };
 }

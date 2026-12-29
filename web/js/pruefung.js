@@ -7,6 +7,7 @@ import * as RF from './reihenfolge.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
+import * as NU from './notizenui.js';
 import { sigHtml, hatSig, sigBinden } from './signatur.js';
 import * as ENT from './entwurf.js';
 import { mangelDialog } from './anlage.js';
@@ -550,7 +551,7 @@ function abschluss(c, p, a) {
   const w = { umgebung: p.texte?.umgebung, ueberwachung: p.texte?.ueberwachung, nutzung: p.texte?.nutzung, notiz: p.texte?.notiz, maengel: p.texte?.maengel, zustand: p.zustand };
   c.innerHTML = `<h2>Abschluss</h2>${anleitungLink('bedienung-abschluss')}<div class="raster karte" id="absf">${felder([['umgebung', 'Abweichung: veränderte Umgebungsbedingung', 'text', { platz: 'keine' }], ['ueberwachung', 'Abweichung: veränderte Überwachung', 'text', { platz: 'keine' }],
     ['nutzung', 'Abweichung: veränderte Nutzung', 'text', { platz: 'keine' }], ['maengel', 'Neue Mängel zur Anlage (je Zeile einer; „keine“ legt keinen an)', 'textlang', { zeilen: 3 }],
-    ['notiz', 'Bemerkungen', 'textlang', { zeilen: 3 }], ['zustand', 'Anlagenzustand', 'wahl', { werte: F.listen().zustand, pflicht: true }]], w, 'ab-')}</div>${zusatzHtml(p, a, 'abschluss')}
+    ['notiz', 'Bemerkungen', 'textlang', { zeilen: 3 }], ['zustand', 'Anlagenzustand', 'wahl', { werte: F.listen().zustand, pflicht: true }]], w, 'ab-')}</div>${zusatzHtml(p, a, 'abschluss')}${NU.abschlussKarte('pruefung', p.id)}
     ${(() => { const pl = prPlaus(p, a); return pl.length ? `<h3>Plausibilitätsprüfung</h3>${plausHtml(pl, p.abw, 'p:' + p.id, !F.darf(1))}` : ''; })()}
     ${(() => { const h = abschlussHinweise(p, a); return h.length ? `<div class="hinweis"><b>Bitte prüfen:</b><ul>${h.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''; })()}
     ${(() => { const R = reihenfolgeVon(p, a), z = RF.reihenfolgeZahlen(R); return R.length ? `<p id="rb-zahlen"><b>Reihenfolge der Melderprüfung:</b> ${z.bestaetigt} bestätigt · <span class="${z.abweichend ? 'rot' : ''}">${z.abweichend} abweichend</span> · ${z.offen} unbestätigt</p>` : ''; })()}

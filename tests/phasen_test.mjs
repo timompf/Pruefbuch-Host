@@ -19,7 +19,7 @@ t(P.ABSCHNITT_NAMEN.pruefung === 'Melder', 'Reiter „Prüfung“ heißt „Meld
 t(P.abschnittZiel('ibn', 'checkliste').ziel === 'phase' && P.abschnittZiel('ibn', 'checkliste').abschnitt === 'checkliste', 'IBN-Checkliste zeichnet der Auftrag');
 t(j(A.meldertausch) === 'ueberblick anlage pruefung dokumente notizen bemerkungen maengel bericht', 'Meldertausch', A.meldertausch);
 t(j(A.wartung) === 'schritte dokumente notizen bemerkungen maengel abschluss' && j(A.inspektion) === j(A.wartung), 'Wartung, Inspektion', A.wartung);
-t(j(A.aenderung) === 'ueberblick anlage dokumente notizen abschluss', 'Anlagenänderung', A.aenderung);
+t(j(A.aenderung) === 'ueberblick anlage dokumente notizen bemerkungen abschluss', 'Anlagenänderung (Bemerkungen seit 29.12.2026)', A.aenderung);
 t(Object.values(A).every(L => !L.some(k => ['zeiten', 'material', 'aufgaben'].includes(k))), 'keine Phase führt Zeiten, Material oder Aufgaben');
 t(P.AUFTRAG_ABSCHNITTE.join() === 'uebersicht,bericht,zeiten,material,aufgaben', 'Abschnitte des Auftrags', P.AUFTRAG_ABSCHNITTE);
 t(!('errichtung' in P.PHASENARTEN_NEU) && P.PHASENARTEN_NEU.aenderung === 'Anlagenänderung' && P.PHASENARTEN.errichtung === 'Errichtung (alt)', 'Errichtung nicht mehr neu anlegbar, alt lesbar', P.PHASENARTEN_NEU);

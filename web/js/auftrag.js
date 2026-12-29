@@ -18,6 +18,7 @@ import * as TE from './termine.js';
 import * as PE from './planeditor.js';
 import * as OZ from './ohnezuweisung.js';
 import * as PT from './phasenteile.js';
+import * as NU from './notizenui.js';
 import * as ES from './einsatz.js';
 import * as IB from './ibn.js';
 import * as K from './kette.js';
@@ -91,7 +92,7 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   AL.merken(id);
   HE.gesehenMerken(id);      // Kennzeichen „neu“ im Mein Bereich: dieser Auftrag wurde auf diesem Gerät geöffnet (sofort, nicht erst nach einem dynamischen Import)
   el.innerHTML = `<p class="pfad nurpc"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag ${esc(au.nummer || '')}</p>
-    <div class="titelzeile auftragsseite-titel"><h1>${seitenName(titel, name)} ${einzel && ph ? '' : standMarke(au, P, 'au-stand')}</h1><div class="knopfreihe">${F.auftragFertig(au) ? '' : ph ? voKnopf(ph.quelle, ph.id) : voKnopf('auftrag', id)}</div></div>
+    <div class="titelzeile auftragsseite-titel"><h1>${seitenName(titel, name)} ${einzel && ph ? '' : standMarke(au, P, 'au-stand')}</h1><div class="knopfreihe">${ph ? '' : NU.knopf('auftrag', id, AUFTRAG_ORT[r.reiter] || '')}${F.auftragFertig(au) ? '' : ph ? voKnopf(ph.quelle, ph.id) : voKnopf('auftrag', id)}</div></div>
     <div class="auftragsseite mit-nav">${AN.html({ gruppen: NG, merk: AL.merk(id), neu: MIT_NEU, auId: id })}
     <div class="au-rechts">${r.reiter === 'schritt-abschluss' ? '' : AA.zurueckZeile(au)}${OZ.hinweis(au.id)}<section class="inhalt" id="au-inhalt"></section></div></div>`;
   AL.inSichtHolen($('#au-ablauf', el), id);
@@ -106,6 +107,17 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   if (r.reiter === 'dokumente') return dokumenteZeichnen(c, au, P);
 }
 
+/** Name der Stelle, an der man gerade ist – steht an einer dort eingetragenen Notiz („Netzteile und Akkus“) */
+const AUFTRAG_ORT = { bericht: 'Bericht', zeiten: 'Zeiten', material: 'Material', aufgaben: 'Aufgaben', dokumente: 'Dokumente', termine: 'Termine', plaene: 'Pläne', 'schritt-abschluss': 'Abschluss' };
+function ortVon(ph, z) {
+  if (['notizen', 'bemerkungen'].includes(z.aktiv)) return '';
+  const p = hol(ph.id), a = hol(ph.anlage);
+  if (p && a && ph.quelle === 'pruefung' && ['schritte', 'pruefpunkte'].includes(z.aktiv)) {      // Schritte der Wartung bzw. Abschnitte der Prüfpunkte
+    const L = F.ibnArt(p.art) ? IB.reiter(p, a) : PR.schritte(p, a), s = L.find(x => z.schritt === '__punkte' ? x[2] === 'Prüfpunkte' : x[0] === z.schritt) || (z.aktiv === 'schritte' ? L[0] : null);
+    if (s) return s[1];
+  }
+  return PH.ABSCHNITT_NAMEN[z.aktiv] || '';
+}
 /** Phase (Spec 2026-12-11, B1/B2): kompakter Kopf mit den Knöpfen des Vorgangs, darunter der Abschnitt; die Abschnitte stehen in der Navigationsleiste links */
 async function phaseZeichnen(c, au, ph, abschnitt, lauf) {
   const z0 = PH.abschnittZiel(ph.art, abschnitt);
@@ -119,7 +131,7 @@ async function phaseZeichnen(c, au, ph, abschnitt, lauf) {
   c.innerHTML = `<div class="phasenkopf karte${EINZEL ? ' einzel' : ''}"><div class="pk-zeile pk-kopf">${EINZEL ? '' : `<h2 title="${esc([PH.reiterName(ph), ph.titel].filter(Boolean).join(' – '))}">${esc(PH.reiterName(ph))}${ph.titel ? ` <small class="mut">${esc(ph.titel)}</small>` : ''}</h2>`}${STATUS(ph.status)}
       <span class="mut" title="${info}">${info}</span>${tab ? `<span class="pk-tab mut klein">TAB: <a href="${basis}/checkliste">${esc(tab.profil.id === 'keine' ? 'keine gewählt' : tab.profil.name)}</a></span>` : ''}</div>
       <div class="pk-zeile pk-wer mut klein">${esc([k?.name, ob?.name].filter(Boolean).join(' › '))}${ph.techniker ? ' · ' + esc([].concat(ph.techniker).join(', ')) : ''}</div>
-      <div class="pk-knoepfe"><div class="pk-neben"><button type="button" class="b" id="ph-kunde" data-a="phKunde" data-anlage="${esc(ph.anlage || '')}" data-au="${esc(au.id)}" title="Kunde, Objekt und Ansprechpartner vor Ort">Kunde</button>${MIT_NEU ? '' : PT.folgeKarte(au, ph)}</div><div class="knopfreihe" id="ph-knoepfe"></div></div>
+      <div class="pk-knoepfe"><div class="pk-neben"><button type="button" class="b" id="ph-kunde" data-a="phKunde" data-anlage="${esc(ph.anlage || '')}" data-au="${esc(au.id)}" title="Kunde, Objekt und Ansprechpartner vor Ort">Kunde</button>${NU.knopf(ph.quelle, ph.id, ortVon(ph, z))}${MIT_NEU ? '' : PT.folgeKarte(au, ph)}</div><div class="knopfreihe" id="ph-knoepfe"></div></div>
       ${(PH.ABSCHNITTE[ph.art] || PH.ABSCHNITTE.errichtung).includes('ueberblick') ? '' : PT.kennzahlenHtml(au, ph)}</div>
     <div class="phase-inhalt" id="ph-inhalt"></div>`;
   const d = $('#ph-inhalt'), v = hol(ph.id), kn = $('#ph-knoepfe');   // Knöpfe des Vorgangs im Kopf, in jedem Abschnitt gleich (B1)
@@ -131,7 +143,7 @@ async function phaseZeichnen(c, au, ph, abschnitt, lauf) {
 }
 // „Mehr“ schließen: siehe leiste.js
 
-/** Handy (21.12.2026): der Kopf des Schritts ist eine Zeile – Name und Stand links, „⋯“ rechts. Darunter liegen „Kunde“, „＋ Schritt“ und bei laufenden
+/** Handy (21.12.2026): der Kopf des Schritts ist eine Zeile – Name und Stand links, „Notizen“ und „⋯“ rechts. Darunter liegen „Kunde“, „＋ Schritt“ und bei laufenden
  *  Schritten auch „Protokoll ansehen“; ist der Schritt fertig, bleiben Drucken und E-Mail als Knöpfe stehen. Dieselben Knöpfe wie am PC, nur umgehängt. */
 function kopfKompakt(kopf, laeuft) {
   const kn = $('#ph-knoepfe', kopf), folge = $('#ph-folge', kopf); let m = $(':scope > details.mehr.punkte', kn);
@@ -139,7 +151,7 @@ function kopfKompakt(kopf, laeuft) {
   $('summary', m).setAttribute('aria-label', 'Weitere Aktionen');
   const F1 = folge ? [...folge.querySelectorAll('.mehr-liste > *')] : []; F1.forEach(x => { x.textContent = '＋ ' + x.textContent; }); folge?.remove();
   $('.mehr-liste', m).prepend($('#ph-kunde', kopf), ...(laeuft ? kn.querySelectorAll(':scope > .b') : []), ...F1);
-  kopf.classList.add('kompakt'); $('.pk-kopf', kopf).append(m);
+  kopf.classList.add('kompakt'); $('.pk-kopf', kopf).append(...[$('.nz-knopf', kopf), m].filter(Boolean));
   if (!kn.children.length) $('.pk-knoepfe', kopf).remove();
 }
 if (typeof matchMedia === 'function') matchMedia(HANDY).addEventListener?.('change', () => { if ($('.phasenkopf')) UI.neuZeichnen(); });
@@ -252,7 +264,7 @@ function ohneAuftrag(el, reiter, abschnitt) {
   const ph = { id: vid, quelle, art: PH.phasenArt(e, quelle), titel: e.titel || '', datum: e.datum || (e.tage || [])[0] || '', status: e.status || '', anlage: e.anlage || '', nr: 1 };
   const a = hol(e.anlage);
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Vorgang ohne Auftrag</p>
-    <div class="titelzeile"><h1>${esc(PH.reiterName(ph))} <small class="mut">${esc([quelle === 'pruefung' && e.quartal ? `Q${e.quartal}/${e.jahr}` : '', quelle === 'einsatz' ? e.titel : '', de(ph.datum)].filter(Boolean).join(' · '))}</small></h1><div class="knopfreihe"><button type="button" class="b" id="ph-kunde" data-a="phKunde" data-anlage="${esc(e.anlage || '')}" title="Kunde, Objekt und Ansprechpartner vor Ort">Kunde</button></div></div>
+    <div class="titelzeile"><h1>${esc(PH.reiterName(ph))} <small class="mut">${esc([quelle === 'pruefung' && e.quartal ? `Q${e.quartal}/${e.jahr}` : '', quelle === 'einsatz' ? e.titel : '', de(ph.datum)].filter(Boolean).join(' · '))}</small></h1><div class="knopfreihe"><button type="button" class="b" id="ph-kunde" data-a="phKunde" data-anlage="${esc(e.anlage || '')}" title="Kunde, Objekt und Ansprechpartner vor Ort">Kunde</button>${NU.knopf(quelle, vid)}</div></div>
     <p class="hinweis" id="au-ohne">${e.auftrag ? 'Der Auftrag dieses Vorgangs ist auf diesem Gerät nicht geladen.' : 'Dieser ältere Vorgang hängt an keinem Auftrag.'}${!e.auftrag && F.darf(1) && e.status !== 'abgeschlossen' && e.status !== 'abgebrochen' ? ' Beim Fortsetzen entsteht ein interner Auftrag.' : ''}${a ? ` Anlage: <a href="#/anlage/${esc(a.id)}">${esc(F.anlageTitel(a))}</a>` : ''}</p>
     <section class="inhalt ohne-auftrag" id="au-inhalt"></section>`;   // „ohne-auftrag“ blendet Pfad und Titel der eingebetteten Seite aus (app.css)
   const d = $('#au-inhalt', el), z = PH.abschnittZiel(ph.art, abschnitt);
