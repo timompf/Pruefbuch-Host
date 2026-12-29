@@ -131,6 +131,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Importierte Techniker gehören zum gleichnamigen Konto**, auch ohne eingetragene Verknüpfung, sofern der Name eindeutig ist (`web/js/notdienst.js`, `lib/notdienst.py`, `server.py`).
 - **Kollegen ohne Konto stehen mit Begründung in der Liste** statt zu fehlen. Wer Notdienste vergibt, kann sie wählen und trägt den Wechsel direkt ein (`web/js/notdienstwechsel.js`).
 - Aus dem Dienst eines Kollegen heraus zeigt der Tausch zuerst dessen Dienste. Bei einzelnen Tagen steht der Tag der Übergabe dabei, der Plan danach steht in Spalten (`web/js/notdienstwechsel.js`, `web/js/notdienstseite.js`, `web/app.css`).
+- **Statistik mit Filtern, Sortierung und Sprung in die Übersicht:** Filter nach Jahr, Quartal, Techniker, Anlagentyp und Kunde gelten für die ganze Seite. Die neue Tabelle „Auswertung“ fasst nach Techniker, Kunde, Ort oder Anlagentyp zusammen und lässt sich nach jeder Spalte sortieren. Ein Klick auf eine Zahl öffnet die Übersicht mit genau diesen Anlagen; über der Liste steht die Auswahl mit „Zur Statistik“ und „Auswahl aufheben“ (`web/js/statistikseite.js`, `web/js/statistik.js`, `web/js/listen.js`).
+- **Übersicht:** neues Auswahlfeld „Anlagentyp“ und Filter „Mit offenen Mängeln“ und „Mit offenen Aufträgen“ (`web/js/app.js`). Neue Anleitung „Statistik“ im Wiki.
 
 ## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
 
