@@ -20,6 +20,14 @@ def pdfs(did):
     return [f for f in (x if isinstance(x, list) else x.get("liste", [])) if f.get("bezug") == "dokument:" + did]
 
 
+def abgelegt(pg, did, unterschriften, alt=None):
+    """Wartet, bis das PDF zu diesem Stand liegt: Die Unterschrift steht schon am Dokument, bevor das PDF dazu erzeugt ist → Kennung oder None"""
+    for _ in range(120):
+        d = hol(pg, did)
+        if d.get("pdf") and d["pdf"] != alt and (d.get("html") or "").count("<svg") == unterschriften and [f["id"] for f in pdfs(did)] == [d["pdf"]]: return d["pdf"]
+        pg.wait_for_timeout(500)
+
+
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
@@ -38,7 +46,7 @@ try:
         felder = pg.evaluate("() => [...document.querySelectorAll('dialog[open] .ks-zeile')].map(z => z.dataset.feld)")
         L.pruefe(felder == ["kunde", "kundeAdresse", "objekt", "auftragsNr"], "Popup nur mit Feldern, die im Dokument vorkommen", felder)
         pg.fill("dialog[open] #ks-objekt", "Halle Nord"); ok(pg)
-        warte(pg, "document.querySelector('#dk-vorschau').contentDocument.body.innerText.includes('Halle Nord')")
+        warte(pg, "document.querySelector('#dk-vorschau').contentDocument?.body?.innerText.includes('Halle Nord')")
         a = hol(pg, "a1"); kv = [v for k, v in a.items() if k.startswith("kv_")]
         L.pruefe(hol(pg, did)["kopf"]["objekt"] == "Halle Nord" and hol(pg, "o1")["name"] != "Halle Nord" and kv and kv[0]["wert"] == "Halle Nord", "„nur hier“ ändert das Dokument, nicht das Objekt; Wert gemerkt", kv)
         pg.click('[data-a="dkStamm"]'); pg.wait_for_selector("dialog[open] #ks-liste"); pg.fill("dialog[open] #ks-objekt", ""); pg.focus("dialog[open] #ks-objekt")
@@ -52,11 +60,7 @@ try:
         d = hol(pg, did)
         L.pruefe(d.get("siegel", {}).get("h") and d.get("us_errichter", {}).get("h") and d.get("fertig"), "Fertigstellen versiegelt, Unterschrift Errichter an das Siegel gebunden", list(d))
         L.pruefe("✓" in pg.locator('#dk-us p[data-rolle="Errichter"]').inner_text() and "ausstehend" in pg.locator('#dk-us p[data-rolle="Betreiber"]').inner_text(), "Errichter ✓, Betreiber ausstehend mit „nachholen“")
-        warte(pg, "true"); pdf1 = None
-        for _ in range(60):
-            pdf1 = hol(pg, did).get("pdf")
-            if pdf1: break
-            pg.wait_for_timeout(500)
+        pdf1 = abgelegt(pg, did, 1)
         L.pruefe(pdf1 and len(pdfs(did)) == 1, "PDF an der Anlage abgelegt", pdfs(did))
         L.pruefe(pg.locator('[data-a="dkBlockNeu"]').count() == 0 and pg.locator('[data-a="dkFertig"]').count() == 0 and pg.locator('[data-a="dkAendern"]').count() == 1, "versiegelt: keine Bearbeitung, „Ändern …“ statt Fertigstellen")
         # nachholen → PDF ersetzt
@@ -64,13 +68,16 @@ try:
         L.pruefe(pg.locator("dialog[open] #ds-rolle").input_value() == "Betreiber", "nachholen wählt die Rolle Betreiber")
         pg.fill("dialog[open] #ds-name", "Bernd Betreiber"); ok(pg)
         warte(pg, "document.querySelector('#dk-us')?.dataset.stand === 'vollstaendig'")
-        for _ in range(60):
-            if hol(pg, did).get("pdf") != pdf1: break
-            pg.wait_for_timeout(500)
-        P = pdfs(did)
-        L.pruefe(hol(pg, did).get("pdf") != pdf1 and len(P) == 1 and P[0]["id"] == hol(pg, did)["pdf"], "nachgeholte Unterschrift: PDF neu, genau einmal an der Anlage", P)
+        pdf2 = abgelegt(pg, did, 2, pdf1); P = pdfs(did)
+        L.pruefe(pdf2 and len(P) == 1 and P[0]["id"] == pdf2, "nachgeholte Unterschrift: PDF neu, genau einmal an der Anlage", P)
         dom = pg.evaluate("() => { const f = document.querySelector('#dk-vorschau').contentDocument; return { img: [...f.querySelectorAll('img')].filter(i => !i.classList.contains('logo')).length, svg: f.querySelectorAll('.ulinie svg').length, txt: f.body.innerText }; }")
         L.pruefe(dom["img"] == 0 and dom["svg"] == 2 and "Bernd Betreiber" in dom["txt"], "beide Unterschriften als SVG im Dokument, kein Bild", dom)
+        # zwei Unterschriften kurz nacheinander, das erste PDF braucht länger: das abgelegte PDF zeigt trotzdem den letzten Stand
+        html = pg.evaluate("""async id => { const s = await import('./js/speicher.js'), m = await import('./js/dokumenteditor.js'), f = window.fetch; let n = 0;
+            window.fetch = async (...a) => { if (String(a[0]).includes('dokument/pdf') && !n++) await new Promise(r => setTimeout(r, 5000)); return f(...a); };
+            const vor = s.hol(id).us_betreiber, eins = m.pdfErneuern(id); await new Promise(r => setTimeout(r, 300));
+            s.speichere('dokument', id, { us_betreiber: { ...vor, name: 'Berta Betreiber' } }); await Promise.all([eins, m.pdfErneuern(id)]); window.fetch = f; return s.hol(id).html; }""", did)
+        L.pruefe("Berta Betreiber" in html and abgelegt(pg, did, 2), "zwei PDF-Aufträge gleichzeitig: der letzte Stand gewinnt")
         # Verzeichnis: keine Unterschriftsfrage
         mg = speichere(pg, "dokument", None, {"anlage": "a1", "art": "mgverz", "titel": "Meldegruppenverzeichnis", "kopf": kopf,
                                               "bloecke": [{"art": "kopfdaten"}, {"art": "tabelle", "kopf": ["MG", "Text"], "zeilen": [["1", "Flur"]]}]})

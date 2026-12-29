@@ -77,7 +77,8 @@ try:
         # ---------------- abgeschlossen: Bemerkungen gesperrt, interne Notizen offen
         pg.evaluate("async () => { const m = await import('./js/speicher.js'); m.speichere('einsatz', 'e1', { status: 'abgeschlossen' }); await m.abgleich(); (await import('./js/kern.js')).UI.neuZeichnen(); }")
         pg.goto(E1 + "/bemerkungen"); pg.wait_for_selector("#au-notizen"); L.pruefe(pg.locator("#au-notizen [name=nz-art][value=bem]").is_disabled() and pg.locator("#au-notizen li:has-text('%s') :is([data-a=nzBearb], [data-a=nzWeg], input:not([disabled]))" % PROT).count() == 0, "abgeschlossen: Bemerkungen gesperrt")
-        pg.goto(E1 + "/notizen"); L.pruefe(pg.locator("#au-notizen .nz-text").count() == 1 and pg.locator("#au-notizen [name=nz-art][value=intern]").is_enabled() and pg.locator("#au-notizen li:has-text('%s') [data-a=nzBearb]" % GEHEIM).count() == 1, "abgeschlossen: interne Notizen weiter möglich")
+        pg.goto(E1 + "/notizen"); expect(pg.locator("#au-notizen li:has-text('%s') [data-a=nzBearb]" % GEHEIM)).to_have_count(1); expect(pg.locator("#au-notizen [name=nz-art][value=intern]")).to_be_enabled()
+        L.pruefe(pg.locator("#au-notizen .nz-text").count() == 1 and pg.locator("#au-notizen [name=nz-art][value=intern]").is_enabled() and pg.locator("#au-notizen li:has-text('%s') [data-a=nzBearb]" % GEHEIM).count() == 1, "abgeschlossen: interne Notizen weiter möglich")
         # ---------------- Handy
         h = pg
         h.set_viewport_size({"width": 360, "height": 740}); h.goto(U.host + "/#/auftrag/auE/phase-e2/bericht"); h.wait_for_selector(".phasenkopf.kompakt .nz-knopf")

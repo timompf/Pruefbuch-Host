@@ -5,6 +5,12 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
+
+- **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).
+- **Behoben – „Plan wird gelesen“:** Beim Wechsel der Seite (z. B. Zurück-Taste) blieb das Fenster über der neuen Seite stehen. Jetzt schließt es sich, das Lesen bricht ab und lässt sich am Plan neu starten (`web/js/planbild.js`).
+- Tests: `browser_dokument_siegel` und `browser_notizen_schritte` warten auf den fertigen Stand statt auf Zwischenstände.
+
 ## Version 1.32.0 – Aufträge, Geräte und Anlagen schneller erfassen, Aufschaltung, Lautsprecherverzeichnis (29.12.2026)
 
 **Zuerst den Server aktualisieren, danach App und Laptops.** Anlagen, deren Melder aus Hekatron-Teilnehmerdaten als XML stammen, bitte prüfen (Abschnitt „Import mit echten Herstellerdateien geprüft“).
