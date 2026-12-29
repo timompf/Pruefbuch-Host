@@ -30,15 +30,17 @@ const auftragFehlt = (quelle, id) => { const v = hol(id); return !!v && !ziel(qu
  *  Das gemeinsame Feld „pausiert“ (für Filter in „Mein Bereich“) entscheidet den Knopf nicht: pausiert A, läuft er für B weiter. */
 const laeuft = r => V.laeuftFuer(r, techniker(), heute(), gleich);
 
-/** Schaltfläche im Kopf: „⏸ Pausieren“ bzw. „▶ Fortsetzen“ (noch nie gestartet: „▶ Starten“) */
+/** Schaltfläche im Kopf für die Zeit vor Ort: „⏸ Zeit pausieren“ bzw. „▶ Zeit fortsetzen“ (noch nie gestartet: „▶ Zeit starten“). Sie sagt, was sie tut, und ist
+ *  nicht die Hauptaktion der Seite (29.12.2026); am Handy kurz „▶ Zeit“ bzw. „⏸ Zeit“ */
+const zeitKnopf = (a, attr, zeichen, tun, titel) => `<button type="button" class="b vo-knopf" data-a="${a}" ${attr} title="${titel}" aria-label="Zeit ${tun}">${zeichen} Zeit<span class="nurpc"> ${tun}</span></button>`;
 export function voKnopf(quelle, id) {
   const z = ziel(quelle, id), r = z && hol(z.id);
   if (!F.darf(1)) return '';
   if (r && z.art === 'auftrag' && F.auftragFertig(r)) return '';      // abgeschlossener Auftrag: nichts mehr zu starten oder zu pausieren (Fehler 21.12.2026)
-  if (!r) return auftragFehlt(quelle, id) ? `<button class="b primaer" data-a="voWeiter" data-q="${esc(quelle)}" data-id="${esc(id)}" title="${FEHLT}">▶ Starten</button>` : '';
+  if (!r) return auftragFehlt(quelle, id) ? zeitKnopf('voWeiter', `data-q="${esc(quelle)}" data-id="${esc(id)}"`, '▶', 'starten', FEHLT) : '';
   const d = `data-q="${esc(quelle)}" data-id="${esc(id)}"`;
-  if (laeuft(r)) return `<button class="b" data-a="voPause" ${d} title="Vor-Ort-Zeit für heute beenden">⏸ Pausieren</button>`;
-  return `<button class="b primaer" data-a="voWeiter" ${d} title="Vor-Ort-Zeit ab jetzt erfassen">▶ ${V.eintraege(r).length ? 'Fortsetzen' : 'Starten'}</button>`;
+  if (laeuft(r)) return zeitKnopf('voPause', d, '⏸', 'pausieren', 'Zeit vor Ort für heute beenden');
+  return zeitKnopf('voWeiter', d, '▶', V.eintraege(r).length ? 'fortsetzen' : 'starten', 'Zeit vor Ort ab jetzt erfassen');
 }
 
 /** Starten bzw. Fortsetzen: offener Eintrag des eigenen Technikers für heute am Ziel; bei Prüfungen heute zusätzlich in „tage“ */

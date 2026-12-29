@@ -1642,3 +1642,73 @@ table.nd-jahr{border-collapse:collapse;table-layout:fixed;width:100%;min-width:1
 .ja-anlage>.knopfreihe{margin-top:10px}
 .ja-tabellen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
 @media(max-width:700px){.zuw-zeile .b,#au-anlagen li.mit-zuw .b{min-height:44px;min-width:44px}.ja-tabellen{grid-template-columns:1fr}}
+
+/* ===== Auftragsdarstellung (29.12.2026, Entwurf 2026-12-29-auftragsdarstellung-design.md) ===== */
+/* Ein Stand, eine Farbe: „läuft“ ist überall blau, Rot heißt überfällig, Mangel oder dringend */
+.an-name[data-stand=laeuft] .al-z,.an-wo small[data-stand=laeuft] .al-z,.heute-kette>span[data-stand=laeuft]{color:var(--blau)}
+.auftragsseite-titel h1 .marke{font-size:.8rem;vertical-align:middle;font-weight:600;white-space:nowrap}.au-frist{font-size:.9rem;font-weight:400;white-space:nowrap}
+#haupt:focus,#au-inhalt:focus{outline:none}
+.mehr-liste>button:not(.b){display:block;width:100%;padding:9px 14px;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}.mehr-liste>button:not(.b):hover{background:var(--grau-h)}
+#au-auftragsdaten details.mehr>summary,.za-mehr details.mehr>summary{display:grid;place-items:center;width:40px;height:38px;padding:0;border:1px solid var(--linie);border-radius:7px;box-sizing:border-box}
+/* Karte „Als Nächstes“: die eine Hauptaktion der Übersicht */
+.au-weiter{display:flex;align-items:center;gap:16px;padding:12px 16px;margin:0 0 12px}.au-weiter>div{flex:1;min-width:0}.au-weiter b{display:block;font-size:1.1rem}.au-weiter small{display:block;color:var(--mut);font-size:.86rem}
+.au-weiter>.b{flex:none;min-height:44px;display:inline-flex;align-items:center;padding:8px 20px}
+.ue-kopf{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;margin-bottom:12px;align-items:start}.ue-kopf .karte{margin:0}
+.ue-kacheln{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;grid-auto-rows:1fr}
+.ue-kacheln>.kz{display:flex;flex-direction:column;justify-content:center;min-height:76px;box-sizing:border-box;padding:8px 12px;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius);color:var(--text);text-decoration:none;line-height:1.35}
+.ue-kacheln>.kz:hover{border-color:var(--akzent)}.ue-kacheln>.kz:focus-visible{outline:2px solid var(--akzent);outline-offset:1px}
+.ue-kacheln b{font-size:1.25rem}.ue-kacheln small{font-size:.8rem}.ue-kacheln .null b{color:var(--mut)}.ue-kacheln small.fehler{font-weight:600}
+#au-details>summary{cursor:pointer;color:var(--mut);padding:6px 0;min-height:32px;box-sizing:border-box}#au-auftragsdaten #au-anlagen{border:0;box-shadow:none;padding:0;margin:12px 0 0}
+/* Ruhige Zeilen: Schritte in der Übersicht, Auftragsliste */
+table.zeilen{width:100%;border-collapse:collapse;background:var(--flaeche)}table.zeilen th{text-align:left;font-size:.8rem;font-weight:600;color:var(--mut);padding:4px 10px;white-space:nowrap}
+table.zeilen td{padding:9px 10px;border-top:1px solid var(--linie);vertical-align:middle;overflow-wrap:anywhere}table.zeilen td a{font-weight:600}table.zeilen .marke{white-space:nowrap;overflow-wrap:normal}
+table.k-phasen td>a{display:inline-block;padding:3px 0}
+table.zeilen tr.jetzt>td{background:color-mix(in srgb,var(--blau-h) 45%,transparent)}table.zeilen tr.jetzt>td:first-child{box-shadow:inset 3px 0 0 var(--blau)}
+table.zeilen tr[data-zeilenklick]{cursor:pointer}table.zeilen tr[data-zeilenklick]:hover>td{background:var(--grund)}table.zeilen tr[data-zeilenklick]:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
+table.k-auftrag.zeilen{border:1px solid var(--linie);border-radius:var(--radius)}table.k-auftrag.zeilen thead th{padding-top:10px}
+.za-schritt .heute-kette{white-space:nowrap}.za-schritt .heute-kette>span{font-size:.92rem}.za-termin,.za-frist{white-space:nowrap}.za-mehr{width:44px}
+/* Kopf eines Schritts am PC: eine Zeile */
+@media not all and (max-width:700px){@media not all and (max-width:960px) and (max-height:480px){
+  .phasenkopf{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.phasenkopf .pk-kopf{flex:1 1 20rem;min-width:0;flex-wrap:nowrap}.phasenkopf .pk-kopf>h2{flex:0 1 auto;min-width:0}
+  .phasenkopf .pk-info{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem}.phasenkopf .pk-tab{margin-left:0;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .phasenkopf .pk-knoepfe{flex:0 1 auto;flex-wrap:wrap;margin:0;padding:0;border:0}.phasenkopf #ph-kennzahlen{flex:1 1 100%;margin:0}
+}}
+.phasenkopf .kennzahlen .kz.null,.phasenkopf .kennzahlen:not(:has(.kz:not(.null))){display:none}
+/* Prüfpunkte: Abschnitt oben wählen, Fortschritt daneben */
+.pp-wahl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}.pp-wahl>.pp-pfeil{flex:none;width:44px;min-height:44px;display:grid;place-items:center;padding:0;box-sizing:border-box;font-size:1.3rem}.pp-pfeil[data-leer]{opacity:.35}
+.pp-wahl>select{flex:0 1 26rem;min-width:0;min-height:44px;font-weight:600}.pp-stand{flex:1 1 12rem;min-width:0;text-align:right;font-size:.86rem;color:var(--mut)}
+.pp-stand progress{display:block;width:100%;height:6px;margin-top:4px;border:0;border-radius:3px;overflow:hidden;background:var(--linie);appearance:none}.pp-stand progress::-webkit-progress-bar{background:var(--linie)}.pp-stand progress::-webkit-progress-value{background:var(--blau)}.pp-stand progress::-moz-progress-bar{background:var(--blau)}
+/* Abschluss: offene Punkte nach Gruppen, je Zeile ein Knopf */
+#ab-liste h3{margin:14px 0 4px;font-size:1rem}#ab-liste .ab-liste li.offen{display:flex;align-items:center;gap:12px;min-height:52px;padding:4px 0;box-sizing:border-box}#ab-liste li.offen>span{flex:1;min-width:0}#ab-liste li.offen b{font-weight:600}#ab-liste li.offen small{display:block}#ab-liste li.offen>.b{flex:none;min-height:44px;display:inline-flex;align-items:center}
+#ab-liste li.ok i{font-style:normal;color:var(--gruen)}#ab-erledigt{margin-top:12px}#ab-erledigt>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--mut)}
+#ab-aktionen{justify-content:space-between}
+/* Notizen beim Auftrag */
+.nz-ziel{display:flex;align-items:center;gap:8px}.nz-ziel select{min-height:44px;max-width:100%;min-width:0}.an-abschnitte .nz-zahl{margin-left:6px}
+/* Stunden und Material am Handy: eine Buchung ist eine Zeile */
+.bu-kopf{text-align:right;margin:2px 0 0}.bu-zeilen{list-style:none;margin:0;padding:0}.bu-zeilen>li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--linie)}
+.bu-auf{flex:1;min-width:0;min-height:52px;padding:6px 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}.bu-auf>b,.bu-auf>small{display:block;overflow-wrap:anywhere}.bu-auf>b{font-weight:600}.bu-menge{white-space:nowrap}
+.bu-haken{display:grid;place-items:center;width:44px;height:44px;flex:none;cursor:pointer}.bu-haken>input{width:22px;height:22px;margin:0}
+.bu-fahrt>summary{cursor:pointer;color:var(--mut);min-height:32px;padding:4px 0;box-sizing:border-box}
+#au-werkzeug>.ue-filterknopf{display:none}
+@media (max-width:1100px){.ue-kopf{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){
+  .auftragsseite-titel .vo-knopf,.auftragsseite-titel .nz-knopf{flex:none!important;width:auto!important;min-height:44px}
+  .ue-kacheln>.kz{padding:8px 10px}.au-weiter{padding:12px;gap:10px}.au-weiter>.b{padding:8px 14px}
+  .bu-fahrt>summary,#au-details>summary{min-height:44px;display:flex;align-items:center}.ue-kopf{gap:8px;margin-bottom:8px}
+  #au-auftragsdaten details.mehr>summary,.za-mehr details.mehr>summary{width:44px;height:44px}#au-auftragsdaten .knopfreihe .b{min-height:44px}
+  /* Schritte und Aufträge als kompakte Karten */
+  table.zeilen thead{display:none}table.zeilen,table.zeilen>tbody{display:block}table.zeilen>tbody>tr{display:grid}table.zeilen>tbody>tr>td{border:0;padding:0}table.zeilen td.leerwert{display:none!important}
+  table.k-phasen.zeilen>tbody>tr{grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:6px 0;border-top:1px solid var(--linie);min-height:48px;box-sizing:border-box}table.k-phasen.zeilen>tbody>tr:first-child{border-top:0}
+  table.k-phasen.zeilen>tbody>tr>td{grid-column:1/-1;font-size:.86rem;color:var(--mut)}table.k-phasen.zeilen>tbody>tr>td:first-child{grid-column:1;grid-row:1;font-size:1rem}table.k-phasen.zeilen>tbody>tr>td:has(>.marke){grid-column:2;grid-row:1}
+  table.k-phasen.zeilen tr.jetzt{box-shadow:inset 3px 0 0 var(--blau);padding-left:10px}table.k-phasen.zeilen tr.jetzt>td{background:none}table.k-phasen.zeilen tr.jetzt>td:first-child{box-shadow:none}table.k-phasen td>a{padding:6px 0}
+  table.k-auftrag.zeilen{background:none;border:0}table.k-auftrag.zeilen>tbody>tr{grid-template-columns:minmax(0,1fr) auto 44px;grid-template-areas:"t s m" "p p p" "d d d";gap:2px 8px;align-items:center;margin:0 0 8px;padding:8px 8px 8px 12px;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius)}
+  .za-titel{grid-area:t}.za-stand{grid-area:s}.za-mehr{grid-area:m;width:auto}.za-schritt{grid-area:p;font-size:.92rem}.za-tech{display:none}
+  table.k-auftrag.zeilen>tbody>tr>.za-termin,table.k-auftrag.zeilen>tbody>tr>.za-frist{font-size:.86rem;color:var(--mut);grid-row:3}.za-termin{grid-column:1}.za-frist{grid-column:2/-1}.za-termin::before{content:"Termin "}.za-frist::before{content:"Frist "}
+  #au-werkzeug>.ue-filterknopf{display:inline-flex;flex:none}#au-werkzeug>input[type=search]{flex:1 1 100%}#au-werkzeug>select[data-c="auFilter"]{flex:1 1 0;min-width:0;width:auto}#au-werkzeug:not([data-auf])>:is(#au-f-stand,#au-f-tech){display:none}#au-werkzeug>:is(#au-f-stand,#au-f-tech){flex:1 1 calc(50% - 6px);min-width:0}
+}
+@media print{.au-weiter,.pp-wahl{display:none}}
+/* Feinheiten nach der Durchsicht am Gerät */
+#ab-erledigt>summary::before,.bu-fahrt>summary::before,#au-details>summary::before{content:"▸";display:inline-block;width:1.1em;color:var(--mut)}#ab-erledigt[open]>summary::before,.bu-fahrt[open]>summary::before,#au-details[open]>summary::before{content:"▾"}
+#ab-erledigt>summary,.bu-fahrt>summary,#au-details>summary{list-style:none}#ab-erledigt>summary::-webkit-details-marker,.bu-fahrt>summary::-webkit-details-marker,#au-details>summary::-webkit-details-marker{display:none}
+#au-anlagen .b{white-space:nowrap;overflow-wrap:normal}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){.pp-wahl{flex-flow:row wrap}.pp-wahl>select{flex:1 1 0;width:0}.pp-wahl>.pp-stand{flex:1 1 100%}.pp-wahl>.pp-pfeil{order:0}.phasenkopf.kompakt .pk-info{display:none}}

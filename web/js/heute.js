@@ -4,8 +4,8 @@
 const BEGONNEN = ['laeuft', 'pausiert'];
 /** Adresse eines Schritts innerhalb des Auftrags (wie ablaufleiste.js schrittZiel) */
 const zielVon = s => !s ? '' : s.stand !== 'fehlt' && s.vorgang ? 'phase-' + s.vorgang : s.art === 'arbeiten' ? 'bericht' : s.art === 'doku' ? 'dokumente' : 'schritt-' + s.id;
-/** Schritt, an dem der Auftrag steht: der laufende, sonst der pausierte, sonst der nächste geplante (ohne Abschluss) */
-export const aktuellerSchritt = kette => { const S = (kette || []).filter(s => s && s.art !== 'abschluss'); return S.find(x => x.stand === 'laeuft') || S.find(x => x.stand === 'pausiert') || S.find(x => x.stand === 'geplant') || null; };
+/** Schritt, an dem der Auftrag steht: der laufende, sonst der pausierte, sonst der nächste geplante (ohne Abschluss). „Arbeiten“ läuft oft nebenher (offene Aufgaben, Nachweise): ein anderer laufender Schritt geht vor */
+export const aktuellerSchritt = kette => { const S = (kette || []).filter(s => s && s.art !== 'abschluss'); const mit = st => S.find(x => x.stand === st && x.art !== 'arbeiten') || S.find(x => x.stand === st); return mit('laeuft') || mit('pausiert') || S.find(x => x.stand === 'geplant') || null; };
 /** termine = [{ datum, zeit, auftrag }] (eigene) · auftraege = [{ id, nummer, titel, objekt, ort, stand }] (eigene, stand = Ablaufstand) · ketten = { id: kette } ·
  *  heute = 'JJJJ-MM-TT' · gesehen = Menge der auf diesem Gerät geöffneten Aufträge
  *  → [{ zeit, auftrag, nummer, titel, objekt, ort, kette, schritt, ziel, knopf: 'Weiterarbeiten' | 'Öffnen', neu }] */

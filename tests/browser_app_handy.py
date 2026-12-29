@@ -77,6 +77,7 @@ try:
         # Auftrag und Schritt
         geh(pg, "#/auftrag/au1")
         L.pruefe("A-2026-001" in pg.inner_text("#kopf-titel") and pg.is_visible("#an-handy .an-auf") and pg.is_visible("#haupt h1 .marke"), "Auftrag: Name oben, Leiste „Abschnitte“ und Stand bleiben")
+        pg.click("#au-auftragsdaten details.mehr > summary")
         L.pruefe(pg.is_visible("#haupt [data-a=laufzettelWord]") and pg.is_visible("#haupt [data-a=auftragArchiv]"), "„Laufzettel“ und „Archivieren“ liegen im Auftrag")
         pg.tap("#an-handy .an-auf"); pg.wait_for_timeout(350); d = pg.evaluate(MASS, "#au-ablauf")
         L.pruefe(pg.evaluate("document.body.classList.contains('nav-offen')") and d[0] >= 0 and d[2] > 200, "Leiste „Abschnitte“ klappt das Seitenmenü auf", d)

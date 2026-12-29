@@ -49,7 +49,7 @@ try:
         pid = pg.evaluate("location.hash.split('phase-')[1].split('/')[0]")
         L.pruefe(hol(pg, pid).get("ckab") is True, "neue IBN trägt ckab")
         pg.goto(U.host + "/#/auftrag/au2/phase-%s/pruefpunkte" % pid); pg.wait_for_selector("#iinhalt")
-        menue = " | ".join(pg.locator(".seitenmenue a").all_inner_texts())
+        menue = " | ".join(pg.locator("#pp-abschnitt option").all_inner_texts())
         L.pruefe(all(x not in menue for x in ("Aufschaltung an die Feuerwehr", "Sonstiges / Dokumentation")) and all(x in menue for x in ("Unterlagen vor Beginn", "Übergabe und Abnahme", "Zentrale")), "Prüfpunkte ohne die Abschnitte der Aufschaltung", menue)
         pg.goto(U.host + "/#/auftrag/au2/phase-%s/unterlagen" % pid); pg.wait_for_selector("#iinhalt .ibzeile")
         L.pruefe(pg.locator("#iinhalt .ibzeile").count() == 2 and "Montage vollständig" in pg.inner_text("#iinhalt"), "29.12.2026: Ausführungsunterlagen und Montage als Prüfpunkte der BMA", pg.inner_text("#iinhalt"))

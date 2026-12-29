@@ -32,10 +32,10 @@ try:
         w = pg.evaluate("async () => { const s = await import('./js/speicher.js'), k = await import('./js/kern.js'); s.speichere('anlage', 'a9', { seiten: { 'rwa-steuer': 'neu vom Kollegen' } }); (await import('./js/app.js')).neuZeichnen(); await new Promise(r => setTimeout(r, 800)); return document.querySelector('#sf-rwa-steuer').value; }")
         L.pruefe(w == "neu vom Kollegen", "ein neuerer gespeicherter Wert wird nicht überdeckt", w)
         # ---------------- Notiz am Vorgang
-        for ab in ("notizen", "bemerkungen"):
-            pg.goto(U.host + "/#/auftrag/au9/phase-e9/" + ab); F = "#ph-%s .nz-text" % ab; pg.wait_for_selector(F)
+        for ab in ("notizen", "bemerkungen"):      # seit 29.12.2026 beide Adressen → Notizen beim Auftrag, „Gehört zu“ = dieser Schritt
+            pg.goto(U.host + "/#/auftrag/au9/phase-e9/" + ab); F = "#au-notizen .nz-text"; pg.wait_for_selector(F)
             w = daneben(pg, F, "angefangene " + ab, "e9", "einsatz", {"titel": "Einsatz " + ab}); L.pruefe(w == "angefangene " + ab, "Abschnitt %s: angefangener Text bleibt" % ab, w)
-            pg.click("#ph-%s [data-a=nzNeu]" % ab); expect(pg.locator("#ph-%s .nz-listen" % ab)).to_contain_text("angefangene " + ab); L.pruefe(pg.input_value(F) == "", "nach dem Eintragen ist das Feld leer")
+            pg.click("#au-notizen [data-a=nzNeu]"); expect(pg.locator("#au-notizen .nz-listen")).to_contain_text("angefangene " + ab); L.pruefe(pg.input_value(F) == "", "nach dem Eintragen ist das Feld leer")
         L.pruefe(not pg.fehler, "keine Fehler auf der Seite", pg.fehler)
         b.close()
 finally:

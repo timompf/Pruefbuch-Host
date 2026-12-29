@@ -83,7 +83,7 @@ with sync_playwright() as p:
     pg.click("#an-vorgang > summary"); pg.click('#an-vorgang [data-art="Inbetriebnahme"]'); zentrale(pg); ok(pg)
     expect(pg.locator("h3", has_text="Angaben zur Anlage")).to_be_visible()
     pg.locator('select[data-id="k01"]').select_option(index=1)
-    abschnitt(pg, "pruefpunkte"); pg.click("#ph-inhalt .seitenmenue >> text=Zentrale")   # 16.12.2026 (1.0a): IBN als Phase, Katalog unter „Prüfpunkte“
+    abschnitt(pg, "pruefpunkte"); pg.wait_for_selector("#pp-abschnitt"); pg.select_option("#pp-abschnitt", index=next(i for i, t in enumerate(pg.locator("#pp-abschnitt option").all_inner_texts()) if " Zentrale" in t))   # 16.12.2026 (1.0a): IBN als Phase, Katalog unter „Prüfpunkte“
     pg.click("text=Alle offenen Prüfpunkte: OK")
     pg.locator('[data-a="ibOk"][data-e="Nicht OK"]').first.click()
     abschnitt(pg, "bericht")

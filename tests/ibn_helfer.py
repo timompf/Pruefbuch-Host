@@ -81,6 +81,13 @@ def unterschrift_spaeter(pg, warten=4000):
         pass
 
 
+def daten_auf(pg):
+    """Übersicht des Auftrags: eingeklappte Auftragsdaten öffnen (seit 29.12.2026)"""
+    pg.wait_for_selector("#au-details")
+    if not pg.evaluate("document.querySelector('#au-details').open"): pg.click("#au-details > summary")
+    pg.wait_for_selector("#au-daten")
+
+
 def ok(pg):
     # Lastenheft 16.12.2026 (1.9): eine IBN an einer Anlage ohne Zentrale verlangt Hersteller und Typ – „Starten“ ist bis dahin gesperrt
     if pg.locator("dialog[open] #ib-zentrale").count() and pg.locator("dialog[open] button[value=ok]").last.is_disabled(): zentrale_waehlen(pg)

@@ -1,12 +1,11 @@
-// BMA Servicebuch – Abschnitte eines Phasenreiters (1.9.0, Spec B3): Überblick, Dokumente, Notizen, Bemerkungen, Mängel, Checkliste (Zeiten, Material, Aufgaben seit dem 16.12.2026 am Auftrag).
-// Notizen (nur für mich) und Bemerkungen (gemeinsam, wahlweise ins Protokoll): notizenui.js.
+// BMA Servicebuch – Abschnitte eines Phasenreiters (1.9.0, Spec B3): Überblick, Dokumente, Mängel, Checkliste (Zeiten, Material, Aufgaben seit dem 16.12.2026,
+// Notizen und Bemerkungen seit dem 29.12.2026 am Auftrag).
 import { A, UI, $, $$, esc, escz, de, heute, jetztIso, uid, frage, toast, komma, dialog, felder, lesen } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere, dateiAblegen, dateiUrl, dateienListe, warteschlange, api } from './speicher.js';
 import * as F from './fach.js';
 import * as ZW from './zuweisung.js';
 import * as PH from './phasen.js';
-import * as NU from './notizenui.js';
 import * as AG from './aufgaben.js';
 import * as CL from './checklisten.js';
 import * as ASU from './aufschaltungui.js';
@@ -73,8 +72,6 @@ const TEILE = {
     ziel.innerHTML = (fehler ? `<p class="mut klein">${esc(fehler)}</p>` : '') + (Z.length ? `<ul class="schlicht">${Z.map(f => `<li data-datei="${esc(f.id)}"><a href="#" data-a="phDateiAuf" data-id="${esc(f.id)}">${esc(f.name)}</a> <small class="mut">${esc(f.kat || '')}</small>${f.warte ? ' <span class="marke gelb">wartet auf Upload</span>' : ''}${F.darfDateiLoeschen(f) && !f.warte ? ` <button class="b mini gefahr" data-a="phDateiWeg" data-id="${esc(f.id)}">entfernen</button>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Noch keine Dokumente.</p>');
   },
   checkliste(d, au, ph) { checkliste(d, ph); },
-  notizen(d, au, ph) { d.innerHTML = NU.karte(ph.quelle, ph.id, 'eigen', { eid: 'ph-notizen' }); },
-  bemerkungen(d, au, ph) { d.innerHTML = NU.karte(ph.quelle, ph.id, 'bem', { eid: 'ph-bemerkungen' }); },
   maengel(d, au, ph) {
     const M = liste('mangel', m => (m.vorgang === ph.id || m.pruefung === ph.id) && F.mangelSichtbar(m));
     d.innerHTML = `<div class="karte" id="ph-maengel"><div class="titelzeile"><h3>Mängel dieses Schritts <small class="mut">${M.length}</small></h3>${darf() ? '<button class="b klein" data-a="phMangel">＋ Mangel</button>' : ''}</div>${anleitungLink('bedienung-maengel')}

@@ -106,7 +106,7 @@ export function mehrereAnlegen({ liste, da, geraete = [], kategorien = [], herst
       spalten: [['anz', 'Anzahl', 'zahl', { max: 4, schmal: true }], ['bez', 'Bezeichnung', 'text', { breit: true }], ['kat', 'Kategorie', 'wahl', { werte: kategorien }], ['hersteller', 'Hersteller', 'text', { werte: hersteller }], ['typ', 'Typ', 'text']],
       fertig: jeZeile(x => { pflicht(x, 'bez', 'die Bezeichnung'); return { ...x, kat: x.kat || 'sonstige' }; }) },
     bereiche: { titel: 'Mehrere Bereiche anlegen', einzahl: 'Bereich', mehrzahl: 'Bereiche', start: 'name', folge: x => folge('bereiche', x),
-      spalten: [['name', 'Bezeichnung', 'text', { breit: true, max: 80 }], ['eltern', 'Gehört zu', 'wahl', { werte: BER.baumListe(da || []).map(b => [b.id, '– '.repeat(b.tiefe) + b.name]) }], ['notiz', 'Notizen', 'text', { max: 2000 }]],
+      spalten: [['name', 'Bezeichnung', 'text', { breit: true, max: 80 }], ['eltern', 'Gehört zu', 'wahl', { werte: BER.baumListe(da || []).map(b => [b.id, '– '.repeat(b.tiefe) + b.name]) }], ['notiz', 'Notizen', 'textlang', { max: 2000 }]],
       fertig: jeZeile(x => { pflicht(x, 'name', 'die Bezeichnung'); return { eltern: '', notiz: '', geraete: [], mg: [], ...x }; }) }
   }[liste];
   return mehrereDialog(D);

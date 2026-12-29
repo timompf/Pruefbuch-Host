@@ -2,7 +2,7 @@
 Aufruf: python tests/browser_mehrere_techniker.py   (BILDER=<Ordner>: zusätzlich Bilder ablegen)"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, ok, sync_playwright, expect
+from ibn_helfer import Lauf, daten_auf, aufbauen, browser, hol, liste, ok, sync_playwright, expect
 from sicherheit_test import PW, req
 
 L = Lauf("Mehrere Techniker"); BILDER = os.environ.get("BILDER", "")
@@ -26,7 +26,7 @@ try:
         b, pg = browser(U, p)
         geh = lambda r, w: (pg.goto(U.host + "/#/auftrag/au1" + r), pg.wait_for_selector(w))
         # ---- Auftrag: zweiter Techniker, Hauptzuständiger
-        geh("", "#au-daten"); pg.click('#au-inhalt [data-a="auftragBearb"]'); pg.wait_for_selector("#f-techniker")
+        geh("", "#au-auftragsdaten"); daten_auf(pg); pg.click('#au-inhalt [data-a="auftragBearb"]'); pg.wait_for_selector("#f-techniker")
         L.pruefe(pg.input_value("#f-techniker") == "Ada Admin", "vorhandener Techniker steht in der ersten Zeile")
         pg.click("[data-zuwplus]"); pg.locator("[data-zuwname]").nth(1).fill("Tom Tech"); pg.locator("[data-zuwhaupt]").nth(1).click()
         L.pruefe(pg.locator('[data-zuwhaupt][aria-pressed="true"]').count() == 1, "ein Hauptzuständiger")
@@ -74,7 +74,7 @@ try:
         # ---- Handy
         pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(500); bild(pg, "handy-je-anlage")
         L.pruefe(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Handy: Seite nicht breiter als der Bildschirm")
-        geh("", "#au-daten"); pg.locator('#au-inhalt [data-a="auftragBearb"]').first.click(); pg.wait_for_selector("#f-techniker"); pg.locator(".zuw").scroll_into_view_if_needed(); bild(pg, "handy-dialog")
+        geh("", "#au-auftragsdaten"); daten_auf(pg); pg.locator('#au-inhalt [data-a="auftragBearb"]').first.click(); pg.wait_for_selector("#f-techniker"); pg.locator(".zuw").scroll_into_view_if_needed(); bild(pg, "handy-dialog")
         h = pg.locator(".zuw-zeile button").first.bounding_box()["height"]; L.pruefe(h >= 44, "Handy: Schalter mindestens 44 px hoch", h)
         L.pruefe(pg.evaluate("(() => { const d = document.querySelector('.zuw').getBoundingClientRect(); return [...document.querySelectorAll('.zuw-zeile')].every(z => z.getBoundingClientRect().right <= d.right + 1); })()"), "Handy: Technikerzeile passt in den Dialog")
         L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler)

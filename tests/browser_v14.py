@@ -119,7 +119,7 @@ with sync_playwright() as p:
         d.locator("#au-posneu").click(); z = d.locator("#au-pos tr").nth(i)
         z.locator('[data-f="anz"]').fill(anz); z.locator('[data-f="artikel"]').fill(art); z.locator('[data-f="ep"]').select_option(ep)
     ok(pg); pg.wait_for_timeout(400)
-    zeile = pg.locator("tr", has_text="2026-0815"); expect(zeile.locator(".epmarke")).to_have_text("+ 1 EP"); expect(zeile).to_contain_text("Handfeuermelder"); expect(zeile).to_contain_text("EP beauftragt")
+    zeile = pg.locator("tr", has_text="2026-0815"); expect(zeile).to_contain_text("geplant"); zeile.locator(".za-mehr summary").click()      # 29.12.2026: Positionen stehen unter „Material“, Bearbeiten unter „⋯“
     zeile.locator('[data-a="auftragBearb"]').click(); d = pg.locator("dialog[open]")
     expect(d.locator("#auvg")).to_contain_text("Noch keine Vorgänge"); expect(d.locator('#au-pos tr').nth(1).locator('[data-f="ep"]')).to_have_value("ep")
     d.locator('[data-auvgneu="abnahme"]').click()
@@ -132,7 +132,7 @@ with sync_playwright() as p:
     pg.fill("#es-svName", "Dr. Prüf, TÜV"); pg.locator("#es-svName").dispatch_event("change"); pg.fill("#es-svDatum", time.strftime("%Y-%m-%d")); pg.locator("#es-svDatum").dispatch_event("change")
     pg.select_option("#es-svErgebnis", "ohne Mängel"); pg.wait_for_timeout(200)
     pg.locator('[data-a="esAbschluss"]').click(); ok(pg); toast(pg, "Einsatz abgeschlossen")
-    pg.goto(URL + "/#/auftraege"); pg.locator("tr", has_text="2026-0815").locator('[data-a="auftragBearb"]').click()
+    pg.goto(URL + "/#/auftraege"); pg.locator("tr", has_text="2026-0815").locator(".za-mehr summary").click(); pg.locator("tr", has_text="2026-0815").locator('[data-a="auftragBearb"]').click()
     expect(pg.locator("dialog[open] #auvg li")).to_have_count(1); expect(pg.locator("dialog[open] #auvg")).to_contain_text("abgeschlossen"); pg.locator("dialog[open] [data-zu]").first.click()
     # Übergabe verweist auf die Abnahme
     pg.goto(URL + "/#/anlage/a1/einsaetze"); pg.click("#an-vorgang > summary"); pg.click('#an-vorgang [data-art="instandsetzung"]'); d = pg.locator("dialog[open]")
