@@ -52,7 +52,7 @@ function bericht() {
       const M = F.melderVon(a); if (!M.length) continue;
       const st = F.jahresStand(a.id, LI.jahr), offen = M.filter(m => !st.has(m.key)); su += offen.length;
       const je = new Map(); for (const m of offen) { if (!je.has(m.mg)) je.set(m.mg, []); je.get(m.mg).push(+m.nr); }
-      r.zeilen.push([...anl(a), M.length, M.length - offen.length, offen.length, [...je].map(([mg, l]) => `${mg}/${bereiche(l)}`).join(' · ')]); r.links.push(`#/anlage/${a.id}/technik`);
+      r.zeilen.push([...anl(a), M.length, M.length - offen.length, offen.length, [...je].map(([mg, l]) => `${mg}/${bereiche(l)}`).join(' · ')]); r.links.push(`#/anlage/${a.id}/technik/gruppen`);
     }
     r.fuss = `${mehrzahl(su, 'Melder ist', 'Melder sind')} im Jahr ${LI.jahr} noch nicht geprüft.`;
   } else if (LI.bericht === 'meldertausch') {
@@ -62,7 +62,7 @@ function bericht() {
       const l = (g.melder || []).map(m => [m.nr, F.melderTausch(m.alter || g.alter, F.fristVon(g, a, m))]).filter(([, d]) => d && d <= LI.stichtag);
       if (!l.length) continue;
       for (const [, d] of l) { const j = Math.max(+d.slice(0, 4), jj()); je[j] = (je[j] || 0) + 1; }
-      r.zeilen.push([...anl(a), g.mg, g.art || '', g.frist ? g.frist + ' J.' : '', bereiche(l.map(x => +x[0])), l.length, de(l.map(x => x[1]).sort()[0])]); r.links.push(`#/anlage/${a.id}/technik`);
+      r.zeilen.push([...anl(a), g.mg, g.art || '', g.frist ? g.frist + ' J.' : '', bereiche(l.map(x => +x[0])), l.length, de(l.map(x => x[1]).sort()[0])]); r.links.push(`#/anlage/${a.id}/technik/gruppen`);
     }
     r.summen = { titel: 'Summen je Jahr (bereits Fällige im laufenden Jahr)', kopf: ['Jahr', 'Melder'], zeilen: Object.entries(je).sort().map(([j, n]) => [j, n]) };
   } else if (LI.bericht === 'akkutausch') {
@@ -71,7 +71,7 @@ function bericht() {
     for (const a of AL) for (const n of F.notstromDa(a) ? a.netz || [] : []) {
       const t = F.tauschAm(n.einbau); if (!t || t > LI.stichtag) continue;
       const anz = +n.anz || 1, j = Math.max(+t.slice(0, 4), jj()); je[j] = (je[j] || 0) + anz;
-      r.zeilen.push([...anl(a), n.ort || '', `${n.anz ? n.anz + ' × ' : ''}${n.ah ? n.ah + ' Ah' : ''} ${n.akku || ''}`.trim(), de(n.einbau), de(t)]); r.links.push(`#/anlage/${a.id}/technik`);
+      r.zeilen.push([...anl(a), n.ort || '', `${n.anz ? n.anz + ' × ' : ''}${n.ah ? n.ah + ' Ah' : ''} ${n.akku || ''}`.trim(), de(n.einbau), de(t)]); r.links.push(`#/anlage/${a.id}/technik/netz`);
     }
     r.summen = { titel: 'Summen je Jahr (bereits Fällige im laufenden Jahr)', kopf: ['Jahr', 'Akkus'], zeilen: Object.entries(je).sort().map(([j, n]) => [j, n]) };
   } else if (LI.bericht === 'protokolle') {

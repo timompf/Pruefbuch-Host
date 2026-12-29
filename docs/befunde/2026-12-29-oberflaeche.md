@@ -22,5 +22,5 @@ Auftrag: Netzteil-Dialog überarbeiten, danach die gesamte Oberfläche prüfen (
 
 ## Bewusst nicht geändert
 
-- **Beschriftung der Quartalsfelder Q1–Q4** (3,6 bis 4,4:1 hell, 4,05:1 dunkel; gefordert 4,5:1): Entscheidung des Auftraggebers offen.
+- **Beschriftung der Quartalsfelder Q1–Q4** (3,6 bis 4,4:1 hell, 4,05:1 dunkel; gefordert 4,5:1): vom Auftraggeber am 29.12.2026 freigegeben und angehoben (mindestens 4,5:1).
 - **Symbole im Blockschaltbild** ohne eigenen Namen für Vorlesehilfen: Symbole bleiben unverändert (Vorgabe vom 22.12.2026).

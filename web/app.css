@@ -427,7 +427,7 @@ summary{min-height:24px}label.check{min-height:24px}
 td.qzelle{min-width:13rem;padding-top:6px;padding-bottom:6px}
 .qfelder{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:4px}
 .qfelder .q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:2.6rem;padding:3px 2px;border-radius:6px;font-weight:600;line-height:1.15}
-.qfelder .q small{font-size:.8rem;font-weight:600;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.qfelder .q small{font-size:.8rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .qfelder .q b{font-size:.8rem}
 table.k-ue tbody tr[data-anlage]{cursor:pointer}/* 25.12.2026: Markierung der Zeile durchgehend über alle Zellen, neutral getönt (die rötliche Tönung glich den Feldern „überfällig“, deshalb war die Zelle der Wartungsfelder ausgenommen und die Markierung unterbrochen); roter Strich links als Kennzeichen */
 @media (hover:hover){table.k-ue:not(.karten) tbody tr[data-anlage]:hover>td{background:color-mix(in srgb,var(--text) 6%,var(--flaeche))}table.k-ue:not(.karten) tbody tr[data-anlage]:hover>td:first-child{box-shadow:inset 3px 0 0 var(--akzent)}}
@@ -1104,6 +1104,29 @@ input.unbekannt{outline:2px dashed #c77700}
 .sl-weg .sl-name b{text-decoration:line-through}
 .sl .b.schalter[aria-pressed=true]{background:var(--akzent);border-color:var(--akzent);color:var(--akzent-t)}
 @container (max-width:680px){.sl-kopfzeile{display:none}.sl-reihe{grid-template-columns:minmax(0,1fr)}.sl-bearb{padding:0 12px 10px;text-align:left}.sl-bearb:empty{display:none}.sl-bearb .b{min-height:44px}.sl-zelle.leer{display:none}.sl-kopf{grid-template-columns:minmax(0,1fr) 1rem}.sl-name{grid-column:1}.sl-zelle{grid-column:1;display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:0 8px}.sl-titel{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;color:var(--mut)}.sl-pfeil{grid-column:2;grid-row:1}.sl-knoepfe .b{min-height:44px;margin-left:0}.sl-werkzeug .b{min-height:44px}}
+/* Geräte wie im Geräteverzeichnis (29.12.2026): Eingabezeile in denselben Spalten wie die Tabelle darunter */
+.sl.gt{--sl-spalten:minmax(0,1.7fr) minmax(0,1.15fr) minmax(0,1.25fr) minmax(0,1.9fr) 3.9rem minmax(0,1fr) 1rem}.gt .sl-kopf>.sl-zelle,.gt .sl-kopfzeile>span{min-width:0}
+.gt .sl-zelle{hyphens:auto}.gt .sl-gruppe>h3{margin:14px 0 4px;font-size:1rem}
+.gt .sl-zeile[data-neu]{animation:gt-neu 2.4s ease-out}@keyframes gt-neu{0%,45%{background:color-mix(in srgb,var(--gruen) 16%,var(--flaeche))}}
+@media (prefers-reduced-motion:reduce){.gt .sl-zeile[data-neu]{animation:none;background:color-mix(in srgb,var(--gruen) 16%,var(--flaeche))}}
+.gt-handy{display:none}
+.gt-neu{border:1px solid var(--linie);border-radius:var(--radius);background:var(--flaeche);margin-bottom:6px}
+.gt-neu .gt-felder{display:grid;grid-template-columns:var(--sl-spalten) minmax(7.6rem,max-content);gap:4px 8px;padding:8px 4px 8px 6px;align-items:center}
+.gt-neu .gt-feld{position:relative;min-width:0}
+.gt-neu input{width:100%;min-width:0;min-height:38px;text-overflow:ellipsis}.gt-aktion{grid-column:7/-1;display:flex;gap:6px;justify-content:flex-end;padding-right:8px}
+.gt-stand{margin:0;padding:0 12px 8px}.gt-stand:empty{display:none}
+.gt-auswahl{position:fixed;z-index:60;display:flex;flex-direction:column;overflow:hidden;background:var(--flaeche);color:var(--text);border:1px solid var(--linie);border-radius:7px;box-shadow:0 8px 24px rgb(0 0 0/.22);font-size:.93rem}
+.gt-auswahl ul{list-style:none;margin:0;padding:4px;overflow-y:auto;min-height:0}.gt-aktion .gt-leeren{min-width:38px;min-height:38px}.gt-eintrag,.gt-treffer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;align-items:baseline}.gt-eintrag{padding:7px 9px;border-radius:5px;cursor:pointer}
+.gt-eintrag b,.gt-treffer b{overflow-wrap:anywhere}.gt-eintrag small,.gt-treffer small{grid-column:1/-1;color:var(--mut);font-size:.86rem}.gt-neben{color:var(--mut);text-align:right}
+.gt-eintrag.akt,.gt-eintrag:hover{background:var(--akzent-h)}.gt-eintrag.akt{outline:2px solid var(--akzent);outline-offset:-2px}
+.gt-filter{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0;padding:8px 9px;border-bottom:1px solid var(--linie);color:var(--mut)}.gt-filter>span{min-width:0;overflow-wrap:anywhere}.gt-filter .b{flex:none}
+.gt-nichts{margin:0;padding:9px}.gt-trenner{margin:0;padding:9px 9px 3px;color:var(--mut);font-size:.86rem;font-weight:600}
+.gt-dialogwahl #gt-suche{width:100%;min-height:44px}.gt-blatt{display:grid;gap:6px;align-content:start;margin-top:8px}.gt-blatt .gt-filter{padding:4px 0 8px}.gt-treffer{min-height:52px;align-items:center}.gt-eigen{border-style:dashed}
+.gt-imdialog .gt-alt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.gt-imdialog{position:relative}
+.gt-fehlt{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}ul.fehlend small{display:block}
+@container (max-width:680px){.gt .sl-gruppe{margin-bottom:10px}.gt-neu .gt-felder{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 12px;gap:8px 10px}.gt-neu .gt-feld>span{font-size:.86rem}.gt-aktion{grid-column:1/-1;padding:0}.gt-neu input,.gt-aktion .b{min-height:44px}}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){.gt-pc,.gt-neu{display:none}.gt-handy{display:inline}.gt-einzeln{order:-1;background:var(--akzent);border-color:var(--akzent);color:var(--akzent-t)}
+  .gt-dialogwahl{height:calc(100dvh - 16px)}.gt-dialogwahl form{height:100%;display:flex;flex-direction:column}.gt-dialogwahl .dlg-inhalt{flex:1}.gt-fehlt .b,#gt-folgen .b,.gt-filter .b{min-height:44px}.gt-imdialog input,#iz-datei{min-height:44px}}
 /* Dialog „Steuergruppe“: gegliedert, Felder je nach Art und Ausgang */
 .sd{display:grid;gap:14px}.sd-teil{border:0;padding:0;margin:0;min-width:0}.sd-teil[hidden],.sd .feld[hidden]{display:none}.sd-teil>legend{font-weight:700;padding:0;margin-bottom:6px}
 /* Dialog „Netzteil“ (29.12.2026): sechs Spalten, je Zeile drei Felder (Handy zwei); das Ergebnis steht fest über den Knöpfen */

@@ -34,13 +34,6 @@ function ueberbrueckung(n) {
   return u.h === null ? `<span class="mut">${u.grund && n.ir ? 'Alarmstrom fehlt' : 'noch keine Messwerte'}</span>${soll}` : `<span class="${zahl(n.din) && u.h < zahl(n.din) ? 'rot' : ''}">${komma(u.h, 1)} h</span>${u.richtwert ? ' <span class="marke gelb" title="Alarmstrom = 2 × Ruhestrom">Richtwert</span>' : ''}${soll}`;
 }
 
-// ---------- Geräte
-/** kat: Name der Kategorie (anlage.js › katName), zusatz: Angaben der Zentrale */
-export const geraeteListe = (L, o) => eintragsListe(L, { liste: 'geraeteliste', erste: 'Gerät', titel: ['Hersteller und Typ', 'Anzahl', o.stand ? 'Stand' : 'VdS-Nummer'], name: g => g.bez, ...o,
-  unter: g => plus([esc(o.kat(g)), text(g.unterart)]),
-  zellen: g => [wert([g.hersteller, g.typ].filter(Boolean).join(' ')), `<span>${esc(g.anz || 1)}</span>`, o.stand ? o.stand(g) : text(g.vds) || '<span class="mut">–</span>'],
-  daten: g => [['VdS-Nummer', o.stand ? text(g.vds) : ''], ['Angaben zur Zentrale', text(o.zentrale(g))], ['Netzteil', NZ.zentralen([g]).length ? text(NZ.belegtVon(g.id, o.netz)?.ort) : ''], ['Übertragene Meldungen', text((g.meldungen || []).join(', '))], ['Adresse/SN', text(g.adr)], ['Bemerkung', text(g.bem)]] });
-
 // ---------- Bereiche (Baum)
 export function bereichListe(L, wahl, mitMg, o) {
   const orte = b => BER.geraeteNamen(wahl, b.geraete), notiz = b => String(b.notiz ?? b.bem ?? '');

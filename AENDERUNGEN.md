@@ -17,6 +17,16 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Tastatur und Vorlesen:** Der Fokus springt nach dem Wechsel zum neuen Inhalt, der Fenstertitel nennt Abschnitt und Auftrag, „Zum Inhalt“ überspringt die Leiste links.
 - **Umbrüche auch in den neuen Eingabetabellen:** Notizen an Geräten und Anlagen und Bemerkungen in der Steuermatrix lassen sich mehrzeilig schreiben (`web/js/mehrere.js`, `web/js/anlagelisten.js`, `web/js/steuerdialog.js`, `web/js/anlage.js`).
 - Dateien: `web/js/kette.js`, `web/js/heute.js`, `web/js/auftrag.js`, `web/js/auftragsblatt.js`, `web/js/auftragsbuch.js`, `web/js/auftragsnav.js`, `web/js/abschlussauftrag.js`, `web/js/phasen.js`, `web/js/phasenteile.js`, `web/js/notizenui.js`, `web/js/vorortui.js`, `web/js/ibn.js`, `web/js/meinbereich.js`, `web/js/app.js`, `web/app.css`, `web/wiki.json`.
+### Geräte wie im Geräteverzeichnis (29.12.2026)
+- **Eingabezeile in der Geräteliste:** Art, Hersteller, Typ, Bezeichnung, Anzahl und VdS-Nummer nebeneinander. In jede Spalte lässt sich tippen, die anderen bieten dann nur Passendes an. Enter legt das Gerät an. Gleich in Anlagentechnik und Vorgang.
+- **App:** Statt langer Klapplisten öffnet sich eine Auswahl über die ganze Höhe mit Suche; je Eintrag Typ, Hersteller, Beschreibung und VdS-Nummer.
+- **„Geräte“ ist der erste Reiter** der Anlagentechnik (bisher „Geräteaufstellung“, letzter Reiter) und der Anlage im Vorgang. Die Liste ist nach Kategorie geordnet.
+- **Prüfpunkte folgen den Geräten:** Fehlt ein Gerät in der Liste, sind seine Punkte in Wartung, Inspektion und Inbetriebnahme ausgeblendet. Jeder lässt sich in der Prüfung einblenden und ausfüllen, sonst steht er im Protokoll als „Nicht vorhanden“. Solange aus einer Gruppe (Feuerwehrperipherie, Signalgeber, Sondermelder) nichts erfasst ist, bleibt alles sichtbar; „Keine vorhanden“ blendet die Gruppe aus.
+- **Ergänzt an anderer Stelle:** Eine Zentrale bringt ihr internes Netzteil mit, eine weitere bekommt die nächste Nummer, eine ÜE schaltet die Übertragung der Anlage ein.
+- **Behoben:** „Nicht vorhanden“ gesetzte Punkte fehlten im Protokoll einer abgeschlossenen Prüfung.
+- **Barrierefreiheit:** Techniker-Auswahl der Termine und Zeile „Abschnitte“ am Handy haben passende Namen für Vorlesehilfen.
+- **Wartungsfelder Q1 bis Q4:** Die kleine Beschriftung ist hell und dunkel besser lesbar.
+- Dateien: `web/js/geraetetabelle.js`, `web/js/geraetewahl.js`, `web/js/punktgeraete.js` (neu), `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/anlagelisten.js`, `web/js/fach.js`, `web/js/pruefung.js`, `web/js/ibn.js`, `web/js/dokument.js`, `web/js/listen.js`, `web/js/auftragsnav.js`, `web/js/app.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`; Tests `tests/geraetewahl_test.mjs`, `tests/punktgeraete_test.mjs`, `tests/browser_geraetetabelle.py`.
 
 ### Steuerungen und Steuergruppen (29.12.2026)
 - **Übersicht der Steuergruppen neu:** je Gruppe eine Zeile mit Nummer, Art, Auslöser, Ausgang und letzter Prüfung, geordnet nach Art. **Ein Klick klappt die Einzelheiten auf** und öffnet nicht mehr das Bearbeiten; „Bearbeiten“ ist ein eigener Knopf in der Zeile. „Angaben fehlen“ zeigt unvollständige Gruppen, ab zehn Gruppen gibt es eine Suche. Gleich in Anlagentechnik und Vorgang.

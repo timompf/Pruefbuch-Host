@@ -109,7 +109,7 @@ with sync_playwright() as p:
     expect(pg.locator(".kachel", has_text="offene Aufträge")).to_contain_text("1")
 
     # Primärleitungen, Melderalter, Matrixfilter
-    pg.goto(URL + "/#/anlage/a1/technik"); frei(pg, "a1")
+    pg.goto(URL + "/#/anlage/a1/technik/gruppen"); frei(pg, "a1")
     # seit 13.12.2026: Gruppen wählen (MG von – bis), dann Sammelaktion – keine Textzeilen „Ring 1 = 1-12“ mehr
     pg.fill("#mg-von", "99"); pg.click('[data-a="mgBereich"]'); expect(pg.locator(".toast", has_text="gibt es keine Meldegruppe")).to_have_count(1)
     pg.fill("#mg-von", "1"); pg.fill("#mg-bis", "2"); pg.click('[data-a="mgBereich"]'); pg.click('#mg-auswahl [data-w="ring"]')

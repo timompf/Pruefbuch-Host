@@ -5,7 +5,8 @@ import { A, UI, $, $$, esc, escz, zeilenFeld, de, heute, jetztIso, uid, dialog, 
 import { anleitungLink, anleitungA } from './wiki.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
 import * as RA from './ringabgleich.js';
-import { geraetHersteller, typOptionen } from './anlage.js';
+import { typOptionen } from './anlage.js';
+import { geraetHersteller } from './geraetetabelle.js';
 import { ringeZuFeldern } from './blockschaltbild.js';
 import { dokHash, dokStand } from './signatur.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
@@ -13,6 +14,7 @@ import * as F from './fach.js';
 import * as ZA from './zentralenausbau.js';
 import { ibnHtml, pruefungDrucken, IBN_ZUSATZ } from './protokoll.js';
 import * as ENT from './entwurf.js';
+import * as PG from './punktgeraete.js';
 import * as MU from './messungui.js';
 import * as ME from './messung.js';
 import { melderListe, melderSetzen, melderErg, melderErgebnis, matrixMelder, reihenfolgeVon } from './pruefung.js';
@@ -39,7 +41,18 @@ let PID = '';
  *  → der Netzteil-Abschnitt, wenn es beide gibt und s der Abschnitt „energie“ ist; ohne s: ob zusammengelegt wird */
 export const netzIn = (K, s = null) => { const e = K.abschnitte.find(x => x.id === 'energie' && !x.liste), n = e && K.abschnitte.find(x => x.liste === 'netzteile'); return !n ? null : s ? (s.id === e.id ? n : null) : n; };
 // ohne Notstromversorgung entfällt der Abschnitt „Netzteile und Akkus“ (wie in der Wartung)
-export const katalog = a => { const K = F.KAT.ibn[a.typ] || F.KAT.ibn.ALLG; return F.notstromDa(a) ? K : { ...K, abschnitte: K.abschnitte.filter(s => s.liste !== 'netzteile') }; };
+export const katalog = (a, p = null) => { const K0 = F.KAT.ibn[a.typ] || F.KAT.ibn.ALLG, K = F.notstromDa(a) ? K0 : { ...K0, abschnitte: K0.abschnitte.filter(s => s.liste !== 'netzteile') }, f = p ? ibnFehlend(p, a) : [];
+  if (!f.length) return K; const weg = new Set(f.map(x => x.key)); return { ...K, abschnitte: K.abschnitte.map(s => s.liste ? s : { ...s, p: s.p.filter(x => !weg.has(`${s.id}/${x[0]}`)) }) }; };
+/** Anlage mit dem Entwurf des Vorgangs: Geräteliste, Ringe und „keine vorhanden“ (29.12.2026) */
+export const anlageMitEntwurf = (p, a) => ({ ...a, ...Object.fromEntries(Object.entries(p).filter(([k, v]) => (k.startsWith('glk_') && v != null) || (k.startsWith('tn_') && Array.isArray(v)))), geraeteliste: listeEntwurf(p, 'geraeteliste', a).filter(x => !x.entfernen) });
+/** Prüfpunkte der Inbetriebnahme, deren Gerät nicht in der Geräteliste steht: [{ key: 'abschnitt/punkt', s, x, geraet }]. Eingeblendete (pe_<abschnitt>_<punkt>) und beantwortete zählen nicht dazu */
+export function ibnFehlend(p, a) {
+  if (p.art !== 'Inbetriebnahme' || p.status === 'abgeschlossen' || a?.typ !== 'BMA') return [];   // abgeschlossen: steht festgeschrieben im Vorgang
+  const st = PG.geraeteStand(anlageMitEntwurf(p, a)); if (!st.fehlt.length) return [];
+  return (F.KAT.ibn.BMA.abschnitte || []).flatMap(s => s.liste ? [] : s.p.flatMap(x => { const r = PG.ibnOhneGeraet(st, `${s.id}/${x[0]}`), w = r && p[feld(s.id)]?.[x[0]]; return !r || p[`pe_${s.id}_${x[0]}`] || (w?.e && w.e !== 'Nicht vorhanden' && !w.auto) ? [] : [{ key: `${s.id}/${x[0]}`, s: s.id, x, geraet: r.name }]; }));
+}
+/** Felder i_<abschnitt> mit „Nicht vorhanden“ an den fehlenden Punkten – fürs Protokoll und zum Festschreiben beim Abschluss */
+export function nichtVorhandenFelder(p, a) { const o = {}; for (const f of ibnFehlend(p, a)) { const k = feld(f.s); o[k] = { ...(o[k] || p[k] || {}), [f.x[0]]: { e: 'Nicht vorhanden', auto: true } }; } return o; }
 
 /** Lastenheft 16.12.2026 (1.8): Hat die Anlage noch keine Zentrale (neu angelegt), sind beim Start der IBN Hersteller und Zentralentyp Pflicht;
  *  Zentralenbestandteile als eigene Zeilen („＋ Bestandteil“). Daraus entstehen Geräte im Entwurf (el_geraeteliste_*). */
@@ -214,7 +227,7 @@ export function punkteStand(p, a) {
   return S_;
 }
 /** Katalog einer Inbetriebnahme: ohne die Punkte, die im Vorgang „Aufschaltung“ stehen */
-export const katalogVon = (p, a) => { const K = katalog(a); return { ...K, abschnitte: AS.ibnAbschnitte(p, K.abschnitte) }; };
+export const katalogVon = (p, a) => { const K = katalog(a, p); return { ...K, abschnitte: AS.ibnAbschnitte(p, K.abschnitte) }; };
 /** Reiter der IBN (seit 1.7.0 als Arbeitsplatz): Übersicht · Pläne · Anlage · Prüfung · Prüfpunkte des Katalogs · Schallmessung · Dokumentation · Bericht.
  *  Der Meldertausch nutzt Übersicht · Anlage · Prüfung · Bericht. [Schlüssel, Name, Gruppenüberschrift?] */
 export function reiter(p, a) {
@@ -304,7 +317,7 @@ function dokKontext(p0, m) {
   const punkte = e => CL.fuerDokument(F.ckStand(e));
   const eu = ph('unterweisung'), eue = ph('uebergabe'), bem = e => NO.protokollText(NO.notizenAusPruefung(e));
   const ud = eu && liste('dokument', d => d.anlage === a.id && d.art === 'unterweisung' && d.fertig).sort((x, y) => (+y.rev || 0) - (+x.rev || 0))[0];
-  return { entwurf: ENT.entwurfMitBestand(p, a.gruppen), kopf: m.kopfVon(a, au), unterwiesen: unterw, messpunkte: MU.messpunkte(p.id), katalog: katalog(a), typName: F.typInfo(a.typ).name, schallpunkte: schallErgebnisse(p, a), offeneMelder: OFFENE_MELDER(p, a), melderGesamt: F.typInfo(a.typ).melder ? melderListe(p, a).length : 0, zuordnungen: zuordnungenVon(a, p),
+  return { entwurf: ENT.entwurfMitBestand(p, a.gruppen), kopf: m.kopfVon(a, au), unterwiesen: unterw, messpunkte: MU.messpunkte(p.id), katalog: katalog(a), fehlend: nichtVorhandenFelder(p, a), typName: F.typInfo(a.typ).name, schallpunkte: schallErgebnisse(p, a), offeneMelder: OFFENE_MELDER(p, a), melderGesamt: F.typInfo(a.typ).melder ? melderListe(p, a).length : 0, zuordnungen: zuordnungenVon(a, p),
     ...(eu ? { unterweisung: { datum: eu.datum, dauer: eu.dauer, unterweisender: eu.unterweisender || eu.techniker, qualifikation: eu.qualifikation, personen: eu.personen || [], punkte: punkte(eu), bemerkungen: bem(eu) } } : {}),
     ...(eue ? { uebergabePhase: { datum: eue.datum, uebergebender: eue.uebergebender || eue.techniker, uebernehmender: eue.uebernehmender, punkte: punkte(eue) } } : {}),
     ...(F.aufschaltungStand(a.id) ? { aufgeschaltet: true } : {}),
@@ -394,9 +407,18 @@ function abschnittHtml(p, a, s, unter = false) {
     const E = listenEintraege(a, s.liste, p);
     html += E.length ? E.map(e => `<details class="block" open><summary>${esc(e.name)}${e.n ? ` <small class="mut">${esc(F.akkuName(e.n))} ${e.n.anz ? e.n.anz + ' × ' : ''}${e.n.ah ? e.n.ah + ' Ah' : ''}</small>` : ''}</summary>${s.p.map(x => punktHtml(x, W[e.key]?.[x[0]], `${s.id}|${e.key}`)).join('')}
       ${s.liste === 'netzteile' ? netzRechnung(e.n, W[e.key]) : ''}</details>`).join('') : `<p class="leer">Keine Einträge. <a class="b klein" href="#/ibn/${p.id}/anlage">＋ Neu im Entwurf</a></p>`;
-  } else html += s.p.filter(x => !KA.istSchall(a.typ, s.id, x[0])).map(x => punktHtml(x, W[x[0]], s.id, KA.zuordnung(a.typ, s.id, x))).join('') + `<button class="b klein" data-a="ibAlleOk" data-s="${s.id}">Alle offenen Prüfpunkte: OK</button>`;
+  } else html += (s.p.length ? '' : '<p class="leer">Alle Prüfpunkte dieses Abschnitts sind ausgeblendet.</p>') + s.p.filter(x => !KA.istSchall(a.typ, s.id, x[0])).map(x => punktHtml(x, W[x[0]], s.id, KA.zuordnung(a.typ, s.id, x))).join('') + `<button class="b klein" data-a="ibAlleOk" data-s="${s.id}">Alle offenen Prüfpunkte: OK</button>${fehlendHtml(p, a, s)}`;
   return html;
 }
+/** Punkte ohne Gerät in der Geräteliste: eingeklappt am Ende des Abschnitts, einblendbar (29.12.2026) */
+function fehlendHtml(p, a, s) {
+  const L = ibnFehlend(p, a).filter(f => f.s === s.id), an = s.p.filter(x => p[`pe_${s.id}_${x[0]}`] && !p[feld(s.id)]?.[x[0]]?.e); if (!L.length && !an.length) return '';
+  const zeile = (x, t, a_, k) => `<li><span>${esc(x[1])}${t ? `<small class="mut">${esc(t)}</small>` : ''}</span><button class="b mini" data-a="${a_}" data-k="${s.id}_${x[0]}" aria-label="${esc(x[1])}: ${k}">${k}</button></li>`;
+  return `<details class="block" id="ib-fehlend" data-auf="ib-fehlend"><summary>Nicht vorhanden an dieser Anlage <span class="mut">${L.length}</span></summary><p class="mut klein">Im Protokoll stehen diese Prüfpunkte als „Nicht vorhanden“. Eingeblendet lassen sie sich ausfüllen.</p>
+    <ul class="schlicht fehlend">${L.map(f => zeile(f.x, `${f.geraet}: nicht in der Geräteliste`, 'ibEinblenden', 'einblenden')).join('')}${an.map(x => zeile(x, 'hier eingeblendet', 'ibAusblenden', 'ausblenden')).join('')}</ul></details>`;
+}
+A.ibEinblenden = el => { speichere('pruefung', PID, { ['pe_' + el.dataset.k]: true }); UI.neuZeichnen(); };
+A.ibAusblenden = el => { speichere('pruefung', PID, { ['pe_' + el.dataset.k]: null }); UI.neuZeichnen(); };
 /** Nach einer Antwort nur das Geänderte nachziehen (Zeilenfarbe, Knöpfe, Überbrückungszeit, Zähler im Menü): der Fokus bleibt, wo er ist,
  *  und mit Tabulator geht es durch alle Felder der Zeile zur nächsten Antwort (Liste 12.12.2026, Rückmeldung 13.12.). Passt der Aufbau nicht mehr, wird neu gezeichnet. */
 function sanft() {
@@ -480,7 +502,7 @@ A.ibSchallWeg = el => { const [sid, W] = schallFeld(); W.raeume.splice(+el.datas
 
 /** Mängel, die beim Abschließen entstehen: [{text, bezug}] */
 export function ibnMaengel(p, a) {
-  const K = katalog(a), out = [...MU.messMaengel(p.id)];
+  const K = katalog(a, p), out = [...MU.messMaengel(p.id)];
   if (F.typInfo(a.typ).melder) out.push(...MP.melderMaengel(melderListe(p, a), melderErg(p), liste('mangel', m => m.anlage === a.id && F.istOffen(m)), p.art));   // mit Bemerkung; ganze Gruppen zusammengefasst; kein zweiter Mangel, wo schon einer offen ist
   for (const s of K.abschnitte) {
     const W = p[feld(s.id)] || {};
@@ -516,7 +538,7 @@ function abschluss(c, p, a, K) {
     ${NU.abschlussKarte('pruefung', p.id)}${revSigBlock('pruefung', p)}<div class="knopfreihe"><button class="b primaer" data-a="ibAbschliessen">${esc(p.art)} abschließen</button></div>`;
   $$('#ibab [data-k]').forEach(i => i.addEventListener('change', () => speichere('pruefung', PID, { [i.dataset.k]: i.value })));
 }
-A.ibVorschau = () => { const q = hol(PID); autoAbgleich(q, hol(q.anlage)); pruefungDrucken(hol(PID), false); };
+A.ibVorschau = () => { const q = hol(PID); autoAbgleich(q, hol(q.anlage)); const p = hol(PID); pruefungDrucken({ ...p, ...nichtVorhandenFelder(p, hol(p.anlage)) }, false); };
 A.ibVerwerfen = async () => {
   const g = await dialog(`${hol(PID).art} abbrechen`, `<p>Der Stand bleibt als „abgebrochen“ zur Ansicht erhalten und lässt sich nicht fortsetzen.</p>${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Abbrechen', abbrechen: 'Zurück', beiOk: d => lesen(d).grund || '–' });
   if (!g) return; const p = hol(PID);
@@ -526,7 +548,7 @@ A.ibAbschliessen = async () => {
   if (!await (await import('./pruefung.js')).sonderfaelleKlaeren(PID)) return;   // 16.12.2026 (2.2): freie Ergebnistexte zuerst klären
   { const q = hol(PID); autoAbgleich(q, hol(q?.anlage)); }   // Werte aus Matrix und Messung auf den letzten Stand
   const p = hol(PID), a = hol(p.anlage);
-  const ae = p.art === F.AENDERUNG;
+  const ae = p.art === F.AENDERUNG, nv = nichtVorhandenFelder(p, a);   // vor der Übernahme: danach stünden die Entwurfsgeräte doppelt
   if (!p.ergebnis && !ae) { toast('Bitte zuerst das Ergebnis wählen.', 'fehler'); return; }
   if (revSigFehlt(p)) { toast('Die Revision braucht eine neue Unterschrift des Technikers.', 'fehler'); return; }
   const OM = OFFENE_MELDER(p, a);
@@ -569,7 +591,7 @@ A.ibAbschliessen = async () => {
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }
   if (p.art === 'Inbetriebnahme' && !rev) { const PE = await import('./planeditor.js'); if (PE.planeVon(a.id).length) speichere('pruefung', p.id, { planstand: PE.planstandKopieren(a.id, `Inbetriebnahme ${de(p.datum)}`) }); }   // Planstand als nicht bearbeitbare Kopie für die Dokumentation
   const ck = p.ckab && (p.ckfest || AS.hatHaken(p)) && !F.ckBeiAufschaltung(p) ? (() => { const c = F.ckVon(p); return CL.festschreiben(p, c.vorgabe, c.tabAktiv ? c.tab.profil : null, { offen: c.offen }); })() : {};   // Haken aus der Zeit vor dem Vorgang „Aufschaltung“ (29.12.2026) bleiben als Nachweis im Protokoll
-  speichere('pruefung', p.id, { ...revF, ...ck, status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu] });
+  speichere('pruefung', p.id, { ...revF, ...ck, ...(ae ? {} : nv), status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu] });
   termineErledigen('vorgang', p.id);
   vorgangBeenden('pruefung', p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C)
   internerAuftragFertig(p.id);

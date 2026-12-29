@@ -8,6 +8,7 @@ import * as CL from './checklisten.js';
 import * as AS from './aufschaltung.js';
 import * as TB from './tab.js';
 import * as GT from './geraete.js';
+import * as PG from './punktgeraete.js';
 import * as PE from './personen.js';
 import * as RR from './rollenrechte.js';
 import * as ZW from './zuweisung.js';
@@ -334,16 +335,27 @@ export function ueDa(a) {
 }
 /** Prüfpunkt zur Übertragungseinrichtung (entfällt ohne ÜE); „Übertragungswege (Ringe …)“ meint die Ringleitungen und zählt nicht dazu */
 export const istUePunkt = x => /^Übertragungseinheit|^Übertragung (Feuer|Störung|Sabotage|Alarm)|^Sonstige Übertragungen|(^|[^A-Za-zÄÖÜäöü])ÜE([^A-Za-zÄÖÜäöü]|$)/.test(x.n || '');
-/** Warum ein Prüfpunkt an dieser Anlage entfällt: 'ohne' = als „Nicht vorhanden“ gemerkt (a.ohne), 'ue' = keine Übertragungseinrichtung, '' = vorhanden */
-export const punktFehlt = (a, x) => (a.ohne || []).includes(x.id) ? 'ohne' : istUePunkt(x) && !ueDa(a) ? 'ue' : '';
+/** Warum ein Prüfpunkt an dieser Anlage entfällt: 'ohne' = als „Nicht vorhanden“ gemerkt (a.ohne), 'ue' = keine Übertragungseinrichtung,
+ *  'geraet' = das Gerät steht nicht in der Geräteliste (punktgeraete.js, 29.12.2026), '' = vorhanden. Mit p (Prüfung): in dieser Prüfung
+ *  eingeblendet (pe_<id>) oder schon beantwortet → vorhanden. st: geraeteStand(a), wenn schon berechnet */
+export function punktFehlt(a, x, p = null, st = PG.geraeteStand(a)) {
+  if ((a.ohne || []).includes(x.id)) return 'ohne';
+  const g = istUePunkt(x) && !ueDa(a) ? 'ue' : PG.punktOhneGeraet(st, x.id) ? 'geraet' : '', e = p?.punkte?.[x.id]?.e;
+  return g && p && (p['pe_' + x.id] || (e && e !== 'Nicht vorhanden')) ? '' : g;
+}
 /** Prüfpunkte einer Anlage für eine Prüfart (Inspektion blendet reine Wartungspunkte aus, ohne Notstrom die Akkupunkte; seit 1.5.4 auch Punkte
  *  nicht vorhandener Geräte – mit alle: true bleiben diese enthalten, z. B. für das Protokoll) */
-export function bloecke(a, art, { alle = false } = {}) {
-  const ns = notstromDa(a), insp = art === 'Inspektion';
-  return typInfo(a.typ).bloecke.map(b => ({ titel: b.titel, punkte: b.punkte.filter(p => !(p.nur?.includes('W') && insp) && !(p.nur?.includes('N') && !ns) && (alle || !punktFehlt(a, p))) })).filter(b => b.punkte.length);
+export function bloecke(a, art, { alle = false, p: pr = null } = {}) {   // p: die Prüfung – dort eingeblendete Punkte sind dabei
+  const ns = notstromDa(a), insp = art === 'Inspektion', st = PG.geraeteStand(a);
+  return typInfo(a.typ).bloecke.map(b => ({ titel: b.titel, punkte: b.punkte.filter(p => !(p.nur?.includes('W') && insp) && !(p.nur?.includes('N') && !ns) && (alle || !punktFehlt(a, p, pr, st))) })).filter(b => b.punkte.length);
 }
-/** Punkte, die an dieser Anlage entfallen: [{ ...punkt, grund: 'ohne' | 'ue' }] */
-export const fehlendePunkte = (a, art) => bloecke(a, art, { alle: true }).flatMap(b => b.punkte).map(x => ({ ...x, grund: punktFehlt(a, x) })).filter(x => x.grund);
+/** Grund zu einem Eintrag aus fehlendePunkte */
+export const fehltText = x => x.grund === 'ue' ? 'keine Übertragungseinrichtung' : x.grund === 'geraet' ? `${x.geraet === x.n ? '' : x.geraet + ' '}nicht in der Geräteliste` : 'von Hand gesetzt';
+/** Punkte, die an dieser Anlage (mit p: in dieser Prüfung) entfallen: [{ ...punkt, grund, geraet: Name des fehlenden Geräts }] */
+export function fehlendePunkte(a, art, p = null) {
+  const st = PG.geraeteStand(a);
+  return bloecke(a, art, { alle: true }).flatMap(b => b.punkte).map(x => { const grund = punktFehlt(a, x, p, st); return { ...x, grund, ...(grund === 'geraet' ? { geraet: PG.punktOhneGeraet(st, x.id).name } : {}) }; }).filter(x => x.grund);
+}
 
 // ---------- Meldegruppen und Melder
 export const gruppenVon = a => [...(a.gruppen || [])].sort((x, y) => x.mg - y.mg);

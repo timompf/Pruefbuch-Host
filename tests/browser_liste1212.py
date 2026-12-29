@@ -120,9 +120,12 @@ try:
             # B – Inbetriebnahme › Anlage: Reiter je Abschnitt
             pg.goto(U.host + "/#/ibn/%s/anlage" % pid); pg.wait_for_selector("#ia-reiter")
             R = [t.strip() for t in pg.locator("#ia-reiter [data-a='iaReiter']").all_text_contents()]
-            L.pruefe(R[:3] == ["Import & Zentrale", "Meldegruppen und Melder", "Ringe"] and {"Netzteile", "Steuergruppen", "Bereiche", "Geräte"} <= set(R), "Reiter je Abschnitt", R)
-            L.pruefe(pg.locator("#ia-matrix").count() == 1 and pg.locator('#iinhalt .sl[data-liste]').count() == 0, "erster Reiter zeigt nur Meldegruppen und Melder")
-            pg.locator("#ia-reiter [data-a='iaReiter']", has_text="Bereiche").click(); pg.wait_for_selector('#iinhalt .sl[data-liste="bereiche"]')
+            L.pruefe([x.rstrip(" 0123456789") for x in R[:4]] == ["Geräte", "Import & Zentrale", "Meldegruppen und Melder", "Ringe"] and {"Netzteile", "Steuergruppen", "Bereiche"} <= set(R), "Reiter je Abschnitt", R)
+            pg.click('#ia-reiter [data-r="mg"]'); pg.wait_for_selector("#ia-matrix")   # seit 29.12.2026 beginnt der Vorgang mit den Geräten
+            L.pruefe(pg.locator("#ia-matrix").count() == 1 and pg.locator('#iinhalt .sl[data-liste]').count() == 0, "dieser Reiter zeigt nur Meldegruppen und Melder")
+            br = pg.locator("#ia-reiter [data-a='iaReiter']", has_text="Bereiche")
+            if not br.is_visible(): pg.click("#ia-reiter details.mehr > summary")   # breite Systemschrift: der Reiter steht unter „Mehr“
+            br.click(); pg.wait_for_selector('#iinhalt .sl[data-liste="bereiche"]')
             L.pruefe(pg.locator("#ia-matrix").count() == 0 and pg.locator('#iinhalt .sl[data-liste]').count() == 1, "Reiter „Bereiche“ zeigt nur die Bereiche")
             pg.locator('.titelzeile [data-a="iaListeNeu"]').click(); d = pg.locator("dialog[open]"); d.locator("#f-name").fill("Technikraum"); d.locator("#f-eltern").select_option(label="Flur West"); d.locator("#f-notiz").fill("nur mit Begleitung")
             L.pruefe(d.locator("#f-mg").count() == 0 and d.locator("#gw-chips .gwchip").count() == 3, "Entwurf: Bereich mit Kacheln der Meldegruppen"); d.locator('.gwchip[data-mg="3"]').click(); ok(pg)

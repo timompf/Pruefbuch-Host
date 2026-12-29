@@ -91,7 +91,7 @@ with sync_playwright() as p:
         d.locator(f'.suchwahl[data-art="{art}"] [data-a="swWahl"]').click(); pg.locator(".sw-treffer").first.click(); time.sleep(0.3)
     d.locator("#a-typ").select_option("EMA"); d.locator("#a-bez").fill("EMA Haus A"); d.locator("#a-vertrag").select_option("Basis"); ok(pg)
     expect(pg.locator("h1", has_text="EMA Haus A")).to_be_visible(); frei(pg)
-    pg.click("text=＋ Meldegruppe"); d = pg.locator("dialog[open]")
+    pg.click('.unterreiter a[href$="/gruppen"]'); pg.click("text=＋ Meldegruppe"); d = pg.locator("dialog[open]")
     expect(d.locator("#f-typ")).to_have_count(0)                                  # keine Brandmelder-Art bei der EMA
     d.locator("#mw-bis").fill("3"); d.locator("#f-text").fill("EG Fenster"); ok(pg)
     pg.locator('#at-matrix [data-a="melderEinzeln"]').first.click(); d = pg.locator("dialog[open]")   # seit der Liste vom 13.12.2026: Klick auf einen Melder der Matrix

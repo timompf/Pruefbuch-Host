@@ -45,7 +45,7 @@ with sync_playwright() as p:
     pg.click('[data-a="fotoZeigen"]'); expect(pg.locator("dialog[open] img.foto-gross")).to_be_visible(); pg.keyboard.press("Escape")
 
     # --- Melder-Import Esser (neue Anlage aus Übernahme: a1 hat Gruppen 1,2 → Esser ergänzt 3; Hekatron 10, 11)
-    pg.goto(URL + "/#/anlage/a1/technik"); frei(pg, "a1")
+    pg.goto(URL + "/#/anlage/a1/technik/gruppen"); frei(pg, "a1")
     pg.click("text=Melder importieren")
     pg.set_input_files("#mi-datei", os.path.join(BSP, "esser_meldergruppen.csv"))
     expect(pg.locator("#mi-vorschau", has_text="Esser")).to_be_visible()
@@ -108,8 +108,8 @@ with sync_playwright() as p:
 
     # --- RWA-Wartung mit Geräteliste
     pg.goto(URL + "/#/anlage/a2/technik"); frei(pg, "a2")
-    pg.click(".unterreiter >> text=Geräte")
-    pg.click("text=＋ Gerät")
+    pg.click('.unterreiter >> text="Geräte"')
+    pg.locator("#tinhalt .b", has_text="＋ Gerät").click()
     pg.locator("dialog[open] #f-rwa-gbez").fill("Antrieb Dach"); ok(pg)
     pg.click("#an-haupt"); ok(pg)
     pg.click(".seitenmenue >> text=Geräteprüfung")
@@ -170,7 +170,7 @@ with sync_playwright() as p:
     pm = seite(m, "mobil")
     pm.goto(URL); pm.fill("#f-login", "tom"); pm.fill("#f-passwort", "tomtom123"); pm.click("button:has-text('Anmelden')"); pm.locator("h1", has_text="Mein Bereich").wait_for(); pm.goto(URL + "/#/")
     expect(pm.locator("a", has_text="BMA Haus A")).to_be_visible()
-    pm.goto(URL + "/#/anlage/a1/technik"); time.sleep(0.5)
+    pm.goto(URL + "/#/anlage/a1/technik/gruppen"); time.sleep(0.5)
     pm.screenshot(path="/tmp/sb_mobil.png", full_page=False)
     b.close()
 

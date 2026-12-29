@@ -117,7 +117,7 @@ function standText(p, a, k) {
   return n === null ? '' : n ? ` · ${n} offen` : ' ✓';
 }
 function offenZahl(p, a, k) {
-  if (k === 'punkte') return F.bloecke(a, p.art).flatMap(b => b.punkte).filter(x => !p.punkte?.[x.id]?.e).length;
+  if (k === 'punkte') return F.bloecke(a, p.art, { p }).flatMap(b => b.punkte).filter(x => !p.punkte?.[x.id]?.e).length;
   if (k === 'melder') { if (!pflichtMelder(p)) return null; const E = melderErg(p), js = F.jahresStand(a.id, p.jahr, p.id); return F.melderVon(a).filter(m => !E[m.key]?.e && !js.has(m.key)).length; }
   if (k === 'netz') return (a.netz || []).filter(n => !['ul', 'ua', 'ir', 'ia', 'temp'].every(f => String(p.netz?.[n.id]?.[f] ?? '').trim())).length;
   if (k === 'bau') return (a.bereiche || []).filter(b => !p.bau?.[b.id]?.e).length;
@@ -221,12 +221,12 @@ A.prMangelNeu = async () => { const p = hol(PID); if (await mangelDialog(p.anlag
 
 // ---------------------------------------------------------------- 3. Prüfpunkte
 function punkte(c, p, a) {
-  const B = F.bloecke(a, p.art), E = p.punkte || {}, W = F.listen().punkt, H = F.KAT.herkunft;
-  const ausgeblendet = F.typInfo(a.typ).bloecke.flatMap(b => b.punkte).length - B.flatMap(b => b.punkte).length;
+  const B = F.bloecke(a, p.art, { p }), E = p.punkte || {}, W = F.listen().punkt, H = F.KAT.herkunft;
+  const ausgeblendet = F.typInfo(a.typ).bloecke.flatMap(b => b.punkte).length - F.bloecke(a, p.art, { alle: true }).flatMap(b => b.punkte).length;   // nicht vorhandene stehen darunter mit Grund
   c.innerHTML = `<h2>Prüfpunkte</h2>
     ${B.map((b, bi) => `<details class="block" open><summary>${esc(b.titel)} <span class="mut">${b.punkte.filter(x => E[x.id]?.e).length}/${b.punkte.length}</span></summary>
       <div class="punkte">${b.punkte.map(x => { const e = E[x.id] || {}, m = F.KAT.mangelstatus.includes(e.e);
-        return `<div class="punkt ${m ? 'mangel' : e.e ? 'ok' : ''}"><div class="pname">${esc(x.n)}${x.nur ? ` <span class="marke grau">${esc(F.KAT.nurText[x.nur] || '')}</span>` : ''}${x.h && x.h !== 'T' ? ` <span class="herkunft" title="${esc(H[x.h] || '')}">${esc(x.h)}</span>` : ''}${artikelZuPunkt(x.id).length ? ` <button class="b mini wikiknopf" data-a="wkZeigen" data-p="${x.id}" title="Wissen zu diesem Prüfpunkt im Wiki" aria-label="Wiki">📖</button>` : ''}${x.hin ? `<small class="mut">${esc(x.hin)}</small>` : ''}</div>
+        return `<div class="punkt ${m ? 'mangel' : e.e ? 'ok' : ''}"><div class="pname">${esc(x.n)}${x.nur ? ` <span class="marke grau">${esc(F.KAT.nurText[x.nur] || '')}</span>` : ''}${x.h && x.h !== 'T' ? ` <span class="herkunft" title="${esc(H[x.h] || '')}">${esc(x.h)}</span>` : ''}${artikelZuPunkt(x.id).length ? ` <button class="b mini wikiknopf" data-a="wkZeigen" data-p="${x.id}" title="Wissen zu diesem Prüfpunkt im Wiki" aria-label="Wiki">📖</button>` : ''}${x.hin ? `<small class="mut">${esc(x.hin)}</small>` : ''}${p['pe_' + x.id] && !e.e ? `<button class="b mini" data-a="prAusblenden" data-id="${x.id}">doch ausblenden</button>` : ''}</div>
         <select data-c="prPunkt" data-id="${x.id}" aria-label="Ergebnis: ${esc(x.n)}"><option value="">– offen –</option>${W.map(w => `<option ${e.e === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>
         ${zeilenFeld(`class="pbem" placeholder="Bemerkung" data-c="prPunktBem" data-id="${x.id}" aria-label="Bemerkung: ${esc(x.n)}"`, e.bem)}</div>`; }).join('')}</div>
       <button class="b klein" data-a="prBlockOk" data-b="${bi}">Alle offenen: Geprüft</button></details>`).join('')}${ausgeblendet ? `<p class="mut klein">${mehrzahl(ausgeblendet, 'Punkt ist', 'Punkte sind')} ausgeblendet (${p.art === 'Inspektion' ? 'nur bei der Wartung fällig' : ''}${p.art === 'Inspektion' && !F.notstromDa(a) ? ' oder ' : ''}${!F.notstromDa(a) ? 'keine Notstromversorgung' : ''}).</p>` : ''}${fehlendHtml(p, a)}${zusatzHtml(p, a, 'w3')}`;
@@ -234,10 +234,10 @@ function punkte(c, p, a) {
 }
 /** Punkte nicht vorhandener Geräte (seit 1.5.4): eingeklappt am Ende, mit „wieder einblenden“; sie zählen nicht als offen und stehen im Protokoll als „Nicht vorhanden“ */
 function fehlendHtml(p, a) {
-  const L = F.fehlendePunkte(a, p.art); if (!L.length) return '';
-  return `<details class="block" id="pr-fehlend"><summary>Nicht vorhanden an dieser Anlage <span class="mut">${L.length}</span></summary>
-    <p class="mut klein">Diese Prüfpunkte erscheinen bei dieser Anlage nicht mehr in der Liste. Im Protokoll stehen sie als „Nicht vorhanden“.</p>
-    <ul class="schlicht fehlend">${L.map(x => `<li><span>${esc(x.n)}</span>${x.grund === 'ue' ? '<small class="mut">keine Übertragungseinrichtung (Anlage bearbeiten)</small>' : `<button class="b mini" data-a="prEinblenden" data-id="${x.id}">wieder einblenden</button>`}</li>`).join('')}</ul></details>`;
+  const L = F.fehlendePunkte(a, p.art, p); if (!L.length) return '';
+  return `<details class="block" id="pr-fehlend" data-auf="pr-fehlend"><summary>Nicht vorhanden an dieser Anlage <span class="mut">${L.length}</span></summary>
+    <p class="mut klein">Im Protokoll stehen diese Prüfpunkte als „Nicht vorhanden“. Eingeblendet lassen sie sich in dieser Prüfung ausfüllen.</p>
+    <ul class="schlicht fehlend">${L.map(x => `<li><span>${esc(x.n)}<small class="mut">${esc(F.fehltText(x))}</small></span><button class="b mini" data-a="prEinblenden" data-id="${x.id}" aria-label="${esc(x.n)} einblenden">${x.grund === 'ohne' ? 'wieder einblenden' : 'einblenden'}</button></li>`).join('')}</ul></details>`;
 }
 /** „Nicht vorhanden“ merkt sich die Anlage; jedes andere Ergebnis hebt das wieder auf */
 function ohneMerken(id, fehlt) {
@@ -245,11 +245,16 @@ function ohneMerken(id, fehlt) {
   if (fehlt === o.has(id)) return false;
   fehlt ? o.add(id) : o.delete(id); speichere('anlage', a.id, { ohne: [...o] }); return true;
 }
-A.prEinblenden = el => { const P = { ...(hol(PID).punkte || {}) }; delete P[el.dataset.id]; setze({ punkte: P }); ohneMerken(el.dataset.id, false); UI.neuZeichnen(); };
+/** Einblenden: ein von Hand gemerkter Punkt kommt für die Anlage zurück; fehlt das Gerät in der Geräteliste, gilt es nur für diese Prüfung (Feld pe_<id>, 29.12.2026) */
+A.prEinblenden = el => { const id = el.dataset.id, P = { ...(hol(PID).punkte || {}) }; delete P[id]; ohneMerken(id, false);
+  setze({ punkte: P, ...(F.fehlendePunkte(hol(hol(PID).anlage), hol(PID).art).some(x => x.id === id) ? { ['pe_' + id]: true } : {}) }); UI.neuZeichnen();
+  const s = $(`select[data-c="prPunkt"][data-id="${id}"]`); s?.focus({ preventScroll: true }); s?.closest('.punkt')?.scrollIntoView({ block: 'nearest' }); };
+A.prAusblenden = el => { const id = el.dataset.id, P = { ...(hol(PID).punkte || {}) }; delete P[id]; setze({ punkte: P, ['pe_' + id]: null }); UI.neuZeichnen(); };
 A.prPunkt = el => { const P = { ...(hol(PID).punkte || {}) }; P[el.dataset.id] = { ...(P[el.dataset.id] || {}), e: el.value }; setze({ punkte: P });
+  if (el.value === 'Nicht vorhanden' && hol(PID)['pe_' + el.dataset.id]) return A.prAusblenden(el);   // nur hier eingeblendet: die Geräteliste sagt es schon
   if (ohneMerken(el.dataset.id, el.value === 'Nicht vorhanden') && el.value === 'Nicht vorhanden') { toast('Gemerkt: Dieser Punkt erscheint bei dieser Anlage künftig unter „Nicht vorhanden an dieser Anlage“.'); UI.neuZeichnen(); return; } const r = el.closest('.punkt'); r.className = 'punkt ' + (F.KAT.mangelstatus.includes(el.value) ? 'mangel' : el.value ? 'ok' : ''); };
 A.prPunktBem = el => { const P = { ...(hol(PID).punkte || {}) }; P[el.dataset.id] = { ...(P[el.dataset.id] || {}), bem: el.value }; setze({ punkte: P }); };
-A.prBlockOk = el => { const p = hol(PID), a = hol(p.anlage), b = F.bloecke(a, p.art)[+el.dataset.b], P = { ...(p.punkte || {}) }; for (const x of b.punkte) if (!P[x.id]?.e) P[x.id] = { ...(P[x.id] || {}), e: 'Geprüft' }; setze({ punkte: P }); UI.neuZeichnen(); };
+A.prBlockOk = el => { const p = hol(PID), a = hol(p.anlage), b = F.bloecke(a, p.art, { p })[+el.dataset.b], P = { ...(p.punkte || {}) }; for (const x of b.punkte) if (!P[x.id]?.e) P[x.id] = { ...(P[x.id] || {}), e: 'Geprüft' }; setze({ punkte: P }); UI.neuZeichnen(); };
 
 // ---------------------------------------------------------------- 4. Melderprüfung (Melder-Matrix)
 /** Melder einer Prüfung für Filter und Zusammenfassung der Matrix (frueher: Map Schlüssel → { q } der früher im Jahr geprüften) */
@@ -538,7 +543,7 @@ export function abschlussHinweise(p, a) {
   const aussen = (p.tage || []).filter(t => t < iso(von) || t > iso(bis));
   if (aussen.length) h.push(`Wartungstag ${aussen.map(de).join(', ')} passt nicht zu Q${p.quartal}/${p.jahr} (zulässig ${de(iso(von))} bis ${de(iso(bis))}).`);
   const ungenau = v => v && v !== 'Geprüft' && v !== 'Nicht vorhanden' && !F.KAT.mangelstatus.includes(v);
-  const unv = [...F.bloecke(a, p.art).flatMap(b => b.punkte).filter(x => ungenau(p.punkte?.[x.id]?.e)).map(x => `${x.n}: ${p.punkte[x.id].e}`),
+  const unv = [...F.bloecke(a, p.art, { p }).flatMap(b => b.punkte).filter(x => ungenau(p.punkte?.[x.id]?.e)).map(x => `${x.n}: ${p.punkte[x.id].e}`),
     ...(a.steuer || []).filter(x => ungenau(p.steuer?.[x.id]?.e)).map(x => `Steuergruppe ${x.gruppe}: ${p.steuer[x.id].e}`)];
   if (unv.length && gut) h.push(`${mehrzahl(unv.length, 'Prüfergebnis ist', 'Prüfergebnisse sind')} nicht oder nur unvollständig geprüft (${unv.slice(0, 3).join('; ')}${unv.length > 3 ? ' …' : ''}), trotzdem ist „${F.KAT.zustandGut}“ gewählt.`);
   const zk = (p.tage || []).filter(t => inZukunft(t, heute()));
@@ -599,7 +604,7 @@ function neueMaengelVon(p, a, offene) {
   // kein zweiter Mangel, wenn zum selben Bezug schon einer offen ist
   const schonOffen = (bezug, art) => bezug.typ !== 'frei' && offen.some(m => m.bezug?.typ === bezug.typ && m.bezug?.id === bezug.id && (!art || !m.art || m.art === art));
   const mangel = (text, bezug, art = 'Defekt') => { if (!schonOffen(bezug, art)) dazu({ text, bezug, art: art || 'Defekt' }); };
-  const B = F.bloecke(a, p.art).flatMap(b => b.punkte);
+  const B = F.bloecke(a, p.art, { p }).flatMap(b => b.punkte);
   for (const x of B) { const e = p.punkte?.[x.id]; if (e && F.KAT.mangelstatus.includes(e.e)) mangel(`${x.n}: ${e.e}${e.bem ? ' – ' + e.bem : ''}`, { typ: 'punkt', id: x.id, label: 'Prüfpunkt' }, e.e); }
   for (const s of a.steuer || []) { const e = p.steuer?.[s.id]; const ein = e && F.steuerEinheiten(s).filter(u => F.KAT.mangelstatus.includes(e.einheiten?.[u.n])).map(u => `Einheit ${u.n}${u.ort ? ' (' + u.ort + ')' : ''}: ${e.einheiten[u.n]}`); if (e && F.KAT.mangelstatus.includes(F.steuerGesamt(s, e))) mangel(`Steuergruppe ${s.gruppe}${s.art ? ' (' + s.art + ')' : ''}: ${ein?.length ? ein.join('; ') : e.e}${e.bem ? ' – ' + e.bem : ''}`, { typ: 'steuer', id: s.id, label: 'Steuergruppe ' + s.gruppe }, e.e); }
   if (F.typInfo(a.typ).melder) for (const x of MP.melderMaengel(melderListe(p, a), melderErg(p), offen, p.art || 'Wartung')) dazu({ text: x.text, bezug: x.bezug, art: 'Defekt' });   // Auftrag 13.12.2026: Mangel per Klick ohne Fenster
@@ -627,7 +632,7 @@ A.prAbschliessen = async () => {
   const datum = (p.tage || []).slice(-1)[0] || heute();
   const N = neueMaengelVon(p, a, liste('mangel', m => m.anlage === a.id && F.istOffen(m) && !p.abgestellt?.[m.id]));
   const neu = N.map(m => speichere('mangel', null, { anlage: a.id, pruefung: p.id, datum, von: (p.techniker || [S.benutzer.name])[0], text: m.text, art: m.art, bezug: m.bezug, status: 'offen', fotos: [] }));
-  const fehlend = Object.fromEntries(F.fehlendePunkte(a, p.art).map(x => [x.id, { e: 'Nicht vorhanden', auto: true }]));      // im Protokoll nachvollziehbar
+  const fehlend = Object.fromEntries(F.fehlendePunkte(a, p.art, p).map(x => [x.id, { e: 'Nicht vorhanden', auto: true }]));      // im Protokoll nachvollziehbar
   const netzNeu = (a.netz || []).map(n => { const w = p.netz?.[n.id] || {}; return Object.keys(w).length ? { ...n, ...w } : n; });
   for (const [mid, x] of Object.entries(p.abgestellt || {})) if (hol(mid)) speichere('mangel', mid, { status: 'behoben', behoben: { ...x, pruefung: p.id } });
   speichere('anlage', a.id, { netz: netzNeu });              // Messwerte und Einbaudatum in die Netzteildaten übernehmen
@@ -638,7 +643,7 @@ A.prAbschliessen = async () => {
   for (const [k] of zusatzFelder(a, 'w3')) if (zusatzEnde[k] == null) { const v = k === 'schnittstelle' ? a.schnittstelle : k === 'standorte' ? a.bedienfelder : ''; if (v) zusatzEnde[k] = v; }
   const revF = revAbschlussFelder(p);
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }   // Unterschriften der früheren Fassung gelten nicht für die neue
-  speichere('pruefung', p.id, { ...revF, punkte: { ...fehlend, ...(p.punkte || {}) }, status: 'abgeschlossen', abgeschlossen: jetztIso(), datum, neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu], plaus: plausEnde, hinweise: hw, zusatz: zusatzEnde, abgleich: ab ? { zahl: ab.zahl, ereignisse: ab.ereignisse } : null, bloeckeListe: F.bloecke(a, p.art).map(b => ({ titel: b.titel, punkte: b.punkte.map(x => ({ id: x.id, n: x.n })) })) });
+  speichere('pruefung', p.id, { ...revF, punkte: { ...fehlend, ...(p.punkte || {}) }, status: 'abgeschlossen', abgeschlossen: jetztIso(), datum, neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu], plaus: plausEnde, hinweise: hw, zusatz: zusatzEnde, abgleich: ab ? { zahl: ab.zahl, ereignisse: ab.ereignisse } : null, bloeckeListe: F.bloecke(a, p.art, { alle: true }).map(b => ({ titel: b.titel, punkte: b.punkte.map(x => ({ id: x.id, n: x.n })) })) });
   // Lastenheft 16.12.2026 (2.8, 5.0): das Protokoll ist das Dokument „Prüf- und Wartungsprotokoll“ (versiegelt, PDF an der Anlage, Unterschriften nachholbar); p.protokoll gibt es nur bei älteren Prüfungen
   const did = await pruefprotokollAblegen(p.id, { notiz: inRev(p) ? 'Revision der Prüfung' : '' });
   termineErledigen('vorgang', p.id);
