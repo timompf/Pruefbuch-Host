@@ -259,6 +259,12 @@ function kundenZusammenOps(B, ziel, quelle, ergKunde, ctx, fallId) {
   if ((kq.kontakte || []).length && ko.length !== (kz.kontakte || []).length) { f.kontakte = ko; t.push(`${ko.length - (kz.kontakte || []).length} Ansprechpartner übernommen`); }
   if ((kq.adressen || []).length && ad.length !== (kz.adressen || []).length) { f.adressen = ad; t.push(`${ad.length - (kz.adressen || []).length} weitere Adresse(n) übernommen`); }
   if (txt(kq.notiz) && txt(kq.notiz) !== txt(kz.notiz)) { f.notiz = [kz.notiz, `Aus ${kname(kq)}: ${kq.notiz}`].filter(Boolean).join('\n\n'); t.push('Notiz ergänzt'); }
+  const abweichend = [];   // 29.12.2026: Telefon, E-Mail, Fahrzone stehen nicht in der Feldwahl – leere ergänzen, abweichende in die Notiz, nichts still verlieren
+  for (const [k, label] of [['telefon', 'Telefon'], ['email', 'E-Mail'], ['fz', 'Fahrzone']]) {
+    if (!txt(kq[k]) || txt(kq[k]) === txt(kz[k])) continue;
+    if (!txt(kz[k])) { f[k] = kq[k]; t.push(`${label} „${txt(kq[k])}“`); } else abweichend.push(`${label} ${txt(kq[k])}`);
+  }
+  if (abweichend.length) { f.notiz = [f.notiz ?? kz.notiz, `Aus ${kname(kq)}: ${abweichend.join(', ')}`].filter(Boolean).join('\n\n'); t.push(`in der Notiz: ${abweichend.join(', ')}`); }
   if (Object.keys(f).length) { B.op('kunde', ziel, f, 'Kunden zusammengeführt'); B.texte.push(`Kunde ${kname(kz)} erhält: ${t.join(', ')}.`); }
   else B.texte.push(`Kunde ${kname(kz)} behält seine Angaben.`);
   const ab = adrBleibt(kundeWerte(kz), ergKunde, kundeWerte(kq)); if (ab) B.texte.push(ab);
@@ -276,11 +282,13 @@ function kundenZusammenOps(B, ziel, quelle, ergKunde, ctx, fallId) {
   }
   const on = ctx.alle('objekt').filter(o => verschoben.objekt.includes(o.id)).map(o => `„${o.name || '–'}“`);
   if (on.length) B.texte.push(`${on.length === 1 ? 'Das Objekt' : `${on.length} Objekte`} ${on.join(', ')} ${on.length === 1 ? 'geht' : 'gehen'} mit ${on.length === 1 ? 'seinen' : 'ihren'} Anlagen, Prüfungen und Mängeln auf ${kname(kz)} über.`);
-  if (verschoben.anlage.length) B.texte.push(`${verschoben.anlage.length} Anlage(n) mit direktem Kundenverweis werden umgehängt.`);
-  if (verschoben.andere.length) B.texte.push(`${verschoben.andere.length} weitere Einträge mit Kundenverweis werden umgehängt.`);
+  if (verschoben.anlage.length) B.texte.push(verschoben.anlage.length === 1 ? 'Eine Anlage (Vertragskunde) wird umgehängt.' : `${verschoben.anlage.length} Anlagen (Vertragskunde) werden umgehängt.`);
+  if (verschoben.andere.length) B.texte.push(verschoben.andere.length === 1 ? 'Ein weiterer Eintrag (z. B. Auftrag) wird umgehängt.' : `${verschoben.andere.length} weitere Einträge (z. B. Aufträge) werden umgehängt.`);
   B.op('kunde', quelle, { zusammengefuehrt: { in: ziel, datum: ctx.datum, von: ctx.von } }, `zusammengeführt in ${kz.name}`);
   B.texte.push(`${kname(kq)} bleibt als „zusammengeführt in ${kz.name}“ erhalten (ausgeblendet, nicht gelöscht).`);
   verschoben.klaerung = klaerungenUmhaengen(B, quelle, ziel, ctx, fallId);
+  const nv = ctx.alle('stammvorschlag').filter(v => v.status === 'offen' && v.ziel === quelle).length;
+  if (nv) B.texte.push(`Achtung: ${nv === 1 ? 'Ein offener Änderungsvorschlag gehört' : `${nv} offene Änderungsvorschläge gehören`} zu ${kname(kq)} und ${nv === 1 ? 'geht' : 'gehen'} nicht mit über – am besten vorher entscheiden (Vorgänge › Änderungsvorschläge).`);
   B.texte.push(`Hinweis: Freigaben einzelner Benutzer für ${kname(kq)} (Einstellungen › Benutzer & Rechte › Benutzer) bitte prüfen.`);
   return verschoben;
 }
@@ -463,14 +471,28 @@ export function entscheiden(fall, aktion, opt, speicher, ctx = {}) {
 }
 
 // ---------------------------------------------------------------- Zusammenführen (einzeln aufrufbar)
+/** Zusammenführen zweier vorhandener Kunden planen (schreibt nichts; Vorschau der Kundenseite) → { ok, ops, stand, texte, verschoben } | { ok: false, fehler }.
+ *  Feldwahl: 'links' = bleibender Kunde, 'rechts' = der andere. Ein offener Fall zu genau diesem Paar wird mit entschieden. */
+export function planenKunden(zielId, quellId, felderWahl, ctx = {}) {
+  const kz = ctx.hol(zielId), kq = ctx.hol(quellId);
+  if (!kz || !kq || zielId === quellId) return { ok: false, fehler: 'Zwei verschiedene vorhandene Kunden wählen.' };
+  if (kz.zusammengefuehrt || kq.zusammengefuehrt) return { ok: false, fehler: `${kname(kz.zusammengefuehrt ? kz : kq)} wurde schon mit einem anderen Kunden zusammengeführt.` };
+  if (kz.ausgeblendet) return { ok: false, fehler: `${kname(kz)} ist ausgeblendet und kann nicht der bleibende Kunde sein.` };
+  const S = seiten({ art: 'kunde', bestand: true, kandidaten: [zielId, quellId] }, ctx), B = sammler(ctx); B.braucht(zielId); B.braucht(quellId);
+  const paar = ctx.alle('klaerung').filter(k => k.bestand && k.art === 'kunde' && k.status !== 'erledigt' && (k.kandidaten || []).length === 2 && k.kandidaten.includes(zielId) && k.kandidaten.includes(quellId))[0];
+  const verschoben = kundenZusammenOps(B, zielId, quellId, ergebnis(S, felderWahl || {}).kunde, ctx, paar?.id || null);
+  if (paar) {
+    const was = `Zusammengeführt: ${kname(kq)} in ${kname(kz)}`, datum = ctx.zeit || ctx.datum, von = ctx.von || '';
+    B.op('klaerung', paar.id, { status: 'erledigt', entscheidung: { aktion: 'zusammen', datum, von, ziel: zielId, text: was }, verlauf: [...(paar.verlauf || []), { datum, von, was, aktion: 'zusammen' }] }, `Klärungsfall: ${was}`);
+    B.texte.push('Der offene Klärungsfall zu diesen beiden Kunden ist damit entschieden.');
+  }
+  return { ok: true, ops: B.liste(), stand: B.stand, texte: B.texte, verschoben };
+}
 /** Zwei vorhandene Kunden zusammenführen und schreiben → { ok, verschoben: {objekt, anlage, andere, klaerung}, texte } | { ok: false, fehler } */
 export function zusammenfuehrenKunden(zielId, quellId, felderWahl, speicher, ctx = {}) {
-  const c = { ...ctx, hol: speicher.hol, alle: speicher.alle };
-  if (!c.hol(zielId) || !c.hol(quellId) || zielId === quellId) return { ok: false, fehler: 'Zwei verschiedene vorhandene Kunden wählen.' };
-  const S = seiten({ art: 'kunde', bestand: true, kandidaten: [zielId, quellId] }, c), B = sammler(c);
-  const v = kundenZusammenOps(B, zielId, quellId, ergebnis(S, felderWahl || {}).kunde, c, null);
-  const r = anwenden(B.liste(), speicher, { stand: B.stand });
-  return r.ok ? { ok: true, verschoben: v, texte: B.texte, zahlen: r.zahlen } : r;
+  const P = planenKunden(zielId, quellId, felderWahl, { ...ctx, hol: speicher.hol, alle: speicher.alle }); if (!P.ok) return P;
+  const r = anwenden(P.ops, speicher, { stand: P.stand });
+  return r.ok ? { ok: true, verschoben: P.verschoben, texte: P.texte, zahlen: r.zahlen } : r;
 }
 /** Anlage zusammenführen: importDaten = { quelle: Anlagen-ID } (zweite vorhandene) oder { kunde, objekt, anlage } (Werte aus einem Import).
  *  Eine vorhandene Anlage mit Historie wird nie in eine andere zusammengeführt; haben beide Historie, wird verweigert. */
@@ -508,6 +530,12 @@ function kundenPaar(a, b) {
   if (av === 'widerspruch') return na.length && nb.length ? null : `${nv.stufe === 'gleich' ? 'gleicher' : 'ähnlicher'} Name, Anschrift weicht ab`;
   if (nv.stufe === 'gleich') return av === 'gleich' ? 'gleicher Name und Anschrift' : 'gleicher Name, Anschrift nicht belegt';
   return 'ähnlicher Name';
+}
+/** Kunden, die vermutlich derselbe sind wie kid (nur Vorschlag für die Auswahl von Hand) → Map(Kennung → Grund) */
+export function aehnlicheKunden(kid, kunden) {
+  const k = (kunden || []).find(x => x.id === kid), M = new Map(); if (!k) return M;
+  for (const x of kunden) { if (x.id === kid || x.zusammengefuehrt || x.ausgeblendet || !txt(x.name)) continue; const g = kundenPaar(k, x); if (g) M.set(x.id, g); }
+  return M;
 }
 /** Anlagenpaar innerhalb eines Kunden nach Tabelle 4.4 → Grund oder null. Zwei verschiedene echte Anlagennummern gelten als verschiedene Anlagen. */
 function anlagenPaar(a, b, oa, ob) {

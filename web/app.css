@@ -550,6 +550,12 @@ table.kl-feld tr.diff>td.kl-feldname{box-shadow:inset 3px 0 0 var(--lila)}
 .kl-objekte .karte ul{margin:0}
 .kl-aktionen .knopfreihe{margin-bottom:var(--a2)}#kl-sperre{margin:var(--a2) 0}
 ul.kl-verlauf li{padding:var(--a1) 0;border-bottom:1px solid var(--linie)}ul.kl-verlauf li:last-child{border-bottom:0}
+/* Kunden zusammenführen (29.12.2026): zwei Karten „bleibt“, darunter die Felder mit Unterschied */
+.kz-karten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--a2);border:0;padding:0;margin:0 0 var(--a3);min-width:0}.kz-karten legend{font-weight:600;margin-bottom:var(--a1);padding:0}
+.kz-karte{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 var(--a2);align-items:start;border:1px solid var(--linie);border-radius:7px;padding:var(--a2) var(--a3);cursor:pointer;overflow-wrap:anywhere}
+.kz-karte:has(input:checked){border-color:var(--akzent);background:var(--akzent-h)}.kz-karte small{display:block;color:var(--mut)}.kz-karte input{margin-top:4px}
+.kz-feld{display:grid;grid-template-columns:8rem repeat(2,minmax(0,1fr));gap:var(--a2);align-items:center;margin-bottom:var(--a2)}.kz-feld .b.schalter{white-space:normal;overflow-wrap:anywhere;text-align:left;justify-content:flex-start;height:100%}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){.kz-karten{grid-template-columns:minmax(0,1fr)}.kz-feld{grid-template-columns:repeat(2,minmax(0,1fr))}.kz-feld>b{grid-column:1/-1}}
 ul.kl-passiert{margin:0 0 var(--a2);padding-left:1.2rem}ul.kl-passiert li{margin:var(--a1) 0}
 #kl-naechster{margin-left:auto}
 table.liste.karten.kl-feld{table-layout:auto}
