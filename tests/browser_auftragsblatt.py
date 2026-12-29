@@ -3,7 +3,7 @@ Aufruf: python tests/browser_auftragsblatt.py"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, warte
+from ibn_helfer import Lauf, daten_auf, aufbauen, browser, warte
 
 L = Lauf("Auftragsblatt und Sammlung")
 E = lambda rid, art, f: {"id": rid, "art": art, "basis": 0, "felder": f}
@@ -26,12 +26,14 @@ try:
         pg.evaluate("async () => { const m = await import('./js/speicher.js'); m.speichere('objekt', 'o1', { zone: '2', kontakte: [{ name: 'Herr Vorort', funktion: 'Hausmeister', telefon: '0511 123456', haupt: true }] }); }")
         pg.goto(U.host + "/#/auftrag/auB"); pg.wait_for_selector("#au-blatt")
         Z = pg.locator("#au-blatt dt").all_inner_texts()
-        L.pruefe(Z == ["Zu tun", "Grund", "Achtung", "Material", "Geplant", "Vor Ort", "Ort", "Notiz"], "Blatt zeigt Zu tun, Grund, Achtung, Material, Geplant, Vor Ort, Ort, Notiz", Z)
+        L.pruefe(Z == ["Zu tun", "Grund", "Achtung", "Geplant", "Vor Ort", "Kunde", "Ort", "Notiz"], "Blatt zeigt Zu tun, Grund, Achtung, Geplant, Vor Ort, Kunde, Ort, Notiz (ohne Material, Vorgabe 29.12.2026)", Z)
         t = pg.inner_text("#au-blatt")
-        L.pruefe(all(x in t for x in ("Netzteil der Zentrale tauschen <b>heute</b>", "Störung Netzteil seit Montag", "Zugang nur mit Ausweis", "1 Stk. Netzteil 24 V", "15.01.2099", "09:00", "Herr Vorort", "Werkweg 5", "Kunde ruft vorher an")), "Inhalte des Arbeitsauftrags; HTML erscheint als Text", t)
+        L.pruefe(all(x in t for x in ("Netzteil der Zentrale tauschen <b>heute</b>", "Störung Netzteil seit Montag", "Zugang nur mit Ausweis", "15.01.2099", "09:00", "Herr Vorort", "Werkweg 5", "Kunde ruft vorher an")), "Inhalte des Arbeitsauftrags; HTML erscheint als Text", t)
         L.pruefe(pg.locator('#au-blatt a[href="tel:0511123456"]').count() == 1, "Vor Ort: Telefonnummer antippbar")
         karte = pg.locator('#au-blatt a[data-karte]').get_attribute("href") or ""
         L.pruefe(karte.startswith("geo:") and "Werkweg" in karte and "Hannover" in karte, "Ort mit Verweis „Karte“ (geo: mit Anschrift)", karte)
+        L.pruefe("Netzteil 24 V" not in t and pg.locator('#au-kennzahlen [data-k="material"]').inner_text().count("1 Position beauftragt") == 1, "Material steht in der Kachel, nicht in den Kopfdaten", t)
+        daten_auf(pg)
         L.pruefe("Fahrzone" not in t and pg.locator("#au-fahrzone").count() == 1 and pg.inner_text("#au-fahrzone").startswith("2"), "die Fahrzone steht einmal – in den Auftragsdaten, nicht noch einmal im Blatt", pg.inner_text("#au-fahrzone"))
         L.pruefe("ablegen" not in t, "keine Zeile „Dokumentation … ablegen“")
         L.pruefe(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Handy: nichts läuft über")
@@ -53,7 +55,7 @@ try:
         # ---------- leere Felder erzeugen keine Zeile
         pg.goto(U.host + "/#/auftrag/auL"); pg.wait_for_selector("#au-blatt")
         Z = pg.locator("#au-blatt dt").all_inner_texts()
-        L.pruefe(Z == ["Vor Ort", "Ort"] and pg.locator("#au-sammlung details").count() == 0, "fast leerer Auftrag: nur Vor Ort und Ort, keine leeren Zeilen, keine leere Sammlung", Z)
+        L.pruefe(Z == ["Vor Ort", "Kunde", "Ort"] and pg.locator("#au-sammlung details").count() == 0, "fast leerer Auftrag: nur Vor Ort, Kunde und Ort, keine leeren Zeilen, keine leere Sammlung", Z)
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

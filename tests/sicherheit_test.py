@@ -1082,6 +1082,9 @@ def geraet_sendet_nichts_ueber_http():
         s, x = req(G, "/geraet/koppeln", {"adresse": "http://%s:1" % netz_ip(), "code": "ABCD2345"}); pruefe(s == 502, "nicht erreichbar bleibt „nicht erreichbar“", (s, x))
         T = U.koppeln("G1", "tom")
         U.setmeta("G1", "hub_adresse", alt.adresse); U.setmeta("G1", "hub_fp", "")      # wie vor dem Update gekoppelt, Server noch alt
+        U.jetzt("G1", T)      # der alte Server antwortet ohne Konten: Anmeldung und Schlüssel am Gerät bleiben (29.12.2026, vorher je nach Zeitpunkt des Hintergrundabgleichs abgemeldet)
+        c = U.db("G1"); n = [c.execute("SELECT COUNT(*) FROM " + t).fetchone()[0] for t in ("benutzer", "sitzungen", "tresor")]; c.close()
+        pruefe(all(n), "unvollständige Stammdaten: Konten, Sitzung und Schlüssel bleiben auf dem Gerät", n)
         U.sync(G, T, {"id": "n9", "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "offen"}})
         st = U.jetzt("G1", T)
         pruefe(st.get("klartext") is True and st.get("offen", 0) >= 1, "Status meldet „unverschlüsselt“, Änderungen bleiben auf dem Gerät", st)

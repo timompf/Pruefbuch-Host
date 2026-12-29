@@ -9,6 +9,7 @@ import * as F from './fach.js';
 import * as SG from './steuergruppen.js';
 import * as IA from './importabgleich.js';
 import * as ZA from './zentralenausbau.js';
+import * as NZ from './netzzentrale.js';
 import { hauptzentraleSetzen, zentraleFelder, istBaugruppe, znrVon } from './geraete.js';
 
 const SITZ = new Map();          // Anlage-Id → { P, dateien } – gelesene Datei dieser Sitzung (für Melder, Ringe, Steuergruppen)
@@ -81,9 +82,9 @@ export async function importZentraleAnsicht(el, { art, id }) {
   // Karte Meldegruppen und Melder (mit Ringen und Steuergruppen-Vorschlag über den bisherigen Dialog)
   const melKarte = `<section class="karte iz-karte" id="iz-melder"><h4>Meldegruppen, Melder, Ringe</h4>
     ${R.P ? `${zahl(R.mel)}<p class="klein mut">${mehrzahl(R.RT.length, 'Ringteilnehmer', 'Ringteilnehmer')}${(R.P.steuerungen || []).length ? ` · ${mehrzahl(R.P.steuerungen.length, 'Steuerung', 'Steuerungen')}` : ''} – Steuergruppen werden als Vorschlag angelegt.</p>`
-      : '<p class="mut klein">Für Melder, Ringe und Steuergruppen die Datei bitte erneut wählen (nur Zentrale, Netzteile und Geräte bleiben als Vorschlag gespeichert).</p>'}
+      : '<p class="mut klein">Für Melder, Ringe und Steuergruppen die Datei bitte erneut wählen.</p>'}
     <div class="knopfreihe iz-fuss">${!K.darf ? '' : R.gross ? '<button class="b primaer" data-a="izAenderung">Anlagenänderung starten</button>' : `<button class="b primaer" data-a="izMelder" ${R.P ? '' : 'disabled'}>Ansehen und übernehmen …</button>`}</div>
-    ${R.gross ? '<p class="hinweis klein" id="iz-gross">Größere Änderung (Melder, Ringteilnehmer oder Zentrale kommen hinzu bzw. entfallen): bitte in einer Anlagenänderung übernehmen – der Vorschlag geht mit.</p>' : ''}</section>`;
+    ${R.gross ? '<p class="hinweis klein" id="iz-gross">Größere Änderung: bitte in einer Anlagenänderung übernehmen, der Vorschlag geht mit.</p>' : ''}</section>`;
   // Karte Zentrale und Baugruppen: je Zentrale ein Block
   const ZN = [...new Set([...R.G.zentralen.map(znrVon), ...R.G.baugruppen.map(znrVon)])].sort((x, y) => x.localeCompare(y, 'de', { numeric: true }));
   const katStatus = g => { const k = ZA.katalogStatus({ marke: g.hersteller, typ: g.typ, artnr: g.artnr }, e => F.artikelZuordnen(e)); const [f, z, t] = KAT_MARKE[k.status]; return `<span class="marke ${f}" title="${t}">${z}</span>`; };
@@ -160,11 +161,12 @@ A.izUebernehmen = async el => {
     const hz = b === 'zentrale' && K.iv?.haupt ? L.find(x => x.kat === 'zentrale' && !istBaugruppe(x) && znrVon(x) === String(K.iv.haupt)) : null;
     const L2 = b === 'zentrale' ? hauptzentraleSetzen(L, hz?.id) : L;
     listeSchreiben(K, 'geraeteliste', vorher, L2, b === 'zentrale' ? zentraleFelder(K.a, L2) : {});
+    if (b === 'zentrale') { const N = K.netz().map(sauber), N2 = NZ.ausImport(N, L2); if (N2 !== N) listeSchreiben(K, 'netz', N, N2, {}); }   // Netzgeräte, die vor ihrer Zentrale übernommen wurden
     was = [kText(['neuer Eintrag', 'neue Einträge'], n), kText(['Eintrag ergänzt', 'Einträge ergänzt'], m)].filter(Boolean).join(', ') || 'nichts geändert';
   } else if (b === 'netz') {
     const vorher = K.netz().map(sauber), L = vorher.map(x => ({ ...x })); let n = 0;
     for (const r of offenE(R.netz)) { if (r.status === 'neu') { L.push({ id: uid('n').slice(0, 12), ...r.neu }); n++; } else { const i = L.findIndex(x => String(x.id) === String(r.bestand.id)); if (i >= 0) L[i] = sauber(IA.uebernehmen(r)); } }
-    listeSchreiben(K, 'netz', vorher, L, {}); was = kText(['Netzteil', 'Netzteile'], n) || 'Netzteile ergänzt';
+    listeSchreiben(K, 'netz', vorher, NZ.ausImport(L, K.gl()), {}); was = kText(['Netzteil', 'Netzteile'], n) || 'Netzteile ergänzt';
   }
   const iv = { ...K.iv, erledigt: { ...(K.iv?.erledigt || {}), [b]: true } };
   speichere(K.ziel.art, K.ziel.id, { iv_zentrale: iv, ...(an ? { [`imp_${Date.now().toString(36)}`]: { zeit: jetztIso(), von: S.benutzer?.name || '', dateien: K.iv?.dateien || [], was: [`${{ zentrale: 'Zentrale/Baugruppen', netz: 'Netzteile', geraete: 'Geräte' }[b]}: ${was}`] } } : {}) });

@@ -26,7 +26,17 @@ const BMA_UE = [   // Zugehörigkeit geprüft (Spec 2026-12-11, Tabelle Z): Inbe
 ];
 const spez = (pre, punkte) => [g('Allgemein', [[pre + '_bedienung', 'P', 'Bedienung und Anzeigen der Anlage erklärt'], [pre + '_stoerung', 'P', 'Verhalten bei Störung erklärt'], [pre + '_pflichten', 'P', 'Prüf- und Wartungspflichten des Betreibers erläutert']]), g('Anlagenspezifisch', punkte)];
 const ueSpez = (pre, punkte) => [g('Allgemein', [[pre + '_doku', 'P', 'Dokumentation und Protokolle übergeben'], [pre + '_unterw', 'P', 'Unterweisung des Betreibers durchgeführt'], [pre + '_uebergang', 'P', 'Übergang der Verantwortung bestätigt']]), g('Anlagenspezifisch', punkte)];
+/** Aufschaltung zu einer NSL (29.12.2026): kurze Liste ohne TAB, alles Empfehlung – die Vorgaben kommen aus dem Vertrag mit der NSL, nicht aus einer Norm */
+const nsl = (mehr = []) => [
+  g('Vorbereitung: Vertrag und Daten', [['nsl_vertrag', 'E', 'Vertrag über die Aufschaltung zwischen Betreiber und NSL liegt vor'], ['nsl_objekt', 'E', 'Objektdaten an die NSL gemeldet (Anschrift, Zufahrt, Anlagentyp, Errichter)'],
+    ['nsl_personen', 'E', 'Ansprechpartner mit Rückrufnummern und Reihenfolge gemeldet'], ['nsl_plan', 'E', 'Maßnahmen je Meldung mit Betreiber und NSL abgestimmt (Alarmplan)'], ['nsl_kennwort', 'E', 'Kennwort für Rückfragen und Abmeldungen vereinbart']]),
+  g('Vorbereitung: Übertragung', [['nsl_geraet', 'E', 'Übertragungsgerät eingebaut, Energieversorgung und Akku geprüft'], ['nsl_wege', 'E', 'Übertragungswege eingerichtet (Hauptweg, Ersatzweg)'], ['nsl_belegung', 'E', 'Belegung der Meldungen mit der NSL abgeglichen']]),
+  g('Test mit der NSL', [['nsl_testbetrieb', 'E', 'Test bei der NSL angemeldet'], ['nsl_alarm', 'E', 'Alarm bei der NSL angekommen'], ['nsl_stoerung', 'E', 'Störung bei der NSL angekommen (auch Netz- und Akkustörung)'],
+    ...mehr, ['nsl_ersatzweg', 'E', 'Ersatzweg geprüft'], ['nsl_routine', 'E', 'Routinemeldung bzw. Überwachung der Verbindung geprüft']]),
+  g('Abschluss', [['nsl_scharf', 'E', 'Test beendet, NSL hat die Aufschaltung bestätigt'], ['nsl_betreiber', 'E', 'Betreiber über Ablauf bei Alarm und Abmelden vor Arbeiten informiert'], ['nsl_buch', 'E', 'Aufschaltung im Betriebsbuch eingetragen']]),
+];
 export const VORGABE = {
+  nsl: { sonst: nsl(), ema: nsl([['nsl_sabotage', 'E', 'Sabotage und Überfall bei der NSL angekommen (falls vorhanden)'], ['nsl_schaltung', 'E', 'Scharf- und Unscharfmeldung angekommen (falls vereinbart)']]) },
   unterweisung: { bma: BMA_U,
     saa: spez('u_saa', [['u_saa_durchsage', 'E', 'Durchsagen und Alarmtexte erklärt'], ['u_saa_sprechstelle', 'E', 'Feuerwehr-Sprechstelle gezeigt']]),
     ema: spez('u_ema', [['u_ema_scharf', 'E', 'Scharf- und Unscharfschalten geübt'], ['u_ema_codes', 'E', 'Codes und Berechtigungen vergeben']]),
@@ -153,19 +163,24 @@ export function festschreiben(v, vorgabe, profil = null, { offen = false } = {})
 export const zaehlung = stand => { const P = stand.flatMap(g => g.punkte), erledigt = P.filter(p => p.an).length; return { erledigt, offen: P.length - erledigt, gesamt: P.length }; };
 /** Für das Dokument: nur angehakte Punkte, nach Gruppe */
 export const fuerDokument = stand => stand.map(gr => ({ gruppe: gr.gruppe, punkte: gr.punkte.filter(p => p.an).map(p => p.wert ? `${p.text}: ${p.wert}` : p.text) })).filter(gr => gr.punkte.length);
-// Bearbeiten der Vorgabe als Text: „# Gruppe“, darunter „P: Text [Norm]“, „P-TAB: …“, „E: …“
-export const alsText = gruppen => gruppen.map(gr => `# ${gr.gruppe}\n${gr.punkte.map(p => `${p.kat}: ${p.text}${p.norm ? ` [${p.norm}]` : ''}`).join('\n')}`).join('\n\n');
-const kurz = s => { let h = 5381; for (const c of s) h = ((h << 5) + h + c.codePointAt(0)) >>> 0; return h.toString(36); };
-export function ausText(text, bisher = []) {   // bisher: aktuelle Vorgabe – unveränderte Punkte (Gruppe + Text) behalten ihre Kennung, Haken offener Phasen bleiben
-  const alt = new Map(bisher.flatMap(gr => gr.punkte.map(p => [gr.gruppe + '|' + p.text, p.id]))), eing = new Map(bisher.flatMap(gr => gr.punkte.filter(p => p.eingabe).map(p => [p.id, p.eingabe]))), frueher = new Map(bisher.flatMap(gr => gr.punkte.filter(p => p.alt).map(p => [p.id, p.alt]))); const out = []; let nr = 0;
-  for (const roh of String(text || '').split(/\r?\n/)) {
-    const z = roh.trim(); if (!z) continue; nr++;
-    if (z.startsWith('#')) { out.push({ gruppe: z.replace(/^#+\s*/, '').slice(0, 120), punkte: [] }); continue; }
-    const m = /^(P-TAB|P|E)\s*:\s*(.+?)(?:\s*\[([^\]]+)\])?$/.exec(z);
-    if (!m) throw new Error(`Zeile ${nr}: Kategorie P, P-TAB oder E fehlt („P: Text“).`);
-    if (!out.length) throw new Error(`Zeile ${nr}: Punkt vor der ersten Gruppe („# Gruppe“).`);
-    const gr = out.at(-1);
-    { const id = alt.get(gr.gruppe + '|' + m[2].slice(0, 300)) || 'e' + kurz(gr.gruppe + '|' + m[2]); gr.punkte.push({ id, kat: m[1], text: m[2].slice(0, 300), ...(m[3] ? { norm: m[3].slice(0, 80) } : {}), ...(eing.get(id) ? { eingabe: eing.get(id) } : {}), ...(frueher.get(id) ? { alt: frueher.get(id) } : {}) }); }
-  }
-  return out.filter(g => g.punkte.length);
+// Bearbeiten der Vorgabe (Einstellungen › Checklisten & TAB, seit 29.12.2026 als Liste): { gruppe, punkte: [{ id, kat, text, norm }] }
+let lfd = 0;
+/** Neuer eigener Punkt mit eigener Kennung (nur a–z, 0–9: Teil des Feldnamens ck_<id>) */
+export const neuerPunkt = (text, kat) => ({ id: 'e' + Date.now().toString(36) + (lfd++).toString(36) + Math.random().toString(36).slice(2, 6), kat, text });
+/** Punkt um eine Stelle verschieben (r = -1 | 1), am Rand in die Nachbargruppe; → neue Stelle [Gruppe, Punkt] oder null */
+export function punktSchieben(L, g, p, r) {
+  const P = L[g]?.punkte; if (!P?.[p]) return null;
+  if (p + r >= 0 && p + r < P.length) { [P[p], P[p + r]] = [P[p + r], P[p]]; return [g, p + r]; }
+  const Z = L[g + r]?.punkte; if (!Z) return null;
+  const [x] = P.splice(p, 1); if (r < 0) Z.push(x); else Z.unshift(x);
+  return [g + r, r < 0 ? Z.length - 1 : 0];
+}
+/** Vor dem Speichern: Texte säubern, leere Punkte und Gruppen weglassen; übrige Angaben (Kennung, eingabe, alt) bleiben. Fehler als Text. */
+export function listePruefen(L) {
+  const kurz = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const out = L.map(gr => ({ gruppe: kurz(gr.gruppe, 120), punkte: gr.punkte.map(({ norm, ...p }) => ({ ...p, text: kurz(p.text, 300), ...(kurz(norm, 80) ? { norm: kurz(norm, 80) } : {}) })).filter(p => p.text) })).filter(gr => gr.punkte.length);
+  if (!out.length) throw new Error('Die Liste ist leer.');
+  if (out.some(gr => !gr.gruppe)) throw new Error('Eine Gruppe hat noch keinen Namen.');
+  const doppelt = out.map(gr => gr.gruppe).find((n, i, N) => N.indexOf(n) !== i); if (doppelt) throw new Error(`Die Gruppe „${doppelt}“ gibt es zweimal.`);
+  return out;
 }

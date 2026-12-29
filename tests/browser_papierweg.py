@@ -34,7 +34,7 @@ try:
         pg.click('[data-a="esAbschluss"]'); pg.wait_for_selector("dialog[open]"); pg.evaluate(OK); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(500)
         L.pruefe(hol(pg, "eP2")["status"] == "abgeschlossen" and hol(pg, "eP2").get("us_spaeter_kunde"), "Übergabe: Betreiber „später“ → gelingt", hol(pg, "eP2").get("status"))
         pg.goto(U.host + "/#/auftrag/auP/schritt-abschluss"); pg.wait_for_selector("#ab-liste")
-        L.pruefe("Unterschrift offen: Betreiber" in pg.inner_text("#ab-liste"), "Prüfliste des Auftrags zeigt „Unterschrift offen: Betreiber …“", pg.inner_text("#ab-liste"))
+        L.pruefe("Unterschrift Betreiber" in pg.inner_text("#ab-liste"), "Abschluss zeigt „Unterschrift Betreiber …“ als offenen Punkt", pg.inner_text("#ab-liste"))
         # ---------- Vorgabe „Papier“ belegt die Haken vor
         pg.evaluate("async () => { const F = await import('./js/fach.js'), m = await import('./js/speicher.js'); m.speichere('einstellung', 'vorgaben', { nachweis: 'papier' }); }"); pg.wait_for_timeout(300)
         pg.goto(U.host + "/#/auftrag/auP/phase-eP3/bericht"); pg.wait_for_selector('[data-c="esPapier"][data-f="us_papier_techniker"]')

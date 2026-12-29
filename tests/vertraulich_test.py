@@ -6,6 +6,7 @@
 Schlägt der Test an: die Datei aus dem Commit nehmen bzw. durch erfundene Daten ersetzen – nicht den Test abschwächen (CLAUDE.md, MITARBEIT.md).
 Aufruf: python3 tests/vertraulich_test.py"""
 import hashlib, os, re, subprocess, sys
+import zipfile
 
 B = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ok_n = fehl = 0
@@ -82,6 +83,13 @@ for f in dateien:
         pruefe(bool(MAIL_ERLAUBT.search(m.group(0))), "Mailadresse ohne erfundene Domain in %s: %s" % (f, m.group(0).decode("utf-8", "replace")))
     lf = d.replace(b"\r\n", b"\n")
     pruefe(not {hashlib.sha1(d).hexdigest(), hashlib.sha1(lf).hexdigest(), hashlib.sha1(lf.replace(b"\n", b"\r\n")).hexdigest()} & FACHWISSEN, "Datei ist eine Kopie aus „Fachwissen“: " + f)
+
+# Office-Dateien tragen Verfasser und Pfade in ihren Eigenschaften (gepackt, für die Muster oben unsichtbar): Vorlagen nennen keine Personen
+for f in [x for x in dateien if x.startswith("web/vorlagen/") and x.endswith((".docx", ".xlsx"))]:
+    with zipfile.ZipFile(os.path.join(B, f)) as z:
+        kern = z.read("docProps/core.xml").decode("utf-8") if "docProps/core.xml" in z.namelist() else ""
+        pruefe(all(n in ("", "BMA Servicebuch") for n in re.findall(r"<(?:dc:creator|cp:lastModifiedBy)>([^<]*)", kern)), "Vorlage nennt einen Verfasser in den Dateieigenschaften: " + f)
+        pruefe(not any(re.search(rb"[A-Z]:[\\/]+Users|/home/", z.read(n)) for n in z.namelist() if n.endswith((".xml", ".rels"))), "Vorlage enthält einen Pfad mit Benutzernamen: " + f)
 
 # Selbstprüfung der Muster (damit der Test nicht still nichts findet)
 pruefe(VERBOTEN.search("keystore/x.jks") and VERBOTEN.search("a/servicebuch.jks") and VERBOTEN.search(".env") and VERBOTEN.search("Fachwissen/Esser/x.csv") and not VERBOTEN.search("web/js/app.js"), "Muster: verbotene Dateiarten")

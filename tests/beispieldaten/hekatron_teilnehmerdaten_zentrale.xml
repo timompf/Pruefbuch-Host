@@ -48,7 +48,7 @@
     </SlaveeepromData>
     <SlaveeepromData LoopNumber="101" SCU="1" xsi:type="EEpromData2">
       <MTD533X-05 Aktiv="true" ArticleNumber="30-5000003-01-05" SerialNumber="1000000101" SWRelease="1" TopAddress="1">
-        <PILinkArray/><Melder ElementNumber="1" IndicatorNumber="1" relPos="0"/><PIOptions AlarmareaNumber="65535"/>
+        <PILinkArray/><Melder ElementNumber="0" IndicatorNumber="1" relPos="0"/><PIOptions AlarmareaNumber="65535"/>
       </MTD533X-05>
     </SlaveeepromData>
   </EEpromSlave>

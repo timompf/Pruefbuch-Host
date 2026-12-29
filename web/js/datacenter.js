@@ -78,9 +78,9 @@ export function datacenterLesen(zeilen) {
         break;
       }
       case 'steuerung': {
-        const st = { nr, text, subtyp: bmz, ueberwacht: /^ja$/i.test(g(r, 'überwacht')), anzahl: zahl(g(r, 'anzahl')) || 1 };
+        const st = { zentrale: g(r, 'teilzentrale') || '1', nr, text, subtyp: bmz, ueberwacht: /^ja$/i.test(g(r, 'überwacht')), anzahl: zahl(g(r, 'anzahl')) || 1 };
         if (g(r, 'bmzmodul')) st.anschluss = { modul: g(r, 'bmzmodul'), pos: g(r, 'modulposition'), anschluss: g(r, 'anschluß') };
-        if (g(r, 'ring') && zahl(g(r, 'ringposition')) !== null) { st.ring = g(r, 'ring'); st.pos = zahl(g(r, 'ringposition')); }
+        if (g(r, 'ring') && zahl(g(r, 'ringposition')) !== null) { st.ring = g(r, 'ring'); st.pos = zahl(g(r, 'ringposition')); if (g(r, 'hardware')) st.typ = g(r, 'hardware'); }
         P.steuerungen.push(st);
         tn(r, /sirene|blitz|signal/i.test(bmz + ' ' + text) ? 'signalgeber' : 'steuerung', { nr: zahl(nr) ?? nr, ...(bmz ? { subtyp: bmz } : {}) });   // 4.5: Subtyp für die ÜE-Erkennung
         break;

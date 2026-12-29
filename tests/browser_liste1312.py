@@ -3,7 +3,7 @@ Aufruf: python tests/browser_liste1312.py [matrix|technik|planpopup|plaus|raster
 import sys, os, re
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import ruhe, box, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, ruhig, stabil, steht, technik_frei
+from ibn_helfer import waehle, ruhe, box, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, ruhig, stabil, steht, technik_frei
 
 L = Lauf("Liste 13.12.")
 TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
@@ -117,7 +117,7 @@ try:
             pg.set_viewport_size({"width": 1280, "height": 950})
         if teil("technik"):
             # A1 – ein Reiter „Meldegruppen und Melder“ in der Optik der Matrix mit allen Funktionen; A2 – Steuermatrix als Reiter
-            pg.goto(U.host + "/#/anlage/a1/technik"); pg.wait_for_selector("#at-matrix .mz")
+            pg.goto(U.host + "/#/anlage/a1/technik/gruppen"); pg.wait_for_selector("#at-matrix .mz")
             UR = [x.strip() for x in pg.locator(".unterreiter a").all_inner_texts()]; HM = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
             L.pruefe(UR.count("Meldegruppen und Melder") == 1 and "Melder-Matrix" not in UR and UR.count("Steuermatrix") == 1, "Unterreiter: ein Reiter für Meldegruppen und Melder, Steuermatrix dabei", UR)
             L.pruefe("Steuermatrix" not in HM and "Anlagentechnik" in HM, "Hauptmenü der Anlage ohne eigenen Reiter Steuermatrix", HM)
@@ -214,7 +214,7 @@ try:
             pg.goto(U.host + "/#/anlage/a1/pruefungen"); pg.wait_for_selector("#ainhalt h2")
             T = [x.strip() for x in pg.locator("#ainhalt .titelzeile .b").all_inner_texts()]; K = [x.strip() for x in pg.locator("#haupt > .titelzeile .b, #haupt .titelzeile:not(#ainhalt .titelzeile) .b").all_inner_texts()]
             L.pruefe(T == [], "Reiter Prüfungen: keine Startknöpfe – alles steht im Kopf der Anlage (23.12.2026)", T)
-            L.pruefe(K == ["Wartung fortsetzen"] and pg.locator("#an-vorgang [data-a=anVorgang]").count() == 10, "Kopf der Anlage: ein Hauptknopf (laufende Wartung) und „＋ Vorgang“", K)
+            L.pruefe(K == ["Wartung fortsetzen"] and pg.locator("#an-vorgang [data-a=anVorgang]").count() == 11, "Kopf der Anlage: ein Hauptknopf (laufende Wartung) und „＋ Vorgang“", K)
             pg.goto(U.host + "/#/ibn/%s/schallmessung" % pid); pg.wait_for_selector('[data-a="mpNeu"]'); pg.locator('[data-a="mpNeu"]').first.click(); pg.wait_for_selector("dialog[open] #mp-nr")
             lage = lambda s: pg.locator("dialog[open] " + s).evaluate("e => { const r = (e.closest('label, .feld') || e).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.top + r.height / 2)]; }")
             ru, al, sl, ub, be, ra = lage("#mp-ruhe"), lage("#mp-alarm"), lage("#mp-schlaf"), lage("#mp-ueberschrieben"), lage("#mp-bem"), pg.locator("dialog[open] .raster").evaluate("e => Math.round(e.getBoundingClientRect().width)")
@@ -530,11 +530,11 @@ try:
             L.pruefe(pg.locator("dialog[open]").count() == 0 and len(hol(pg, "a1")["gruppen"]) == vor + 1, "Strg + Enter speichert den Dialog", [pg.locator("dialog[open]").count(), len(hol(pg, "a1")["gruppen"]), vor])
         if teil("einstellungen"):
             # Bilder „einstellungen 1 / 2“ (To-Do 13.12.2026): Die Listen der Symbol-Einstellungen dürfen nicht rücken, wenn ein Symbol mit längerem Namen gewählt wird
-            pg.goto(U.host + "/#/einstellungen/symbole"); pg.wait_for_selector("#le-s #le-sg"); pg.select_option("#le-sg", index=3); ruhe(pg)
-            S2 = pg.locator("#le-s .hed select").nth(1); n = S2.locator("option").count(); lagen = []
+            pg.goto(U.host + "/#/einstellungen/symbole"); pg.wait_for_selector("#le-s #le-sg"); waehle(pg, "#le-sg", index=3); ruhe(pg)
+            S2 = pg.locator("#le-ss"); n = S2.locator("label").count(); lagen = []
             for i in range(n):
-                pg.locator("#le-s .hed select").nth(1).select_option(index=i); ruhe(pg)
-                lagen.append(pg.evaluate("() => [...document.querySelectorAll('#le-s .hed select')].map(s => { const r = s.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }).concat([[Math.round(document.querySelector('#le-symbild').getBoundingClientRect().left), Math.round(document.querySelector('#le-symbild').getBoundingClientRect().width)]])"))
+                waehle(pg, "#le-ss", index=i); ruhe(pg)
+                lagen.append(pg.evaluate("() => [...document.querySelectorAll('#le-s .hed .wahlliste')].map(s => { const r = s.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }).concat([[Math.round(document.querySelector('#le-symbild').getBoundingClientRect().left), Math.round(document.querySelector('#le-symbild').getBoundingClientRect().width)]])"))
             L.pruefe(n >= 5 and all(x == lagen[0] for x in lagen), "Symbol-Einstellungen: Listen und Vorschau stehen bei jedem Symbol an derselben Stelle (festes Raster)", [x for x in lagen if x != lagen[0]][:2] + lagen[:1])
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()

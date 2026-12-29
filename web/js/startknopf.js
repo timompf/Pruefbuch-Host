@@ -7,7 +7,7 @@ export const MENUE = [
     { name: 'Inbetriebnahme', taet: 'inbetriebnahme', start: 'pruefung', art: 'Inbetriebnahme', pruef: true }]],
   ['Arbeiten', [{ name: 'Störungseinsatz', taet: 'stoerung', start: 'einsatz', art: 'stoerung' }, { name: 'Instandsetzung', taet: 'instandsetzung', start: 'einsatz', art: 'instandsetzung' },
     { name: 'Anlagenänderung', taet: 'aenderung', start: 'pruefung', art: 'Anlagenänderung', pruef: true }]],
-  ['Übergeben', [{ name: 'Sachverständigenabnahme', taet: 'abnahme', start: 'einsatz', art: 'abnahme' }, { name: 'Übergabe', taet: 'uebergabe', start: 'einsatz', art: 'uebergabe' },
+  ['Übergeben', [{ name: 'Sachverständigenabnahme', taet: 'abnahme', start: 'einsatz', art: 'abnahme' }, { name: 'Aufschaltung', taet: 'aufschaltung', start: 'einsatz', art: 'aufschaltung' }, { name: 'Übergabe', taet: 'uebergabe', start: 'einsatz', art: 'uebergabe' },
     { name: 'Unterweisung', taet: 'uebergabe', start: 'einsatz', art: 'unterweisung' }]],
 ];
 /** Menü für dieses Konto: selbst(taet) → darf ohne Zuweisung beginnen; melder: Anlage mit Meldern; auftrag: darf Aufträge anlegen; laufend: laufende Prüfung.

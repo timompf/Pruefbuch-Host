@@ -75,7 +75,7 @@ with sync_playwright() as p:
     # --- Bereiche, Auslösebedingung, Simulation, Zuweisen-Modus
     pg.goto(URL + "/#/anlage/a1/technik/bereiche"); frei(pg, "a1")
     pg.click("text=＋ Bereich"); pg.locator("dialog[open] #f-name").fill("Erdgeschoss"); pg.locator("dialog[open] #gw-von").fill("1"); pg.locator("dialog[open] #gw-bis").fill("2"); ok(pg)
-    expect(pg.locator("td", has_text="Erdgeschoss")).to_be_visible()
+    expect(pg.locator(".sl-name", has_text="Erdgeschoss")).to_be_visible()
     pg.goto(URL + "/#/anlage/a1/matrix")
     # 16.12.2026 (3.3): Zuordnung statt Klick-Matrix; 2-Gruppen-Abhängigkeit statt UND
     pg.click('[data-a="smNeu"]'); d = pg.locator("dialog[open]"); d.locator('[data-sm-st="s1"]').check(); d.locator('[data-a="smMgPlus"]').click(); d.locator(".sm-mg").last.fill("1")
@@ -100,7 +100,7 @@ with sync_playwright() as p:
 
     # --- Geräteaufstellung, Laufzettel ausgeben und einlesen
     pg.goto(URL + "/#/anlage/a1/technik/geraeteliste")
-    pg.click("text=＋ Gerät"); d = pg.locator("dialog[open]"); d.locator("#f-anz").fill("1"); d.locator("#f-bez").fill("Brandmelderzentrale"); d.locator("#f-hersteller").select_option("Esser"); d.locator("#f-vds").fill("G 208045"); ok(pg)   # Hersteller seit 14.12.2026 Auswahlliste
+    pg.click("[data-a=glNeu]"); d = pg.locator("dialog[open]"); d.locator("#f-anz").fill("1"); d.locator("#f-bez").fill("Brandmelderzentrale"); d.locator("#f-hersteller").select_option("Esser"); d.locator("#f-vds").fill("G 208045"); ok(pg)   # Hersteller seit 14.12.2026 Auswahlliste
     with pg.expect_download() as dl: pg.click("text=Geräteaufstellung (Word)")
     dl.value.save_as(os.path.join(TMP, "geraete.docx")); assert "G 208045" in docx_text(os.path.join(TMP, "geraete.docx"))
     pg.goto(URL + "/#/anlage/a1/notizen")

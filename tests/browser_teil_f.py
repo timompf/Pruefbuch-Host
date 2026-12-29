@@ -5,7 +5,7 @@ Aufruf: python3 tests/browser_teil_f.py"""
 import sys, os, re
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, warte, ok, ruhe, ibn_zu, vorgang_offen
+from ibn_helfer import Lauf, daten_auf, aufbauen, browser, hol, liste, warte, ok, ruhe, ibn_zu, vorgang_offen
 from sicherheit_test import req
 
 L = Lauf("Bedienbarkeit Teil F")
@@ -44,7 +44,7 @@ try:
         L.pruefe(bx and bx["height"] >= 36 and bx["width"] >= 36, "„＋“ ist groß genug zum Tippen", bx)
 
         # ---------- F10: Stand direkt im Auftrag weiterschalten
-        pg.wait_for_selector('#au-status select[data-c="auStatus"]')
+        daten_auf(pg); pg.wait_for_selector('#au-status select[data-c="auStatus"]')
         L.pruefe(pg.input_value('#au-status select[data-c="auStatus"]') == "Beauftragt", "Übersicht: Auswahl „Status“ zeigt den Stand")
         L.pruefe("Material vorhanden" in pg.inner_text('#au-status [data-a="auStatusWeiter"]'), "Knopf nennt den nächsten Stand", pg.inner_text('#au-status [data-a="auStatusWeiter"]'))
         pg.click('#au-status [data-a="auStatusWeiter"]'); warte(pg, "document.querySelector('#au-status select')?.value === 'Material vorhanden'")
@@ -55,7 +55,7 @@ try:
         L.pruefe(pg.locator("#au-daten dt", has_text="Fahrzone").count() == 1, "Übersicht nennt die Fahrzone nur einmal", pg.locator("#au-daten dt", has_text="Fahrzone").count())
         zeilen = pg.locator("#au-phasen tbody tr").count()
         L.pruefe(re.search(r"Schritte\s*%d\b" % zeilen, pg.inner_text("#au-phasen h3")), "Karte „Schritte“ zählt ihre Zeilen", (pg.inner_text("#au-phasen h3"), zeilen))
-        karte = pg.eval_on_selector_all("#au-phasen tbody tr td:first-child a", TEXTE); leiste = pg.eval_on_selector_all('#au-ablauf a[data-reiter^="phase-"] .al-name', TEXTE)
+        karte = pg.eval_on_selector_all("#au-phasen tbody a[data-vg]", TEXTE); leiste = pg.eval_on_selector_all('#au-ablauf a[data-reiter^="phase-"] .al-name', TEXTE)
         L.pruefe(len(karte) == 3 and karte == leiste and "Unterweisung Unterweisung" not in pg.inner_text("#au-phasen"), "Schritte in der Reihenfolge der Ablaufleiste, Titel nicht doppelt", (karte, leiste))
 
         # ---------- F1: aus Zeiten vor Ort Stunden erstellen (halbe Stunden)
@@ -77,13 +77,13 @@ try:
         pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('tr[data-auftrag="auF"]'); ruhe(pg)
         pg.locator('tr[data-auftrag="auF"]').focus(); pg.keyboard.press("Enter"); warte(pg, "location.hash === '#/auftrag/auF'"); L.gut("Tab auf die Zeile + Enter öffnet den Auftrag ebenso")
         pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('tr[data-auftrag="auF"]'); ruhe(pg)
-        pg.click('tr[data-auftrag="auF"] [data-a="auftragBearb"]'); pg.wait_for_selector("dialog[open] #f-auart")
+        pg.click('tr[data-auftrag="auF"] .za-mehr summary'); pg.click('tr[data-auftrag="auF"] [data-a="auftragBearb"]'); pg.wait_for_selector("dialog[open] #f-auart")
         L.pruefe(pg.evaluate("location.hash") == "#/vorgaenge/auftraege", "der Knopf „Bearbeiten“ öffnet weiter den Dialog"); pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')")
         pg.goto(U.host + "/#/anlage/a1/notizen"); pg.wait_for_selector("table.k-auftrag tbody tr"); ruhe(pg)
         pg.locator("table.k-auftrag tbody tr", has_text="A-2026-700").locator("td").nth(2).click(); warte(pg, "location.hash === '#/auftrag/auF'")
         L.pruefe(pg.locator("dialog[open]").count() == 0, "Anlage › Aufträge: Klick in die Zeile öffnet den Auftrag")
         pg.set_viewport_size({"width": 390, "height": 844}); pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('tr[data-auftrag="auF"]'); ruhe(pg)
-        bx = pg.locator('tr[data-auftrag="auF"]').bounding_box(); pg.mouse.click(bx["x"] + bx["width"] - 12, bx["y"] + 10); warte(pg, "location.hash === '#/auftrag/auF'")
+        bx = pg.locator('tr[data-auftrag="auF"]').bounding_box(); pg.mouse.click(bx["x"] + bx["width"] - 12, bx["y"] + bx["height"] - 8); warte(pg, "location.hash === '#/auftrag/auF'")
         L.pruefe(pg.locator("dialog[open]").count() == 0, "am Handy: Tippen auf die Karte des Auftrags öffnet den Auftrag"); pg.set_viewport_size({"width": 1300, "height": 950})
 
         # ---------- Vorgabe 19.12.2026 (22:20): bei Aufträgen so viel wie möglich selbst ausfüllen
@@ -156,19 +156,20 @@ try:
 
         # ---------- F6: Checkliste nur einmal – auf „Angaben“ steht nur noch eine Zeile mit Verweis
         L.pruefe(pg.locator("#ph-ckkarte").count() == 0 and pg.locator('#iinhalt input[data-c="ckAn"], #ph-inhalt input[data-c="ckAn"]').count() == 0, "Angaben: keine aufgeklappte Checkliste mehr")
-        ck = pg.locator("#ib-cklink")
-        L.pruefe(ck.count() == 1 and re.search(r"0 von \d+ erledigt", ck.inner_text()) and (ck.locator("a").get_attribute("href") or "").endswith("/checkliste"), "eine Zeile „Abnahme & Aufschaltung – 0 von n erledigt“ mit Verweis", ck.inner_text() if ck.count() else None)
+        L.pruefe(pg.locator("#ib-cklink").count() == 0, "29.12.2026: kein Verweis auf die Checkliste – sie steht im Vorgang „Aufschaltung“")
         hoehe = pg.evaluate("document.documentElement.scrollHeight")
 
         # ---------- F7: Reihenfolge der Reiter
         # Navigationsleiste links (20.12.2026, gewollte Änderung): kein „Mehr“ – die Nebenabschnitte stehen grau unter einem Trennstrich
         R = pg.eval_on_selector_all("#ph-abschnitte a:not(.neben)", TEXTE)
-        L.pruefe(R == ["Angaben", "Anlage", "Prüfpunkte", "Melder", "Schallmessung", "Mängel", "Checkliste", "Bericht"], "Reiter: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht", R)
+        L.pruefe(R == ["Angaben", "Anlage", "Prüfpunkte", "Melder", "Schallmessung", "Mängel", "Bericht"], "Reiter: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Bericht", R)
         M = pg.eval_on_selector_all("#ph-abschnitte a.neben", TEXTE)
-        L.pruefe(M == ["Pläne", "Dokumentation", "Notizen", "Bemerkungen"] and pg.locator("#ph-abschnitte hr.an-trenner").count() == 1, "unter dem Trennstrich: Pläne · Dokumentation · Notizen · Bemerkungen", M)
+        L.pruefe(M == ["Pläne", "Dokumentation"] and pg.locator("#ph-abschnitte hr.an-trenner").count() == 1, "unter dem Trennstrich: Pläne · Dokumentation (Notizen seit 29.12.2026 beim Auftrag)", M)
 
         # ---------- F5: Checkliste – nichts vorbelegt, Abwählen ohne Begründung
-        ck.locator("a").click(); pg.wait_for_selector("#ph-checkliste"); ruhe(pg)
+        # 29.12.2026: im Vorgang „Aufschaltung“ zur Feuerwehr
+        ibn = pid; ibn_url = pg.url; pid = pg.evaluate("async a => { const s = await import('./js/speicher.js'); return s.speichere('einsatz', null, { anlage: a.anlage, auftrag: a.auftrag, art: 'aufschaltung', asZiel: 'feuerwehr', titel: 'Aufschaltung', datum: a.datum, techniker: 'Ada', status: 'offen' }); }", hol(pg, ibn))
+        pg.goto(U.host + "/#/auftrag/%s/phase-%s/checkliste" % (hol(pg, ibn)["auftrag"], pid)); pg.wait_for_selector("#ph-checkliste"); ruhe(pg)
         n_an = pg.locator('#ph-checkliste input[data-c="ckAn"]:checked').count(); n_alle = pg.locator('#ph-checkliste input[data-c="ckAn"]').count()
         L.pruefe(n_an == 0 and n_alle > 10 and "0 von %d erledigt" % n_alle in pg.inner_text("#ph-checkliste h3"), "Checkliste beginnt bei 0 – kein Punkt vorbelegt", (n_an, n_alle, pg.inner_text("#ph-checkliste h3")))
         L.pruefe("vorangekreuzt" not in pg.inner_text("#ph-checkliste"), "Erklärtext spricht nicht mehr von „vorangekreuzt“")
@@ -178,11 +179,13 @@ try:
         L.pruefe(pg.locator("dialog[open]").count() == 0 and pg.locator('#ph-checkliste input[data-c="ckAn"]:checked').count() == 0 and hol(pg, pid).get("ck_" + pkt, {}).get("an") is False,
                  "Pflichtpunkt lässt sich ohne Begründung wieder öffnen", hol(pg, pid).get("ck_" + pkt))
 
+        pid = ibn; pg.goto(ibn_url); pg.wait_for_selector(".phasenkopf"); ruhe(pg)
+
         # ---------- F9: Bericht – ein Kasten mit kurzen Zeilen statt Aufzählungen
         ibn_zu(pg, "abschluss"); pg.wait_for_selector("#ibab")
         V = pg.eval_on_selector_all("#ib-vorab li", "els => els.map(e => [e.dataset.h, e.textContent.trim().replace(/\\s+/g, ' '), e.querySelector('a')?.getAttribute('href') || ''])")
         t = {v[0]: v for v in V}
-        L.pruefe("checkliste" in t and re.search(r"Checkliste „Abnahme & Aufschaltung“: %d von %d Punkten offen" % (n_alle, n_alle), t["checkliste"][1]) and t["checkliste"][2].endswith("/checkliste"), "Bericht: Checkliste als eine Zeile mit Verweis", V)
+        L.pruefe("checkliste" not in t, "Bericht der Inbetriebnahme nennt keine Checkliste", V)
         L.pruefe("punkte" in t and re.search(r"\d+ Prüfpunkte in \d+ Abschnitten sind unbeantwortet", t["punkte"][1]) and t["punkte"][2], "unbeantwortete Prüfpunkte: Anzahl statt Liste der Abschnitte", t.get("punkte"))
         L.pruefe(pg.locator("#ph-inhalt .hinweis").count() <= 1 and all(len(v[1]) <= 110 for v in V), "ein Hinweiskasten, jede Zeile kurz", [len(v[1]) for v in V])
 
@@ -190,7 +193,7 @@ try:
         pt = b.new_page(viewport={"width": 390, "height": 844}); pt.fehler = []; pt.on("pageerror", lambda e: pt.fehler.append("pageerror: %s" % e)); pt.on("dialog", lambda d: d.accept())
         pt.goto(U.host); pt.fill("#f-login", "tom"); pt.fill("#f-passwort", "tomgeheim1"); pt.click("#anm button.primaer"); pt.wait_for_selector("#haupt")
         pt.goto(U.host + "/#/auftrag/auF"); pt.wait_for_selector("#au-ablauf", state="attached"); ruhe(pt)
-        L.pruefe(pt.locator("#al-neu").count() == 0 and pt.locator('#au-status select').count() == 0 and "Auftrag begonnen" in pt.inner_text("#au-status"), "Techniker: kein „＋“, Stand nur zum Lesen", pt.inner_text("#au-status") if pt.locator("#au-status").count() else None)
+        L.pruefe(pt.locator("#al-neu").count() == 0 and pt.locator('#au-status select').count() == 0 and "Auftrag begonnen" in pt.text_content("#au-status"), "Techniker: kein „＋“, Stand nur zum Lesen", pt.inner_text("#au-status") if pt.locator("#au-status").count() else None)
 
         # ---------- F8: Reihenfolge der Auslösung als Liste unter der Melder-Matrix (Wartung, am Handy)
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("#haupt h1")
@@ -198,7 +201,7 @@ try:
         pg.evaluate("async () => { const m = await import('./js/pruefung.js'); m.pruefungStarten('a1', 'Wartung'); }"); pg.wait_for_selector("dialog[open]"); ok(pg); wid = vorgang_offen(pg); ruhe(pg)
         pg.set_viewport_size({"width": 390, "height": 844})
         pg.goto(U.host + "/#/pruefung/%s/melder" % wid); pg.wait_for_selector('.melder-matrix [data-k="1/1"]'); ruhe(pg)
-        L.pruefe(pg.locator("#rf-karte").count() == 1 and "noch kein Melder" in pg.inner_text("#rf-karte") and pg.evaluate("() => !!(document.querySelector('.melder-matrix').compareDocumentPosition(document.querySelector('#rf-karte')) & Node.DOCUMENT_POSITION_FOLLOWING)"),
+        L.pruefe(pg.locator("#rf-karte").count() == 1 and "Noch kein Melder" in pg.inner_text("#rf-karte") and pg.evaluate("() => !!(document.querySelector('.melder-matrix').compareDocumentPosition(document.querySelector('#rf-karte')) & Node.DOCUMENT_POSITION_FOLLOWING)"),
                  "Karte „Reihenfolge der Auslösung“ steht unter der Melder-Matrix", pg.inner_text("#rf-karte") if pg.locator("#rf-karte").count() else None)
         for k in ("1/2", "1/1", "1/3"):
             pg.click('.melder-matrix [data-k="%s"]' % k); ruhe(pg)

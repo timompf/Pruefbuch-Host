@@ -60,27 +60,26 @@ t(r.auftraege.find(a => a.id === 'u1').prio === 'Hoch' && r.auftraege.find(a => 
 t(r.auftraege.find(a => a.id === 'u5').prio === 'Mittel' && r.auftraege.find(a => a.id === 'u5').nummer === 'A-5', 'Aufträge: Priorität, Nummer', r.auftraege);
 // Dringend
 const D = r.dringend, dk = D.map(x => x.art + ':' + x.id);
-t(dk.includes('aufgabe:g1') && !dk.includes('aufgabe:g2') && !dk.includes('aufgabe:g4') && !dk.includes('aufgabe:g5') && !dk.includes('aufgabe:g6'), 'Aufgaben: morgen ja; 10 Tage, fremd, erledigt, ohne Frist nein', dk);
-const g1 = D.find(x => x.id === 'g1');
-t(g1.bezug.auftrag === 'u1' && g1.bezug.nummer === 'A-1' && g1.bezug.kunde === 'Bäckerei Schmidt' && g1.frist === '2026-12-15' && g1.ueberfaellig === false, 'Aufgabe morgen mit Auftragsnummer', g1);
-const g3 = D.find(x => x.id === 'g3');
-t(g3 && g3.bezug.auftrag === 'u3' && g3.bezug.nummer === 'A-3' && g3.bezug.phase === 'p1' && g3.bezug.phaseName === 'Prüfung' && g3.ueberfaellig === true, 'Aufgabe in Auftrag über Phase: Nummer, Phase, überfällig', g3);
+t(D.flatMap(d => (d.aufgaben || []).map(g => g.id)).sort().join() === 'g1,g3' && !dk.some(k => k.startsWith('aufgabe')) && new Set(dk).size === dk.length, 'Aufgaben stehen beim Auftrag: morgen ja; 10 Tage, fremd, erledigt, ohne Frist nein; je Auftrag eine Zeile', dk);
+const g1 = D.find(x => x.id === 'u1');
+t(g1.bezug.nummer === 'A-1' && g1.bezug.kunde === 'Bäckerei Schmidt' && g1.aufgaben[0].frist === '2026-12-15' && g1.aufgaben[0].ueberfaellig === false, 'Aufgabe morgen beim Auftrag', g1);
+const g3 = D.find(x => x.id === 'u3').aufgaben[0];
+t(g3.id === 'g3' && g3.phase === 'p1' && g3.phaseName === 'Prüfung' && g3.ueberfaellig === true, 'Aufgabe in Auftrag über Phase: Phase, überfällig', g3);
+{ const o = M.meineDaten({ ...eing, daten: { ...daten, aufgabe: [{ id: 'gx', auftrag: 'u5', titel: 'Nur die Aufgabe eilt', frist: '2026-12-15' }] } }).dringend.filter(d => d.id === 'u5');
+  t(o.length === 1 && o[0].aufgaben.length === 1 && o[0].prio === 'Mittel' && !o[0].ueberfaellig, 'Auftrag ohne eigene Dringlichkeit steht wegen seiner Aufgabe da', o); }
 t(dk.includes('auftrag:u1') && dk.includes('auftrag:u3') && dk.includes('auftrag:u6') && !dk.includes('auftrag:u5') && !dk.includes('auftrag:u2') && !dk.includes('auftrag:u4'), 'Aufträge dringend: Hoch oder Frist ≤ +7; Frist +8 nein; fremd/fertig nein', dk);
 t(dk.includes('wartung:a1') && !dk.includes('wartung:a2') && !dk.includes('wartung:a3') && !dk.includes('wartung:a4'), 'Wartungen dringend: nur überfällige eigener Anlagen', dk);
 const w1 = D.find(x => x.id === 'a1');
 t(w1.frist === '2026-12-05' && w1.ueberfaellig === true && w1.bezug.kunde === 'Bäckerei Schmidt', 'Wartung-Eintrag', w1);
-// Sortierung: überfällig zuerst (nach Frist), dann Frist, dann Hoch vor Mittel
+// Sortierung: überfällig zuerst, nach der frühesten Frist (Auftrag oder Aufgabe), dann Hoch vor Mittel
 const ord = D.map(x => x.id);
-t(D.slice(0, 3).every(x => x.ueberfaellig) && D.slice(3).every(x => !x.ueberfaellig), 'Sortierung: überfällige zuerst', ord);
-t(ord.slice(0, 3).join() === 'u6,a1,g3', 'Sortierung: überfällig nach Frist aufsteigend', ord);
-t(ord.indexOf('g1') < ord.indexOf('u8') && ord.indexOf('u8') < ord.indexOf('u7') && ord.indexOf('u7') < ord.indexOf('u3') && ord.indexOf('u3') < ord.indexOf('u1'), 'Sortierung: Frist, bei gleicher Frist Hoch vor Mittel, ohne Frist zuletzt', ord);
-// Vorgänge
-const V = r.vorgaenge, vk = V.map(x => x.art + ':' + x.id);
-t(vk.includes('pruefung:p1') && vk.includes('pruefung:p4') && vk.includes('pruefung:p5') && vk.includes('einsatz:e1') && vk.includes('auftrag:u1') && vk.includes('auftrag:u3'), 'Vorgänge: eigene laufende/offene', vk);
-t(!vk.includes('pruefung:p2') && !vk.includes('pruefung:p3') && !vk.includes('einsatz:e2') && !vk.includes('einsatz:e3') && !vk.includes('auftrag:u2') && !vk.includes('auftrag:u4'), 'Vorgänge: fremd/abgeschlossen fehlen', vk);
-t(V.find(x => x.id === 'p1').stand === 'pausiert' && V.find(x => x.id === 'e1').stand === 'laufend', 'Stand aus pausiert', V);
-t(V.find(x => x.id === 'p4').titel === 'Prüfung ohne Anlage' && V.find(x => x.id === 'p5').titel === 'Prüfung ohne Anlage', 'Verwaiste Prüfung bleibt sichtbar', V);
-t(V.find(x => x.id === 'p1').suchtext.includes('bäckerei schmidt') && V.find(x => x.id === 'p1').suchtext.includes('bmz halle') && V.find(x => x.id === 'u1').suchtext.includes('a-1'), 'Suchtext: Kunde, Anlage, Nummer', V.map(x => x.suchtext));
+t(ord.join() === 'u6,a1,u3,u1,u8,u7', 'Sortierung: überfällig (auch durch eine Aufgabe) zuerst, dann früheste Frist, bei gleicher Frist Hoch vor Mittel', ord);
+// Meine Aufträge (29.12.2026): je Auftrag ein Eintrag, nie einer je Vorgang
+const V = r.auftraege, v = id => V.find(x => x.id === id);
+t(!('vorgaenge' in r) && ids(V).slice().sort().join() === 'e1,p4,p5,u1,u3,u5,u6,u7,u8', 'je Auftrag ein Eintrag; Vorgang p1 steckt in u3; Vorgänge ohne Auftrag für sich; fremde und abgeschlossene fehlen', ids(V));
+t(v('u3').vorgaenge.join() === 'p1' && v('u3').arten.join() === 'pruefung' && v('u3').stand === 'pausiert' && v('e1').stand === 'arbeit' && v('e1').auftrag === '', 'Vorgänge am Auftrag; Stand', [v('u3'), v('e1')]);
+t(v('p4').titel === 'Prüfung ohne Anlage' && v('p5').titel === 'Prüfung ohne Anlage' && v('e1').titel === 'Prüfung – BMZ Bald', 'Vorgang ohne Auftrag: Art und Anlage im Titel', V);
+t(v('u3').suchtext.includes('bäckerei schmidt') && v('u3').suchtext.includes('bmz halle') && v('u1').suchtext.includes('a-1'), 'Suchtext: Kunde, Anlage des Vorgangs, Nummer', V.map(x => x.suchtext));
 // Wartungen
 t(JSON.stringify(ids(r.wartungen)) === JSON.stringify(['a1', 'a4']) && r.wartungen[0].ueberfaellig === true, 'Wartungen: überfällig oder in 30 Tagen, aufsteigend (a3 in 37 Tagen nein)', r.wartungen);
 // Kunden
@@ -89,58 +88,48 @@ t(JSON.stringify(r.kunden.map(k => k.name)) === JSON.stringify(['Bäckerei Schmi
 t(!JSON.stringify(r).includes('Fremd'), 'Fremde Datensätze fehlen überall', r);
 // filtern
 const F = M.filtern;
-t(JSON.stringify(ids(F(V, { stand: 'pausiert' })).sort()) === '["p1","u3"]', 'filtern: pausiert', ids(F(V, { stand: 'pausiert' })));
-t(ids(F(V, { suche: 'schmidt' })).includes('p1') && ids(F(V, { suche: 'schmidt' })).includes('u1') && !ids(F(V, { suche: 'schmidt' })).includes('e1'), 'filtern: Suche im Kundennamen', ids(F(V, { suche: 'schmidt' })));
-t(F(V, { suche: 'SCHMIDT halle' }).every(x => x.id === 'p1') && F(V, { suche: 'SCHMIDT halle' }).length === 1, 'filtern: Suche ohne Groß/Klein, alle Wörter');
-t(F(V, { art: 'einsatz' }).length === 1 && F(V, {}).length === V.length && F(V, { stand: 'alle', art: '' }).length === V.length && F(V).length === V.length, 'filtern: Art, ohne Filter');
-t(F(V, { stand: 'laufend' }).every(x => x.stand === 'laufend') && F(V, { stand: 'laufend' }).length === V.filter(x => x.stand === 'laufend').length && F(V, { stand: 'laufend' }).length < V.length - 2, 'filtern: laufend (ohne pausierte und offene)');
-// Abschluss-Review C: Auftrag ohne Vor-Ort-Eintrag und nicht pausiert = „offen“ (noch nie gestartet); mit Eintrag „laufend“
-t(V.find(x => x.id === 'u1').stand === 'offen', 'Auftrag ohne vo_ und nicht pausiert: offen', V.find(x => x.id === 'u1'));
-t(F(V, { stand: 'offen' }).length > 0 && F(V, { stand: 'offen' }).every(x => x.stand === 'offen' && x.art === 'auftrag') && ids(F(V, { stand: 'offen' })).includes('u1') && !ids(F(V, { stand: 'laufend' })).includes('u1'), 'filtern: offen', ids(F(V, { stand: 'offen' })));
-const d5 = { ...daten, auftrag: [{ id: 'uv', nummer: 'A-V', techniker: 'Hans Müller', vo_1: { datum: '2026-12-13', von: '08:00', bis: '12:00', techniker: 'Hans Müller' }, pausiert: false }, { id: 'uo', nummer: 'A-O', techniker: 'Hans Müller', pausiert: false }, { id: 'uq', nummer: 'A-Q', techniker: 'Hans Müller', pausiert: true }],
-  pruefung: [{ id: 'pq', anlage: 'a1', status: 'laufend', techniker: ['Hans Müller'], auftrag: 'uo' }], einsatz: [] };
-const V5 = M.meineDaten({ ...eing, daten: d5 }).vorgaenge, st5 = id => V5.find(x => x.id === id)?.stand;
-t(st5('uv') === 'laufend' && st5('uo') === 'offen' && st5('uq') === 'pausiert' && st5('pq') === 'laufend', 'Stand Auftrag: mit Eintrag laufend, ohne offen, pausiert; laufende Phase bleibt laufend', V5.map(x => [x.id, x.stand]));
+t(ids(F(V, { stand: 'pausiert' })).join() === 'u3', 'filtern: pausiert', ids(F(V, { stand: 'pausiert' })));
+t(ids(F(V, { suche: 'schmidt' })).includes('u3') && ids(F(V, { suche: 'schmidt' })).includes('u1') && !ids(F(V, { suche: 'schmidt' })).includes('e1'), 'filtern: Suche im Kundennamen');
+t(ids(F(V, { suche: 'SCHMIDT halle' })).join() === 'u3', 'filtern: Suche ohne Groß/Klein, alle Wörter');
+t(ids(F(V, { art: 'einsatz' })).join() === 'e1' && ids(F(V, { art: 'pruefung' })).slice().sort().join() === 'p4,p5,u3' && F(V, { stand: 'alle', art: '' }).length === V.length && F(V).length === V.length, 'filtern: Art = Aufträge mit so einem Vorgang; ohne Filter alle');
+// Stand kommt von der Oberfläche (Ablaufstand, dieselbe Marke wie am Auftrag); Reihenfolge: in Arbeit, pausiert, geplant, gemeldet, darin nach Frist
+{ const st = { u1: 'geplant', u3: 'pausiert', u5: 'arbeit', u6: 'gemeldet', u7: 'arbeit', u8: 'geplant' }, L = M.meineDaten({ ...eing, daten: { ...daten, pruefung: [daten.pruefung[0]], einsatz: [] }, standVon: a => st[a.id] }).auftraege;
+  t(ids(L).join() === 'u7,u5,u3,u8,u1,u6' && ids(F(L, { stand: 'geplant' })).join() === 'u8,u1', 'Reihenfolge nach Stand und Frist; Filter „geplant“', L.map(x => [x.id, x.stand])); }
+// mehrere eigene Vorgänge in einem Auftrag: trotzdem ein Eintrag
+{ const L = M.meineDaten({ ...eing, daten: { ...daten, pruefung: [...daten.pruefung, { id: 'p1b', anlage: 'a3', status: 'laufend', techniker: ['Hans Müller'], auftrag: 'u3' }], einsatz: [{ id: 'e1b', anlage: 'a4', status: 'offen', techniker: 'Hans Müller', auftrag: 'u3' }] } }).auftraege.filter(x => x.auftrag === 'u3');
+  t(L.length === 1 && L[0].vorgaenge.join() === 'p1,p1b,e1b' && L[0].arten.join() === 'pruefung,einsatz' && L[0].suchtext.includes('bmz bald'), 'drei Vorgänge, ein Eintrag; Suche findet jede Anlage', L); }
 // auftragFertig als Parameter, interne Aufträge, Phase macht fremden Auftrag zu meinem
 const d2 = { ...daten, auftrag: [...daten.auftrag, { id: 'u9', nummer: 'A-9', titel: 'Erledigt', techniker: 'Hans Müller', status: 'Erledigt', prioritaet: 'Hoch' }, { id: 'u10', nummer: 'A-10', titel: 'Intern', techniker: 'Hans Müller', intern: true, prioritaet: 'Hoch' }, { id: 'u11', nummer: 'A-11', titel: 'Fremd mit meiner Phase', techniker: 'Eva Alt' }],
   einsatz: [...daten.einsatz, { id: 'e9', anlage: 'a4', status: 'offen', techniker: 'Hans Müller', auftrag: 'u10' }], pruefung: [...daten.pruefung, { id: 'p9', anlage: 'a1', status: 'abgeschlossen', techniker: ['Hans Müller'], auftrag: 'u11' }] };
 const r2 = M.meineDaten({ ...eing, daten: d2, auftragFertig: a => a.status === 'Erledigt' || a.status === 'Abgeschlossen' });
-const alle2 = JSON.stringify([r2.auftraege, r2.dringend, r2.vorgaenge.filter(v => v.art === 'auftrag')]);
+const alle2 = JSON.stringify([r2.auftraege, r2.dringend]);
 t(!alle2.includes('"u9"') && !alle2.includes('"u4"'), 'auftragFertig-Parameter: Erledigt erscheint nirgends', alle2);
 t(M.meineDaten({ ...eing, daten: d2 }).auftraege.some(a => a.id === 'u9'), 'Standard ohne Parameter: „Erledigt“ bleibt offen (erscheint)');
-t(JSON.stringify(M.meineDaten(eing).auftraege.map(a => a.id)) === JSON.stringify(M.meineDaten({ ...eing, daten: d2 }).auftraege.map(a => a.id).filter(i => i !== 'u9' && i !== 'u11')), 'Standard ohne Parameter: übrige Aufträge unverändert (ohne u9, u11)');
-t(!r2.auftraege.some(a => a.id === 'u10') && !r2.dringend.some(x => x.id === 'u10') && !r2.vorgaenge.some(v => v.art === 'auftrag' && v.id === 'u10'), 'Intern: nicht in Aufträge, Dringend, Auftrags-Vorgängen');
-t(r2.vorgaenge.some(v => v.art === 'einsatz' && v.id === 'e9'), 'Intern: Einsatz bleibt Vorgang');
-t(r2.auftraege.some(a => a.id === 'u11') && r2.vorgaenge.some(v => v.art === 'auftrag' && v.id === 'u11'), 'Abgeschlossene eigene Phase macht fremden offenen Auftrag zu meinem (gewollt)');
-// Fix-Runde 1 (Review C6): Stand einer Phase = Stand ihres Auftrags; eigenes Feld am Vorgang zählt dann nicht
-const d3 = { ...daten, auftrag: [{ id: 'up', nummer: 'A-P', titel: 'Pausiert', techniker: 'Hans Müller', pausiert: true }, { id: 'ul', nummer: 'A-L', titel: 'Läuft', techniker: 'Hans Müller', pausiert: false }],
-  pruefung: [{ id: 'pp', anlage: 'a1', status: 'laufend', techniker: ['Hans Müller'], auftrag: 'up', pausiert: false }, { id: 'pl', anlage: 'a1', status: 'laufend', techniker: ['Hans Müller'], auftrag: 'ul', pausiert: true }, { id: 'po', anlage: 'a1', status: 'laufend', techniker: ['Hans Müller'], pausiert: true }],
-  einsatz: [{ id: 'ep', anlage: 'a4', status: 'offen', techniker: 'Hans Müller', auftrag: 'up' }] };
-const V3 = M.meineDaten({ ...eing, daten: d3 }).vorgaenge, st = id => V3.find(x => x.id === id)?.stand;
-t(st('pp') === 'pausiert' && st('ep') === 'pausiert' && st('pl') === 'laufend' && st('po') === 'pausiert', 'Phase eines pausierten Auftrags: pausiert; ohne Auftrag: eigenes Feld', V3.map(x => [x.id, x.stand]));
+t(JSON.stringify(M.meineDaten(eing).auftraege.map(a => a.id)) === JSON.stringify(M.meineDaten({ ...eing, daten: d2 }).auftraege.map(a => a.id).filter(i => !['u9', 'u10', 'u11'].includes(i))), 'Standard ohne Parameter: übrige Aufträge unverändert (ohne u9, u10, u11)');
+{ const i = r2.auftraege.find(a => a.id === 'u10');
+  t(i && i.intern && i.vorgaenge.join() === 'e9' && i.titel === 'Prüfung – BMZ Bald' && !r2.auftraege.some(a => a.id === 'e9') && !r2.dringend.some(x => x.id === 'u10'), 'interner Auftrag mit offenem Vorgang: ein Eintrag, benannt nach Vorgang und Anlage; nicht in Dringend', i);
+  t(!M.meineDaten({ ...eing, daten: { ...d2, einsatz: [] } }).auftraege.some(a => a.id === 'u10'), 'interner Auftrag ohne eigenen offenen Vorgang: kein Eintrag'); }
+t(r2.auftraege.some(a => a.id === 'u11'), 'Abgeschlossene eigene Phase macht fremden offenen Auftrag zu meinem (gewollt)');
 // Fix-Runde 1: Suchtext über suchtextAnlage (z. B. langer Titel mit Objekt), Anzeige bleibt kurz
-const V4 = M.meineDaten({ ...eing, daten: { ...daten, auftrag: daten.auftrag.map(x => x.id === 'u1' ? { ...x, anlagen: ['a1'] } : x) }, suchtextAnlage: a => 'Objekt ' + a.bez + ' Hauptstraße' }).vorgaenge;
-t(ids(F(V4, { suche: 'hauptstraße' })).includes('p1') && ids(F(V4, { suche: 'hauptstraße' })).includes('e1') && ids(F(V4, { suche: 'hauptstraße' })).includes('u1') && V4.find(x => x.id === 'p1').titel === 'BMZ Halle', 'suchtextAnlage: Objekt findbar (auch Auftrag über seine Anlage), Titel kurz', V4.map(x => [x.id, x.titel, x.suchtext]));
+const V4 = M.meineDaten({ ...eing, daten: { ...daten, auftrag: daten.auftrag.map(x => x.id === 'u1' ? { ...x, anlagen: ['a1'] } : x) }, suchtextAnlage: a => 'Objekt ' + a.bez + ' Hauptstraße' }).auftraege;
+t(ids(F(V4, { suche: 'hauptstraße' })).includes('u3') && ids(F(V4, { suche: 'hauptstraße' })).includes('e1') && ids(F(V4, { suche: 'hauptstraße' })).includes('u1') && V4.find(x => x.id === 'e1').titel === 'Prüfung – BMZ Bald', 'suchtextAnlage: Objekt findbar (auch Auftrag über seine Anlage), Titel kurz', V4.map(x => [x.id, x.titel, x.suchtext]));
 // leere Eingabe
 const leer = M.meineDaten({ daten: {}, istMein, heute, faellig: () => null, kundeVon: () => null });
-t(leer.termine.length === 0 && leer.dringend.length === 0 && leer.vorgaenge.length === 0 && leer.kunden.length === 0 && leer.wartungen.length === 0 && leer.auftraege.length === 0, 'Leere Daten: kein Absturz', leer);
+t(leer.termine.length === 0 && leer.dringend.length === 0 && leer.kunden.length === 0 && leer.wartungen.length === 0 && leer.auftraege.length === 0, 'Leere Daten: kein Absturz', leer);
 t(M.istDringend({ prioritaet: 'Hoch' }, '2026-12-15') && M.istDringend({ frist: '2026-12-22' }, '2026-12-15') && M.istDringend({ frist: '2026-12-01' }, '2026-12-15') && !M.istDringend({ frist: '2026-12-23' }, '2026-12-15') && !M.istDringend({ prioritaet: 'Mittel' }, '2026-12-15') && !M.istDringend(null, '2026-12-15'), 'istDringend: Hoch, Frist <= 7 Tage, überfällig; sonst nicht');
-{ const dw = { ...daten, auftrag: [{ id: 'uw', nummer: 'A-W', titel: 'Gelöscht', techniker: 'Hans Müller', vo_a: { datum: '2026-12-10', von: '08:00', bis: '09:00', techniker: 'Hans Müller', weg: true } }, { id: 'ul', nummer: 'A-L', titel: 'Läuft', techniker: 'Hans Müller', vo_a: { datum: '2026-12-10', von: '08:00', bis: '', techniker: 'Hans Müller' } }], pruefung: [], einsatz: [] };
-  const sw = id => M.meineDaten({ ...eing, daten: dw }).vorgaenge.find(x => x.id === id)?.stand;
-  t(sw('uw') === 'offen' && sw('ul') === 'laufend', 'Stand Auftrag: nur gelöschte Einträge (weg) → offen', [sw('uw'), sw('ul')]); }
-// Auftragskette Stufe 1: fertig gemeldete Aufträge stehen nicht mehr unter „Meine Vorgänge“, dafür in „gemeldet“ (für das Büro: alle, nicht nur eigene); zurückgegeben → wieder Vorgang
+// Auftragskette Stufe 1: fertig gemeldete Aufträge stehen am Ende von „Meine Aufträge“ und in „gemeldet“ (für das Büro: alle, nicht nur eigene); zurückgegeben → wieder in Arbeit
 { const G = { id: 'ug', nummer: 'A-G', titel: 'Gemeldet', techniker: 'Hans Müller', kunde: 'k1', vo_1: { datum: '2026-12-10', von: '08:00', bis: '10:00', techniker: 'Hans Müller' }, gemeldet: { zeit: '2026-12-18T15:00', von: 'Hans Müller', hinweis: 'Schild fehlt noch' } };
   const F2 = { id: 'uf', nummer: 'A-F', titel: 'Fremd gemeldet', techniker: 'Jemand Anders', gemeldet: { zeit: '2026-12-17T09:00', von: 'Jemand Anders' } };
   const dg = { ...daten, auftrag: [...daten.auftrag, G, F2, { ...G, id: 'uz', nummer: 'A-Z', zurueck: { zeit: '2026-12-19T08:00', von: 'Büro', hinweis: 'bitte Schild' } }] };
   const rg = M.meineDaten({ ...eing, daten: dg });
-  t(!rg.vorgaenge.some(v => v.id === 'ug') && rg.vorgaenge.some(v => v.id === 'uz'), 'gemeldeter Auftrag ist kein Vorgang mehr; zurückgegebener wieder', rg.vorgaenge.map(v => v.id));
+  t(rg.auftraege.at(-1).id === 'ug' && rg.auftraege.at(-1).stand === 'gemeldet' && rg.auftraege.find(v => v.id === 'uz').stand === 'arbeit', 'gemeldeter Auftrag steht am Ende; zurückgegebener wieder in Arbeit', rg.auftraege.map(v => [v.id, v.stand]));
   t(rg.gemeldet.map(x => x.id).join() === 'uf,ug' && rg.gemeldet[1].hinweis === 'Schild fehlt noch' && rg.gemeldet[1].von === 'Hans Müller' && rg.gemeldet[1].nummer === 'A-G', 'gemeldet: alle gemeldeten Aufträge, älteste Meldung zuerst, mit Hinweis', rg.gemeldet);
   t(Array.isArray(r.gemeldet) && r.gemeldet.length === 0 && Array.isArray(leer.gemeldet), 'ohne Meldungen: leere Liste'); }
-// Fehler 21.12.2026: Vorgänge eines abgeschlossenen Auftrags stehen nicht mehr unter „Meine Vorgänge“ (auch nicht als pausiert)
+// Fehler 21.12.2026: Vorgänge eines abgeschlossenen Auftrags stehen nicht mehr in „Mein Bereich“ (auch nicht als pausiert)
 { const df = { ...daten, auftrag: [{ id: 'uf', nummer: 'A-F', techniker: 'Hans Müller', status: 'Abgeschlossen', pausiert: true }, { id: 'ua', nummer: 'A-A', techniker: 'Hans Müller', archiv: true }],
     pruefung: [{ id: 'pf', anlage: 'a1', status: 'laufend', techniker: ['Hans Müller'], auftrag: 'uf' }], einsatz: [{ id: 'ef', anlage: 'a4', status: 'offen', techniker: 'Hans Müller', auftrag: 'ua' }] };
   const rf = M.meineDaten({ ...eing, daten: df });
-  t(!rf.vorgaenge.some(v => ['pf', 'ef', 'uf', 'ua'].includes(v.id)), 'Phasen abgeschlossener/archivierter Aufträge: kein Vorgang', rf.vorgaenge.map(v => [v.id, v.stand]));
+  t(!rf.auftraege.some(v => ['pf', 'ef', 'uf', 'ua'].includes(v.id)), 'Phasen abgeschlossener/archivierter Aufträge: kein Vorgang', rf.auftraege.map(v => [v.id, v.stand]));
   const rx = M.meineDaten({ ...eing, daten: df, auftragFertig: a => a.id === 'uf' });
-  t(!rx.vorgaenge.some(v => v.id === 'pf') && rx.vorgaenge.some(v => v.id === 'ef'), 'auftragFertig der Oberfläche entscheidet auch für Phasen', rx.vorgaenge.map(v => v.id)); }
+  t(!rx.auftraege.some(v => v.id === 'pf') && rx.auftraege.some(v => v.id === 'ua'), 'auftragFertig der Oberfläche entscheidet auch für Phasen', rx.auftraege.map(v => v.id)); }
 console.log(`meinliste_test: ${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);

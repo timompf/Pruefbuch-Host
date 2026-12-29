@@ -3,7 +3,7 @@ Teilnehmer frei stapeln (1.5), Ringe an der Anlage (1.7/1.8), Zentrale beim IBN-
 Aufruf: python3 tests/browser_bedienung_1612.py   (Server im Temp-Ordner über tests/ibn_helfer.py)"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, sync_playwright, hol, liste, speichere, warte, ruhe, ok, zentrale_waehlen
+from ibn_helfer import Lauf, daten_auf, aufbauen, browser, sync_playwright, hol, liste, speichere, warte, ruhe, ok, zentrale_waehlen
 
 L = Lauf("Bedienung 16.12.")
 T = lambda a, ort="": {"zentrale": "1", "ring": "1", "adresse": str(a), "rolle": "melder", "typ": "ORM", "ort": ort or "Raum %d" % a, "pos": a, "topologieSicher": True}
@@ -61,11 +61,13 @@ try:
         L.pruefe(pg.locator('#tinhalt [data-a="netzBearb"]').count() >= 1 and any(k.startswith("ov_") and "ohne Vorgang" in (v or {}).get("text", "") for k, v in hol(pg, "a1").items()), "1.4: Administrator „ohne Vorgang ändern“ → bearbeitbar, Vermerk an der Anlage")
 
         # ---------- 1.3 Zeilenklick
-        pg.locator("#tinhalt table.liste tbody tr").first.locator("td").first.click(); pg.wait_for_selector("dialog[open] [data-k=ort]")
-        L.pruefe(pg.locator("dialog[open] h2").inner_text().startswith("Netzteil"), "1.3: Klick in die Zelle „Standort“ öffnet „Netzteil bearbeiten“", pg.locator("dialog[open] h2").inner_text())
+        # Vorgabe Timon 29.12.2026: ein einfacher Klick klappt nur die Einzelheiten auf, Bearbeiten ist ein eigener Knopf in der Zeile
+        pg.locator("#tinhalt .sl-kopf").first.click(); pg.wait_for_selector("#tinhalt .sl-mehr:not([hidden])")
+        L.pruefe(pg.locator("dialog[open]").count() == 0, "29.12.: Klick auf die Zeile öffnet kein Bearbeiten"); pg.locator('#tinhalt [data-a="netzBearb"]').first.click(); pg.wait_for_selector("dialog[open] [data-k=ort]")
+        L.pruefe(pg.locator("dialog[open] h2").inner_text().startswith("Netzteil"), "1.3: Knopf „Bearbeiten“ öffnet „Netzteil bearbeiten“", pg.locator("dialog[open] h2").inner_text())
         pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')")
-        pg.locator("#tinhalt table.liste tbody tr").first.focus(); pg.keyboard.press("Enter"); pg.wait_for_selector("dialog[open] [data-k=ort]")
-        L.pruefe(pg.locator("dialog[open]").count() == 1, "1.3: Tab auf die Zeile + Enter öffnet sie"); pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')")
+        pg.locator('#tinhalt [data-a="netzBearb"]').first.focus(); pg.keyboard.press("Enter"); pg.wait_for_selector("dialog[open] [data-k=ort]")
+        L.pruefe(pg.locator("dialog[open]").count() == 1, "1.3: Tab auf „Bearbeiten“ + Enter öffnet"); pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')")
         pg.goto(U.host + "/#/einstellungen/techniker"); ruhe(pg)
         if pg.locator("#haupt input[data-pe]").count():
             pg.locator("#haupt input[data-pe]").first.click(); ruhe(pg)
@@ -120,7 +122,7 @@ try:
 
         # ---------- 1.14a Fahrzone aus dem Objekt
         aid_au = speichere(pg, "auftrag", None, {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-77", "titel": "Zonen", "datum": "2026-12-16", "status": "offen", "positionen": []})
-        pg.goto(U.host + "/#/auftrag/%s/uebersicht" % aid_au); pg.wait_for_selector("#au-fahrzone"); ruhe(pg)
+        pg.goto(U.host + "/#/auftrag/%s/uebersicht" % aid_au); daten_auf(pg); ruhe(pg)
         L.pruefe(pg.inner_text("#au-fahrzone").startswith("3") and "aus Objekt" in pg.inner_text("#au-fahrzone"), "1.14a: Übersicht „Fahrzone 3 (aus Objekt)“", pg.inner_text("#au-fahrzone"))
         speichere(pg, "auftrag", aid_au, {"zone": "4"}); ruhe(pg)
         L.pruefe(pg.inner_text("#au-fahrzone").startswith("4") and "überschrieben" in pg.inner_text("#au-fahrzone"), "1.14a: im Auftrag auf 4 überschrieben", pg.inner_text("#au-fahrzone"))

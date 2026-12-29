@@ -1,7 +1,7 @@
 // BMA Servicebuch – Planbibliothek und Plan-Editor (seit 1.7.0, Spec 3). Pläne liegen an der Anlage (Datensatz „plan“ mit Seitenbildern),
 // Marker sind eigene Datensätze „marker“ (Ebenen Melder, Messpunkte, Notizen). Gegen Unübersichtlichkeit: Plan abdunkeln, kleine Marker
 // (Details beim Antippen), Filter (Meldegruppe, nur ungeprüfte, „Meine Marker aus“). Pläne bleiben in der Wartung nutzbar.
-import { A, UI, $, $$, esc, de, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast } from './kern.js';
+import { A, UI, $, $$, esc, escz, de, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { istHandy } from './breite.js';
 import { S, hol, liste, speichere, loesche, api, dateiUrl, dateiAblegen, dateienListe } from './speicher.js';
@@ -9,6 +9,9 @@ import * as F from './fach.js';
 import * as P from './plaene.js';
 import { geraeteHtml } from './plangeraete.js';
 import * as ER from './planerkennungui.js';
+import * as LP from './lautsprecherplan.js';
+import * as LS from './lautsprecher.js';
+import { bildLesen } from './planbild.js';
 import { messTabelleHtml } from './messungui.js';
 import * as RA from './rahmen.js';
 import * as ME from './messung.js';
@@ -34,7 +37,7 @@ const messPid = aid => (hol(ZUSTAND.vorPruefung)?.anlage === aid && hol(ZUSTAND.
 /** Messpunkt der Messliste zu einem Marker (gleiche Prüfung, Nummer und Messart) */
 const messSatz = m => m.pruefung ? liste('messpunkt', x => x.pruefung === m.pruefung && !x.weg && String(x.nr) === String(m.nr) && (!m.mart || x.art === m.mart))[0] || null : null;
 const messFelder = (art, vor = {}) => [['ort', 'Ort / Raum', 'text', { max: 120, std: vor.ort }], ...(art === 'stipa' ? [['sti', 'STI-Wert', 'zahl', { platz: 'z. B. 0,52', std: vor.sti }]]
-  : [['schlaf', 'Schlafraum', 'check'], ['ruhe', 'Ruhepegel (Betriebsschall) dB(A)', 'zahl', { std: vor.ruhe }], ['alarm', 'Alarmschallpegel dB(A)', 'zahl', { std: vor.alarm }]]), ['notiz', 'Notiz', 'text', { max: 200, std: vor.notiz, breit: true }]];
+  : [['schlaf', 'Schlafraum', 'check'], ['ruhe', 'Ruhepegel (Betriebsschall) dB(A)', 'zahl', { std: vor.ruhe }], ['alarm', 'Alarmschallpegel dB(A)', 'zahl', { std: vor.alarm }]]), ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 200, std: vor.notiz }]];
 function messWerte(v, art) {
   const o = { ort: v.ort || '' };
   for (const k of art === 'stipa' ? ['sti'] : ['ruhe', 'alarm']) { const w = String(v[k] ?? '').trim(); if (w && !isFinite(+w.replace(',', '.'))) throw new Error('Messwerte bitte als Zahl (Komma erlaubt).'); o[k] = w; }
@@ -49,7 +52,7 @@ const zoomGrenze = z => Math.min(8, Math.max(1, Math.round(z * 100) / 100));
 export function planBibliothek(el, aid, { rueck = '' } = {}) {
   const L = planeVon(aid), ed = F.darf(1), ST = planstaendeVon(aid);
   el.innerHTML = `<div class="titelzeile"><h2>Pläne <small class="mut">${L.length}</small></h2>${ed ? `<button class="b primaer" data-a="plNeu" data-aid="${esc(aid)}">＋ Plan hochladen</button>` : ''}</div>
-    <p class="mut">Pläne als PDF oder Bild. Auf einem Plan liegen Ebenen: Melder, Messpunkte, Notizen. Ein Gebäudeplan kann von mehreren Ebenen und Stellen genutzt werden.</p>${anleitungLink('bedienung-plaene')}
+    <p class="mut">Pläne als PDF oder Bild, darauf Melder, Messpunkte und Notizen.</p>${anleitungLink('bedienung-plaene')}
     ${L.length ? `<ul class="planliste">${L.map(p => `<li><a href="#/plan/${p.id}${rueck ? '?zurueck=' + encodeURIComponent(rueck) : ''}" data-plan="${p.id}">${esc(p.name)}</a> <small class="mut">${(p.seiten || []).length} ${(p.seiten || []).length === 1 ? 'Seite' : 'Seiten'} · ${markerVon(p.id).length} Marker</small></li>`).join('')}</ul>` : '<p class="leer">Noch keine Pläne.</p>'}
     ${ST.length ? `<details id="pl-staende" class="block"><summary>Planstände <small class="mut">${ST.length} · abgelegt bei Abschluss, nicht bearbeitbar</small></summary><ul class="planliste">${ST.map(p => `<li><span class="marke grau planrev" title="Revisionsnummer des Planstands">${P.planstandRevText(P.planstandRevVon(p, ST))}</span> <a href="#/plan/${p.id}${rueck ? '?zurueck=' + encodeURIComponent(rueck) : ''}">${esc(p.name)}</a> <small class="mut">${esc(p.grund || '')} · ${markerVon(p.id).length} Marker</small></li>`).join('')}</ul></details>` : ''}
     ${messTabelleHtml({ anlage: aid, pruefung: messPid(aid) })}`;
@@ -57,14 +60,15 @@ export function planBibliothek(el, aid, { rueck = '' } = {}) {
 A.plNeu = async el => {
   const au = el.dataset.auftrag && hol(el.dataset.auftrag), AN = au ? F.auftragAnlagen(au) : [el.dataset.aid];
   const SW = await import('./suchwahl.js'), ob0 = hol(AN[0])?.objekt || '';
-  let pdfGewaehlt = false;
+  let suchen = true;
   const ok = await dialog('Plan hochladen', `<div class="raster">${felder([['name', 'Bezeichnung', 'text', { pflicht: true, max: 120, platz: 'z. B. Grundriss EG' }]], {}, 'pl-')}
     <div class="feld breit"><span>Objekt (der Plan gilt für alle Anlagen des Objekts)</span>${SW.wahlFeld('pl-objekt', 'objekt', ob0, { leer: '– nur diese Anlage –' })}</div>
-    <label class="feld breit"><span>Datei (PDF oder Bild)</span><input type="file" id="pl-datei" accept=".pdf,image/png,image/jpeg" required></label></div>`, {
+    <label class="feld breit"><span>Datei (PDF oder Bild)</span><input type="file" id="pl-datei" accept=".pdf,image/png,image/jpeg" required></label>
+    <label class="check breit"><input type="checkbox" id="pl-lesen" checked> Nummern im Plan danach erkennen</label></div>`, {
     okText: 'Hochladen', beiOk: async d => {
       pflicht(d); const f = $('#pl-datei', d).files[0]; if (!f) throw new Error('Bitte eine Datei wählen.');
       const objekt = $('#pl-objekt', d)?.value || '', aid = AN.find(a => objekt && hol(a)?.objekt === objekt) || AN[0] || el.dataset.aid;   // Ablage und Sichtbarkeit über eine Anlage des Objekts
-      const name = lesen(d).name, id = 'pl' + uid(), buf = await f.arrayBuffer(); pdfGewaehlt = /pdf/i.test(f.type || f.name);
+      const name = lesen(d).name, id = 'pl' + uid(), buf = await f.arrayBuffer(); suchen = $('#pl-lesen', d).checked;
       let seiten, texte = [];
       try { ({ seiten, texte = [] } = await api(`plan/seiten?${new URLSearchParams({ anlage: aid, name: f.name, plan: id })}`, { methode: 'POST', roh: buf })); }
       catch (e) {
@@ -76,10 +80,21 @@ A.plNeu = async el => {
     }
   });
   if (!ok) return;
-  const K = melderKontext(hol(ok).anlage), ohneText = pdfGewaehlt && !ER.erkannt(ok);   // 23.12.2026: Beschriftungen „3/12“ im Plan gleich anbieten
-  toast(ohneText ? 'Plan hochgeladen. Beschriftungen von Meldern wurden darin nicht erkannt.' : 'Plan hochgeladen.'); UI.neuZeichnen();
-  if (ER.lohnt(ok, K) && await ER.erkennen(ok, K)) location.hash = `#/plan/${ok}?zurueck=${encodeURIComponent(location.hash)}`;
+  toast('Plan hochgeladen.'); UI.neuZeichnen();
+  if (suchen && await nummernSuchen(ok)) location.hash = `#/plan/${ok}?zurueck=${encodeURIComponent(location.hash)}`;
 };
+const mitMeldern = p => !!F.typInfo(hol(p?.anlage)?.typ)?.melder;
+/** Nach dem Hochladen (29.12.2026): Nummern im Text der PDF, sonst im Bild suchen und den passenden Vorschlag zeigen → true, wenn etwas übernommen wurde */
+async function nummernSuchen(id) {
+  const p = hol(id), K = melderKontext(p.anlage), saa = LP.saaVon(id).length > 0, da = () => ({ melder: mitMeldern(p) && ER.erkannt(id), ls: saa ? LP.erkannt(id) : 0 });
+  if (!mitMeldern(p) && !saa) return false;
+  let e = da(); if (!e.melder && !e.ls) { if (!await bildLesen(id)) return false; e = da(); }
+  if (!e.melder && !e.ls) { toast('Im Plan wurden keine Nummern von Meldern oder Lautsprechern erkannt.'); return false; }
+  let neu = false;
+  if (e.ls) neu = !!await LP.erkennen(id);
+  if (e.melder && ER.lohnt(id, K)) neu = await ER.erkennen(id, K) || neu;
+  return neu;
+}
 
 /** Schaltfläche mit zwei Zuständen (Liste 13.12.2026, statt Checkbox): aus = normale Schaltfläche, an = Akzentfarbe */
 const schalter = (id, aktion, an, inhalt, titel = '', extra = '') => `<button type="button" class="b klein schalter${an ? ' an' : ''}" ${id ? `id="${id}"` : ''} role="switch" aria-checked="${an ? 'true' : 'false'}" data-a="${aktion}" ${extra} ${titel ? `title="${esc(titel)}"` : ''}>${inhalt}</button>`;
@@ -105,7 +120,7 @@ export async function planAnsicht(el, planId, o = {}) {
   FARBEN = Object.fromEntries(P.ebenenVon(p).map(e => [e.id, e]));
   DOPPELT = ZUSTAND.adrHinweis ? P.doppelteAdr(adrGruppe(p.anlage)) : new Set();
   el.innerHTML = `${o.rahmen ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="${esc(H.zurueck)}">${a ? esc(F.anlageTitel(a)) : 'Anlage'}</a> › Plan</p>`}
-    <div class="titelzeile editorkopf"><${HT}><a class="b klein zurueck" href="${esc(H.zurueck)}" data-zurueck title="Zurück (Alt + ←)">← Zurück</a> ${esc(p.name)} ${p.gesperrt ? '<span class="marke grau">Planstand (nicht bearbeitbar)</span>' : ''}</${HT}><div class="knopfreihe">${ed && !p.kopieVon ? `<button class="b klein" data-a="plErkennen" data-plan="${esc(planId)}" title="Beschriftungen wie 3/12 im Plan lesen, mit den angelegten Meldern verknüpfen und fehlende Melder vorschlagen">Melder erkennen …</button>` : ''}${p.kopieVon ? '' : `<button class="b klein" data-a="plAblegen" data-plan="${esc(planId)}" title="Den Plan, wie er gerade zu sehen ist, als PDF unter Dokumente › Dateien und als Planstand ablegen">Unter Dokumente ablegen …</button>`}${n > 1 ? `<button class="b" data-a="plSeite" data-d="-1" ${ZUSTAND.seite <= 1 ? 'disabled' : ''}>‹</button><span>Seite ${ZUSTAND.seite} / ${n}</span><button class="b" data-a="plSeite" data-d="1" ${ZUSTAND.seite >= n ? 'disabled' : ''}>›</button>` : ''}</div></div>
+    <div class="titelzeile editorkopf"><${HT}><a class="b klein zurueck" href="${esc(H.zurueck)}" data-zurueck title="Zurück (Alt + ←)">← Zurück</a> ${esc(p.name)} ${p.gesperrt ? '<span class="marke grau">Planstand (nicht bearbeitbar)</span>' : ''}</${HT}><div class="knopfreihe">${ed && !p.kopieVon && mitMeldern(p) ? `<button class="b klein" data-a="plErkennen" data-plan="${esc(planId)}" title="Beschriftungen wie 3/12 im Plan lesen, mit den angelegten Meldern verknüpfen und fehlende Melder vorschlagen">Melder erkennen …</button>` : ''}${ed && !p.kopieVon && LP.saaVon(planId).length ? `<button class="b klein" data-a="lpErkennen" data-plan="${esc(planId)}" title="Beschriftungen wie K 3A/2 im Plan lesen und daraus einen Entwurf des Lautsprecherverzeichnisses anlegen">Lautsprecher erkennen …</button>` : ''}${p.kopieVon ? '' : `<button class="b klein" data-a="plAblegen" data-plan="${esc(planId)}" title="Den Plan, wie er gerade zu sehen ist, als PDF unter Dokumente › Dateien und als Planstand ablegen">Unter Dokumente ablegen …</button>`}${n > 1 ? `<button class="b" data-a="plSeite" data-d="-1" ${ZUSTAND.seite <= 1 ? 'disabled' : ''}>‹</button><span>Seite ${ZUSTAND.seite} / ${n}</span><button class="b" data-a="plSeite" data-d="1" ${ZUSTAND.seite >= n ? 'disabled' : ''}>›</button>` : ''}</div></div>
     <div class="planleiste"><b class="pl-gruppe">Ansicht</b><div class="werkzeug planwerkzeug" id="pl-ansicht">
       <label class="pw-feld">Plan abdunkeln <input type="range" id="pl-dunkel" min="0" max="80" value="${ZUSTAND.dunkel}" data-i="plDunkel"></label>
       <span class="zoomwahl pw-feld"><span class="pw-name">Zoom</span><button class="b klein" data-a="plZoom" data-d="-1" title="Verkleinern (−)" ${ZUSTAND.zoom <= 1 ? 'disabled' : ''}>−</button><span id="pl-zoomwert">${Math.round(ZUSTAND.zoom * 100)} %</span><button class="b klein" data-a="plZoom" data-d="1" title="Vergrößern (+)" ${ZUSTAND.zoom >= 8 ? 'disabled' : ''}>＋</button><button class="b klein" data-a="plZoom" data-d="0" title="Ganzen Plan zeigen (0)" ${ZUSTAND.zoom > 1 ? '' : 'disabled'}>Einpassen</button></span></div>
@@ -132,7 +147,7 @@ export async function planAnsicht(el, planId, o = {}) {
       <div class="pv-zeile"><span class="pv-name">Messung</span><div class="pv-felder"><label class="pw-feld">Messart <select id="pl-vmart" data-c="plVorM" data-k="art">${Object.entries(P.MESSARTEN).map(([k, t]) => `<option value="${k}" ${ZUSTAND.vorM.art === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
         ${schalter('pl-vmdirekt', 'plVorMSchalter', ZUSTAND.vorM.direkt, 'ohne Rückfrage setzen', 'Aus: Beim Setzen fragt ein Fenster nach Ort und Messwerten. An: Antippen setzt den Messpunkt sofort mit der nächsten Nummer.', 'data-k="direkt"')}</div></div>
       <small class="mut pw-breit" id="pl-vmhin">${messPid(p.anlage) ? 'Die Messpunkte stehen auch in der Messliste der laufenden Inbetriebnahme (Reiter Schallmessung).' : 'Ohne laufende Inbetriebnahme bleiben die Messwerte am Marker.'}</small></div></details></div>` : ''}</div>
-    <div class="planflaeche" id="pl-flaeche" data-plan="${esc(planId)}" data-seite="${ZUSTAND.seite}"${vorHoehe ? ` style="min-height:${vorHoehe}px"` : ''}><div class="planinhalt" id="pl-inhalt" style="width:${ZUSTAND.zoom * 100}%"><img id="pl-bild" alt="Plan" draggable="false" style="opacity:${(100 - ZUSTAND.dunkel) / 100}"><svg id="pl-svg" viewBox="0 0 1000 ${Math.round(1000 * ZUSTAND.r)}">${sicht.map(m => markerSvg(m, m === ziel, geprueft)).join('')}</svg></div></div>
+    <div class="planflaeche" id="pl-flaeche" tabindex="0" role="group" aria-label="Plan, mit den Pfeiltasten verschieben" data-plan="${esc(planId)}" data-seite="${ZUSTAND.seite}"${vorHoehe ? ` style="min-height:${vorHoehe}px"` : ''}><div class="planinhalt" id="pl-inhalt" style="width:${ZUSTAND.zoom * 100}%"><img id="pl-bild" alt="Plan" draggable="false" style="opacity:${(100 - ZUSTAND.dunkel) / 100}"><svg id="pl-svg" viewBox="0 0 1000 ${Math.round(1000 * ZUSTAND.r)}">${sicht.map(m => markerSvg(m, m === ziel, geprueft)).join('')}</svg></div></div>
     <p class="mut klein">${sicht.length} von ${M.length} Markern sichtbar. ${ed ? 'Marker antippen für Details, ziehen zum Verschieben.' : ''} Zoomen: ＋/−, zwei Finger oder Strg + Mausrad; verschieben durch Ziehen auf dem Plan.</p>
     ${notizListe(sicht)}${p.kopieVon ? '' : messTabelleHtml({ anlage: p.anlage, pruefung: messPid(p.anlage), plan: planId })}${p.kopieVon ? '' : geraeteHtml(planId, ZUSTAND.zeigen, ed)}`;
   const sid = (p.seiten || [])[ZUSTAND.seite - 1];
@@ -150,6 +165,10 @@ export async function planAnsicht(el, planId, o = {}) {
   else if (ZUSTAND.mitte && fl) { const { cx, cy } = ZUSTAND.mitte; ZUSTAND.mitte = null; requestAnimationFrame(() => { fl.scrollLeft = cx * fl.scrollWidth - fl.clientWidth / 2; fl.scrollTop = cy * fl.scrollHeight - fl.clientHeight / 2; }); }
   binden(planId, ed);
 }
+const MIT_NR = ['melder', 'lautsprecher'];
+/** Felder und Prüfung der Nummer eines Lautsprechers */
+const LS_FELDER = (vor = '') => [['linie', 'Linie', 'text', { max: 8, platz: 'z. B. 3A', pflicht: true, std: vor.split('/')[0] }], ['nr', 'Nummer', 'zahl', { pflicht: true, std: vor.split('/')[1] || '' }]];
+const lsRef = v => { const l = LS.lesenLs(`${v.linie}/${v.nr}`, true); if (!l) throw new Error('Bitte Linie (z. B. 3A) und Nummer des Lautsprechers angeben.'); return `${l.kreis}/${l.nr}`; };
 let FARBEN = {}, DOPPELT = new Set();
 /** Adresse (blob:-URL) je Planseite, damit das Bild beim Neuzeichnen sofort da ist */
 const BILDURL = new Map();
@@ -166,7 +185,7 @@ const bezugText = m => { const r = m.ref && hol(m.ref); return m.art === 'aufgab
 function markerSvg(m, hervor, geprueft) {
   const art = m.art || m.ebene, eb = FARBEN[m.ebene] || {}, fb = esc(eb.farbe || P.FARBE[art] || '#888');
   const x = m.x * 1000, y = m.y * 1000 * ZUSTAND.r, nr = String(m.ref || m.nr || '').split('/').pop(), cls = `marker ebene-${art}${hervor ? ' hervor' : ''}${m.ref && geprueft.has(m.ref) ? ' geprueft' : ''}`;
-  const t = `${eb.name || P.EBENENARTEN[art] || ''}${art === 'melder' && m.ref ? ' ' + m.ref : ''}${m.typ ? ' · ' + m.typ : ''}${m.zusatz ? ' · ' + P.zusatzName(m.zusatz) : ''}${bezugText(m) ? ' · ' + bezugText(m) : ''}${art === 'messpunkt' ? messTitel(m) : ''}${m.adr && P.hatAdresse(m) ? ' · Adresse/SN ' + m.adr : ''}${m.notiz && art !== 'datei' ? ' · ' + m.notiz : ''}`;
+  const t = `${eb.name || P.EBENENARTEN[art] || ''}${MIT_NR.includes(art) && m.ref ? ' ' + m.ref : ''}${m.typ && art !== 'lautsprecher' ? ' · ' + m.typ : ''}${m.zu ? ' · auch ' + m.zu : ''}${m.zusatz ? ' · ' + P.zusatzName(m.zusatz) : ''}${bezugText(m) ? ' · ' + bezugText(m) : ''}${art === 'messpunkt' ? messTitel(m) : ''}${m.adr && P.hatAdresse(m) ? ' · Adresse/SN ' + m.adr : ''}${m.notiz && art !== 'datei' ? ' · ' + m.notiz : ''}`;
   let g;
   if (art === 'aufgabe') g = `<rect x="-10" y="-10" width="20" height="20" rx="4" fill="${fb}"/><text y="5" text-anchor="middle" font-size="12" fill="#fff">A</text>`;
   else if (art === 'mangel') g = `<path d="M0 -12 L12 10 L-12 10 Z" fill="${fb}"/><text y="7" text-anchor="middle" font-size="12" fill="#fff">!</text>`;
@@ -196,7 +215,7 @@ function notizListe(sicht) {
   const N = sicht.filter(m => String(m.notiz || '').trim() && !['frei', 'datei'].includes(m.art || m.ebene));
   if (!N.length) return '';
   const L = N.map(m => [m, P.beschriftung(m, { nr: true, notiz: true }, 24)]).sort((a, b) => String(a[0].ref || '').localeCompare(String(b[0].ref || ''), 'de', { numeric: true }));
-  return `<details class="notizliste" ${L.some(([, b]) => b.gekuerzt) ? 'open' : ''}><summary>Notizen auf dieser Seite (${N.length})</summary><ul>${L.map(([m]) => `<li><a href="javascript:void 0" data-a="plMarkerZeigen" data-id="${esc(m.id)}">${esc(m.ref || (FARBEN[m.ebene] || {}).name || 'Notiz')}</a> ${esc(m.notiz)}</li>`).join('')}</ul></details>`;
+  return `<details class="notizliste" ${L.some(([, b]) => b.gekuerzt) ? 'open' : ''}><summary>Notizen auf dieser Seite (${N.length})</summary><ul>${L.map(([m]) => `<li><a href="javascript:void 0" data-a="plMarkerZeigen" data-id="${esc(m.id)}">${esc(m.ref || (FARBEN[m.ebene] || {}).name || 'Notiz')}</a> ${escz(m.notiz)}</li>`).join('')}</ul></details>`;
 }
 function binden(planId, ed) {
   const svg = $('#pl-svg'); if (!svg) return;
@@ -256,6 +275,11 @@ async function markerNeu(planId, x, y) {
   /** Adresse für den nächsten Melder-Marker, wenn gezählt wird ('' = keine: Zählung aus, leer, nicht numerisch oder Max.-Adresse überschritten) */
   const adrVorschlag = () => V.adrAn ? P.adrWeiter({ naechste: V.adr, max: V.adrMax }).adr : '';
   /** Melder-Marker bilden und speichern; der Melder muss noch nicht angelegt sein (Wunsch 11.12.2026). Danach MG oder Nr. weiterzählen. */
+  const lautsprecherSetzen = v => {
+    const ref = lsRef(v), [kreis, nr] = ref.split('/'); if (markerVon(planId).some(m => m.ref === ref && (m.art || m.ebene) === 'lautsprecher')) throw new Error(`Lautsprecher ${ref} liegt schon auf diesem Plan.`);
+    const id = speichere('marker', null, P.markerBilden({ plan: planId, anlage: LP.saaVon(planId)[0]?.id || p.anlage, seite: ZUSTAND.seite, x, y, ebene, ref, typ: 'LSP', notiz: v.notiz, von: S.benutzer.name }, art));
+    LP.insVerzeichnis(planId, [{ kreis, nr: +nr }]); ZUSTAND.vorLs = `${kreis}/${+nr + 1}`; return id;
+  };
   const melderSetzen = v => {
     const ref = P.meldeRef(v.mg, v.nr), adr = P.adrPruefen(v.adr);
     if (ref && markerVon(planId).some(m => m.ref === ref && (m.art || m.ebene) === 'melder')) throw new Error(`Für Melder ${ref} liegt schon ein Marker auf diesem Plan – verschiebe ihn statt einen zweiten zu setzen.`);
@@ -273,16 +297,18 @@ async function markerNeu(planId, x, y) {
     UI.neuZeichnen(); return;
   }
   if (art === 'messpunkt') return messpunktNeu(p, planId, x, y, ebene);
-  const F_ = art === 'aufgabe' ? [['ref', 'Aufgabe', 'wahl', { werte: AU.map(x => [x.id, x.titel]), pflicht: true }], ['notiz', 'Notiz', 'text', { max: 200 }]]
-    : art === 'mangel' ? [['ref', 'Mangel', 'wahl', { werte: MA.map(m => [m.id, `${F.mangelOrt(m)}: ${m.text}`]), pflicht: true }], ['notiz', 'Notiz', 'text', { max: 200 }]]
+  const F_ = art === 'aufgabe' ? [['ref', 'Aufgabe', 'wahl', { werte: AU.map(x => [x.id, x.titel]), pflicht: true }], ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 200 }]]
+    : art === 'mangel' ? [['ref', 'Mangel', 'wahl', { werte: MA.map(m => [m.id, `${F.mangelOrt(m)}: ${m.text}`]), pflicht: true }], ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 200 }]]
     : art === 'datei' ? [['ref', 'Foto / Dokument', 'wahl', { werte: DT.map(f => [f.id, `${f.name} (${f.kat || ''})`]), pflicht: true }]]
     : art === 'frei' ? [['notiz', 'Text', 'text', { pflicht: true, max: 80 }]]
-    : art === 'melder' ? [['mg', 'Meldegruppe', 'zahl', { std: V.mg, hilfe: 'leer lassen = Marker ohne Melder' }], ['nr', 'Meldernummer', 'zahl', { std: V.nr }], ['typ', 'Vorgesehener Meldertyp', 'wahl', { gruppen: TYPGRUPPEN(), pflicht: true, std: V.typ }], ['zusatz', 'Zusatz', 'wahl', { werte: P.ZUSATZ.slice(1), std: V.zusatz }], ['adr', 'Adresse/SN', 'text', { max: 6, std: adrVorschlag(), hilfe: V.adrAn ? `höchstens 6 Zeichen · gezählt wird bis ${V.adrMax || 'ohne Grenze'}` : 'höchstens 6 Zeichen' }], ['notiz', 'Notiz', 'text', { max: 200 }]]
+    : art === 'melder' ? [['mg', 'Meldegruppe', 'zahl', { std: V.mg, hilfe: 'leer lassen = Marker ohne Melder' }], ['nr', 'Meldernummer', 'zahl', { std: V.nr }], ['typ', 'Vorgesehener Meldertyp', 'wahl', { gruppen: TYPGRUPPEN(), pflicht: true, std: V.typ }], ['zusatz', 'Zusatz', 'wahl', { werte: P.ZUSATZ.slice(1), std: V.zusatz }], ['adr', 'Adresse/SN', 'text', { max: 6, std: adrVorschlag(), hilfe: V.adrAn ? `höchstens 6 Zeichen · gezählt wird bis ${V.adrMax || 'ohne Grenze'}` : 'höchstens 6 Zeichen' }], ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 200 }]]
+    : art === 'lautsprecher' ? [...LS_FELDER(ZUSTAND.vorLs || ''), ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 200 }]]
     : [['notiz', 'Notiz', 'textlang', { pflicht: true }]];
   const ok = await dialog(`${eb.name || P.EBENENARTEN[art]}: Marker setzen`, `<div class="raster">${felder(F_, {}, 'mk-')}</div>`, {
     beiOk: d => {
       pflicht(d); const v = lesen(d);
       if (art === 'melder') return melderSetzen(v);
+      if (art === 'lautsprecher') return lautsprecherSetzen(v);
       if (art === 'datei') v.notiz = (DT.find(f => f.id === v.ref) || {}).name || '';
       const m = P.markerBilden({ plan: planId, anlage: p.anlage, seite: ZUSTAND.seite, x, y, ebene, darstellung: ZUSTAND.darstellung, ...v, ref: v.ref || '', von: S.benutzer.name }, art);
       return speichere('marker', null, m);
@@ -323,12 +349,12 @@ async function markerDetails(id) {
   const fehlt = art === 'melder' && m.ref && !KONTEXT.melder(m.anlage || hol(m.plan)?.anlage).some(x => x.key === m.ref), T = P.meldeTeile(m.ref);
   const mp = art === 'messpunkt', satz = mp ? messSatz(m) : null, mw = satz || m, mart = m.mart || satz?.art || 'schall';
   const mb = mp && mart !== 'stipa' && String(mw.alarm ?? '') !== '' ? ME.bewerteSchall(mw) : null;
-  const ok = await dialog(`${(FARBEN[m.ebene] || {}).name || P.EBENENARTEN[art] || ''}${art === 'melder' && m.ref ? ' ' + m.ref : bezugText(m) ? ': ' + bezugText(m) : ''}`, `<dl class="daten">${mp ? `<dt>Messpunkt</dt><dd>Nr. ${esc(m.nr || '')} · ${esc(P.MESSARTEN[mart] || '')}${satz ? ' · in der Messliste der Inbetriebnahme' : ''}</dd>${mb ? `<dt>Bewertung</dt><dd class="${mb.ok ? '' : 'rot'}">${mb.ok ? 'bestanden' : 'nicht bestanden: ' + esc(mb.gruende.join('; '))}</dd>` : ''}` : ''}${m.typ ? `<dt>Meldertyp</dt><dd>${esc(F.melderTypName(m.typ))} (${esc(m.typ)})</dd>` : ''}${m.zusatz ? `<dt>Zusatz</dt><dd>${esc(P.zusatzName(m.zusatz))}</dd>` : ''}${m.adr && !mp ? `<dt>Adresse/SN</dt><dd>${esc(m.adr)}</dd>` : ''}${m.notiz && !mp ? `<dt>Notiz</dt><dd>${esc(m.notiz)}</dd>` : ''}${fehlt ? '<dt>Melder</dt><dd>noch nicht angelegt – der Marker wird verknüpft, sobald es den Melder gibt</dd>' : ''}<dt>Gesetzt von</dt><dd>${esc(m.von || '')}</dd></dl>
-    ${ed ? `<div class="raster">${felder([...(art === 'melder' ? [['mg', 'Meldegruppe', 'zahl'], ['nr', 'Meldernummer', 'zahl'], ['typ', 'Meldertyp', 'wahl', { gruppen: TYPGRUPPEN() }], ['darstellung', 'Darstellung', 'wahl', { werte: Object.entries(P.DARSTELLUNG) }]] : []), ...(art === 'melder' ? [['symbol', 'Symbol tauschen', 'wahl', { gruppen: symbolListe(), symbolwahl: true }], ['farbe', 'Farbe (Original)', 'text', { max: 9, platz: '#c62828' }]] : []), ...(mp ? messFelder(mart) : [...(!P.hatAdresse(m) ? [] : [['adr', 'Adresse/SN', 'text', { max: 6, hilfe: 'höchstens 6 Zeichen, muss nicht eindeutig sein' }]]), ['notiz', 'Notiz', 'text', { max: 200 }]])], { ...T, adr: m.adr, typ: m.typ, darstellung: m.darstellung, symbol: m.symbol || m.typ, farbe: m.farbe, notiz: m.notiz, ...(mp ? { ort: mw.ort, schlaf: mw.schlaf, ruhe: mw.ruhe, alarm: mw.alarm, sti: mw.sti } : {}) }, 'md-')}</div>` : ''}`, {
+  const ok = await dialog(`${(FARBEN[m.ebene] || {}).name || P.EBENENARTEN[art] || ''}${MIT_NR.includes(art) && m.ref ? ' ' + m.ref : bezugText(m) ? ': ' + bezugText(m) : ''}`, `<dl class="daten">${mp ? `<dt>Messpunkt</dt><dd>Nr. ${esc(m.nr || '')} · ${esc(P.MESSARTEN[mart] || '')}${satz ? ' · in der Messliste der Inbetriebnahme' : ''}</dd>${mb ? `<dt>Bewertung</dt><dd class="${mb.ok ? '' : 'rot'}">${mb.ok ? 'bestanden' : 'nicht bestanden: ' + esc(mb.gruende.join('; '))}</dd>` : ''}` : ''}${m.zu ? `<dt>Zweiter Kreis</dt><dd>${esc(m.zu)}</dd>` : ''}${m.typ && art !== 'lautsprecher' ? `<dt>Meldertyp</dt><dd>${esc(F.melderTypName(m.typ))} (${esc(m.typ)})</dd>` : ''}${m.zusatz ? `<dt>Zusatz</dt><dd>${esc(P.zusatzName(m.zusatz))}</dd>` : ''}${m.adr && !mp ? `<dt>Adresse/SN</dt><dd>${esc(m.adr)}</dd>` : ''}${m.notiz && !mp ? `<dt>Notiz</dt><dd>${escz(m.notiz)}</dd>` : ''}${fehlt ? '<dt>Melder</dt><dd>noch nicht angelegt – der Marker wird verknüpft, sobald es den Melder gibt</dd>' : ''}<dt>Gesetzt von</dt><dd>${esc(m.von || '')}</dd></dl>
+    ${ed ? `<div class="raster">${felder([...(art === 'lautsprecher' ? LS_FELDER(m.ref) : []), ...(art === 'melder' ? [['mg', 'Meldegruppe', 'zahl'], ['nr', 'Meldernummer', 'zahl'], ['typ', 'Meldertyp', 'wahl', { gruppen: TYPGRUPPEN() }], ['darstellung', 'Darstellung', 'wahl', { werte: Object.entries(P.DARSTELLUNG) }]] : []), ...(art === 'melder' ? [['symbol', 'Symbol tauschen', 'wahl', { gruppen: symbolListe(), symbolwahl: true }], ['farbe', 'Farbe (Original)', 'text', { max: 9, platz: '#c62828' }]] : []), ...(mp ? messFelder(mart) : [...(!P.hatAdresse(m) ? [] : [['adr', 'Adresse/SN', 'text', { max: 6, hilfe: 'höchstens 6 Zeichen, muss nicht eindeutig sein' }]]), ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 200 }]])], { ...T, adr: m.adr, typ: m.typ, darstellung: m.darstellung, symbol: m.symbol || m.typ, farbe: m.farbe, notiz: m.notiz, ...(mp ? { ort: mw.ort, schlaf: mw.schlaf, ruhe: mw.ruhe, alarm: mw.alarm, sti: mw.sti } : {}) }, 'md-')}</div>` : ''}`, {
     knoepfe: `${offenbar ? '<button class="b" value="oeffnen">Öffnen</button>' : ''}${art === 'messpunkt' && m.pruefung ? '<button class="b" value="liste">Zur Messliste</button>' : ''}${ed ? '<button class="b gefahr" value="weg">Entfernen</button><button type="button" class="b" data-zu>Schließen</button><button class="b primaer" value="ok">Speichern</button>' : '<button class="b primaer" value="zu">Schließen</button>'}`,
     beiOk: d => {
-      const v = lesen(d), ref = art === 'melder' ? P.meldeRef(v.mg, v.nr) : null;
-      if (ref && ref !== m.ref && markerVon(m.plan).some(x => x.id !== id && x.ref === ref && (x.art || x.ebene) === 'melder')) throw new Error(`Für Melder ${ref} liegt schon ein Marker auf diesem Plan.`);
+      const v = lesen(d), ref = art === 'melder' ? P.meldeRef(v.mg, v.nr) : art === 'lautsprecher' ? lsRef(v) : null;
+      if (ref && ref !== m.ref && markerVon(m.plan).some(x => x.id !== id && x.ref === ref && (x.art || x.ebene) === art)) throw new Error(`Für ${art === 'melder' ? 'Melder' : 'Lautsprecher'} ${ref} liegt schon ein Marker auf diesem Plan.`);
       if (art === 'melder' && v.farbe && !/^#[0-9a-f]{6}$/i.test(v.farbe)) throw new Error('Farbe als #rrggbb angeben.');
       if (mp) {   // Messwerte: in der Messliste der Inbetriebnahme, sonst am Marker
         const w = messWerte(v, mart);
@@ -336,7 +362,8 @@ async function markerDetails(id) {
         speichere('marker', id, { notiz: v.notiz || '', mart, ...(satz ? {} : w) }); return;
       }
       const adr = !P.hatAdresse(m) ? m.adr || '' : P.adrPruefen(v.adr);
-      speichere('marker', id, { adr, darstellung: v.darstellung || m.darstellung || 'symbol', ...(art === 'melder' ? { ref, typ: v.typ || m.typ, symbol: v.symbol && v.symbol !== v.typ ? v.symbol : '', farbe: v.farbe || '' } : {}), notiz: v.notiz || '' });
+      speichere('marker', id, { adr, darstellung: v.darstellung || m.darstellung || 'symbol', ...(art === 'melder' ? { ref, typ: v.typ || m.typ, symbol: v.symbol && v.symbol !== v.typ ? v.symbol : '', farbe: v.farbe || '' } : art === 'lautsprecher' ? { ref, ...(ref !== m.ref ? { zu: '' } : {}) } : {}), notiz: v.notiz || '' });
+      if (art === 'lautsprecher' && ref !== m.ref) { const [kreis, nr] = ref.split('/'), S = LP.saaVon(m.plan); LP.insVerzeichnis(m.plan, [{ kreis, nr: +nr }], (S.find(a => a.id === m.anlage) || S[0])?.id); }
       if (adr && adr !== m.adr) adrMelden(id);
     }
   });
@@ -445,7 +472,7 @@ export async function planAblegen(planId) {
   }
 }
 A.plAblegen = async el => { const id = el.dataset.plan;
-  if (!await frage('Unter Dokumente ablegen', 'Abgelegt wird, was gerade zu sehen ist (Seite, Ebenen, Filter, Beschriftung, Abdunkelung): als PDF unter Dokumente › Dateien (Kategorie „Plan“) und als Planstand mit Revisionsnummer.', 'Ablegen')) return;
+  if (!await frage('Unter Dokumente ablegen', ['Abgelegt wird der Plan genau so, wie du ihn gerade siehst.', ['plus', 'PDF', 'Dokumente › Dateien', 'Kategorie „Plan“'], ['plus', 'Planstand', 'Pläne › Planstände', 'mit Revisionsnummer']], 'Ablegen')) return;
   try { const r = await planAblegen(id); toast(r.meldung, r.pdf ? 'ok' : 'warn'); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); };
 /** Abgelegte Planstände einer Anlage (gesperrte Kopien), neueste zuerst */
 export const planstaendeVon = aid => { const ob = hol(aid)?.objekt; return liste('plan', p => (p.anlage === aid || (ob && p.objekt === ob)) && p.kopieVon).sort(P.planstandFolge); };

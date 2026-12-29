@@ -4,14 +4,16 @@
 const BEGONNEN = ['laeuft', 'pausiert'];
 /** Adresse eines Schritts innerhalb des Auftrags (wie ablaufleiste.js schrittZiel) */
 const zielVon = s => !s ? '' : s.stand !== 'fehlt' && s.vorgang ? 'phase-' + s.vorgang : s.art === 'arbeiten' ? 'bericht' : s.art === 'doku' ? 'dokumente' : 'schritt-' + s.id;
+/** Schritt, an dem der Auftrag steht: der laufende, sonst der pausierte, sonst der nächste geplante (ohne Abschluss). „Arbeiten“ läuft oft nebenher (offene Aufgaben, Nachweise): ein anderer laufender Schritt geht vor */
+export const aktuellerSchritt = kette => { const S = (kette || []).filter(s => s && s.art !== 'abschluss'); const mit = st => S.find(x => x.stand === st && x.art !== 'arbeiten') || S.find(x => x.stand === st); return mit('laeuft') || mit('pausiert') || S.find(x => x.stand === 'geplant') || null; };
 /** termine = [{ datum, zeit, auftrag }] (eigene) · auftraege = [{ id, nummer, titel, objekt, ort, stand }] (eigene, stand = Ablaufstand) · ketten = { id: kette } ·
  *  heute = 'JJJJ-MM-TT' · gesehen = Menge der auf diesem Gerät geöffneten Aufträge
  *  → [{ zeit, auftrag, nummer, titel, objekt, ort, kette, schritt, ziel, knopf: 'Weiterarbeiten' | 'Öffnen', neu }] */
 export function heuteKarten({ termine = [], auftraege = [], ketten = {}, heute = '', gesehen = new Set() } = {}) {
   const A = new Map((auftraege || []).filter(a => a && a.stand !== 'gemeldet' && a.stand !== 'abgeschlossen').map(a => [a.id, a])), L = [], drin = new Set();
   const karte = (a, zeit) => {
-    const KE = ((ketten || {})[a.id] || []).filter(Boolean), S = KE.filter(s => s.art !== 'abschluss');
-    const s = S.find(x => x.stand === 'laeuft') || S.find(x => x.stand === 'pausiert') || S.find(x => x.stand === 'geplant') || null;
+    const KE = ((ketten || {})[a.id] || []).filter(Boolean);
+    const s = aktuellerSchritt(KE);
     const begonnen = !!s && BEGONNEN.includes(s.stand) || a.stand === 'arbeit' || a.stand === 'pausiert';
     return { zeit: zeit || '', auftrag: a.id, nummer: a.nummer || '', titel: a.titel || '', objekt: a.objekt || '', ort: a.ort || '', kette: KE, schritt: s ? s.name : '', ziel: zielVon(s), knopf: begonnen ? 'Weiterarbeiten' : 'Öffnen', neu: !gesehen.has(a.id) };
   };

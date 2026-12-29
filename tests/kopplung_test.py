@@ -149,6 +149,8 @@ try:
     pruefe(hol(GER, T, "a1")["d"]["name"] == "BMZ Halle" and hol(GER, T, "n1")["d"]["text"] == "vom Server" and hol(GER, T, "k1")["d"]["nr"] == "1001", "Daten des Servers liegen auf dem Gerät")
     s, x = req(GER, "/api/dateien/" + F1, None, T); pruefe(s == 200 and x == b"%PDF-1.4 Serverdatei", "Datei des Servers liegt auf dem Gerät")
     s, x = req(GER, "/api/techniker", None, T); pruefe({"Ada Admin", "Tom Tech"} <= {b["name"] for b in x["liste"]}, "Namen aller Konten für die Auswahl")
+    s, x = req(HOST, "/api/benutzer", {"login": "spaeter", "name": "Sina Später", "rolle": "Techniker", "passwort": "abcdefgh1"}, A); pruefe(s in (200, 201), "Konto nach dem Koppeln am Server angelegt", x)
+    jetzt(T); s, x = req(GER, "/api/techniker", None, T); pruefe("Sina Später" in {b["name"] for b in x["liste"]}, "nach dem nächsten Abgleich kennt das Gerät das neue Konto")
     roh = [r[0] for r in con.execute("SELECT d FROM g_daten")]
     pruefe(roh and all(v.startswith("sbw:") for v in roh) and not any("Kunde Eins" in v or "BMZ Halle" in v for v in roh), "Gerät: Inhalte der Datenbank liegen verschlüsselt", roh[:1])
     with open(os.path.join(GDATEN, "dateien", F1[:2], F1), "rb") as fh:
@@ -245,7 +247,8 @@ try:
     pruefe(hdb.execute("SELECT weg FROM daten WHERE id='m5'").fetchone()[0] == 1, "Server: m5 bleibt gelöscht")
     pruefe(hdb.execute("SELECT COUNT(*) FROM konflikte WHERE datensatz='m5' AND feld='text' AND verworfen=?", (json.dumps("ohne Netz geändert", ensure_ascii=False),)).fetchone()[0] == 1, "Server: Fassung des Geräts als Konflikt aufgehoben")
     hdb.close()
-    pruefe(hol(GER, T, "m5").get("weg") is True, "Gerät: m5 ist danach auch dort gelöscht", hol(GER, T, "m5"))
+    # Die Ablehnung kommt mit dem Senden, die Löschung erst mit dem Abholen danach: darauf warten
+    warte(lambda: hol(GER, T, "m5").get("weg") is True, "Gerät: m5 ist danach auch dort gelöscht")
     pruefe(con.execute("SELECT COUNT(*) FROM g_hub_aus WHERE id='m5'").fetchone()[0] == 0, "Gerät: nichts mehr vorgemerkt")
     s, x = req(GER, "/api/sync", {"aenderungen": [{"id": "m5", "art": "mangel", "basis": 0, "felder": {"text": "zurück"}, "wiederherstellen": True}]}, T)
     pruefe(s == 200 and x["fehler"] and x["fehler"][0]["code"] == 403, "Gerät: Techniker darf nicht wiederherstellen (schon am Gerät abgelehnt)", x)

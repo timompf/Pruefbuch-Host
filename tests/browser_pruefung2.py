@@ -43,9 +43,9 @@ with sync_playwright() as p:
     # Lastenheft 16.12.2026 (1.0): Anlagentechnik nur über einen Vorgang – hier als Administrator „ohne Vorgang ändern“
     pg.evaluate("async () => { (await import('./js/anlage.js')).ohneVorgangFreigeben('a1'); (await import('./js/kern.js')).UI.neuZeichnen(); }")
     pg.click("text=＋ Netzteil"); d = pg.locator("dialog[open]")
-    d.locator("#f-ort").fill("Unterverteiler"); d.locator("#f-ah").select_option("7"); d.locator("#f-anz").fill("2"); d.locator("#f-ub").select_option("24")
+    d.locator("#f-ort").fill("Unterverteiler"); d.locator("#f-ah").select_option("7"); d.locator("#f-anz").fill("2"); d.locator('[name="nt-ub"][value="24"]').check()
     d.locator("#f-din").select_option("72"); d.locator("#f-ir").fill("100"); d.locator("#f-ia").fill("400"); d.locator("#f-einbau").fill("2020-01-15"); ok(pg)
-    expect(pg.locator("td", has_text="Akkutausch fällig").first).to_be_visible()
+    expect(pg.locator(".sl-zeile", has_text="Unterverteiler").get_by_text("fällig seit 15.01.2024").first).to_be_visible()
 
     # Prüfung 1: Q4, Melderprüfung zeigt übernommene Prüfmarken Q1
     pg.goto(URL + "/#/anlage/a1"); pg.click("#an-haupt"); ok(pg)
@@ -91,7 +91,7 @@ with sync_playwright() as p:
         d.locator(f'.suchwahl[data-art="{art}"] [data-a="swWahl"]').click(); pg.locator(".sw-treffer").first.click(); time.sleep(0.3)
     d.locator("#a-typ").select_option("EMA"); d.locator("#a-bez").fill("EMA Haus A"); d.locator("#a-vertrag").select_option("Basis"); ok(pg)
     expect(pg.locator("h1", has_text="EMA Haus A")).to_be_visible(); frei(pg)
-    pg.click("text=＋ Meldegruppe"); d = pg.locator("dialog[open]")
+    pg.click('.unterreiter a[href$="/gruppen"]'); pg.click("text=＋ Meldegruppe"); d = pg.locator("dialog[open]")
     expect(d.locator("#f-typ")).to_have_count(0)                                  # keine Brandmelder-Art bei der EMA
     d.locator("#mw-bis").fill("3"); d.locator("#f-text").fill("EG Fenster"); ok(pg)
     pg.locator('#at-matrix [data-a="melderEinzeln"]').first.click(); d = pg.locator("dialog[open]")   # seit der Liste vom 13.12.2026: Klick auf einen Melder der Matrix

@@ -27,6 +27,15 @@ U = aufbauen(anlage={"kunde": "k1", "bez": "BMZ Halle", "anr": "4711", "vertrag"
     MG("mH1", "a1", "Melder 1/2 verschmutzt"), MG("mH2", "a1", "Akku älter als 4 Jahre"), MG("mH3", "a6", "FSD-Heizung ohne Funktion"),
     E("auH1", "auftrag", {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-2026-900", "titel": "Melder tauschen", "datum": "2026-12-01", "status": "offen"}),
 ))
+# Kontrast der Beschriftung je Stand; „opacity“ wird eingerechnet
+KONTRAST = """() => { const farbe = t => { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = t; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; };
+  const hell = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+  const feld = document.querySelector('table.ue .qfelder'), aus = {};
+  for (const s of ['ok', 'plan', 'offen', 'strich']) { const q = document.createElement('span'); q.className = 'q ' + s; q.innerHTML = '<small>Q1</small><b>–</b>'; feld.append(q);
+    const t = q.firstChild, o = +getComputedStyle(t).opacity; let e = q, h; while ((h = farbe(getComputedStyle(e).backgroundColor))[3] < 255 && e.parentElement) e = e.parentElement;
+    const v = farbe(getComputedStyle(t).color).slice(0, 3).map((x, i) => x * o + h[i] * (1 - o)), [a, b] = [hell(v), hell(h.slice(0, 3))].sort((x, y) => y - x);
+    aus[s] = Math.round((a + .05) / (b + .05) * 100) / 100; q.remove(); }
+  return aus; }"""
 SICHT = """() => { scrollTo(0, 0); const Z = [...document.querySelectorAll('table.ue tbody tr')].map(e => e.getBoundingClientRect());
   return { ab: Math.round(Z[0].top), ganz: Z.filter(r => r.bottom <= innerHeight).length, mittel: Math.round(Z.reduce((s, r) => s + r.height, 0) / Z.length), n: Z.length,
            breit: document.documentElement.scrollWidth <= innerWidth }; }"""
@@ -62,9 +71,9 @@ try:
         L.pruefe(pg.evaluate(SICHTBAR, ".werkzeug select") == 0 and pg.evaluate(SICHTBAR, '[data-a="ueFilterAuf"]') == 1, "Handy: Jahr, Techniker, Filter, Sortierung sind eingeklappt, Knopf „Filter“ ist da")
         L.pruefe(pg.inner_text('[data-a="ueFilterAuf"]').strip() == "Filter", "Knopf heißt „Filter“, solange nichts gewählt ist", pg.inner_text('[data-a="ueFilterAuf"]'))
         pg.click('[data-a="ueFilterAuf"]'); pg.wait_for_timeout(300)
-        L.pruefe(pg.evaluate(SICHTBAR, ".werkzeug select") == 4 and pg.get_attribute('[data-a="ueFilterAuf"]', "aria-expanded") == "true", "Tipp auf „Filter“ zeigt die vier Auswahlfelder")
+        L.pruefe(pg.evaluate(SICHTBAR, ".werkzeug select") == 5 and pg.get_attribute('[data-a="ueFilterAuf"]', "aria-expanded") == "true", "Tipp auf „Filter“ zeigt die fünf Auswahlfelder")
         pg.select_option('select[data-c="ueTech"]', "Bernd Beispiel"); pg.wait_for_timeout(400)
-        L.pruefe(pg.evaluate("document.querySelectorAll('table.ue tbody tr').length") == 1 and pg.evaluate(SICHTBAR, ".werkzeug select") == 4, "Filter wirkt, die Auswahl bleibt offen")
+        L.pruefe(pg.evaluate("document.querySelectorAll('table.ue tbody tr').length") == 1 and pg.evaluate(SICHTBAR, ".werkzeug select") == 5, "Filter wirkt, die Auswahl bleibt offen")
         pg.click('[data-a="ueFilterAuf"]'); pg.wait_for_timeout(300)
         L.pruefe(pg.evaluate(SICHTBAR, ".werkzeug select") == 0 and "1" in pg.inner_text('[data-a="ueFilterAuf"]') and pg.locator('[data-a="ueFilterAuf"].aktiv').count() == 1,
                  "eingeklappt zeigt der Knopf, dass ein Filter gesetzt ist", pg.inner_text('[data-a="ueFilterAuf"]'))
@@ -105,13 +114,18 @@ try:
 
         # ---------- PC: Tabelle wie bisher
         pg.set_viewport_size({"width": 1300, "height": 900}); pg.goto(U.host + "/#/"); pg.wait_for_selector("#ue-suche"); pg.wait_for_timeout(500)
-        L.pruefe(pg.evaluate("!document.querySelector('table.ue').classList.contains('karten')") and pg.evaluate(SICHTBAR, ".werkzeug select") == 4 and pg.evaluate(SICHTBAR, '[data-a="ueFilterAuf"]') == 0
+        L.pruefe(pg.evaluate("!document.querySelector('table.ue').classList.contains('karten')") and pg.evaluate(SICHTBAR, ".werkzeug select") == 5 and pg.evaluate(SICHTBAR, '[data-a="ueFilterAuf"]') == 0
                  and pg.evaluate(SICHTBAR, '[data-a="ueLegende"]') == 0, "PC: Tabelle, Auswahlfelder offen, kein „Filter“- und kein „?“-Knopf")
         tp = pg.locator('table.ue tr[data-anlage="a1"]').inner_text()
         L.pruefe("Termin planen" in tp and "durchgeführt" in pg.inner_text("p.legende") and "Mängel" not in tp, "PC: „Termin planen“ und Legende wie bisher, Marken ohne Zusatzwort", tp)
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("#an-vorort")
         L.pruefe(pg.evaluate(Y, "#an-vorort") < pg.evaluate(Y, "#an-weitere"),
                  "PC: „Objekt und Kunden“ steht vor den weiteren Angaben")
+        # ---------- 29.12.2026: Beschriftung der Wartungsfelder ist hell und dunkel lesbar (mindestens 4,5:1)
+        pg.goto(U.host + "/#/"); pg.wait_for_selector("table.ue .qfelder .q")
+        for schema in ("light", "dark"):
+            pg.emulate_media(color_scheme=schema); pg.wait_for_timeout(300)
+            k = pg.evaluate(KONTRAST); L.pruefe(len(k) == 4 and min(k.values()) >= 4.5, f"Wartungsfelder {schema}: Kontrast der Beschriftung mindestens 4,5:1", k)
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

@@ -1,5 +1,5 @@
-// BMA Servicebuch – Listen und Auswertungen (Druck/CSV), Monatskalender mit eigenen Terminen, Statistik
-// Auswertungen, Kalender, Statistik, Wartungsverzeichnis, Akku-/Meldertausch.
+// BMA Servicebuch – Listen und Auswertungen (Druck/CSV), Monatskalender mit eigenen Terminen
+// Auswertungen, Kalender, Wartungsverzeichnis, Akku-/Meldertausch.
 import { A, UI, $, esc, de, heute, dialog, felder, lesen, pflicht, toast, sortDe, bereiche, mehrzahl, herunterladen, pad, frage, bestaetigen } from './kern.js';
 import { hol, liste, speichere, loesche, S } from './speicher.js';
 import * as F from './fach.js';
@@ -52,7 +52,7 @@ function bericht() {
       const M = F.melderVon(a); if (!M.length) continue;
       const st = F.jahresStand(a.id, LI.jahr), offen = M.filter(m => !st.has(m.key)); su += offen.length;
       const je = new Map(); for (const m of offen) { if (!je.has(m.mg)) je.set(m.mg, []); je.get(m.mg).push(+m.nr); }
-      r.zeilen.push([...anl(a), M.length, M.length - offen.length, offen.length, [...je].map(([mg, l]) => `${mg}/${bereiche(l)}`).join(' · ')]); r.links.push(`#/anlage/${a.id}/technik`);
+      r.zeilen.push([...anl(a), M.length, M.length - offen.length, offen.length, [...je].map(([mg, l]) => `${mg}/${bereiche(l)}`).join(' · ')]); r.links.push(`#/anlage/${a.id}/technik/gruppen`);
     }
     r.fuss = `${mehrzahl(su, 'Melder ist', 'Melder sind')} im Jahr ${LI.jahr} noch nicht geprüft.`;
   } else if (LI.bericht === 'meldertausch') {
@@ -62,7 +62,7 @@ function bericht() {
       const l = (g.melder || []).map(m => [m.nr, F.melderTausch(m.alter || g.alter, F.fristVon(g, a, m))]).filter(([, d]) => d && d <= LI.stichtag);
       if (!l.length) continue;
       for (const [, d] of l) { const j = Math.max(+d.slice(0, 4), jj()); je[j] = (je[j] || 0) + 1; }
-      r.zeilen.push([...anl(a), g.mg, g.art || '', g.frist ? g.frist + ' J.' : '', bereiche(l.map(x => +x[0])), l.length, de(l.map(x => x[1]).sort()[0])]); r.links.push(`#/anlage/${a.id}/technik`);
+      r.zeilen.push([...anl(a), g.mg, g.art || '', g.frist ? g.frist + ' J.' : '', bereiche(l.map(x => +x[0])), l.length, de(l.map(x => x[1]).sort()[0])]); r.links.push(`#/anlage/${a.id}/technik/gruppen`);
     }
     r.summen = { titel: 'Summen je Jahr (bereits Fällige im laufenden Jahr)', kopf: ['Jahr', 'Melder'], zeilen: Object.entries(je).sort().map(([j, n]) => [j, n]) };
   } else if (LI.bericht === 'akkutausch') {
@@ -71,7 +71,7 @@ function bericht() {
     for (const a of AL) for (const n of F.notstromDa(a) ? a.netz || [] : []) {
       const t = F.tauschAm(n.einbau); if (!t || t > LI.stichtag) continue;
       const anz = +n.anz || 1, j = Math.max(+t.slice(0, 4), jj()); je[j] = (je[j] || 0) + anz;
-      r.zeilen.push([...anl(a), n.ort || '', `${n.anz ? n.anz + ' × ' : ''}${n.ah ? n.ah + ' Ah' : ''} ${n.akku || ''}`.trim(), de(n.einbau), de(t)]); r.links.push(`#/anlage/${a.id}/technik`);
+      r.zeilen.push([...anl(a), n.ort || '', `${n.anz ? n.anz + ' × ' : ''}${n.ah ? n.ah + ' Ah' : ''} ${n.akku || ''}`.trim(), de(n.einbau), de(t)]); r.links.push(`#/anlage/${a.id}/technik/netz`);
     }
     r.summen = { titel: 'Summen je Jahr (bereits Fällige im laufenden Jahr)', kopf: ['Jahr', 'Akkus'], zeilen: Object.entries(je).sort().map(([j, n]) => [j, n]) };
   } else if (LI.bericht === 'protokolle') {
@@ -193,30 +193,3 @@ A.kaNeu = el => eigenerTermin(null, el.dataset.d || '');
 // Anlage im Termin-Dialog gewählt: weiter mit dem Termin der Anlage (Datum bleibt)
 A.etAnlage = el => { const d = el.closest('dialog'), aid = el.value, datum = $('#f-datum', d)?.value || ''; if (!aid) return; d._fertig(null); import('./app.js').then(m => m.terminDialog(aid, null, datum)); };
 A.kaTermin = el => { const t = hol(el.dataset.id); if (!t) return; if (!F.darf(1)) return; if (t.anlage) A.terminBearbeiten(el); else eigenerTermin(t); };
-
-// ---------------------------------------------------------------- Statistik
-export function statistikAnsicht(el) {
-  const j = LI.jahr, AL = F.anlagen(a => !a.ehemalig);
-  const typen = {}; for (const a of AL) typen[a.typ] = (typen[a.typ] || 0) + 1;
-  const melder = AL.reduce((s, a) => s + F.melderVon(a).length, 0);
-  const P = liste('pruefung', p => F.gueltig(p) && +p.jahr === j);
-  const proQ = [1, 2, 3, 4].map(q => {
-    let soll = 0, ist = 0; for (const a of AL) { const s = F.quartalStatus(a, j, q).s; if (s !== '-') soll++; if (s === 'ok') ist++; }
-    return { q, soll, ist, pr: P.filter(p => +p.quartal === q && !F.KEINE_WARTUNG.has(p.art)).length };
-  });
-  const E = liste('einsatz', e => (e.datum || '').startsWith(String(j)));
-  const proTech = {}; for (const p of P) { const T = [].concat(p.techniker || p.pruefer || []).filter(Boolean); for (const t of T.length ? new Set(T) : ['–']) proTech[t] = (proTech[t] || 0) + 1; }      // mehrere Techniker: je Person gezählt
-  const M = liste('mangel'), neu = M.filter(m => F.mangelSichtbar(m) && (m.datum || '').startsWith(String(j))).length, ab = M.filter(m => m.status === 'behoben' && (m.behoben?.datum || '').startsWith(String(j))).length;
-  const kachel = (zahl, text) => `<div class="kachel"><b>${zahl}</b><span>${esc(text)}</span></div>`;
-  const balken = (wert, max) => `<span class="balken"><i style="width:${max ? Math.round(wert / max * 100) : 0}%"></i></span>`;
-  const maxT = Math.max(0, ...Object.values(typen));
-  el.innerHTML = `<div class="titelzeile"><h1>Statistik</h1><select data-c="stJahr" aria-label="Jahr">${[jj() - 3, jj() - 2, jj() - 1, jj()].map(x => `<option ${x === j ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-    <div class="kacheln zahlkacheln">${kachel(liste('kunde', F.kundeWaehlbar).length, 'Kunden')}${kachel(liste('objekt').length, 'Objekte')}${kachel(AL.length, 'Anlagen')}${kachel(melder, 'Melder')}
-    ${kachel(liste('mangel', F.istOffen).length, 'offene Mängel')}${kachel(F.offeneAuftraege().length, 'offene Aufträge')}</div>
-    <div class="spalten dicht"><div class="karte"><h2>Anlagen nach Typ</h2><table class="liste eng kompakt">${Object.entries(typen).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<tr><td>${esc(F.typName(t))}</td><td class="zahl">${n}</td><td>${balken(n, maxT)}</td></tr>`).join('') || '<tr><td class="leer">Keine Anlagen</td></tr>'}</table></div>
-    <div class="karte"><h2>Wartungen ${j}</h2><table class="liste eng kompakt"><thead><tr><th>Quartal</th><th>Erledigt / Soll</th><th></th><th>Protokolle</th></tr></thead>${proQ.map(x => `<tr><td>Q${x.q}</td><td class="zahl">${x.ist} / ${x.soll}</td><td>${balken(x.ist, x.soll)}</td><td class="zahl">${x.pr}</td></tr>`).join('')}</table>
-    <p class="mut">Inbetriebnahmen: ${P.filter(p => p.art === 'Inbetriebnahme').length} · Einsätze: ${E.length}</p></div>
-    <div class="karte"><h2>Mängel ${j}</h2><p>Neu festgestellt: <b>${neu}</b><br>Abgestellt: <b>${ab}</b></p></div>
-    <div class="karte"><h2>Prüfungen je Techniker ${j}</h2><table class="liste eng kompakt">${Object.entries(proTech).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<tr><td>${esc(t)}</td><td class="zahl">${n}</td></tr>`).join('') || '<tr><td class="leer">Keine Prüfungen</td></tr>'}</table></div></div>`;
-}
-A.stJahr = el => { LI.jahr = +el.value; statistikAnsicht($('#haupt')); };

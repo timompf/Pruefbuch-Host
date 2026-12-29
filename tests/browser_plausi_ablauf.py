@@ -44,7 +44,7 @@ try:
 
         with abschnitt(pg, "Auftrag: Prüfliste und Abschluss kennen Termine"):
             gehe("/auftrag/auB/schritt-abschluss", "#ab-liste")
-            L.pruefe("Termin offen" in pg.inner_text("#ab-liste") and "Nachschau" in pg.inner_text("#ab-liste") and "Besprechung" not in pg.inner_text("#ab-liste"), "Prüfliste nennt künftige offene Termine, vergangene nicht", pg.inner_text("#ab-liste"))
+            L.pruefe("noch nicht erledigt" in pg.inner_text("#ab-liste") and "Nachschau" in pg.inner_text("#ab-liste") and "Besprechung" not in pg.inner_text("#ab-liste"), "Prüfliste nennt künftige offene Termine, vergangene nicht", pg.inner_text("#ab-liste"))
 
         with abschnitt(pg, "Einsatz: Ergebnis ohne Mangel, Termine enden mit dem Schritt"):
             gehe("/auftrag/auB/phase-e2/bericht", '[data-a="esAbschluss"]')

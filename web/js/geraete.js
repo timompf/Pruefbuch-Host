@@ -61,7 +61,7 @@ export const sonderTyp = t => /^(LKM|ASR|ASM|RAS|FLM|FM|LRM|LM|RZ)\b|ansaug|flam
 
 /** Import & Zentrale (20.12.2026): Baugruppe der Zentrale (Unterart „Baugruppe“ oder alter Bestandteil) – sonst ist ein Gerät kat zentrale eine Zentrale */
 export const istBaugruppe = g => !!g && g.kat === 'zentrale' && (g.unterart === 'Baugruppe' || !!g.bestandteil);
-const istZentrale = g => !!g && g.kat === 'zentrale' && !istBaugruppe(g);
+export const istZentrale = g => !!g && g.kat === 'zentrale' && !istBaugruppe(g);
 /** Nummer der Zentrale (Bestand ohne Nummer = „1“) */
 export const znrVon = g => String(g?.znr ?? '').trim() || '1';
 /** Genau eine Hauptzentrale (rein): id einer Zentrale → diese; sonst bleibt die erste bestehende, ohne eine die erste Zentrale. Baugruppen nie. */
@@ -118,7 +118,8 @@ export function geraeteverzeichnis({ entwurf = null, geraete = [], netz = [], te
   const gezaehlt = new Set();   // Final-Review Paket E: Inspire liefert je Kanal eines Moduls einen Teilnehmer – ein Gerät je Zentrale, Ring und Adresse
   for (const t of TN) { const r = t && ROLLEN[t.rolle]; if (!r) continue; const ad = String(t.adresse ?? '').trim(), key = `${t.zentrale ?? ''}|${t.ring ?? ''}|${ad}`; if (ad && gezaehlt.has(key)) continue; if (ad) gezaehlt.add(key); add(r[1], 1, r[0], '', t.typ || '', ''); }
   const BG = new Set((geraete || []).filter(istBaugruppe).flatMap(g => [String(g.sn || '').trim(), `${znrVon(g)}#${String(g.steckplatz ?? '').trim()}`]).filter(x => x && !x.endsWith('#')));
-  for (const n of netz || []) if (n && !(n.bg && BG.has(String(n.bg)))) add(KATRANG.netzteil, 1, 'Netzteil', n.hersteller, n.typ, '');   // Netzgerät der Zentrale (bg) zählt als Baugruppe
+  const ZI = new Set((geraete || []).filter(istZentrale).map(g => String(g.id ?? '')).filter(Boolean)), intern = n => n.zentrale && ZI.has(String(n.zentrale)) && !n.bg;   // 29.12.2026: Netzteil einer Zentrale ist Teil der Zentrale
+  for (const n of netz || []) if (n && !(n.bg && BG.has(String(n.bg))) && !intern(n)) add(KATRANG.netzteil, 1, 'Netzteil', n.hersteller, n.typ, '');   // Netzgerät der Zentrale (bg) zählt als Baugruppe
   const S = [...Z.values()].map((x, i) => ({ ...x, i })).sort((a, b) => a.rang - b.rang || a.sub - b.sub || a.i - b.i), out = [];
   S.forEach((x, j) => { if (j && x.rang !== S[j - 1].rang) out.push(['', '', '', '', '']); out.push([String(x.anz), x.z[0], x.z[1], x.z[2], x.z[3]]); });   // eine Leerzeile je Abschnittswechsel
   return out;

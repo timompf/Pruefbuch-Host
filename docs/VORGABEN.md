@@ -36,6 +36,8 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Wo Kunde, Objekt, Anlage oder anderes zugeordnet wird, lässt es sich direkt neu anlegen.
 - Auswahllisten sind durchsuchbar und hängen voneinander ab (z. B. Hersteller → passende Typen).
 - **Suche in langen Listen** (22.12.2026): Suchfelder über Kunden, Anlagen und Vorgänge suchen ab 2 Zeichen, nicht bei jedem einzelnen Zeichen; die Eingabe darf auch bei großen Kundenlisten nicht stocken. Lange Listen zeigen zuerst 100 Zeilen mit Knopf für weitere (Bausteine in `web/js/suche.js`).
+- **Angefangene Eingaben bleiben stehen** (29.12.2026): Wer neben ein Feld tippt, verliert keinen Text; ein Neuzeichnen im Hintergrund stellt ungespeicherte Eingaben wieder her.
+- **Zeilenumbrüche** (29.12.2026): Alle Notiz- und Bemerkungsfelder sind mehrzeilig (Enter = Umbruch); Anzeige, Protokoll und Dokument behalten die Umbrüche (`zeilenFeld()`/`textlang` bzw. `escz()`).
 - Keine Komma- oder Semikolon-Listen in Eingabefeldern, sondern klar getrennte Felder.
 - Schalter sehen aus wie Schaltflächen und sind aktiv in der Akzentfarbe hinterlegt.
 - Editoren (Plan, Blockschaltbild, Dokumente) öffnen im Rahmen ihrer Herkunft, mit „← Zurück“ an die Stelle, von der sie geöffnet wurden.
@@ -60,7 +62,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 
 ### 19.12.2026
 - Hinweise kurz halten. Statt jeden Melder einzeln zu nennen, steht eine pauschale Angabe (Anzahl, Gruppen) – im Hinweis für den Benutzer und im Bericht.
-- Checkliste „Abnahme & Aufschaltung“: Kein Punkt ist vorbelegt, alle stehen anfangs auf „offen“. Die Checkliste gibt es je Inbetriebnahme nur an einer Stelle.
+- Checkliste „Abnahme & Aufschaltung“: Kein Punkt ist vorbelegt, alle stehen anfangs auf „offen“. Sie steht **nicht in der Inbetriebnahme**, sondern erscheint im Auftrag, sobald eine Aufschaltung zur Feuerwehr als Vorgang angelegt ist (29.12.2026).
 - Die Reihenfolge, in der Melder angehakt werden, steht als einfache Liste unter der Melder-Matrix (auch als Popup) – zum Einsehen und Abgleichen.
 - Errichtung / Montage entfällt als Vorgang.
 - Aus Zeiten vor Ort lassen sich Stunden erstellen.
@@ -72,7 +74,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Stunden aus Zeiten vor Ort werden auf **halbe Stunden** gerundet vorgeschlagen (änderbar).
 - Hinweis auf noch zu prüfende Melder: nur die Anzahl; ein pauschaler Satz reicht („Noch zu prüfende Melder vorhanden“).
 - „Abnahme (Sachverständiger)“ und „Begleitung Sachverständigenprüfung“ sind dasselbe und heißen als ein Schritt **„Begleitung Sachverständigenabnahme“**.
-- Abschnitte der Inbetriebnahme: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht; danach (grau unter dem Trennstrich der Leiste links) Pläne · Dokumentation · Notizen · Bemerkungen.
+- Abschnitte der Inbetriebnahme: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Bericht; danach (grau unter dem Trennstrich der Leiste links) Pläne · Dokumentation · Notizen · Bemerkungen.
 - **Klick auf einen Block öffnet den Eintrag selbst** (19.12.2026, 22:08): Wer auf einen Block tippt – eine Zeile oder Karte, z. B. einen Auftrag –, öffnet das, was der Block zeigt, nicht dessen Bearbeiten-Dialog. Bearbeitet wird über den Knopf „Bearbeiten“. Nur Einträge ohne eigene Seite (Netzteil, Ansprechpartner, Mangel …) öffnen beim Klick weiter ihren Dialog. Umsetzung: `web/js/bedienung.js` (`zeilenSeite`), `web/js/app.js` (`zeileOeffnen`).
 - Einzelheiten und Einbau: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md`.
 - **Keine großen Lücken durch Tabellen nebeneinander** (20.12.2026): Wo Zusammenfassungen unterschiedlich hoch werden, steht eine grobe, feste Vorschau (Kacheln im festen Raster); die genauen Angaben liegen in einem Popup. Beispiel: Zusammenfassung und Melderalter unter der Melder-Matrix (`web/js/meldermatrix.js`).
@@ -126,14 +128,55 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Abschlüsse sperrt die Plausibilität nie;** Widersprüche stehen als Hinweis in der Rückfrage.
 - **Was zusammengehört, endet zusammen:** Mit einem Schritt oder Auftrag sind seine vergangenen Termine erledigt, künftige werden genannt.
 
+### 29.12.2026 – Mehrere Techniker, Hauptzuständiger
+- **Aufträge haben mehrere Techniker,** bei mehreren Anlagen auch je Anlage. Namen nie als einzelnen Text lesen, sondern über `web/js/zuweisung.js` (`alle`, `fuerAnlage`).
+- **Verbuchen (Nachweis) nur durch den Hauptzuständigen,** sobald es für die Anlage oder den Auftrag einen gibt; eigene Stunden notiert jeder. Gilt für Stunden, Material und jede künftige Art von Buchung, in der Oberfläche und am Server.
+- **Bei mehreren Anlagen je Anlage ausweisbar:** Was im Auftrag erfasst wird, nennt seine Anlage oder „ganzer Auftrag“.
+
 ### 28.12.2026 – Termine und Arbeitszeit
 - **Eine Terminart-Liste für alle Termine,** einstellbar; jeder Dialog bietet daraus nur an, was zum Termin passt. Umsetzung: `terminArten()` in `web/js/fach.js`, Regeln in `web/js/terminarten.js`. Keine eigenen Listen in Dialogen.
 - **Ein Ereignis = ein Termin,** auch über mehrere Tage (`datum` bis `bisDatum`).
 - **Rückfragen:** ab 10 h Arbeitszeit am Tag und beim Anlegen eines schon abgeschlossenen Auftrags.
 
+### 29.12.2026 – Mein Bereich
+- **Nur der Auftrag, nicht jeder Vorgang:** „Mein Bereich“ zeigt je Auftrag einen Eintrag; Vorgänge und Aufgaben stehen darin, nicht als eigene Einträge. Umsetzung: `web/js/meinliste.js`.
+
 ### 27.12.2026 – Notdienst
 - **Notdienste stehen überall nur mit Wochentag und Datum da** („Fr 15.01. bis Fr 22.01.2027“). Die Uhrzeit entfällt für gewöhnlich; sie steht nur in den Einzelheiten des Dienstes, in den Einstellungen und bei einer Übergabe, die von der üblichen abweicht. Umsetzung: `spanne()` in `web/js/notdienst.js`.
 - **Abläufe mit mehreren Entscheidungen führen** (Beispiel Notdienst tauschen): eine Frage je Schritt, Leiste mit den Schritten, bisherige Auswahl sichtbar, am Ende eine Zusammenfassung. Umsetzung: `web/js/notdienstwechsel.js`.
+- **Was sich nicht wählen lässt, fehlt nicht einfach** (Folge aus der Meldung vom 29.12.2026): Es steht gesperrt da, mit Grund und Weg.
+
+### 29.12.2026 – Listen und Steuergruppen
+- **Ein einfacher Klick zeigt, er bearbeitet nicht:** Ein Klick auf einen Eintrag der Übersicht klappt die Einzelheiten auf; „Bearbeiten“ ist ein eigener Knopf.
+- **Das Wichtigste auf den ersten Blick:** Die Zeile zeigt, was man zum Arbeiten braucht (bei Steuergruppen Nummer, Art, Auslöser, Ausgang, letzte Prüfung). Die Einzelheiten wiederholen das nicht.
+- **Beides gilt für alle Übersichten** (Netzteile, Geräte, Bereiche, weitere Listen), an der Anlage wie im Vorgang. Umsetzung: `web/js/eintragsliste.js`, `web/js/anlagelisten.js`.
+- **Anlegen muss schnell und intuitiv gehen:** Neue Listen bieten „Mehrere anlegen“ (`web/js/mehrere.js`) und „Speichern und neu“; was sich wiederholt, wird übernommen, Nummern zählen hoch.
+- **Übertragungen haben eine eigene Art je Meldung** (Brand, Störung, Abschaltung, Sabotage, Technik), nicht die Sammelart „ÜE-Meldung“. Was gesteuert wird (Art) und wie geschaltet wird (Ausgang) sind getrennte Felder. Umsetzung: `web/js/steuerarten.js`, `web/js/steuerliste.js`, `web/js/steuerdialog.js`.
+- **Netzteil einer Zentrale:** Es braucht keinen eigenen Typ. Ein Netzteil lässt sich mit einer Zentrale verknüpfen, mit jeder Zentrale einer Anlage höchstens eines. Umsetzung: `web/js/netzzentrale.js`.
+- **Zentralennetzteil:** erst das Kästchen „Zentralennetzteil“, danach die Auswahl der Zentrale (29.12.2026, abends).
+- **Netzteil-Dialog:** drei Abschnitte (Netzteil, Akku, Überbrückung), seltene Angaben eingeklappt, Ergebnis fest über den Knöpfen. Umsetzung: `web/js/netzdialog.js`.
+
+### 29.12.2026 – Notizen
+- **Notizen und Bemerkungen sind in jedem Schritt eines Vorgangs erreichbar.** Notizen „Intern“ sehen alle Kollegen, die den Auftrag sehen, sie kommen nie ins Protokoll; Bemerkungen kommen wahlweise ins Protokoll. Umsetzung: `web/js/notizenui.js`; „Intern“ steht als `no_<id>` (Art `intern`) am Auftrag.
+
+### 29.12.2026 – Darstellung der Aufträge
+- **Notizen liegen beim Auftrag,** nicht in einem seiner Schritte: ein Punkt „Notizen“ in der Gruppe „Auftrag“ für alle Einträge. Der Knopf „Notizen“ im Kopf jedes Schritts bleibt.
+- **Kein Material in den Kopfdaten der Übersicht;** es steht in der Kachel und im Abschnitt „Material“.
+- **Ein Stand, ein Wort, eine Farbe:** geplant (grau), läuft (blau), pausiert (gelb), fertig (grün). Rot nur für Überfälliges, Dringendes und Mängel. Umsetzung: `STAND_NAMEN`, `STAND_FARBE` in `web/js/kette.js`; keine eigenen Listen.
+- **Je Seite eine rote Hauptaktion:** in der Übersicht „Weiterarbeiten“, im Abschluss „Fertig melden“ bzw. „Auftrag abschließen“. Die Zeiterfassung ist eine Nebenaktion.
+### 29.12.2026 – Geräte der Anlage
+- **Geräte erfassen wie im Geräteverzeichnis:** eine Tabelle, in jede Spalte lässt sich tippen, die anderen Spalten bieten dann nur Passendes an. Am Handy eine Auswahl über die ganze Höhe mit Name, Hersteller und Beschreibung. Umsetzung: `web/js/geraetetabelle.js`, `web/js/geraetewahl.js`.
+- **„Geräte“ ist der erste Reiter** der Anlagentechnik und der Anlage im Vorgang: Dort wird die Anlage so zusammengestellt, wie sie vor Ort steht.
+- **Prüfpunkte folgen den Geräten:** Was nicht in der Liste steht, ist in der Prüfung ausgeblendet, dort einzeln einblendbar und steht sonst im Protokoll als „Nicht vorhanden“. Umsetzung: `web/js/punktgeraete.js`.
+### 29.12.2026 – Pläne und Lautsprecher
+- **Pläne kommen gewöhnlich als JPEG oder PDF.** Beides muss gleich gut gehen; Kameraformate sind die Ausnahme.
+- **Aus Plänen Gelesenes ist ein Entwurf:** Es wird erst mit „Übernehmen“ gespeichert, bleibt änderbar, und nicht sicher Gelesenes zeigt das Programm mit Bildausschnitt. Umsetzung: `web/js/planbild.js`, `web/js/planlesen.js`.
+- **Lautsprecherverzeichnis wie Meldegruppenverzeichnis:** einlesen, ausgeben, daraus ein anpassbares Blockschaltbild. Umsetzung: `web/js/lautsprecher.js`, `web/js/lautsprecherui.js`.
+
+### 29.12.2026 – Folgen und Rückfragen
+- **Knapp, aber ohne Vorwissen verständlich:** Was eine Aktion bewirkt, steht als Liste statt in Sätzen. Das Stichwort sagt, was geschieht („Wird übertragen“), die Angabe nennt die Sache. Umsetzung: `web/js/folgen.js`, Rückfragen über `frage()` in `web/js/kern.js`.
+- **Übersicht geht vor Fensterhöhe:** Ein Fenster darf etwas höher werden, wenn sich die Punkte dafür schneller überfliegen lassen. Jeder Punkt hat eine eigene Zeile, der Zusatz steht gedämpft darunter.
+- **Reihenfolge nach der Zeit:** zuerst, was vorher zu erledigen ist, dann, was geschieht, zuletzt, was danach zu beachten ist.
 
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.

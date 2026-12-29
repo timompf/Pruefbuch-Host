@@ -35,24 +35,28 @@ t(fest['ck_' + pE.id].text === pE.text && fest['ck_' + pE.id].an === true && fes
 const U2 = JSON.parse(JSON.stringify(U)); U2.flatMap(g => g.punkte).find(p => p.id === pE.id).text = 'geänderter Text';
 t(C.checklisteStand({ ...v, ...fest }, U2).flatMap(g => g.punkte).find(p => p.id === pE.id).text === pE.text, 'abgeschlossene Phase: festgeschriebener Text gilt');
 t(C.checklisteStand(v, U2).flatMap(g => g.punkte).find(p => p.id === pE.id).text === 'geänderter Text', 'offene Phase: geänderte Vorgabe wirkt');
-// Vorgabe als Text bearbeiten (Einstellungen › Checklisten)
-const txt = C.alsText(U.slice(0, 2));
-t(txt.startsWith('# ' + U[0].gruppe) && txt.includes(pP.kat + ': ' + pP.text), 'Vorgabe als Text', txt.slice(0, 120));
-const zur = C.ausText('# Gruppe A\nP: Punkt eins [DIN 14675-1]\nE: Punkt zwei\n\n# Gruppe B\nP-TAB: Punkt drei');
-t(zur.length === 2 && zur[0].punkte[0].kat === 'P' && zur[0].punkte[0].norm === 'DIN 14675-1' && zur[0].punkte[0].text === 'Punkt eins' && zur[1].punkte[0].kat === 'P-TAB' && zur[0].punkte[0].id !== zur[0].punkte[1].id, 'Text → Vorgabe', zur);
-t(C.ausText('# A\nP: x')[0].punkte[0].id === C.ausText('# A\nP: x\nE: y')[0].punkte[0].id, 'Kennung bleibt bei unverändertem Punkt');
-t(wirft(() => C.ausText('P: ohne Gruppe'), /Gruppe/) && wirft(() => C.ausText('# A\nX: falsch'), /Kategorie/), 'Eingabe geprüft');
+// Vorgabe als Liste bearbeiten (Einstellungen › Checklisten & TAB, 29.12.2026; vorher als Text)
+const zur = C.listePruefen([{ gruppe: ' Gruppe A ', punkte: [{ id: 'a1', kat: 'P', text: ' Punkt\n eins ', norm: ' DIN 14675-1 ' }, { id: 'a2', kat: 'E', text: '  ' }, { id: 'a3', kat: 'E', text: 'Punkt zwei', norm: '', eingabe: 't', alt: ['x'] }] }, { gruppe: '', punkte: [] }, { gruppe: 'Gruppe B', punkte: [{ id: 'b1', kat: 'P-TAB', text: 'Punkt drei' }] }]);
+t(JSON.stringify(zur) === JSON.stringify([{ gruppe: 'Gruppe A', punkte: [{ id: 'a1', kat: 'P', text: 'Punkt eins', norm: 'DIN 14675-1' }, { id: 'a3', kat: 'E', text: 'Punkt zwei', eingabe: 't', alt: ['x'] }] }, { gruppe: 'Gruppe B', punkte: [{ id: 'b1', kat: 'P-TAB', text: 'Punkt drei' }] }]), 'Speichern: gesäubert, Leeres weg, Kennung, Eingabefeld und frühere Kennungen bleiben', zur);
+t(wirft(() => C.listePruefen([{ gruppe: 'A', punkte: [] }]), /leer/) && wirft(() => C.listePruefen([{ gruppe: ' ', punkte: [{ id: 'x', kat: 'E', text: 'y' }] }]), /Namen/) && wirft(() => C.listePruefen([zur[0], zur[0]]), /zweimal/), 'Eingabe geprüft: leer, Gruppe ohne Namen, doppelte Gruppe');
+{ const L = [{ gruppe: 'A', punkte: [{ id: '1' }, { id: '2' }] }, { gruppe: 'B', punkte: [{ id: '3' }] }], st = () => L.map(g => g.punkte.map(p => p.id).join('')).join('|');
+  t(C.punktSchieben(L, 0, 0, 1).join() === '0,1' && st() === '21|3', 'Punkt in der Gruppe nach unten', st());
+  t(C.punktSchieben(L, 0, 1, 1).join() === '1,0' && st() === '2|13', 'am Ende: Anfang der nächsten Gruppe', st());
+  t(C.punktSchieben(L, 1, 0, -1).join() === '0,1' && st() === '21|3', 'am Anfang: Ende der vorigen Gruppe', st());
+  t(C.punktSchieben(L, 0, 0, -1) === null && C.punktSchieben(L, 1, 0, 1) === null && st() === '21|3', 'ganz am Rand bleibt alles stehen', st()); }
+{ const N = Array.from({ length: 50 }, () => C.neuerPunkt('gleicher Text', 'E').id); t(new Set(N).size === 50 && N.every(x => /^e[a-z0-9]{1,36}$/.test(x)), 'neue Punkte: eindeutige, feldtaugliche Kennung', N[0]);
+  t(C.checklisteStand({ [`ck_${N[0]}`]: { an: true } }, [{ gruppe: 'A', punkte: [{ id: N[0], kat: 'E', text: 'umformuliert' }] }])[0].punkte[0].an === true, 'umformulierter Punkt behält den Haken'); }
 t(C.vorgabeFuer('unterweisung', 'bma', {}) === C.VORGABE.unterweisung.bma && C.vorgabeFuer('unterweisung', 'bma', { unterweisung: { bma: zur } }) === zur, 'eigene Vorgabe ersetzt die mitgelieferte');
 // Abschlussprüfung C1: festgeschriebene Phase hängt nicht mehr an der Vorgabe; Speichern der Vorgabe behält die Kennungen
 { const v0 = { ...C.punktFeld(pP.id, { an: false, grund: 'x' }), ...C.punktFeld(pE.id, { an: true }) };
   const fest0 = { ...v0, ...C.festschreiben(v0, U) };
   t(fest0.ckfest === true, 'Festschreiben setzt ckfest');
-  const neu = C.ausText('# Ganz andere Gruppe\nP: Neuer Pflichtpunkt');
+  const neu = [{ gruppe: 'Ganz andere Gruppe', punkte: [C.neuerPunkt('Neuer Pflichtpunkt', 'P')] }];
   const S2 = C.checklisteStand(fest0, neu), P2 = S2.flatMap(g => g.punkte);
   t(P2.find(p => p.text === pP.text)?.an === false && P2.find(p => p.text === pE.text)?.an === true && !P2.some(p => p.text === 'Neuer Pflichtpunkt'), 'festgeschriebene Phase: Stand nur aus den Feldern, neue Vorgabe wirkt nicht', P2.map(p => [p.text, p.an]));
   t(S2[0].gruppe === U[0].gruppe, 'Gruppen in der festgeschriebenen Reihenfolge', S2.map(g => g.gruppe));
   t(JSON.stringify(C.festschreiben(fest0, neu)) === JSON.stringify(Object.fromEntries(Object.entries(fest0).filter(([k]) => k.startsWith('ck')))), 'erneutes Festschreiben (Revision) ändert nichts');
-  const wieder = C.ausText(C.alsText(U), U);
+  const wieder = C.listePruefen(U);
   t(wieder.flatMap(g => g.punkte).map(p => p.id).join() === U.flatMap(g => g.punkte).map(p => p.id).join(), 'Vorgabe unverändert gespeichert: Kennungen bleiben', wieder[0].punkte.map(p => p.id)); }
 
 // TAB-Profile (Spec 2026-12-11, A2) und Zugehörigkeit der Punkte (Tabelle Z)
@@ -108,7 +112,7 @@ t(C.vorgabeFuer('unterweisung', 'bma', {}) === C.VORGABE.unterweisung.bma && C.v
   t(F2.ck_ue_ibn === null && F2.ck_t_rh_15 === null && F2.ck_w1?.an === true, 'Festschreiben: verwaiste ck_-Felder werden geleert (Review Important 1)', F2);
   const S3 = C.checklisteStand({ ckfest: true, ck_ue_ibn: { an: true }, ck_w1: { an: true, text: 'Termin', gruppe: 'Aufschaltung', kat: 'P-TAB' } }, []);
   t(S3.flatMap(g => g.punkte).map(p => p.id).join() === 'w1', 'festgeschriebener Stand ohne verwaiste Felder ohne Text', S3);
-  t(C.ausText(C.alsText(G), G).flatMap(g => g.punkte).find(p => p.id === 'w6')?.eingabe === 't', 'Bearbeiten als Text behält das Eingabefeld');
+  t(C.listePruefen(G).flatMap(g => g.punkte).find(p => p.id === 'w6')?.eingabe === 't', 'Bearbeiten der Liste behält das Eingabefeld');
   t(C.fuerDokument(S1).find(g => g.gruppe === 'Am Termin: Abnahme und Aufschaltung').punkte.some(x => /HM 4711/.test(x)), 'Dokument zeigt den Eingabewert');
   // TAB-Punkte mit Ziel: im allgemeinen Punkt zusammengeführt (Text der TAB, alte Kennung bleibt lesbar); fehlt das Ziel in der Liste: eigener Punkt
   { const P = JSON.parse(fs.readFileSync(BASIS + '/web/tab.json', 'utf8')), pr = id => P.profile.find(x => x.id === id);

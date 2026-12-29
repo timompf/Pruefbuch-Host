@@ -1,5 +1,6 @@
-// BMA Servicebuch – Rollen und Vorgaben je Rolle (20.12.2026), ohne Imports.
+// BMA Servicebuch – Rollen und Vorgaben je Rolle (20.12.2026); Import nur aus dem reinen Modul zuweisung.js.
 // Gleiche Werte wie server.py (ROLLEN, STUFE, VORGAENGE, TAETIGKEITEN, ROLLEN_VORGABE, STAMM_RECHTE, STAMM_ANLAGE, STAMM_FREI, DOK_RECHTE, ABMELDEN_MIN); tests/rollenrechte_test.mjs vergleicht beide.
+import { alle } from './zuweisung.js';
 
 /** Rollen in der Reihenfolge der Auswahl. Der Monteur steht auf der Stufe des Technikers; was er tun darf, bestimmen die Vorgaben der Rolle. */
 export const ROLLEN = ['Benutzer', 'Monteur', 'Techniker', 'Projektleiter', 'Administrator'];
@@ -14,7 +15,7 @@ export const STAMM_ZUSATZ = { vorschlag: 'Änderungen an Kunden-, Objekt- und An
 const stammOk = t => t in STAMM_RECHTE || t in STAMM_ZUSATZ;
 /** Vorgänge mit Startrecht (23.12.2026): je Rolle und Konto „selbst“, „nur zugewiesen“ oder „nein“ (startStand) */
 export const VORGAENGE = { wartung: 'Wartung', inspektion: 'Inspektion', meldertausch: 'Meldertausch', inbetriebnahme: 'Inbetriebnahme', stoerung: 'Störungseinsatz',
-  instandsetzung: 'Instandsetzung', aenderung: 'Anlagenänderung (technische Daten)', abnahme: 'Begleitung Sachverständigenabnahme', uebergabe: 'Übergabe und Unterweisung' };
+  instandsetzung: 'Instandsetzung', aenderung: 'Anlagenänderung (technische Daten)', abnahme: 'Begleitung Sachverständigenabnahme', aufschaltung: 'Aufschaltung (Feuerwehr, NSL)', uebergabe: 'Übergabe und Unterweisung' };
 /** Alle Tätigkeiten mit Namen: die Vorgänge und was sonst freigegeben wird */
 export const TAETIGKEITEN = { ...VORGAENGE, revision: 'Protokolle nachträglich bearbeiten (Revision)', maengel: 'Mängel abstellen', auftraege: 'Aufträge anlegen und ändern', mail: 'Dokumente per E-Mail versenden' };
 export const ALLE_TAETIG = Object.keys(TAETIGKEITEN);
@@ -66,14 +67,18 @@ export function taetigErgaenzen(tl) {
   dazu('aenderung', hat('wartung'));
   return out;
 }
+/** Stand der Listen mit Startrechten: 4 = kennt „Aufschaltung“ (29.12.2026). Rolle: Feld tv, Konto: taetigV */
+export const TAETIG_V = 4;
+/** Ältere Listen kennen die Aufschaltung nicht: sie folgt der Sachverständigenabnahme (in taetig und in selbst) – wie mit_aufschaltung in server.py */
+export const mitAufschaltung = L => L.includes('abnahme') && !L.includes('aufschaltung') ? [...L, 'aufschaltung'] : L;
 /** Vorgabe der Rolle {taetig, selbst, stamm, dok, abmelden}: eingestellt (Einstellung „rollenrechte“, je Rolle ein Feld), sonst ROLLEN_VORGABE.
  *  abmelden: Minuten ohne Eingabe bis zum automatischen Abmelden, 0 = keine Vorgabe (gilt auch für Benutzer und Administrator). */
 export function vorgabe(rolle, einstellung = null) {
   const adm = stufeVon(rolle) >= 3, v = ROLLEN_VORGABE[rolle] || { taetig: [], selbst: [], stamm: [], dok: adm ? Object.keys(DOK_RECHTE) : [], verw: adm ? Object.keys(VERW_RECHTE) : [], termine: adm ? 'alle' : 'keine' }, e = einstellung?.[rolle];
-  const eigen = Array.isArray(e?.selbst), taetig = Array.isArray(e?.taetig) ? (eigen ? e.taetig : taetigErgaenzen(e.taetig)).filter(t => ALLE_TAETIG.includes(t)) : [...v.taetig];
+  const eigen = Array.isArray(e?.selbst), neu = L => e.tv >= TAETIG_V ? L : mitAufschaltung(L), taetig = Array.isArray(e?.taetig) ? neu(eigen ? e.taetig : taetigErgaenzen(e.taetig)).filter(t => ALLE_TAETIG.includes(t)) : [...v.taetig];
   return {
     taetig,
-    selbst: (eigen ? e.selbst : v.selbst).filter(t => t in VORGAENGE && taetig.includes(t)),
+    selbst: (eigen ? neu(e.selbst) : v.selbst).filter(t => t in VORGAENGE && taetig.includes(t)),
     stamm: Array.isArray(e?.stamm) ? e.stamm.filter(stammOk) : [...v.stamm],
     dok: Array.isArray(e?.dok) ? e.dok.filter(t => t in DOK_RECHTE) : [...v.dok],
     abmelden: abmeldenOk(e?.abmelden) ? e.abmelden : 0,
@@ -83,6 +88,8 @@ export function vorgabe(rolle, einstellung = null) {
     fotofrist: fotoOk(e?.fotofrist) ? e.fotofrist : FOTOFRIST_VORGABE,
   };
 }
+/** Gespeicherte Liste je Hersteller bzw. Fabrikat auf dem heutigen Stand (für den Rechte-Dialog) */
+export const taetigHerListe = (tl, v) => v >= TAETIG_V ? tl : mitAufschaltung(v >= 3 ? tl : taetigErgaenzen(tl));
 /** Tätigkeiten des Kontos: eigene Liste (rechte.taetig, je Hersteller bzw. Fabrikat rechte.taetigHer) vor der Vorgabe der Rolle – wie taetig_liste in server.py */
 export function taetigListe(ich, einstellung = null, anlage = null) {
   const rc = ich?.rechte || {}, klein = x => String(x || '').trim().toLowerCase(); let tl = rc.taetig;
@@ -91,16 +98,17 @@ export function taetigListe(ich, einstellung = null, anlage = null) {
     if (h && m && Array.isArray(K[h + '|' + m])) tl = K[h + '|' + m]; else if (h && Array.isArray(K[h])) tl = K[h];
   }
   if (!Array.isArray(tl)) return vorgabe(ich?.rolle, einstellung).taetig;
-  if (rc.taetigV >= 3) return tl;
-  const L = taetigErgaenzen(tl);
+  if (rc.taetigV >= TAETIG_V) return tl;
+  if (rc.taetigV === 3) return mitAufschaltung(tl);
+  const L = mitAufschaltung(taetigErgaenzen(tl));
   if (rc.taetigV) return L;
   // Rechte aus Version 1.3: „Einsätze“ deckte alle Einsatzarten ab, Revision und Mail gab es noch nicht
-  if (tl.includes('einsaetze')) L.push('instandsetzung', 'abnahme', 'uebergabe');
+  if (tl.includes('einsaetze')) L.push('instandsetzung', 'abnahme', 'aufschaltung', 'uebergabe');
   if (tl.includes('wartung') || tl.includes('einsaetze')) L.push('revision');
   return [...new Set([...L, 'mail'])];
 }
 /** Was das Konto ohne Zuweisung beginnt: eigene Liste (rechte.selbst), sonst Vorgabe der Rolle */
-export const selbstListe = (ich, einstellung = null) => Array.isArray(ich?.rechte?.selbst) ? ich.rechte.selbst : vorgabe(ich?.rolle, einstellung).selbst;
+export const selbstListe = (ich, einstellung = null) => Array.isArray(ich?.rechte?.selbst) ? (ich.rechte.taetigV >= TAETIG_V ? ich.rechte.selbst : mitAufschaltung(ich.rechte.selbst)) : vorgabe(ich?.rolle, einstellung).selbst;
 /** Startrecht für einen Vorgang (VORGAENGE): 'selbst' | 'zugewiesen' | '' (nein) – wie start_stand in server.py */
 export function startStand(ich, v, einstellung = null, anlage = null) {
   if (stufeVon(ich?.rolle) >= 3) return 'selbst';
@@ -139,12 +147,12 @@ export function fotofrist(ich, einstellung = null) {
 }
 /** Namen eines Felds (Text mit Kommas oder Liste) als Schlüssel; schl = Schlüsselfunktion (personen.js bzw. stamm.py) */
 export const namenVon = (v, schl) => [].concat(v ?? []).flatMap(x => String(x ?? '').split(',')).map(x => schl(x.trim())).filter(Boolean);
-/** Zuständig für einen Auftrag (21.12.2026): als Projektleiter oder Techniker des Auftrags eingetragen oder Techniker einer seiner Phasen.
+/** Zuständig für einen Auftrag (21.12.2026): als Projektleiter oder Techniker des Auftrags eingetragen, einer seiner Anlagen zugewiesen, hauptzuständig (29.12.2026) oder Techniker einer seiner Phasen.
  *  meine = Namensschlüssel des Kontos (Name und Schreibweisen), phasen = Einsätze und Prüfungen mit auftrag = au.id – wie auftrag_zustaendig in server.py */
 export function zustaendig(au, phasen, meine, schl) {
   if (!au) return false;
   const M = new Set(meine), trifft = v => namenVon(v, schl).some(n => M.has(n));
-  return trifft(au.projektleiter) || trifft(au.techniker) || (phasen || []).some(p => trifft(p.techniker));
+  return trifft(au.projektleiter) || trifft(alle(au)) || (phasen || []).some(p => trifft(p.techniker));
 }
 /** Vorgang zugewiesen? Zuständig für den Auftrag; ein interner Auftrag entsteht mit dem Vorgang selbst und zählt nur, wenn dort schon ein anderer eigener
  *  Vorgang liegt (Folgeschritt). ausser = Kennung des Vorgangs, um den es geht – wie vorgang_zugewiesen in server.py */

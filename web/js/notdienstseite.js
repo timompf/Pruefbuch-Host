@@ -1,13 +1,13 @@
 // BMA Servicebuch – Seite „Notdienst“ (#/notdienst, 27.12.2026): Jahresübersicht (PC zwölf Monatsspalten, Handy Liste nach Wochen), ein Dienst, Antworten auf Anfragen.
 // Tausch, Übernahme, Vertretung: notdienstwechsel.js; Vergeben, Vorplanen, Import und Einstellungen: notdienstplan.js; Rechenregeln: notdienst.js; Prüfung am Server: notdiensttausch_pruefen.
-import { A, UI, esc, heute, dialog, toast, frage, sortDe } from './kern.js';
+import { A, UI, esc, escz, heute, dialog, toast, frage, sortDe } from './kern.js';
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as N from './notdienst.js';
 import { anleitungLink } from './wiki.js';
 import { istHandy } from './breite.js';
 import { seite, drucken } from './protokoll.js';
-import { stand, ich, jetzt, inTagen, anfragenHtml, neuigkeitenHtml, anfrageText, lokalMarke, offenMarke, meldungenHtml } from './notdiensthinweise.js';
+import { stand, ich, jetzt, kannZusagen, ohneZusage, inTagen, anfragenHtml, neuigkeitenHtml, anfrageText, lokalMarke, offenMarke, meldungenHtml } from './notdiensthinweise.js';
 import { dienstDialog, ND } from './notdienstplan.js';
 import { wechselDialog } from './notdienstwechsel.js';
 
@@ -31,7 +31,7 @@ function jahrTabelle(ST, druck = false) {
       const d = `${ND.jahr}-${p2(m)}-${p2(t)}`; if (t > new Date(ND.jahr, m, 0).getDate()) { z += '<td class="leer"></td>'; continue; }
       const s = amTag(ST.W, d), ft = N.feiertag(d, ST.E), wt = N.wochentag(d), zeigt = s && (!ND.tech || s.person === ND.tech), mein = zeigt && s.person === ich();
       const neu = zeigt && (t === 1 || s.von.slice(0, 10) === d), offen = !s && frei.has(d) && !ND.tech;
-      const text = neu ? `<button type="button" class="nd-name" title="${esc(`${s.name}, ${N.spanne(s.von, s.bis, ST.E)}${s.offen ? ', noch nicht bestätigt' : ''}`)}">${s.offen && !druck ? '<span aria-label="noch nicht bestätigt">?</span> ' : ''}${s.wechsel.length ? '<span aria-label="getauscht">⇄</span> ' : ''}${esc(druck ? s.name : kurzName(s.name))}</button>` : offen ? '<button type="button" class="nd-name nd-frei" title="nicht vergeben" aria-label="nicht vergeben">offen</button>' : '';
+      const text = neu ? `<button type="button" class="nd-name" title="${esc(`${s.name}, ${N.spanne(s.von, s.bis, ST.E)}${s.offen ? ', noch nicht bestätigt' : ''}`)}">${s.offen && !druck ? '<span aria-label="noch nicht bestätigt">?</span> ' : ''}${s.wechsel.length ? '<span aria-label="getauscht">⇄</span> ' : ''}${esc(druck ? s.name : kurzName(s.name))}</button>` : offen ? '<button type="button" class="nd-name nd-frei" title="nicht vergeben" aria-label="offen, nicht vergeben">offen</button>' : '';
       z += `<td class="${[wt > 5 && 'we', ft && 'ft', zeigt && 'nd-d' + farbe.get(s), mein && 'mein', d === h && !druck && 'heute'].filter(Boolean).join(' ')}" data-a="ndTag" data-d="${d}"${ft ? ` title="${esc(ft)}"` : ''}><span class="t">${t}</span><span class="w">${N.TAGE_KURZ[wt]}</span><span class="n">${text}${ft && !text ? `<small>${esc(ft)}</small>` : ''}</span></td>`;
     }
     z += '</tr>';
@@ -59,7 +59,7 @@ export function notdienstAnsicht(el) {
   const tech = [...new Map(ST.W.map(s => [s.person, s.name]))].sort((a, b) => sortDe(a[1], b[1])), anf = anfragenHtml(ST);
   if (ND.tech && !tech.some(t => t[0] === ND.tech)) ND.tech = '';
   const mehr = `<details class="mehr punkte"><summary title="Weitere Aktionen" aria-label="Weitere Aktionen">⋯</summary><div class="mehr-liste">${recht() ? '<button type="button" data-a="ndImport">Jahresübersicht importieren</button>' : ''}<button type="button" data-a="ndDrucken">Drucken</button>${recht() ? '<a href="#/einstellungen/kataloge/notdienst">Arbeitszeit und Dauer einstellen</a>' : ''}</div></details>`;
-  el.innerHTML = `<div class="titelzeile"><h1>Notdienst</h1><div class="knopfreihe">${recht() ? '<button type="button" class="b primaer" data-a="ndVorplanen">Vorplanen</button><button type="button" class="b" data-a="ndNeu">＋ Dienst</button>' : ''}${mehr}</div></div>${anleitungLink('bedienung-notdienst')}
+  el.innerHTML = `<div class="titelzeile nd-titel"><h1>Notdienst</h1><div class="knopfreihe">${recht() ? '<button type="button" class="b primaer" data-a="ndVorplanen">Vorplanen</button><button type="button" class="b" data-a="ndNeu">＋ Dienst</button>' : ''}${mehr}</div></div>${anleitungLink('bedienung-notdienst')}
     ${neuigkeitenHtml(ST)}${jetztHtml(ST)}${anf ? `<div class="karte" id="nd-anfragen"><h2>Offene Anfragen</h2>${anf}</div>` : ''}
     <div class="werkzeug"><button type="button" class="b" data-a="ndJahr" data-s="-1" aria-label="Voriges Jahr">‹</button><b class="monat">${ND.jahr}</b><button type="button" class="b" data-a="ndJahr" data-s="1" aria-label="Nächstes Jahr">›</button>
       <select data-c="ndTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(([id, n]) => `<option value="${esc(id)}" ${id === ND.tech ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
@@ -85,10 +85,10 @@ A.ndTag = async el => {
   const D = hol(s.dienst), mein = s.person === ich(), spaeter = s.bis > jetzt(), Z = N.dienstzeiten(ST.W, ST.E).filter(z => z.dienst === s.dienst && z.person === s.person && z.von < N.plusTage(s.bis.slice(0, 10), 1) && z.bis > s.von);
   const TT = ST.T.filter(w => ['angenommen', 'aufgehoben'].includes(w.stand) && w.teile.some(t => t.von < D.bis && t.bis > D.von)).sort((a, b) => sortDe(a.entschieden, b.entschieden)), k = (a, t, g = '') => `<button type="button" class="b${g}" data-a="${a}" data-von="${s.von}" data-p="${esc(s.person)}" data-id="${esc(s.dienst)}">${t}</button>`;
   const FT = []; for (let x = s.von.slice(0, 10); `${x}T00:00` < s.bis; x = N.plusTage(x, 1)) if (N.feiertag(x, ST.E)) FT.push(`${N.feiertag(x, ST.E)} (${N.TAGE_KURZ[N.wochentag(x)]} ${x.slice(8)}.${x.slice(5, 7)}.)`);
-  await dialog(`Notdienst: ${s.name}`, `<dl class="daten"><dt>Zeitraum</dt><dd>${esc(N.spanne(s.von, s.bis, ST.E))}${offenMarke(s)}</dd>${FT.length ? `<dt>Feiertage</dt><dd>${esc(FT.join(', '))}</dd>` : ''}${ST.K(D.person) !== s.person || s.wechsel.length ? `<dt>Ursprünglich</dt><dd>${esc(ST.name(D.person))}, ${esc(N.spanne(D.von, D.bis, ST.E))}</dd>` : ''}${D.notiz ? `<dt>Notiz</dt><dd>${esc(D.notiz)}</dd>` : ''}</dl>
+  await dialog(`Notdienst: ${s.name}`, `<dl class="daten"><dt>Zeitraum</dt><dd>${esc(N.spanne(s.von, s.bis, ST.E))}${offenMarke(s)}</dd>${FT.length ? `<dt>Feiertage</dt><dd>${esc(FT.join(', '))}</dd>` : ''}${ST.K(D.person) !== s.person || s.wechsel.length ? `<dt>Ursprünglich</dt><dd>${esc(ST.name(D.person))}, ${esc(N.spanne(D.von, D.bis, ST.E))}</dd>` : ''}${D.notiz ? `<dt>Notiz</dt><dd>${escz(D.notiz)}</dd>` : ''}</dl>
     <details class="nd-genau"><summary>Genaue Dienstzeiten</summary><ul class="schlicht nd-zeiten">${Z.map(z => `<li>${esc(kurz(z.von, z.bis))}</li>`).join('') || '<li>nur Arbeitszeit</li>'}</ul></details>
-    ${TT.length ? `<h3>Wechsel</h3><ul class="schlicht">${TT.map(w => `<li>${w.direkt ? 'Vertretung' : w.art === 'tausch' ? 'Tausch' : 'Übernahme'} zwischen ${esc(ST.name(w.antrag))} und ${esc(ST.name(w.partner))}${w.stand === 'aufgehoben' ? ' <span class="marke grau">aufgehoben</span>' : ''}${lokalMarke(w.id)}<br><small class="mut">${w.teile.map(t => `${esc(ST.name(t.an))}: ${esc(N.spanne(t.von, t.bis, ST.E))}`).join('<br>')}</small>${w.stand === 'angenommen' && recht() ? ` <button type="button" class="b mini" data-a="ndAufheben" data-id="${esc(w.id)}">Aufheben</button>` : ''}</li>`).join('')}</ul>` : ''}
-    <div class="knopfreihe links nd-aktionen">${F.darf(1) && spaeter ? (mein ? k('ndTauschen', 'Tauschen', ' primaer') + k('ndAbgeben', 'Abgeben') : k('ndUebernehmen', 'Übernehmen', ' primaer') + k('ndTauschen', 'Tauschen')) : ''}${recht() ? k('ndVertretung', 'Vertretung eintragen') + k('ndBearbeiten', 'Bearbeiten') : ''}</div>`,
+    ${TT.length ? `<h3>Wechsel</h3><ul class="schlicht">${TT.map(w => `<li>${w.art === 'tausch' ? 'Tausch' : w.direkt ? 'Vertretung' : 'Übernahme'} zwischen ${esc(ST.name(w.antrag))} und ${esc(ST.name(w.partner))}${w.stand === 'aufgehoben' ? ' <span class="marke grau">aufgehoben</span>' : ''}${lokalMarke(w.id)}<br><small class="mut">${w.teile.map(t => `${esc(ST.name(t.an))}: ${esc(N.spanne(t.von, t.bis, ST.E))}`).join('<br>')}</small>${w.stand === 'angenommen' && recht() ? ` <button type="button" class="b mini" data-a="ndAufheben" data-id="${esc(w.id)}">Aufheben</button>` : ''}</li>`).join('')}</ul>` : ''}
+    <div class="knopfreihe links nd-aktionen">${F.darf(1) && spaeter ? (mein ? k('ndTauschen', 'Tauschen', ' primaer') + k('ndAbgeben', 'Abgeben') : recht() || kannZusagen(s.person) ? k('ndUebernehmen', 'Übernehmen', ' primaer') + (N.naechster(ST.W, ich(), jetzt()) ? k('ndTauschen', 'Tauschen') : '<span class="mut nd-hinweis">Zum Tauschen brauchst du einen eigenen Dienst.</span>') : `<p class="mut">${esc(s.name)} kann nicht zusagen (${ohneZusage(s.person)}). Einen Wechsel trägt ein, wer Notdienste vergibt.</p>`) : ''}${recht() ? k('ndVertretung', 'Vertretung eintragen') + k('ndBearbeiten', 'Bearbeiten') : ''}</div>`,
   { knoepfe: '<button type="button" class="b" data-zu>Schließen</button>' });
 };
 const zu = el => { el.closest('dialog')?._fertig?.(null); };

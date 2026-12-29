@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.31.0
+BMA Servicebuch – Version 1.32.0
 ================================
 
 Programm für Wartung, Inspektion, Inbetriebnahme und Instandsetzung von Brandmelde- und weiteren
@@ -115,6 +115,22 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
 - Dokumentversionen (Revision, Gültig ab, ersetzte Versionen), Vorgaben (Firma im Protokoll, Akkutausch-Jahre …),
   Ansprechpartner mit Vor- und Nachname, Designs je Gerät, „Abgleich per Datei“ für Geräte ohne Netz,
   verschlüsselte Sicherungen.
+
+
+Neu in Version 1.32.0 (29.12.2026)
+- WICHTIG: Zuerst den Server aktualisieren, danach App und Laptops.
+- WICHTIG: Anlagen, deren Melder aus Hekatron-Teilnehmerdaten als XML eingelesen wurden, bitte prüfen: Meldergruppen und
+  Steuerungen waren um 1 zu niedrig. Neue Importe sind richtig, vorhandene Daten ändert das Programm nicht.
+- Aufträge übersichtlicher: „Als Nächstes“, Kacheln, kompakte Liste, Notizen beim Auftrag. „Mein Bereich“ zeigt je Auftrag
+  eine Zeile.
+- Notizen „Intern“ (für alle Kollegen, nie im Protokoll) und Bemerkungen, wahlweise ins Protokoll.
+- Mehrere Techniker je Auftrag und Anlage; der Hauptzuständige verbucht Stunden und Material.
+- Neuer Vorgang „Aufschaltung“ zur Feuerwehr oder NSL mit eigener Checkliste und Protokoll.
+- Geräte, Netzteile, Steuergruppen und Bereiche schneller anlegen: Eingabetabellen, „Mehrere anlegen“, Übersichten zum
+  Aufklappen. Prüfpunkte ohne passendes Gerät sind ausgeblendet und stehen im Protokoll als „Nicht vorhanden“.
+- Lautsprecherverzeichnis und Meldernummern aus Plänen lesen, auch aus Fotos und Scans.
+- Kunden nachträglich zusammenführen, Statistik mit Filtern, Notdiensttausch verbessert.
+- Einstellungen fragen bei ungespeicherten Änderungen nach. Knappere Texte im ganzen Programm.
 
 
 Neu in Version 1.31.0 (29.12.2026)

@@ -1,6 +1,6 @@
 // BMA Servicebuch – Gerätelisten unter dem Plan (Liste 13.12.2026, D6): links geplant (Marker der Ebene Melder dieses Plans), rechts angelegt
 // (Melder der Anlage; Geräte ohne MG/Nr. aus der Geräteaufstellung samt Vormerkungen), zeilenweise zugeordnet. Die Zuordnung rechnet planabgleich.js.
-import { A, UI, $, $$, esc, dialog, frage, felder, lesen, toast, jetztIso } from './kern.js';
+import { A, UI, $, $$, esc, escz, dialog, frage, felder, lesen, toast, jetztIso } from './kern.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import * as P from './plaene.js';
@@ -25,7 +25,7 @@ export function geraeteHtml(planId, zeigen, ed) {
   const L = zeilen(planId), ids = new Set(L.filter(z => z.marker).map(z => z.marker.id)); for (const s of [...Z.sel]) if (!ids.has(s)) Z.sel.delete(s);
   const SP = [['nr', 'MG/Nr.'], ['typ', 'Meldertyp'], ['adr', 'Adresse/SN'], ['notiz', 'Notiz']].filter(([k]) => zeigen[k] !== false), AN = [['nr', 'MG/Nr. oder Gerät'], ['typ', 'Meldertyp'], ['adr', 'Adresse/SN']].filter(([k]) => zeigen[k] !== false);
   const n = st => L.filter(z => z.stand === st).length, aus = Z.sel.size ? '' : 'disabled';
-  const plan = (z, k) => { const m = z.marker; return !m ? '' : k === 'nr' ? esc(m.ref || '–') : k === 'typ' ? (m.typ ? `<b title="${esc(F.melderTypName(m.typ))}">${esc(m.typ)}</b>` : '–') : k === 'adr' ? esc(m.adr || '–') : esc(m.notiz || ''); };
+  const plan = (z, k) => { const m = z.marker; return !m ? '' : k === 'nr' ? esc(m.ref || '–') : k === 'typ' ? (m.typ ? `<b title="${esc(F.melderTypName(m.typ))}">${esc(m.typ)}</b>` : '–') : k === 'adr' ? esc(m.adr || '–') : escz(m.notiz || ''); };
   const anl = (z, k) => { const g = z.geraet; return !g ? '' : k === 'nr' ? (g.key ? esc(g.key) : `${esc(g.name || 'Gerät')}${g.vorgemerkt ? ' <span class="marke gelb" title="steht unter Anlagentechnik › Geräteaufstellung im Block „Aus dem Plan vorgemerkt“">vorgemerkt</span>' : ''}`) : k === 'typ' ? esc(g.art ?? g.typ ?? '') || '–' : esc(g.adresse ?? g.adr ?? '') || '–'; };
   const knopf = (a, t, titel, cls = '') => `<button class="b mini ${cls}" data-a="${a}" title="${esc(titel)}" aria-label="${esc(titel)}">${t}</button>`;
   const akt = z => !ed ? (z.marker ? knopf('plGZeig', 'Zeigen', 'Marker auf dem Plan hervorheben') : '') : [
@@ -63,7 +63,7 @@ A.plGKeine = () => { Z.sel = new Set(); Z.letzte = ''; UI.neuZeichnen(); };
 A.plGUeber = el => { const z = zeileVon(el); if (!z?.marker) return; const r = uebernehmen(z.marker); toast(r === 'vor' ? 'Für die Geräteaufstellung vorgemerkt (Anlagentechnik › Geräteaufstellung).' : r === 'neu' ? `Melder ${z.marker.ref} in der Anlage angelegt.` : 'Der Melder ist in der Anlage schon vorhanden.'); UI.neuZeichnen(); };
 A.plGSelUeber = () => { let n = 0, v = 0; for (const z of zeilen(Z.plan)) if (z.marker && Z.sel.has(z.marker.id) && z.stand === 'plan') { const r = uebernehmen(z.marker); if (r === 'vor') v++; else if (r === 'neu') n++; }
   toast(n || v ? [n ? `${n} Melder in der Anlage angelegt` : '', v ? `${v} für die Geräteaufstellung vorgemerkt` : ''].filter(Boolean).join(', ') + '.' : 'In der Auswahl ist nichts, das nur im Plan steht.'); UI.neuZeichnen(); };
-A.plGWeg = async el => { const z = zeileVon(el); if (!z?.marker) return; if (await frage('Marker entfernen', `Marker ${z.marker.ref || z.marker.typ || ''} vom Plan entfernen? ${z.geraet ? 'Der Eintrag der Anlage bleibt bestehen.' : ''}`, 'Entfernen')) { loesche(z.marker.id); Z.sel.delete(z.marker.id); UI.neuZeichnen(); } };
+A.plGWeg = async el => { const z = zeileVon(el); if (!z?.marker) return; if (await frage('Marker entfernen', [['weg', 'Wird entfernt', `Marker ${z.marker.ref || z.marker.typ || ''}`.trim(), 'vom Plan'], z.geraet && ['bleibt', 'Bleibt erhalten', 'Eintrag in der Anlage']], 'Entfernen')) { loesche(z.marker.id); Z.sel.delete(z.marker.id); UI.neuZeichnen(); } };
 A.plGSelWeg = async () => { const L = [...Z.sel]; if (!L.length) return; if (await frage('Marker entfernen', `${L.length} gewählte Marker vom Plan entfernen? Die Einträge der Anlage bleiben bestehen.`, 'Entfernen')) { for (const id of L) loesche(id); Z.sel = new Set(); UI.neuZeichnen(); } };
 A.plGPA = el => { const z = zeileVon(el); if (z?.marker && z.geraet?.key && melderSchreiben(z.geraet.key, (m, g) => PA.planZuAnlage(z.marker, m, g.art || ''))) UI.neuZeichnen(); };
 A.plGAP = el => { const z = zeileVon(el); if (!z?.marker || !z.geraet?.key) return; speichere('marker', z.marker.id, PA.anlageZuPlan({ art: z.geraet.art, adresse: z.geraet.adresse })); UI.neuZeichnen(); };

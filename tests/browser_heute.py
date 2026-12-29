@@ -51,10 +51,10 @@ try:
         # ---------- Auftragsliste als Techniker: Karte tippbar, keine Verwaltungsknöpfe
         pt.goto(U.host + "/#/vorgaenge/auftraege"); pt.wait_for_selector("table.k-auftrag tbody tr")
         L.pruefe(pt.locator('table.k-auftrag [data-a="auftragBearb"], table.k-auftrag [data-a="auftragArchiv"], table.k-auftrag [data-a="laufzettelWord"]').count() == 0, "Techniker: kein „Bearbeiten“, „Archivieren“, „Laufzettel“ in der Liste")
-        pt.locator('table.k-auftrag tbody tr[data-auftrag="auH3"] td').nth(3).click(); warte(pt, "location.hash === '#/auftrag/auH3'"); L.gut("Tipp auf die Karte öffnet den Auftrag")
+        pt.locator('table.k-auftrag tbody tr[data-auftrag="auH3"] small').first.click(); warte(pt, "location.hash === '#/auftrag/auH3'"); L.gut("Tipp auf die Karte öffnet den Auftrag")
         # ---------- Büro sieht die Knöpfe weiter
-        pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('table.k-auftrag [data-a="auftragBearb"]')
-        L.pruefe(pg.locator('table.k-auftrag [data-a="laufzettelWord"]').count() >= 1, "Büro: Bearbeiten, Archivieren, Laufzettel bleiben")
+        pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector("table.k-auftrag .za-mehr summary"); pg.locator("table.k-auftrag .za-mehr summary").first.click(); pg.wait_for_selector('table.k-auftrag [data-a="auftragBearb"]')
+        L.pruefe(pg.locator('table.k-auftrag [data-a="laufzettelWord"]').count() >= 1, "Büro: Bearbeiten, Archivieren, Laufzettel unter „⋯“")
         L.pruefe(not pg.fehler and not pt.fehler, "keine Skriptfehler", pg.fehler + pt.fehler)
         b.close()
 finally:

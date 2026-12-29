@@ -3,7 +3,7 @@ Aufruf: python tests/browser_liste1212.py [ibn|anlage|plan|doku]"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import ruhe, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, technik_frei
+from ibn_helfer import waehle, ruhe, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, daten_auf, ibn_starten, expect, HIER, technik_frei
 
 L = Lauf("Liste 12.12.")
 TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
@@ -21,13 +21,13 @@ try:
         if TEIL in ("alle", "ibn"):
             # A – eine Seite für Energieversorgung und Netzteile
             pg.goto(U.host + "/#/ibn/%s/energie" % pid); pg.wait_for_selector("#iinhalt .ibzeile")
-            R = pg.locator(".seitenmenue a[data-reiter]").evaluate_all("L => L.map(a => a.dataset.reiter)")
+            R = pg.locator("#pp-abschnitt option").evaluate_all("L => L.map(a => a.value)")      # seit 29.12.2026 Auswahl oben statt Seitenleiste
             L.pruefe("energie" in R and "netz" not in R, "Reiter „Netzteile und Akkus“ ist in „Energieversorgung“ aufgegangen", R)
             t = pg.inner_text("#iinhalt")
             L.pruefe("Netzausfall wird erkannt" in t and "Ladespannung" in t and pg.locator("#iinhalt details.block").count() == 1, "Seite zeigt die allgemeinen Punkte und je Netzteil einen Block", t[:200])
             pg.goto(U.host + "/#/ibn/%s/netz" % pid); pg.wait_for_selector("#iinhalt .ibzeile")
             L.pruefe("Netzausfall wird erkannt" in pg.inner_text("#iinhalt"), "alter Link …/netz zeigt die gemeinsame Seite")
-            st = pg.inner_text('.seitenmenue a[data-reiter="energie"] .stand')
+            st = pg.inner_text('#pp-abschnitt option[value="energie"]')
             L.pruefe("10 offen" in st, "Zähler: offene Punkte beider Teile (2 + 8)", st)
             # A – größere Knöpfe am PC
             h = pg.locator('#iinhalt [data-a="ibOk"]').first.evaluate("e => e.getBoundingClientRect().height")
@@ -46,7 +46,7 @@ try:
             # Rückmeldung 13.12.2026: Tab läuft durch alle Felder der Zeile, dann zur nächsten Antwort
             weg = []
             for _ in range(4): pg.keyboard.press("Tab"); weg.append(aktiv(pg))
-            L.pruefe(weg == [["BUTTON", "e4", "Nicht OK"], ["INPUT", "e4", "e"], ["INPUT", "e4", "bem"], ["BUTTON", "e5", "OK"]], "Tab: OK → Nicht OK → anderes Ergebnis → Bemerkung → nächste Antwort", weg)
+            L.pruefe(weg == [["BUTTON", "e4", "Nicht OK"], ["INPUT", "e4", "e"], ["TEXTAREA", "e4", "bem"], ["BUTTON", "e5", "OK"]], "Tab: OK → Nicht OK → anderes Ergebnis → Bemerkung → nächste Antwort", weg)
             pg.keyboard.press("n")
             warte(pg, "document.querySelector('#iinhalt [data-id=\"e5\"][data-e=\"Nicht OK\"]').classList.contains('rot')")
             L.pruefe(hol(pg, pid)["i_energie"]["e5"]["e"] == "Nicht OK" and aktiv(pg)[1] == "e5", "Taste N setzt „Nicht OK“", aktiv(pg))
@@ -54,19 +54,19 @@ try:
             for _ in range(40):
                 pg.keyboard.press("Tab"); weg.append(aktiv(pg))
                 if weg[-1] == ["INPUT", "ul", "wert"]: break
-            L.pruefe(weg[-1] == ["INPUT", "ul", "wert"] and ["INPUT", "e5", "bem"] in weg and not any(x is None or x[0] == "BODY" for x in weg), "Tab erreicht über die Bemerkungen den Messwert des Netzteils", weg)
+            L.pruefe(weg[-1] == ["INPUT", "ul", "wert"] and ["TEXTAREA", "e5", "bem"] in weg and not any(x is None or x[0] == "BODY" for x in weg), "Tab erreicht über die Bemerkungen den Messwert des Netzteils", weg)
             pg.keyboard.type("27,3"); weg = []
             for _ in range(6):
                 pg.keyboard.press("Tab"); pg.wait_for_timeout(150); weg.append(aktiv(pg))
                 if weg[-1] == ["INPUT", "ir", "wert"]: break
             warte(pg, "(document.querySelector('#iinhalt input[data-id=\"ul\"]') || {}).value === '27,3'")
-            L.pruefe(weg == [["INPUT", "ul", "bem"], ["INPUT", "ir", "wert"]] and hol(pg, pid)["i_netz"]["n1"]["ul"]["wert"] == "27,3", "Messwert gespeichert; Tab führt über die Bemerkung zum nächsten Messwert", weg)
+            L.pruefe(weg == [["TEXTAREA", "ul", "bem"], ["INPUT", "ir", "wert"]] and hol(pg, pid)["i_netz"]["n1"]["ul"]["wert"] == "27,3", "Messwert gespeichert; Tab führt über die Bemerkung zum nächsten Messwert", weg)
             # Tab aus einem Textfeld in das nächste Feld derselben Zeile: gespeichert wird beim Verlassen, der Fokus bleibt im Zielfeld
             pg.locator('#iinhalt input.anders[data-id="e4"]').focus(); pg.keyboard.type("entfällt"); pg.keyboard.press("Tab"); pg.wait_for_timeout(350)
-            L.pruefe(aktiv(pg) == ["INPUT", "e4", "bem"] and hol(pg, pid)["i_energie"]["e4"]["e"] == "entfällt", "Tab von „anderes Ergebnis“ in die Bemerkung derselben Zeile hält den Fokus", aktiv(pg))
+            L.pruefe(aktiv(pg) == ["TEXTAREA", "e4", "bem"] and hol(pg, pid)["i_energie"]["e4"]["e"] == "entfällt", "Tab von „anderes Ergebnis“ in die Bemerkung derselben Zeile hält den Fokus", aktiv(pg))
             pg.keyboard.type("siehe Notiz"); pg.keyboard.press("Tab"); pg.wait_for_timeout(350)
             L.pruefe(aktiv(pg) == ["BUTTON", "e5", "OK"] and hol(pg, pid)["i_energie"]["e4"]["bem"] == "siehe Notiz", "Tab aus der Bemerkung führt zur nächsten Antwort", aktiv(pg))
-            st = pg.inner_text('.seitenmenue a[data-reiter="energie"] .stand')
+            st = pg.inner_text('#pp-abschnitt option[value="energie"]')
             L.pruefe("7 offen" in st, "Zähler im Menü folgt ohne Neuaufbau der Seite", st)
             # A – Protokoll: ein gemeinsamer Abschnitt
             html = pg.evaluate("async id => { const P = await import('./js/protokoll.js'), S = await import('./js/speicher.js'); return P.ibnHtml(S.hol(id)); }", pid)
@@ -109,7 +109,7 @@ try:
             ok(pg); pg.wait_for_timeout(300)
             B = hol(pg, "a1")["bereiche"]; fw = [x for x in B if x["name"] == "Flur West"][0]
             L.pruefe(fw.get("eltern") == "b1" and "Hausmeister" in fw.get("notiz", "") and sorted(fw.get("geraete", [])) == ["netz:n1", "steuer:s1"] and fw.get("mg") == [2, 3], "Unterbereich mit Notizen, Geräten und Meldegruppen gespeichert", fw)
-            z = pg.locator("#tinhalt table.k-bereiche tbody tr")
+            z = pg.locator("#tinhalt .sl-zeile")
             L.pruefe(z.count() == 2 and z.nth(1).get_attribute("data-tiefe") == "1" and "Aufzug" in z.nth(1).inner_text() and "BMZ" in z.nth(1).inner_text() and "Hausmeister" in z.nth(1).inner_text(), "Baum: Unterbereich eingerückt unter „Erdgeschoss“, zeigt Geräte und Notiz", z.nth(1).inner_text())
             pg.locator('[data-a="berBearb"]').first.click(); d = pg.locator("dialog[open]")
             L.pruefe("Flur West" not in d.locator("#f-eltern option").all_text_contents(), "ein Bereich kann nicht unter seinen eigenen Unterbereich gehängt werden")
@@ -120,16 +120,19 @@ try:
             # B – Inbetriebnahme › Anlage: Reiter je Abschnitt
             pg.goto(U.host + "/#/ibn/%s/anlage" % pid); pg.wait_for_selector("#ia-reiter")
             R = [t.strip() for t in pg.locator("#ia-reiter [data-a='iaReiter']").all_text_contents()]
-            L.pruefe(R[:3] == ["Import & Zentrale", "Meldegruppen und Melder", "Ringe"] and {"Netzteile", "Steuergruppen", "Bereiche", "Geräte"} <= set(R), "Reiter je Abschnitt", R)
-            L.pruefe(pg.locator("#ia-matrix").count() == 1 and pg.locator('#iinhalt table[data-liste]').count() == 0, "erster Reiter zeigt nur Meldegruppen und Melder")
-            pg.locator("#ia-reiter [data-a='iaReiter']", has_text="Bereiche").click(); pg.wait_for_selector('#iinhalt table[data-liste="bereiche"]')
-            L.pruefe(pg.locator("#ia-matrix").count() == 0 and pg.locator('#iinhalt table[data-liste]').count() == 1, "Reiter „Bereiche“ zeigt nur die Bereiche")
+            L.pruefe([x.rstrip(" 0123456789") for x in R[:4]] == ["Geräte", "Import & Zentrale", "Meldegruppen und Melder", "Ringe"] and {"Netzteile", "Steuergruppen", "Bereiche"} <= set(R), "Reiter je Abschnitt", R)
+            pg.click('#ia-reiter [data-r="mg"]'); pg.wait_for_selector("#ia-matrix")   # seit 29.12.2026 beginnt der Vorgang mit den Geräten
+            L.pruefe(pg.locator("#ia-matrix").count() == 1 and pg.locator('#iinhalt .sl[data-liste]').count() == 0, "dieser Reiter zeigt nur Meldegruppen und Melder")
+            br = pg.locator("#ia-reiter [data-a='iaReiter']", has_text="Bereiche")
+            if not br.is_visible(): pg.click("#ia-reiter details.mehr > summary")   # breite Systemschrift: der Reiter steht unter „Mehr“
+            br.click(); pg.wait_for_selector('#iinhalt .sl[data-liste="bereiche"]')
+            L.pruefe(pg.locator("#ia-matrix").count() == 0 and pg.locator('#iinhalt .sl[data-liste]').count() == 1, "Reiter „Bereiche“ zeigt nur die Bereiche")
             pg.locator('.titelzeile [data-a="iaListeNeu"]').click(); d = pg.locator("dialog[open]"); d.locator("#f-name").fill("Technikraum"); d.locator("#f-eltern").select_option(label="Flur West"); d.locator("#f-notiz").fill("nur mit Begleitung")
             L.pruefe(d.locator("#f-mg").count() == 0 and d.locator("#gw-chips .gwchip").count() == 3, "Entwurf: Bereich mit Kacheln der Meldegruppen"); d.locator('.gwchip[data-mg="3"]').click(); ok(pg)
-            pg.wait_for_selector('#iinhalt table[data-liste="bereiche"] tr[data-tiefe="1"]')
+            pg.wait_for_selector('#iinhalt .sl[data-liste="bereiche"] .sl-zeile[data-tiefe="1"]')
             e = [v for k, v in hol(pg, pid).items() if k.startswith("el_bereiche_")]
             L.pruefe(len(e) == 1 and e[0].get("eltern") == B[0]["id"] and e[0].get("notiz") == "nur mit Begleitung" and e[0].get("mg") == [3], "Entwurf: Unterbereich unter einem Bestandsbereich mit Notiz und Meldegruppe", e)
-            kn = pg.locator('#iinhalt .titelzeile [data-a="iaListeNeu"]').bounding_box(); tb = pg.locator('#iinhalt table[data-liste="bereiche"]').bounding_box()
+            kn = pg.locator('#iinhalt .titelzeile [data-a="iaListeNeu"]').bounding_box(); tb = pg.locator('#iinhalt .sl[data-liste="bereiche"]').bounding_box()
             L.pruefe(kn["y"] + kn["height"] <= tb["y"] + 1, "„＋ Neu im Entwurf“ überlappt die Tabelle nicht (Foto 1)", [kn, tb])
             # Rückmeldung 13.12.2026: „In Inbetriebnahme holen“ über Kacheln und Felder statt Nummernlisten
             st = lambda mg: {k: v.get("status") for k, v in (hol(pg, pid).get("eg_%d" % mg) or {}).get("melder", {}).items()}
@@ -229,7 +232,7 @@ try:
             for ebene, extra in (("melder", {"typ": "ORM", "ref": "1/1"}), ("messpunkt", {"nr": "9"}), ("notiz", {"notiz": "Leiter nötig"})):
                 speichere(pg, "marker", None, dict({"plan": plan, "anlage": "a1", "seite": 1, "x": 0.5, "y": 0.5, "ebene": ebene, "art": ebene, "form": "punkt"}, **extra))
             nMarker = len([m for m in liste(pg, "marker") if m["plan"] == plan]); nNotiz = len([m for m in liste(pg, "marker") if m["plan"] == plan and m["ebene"] == "notiz"])
-            pg.goto(U.host + "/#/auftrag/auL"); pg.wait_for_selector('[data-a="auAblage"]'); pg.click('[data-a="auAblage"]'); pg.wait_for_selector("dialog[open] #ab-notizen")
+            pg.goto(U.host + "/#/auftrag/auL"); daten_auf(pg); pg.wait_for_selector('[data-a="auAblage"]'); pg.click('[data-a="auAblage"]'); pg.wait_for_selector("dialog[open] #ab-notizen")
             t = pg.inner_text("dialog[open]")
             L.pruefe("Schallmessprotokoll" in t and "EG" in t and not pg.is_checked("dialog[open] #ab-notizen"), "Ablage-Dialog nennt Dokumente und Pläne; Notizen sind nicht vorgewählt", t[:300])
             # Rückmeldung 13.12.2026: Es wird gefragt, ob die Dokumente fertiggestellt werden sollen – ohne Vorauswahl
@@ -268,18 +271,18 @@ try:
             g0 = sym(); k0 = [x[0] for g in g0 for x in g["werte"]]
             L.pruefe(g0[0]["name"] == "Brandmelder" and g0[0]["werte"][0][0] == "ORM" and "RMO" not in k0 and not any(g["name"] == "Meldertypen" for g in g0), "Vorgabe: Meldertypen stehen bei den Brandmeldern, gleiche Symbole nur einmal", [g["name"] for g in g0])
             pg.goto(U.host + "/#/einstellungen/symbole"); pg.wait_for_selector("#le-s")
-            L.pruefe(pg.locator("#le-sg option").count() == len(g0) and "RMO" in pg.inner_text("#le-ss") and "(ausgeblendet)" in pg.inner_text("#le-ss") and pg.locator("#le-symbild svg").count() == 1, "Einstellungen › Auswahllisten › Symbole: Gruppen, Symbole (auch ausgeblendete), Vorschau")
-            pg.locator('#le-s [data-w="gneu"]').click(); pg.locator("dialog[open] #f-n").fill("Häufig gebraucht"); ok(pg); pg.wait_for_selector("#le-sg option >> nth=%d" % len(g0))
+            L.pruefe(pg.locator("#le-sg label").count() == len(g0) and "RMO" in pg.inner_text("#le-ss") and "(ausgeblendet)" in pg.inner_text("#le-ss") and pg.locator("#le-symbild svg").count() == 1, "Einstellungen › Auswahllisten › Symbole: Gruppen, Symbole (auch ausgeblendete), Vorschau")
+            pg.locator('#le-s [data-w="gneu"]').click(); pg.locator("dialog[open] #f-n").fill("Häufig gebraucht"); ok(pg); pg.wait_for_selector("#le-sg label >> nth=%d" % len(g0))
             for _ in range(len(g0)): pg.locator('#le-s [data-w="gauf"]').click()
-            L.pruefe(pg.locator("#le-sg option").first.inner_text().startswith("Häufig gebraucht") and pg.input_value("#le-sg") == "0", "neue Gruppe angelegt und an den Anfang geschoben", pg.locator("#le-sg option").first.inner_text())
-            pg.select_option("#le-sg", "1"); pg.select_option("#le-ss", label=pg.locator("#le-ss option", has_text="DKM –").first.inner_text()); pg.locator('#le-s [data-w="nach"]').click(); pg.select_option("dialog[open] #ls-g", label="Häufig gebraucht"); ok(pg); pg.wait_for_timeout(200)
-            pg.select_option("#le-ss", label=pg.locator("#le-ss option", has_text="ION –").first.inner_text()); pg.locator('#le-s [data-w="aus"]').click()
-            L.pruefe("(ausgeblendet)" in pg.locator("#le-ss option", has_text="ION –").first.inner_text() and "Noch nicht gespeichert" in pg.inner_text("#le-m-s"), "Symbol ausgeblendet; Hinweis „Noch nicht gespeichert“")
-            pg.select_option("#le-ss", label=pg.locator("#le-ss option", has_text="CO –").first.inner_text()); pg.locator('#le-s [data-w="auf"]').click(); pg.locator('#le-s [data-w="auf"]').click()
+            L.pruefe(pg.locator("#le-sg label").first.inner_text().startswith("Häufig gebraucht") and pg.input_value("#le-sg :checked") == "0", "neue Gruppe angelegt und an den Anfang geschoben", pg.locator("#le-sg label").first.inner_text())
+            waehle(pg, "#le-sg", "1"); waehle(pg, "#le-ss", label=pg.locator("#le-ss label", has_text="DKM –").first.inner_text()); pg.locator('#le-s [data-w="nach"]').click(); pg.select_option("dialog[open] #ls-g", label="Häufig gebraucht"); ok(pg); pg.wait_for_timeout(200)
+            waehle(pg, "#le-ss", label=pg.locator("#le-ss label", has_text="ION –").first.inner_text()); pg.locator('#le-s [data-w="aus"]').click()
+            L.pruefe("(ausgeblendet)" in pg.locator("#le-ss label", has_text="ION –").first.inner_text() and "Noch nicht gespeichert" in pg.inner_text("#le-m-s"), "Symbol ausgeblendet; Hinweis „Noch nicht gespeichert“")
+            waehle(pg, "#le-ss", label=pg.locator("#le-ss label", has_text="CO –").first.inner_text()); pg.locator('#le-s [data-w="auf"]').click(); pg.locator('#le-s [data-w="auf"]').click()
             pg.click('[data-a="leSymSpeichern"]'); pg.wait_for_timeout(300)
             g1 = sym(); k1 = [x[0] for g in g1 for x in g["werte"]]
             L.pruefe(g1[0]["name"] == "Häufig gebraucht" and [x[0] for x in g1[0]["werte"]] == ["DKM"] and "ION" not in k1 and "DKM" not in [x[0] for x in g1[1]["werte"]] and [x[0] for x in g1[1]["werte"]].index("CO") < [x[0] for x in g0[0]["werte"]].index("CO"), "gespeichert: eigene Gruppe vorn, DKM darin, ION ausgeblendet, CO weiter vorn", [g["name"] for g in g1][:3])
-            pg.reload(); pg.wait_for_selector("#le-s"); L.pruefe(pg.locator("#le-sg option").first.inner_text().startswith("Häufig gebraucht (1)"), "nach dem Neuladen steht die eigene Ordnung in den Einstellungen")
+            pg.reload(); pg.wait_for_selector("#le-s"); L.pruefe(pg.locator("#le-sg label").first.inner_text().startswith("Häufig gebraucht (1)"), "nach dem Neuladen steht die eigene Ordnung in den Einstellungen")
             pg.click('[data-a="leSymVorgabe"]'); ok(pg); pg.wait_for_timeout(300)
             L.pruefe([g["name"] for g in sym()] == [g["name"] for g in g0] and "ION" in [x[0] for g in sym() for x in g["werte"]], "„Vorgabe wiederherstellen“ setzt Gruppen und Ausblendungen zurück")
         if TEIL in ("alle", "gruppen"):

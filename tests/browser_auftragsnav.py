@@ -27,7 +27,7 @@ try:
         G = pg.locator("#au-ablauf .an-gruppe").evaluate_all("l => l.map(g => g.dataset.gruppe)")
         L.pruefe(G[0] == "uebersicht" and "arbeiten" in G and G.index("phase-eS") < G.index("phase-pI") < G.index("phase-eA") and G[-1] == "schritt-abschluss", "Gruppen: Auftrag, Arbeiten, Schritte in Reihenfolge, Abschluss", G)
         A = pg.locator("#ph-abschnitte a").evaluate_all("l => l.map(a => a.textContent.trim() + (a.classList.contains('neben') ? '°' : ''))")
-        L.pruefe(A[:2] == ["Angaben", "Anlage"] and "Melder" in A and "Notizen°" in A and "Bericht" in A, "Abschnitte der Inbetriebnahme untereinander, Nebenabschnitte grau unter dem Trennstrich", A)
+        L.pruefe(A[:2] == ["Angaben", "Anlage"] and "Melder" in A and not any("Notizen" in x or "Bemerkungen" in x for x in A) and "Bericht" in A, "Abschnitte der Inbetriebnahme untereinander, Nebenabschnitte grau unter dem Trennstrich", A)
         L.pruefe(pg.evaluate(AUF, "phase-pI") == "true" and pg.evaluate(AUF, "phase-eA") == "false" and pg.evaluate(AUF, "uebersicht") == "false", "geöffnete Phase aufgeklappt, übrige zu")
         L.pruefe(pg.locator("#au-ablauf [aria-current=page]").count() == 1 and pg.locator("#au-ablauf [aria-current=page]").inner_text() == "Angaben", "genau ein aktueller Eintrag (erster Abschnitt)")
         L.pruefe(pg.locator('#au-ablauf a[data-reiter="phase-eS"]').get_attribute("data-stand") == "fertig" and "✓" in pg.inner_text('#au-ablauf a[data-reiter="phase-eS"]'), "Standzeichen an der Überschrift")
@@ -55,7 +55,7 @@ try:
         h = pg.evaluate(HOEHEN)
         L.pruefe(pg.locator(".phasenkopf h2").count() == 0 and len(h) >= 2 and len(set(h)) == 1 and pg.locator(".pk-knoepfe .pk-neben #ph-kunde").count() == 1,
                  "Kopf (Rückmeldung 20.12.2026): Name nicht doppelt, eine Knopfzeile, alle Knöpfe gleich hoch", h)
-        L.pruefe(pg.locator('#au-ablauf .an-gruppe[data-gruppe="uebersicht"] a').evaluate_all("l => l.map(a => a.textContent.trim())")[1:] == ["Auftragsdaten", "Dokumente", "Termine"], "interner Auftrag: Auftragsdaten, Dokumente, Termine")
+        L.pruefe(pg.locator('#au-ablauf .an-gruppe[data-gruppe="uebersicht"] a').evaluate_all("l => l.map(a => a.textContent.trim())")[1:] == ["Auftragsdaten", "Notizen", "Dokumente", "Termine"], "interner Auftrag: Auftragsdaten, Notizen, Dokumente, Termine", pg.locator('#au-ablauf .an-gruppe[data-gruppe="uebersicht"] a').all_text_contents())
         # Handy: Schublade
         pg.set_viewport_size({"width": 390, "height": 800}); pg.goto(U.host + "/#/auftrag/auR/phase-pI/pruefung"); pg.wait_for_selector("#an-handy"); pg.wait_for_timeout(500)
         L.pruefe(pg.locator("#an-handy").is_visible() and not pg.locator("#au-ablauf").is_visible() and "Melder" in pg.inner_text("#an-handy") and "Inbetriebnahme" in pg.inner_text("#an-handy"),

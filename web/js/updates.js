@@ -23,7 +23,7 @@ function plan(u) {
   return (dies && e.ergebnis === 'fehler' ? `<p class="hinweis">Letzter Versuch am ${esc(de(e.zeit))}: ${esc(e.text)}${nochmal}</p>` : '')
     + (auto(u) && !nochmal ? `<p>Wird automatisch zwischen ${esc(u.wunsch.von)} und ${esc(u.wunsch.bis)} Uhr eingespielt.</p>` : '');
 }
-const DOCKER = '<p id="up-docker">Von selbst einspielen: auf dem Docker-Rechner <code>docker/aktualisieren.sh</code> alle 10 Minuten aufrufen lassen (Zeitplan, siehe docker/LIESMICH.md im Programmordner).</p>';
+const DOCKER = '<p id="up-docker">Von selbst einspielen: Zeitplan nach docker/LIESMICH.md einrichten.</p>';
 const wahl = u => !u.einspielen ? (u.docker ? DOCKER : '') : `<p><label>Neue Versionen <select data-c="upModus" ${u.suchen ? '' : 'disabled'}><option value="auto" ${u.wunsch.modus === 'auto' ? 'selected' : ''}>automatisch einspielen</option><option value="melden" ${u.wunsch.modus === 'melden' ? 'selected' : ''}>nur melden</option></select></label></p>
     ${auto(u) ? `<p>Zeitfenster: <label>von <input type="time" id="up-von" data-c="upZeit" value="${esc(u.wunsch.von)}"></label> <label>bis <input type="time" id="up-bis" data-c="upZeit" value="${esc(u.wunsch.bis)}"></label></p>` : ''}`;
 
@@ -79,12 +79,12 @@ A.guSuchen = el => geraetSenden(el, { aktion: 'suchen' });
 A.guLaden = el => geraetSenden(el, { aktion: 'laden' });
 A.guModus = el => geraetSenden(el, { modus: el.value });
 A.guNeustart = async el => {
-  if (!await frage('Jetzt neu starten', 'Das Servicebuch schließt sich, spielt die neue Version ein und öffnet sich wieder. Bitte vorher offene Eingaben abschließen.', 'Neu starten')) return;
+  if (!await frage('Jetzt neu starten', [['vorher', 'Vorher', 'Offene Eingaben abschließen'], ['anders', 'Startet neu', 'Das Servicebuch schließt sich und öffnet sich mit der neuen Version wieder']], 'Neu starten')) return;
   if (await geraetSenden(el, { aktion: 'neustart' })) toast('Das Servicebuch startet neu …');
 };
 A.guErlauben = () => { window.updateErgebnis = () => { geraetUpdateHolen(); UI.neuZeichnen(); }; huelle()?.updateErlauben(); };
 A.guInstallieren = async () => {
-  if (!await frage('Jetzt installieren', 'Android installiert die neue Version. Die App schließt sich dabei; danach bitte wieder öffnen. Daten und Kopplung bleiben. Bitte vorher offene Eingaben abschließen.', 'Installieren')) return;
+  if (!await frage('Jetzt installieren', [['vorher', 'Vorher', 'Offene Eingaben abschließen'], ['anders', 'App schließt sich', 'Android installiert die neue Version', 'danach die App wieder öffnen'], ['bleibt', 'Bleibt erhalten', 'Daten und Kopplung']], 'Installieren')) return;
   window.updateErgebnis = text => { if (text) toast(text, 'fehler'); geholt = 0; geraetUpdateHolen(); updateHolen(); };
   huelle()?.updateInstallieren();
 };
@@ -103,7 +103,7 @@ export async function updateHolen() {
 
 const senden = async daten => { stand = await api('update', { methode: 'POST', daten }); UI.neuZeichnen(); };
 A.upJetzt = async el => {
-  if (!await frage('Jetzt aktualisieren', `Der Server wird aktualisiert und startet dabei neu. Er ist kurz nicht erreichbar${stand?.docker ? ' (mit Docker beginnt es innerhalb von 10 Minuten und dauert einige Minuten)' : ''}; nicht gesendete Eingaben bleiben auf den Geräten und gehen danach hinaus.`, 'Aktualisieren')) return;
+  if (!await frage('Jetzt aktualisieren', [['anders', 'Startet neu', 'Der Server ist kurz nicht erreichbar', stand?.docker ? 'mit Docker beginnt es innerhalb von 10 Minuten und dauert einige Minuten' : ''], ['bleibt', 'Bleibt erhalten', 'Noch nicht gesendete Eingaben', 'sie werden danach von selbst gesendet']], 'Aktualisieren')) return;
   el.disabled = true; try { await senden({ aktion: 'einspielen' }); } catch (e) { toast(e.message, 'fehler'); el.disabled = false; }
 };
 A.upModus = async el => { try { await senden({ modus: el.value }); } catch (e) { toast(e.message, 'fehler'); UI.neuZeichnen(); } };
