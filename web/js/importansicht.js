@@ -2,6 +2,7 @@
 // (Status · Kunde · Objekt · ANr · Anlage · Vorhanden · Importiert · Abweichung · Aktion · Zuordnung), Rückfragen doppelte Anlagennummer,
 // Kündigungsliste, Zusammenfassung/Ergebnis und Importprotokoll. Nur HTML aus Plan (kundenplan.js) und Zahlen (importaenderungen.js); Zustand
 // und Aktionen liegen in kundenimport.js.
+import { anleitungA } from './wiki.js';
 import { esc, mehrzahl, de } from './kern.js';
 import { istSchmal } from './breite.js';
 import { hol } from './speicher.js';
@@ -148,7 +149,7 @@ const seiteA = (a, quelle) => `<div><small class="mut">Kunde:</small> ${esc(a.ku
 export function rueckfragenHtml(P, wahl) {
   if (!P.rueckfragen.length) return '';
   return `<div class="karte" id="ki-rueckfragen"><h2>Doppelte Anlagennummern <span class="mut">(${P.rueckfragen.length})</span></h2>
-    <p class="mut">Nie zusammengeführt. „Neu“: Die Anlage würde mit einer schon vergebenen Nummer angelegt. „Ergänzen“: Die Anlage ist zugeordnet, ihre Nummer aus der Datei gehört im Bestand einer anderen Anlage.</p>
+    <p class="mut">Die Nummer aus der Datei gehört im Bestand schon einer anderen Anlage. Solche Anlagen werden nie zusammengeführt. ${anleitungA('bedienung-importbegriffe')}</p>
     <div class="tabelle-rahmen"><table class="liste k-rf"><thead><tr><th>Zeile</th><th>Vorhanden</th><th>Importiert</th><th>Unterschiede</th><th>Entscheidung</th></tr></thead><tbody>
     ${P.rueckfragen.map(r => `<tr data-rf="${esc(r.schluessel)}" data-zeile="${r.zeile}"><td>Zeile ${r.zeile}<br><span class="marke gelb nowrap">${r.fall === 'ergaenzen' ? 'ergänzen' : 'neu'}</span></td>
       <td>${seiteA(r.vorhanden, r.quelle === 'datei' ? `Zeile ${r.vorhanden.zeile} dieser Datei` : 'im Bestand')}</td><td>${seiteA(r.importiert, `Zeile ${r.zeile}`)}</td>
@@ -162,7 +163,7 @@ export function kuendigungHtml(P, gewaehlt, vollstaendig) {
   // Runde 5 (I-2): mögliche Doppel (gleiche ANr/gleichnamiges Objekt in dieser Liste) – sichtbar, ohne Ankreuzfeld, nicht vorgeschlagen
   const nv = P.nichtVorgeschlagen || [];
   const nvHtml = nv.length ? `<div class="karte" id="ki-nicht-vorgeschlagen"><h2>Nicht vorgeschlagen – mögliches Doppel <span class="mut">(${nv.length})</span></h2>
-    <p class="mut">Diese bisherigen Anlagen fehlen in der Liste, gehören aber möglicherweise zu einer Anlage dieser Liste. Sie werden nicht zur Kündigung vorgeschlagen; bitte prüfen und ggf. von Hand kündigen.</p>
+    <p class="mut">Diese Anlagen fehlen in der Liste, stehen dort aber vielleicht unter anderem Namen. Bitte prüfen und bei Bedarf von Hand kündigen.</p>
     <div class="tabelle-rahmen"><table class="liste eng k-kuend-nv"><thead><tr><th>Kunde</th><th>Objekt</th><th>ANr</th><th>Typ</th><th>Grund</th></tr></thead><tbody>${nv.map(a => `<tr><td>${esc(a.kunde)}</td><td>${esc(a.objekt)}</td><td>${esc(a.anr || '–')}</td><td>${esc(F.typName(a.typ))}</td><td><small>${esc(a.grund)}</small></td></tr>`).join('')}</tbody></table></div></div>` : '';
   if (!P.kuendigen.length) return (nv.length ? '' : '<p class="mut" id="ki-kuendigen-leer">Vollständige Liste: Es fehlen keine bisherigen Anlagen mit Vertrag.</p>') + nvHtml;
   const gruppe = (t, L) => L.length ? `<tr><th colspan="6">${t}</th></tr>${L.map(a => `<tr><td><input type="checkbox" data-c="kiKuend" data-id="${esc(a.id)}" ${gewaehlt.has(a.id) ? 'checked' : ''} aria-label="${esc(a.kunde)} ${esc(a.anr)} kündigen"></td>
@@ -171,7 +172,7 @@ export function kuendigungHtml(P, gewaehlt, vollstaendig) {
   return `<div class="karte" id="ki-kuendigen"><h2>Zur Kündigung vorgeschlagen <span class="mut">(${P.kuendigen.length})</span></h2>
     ${P.summe.fehler ? `<p class="hinweis" id="ki-fehlerhinweis">⚠️ ${mehrzahl(P.summe.fehler, 'Zeile mit Fehlern', 'Zeilen mit Fehlern')} – zugehörige Anlagen könnten fälschlich vorgeschlagen werden. Bitte die Fehler zuerst beheben.</p>` : ''}
     <p>In der neuen Kundenliste fehlen folgende bisherige Anlagen. Sollen sie auf gekündigt (Kein Wartungsvertrag) gesetzt werden?</p>
-    <p class="mut">Nur angekreuzte Anlagen werden gekündigt (Vertrag „Kein Wartungsvertrag“, keine Wartungsquartale; der bisherige Vertrag wird gemerkt). Protokolle und Verlauf bleiben erhalten.</p>
+    <p class="mut">Nur angekreuzte Anlagen verlieren ihren Wartungsvertrag. Protokolle und Verlauf bleiben erhalten.</p>
     <div class="knopfreihe links"><button class="b klein" data-a="kiKuendAlle">alle</button><button class="b klein" data-a="kiKuendKeine">keine</button><small class="mut">${gewaehlt.size ? `${gewaehlt.size} angekreuzt` : 'nichts angekreuzt'}</small></div>
     <div class="tabelle-rahmen"><table class="liste eng k-kuend"><thead><tr><th></th><th>Kunde</th><th>Objekt</th><th>ANr</th><th>Typ</th><th>Vertrag</th></tr></thead><tbody>
     ${gruppe('Kunden ohne Zeile in der Datei', P.kuendigen.filter(a => !a.kundeInListe))}${gruppe('Kunden in der Datei', P.kuendigen.filter(a => a.kundeInListe))}</tbody></table></div></div>${nvHtml}`;

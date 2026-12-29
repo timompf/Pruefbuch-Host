@@ -203,7 +203,7 @@ async function anmeldung(meldung = '', ohneServer = false, bioSofort = false) {
     ${bio ? '<div id="anm-bio"><button type="button" class="b primaer">Mit Fingerabdruck oder Gesicht entsperren</button><p class="mut klein">oder mit Passwort anmelden:</p></div>' : ''}
     <form id="anm">${felder([['login', 'Anmeldename', 'text', { pflicht: true }], ['passwort', 'Passwort', 'text', { pflicht: true }]])}
     <p class="fehler" aria-live="polite"></p><button class="b${bio ? '' : ' primaer'}">Anmelden</button></form>
-    <p class="mut klein">${g ? (g.frist ? 'Die Sperrfrist ist abgelaufen: Die Daten bleiben verschlüsselt, bis du dich mit Verbindung zum Server anmeldest (Netzwerk, VPN oder Bluetooth).' : `Anmelden und Arbeiten gehen auch ohne Verbindung zum Server${g.gekoppelt && g.offline_tage ? ` – bis ${mehrzahl(g.offline_tage, 'Tag', 'Tage')} nach dem letzten Kontakt (Sperrfrist, ${fristRest(g.frist_rest)})` : ''}. Die Daten liegen verschlüsselt auf dem Gerät.`) : status ? 'Server erreichbar.' : 'Keine Verbindung zum Server – Anmeldung ist nur möglich, wenn sich dieser Benutzer auf diesem Gerät schon einmal mit Verbindung angemeldet hat.'}</p>
+    <p class="mut klein">${g ? (g.frist ? 'Die Sperrfrist ist abgelaufen. Bitte einmal mit Verbindung zum Server anmelden (Netzwerk, VPN oder Bluetooth).' : `Anmelden und Arbeiten gehen auch ohne Verbindung zum Server${g.gekoppelt && g.offline_tage ? ` – bis ${mehrzahl(g.offline_tage, 'Tag', 'Tage')} nach dem letzten Kontakt (Sperrfrist, ${fristRest(g.frist_rest)})` : ''}.`) : status ? 'Server erreichbar.' : 'Keine Verbindung zum Server. Anmelden kann sich nur, wer hier schon einmal mit Verbindung angemeldet war.'}</p>
     ${status?.registrierung ? '<p><button type="button" class="b" data-a="registrieren">Noch kein Zugang? Registrieren</button></p>' : ''}
     ${g ? `<p class="mut klein" id="geraetserver">${g.gekoppelt ? `Dieses Gerät ist an das Konto von <b>${esc(g.gebunden || '?')}</b> gebunden und mit ${esc(g.server)} gekoppelt${g.zuletzt ? ` (letzter Abgleich ${esc(de(g.zuletzt))})` : ''}.${g.fehler ? ` <span class="fehler">${esc(g.fehler)}</span>` : ''}` : 'Dieses Gerät arbeitet ohne Server.'} <button type="button" class="b mini" data-a="geraetKoppeln">${g.gekoppelt ? 'Neu koppeln' : 'Mit Server koppeln'}</button></p>` : ''}</main>`;
   if (g?.login && !$('#f-login').value) $('#f-login').value = g.login;
@@ -262,9 +262,9 @@ async function koppelSeite(g, meldung = '', zurueck = false) {
     ${bt ? `<div data-weg="bt" hidden><label class="feld"><span>PC mit dem Servicebuch (in Android per Bluetooth gekoppelt)</span>${btAuswahl('kop-bt', g.bt?.adresse)}</label></div>` : ''}
     ${felder([['code', 'Kopplungscode (8 Zeichen)', 'text', { platz: 'ABCD-2345' }], ['name', 'Name dieses Geräts', 'text', { std: geraetName() }]])}
     <p class="fehler" aria-live="polite"></p><div class="knopfreihe"><button type="button" class="b" id="kop-qr">QR-Code scannen</button><button class="b primaer">Koppeln</button></div>
-    <details id="kop-anf"><summary>Noch keinen Code? Code anfordern</summary><p class="mut">Mit Anmeldename und Passwort deines Kontos. Administrator oder Projektleiter geben die Anfrage frei – danach erhält dieses Gerät einmalig einen Einmal-Code und koppelt sich damit von selbst.</p>
+    <details id="kop-anf"><summary>Noch keinen Code? Code anfordern</summary><p class="mut">Mit deinem Konto anmelden. Sobald ein Administrator oder Projektleiter die Anfrage freigibt, koppelt sich das Gerät von selbst.</p>
     ${felder([['alogin', 'Anmeldename', 'text'], ['apw', 'Passwort', 'text']])}<button type="button" class="b" id="kop-anfordern">Code anfordern</button></details></form>
-    <p class="mut klein">Danach arbeitet das Gerät auch ohne Verbindung und gleicht von selbst ab (Einzelheiten im Wiki: „Smartphone koppeln und Geräte verwalten“).</p>
+    <p class="mut klein">Danach arbeitet das Gerät auch ohne Verbindung und gleicht von selbst ab.</p>
     <p>${zurueck ? '<button type="button" class="b" id="kop-zur">Abbrechen</button> ' : ''}${g.eingerichtet ? '' : '<button type="button" class="b" id="kop-ohne">Ohne Server verwenden</button>'}</p></main>`;
   $('#f-code').autocapitalize = 'characters'; $('#f-code').autocomplete = 'off'; $('#f-apw').type = 'password';
   const weg = () => $('#kop [name=weg]:checked')?.value || 'netz';
@@ -285,7 +285,7 @@ async function koppelSeite(g, meldung = '', zurueck = false) {
       catch (e) {      // eingerichtetes Gerät ohne Anmeldung des gebundenen Kontos: nur als neues Gerät nach dem Leeren
         if (!e.extra?.leeren) throw e;
         f.textContent = '';
-        if (!await frage('Gerät leeren und neu koppeln', `${e.message} Alle Daten und Konten auf diesem Gerät werden gelöscht; danach koppelt es als neues Gerät.`, 'Leeren und koppeln')) return;
+        if (!await frage('Gerät leeren und neu koppeln', [e.message, ['schritt', 'Gerät leeren', 'Alle Daten und Konten auf diesem Gerät werden gelöscht'], ['schritt', 'Neu koppeln', 'Das Gerät meldet sich als neues Gerät am Server an']], 'Leeren und koppeln')) return;
         f.textContent = 'Kopple …';
         x = await mitZertifikat(SP.geraetKoppeln, { ...daten, leeren: true });
       }
@@ -318,7 +318,7 @@ async function anfrageSeite(g, meldung = '') {
   clearInterval(anfrageTakt);
   document.body.className = 'anmeldeseite';
   document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1>${meldung ? `<p class="hinweis">${esc(meldung)}</p>` : ''}<p><b>Kopplungscode angefordert.</b> <span id="anf-text">Die Anfrage wartet auf die Freigabe durch Administrator oder Projektleiter.</span></p>
-    <p class="mut">Sobald sie freigegeben ist, holt dieses Gerät den Einmal-Code ab und koppelt sich von selbst. Die Seite fragt alle paar Sekunden nach – das Gerät muss den Server dafür erreichen.</p>
+    <p class="mut">Nach der Freigabe koppelt sich dieses Gerät von selbst. Es muss dafür den Server erreichen.</p>
     <p class="fehler" aria-live="polite"></p><div class="knopfreihe"><button type="button" class="b" id="anf-weg">Anfrage zurückziehen</button><button type="button" class="b primaer" id="anf-jetzt">Jetzt prüfen</button></div></main>`;
   const pruefen = async () => {
     if (!$('#anf-jetzt')) return clearInterval(anfrageTakt);
@@ -881,7 +881,7 @@ function vorgaengeAnsicht(el, unter, fall = '') {
   if (AU.tab !== 'auftraege') {      // Einsätze aller Anlagen dieser Art; sie bleiben an der Anlage, hier nur die Liste
     const arten = VG_ARTEN[AU.tab];
     el.innerHTML = `${kopf}<div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen ab 2 Zeichen: Art, Titel, Anlage, Techniker, Auftrag …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen"></div>
-      ${einsaetzeTabelle(e => arten.includes(e.art), suchwort(AU.suche), { max: AU.max, mehr: 'auMehr' })}<p class="mut klein vg-hinweis">Anlegen: an der Anlage über „＋ Vorgang“, oben mit Anlagensuche oder in einem Auftrag als Schritt. Was du selbst beginnen darfst, legt der Administrator fest.</p>`;
+      ${einsaetzeTabelle(e => arten.includes(e.art), suchwort(AU.suche), { max: AU.max, mehr: 'auMehr' })}<p class="mut klein vg-hinweis">Neue Vorgänge legst du oben, an der Anlage über „＋ Vorgang“ oder in einem Auftrag an.</p>`;
     return;
   }
   const l = liste('auftrag', x => x.zusammengefuehrt ? false : AU.filter === 'intern' ? !!x.intern : !x.intern && (AU.filter === 'alle' || (AU.filter === 'offen' ? !F.auftragFertig(x) : AU.filter === 'archiv' ? !!x.archiv : F.auftragFertig(x) && !x.archiv))).map(x => ({ x, a: hol(x.anlage) }))
@@ -942,7 +942,7 @@ A.laufzettelEinlesen = async () => {
   } catch (e) { toast(e.message, 'fehler'); }
 };
 A.auftragArchiv = async el => { const x = hol(el.dataset.id);
-  if (!x.archiv && !F.auftragFertig(x) && !await frage('Auftrag archivieren', `Der Auftrag ${x.nummer || ''} ist noch nicht abgeschlossen (Stand „${x.status || '–'}“). Im Archiv steht er nicht mehr unter den offenen Aufträgen.`, 'Archivieren')) return;
+  if (!x.archiv && !F.auftragFertig(x) && !await frage('Auftrag archivieren', [['vorher', 'Noch nicht abgeschlossen', `Auftrag ${x.nummer || ''}`.trim(), `Stand „${x.status || '–'}“`], ['weg', 'Verschwindet aus', 'Offene Aufträge', 'er steht danach nur noch im Archiv']], 'Archivieren')) return;
   speichere('auftrag', x.id, { archiv: !x.archiv }); if (!x.archiv) vorgangBeenden('auftrag', x.id); neuZeichnen(); };
 
 A.kundenImport = () => { location.hash = '#/kundenimport'; };

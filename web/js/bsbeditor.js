@@ -1,7 +1,7 @@
 // BMA Servicebuch – Ringliste und Blockschaltbild-Editor (seit 1.7.0, Spec 6). Teilnehmer aus dem Melderimport liegen in der IBN je Ring
 // im Feld tn_<zentrale>_<ring>; das Blockschaltbild ist ein Dokument (art 'blockschaltbild') mit dem Bild (Knoten/Kanten) und wird als
 // Dokument gedruckt. Seit 11.12.2026 in Blattform (Zentrale links, Reihen, Schriftfeld): Kabel, Geräte und Zentralen per Klick über ein Menü.
-import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, jetztIso, feldSetzen } from './kern.js';
+import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, jetztIso, feldSetzen, mehrzahl } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
@@ -129,11 +129,11 @@ export function bsbEditor(el, d, ed, logo = '') {
   const regel = B.map((b, i) => { const k = b.konflikte || {}, n = (k.kreuzungen || []).length, m = (k.schriften || []).length; return n || m ? `Blatt ${i + 1}: ${[n ? `${n} ${n === 1 ? 'Kreuzung' : 'Kreuzungen'}` : '', m ? `${m}-mal überlappende Schrift` : ''].filter(Boolean).join(', ')}` : ''; }).filter(Boolean);
   el.insertAdjacentHTML('afterbegin', `<div class="karte" id="bsb-editor"><div class="titelzeile"><h3>Blockschaltbild bearbeiten <small class="mut">${B.length} ${B.length === 1 ? 'Blatt' : 'Blätter'}</small></h3>${ed ? `<div class="knopfreihe">${knoepfe}<button class="b klein" data-a="bsbSchrift" title="Felder unten rechts auf den Blättern ändern: Kunde, Objekt, Nummern, Datum, Bezeichnung">Schriftfeld</button>${alleAuto}</div>` : ''}</div>
     ${anleitungLink('bedienung-blockschaltbild')}<p class="mut klein">${ed ? 'Gerät, Kabel, Zentrale, Ringname oder Schriftfeld (unten rechts) antippen zum Ändern, Geräte ziehen zum Verschieben (am Handy nach langem Druck).' : 'Das Dokument ist gesperrt.'}</p>
-    ${hinweiseVon(bildVon(d), nurRinge).length ? `<p class="hinweis" id="bsb-hinweise">${hinweiseVon(bildVon(d), nurRinge).map(esc).join(' · ')}. Geräte der Feuerwehrperipherie werden unter Inbetriebnahme › Anlage › Geräte bzw. Anlagentechnik › Geräte erfasst; danach das Blockschaltbild neu erzeugen oder hier mit „＋ Gerät“ ergänzen.</p>` : ''}
+    ${hinweiseVon(bildVon(d), nurRinge).length ? `<p class="hinweis" id="bsb-hinweise">${hinweiseVon(bildVon(d), nurRinge).map(esc).join(' · ')}. Fehlende Geräte in der Geräteliste erfassen und das Bild neu erzeugen oder hier mit „＋ Gerät“ ergänzen.</p>` : ''}
     ${B.length ? '' : `<p class="leer">${nurRinge ? 'Noch keine Ringe. Die Ringdaten kommen aus dem Melderimport der Zentrale (Inbetriebnahme › Anlage › Ringe) – danach „Ringdaten neu einlesen“.' : 'Noch nichts zu zeichnen.'}</p>`}
     <p class="knopfreihe bsbzoom"><button class="b klein" data-a="bsbZoom" data-d="-1" title="Verkleinern" ${ZOOMB <= 1 ? 'disabled' : ''}>−</button><span id="bsb-zoomwert">${Math.round(ZOOMB * 100)} %</span><button class="b klein" data-a="bsbZoom" data-d="1" title="Vergrößern" ${ZOOMB >= 3 ? 'disabled' : ''}>＋</button>${ZOOMB > 1 ? '<button class="b klein" data-a="bsbZoom" data-d="0">Einpassen</button>' : ''}${regel.length ? `<span class="marke gelb" id="bsb-konflikt" title="${esc(regel.join('; '))} – Hinweis unter der Zeichnung">⚠ Überschneidung</span>` : ''}</p>
     <div class="bsbflaeche" id="bsb-svg">${B.map((b, i) => `<div class="bsbblatt" data-blatt="${i + 1}" style="width:${ZOOMB * 100}%;min-width:${Math.round(1040 * ZOOMB)}px" title="Blatt ${i + 1}: ${esc(b.titel)}">${b.svg}</div>`).join('')}</div>
-    ${regel.length ? `<p class="hinweis" id="bsb-regel">⚠ Hier ließ sich die Zeichnung nicht ohne Überschneidung setzen: ${esc(regel.join('; '))}. Meist hilft es, ein Kabel anders zu führen (Kabel antippen › Kabelführung) oder ein Gerät in der Reihenfolge zu verschieben.${fest ? ' Liegt ein frei verschobenes Gerät auf Leitungen oder Schrift: an eine freie Stelle ziehen oder mit Pos1 bzw. „Automatisch setzen“ im Gerätemenü wieder automatisch setzen.' : ''}</p>` : ''}
+    ${regel.length ? `<p class="hinweis" id="bsb-regel">⚠ Überschneidung in der Zeichnung: ${esc(regel.join('; '))}. Kabel anders führen oder ein Gerät verschieben${fest ? ' (frei verschobene Geräte: „Automatisch setzen“ im Gerätemenü)' : ''}.</p>` : ''}
     ${teil !== 'allgemein' ? tnListen(bildVon(d), ed) : ''}
     ${ed && !nurRinge ? `<details><summary>Kabel außerhalb der Ringe als Liste (${bildVon(d).kanten.filter(k => !k.ring).length})</summary><div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>von</th><th>nach</th><th>Kabel</th><th>Kommentar</th><th></th></tr></thead><tbody>${bildVon(d).kanten.filter(k => !k.ring).map(k => `<tr><td>${esc(n(k.von))}</td><td>${esc(n(k.nach))}</td><td>${esc(k.kabel || '')}${k.farbe ? ` <span class="marke">${esc((BS.FARBEN[k.farbe] || [k.farbe])[0])}</span>` : ''}</td><td>${esc(k.text || '')}</td><td><button class="b mini" data-a="bsbKante" data-id="${esc(k.id)}">Bearbeiten</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}</div>`);
   const fl = $('#bsb-svg'); if (ROLL && ROLL.did === d.id && fl) { fl.scrollTop = ROLL.top; fl.scrollLeft = ROLL.left; } ROLL = null;
@@ -399,7 +399,7 @@ async function aufBlatt(id) {
   const BL = BS.blaetter(b, blattOpt(d)), A = BL.map((x, i) => [i, x]).filter(([, x]) => x.art === 'allgemein'), jetzt = BL.findIndex(x => x.orte?.[id]);
   if (!A.length) return; const o = (jetzt >= 0 && BL[jetzt].orte[id]) || k.pos || { x: 0, y: 0 };
   const x = await dialog(`Auf Blatt … – ${nameVon(k)}`, `<div class="raster">${felder([['blatt', 'Blatt', 'wahl', { werte: A.map(([i, y]) => [String(i), `Blatt ${i + 1}: ${y.titel}`]), pflicht: true }]], { blatt: String(jetzt >= 0 ? jetzt : A[0][0]) }, 'bb-')}</div>
-    <p class="mut klein">Das Gerät steht auf dem gewählten Blatt an derselben Stelle fest und lässt sich dort ziehen. „Automatisch setzen“ im Gerätemenü hebt das wieder auf.</p>`, { beiOk: dl => { pflicht(dl); return lesen(dl); } });
+    <p class="mut klein">Das Gerät steht dann fest an dieser Stelle und lässt sich dort ziehen. Zurück mit „Automatisch setzen“.</p>`, { beiOk: dl => { pflicht(dl); return lesen(dl); } });
   if (x) geraetAblegen(id, { blatt: +x.blatt, x: o.x, y: o.y });
 }
 /** „Alle automatisch“: feste Positionen des aktuellen Blatts (das am meisten sichtbare) nach Rückfrage aufheben */
@@ -409,7 +409,7 @@ const aktuellesBlatt = () => { const fl = $('#bsb-svg'); if (!fl) return 0; cons
 A.bsbAlleAuto = async () => {
   const bild = bildVon(hol(DID)), bi = aktuellesBlatt(), da = new Set(Object.keys(ORTE[bi] || {})), fest = bild.knoten.filter(k => k.pos && (k.ring ? da.has(k.id) : k.pos.blatt === bi || da.has(k.id)));
   if (!fest.length) { toast(`Auf Blatt ${bi + 1} ist kein Gerät frei verschoben.`); return; }
-  if (!await frage('Alle automatisch', `Die ${fest.length === 1 ? 'Position eines frei verschobenen Geräts' : `Positionen von ${fest.length} frei verschobenen Geräten`} auf Blatt ${bi + 1} aufheben? Die Geräte werden wieder automatisch gesetzt.`, 'Automatisch setzen')) return;
+  if (!await frage('Alle automatisch', [['anders', 'Wird neu gesetzt', mehrzahl(fest.length, 'frei verschobenes Gerät', 'frei verschobene Geräte'), `auf Blatt ${bi + 1}, wieder automatisch angeordnet`]], 'Automatisch setzen')) return;
   const b = BS.posAlleWeg(bild, -1); for (const k of b.knoten) if (k.pos && (da.has(k.id) || (!k.ring && k.pos.blatt === bi))) delete k.pos;   // auch feste Geräte, deren Blatt es nicht (mehr) gibt und die hier stehen
   posSpeichern(b);
 };

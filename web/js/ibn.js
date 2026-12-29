@@ -29,8 +29,9 @@ import * as KA from './katalogauto.js';
 import { kontrollBlock, klNurSetzen } from './kontrollliste.js';
 import { ibnAnlageAnsicht, melderHinweis, listeEntwurf, entwurfGruppen, listenUebernahme, ergaenzungVerwaist } from './ibnanlage.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
-import { voKnopf, zeitenFuer, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig, termineText, termineErledigen } from './vorortui.js';
+import { voKnopf, zeitenFuer, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig, termineZeile, termineErledigen } from './vorortui.js';
 import { inZukunft, mangelWiderspruch } from './angaben.js';
+import { folgenHtml, zeilenListe } from './folgen.js';
 
 let PID = '';
 /** Liste 12.12.2026: „Netzteile und Akkus“ steht mit auf der Seite „Energieversorgung“ (gespeichert wird getrennt wie bisher).
@@ -121,7 +122,7 @@ export async function meldertauschStarten(aid, vor = {}) {
   if (laeuft) { toast('Für diese Anlage läuft schon eine Prüfung – sie wird geöffnet.'); location.hash = `#/${F.ibnArt(laeuft.art) ? 'ibn' : 'pruefung'}/${laeuft.id}`; return laeuft.id; }
   const R = startrecht('meldertausch', a, vor.auftrag); if (!R) return null;
   const ok = await dialog('Meldertausch starten', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }], ...(R.pflicht ? auftragFeld(R) : [])], { datum: heute(), techniker: S.benutzer.name })}</div>
-    <p class="mut klein">Getauschte Melder gelten als ungeprüft (frühere Prüfungen des Jahres zählen für sie nicht mehr) und beginnen ihr Melderalter neu. Die Prüfung im Meldertausch zählt wie eine Wartungsprüfung des Jahres.</p>`, {
+    <p class="mut klein">Getauschte Melder gelten als ungeprüft, ihr Melderalter beginnt neu. Die Prüfung hier zählt als Prüfung des Jahres.</p>`, {
     okText: 'Starten', beiOk: d => { pflicht(d); const x = lesen(d); tagFrage(d, x.datum); const id = speichere('pruefung', null, { anlage: aid, art: 'Meldertausch', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ...(vor.auftrag || x.auftrag ? { auftrag: vor.auftrag || x.auftrag } : {}) }); vorgangAuftragSichern('pruefung', id); startenBeimAnlegen('pruefung', id, x.datum); return id; }
   });
   if (ok) location.hash = `#/ibn/${ok}/anlage`;
@@ -139,7 +140,7 @@ export function ringeInVorgang(pid) {
 /** Gegenüberstellung je Ring (Vorgang ↔ Anlage) → { tn_Z_R: Liste } für die Ringe, bei denen der Vorgang gewählt wurde; null = abgebrochen */
 async function ringeGegenueber(K) {
   const n = L => (L || []).length, adr = L => (L || []).map(t => t.stapel ? t.stapel.map(x => x.adresse).join('+') : t.adresse).join(', ');
-  const w = await dialog('Ringe: Vorgang und Anlage', `<p>Diese Ringe wurden im Vorgang geändert, an der Anlage aber inzwischen auch (z. B. durch einen anderen Vorgang). Bitte je Ring wählen, welcher Stand gilt.</p>
+  const w = await dialog('Ringe: Vorgang und Anlage', `<p>Diese Ringe wurden im Vorgang und inzwischen auch an der Anlage geändert. Welcher Stand gilt?</p>
     <div class="tabelle-rahmen"><table class="liste"><thead><tr><th>Ring</th><th>Vorgang</th><th>Anlage</th><th>gilt</th></tr></thead><tbody>${K.map((k, i) => `<tr><td>${esc(k.feld.slice(3).replace('_', ' · Ring '))}</td>
       <td><small>${n(k.vorgang)} Teilnehmer<br>${esc(adr(k.vorgang).slice(0, 160))}</small></td><td><small>${n(k.anlage)} Teilnehmer<br>${esc(adr(k.anlage).slice(0, 160))}</small></td>
       <td><label class="radio"><input type="radio" name="rg-${i}" value="vorgang" data-rg="${i}"> Vorgang</label><label class="radio"><input type="radio" name="rg-${i}" value="anlage" data-rg="${i}" checked> Anlage</label></td></tr>`).join('')}</tbody></table></div>`,
@@ -256,7 +257,7 @@ function melderPruefung(c, p, a) {
   c.innerHTML = `<div class="titelzeile"><h2>Prüfung der Melder</h2>${PRUEF_KNOEPFE.map(f => f(p, a)).join('')}</div>
     <p class="mut">Geprüft werden die Melder im Prüfumfang: neu, in Umbau und getauscht. Die Anzahl geprüfter Melder wird daraus abgeleitet.</p>
     <div class="kennzahlen"><span><b>${n.ok}</b> geprüft</span><span><b class="rot">${n.mangel}</b> Mangel</span>${n.pnm ? `<span><b>${n.pnm}</b> nicht möglich</span>` : ''}<span><b>${M.length - n.ok - n.mangel - n.pnm}</b> offen</span><span><b>${M.length}</b> im Prüfumfang</span>${Object.entries(zt.nachTyp).map(([t, z]) => `<span>${esc(t)} × ${z}</span>`).join('')}</div>
-    ${M.length ? `<p class="mut klein" id="mx-hinweis">Ein Klick schaltet weiter: geprüft → Mangel → nicht möglich → offen. Rechtsklick (am Handy: lange drücken) öffnet das Menü mit allen Ergebnissen, Bemerkung, Plan und Notiz – auch an der Gruppe („⋯“). ${anleitungA('bedienung-melderpruefung')}</p>${MX.filterLeiste('p:' + p.id, MM, { stand: ['offen', 'ungeprueft', 'ok', 'mangel', 'nicht', 'bem'] })}
+    ${M.length ? `<p class="mut klein" id="mx-hinweis">Klick schaltet weiter: geprüft → Mangel → nicht möglich → offen. Alles Weitere per Rechtsklick (am Handy: lange drücken). ${anleitungA('bedienung-melderpruefung')}</p>${MX.filterLeiste('p:' + p.id, MM, { stand: ['offen', 'ungeprueft', 'ok', 'mangel', 'nicht', 'bem'] })}
     <p class="legende"><span class="lg"><span class="mz ok">✓</span> geprüft</span> <span class="lg"><span class="mz mangel">✗</span> Mangel</span> <span class="lg"><span class="mz np">–</span> nicht möglich</span> <span class="lg"><span class="mz">&nbsp;</span> offen</span> <span class="lg"><span class="mz mit-bem">&nbsp;</span> mit Bemerkung</span></p>` : ''}
     <div class="melder-matrix" id="ip-matrix">${[...G].map(([mg, L]) => `<div class="mzeile" data-mg="${mg}"><div class="mkopf"><b>MG ${mg}</b><small>${esc(GT[String(mg)]?.text || '')}</small><button class="b mini" data-a="ibGruppeAlle" data-mg="${mg}" title="Alle offenen Melder dieser Gruppe als geprüft">alle ✓</button><button class="b mini" data-gm="${mg}" title="Ganze Gruppe: Mangel, nicht möglich, zurücksetzen …" aria-label="Menü der Meldegruppe ${mg}">⋯</button></div>
       <div class="mzellen">${L.map(m => { const e = E[m.key], u = U.has(m.key), z = MP.zustand(e, null), r = RFK.get(m.key); return `<button class="mz ${z === 'pnm' ? 'np' : z === 'offen' ? '' : z}${e?.bem ? ' mit-bem' : ''} ${u ? 'unsicher' : ''}${r ? ' rb-' + r.stand : ''}" data-klick="${r ? r.klick : ''}" data-a="ibMelder" data-k="${m.key}" data-z="${z}" title="MG ${m.mg} / Melder ${m.nr} · ${esc(ENT.STATUS_TEXT[m.status])}${m.art ? ' · ' + esc(F.melderTypName(m.art)) : ''} · ${MP.ZUSTAND_TEXT[z]}${e?.bem ? ' · ' + esc(e.bem) : ''}${e?.ts ? ' · ' + esc(e.ts) : ''}${u ? ' · erneut prüfen' : ''}">${MX.zelleInhalt(m.art, m.nr, MX.marke(z))}</button>`; }).join('')}</div></div>`).join('')}</div>
@@ -306,7 +307,7 @@ function unsicherWeg(k) { const [mg, nr] = k.split('/'), p = hol(PID), u = p['u_
 A.ibGruppeAlle = async el => {
   const p = hol(PID), a = hol(p.anlage), mg = +el.dataset.mg, E = melderErg(p), L = melderListe(p, a).filter(m => m.mg === mg && !E[m.key]?.e).sort((x, y) => x.nr - y.nr);
   if (!L.length) return;
-  if (!await dialog('Gruppe geprüft', `<p>${mehrzahl(L.length, 'Melder', 'Melder')} der Meldegruppe ${mg} werden der Reihe nach als geprüft erfasst.</p><p class="hinweis">Hinweis: Die Reihenfolge entspricht der Nummernfolge, nicht der tatsächlichen Auslösefolge. Für den Abgleich mit dem Ereignisspeicher prüfe die Melder einzeln.</p>`, { okText: 'Alle als geprüft' })) return;
+  if (!await dialog('Gruppe geprüft', `<p>${mehrzahl(L.length, 'Melder', 'Melder')} der Meldegruppe ${mg} werden der Reihe nach als geprüft erfasst.</p><p class="hinweis">Erfasst wird die Nummernfolge, nicht die tatsächliche Auslösefolge. Für den Abgleich mit dem Ereignisspeicher die Melder einzeln prüfen.</p>`, { okText: 'Alle als geprüft' })) return;
   for (const m of L) { melderSetzen(PID, m.key, 'ok'); unsicherWeg(m.key); }
   UI.neuZeichnen();
 };
@@ -518,10 +519,10 @@ A.ibAbschliessen = async () => {
   if (OM.length && !String(p.abschlussBem || '').trim()) { toast(`${mehrzahl(OM.length, 'Melder ist', 'Melder sind')} noch zu prüfen. Bitte eine Bemerkung dazu eintragen.`, 'fehler'); return; }
   const rev = inRev(p), w = ENT.entwurfMitBestand(p, a.gruppen), EF = rev ? [] : ENT.entfallende(w);   // Revision: keine erneute Übernahme in die Anlage
   let entfernen = [];
-  if (!rev && !S.online && !await frage('Ohne Verbindung abschließen', 'Das Gerät ist offline. Die Übernahme in die Anlage wird beim nächsten Abgleich gesendet; schließt ein anderes Gerät inzwischen eine Prüfung an dieser Anlage ab, kann der Stand der Meldergruppen in Konflikt geraten (Projektleiter: Einstellungen › Geräte & Abgleich › Konflikte). Trotzdem abschließen?', 'Abschließen')) return;
+  if (!rev && !S.online && !await frage('Ohne Verbindung abschließen', ['Dieses Gerät hat gerade keine Verbindung zum Server.', ['geht', 'Wird später gesendet', 'Übernahme in die Anlage', 'beim nächsten Abgleich'], ['achtung', 'Möglicher Konflikt', 'Meldergruppen, wenn ein anderes Gerät inzwischen eine Prüfung an dieser Anlage abschließt', 'Projektleiter lösen ihn unter Einstellungen › Geräte & Abgleich › Konflikte']], 'Abschließen')) return;
   if (!rev && S.online) { try { const { abgleich } = await import('./speicher.js'); await abgleich(); } catch (e) { /* weiter mit dem lokalen Stand */ } }
   if (EF.length) {
-    const r = await dialog('Entfallende Melder', `<p>${mehrzahl(EF.length, 'Melder steht', 'Melder stehen')} im Bestand, aber nicht mehr in der importierten Liste (entfällt). Angehakte Melder werden beim Abschluss aus der Anlage entfernt, die übrigen bleiben im Bestand.</p>
+    const r = await dialog('Entfallende Melder', `<p>${mehrzahl(EF.length, 'Melder der Anlage fehlt', 'Melder der Anlage fehlen')} in der importierten Liste.</p>${folgenHtml([['weg', 'Angehakt', 'Wird beim Abschluss aus der Anlage entfernt'], ['bleibt', 'Nicht angehakt', 'Bleibt in der Anlage']])}
       <div class="tabelle-rahmen hoch">${EF.map(k => `<label class="check"><input type="checkbox" data-entf="${esc(k)}"> MG ${esc(k.replace('/', ' / Melder '))} entfernen</label>`).join('<br>')}</div>`, { okText: 'Weiter', beiOk: d => $$('[data-entf]:checked', d).map(x => x.dataset.entf).concat(['_']) });
     if (!r) return; entfernen = r.filter(x => x !== '_');
   }
@@ -530,14 +531,15 @@ A.ibAbschliessen = async () => {
   const offenM = liste('mangel', m => m.anlage === a.id && F.istOffen(m));
   const M = ibnMaengel(p, a).filter(m => !(inRev(p) && offenM.some(o => o.pruefung === p.id && o.text === m.text)));   // in der Revision keine Mängel doppelt anlegen
   // Review P2.3: Ergänzung einer inzwischen gelöschten Steuergruppe entfällt – Hinweis statt stillschweigend (frage maskiert den Text)
-  const verwaist = rev ? [] : ergaenzungVerwaist(p, hol(a.id)), vw = verwaist.length ? `Die Ergänzung aus dem Import entfällt für ${verwaist.length === 1 ? 'die Steuergruppe' : 'die Steuergruppen'} ${verwaist.map(n => `„${n}“`).join(' und ')} – an der Anlage gelöscht. ` : '';
+  const verwaist = rev ? [] : ergaenzungVerwaist(p, hol(a.id)), vw = verwaist.length && ['weg', 'Wird nicht übernommen', [`${verwaist.length === 1 ? 'Ergänzung aus dem Import zur Steuergruppe' : 'Ergänzungen aus dem Import zu den Steuergruppen'}:`, ...verwaist], 'inzwischen an der Anlage gelöscht'];
   // Lastenheft 16.12.2026 (2.6, E1): kein gesondertes Abschlussprotokoll – das Dokument „Inbetriebnahmeprotokoll“ der IBN zählt
   const mitDok = p.art === 'Inbetriebnahme' && !rev, prot = mitDok ? ibnProtokollVon(p.id) : null, ohneProt = mitDok && (!prot || !prot.siegel?.h);
   const bleiben = offenM.filter(m => !M.some(x => x.text === m.text)).length, widerspruch = ae ? '' : mangelWiderspruch(F.KAT.ibnErgebnis[0], p.ergebnis, M.length + bleiben);
-  const text = `${widerspruch ? `Hinweis: ${widerspruch} ` : ''}${termineText(p.id)}${M.length ? mehrzahl(M.length, 'Mangel wird', 'Mängel werden') + ' angelegt. ' : ''}${vw}${ae ? 'Die Änderungen gehen in die Anlage.' : 'Danach stehen die Prüfdaten fest und lassen sich nur noch stornieren.'}`;
-  if (!ohneProt) { if (!await frage(`${p.art} abschließen`, text, 'Abschließen')) return; }
+  const folgen = [widerspruch && ['vorher', 'Ergebnis prüfen', widerspruch], termineZeile(p.id), ae ? ['geht', 'Wird übernommen', 'Änderungen in die Anlage'] : ['ok', 'Wird gesperrt', 'Prüfdaten', 'danach nur noch stornierbar'],
+    M.length && ['plus', 'Wird angelegt', [`${mehrzahl(M.length, 'neuer Mangel', 'neue Mängel')}:`, ...zeilenListe(M.map(m => m.text))]], vw];
+  if (!ohneProt) { if (!await frage(`${p.art} abschließen`, folgen, 'Abschließen')) return; }
   else {
-    const w_ = await dialog('Inbetriebnahme abschließen', `<p id="ib-protfrage">${prot ? 'Das Inbetriebnahmeprotokoll ist noch nicht fertiggestellt. Jetzt fertigstellen und unterschreiben?' : 'Inbetriebnahmeprotokoll jetzt anfertigen?'}</p><p class="mut">${esc(text)} Das Protokoll lässt sich auch später anfertigen.</p>`, {
+    const w_ = await dialog('Inbetriebnahme abschließen', `<p id="ib-protfrage">${prot ? 'Das Inbetriebnahmeprotokoll ist noch nicht fertiggestellt. Jetzt fertigstellen und unterschreiben?' : 'Inbetriebnahmeprotokoll jetzt anfertigen?'}</p>${folgenHtml(folgen)}`, {
       knoepfe: `<button type="button" class="b" data-zu>Abbrechen</button><button class="b" value="protokoll">${prot ? 'Fertigstellen und unterschreiben' : 'Anfertigen'}</button><button class="b primaer" value="ok">Später – jetzt abschließen</button>` });
     if (w_ === 'protokoll') { location.hash = (await import('./dokumenteditor.js')).dokLink(prot ? prot.id : await ibnProtokollAnlegen(p.id)); return; }
     if (w_ !== true && w_ !== 'ok') return;

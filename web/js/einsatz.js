@@ -2,7 +2,7 @@
 // Übergabe an den Betreiber, Unterweisung – mit Unterschriften und unveränderlichem Protokoll nach dem Abschluss (Änderung nur als Revision).
 // Jeder Einsatz hängt an einem Auftrag; ohne Auftrag entsteht ein interner Auftrag (IA + Jahr + Kalenderwoche + laufende Nummer).
 // Folgeschritte (Unterweisung, Abnahme, Übergabe) werden im selben Auftrag angelegt, nicht als neuer Auftrag.
-import { namen } from './folgen.js';
+import { zeilenListe } from './folgen.js';
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, bestaetigen } from './kern.js';
 import { internNummer } from './vorgangauftrag.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
@@ -102,14 +102,14 @@ export function einsatzAnsicht(el, id, { eingebettet = false } = {}) {
   el.innerHTML = kopf + `<div class="karte raster" id="esf">${felder([['titel', 'Titel', 'text'], ['datum', 'Datum', 'datum'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }],
     ['grund', e.art === 'stoerung' ? 'Gemeldete Störung' : 'Auftrag / Grund des Einsatzes', 'textlang'], ['arbeiten', 'Durchgeführte Arbeiten', 'textlang', { zeilen: 4 }],
     ['ergebnis', 'Ergebnis', 'wahl', { werte: ['Anlage voll funktionsfähig', 'Eingeschränkt funktionsfähig', 'Nicht funktionsfähig', 'Weitere Arbeiten erforderlich'] }]], e, 'es-')}</div>
-    ${e.art === 'sv' || e.art === 'abnahme' ? `<h2>Sachverständigenabnahme</h2><p class="mut">Den SV-Bericht als PDF unter Anlage › Dokumente (Kategorie „Prüfbericht“) ablegen. Mängel aus dem Bericht unten je Zeile eintragen; sie werden mit der Herkunft „Sachverständigenprüfung“ in die Mängelverfolgung übernommen.</p>
+    ${e.art === 'sv' || e.art === 'abnahme' ? `<h2>Sachverständigenabnahme</h2><p class="mut">Mängel aus dem Bericht unten eintragen, je Zeile einen. Den Bericht als PDF unter Anlage › Dokumente ablegen.</p>
       <div class="karte raster" id="essv">${felder([['svName', 'Sachverständiger / Prüforganisation', 'text'], ['svDatum', 'Datum des SV-Berichts', 'datum'], ['svErgebnis', 'Ergebnis laut Bericht', 'wahl', { werte: ['ohne Mängel', 'geringfügige Mängel', 'wesentliche Mängel', 'gefährliche Mängel'] }]], e, 'es-')}</div>` : ''}
     ${e.art === 'errichtung' ? montage(e) : ''}
     ${e.art === 'uebergabe' ? `<h2>Übergabe</h2>${abnahmen(e)}<div class="karte raster" id="es-uebergabe">${felder([['uebergebender', 'Übergebender (Errichter)', 'liste', { werte: F.techniker }], ['uebernehmender', 'Übernehmender (Betreiber oder Beauftragter)', 'text', { max: 120 }]], { uebergebender: e.techniker, ...e }, 'es-')}</div>
       ${altCheckliste(e) ? `<div class="karte"><p class="mut klein">Bisherige Übergabe-Checkliste (vor 1.9.0):</p>${(e.checkliste || UEBERGABE).map((t, i) => `<label class="check"><input type="checkbox" data-c="esCheck" data-i="${i}" ${(e.checks || [])[i] ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}</div>` : '<p class="mut klein">Die Punkte der Übergabe stehen im Abschnitt „Checkliste“.</p>'}` : ''}
     ${e.art === 'unterweisung' ? `<h2>Unterweisung</h2><div class="karte raster" id="es-unterweisung">${felder([['dauer', 'Dauer (h)', 'zahl'], ['unterweisender', 'Unterweisender', 'liste', { werte: F.techniker }], ['qualifikation', 'Qualifikation des Unterweisenden', 'text', { max: 120, platz: 'z. B. Fachkraft DIN 14675' }]], { unterweisender: e.techniker, ...e }, 'es-')}</div><p class="mut klein">Die Inhalte stehen im Abschnitt „Checkliste“.</p>` : ''}
     ${e.art === 'unterweisung' || e.art === 'uebergabe' ? personen(e) : ''}
-    <h2>Mängel</h2><p class="mut">Offene Mängel der Anlage, die bei diesem Einsatz behoben wurden, ankreuzen; sie werden beim Abschließen als abgestellt gekennzeichnet.</p>
+    <h2>Mängel</h2><p class="mut">Hier ankreuzen, was bei diesem Einsatz behoben wurde. Beim Abschließen gilt es als abgestellt.</p>
     <div class="karte">${om.map(m => `<label class="check"><input type="checkbox" data-c="esMangel" data-id="${m.id}" ${(e.behoben || []).includes(m.id) ? 'checked' : ''}> ${esc(F.mangelOrt(m))}: ${esc(m.text)}</label>`).join('<br>') || '<span class="mut">keine offenen Mängel</span>'}</div>
     ${bisher(e)}
     <h2>Unterschriften${inRev(e) ? ' zur Revision (Techniker ist Pflicht)' : ''}</h2><div class="sigs">${[['techniker', 'Techniker'], ['kunde', 'Betreiber / Kunde']].map(([r, t]) => `<div class="sig">${e.unterschriften?.[r] && !sigAlt(e, e.unterschriften[r]) ? `${sigHtml(e.unterschriften[r])}<small>${esc(e.unterschriften[r].name)} · ${esc(e.unterschriften[r].ts)}</small>` : '<div class="sigleer"></div>'}
@@ -231,7 +231,7 @@ A.esAbschluss = async () => {
   const widerspruch = ergebnisHinweis(e);
   if (!await frage('Einsatz abschließen', [['ok', 'Wird gesperrt', 'Protokoll', 'danach nur noch als neue Fassung (Revision) änderbar'],
     e.geplantAm && e.datum === e.geplantAm && e.datum < heute() && !inRev(e) && ['vorher', 'Datum prüfen', `Eingetragen ist der ${de(e.datum)}`, 'das ist noch der Tag, an dem der Schritt angelegt wurde'],
-    widerspruch && ['vorher', 'Ergebnis prüfen', widerspruch], termineZeile(e.id), offenA.length && ['vorher', 'Noch nicht erledigt', `${offenA.length === 1 ? 'Aufgabe' : 'Aufgaben'} ${namen(offenA.map(x => `„${x.titel}“`))}`]], 'Abschließen')) return;
+    widerspruch && ['vorher', 'Ergebnis prüfen', widerspruch], termineZeile(e.id), offenA.length && ['vorher', offenA.length === 1 ? 'Aufgabe noch offen' : 'Aufgaben noch offen', zeilenListe(offenA.map(x => x.titel))]], 'Abschließen')) return;
   for (const mid of e.behoben || []) if (hol(mid)) speichere('mangel', mid, { status: 'behoben', behoben: { datum: [e.datum, hol(mid).datum].filter(Boolean).sort().at(-1), von: e.techniker, bem: `${EARTEN[e.art]}: ${e.titel || ''}`, einsatz: e.id } });
   const schon = new Set((e.neueMaengelIds || []).map(i => hol(i)?.text).filter(Boolean));     // Revision: beim ersten Abschluss angelegte Mängel nicht doppelt
   const neu = String(e.neueMaengel || '').split(/\r?\n/).filter(z => z.trim() && !F.NICHTS.test(z.trim()) && !schon.has(z.trim())).map(z => speichere('mangel', null, { anlage: e.anlage, datum: e.datum, von: e.techniker, text: z.trim(), art: 'Defekt', bezug: { typ: 'frei' }, status: 'offen', quelle: e.art === 'sv' || e.art === 'abnahme' ? 'Sachverständigenprüfung' : EARTEN[e.art], fotos: [] }));

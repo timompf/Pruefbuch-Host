@@ -197,7 +197,7 @@ function sammler(ctx) {
   const ops = new Map(), stand = {}, zeilen = [];   // zeilen = „Das passiert“ in Kurzform (folgen.js): [art, stichwort, angabe, zusatz]
   const zeile = (...z) => { zeilen.push(z); };
   // erhält-Angaben eines Datensatzes: ergänzt (vorher leer) und geändert getrennt; wem = '' wenn klar ist, um wen es geht
-  const angaben = (wem, t) => { for (const art of ['plus', 'anders']) { const L = t.filter(x => x[0] === art).map(x => x[1]); if (L.length) zeile(art, art === 'plus' ? 'Kommt dazu' : 'Wird geändert', (wem ? wem + ': ' : '') + L.join(', ')); } };
+  const angaben = (wem, t) => { for (const art of ['plus', 'anders']) { const L = t.filter(x => x[0] === art).map(x => x[1]); if (L.length) zeile(art, art === 'plus' ? 'Kommt dazu' : 'Wird geändert', wem ? [`${wem}:`, ...L] : L); } };
   const braucht = id => { if (id && !(id in stand)) stand[id] = ctx.hol(id)?._v ?? 0; };
   const op = (art, id, felder, grund = '', neu = false) => {
     let o = ops.get(id);
@@ -289,7 +289,7 @@ function kundenZusammenOps(B, ziel, quelle, ergKunde, ctx, fallId) {
   const on = ctx.alle('objekt').filter(o => verschoben.objekt.includes(o.id)).map(o => `„${o.name || '–'}“`);
   const n = (L, ein, mehr) => L.length ? `${L.length} ${L.length === 1 ? ein : mehr}` : '';
   const rest = verschoben.andere.filter(id => !auftraege.includes(id));
-  B.zeilen.unshift(['geht', 'Wird übertragen', [n(on, 'Objekt', 'Objekte'), n(verschoben.anlage, 'Anlage', 'Anlagen'), n(auftraege, 'Auftrag', 'Aufträge'), n(rest, 'weiterer Eintrag', 'weitere Einträge')].filter(Boolean).join(', '), on.length ? `${on.length === 1 ? 'Objekt' : 'Objekte'} ${namen(on)}, mit Prüfungen und Mängeln` : '']);
+  B.zeilen.unshift(['geht', 'Wird übertragen', [on.length && `${n(on, 'Objekt', 'Objekte')}: ${namen(on)}`, n(verschoben.anlage, 'Anlage', 'Anlagen'), n(auftraege, 'Auftrag', 'Aufträge'), n(rest, 'weiterer Eintrag', 'weitere Einträge')].filter(Boolean), on.length ? 'mit allen Prüfungen und Mängeln' : '']);
   B.op('kunde', quelle, { zusammengefuehrt: { in: ziel, datum: ctx.datum, von: ctx.von } }, `zusammengeführt in ${kz.name}`);
   B.zeile('weg', 'Wird ausgeblendet', `Kunde ${kname(kq)}`, 'wird nicht gelöscht');
   verschoben.klaerung = klaerungenUmhaengen(B, quelle, ziel, ctx, fallId);
@@ -361,7 +361,7 @@ function zeilenUebernehmen(B, fall, ctx, opt, neuerKunde = null) {
     const alt = o.op === 'neu' ? {} : ctx.hol(o.id) || {};
     if (o.art === 'klaerung') { B.zeile('achtung', 'Noch zu klären', o.felder.grund || 'Zeilen dieses Falls', 'kommt als neuer Fall in die Klärungsliste'); continue; }
     if (o.op === 'neu') { B.zeile('plus', 'Wird angelegt', o.grund.replace(/^neue[rs]? /i, '')); continue; }
-    B.zeile('anders', 'Wird geändert', `${o.grund}: ` + Object.keys(o.felder).filter(k => k !== 'importiert' && k !== 'gekuendigt' && k !== 'start').map(k => `${LABEL[k] || k} „${feldText(k, alt[k]) || '–'}“ → „${feldText(k, o.felder[k]) || '–'}“`).join(', '));
+    B.zeile('anders', 'Wird geändert', [`${o.grund}:`, ...Object.keys(o.felder).filter(k => k !== 'importiert' && k !== 'gekuendigt' && k !== 'start').map(k => `${LABEL[k] || k} „${feldText(k, alt[k]) || '–'}“ → „${feldText(k, o.felder[k]) || '–'}“`)]);
   }
   for (const [id, v] of Object.entries(L.stand)) if (!(id in B.stand)) B.stand[id] = v;
   if (!L.ops.length) B.zeile('bleibt', 'Bleibt gleich', 'Alle Angaben aus der Datei sind schon vorhanden');

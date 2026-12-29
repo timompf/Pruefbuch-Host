@@ -16,7 +16,7 @@ const listeHtml = (Z, ed) => `<ol class="rf-liste">${Z.map(z => zeile(z, ed)).jo
 export function reihenfolgeKarte(p, R, E) {
   const Z = RF.reihenfolgeListe(R, E), ed = F.darf(1) && p.status !== 'abgeschlossen' && p.status !== 'abgebrochen';
   LETZTE = { pid: p.id, Z, ed };
-  if (!Z.length) return '<div class="karte rf-karte" id="rf-karte"><h3>Reihenfolge der Auslösung</h3><p class="mut klein">Es ist noch kein Melder angehakt. Die Liste füllt sich in der Reihenfolge des Anhakens – zum Abgleich mit dem Ereignisspeicher der Zentrale.</p></div>';
+  if (!Z.length) return '<div class="karte rf-karte" id="rf-karte"><h3>Reihenfolge der Auslösung</h3><p class="mut klein">Noch kein Melder angehakt. Die Liste füllt sich in der Reihenfolge des Anhakens.</p></div>';
   const kurz = Z.length > KURZ;
   return `<div class="karte rf-karte" id="rf-karte"><div class="titelzeile"><h3>Reihenfolge der Auslösung <small class="mut">${Z.length}</small></h3><button type="button" class="b klein" data-a="rfAlle">Alle anzeigen</button></div>
     ${kurz ? `<p class="mut klein">Die letzten ${KURZ} von ${Z.length}:</p>` : ''}<div id="rf-liste">${listeHtml(kurz ? Z.slice(-KURZ) : Z, ed)}</div>

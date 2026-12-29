@@ -30,7 +30,7 @@ export function kontrollBlock(el, p, nur = null) {
     ${r.quelle ? `<p id="kl-muster" class="${r.muster === 'gleich' ? '' : 'rot'}"><b>${esc(R.MUSTER_TEXT[r.muster])}</b>${r.muster === 'verschoben' ? ` um ${r.versatz}` : ''}${r.muster !== 'gleich' ? ' – Abweichungen erzeugen keinen Mangel; markiere sie und prüfe die Melder erneut. Neuprüfung aller unsicheren Melder wird empfohlen.' : ''}</p>
     <div class="tabelle-rahmen"><table class="liste eng" id="kl-tabelle"><thead><tr><th>Reihenfolge</th><th>Melder</th><th>Abgehakt</th><th>Ereignisspeicher</th><th>Abgleich</th></tr></thead><tbody>
     ${z.map(x => `<tr class="${x.s === 'gleich' ? '' : x.s === 'extra' ? 'mut' : 'warn'}" data-s="${x.s}"><td>${x.pos}</td><td>${esc(x.abgehakt || x.speicher || '')}</td><td>${esc(x.abgehakt || '–')}</td><td>${esc(x.speicher || '–')}</td><td>${esc(R.S_TEXT[x.s])}</td></tr>`).join('')}</tbody></table></div>`
-    : '<p class="mut klein">Noch kein Ereignisspeicher zu dieser Prüfung. Importiere die Datei der Zentrale oder trage die Reihenfolge von Hand ein (z. B. „1/1, 1/2, 2/1“).</p>'}</div>`);
+    : '<p class="mut klein">Noch kein Ereignisspeicher. Datei der Zentrale importieren oder die Reihenfolge eintragen (z. B. „1/1, 1/2, 2/1“).</p>'}</div>`);
 }
 function markiere(keys) {
   const je = {}; for (const k of keys) { const [mg, nr] = k.split('/'); (je[mg] = je[mg] || { ...(hol(PID)['u_' + mg] || {}) })[nr] = true; }
