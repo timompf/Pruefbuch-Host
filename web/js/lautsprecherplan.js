@@ -36,7 +36,7 @@ function inhalt(V) {
   if (!K.length && !V.unsicher.length) return `<p class="leer">${liegt ? `Alle ${zahl(liegt)} liegen schon auf dem Plan und stehen im Verzeichnis.` : 'In dieser Schreibweise wurde nichts erkannt.'}</p>`;
   return `${liegt ? `<p class="mut">${zahl(liegt)} ${liegt === 1 ? 'liegt' : 'liegen'} schon auf dem Plan.</p>` : ''}
     ${doppelt.length ? `<p class="hinweis">Mehrfach im Plan: ${esc(doppelt.slice(0, 12).map(t => t.ref).join(', '))}${doppelt.length > 12 ? ' …' : ''}. Der Marker kommt an eine der Stellen.</p>` : ''}
-    ${K.length ? `<h3>Vorschlag <small class="mut" id="pe-anzahl"></small></h3><ul class="pe-gruppen">${K.map(gruppeHtml).join('')}</ul>` : ''}${PB.unsicherHtml(V.unsicher)}`;
+    ${PB.unsicherHtml(V.unsicher)}${K.length ? `<h3>Vorschlag <small class="mut" id="pe-anzahl"></small></h3><ul class="pe-gruppen">${K.map(gruppeHtml).join('')}</ul>` : ''}`;
 }
 function zaehlen(d) {
   for (const li of $$('.pe-gruppen li', d)) { const M = $$('[data-pe="melder"]', li), an = M.filter(x => x.checked).length, g = $('[data-pe="gruppe"]', li); g.checked = an > 0; g.indeterminate = an > 0 && an < M.length; }

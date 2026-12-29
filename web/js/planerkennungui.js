@@ -29,6 +29,7 @@ function inhalt(V) {
   if (!alle.length && !unsicher.length) return `<p class="leer">${V.liegt.length ? `Alle ${V.liegt.length} erkannten Melder liegen schon auf dem Plan.` : 'In dieser Schreibweise wurde nichts erkannt.'}</p>`;
   return `${V.liegt.length ? `<p class="mut">${zahl(V.liegt.length, 'Melder liegt', 'Melder liegen')} schon auf dem Plan.</p>` : ''}
     ${mehr.length ? `<p class="hinweis">${zahl(mehr.length, 'Nummer steht', 'Nummern stehen')} mehrfach im Plan. Der Marker kommt an die erste Stelle.</p>` : ''}
+    ${PB.unsicherHtml(unsicher)}${unsicher.length ? `<label class="feld" id="pe-unsichertyp"><span>Meldertyp für unsicher gelesene Melder, wenn er nicht bekannt ist</span>${typwahl('', '<option value="">– bitte wählen –</option>', 'Meldertyp für unsicher gelesene Melder')}</label>` : ''}
     ${V.verknuepfen.length ? `<h3>Angelegt – wird verknüpft <small class="mut">${V.verknuepfen.length}</small></h3>
       <label class="check"><input type="checkbox" id="pe-verk" checked> ${zahl(V.verknuepfen.length, 'Marker', 'Marker')} mit dem vorhandenen Melder setzen</label><p class="mut klein pe-nummern">${esc(jeGruppe(V.verknuepfen))}</p>
       ${ohne.length ? `<label class="feld" id="pe-ohne"><span>Meldertyp für ${zahl(ohne.length, 'Melder', 'Melder')} ohne Angabe</span>${typwahl('', '<option value="">– bitte wählen –</option>', 'Meldertyp für Melder ohne Angabe')}</label>` : ''}` : ''}
@@ -36,7 +37,7 @@ function inhalt(V) {
       <ul class="pe-gruppen">${V.neu.map(g => { const laut = Object.entries(g.laut).map(([k, c]) => `${k} ${c}`).join(', '), alleTyp = g.melder.every(m => m.typ);
         return `<li data-mg="${g.mg}"><label class="check"><input type="checkbox" data-pe="gruppe" checked> <span><b>MG ${g.mg}</b> <small class="mut">${g.vorhanden ? 'ergänzen' : 'neue Gruppe'} · ${zahl(g.melder.length, 'Melder', 'Melder')}</small></span></label>
           ${typwahl('', g.ersatz ? `<option value="plan" selected>${laut ? `laut Plan: ${esc(laut)}${alleTyp ? '' : `, sonst ${esc(g.ersatz)}`}` : `wie die Gruppe: ${esc(g.ersatz)}`}</option>` : '<option value="">– Meldertyp wählen –</option>', `Meldertyp der Meldegruppe ${g.mg}`)}
-          <details><summary>Nr. ${esc(E.bereiche(g.melder.map(m => m.nr)))}</summary><div class="pe-melder">${g.melder.map(m => `<label class="check"><input type="checkbox" data-pe="melder" value="${esc(m.ref)}" checked> ${m.nr}${m.typ ? ` <small class="mut">${esc(m.typ)}</small>` : ''}</label>`).join('')}</div></details></li>`; }).join('')}</ul>` : ''}${PB.unsicherHtml(unsicher)}${unsicher.length ? `<label class="feld" id="pe-unsichertyp"><span>Meldertyp für unsicher gelesene Melder, wenn er nicht bekannt ist</span>${typwahl('', '<option value="">– bitte wählen –</option>', 'Meldertyp für unsicher gelesene Melder')}</label>` : ''}`;
+          <details><summary>Nr. ${esc(E.bereiche(g.melder.map(m => m.nr)))}</summary><div class="pe-melder">${g.melder.map(m => `<label class="check"><input type="checkbox" data-pe="melder" value="${esc(m.ref)}" checked> ${m.nr}${m.typ ? ` <small class="mut">${esc(m.typ)}</small>` : ''}</label>`).join('')}</div></details></li>`; }).join('')}</ul>` : ''}`;
 }
 /** Dialog „Melder erkennen“ → true, wenn etwas übernommen wurde. kontext = Melder für die Auswahl (Anlage bzw. Entwurf der Inbetriebnahme) */
 export async function erkennen(planId, kontext) {

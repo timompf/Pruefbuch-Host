@@ -20,7 +20,7 @@ t(P.markerFuerMelder(M, '3/12') === m1 && !P.markerFuerMelder(M, '9/9'), 'marker
 const v = P.verschieben(m1, 0.3, 0.6); t(v.x === 0.3 && v.y === 0.6 && m1.x === 0.25, 'Verschieben ändert den Standort (rein)');
 t(P.symbolFuer('ORM').includes('<') && P.symbolFuer('DKM') !== P.symbolFuer('ORM'), 'Symbole je Meldertyp');
 // 1.9.0 (Spec B8): frei angelegte Ebenen je Plan (Feld eb_<id>), Arten, Formen
-t(Object.keys(P.EBENENARTEN).join() === 'melder,messpunkt,notiz,aufgabe,mangel,datei,frei', 'Ebenenarten', Object.keys(P.EBENENARTEN));
+t(Object.keys(P.EBENENARTEN).join() === 'melder,messpunkt,notiz,aufgabe,mangel,datei,frei,lautsprecher', 'Ebenenarten', Object.keys(P.EBENENARTEN));
 const alt = { id: 'pl1', ebenen: ['melder', 'messpunkt', 'notiz'] };
 t(P.ebenenVon(alt).map(e => `${e.id}:${e.art}`).join() === 'melder:melder,messpunkt:messpunkt,notiz:notiz', 'alter Plan: die drei festen Ebenen als Ebenen ihrer Art', P.ebenenVon(alt));
 const f = P.ebeneBilden({ name: '  Kabelwege Montage ', art: 'frei', vorgang: 'e1' }, 'k1');
