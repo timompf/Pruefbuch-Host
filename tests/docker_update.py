@@ -19,7 +19,7 @@ if was == "vorbereiten":
     sys.exit(0)
 import aktualisierung as U
 v, b = sys.argv[3], io.BytesIO()
-with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
     for n in ("geraet.py", "einstellungen.json", "LIES MICH.txt", "Dockerfile", ".dockerignore", "docker-compose.yml", "lib", "web", "docker"):
         for w, _, fs in os.walk(os.path.join(P, n)) if os.path.isdir(os.path.join(P, n)) else [(P, [], [n] if os.path.exists(os.path.join(P, n)) else [])]:
             for f in fs:
