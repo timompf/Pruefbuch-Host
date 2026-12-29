@@ -14,7 +14,7 @@ try:
         b, pg = browser(U, p)
         pg.evaluate("localStorage.setItem('dk-vorschau-offen', '1')")   # 20.12.2026: Vorschau im Editor ist eingeklappt; dieser Test prüft sie
         pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
-        ibn_zu(pg, "anlage"); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #mw-bis", "3"); ok(pg)
+        ibn_zu(pg, "anlage"); pg.click('#ia-reiter [data-r="mg"]'); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #mw-bis", "3"); ok(pg)
         ibn_zu(pg, "dokumentation"); pg.wait_for_selector("#dk-erzeugen")
         pg.click('#dk-erzeugen [data-art="mgverz"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); did = pg.evaluate("location.hash.split('/')[2].split('?')[0]")
         pg.wait_for_selector("#dk-vorschau"); warte(pg, "document.querySelector('#dk-vorschau').contentDocument && document.querySelector('#dk-vorschau').contentDocument.querySelector('.kachel')")

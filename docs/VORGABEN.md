@@ -163,6 +163,10 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Kein Material in den Kopfdaten der Übersicht;** es steht in der Kachel und im Abschnitt „Material“.
 - **Ein Stand, ein Wort, eine Farbe:** geplant (grau), läuft (blau), pausiert (gelb), fertig (grün). Rot nur für Überfälliges, Dringendes und Mängel. Umsetzung: `STAND_NAMEN`, `STAND_FARBE` in `web/js/kette.js`; keine eigenen Listen.
 - **Je Seite eine rote Hauptaktion:** in der Übersicht „Weiterarbeiten“, im Abschluss „Fertig melden“ bzw. „Auftrag abschließen“. Die Zeiterfassung ist eine Nebenaktion.
+### 29.12.2026 – Geräte der Anlage
+- **Geräte erfassen wie im Geräteverzeichnis:** eine Tabelle, in jede Spalte lässt sich tippen, die anderen Spalten bieten dann nur Passendes an. Am Handy eine Auswahl über die ganze Höhe mit Name, Hersteller und Beschreibung. Umsetzung: `web/js/geraetetabelle.js`, `web/js/geraetewahl.js`.
+- **„Geräte“ ist der erste Reiter** der Anlagentechnik und der Anlage im Vorgang: Dort wird die Anlage so zusammengestellt, wie sie vor Ort steht.
+- **Prüfpunkte folgen den Geräten:** Was nicht in der Liste steht, ist in der Prüfung ausgeblendet, dort einzeln einblendbar und steht sonst im Protokoll als „Nicht vorhanden“. Umsetzung: `web/js/punktgeraete.js`.
 
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.
