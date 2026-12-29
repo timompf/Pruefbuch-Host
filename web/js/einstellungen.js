@@ -1,4 +1,5 @@
 // BMA Servicebuch – Einstellungen: Mein Konto, Dokumente, Benutzer & Rechte, Kataloge, Geräte & Abgleich, Server & Sicherung
+import { folgenHtml } from './folgen.js';
 import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, designSetzen, designGilt, DESIGN_TEILE, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest } from './kern.js';
 import { kabelListe } from './blockschaltbild.js';
 import { feldLesbar } from './abschluss.js';
@@ -365,19 +366,18 @@ async function peZusammenfuehren(E, zielVor, vorschlag) {
     const kontoZeile = dabei.find(peKontoVon);
     return { ziel, dabei, alte, zielName, aliase, kontoId: kontoZeile ? peKontoVon(kontoZeile) : null, kontoAnders: kontoZeile && kontoZeile !== ziel ? kontoZeile : null, ...PE.zusammenfuehrenVorschau(ziel.name, alte, peDaten()) };
   };
-  const zahl = n => n === 1 ? '1 Datensatz wird' : n + ' Datensätze werden';
-  const fest = n => n ? ` ${n === 1 ? '1 abgeschlossenes Protokoll bleibt' : n + ' abgeschlossene Protokolle bleiben'} unverändert (die alte Schreibweise bleibt als Alias zugeordnet).` : '';
-  const vorschau = d => {
+    const vorschau = d => {
     const r = rechnen(wahl(d)), z = d.querySelector('#pe-vorschau');
     E.forEach((e, i) => { const h = d.querySelector(`[data-dabei="${i}"]`); if (h) { const istZiel = e === r.ziel || d.querySelector(`[name="pe-ziel"][value="${i}"]`)?.checked; h.disabled = !!istZiel; if (istZiel) h.checked = true; } });
-    z.innerHTML = r.fehler ? `<span class="fehler">${esc(r.fehler)}</span>` : `${zahl(r.plan.length)} geändert: ${esc(r.alte.filter(n => n !== r.ziel.name).join(', '))} → „${esc(r.ziel.name)}“.${esc(fest(r.gesperrt))}`
-      + (r.kontoAnders ? `<br><span class="hinweis pe-kontohinweis">„${esc(r.kontoAnders.name)}“ gehört zu einem Konto. Geräte mit „nur zugewiesene Anlagen“ erkennen das Konto über seinen Namen und die Aliase der ihm zugeordneten Person. Die Person „${esc(r.ziel.name)}“ wird dem Konto zugeordnet; alle alten Schreibweisen bleiben als Aliase erhalten – die Anlagen bleiben dem Konto also zugeordnet.</span>` : '');
+    z.innerHTML = r.fehler ? `<span class="fehler">${esc(r.fehler)}</span>` : folgenHtml([['anders', 'Geändert', mehrzahl(r.plan.length, 'Datensatz', 'Datensätze'), `${r.alte.filter(n => n !== r.ziel.name).join(', ')} → „${r.ziel.name}“`],
+      r.gesperrt && ['bleibt', 'Bleibt', mehrzahl(r.gesperrt, 'abgeschlossenes Protokoll', 'abgeschlossene Protokolle'), 'über den Alias weiter zugeordnet'],
+      r.kontoAnders && ['geht', 'Konto', `„${r.kontoAnders.name}“ gehört jetzt zu „${r.ziel.name}“`, 'zugewiesene Anlagen bleiben']]);
   };
   const zeilen = E.map((e, i) => `<tr><td><input type="radio" name="pe-ziel" value="${i}" ${e === zielVor ? 'checked' : ''} aria-label="${esc(e.name)} bleibt"></td><td><input type="checkbox" data-dabei="${i}" checked aria-label="${esc(e.name)} zusammenführen"></td>
     <td>${esc(e.name)}${peKontoVon(e) ? ' <span class="marke blau">Konto</span>' : ''}${e.person ? '' : ' <small class="mut">nur Name</small>'}</td><td><small>${esc(peZaehlText(e.zaehler))}</small></td></tr>`).join('');
   let erg = null;
-  const ok = await dialog('Techniker zusammenführen', `<p>Der gewählte Name bleibt bestehen, die anderen Schreibweisen werden in allen Datensätzen durch ihn ersetzt und bleiben als Aliase erhalten.</p>
-    <table class="liste eng pe-wahl"><thead><tr><th>Bleibt</th><th>Dabei</th><th>Schreibweise</th><th>Vorkommen</th></tr></thead><tbody>${zeilen}</tbody></table><p id="pe-vorschau" aria-live="polite"></p>`, {
+  const ok = await dialog('Techniker zusammenführen', `<p>Ein Name bleibt, die anderen werden durch ihn ersetzt und als Alias behalten.</p>
+    <table class="liste eng pe-wahl"><thead><tr><th>Bleibt</th><th>Dabei</th><th>Schreibweise</th><th>Vorkommen</th></tr></thead><tbody>${zeilen}</tbody></table><div id="pe-vorschau" aria-live="polite"></div>`, {
     okText: 'Zusammenführen', beiOk: d => { const r = rechnen(wahl(d)); if (r.fehler) throw new Error(r.fehler); erg = { ...r, ohne: E.filter(e => !r.dabei.includes(e)) }; } },
     d => { vorschau(d); d.addEventListener('change', () => vorschau(d)); });
   if (!ok || !erg) return;
@@ -459,10 +459,10 @@ const hubStand = g => g.loeschen ? `<span class="marke rot">${esc(g.info || 'wir
     + (g.neu_benutzer ? ` <span class="marke blau" title="Das Gerät gibt zuerst die offenen Änderungen des bisherigen Kontos ab, dann wird es umgebunden und geleert.">→ ${esc(g.neu_name || '?')} (wartet auf das Gerät)</span>` : '');
 const hubTun = async (id, daten, methode = 'PUT') => { try { await api('kopplung/geraete/' + encodeURIComponent(id), { methode, daten }); } catch (e) { toast(e.message, 'fehler'); } hubGeraete(); meineHub(); };
 A.hubFrist = el => { const n = parseInt(el.value, 10); hubTun(el.dataset.id, { frist: el.value.trim() === '' || !(n >= 0) ? null : n }); };
-A.hubBenutzer = async el => { const n = el.selectedOptions[0]?.textContent || ''; if (!await frage('Gerät zuordnen', `Dieses Gerät an das Konto von ${n} binden? Beim nächsten Kontakt gibt das Gerät zuerst die offenen Änderungen des bisherigen Kontos ab (unter dessen Namen), dann wird es umgebunden und geleert. ${n} meldet sich danach mit Verbindung zum Server an; das Gerät lädt die Daten, die für ${n} freigegeben sind.`, 'Zuordnen')) return hubGeraete(); hubTun(el.dataset.id, { benutzer: el.value }); };
+A.hubBenutzer = async el => { const n = el.selectedOptions[0]?.textContent || ''; if (!await frage('Gerät zuordnen', ['Beim nächsten Kontakt mit dem Server:', ['ok', 'Zuerst gesendet', 'offene Änderungen des bisherigen Kontos'], ['weg', 'Dann geleert', 'alle Daten auf dem Gerät'], ['geht', 'Wechselt zu', n, 'neu anmelden, lädt nur eigene Freigaben']], 'Zuordnen')) return hubGeraete(); hubTun(el.dataset.id, { benutzer: el.value }); };
 A.hubSperren = async el => { await hubTun(el.dataset.id, { gesperrt: !!el.dataset.an }); if (el.dataset.an) toast('Gesperrt. Das Gerät verschließt seine Daten beim nächsten Kontakt mit dem Server – ohne Kontakt spätestens nach Ablauf der Sperrfrist.'); };
-A.hubLoeschen = async el => { if (el.dataset.an && !await frage('Daten auf dem Gerät löschen', 'Das Gerät löscht beim nächsten Kontakt mit dem Server alle Daten und Konten und muss danach neu gekoppelt werden. Was dort noch nicht abgeglichen ist, geht verloren. Zusätzlich das Passwort des Kontos ändern.', 'Löschen lassen')) return; hubTun(el.dataset.id, { loeschen: !!el.dataset.an }); };
-A.hubWeg = async el => { if (await frage('Kopplung aufheben', 'Das Gerät kann danach nicht mehr abgleichen. Die Daten bleiben bis zum Ablauf der Offline-Frist auf dem Gerät nutzbar – zum Entfernen vorher „Daten löschen“ wählen und den nächsten Kontakt abwarten.', 'Aufheben')) hubTun(el.dataset.id, undefined, 'DELETE'); };
+A.hubLoeschen = async el => { if (el.dataset.an && !await frage('Daten auf dem Gerät löschen', ['Beim nächsten Kontakt mit dem Server:', ['weg', 'Gelöscht', 'alle Daten und Konten auf dem Gerät'], ['achtung', 'Geht verloren', 'was noch nicht abgeglichen ist'], ['achtung', 'Danach', 'Passwort des Kontos ändern', 'Gerät lässt sich nur neu gekoppelt weiter nutzen']], 'Löschen lassen')) return; hubTun(el.dataset.id, { loeschen: !!el.dataset.an }); };
+A.hubWeg = async el => { if (await frage('Kopplung aufheben', [['weg', 'Abgleich', 'nicht mehr möglich'], ['bleibt', 'Bleibt nutzbar', 'Daten auf dem Gerät bis zum Ende der Offline-Frist'], ['achtung', 'Daten entfernen?', 'zuerst „Daten löschen“ und den nächsten Kontakt abwarten']], 'Aufheben')) hubTun(el.dataset.id, undefined, 'DELETE'); };
 const vorschlag = () => { const z = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const r = crypto.getRandomValues(new Uint32Array(12)); return [...r].map(n => z[n % z.length]).join(''); };
 async function bnDialog(b, person) {
   let gelesen = {}, neu = null;

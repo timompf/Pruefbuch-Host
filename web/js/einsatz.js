@@ -2,6 +2,7 @@
 // Übergabe an den Betreiber, Unterweisung – mit Unterschriften und unveränderlichem Protokoll nach dem Abschluss (Änderung nur als Revision).
 // Jeder Einsatz hängt an einem Auftrag; ohne Auftrag entsteht ein interner Auftrag (IA + Jahr + Kalenderwoche + laufende Nummer).
 // Folgeschritte (Unterweisung, Abnahme, Übergabe) werden im selben Auftrag angelegt, nicht als neuer Auftrag.
+import { namen } from './folgen.js';
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, bestaetigen } from './kern.js';
 import { internNummer } from './vorgangauftrag.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
@@ -12,7 +13,7 @@ import { sigHtml, hatSig, sigBinden, ohneUnterschrift } from './signatur.js';
 import { einsatzHtml, drucken } from './protokoll.js';
 import * as CL from './checklisten.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revMarke, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
-import { voKnopf, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig, termineText, termineErledigen } from './vorortui.js';
+import { voKnopf, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig, termineZeile, termineErledigen } from './vorortui.js';
 import { inZukunft, mangelWiderspruch } from './angaben.js';
 import * as VB from './vorbelegung.js';
 
@@ -228,7 +229,9 @@ A.esAbschluss = async () => {
   if (revSigFehlt(e)) { toast('Die Revision braucht eine neue Unterschrift des Technikers.', 'fehler'); return; }
   const offenA = liste('aufgabe', x => x.vorgang === e.id && !x.erledigt && !x.weg);   // 1.9.0: Erinnerung an offene Aufgaben der Phase
   const widerspruch = ergebnisHinweis(e);
-  if (!await frage('Einsatz abschließen', (e.geplantAm && e.datum === e.geplantAm && e.datum < heute() && !inRev(e) ? `Hinweis: Das Datum ${de(e.datum)} ist noch der Tag, an dem der Schritt angelegt wurde. ` : '') + (widerspruch ? `Hinweis: ${widerspruch} ` : '') + termineText(e.id) + (offenA.length ? `Offene Aufgaben dieses Schritts: ${offenA.map(x => x.titel).join(', ')}. ` : '') + 'Nach dem Abschließen steht das Protokoll fest; Änderungen sind danach nur als neue Fassung (Revision) möglich.', 'Abschließen')) return;
+  if (!await frage('Einsatz abschließen', [['ok', 'Protokoll steht fest', 'danach nur noch als Revision änderbar'],
+    e.geplantAm && e.datum === e.geplantAm && e.datum < heute() && !inRev(e) && ['achtung', 'Datum prüfen', de(e.datum), 'noch der Tag, an dem der Schritt angelegt wurde'],
+    widerspruch && ['achtung', 'Ergebnis prüfen', widerspruch], termineZeile(e.id), offenA.length && ['achtung', offenA.length === 1 ? 'Offene Aufgabe' : 'Offene Aufgaben', namen(offenA.map(x => x.titel))]], 'Abschließen')) return;
   for (const mid of e.behoben || []) if (hol(mid)) speichere('mangel', mid, { status: 'behoben', behoben: { datum: [e.datum, hol(mid).datum].filter(Boolean).sort().at(-1), von: e.techniker, bem: `${EARTEN[e.art]}: ${e.titel || ''}`, einsatz: e.id } });
   const schon = new Set((e.neueMaengelIds || []).map(i => hol(i)?.text).filter(Boolean));     // Revision: beim ersten Abschluss angelegte Mängel nicht doppelt
   const neu = String(e.neueMaengel || '').split(/\r?\n/).filter(z => z.trim() && !F.NICHTS.test(z.trim()) && !schon.has(z.trim())).map(z => speichere('mangel', null, { anlage: e.anlage, datum: e.datum, von: e.techniker, text: z.trim(), art: 'Defekt', bezug: { typ: 'frei' }, status: 'offen', quelle: e.art === 'sv' || e.art === 'abnahme' ? 'Sachverständigenprüfung' : EARTEN[e.art], fotos: [] }));

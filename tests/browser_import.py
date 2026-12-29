@@ -579,7 +579,7 @@ def a_klaerung(ctx, st):
     zl("kunde.kz").locator("input.kl-eigen").fill("KLK"); pg.wait_for_timeout(500)
     pruef(erg("kunde.kz") == "KLK" and zl("kunde.kz").locator('input[value="eigen"]').is_checked() and pg.evaluate("document.activeElement.classList.contains('kl-eigen')"), "eigener Wert: Vorschau folgt beim Tippen, Fokus bleibt", erg("kunde.kz"))
     kl_layout(pg, "fall", "kl-feld")
-    t = kl_aktion(pg, "zusammen", ["Anschrift bleibt", "Kürzel", "Techniker"])
+    t = kl_aktion(pg, "zusammen", ["Bleibt\nAnschrift", "Kürzel", "Techniker"])
     D = kl_daten(pg); f = D["kl"][F["kaelte"]["id"]]
     pruef(D["k"]["kk1"]["strasse"] == "Lindenallee 5" and D["k"]["kk1"]["ort"] == "Hannover" and D["k"]["kk1"].get("kz") == "KLK", "Zusammenführen: Anschrift ohne ausdrückliche Wahl unverändert, Kürzel (eigener Wert) übernommen", D["k"]["kk1"])
     pruef(D["a"]["ka1"]["techniker"] == "Anna Admin" and len([a for a in D["a"].values() if okd(D["o"].get(a.get("objekt"))) == "kk1"]) == 1, "Zeile beim vorhandenen Kunden übernommen (Techniker), keine zweite Anlage", D["a"]["ka1"])
@@ -587,7 +587,7 @@ def a_klaerung(ctx, st):
     pruef(pg.locator("#kl-entschieden").count() == 1 and "Zusammengeführt" in pg.locator("#kl-verlauf").inner_text() and pg.locator("#kl-aktionen").count() == 0, "Fallansicht zeigt Entscheidung und Verlauf")
     # --- Fall 2: Kunde „ähnlicher Name“ – Nur Import übernehmen
     pg.goto(URL + "/#/vorgaenge/klaerung/" + F["kranich"]["id"]); pg.wait_for_timeout(500)
-    kl_aktion(pg, "rechts", ["Neuer Kunde", "ausgeblendet", "gekündigt"])
+    kl_aktion(pg, "rechts", ["Neu\nKunde", "Ausgeblendet", "gekündigt"])
     D = kl_daten(pg); kn = [k for k in D["k"].values() if k["name"] == "Kranich Bau"]
     pruef(len(kn) == 1 and kn[0]["nr"] == "8192" and any(a.get("anr") == "8291" and okd(D["o"][a["objekt"]]) == kn[0]["id"] for a in D["a"].values()), "Nur Import übernehmen: neuer Kunde mit Anlage", kn)
     pruef(D["k"]["kk2"].get("ausgeblendet", {}).get("behalten") == (kn[0]["id"] if kn else None) and D["a"]["ka2"]["vertrag"] == KW and D["a"]["ka2"].get("gekuendigt", {}).get("vorher", {}).get("vertrag") == "Basis", "vorhandener Kunde ausgeblendet, Anlage gekündigt mit Vermerk", [D["k"]["kk2"].get("ausgeblendet"), D["a"]["ka2"]["vertrag"]])
@@ -600,16 +600,16 @@ def a_klaerung(ctx, st):
     d = pg.locator("dialog[open]"); expect(d.locator("h2", has_text="Kunde bearbeiten")).to_be_visible()
     d.locator("#f-name").fill("Kolbe Logistik GmbH & Co. KG"); d.locator("button[value=ok]").click(); pg.wait_for_timeout(600)
     pruef("Kolbe Logistik GmbH & Co. KG" in zl("kunde.name").locator("td.kl-l").inner_text() and "/vorgaenge/klaerung/" in pg.evaluate("location.hash"), "Bearbeiten-Dialog aus der Fallansicht, Ansicht danach aktuell", zl("kunde.name").inner_text())
-    kl_aktion(pg, "beide", ["Neue Anlage"])
+    kl_aktion(pg, "beide", ["Neu\nAnlage"])
     D = kl_daten(pg); ema = [a for a in D["a"].values() if a.get("objekt") == "ko3" and a.get("typ") == "EMA"]
     pruef(len(ema) == 1 and ema[0]["anr"] == "8131" and D["a"]["ka3"]["typ"] == "BMA" and D["a"]["ka3"]["vertrag"] == "Basis" and D["kl"][F["kolbe"]["id"]]["status"] == "erledigt", "Beide behalten: zusätzliche EMA, BMA unverändert", ema)
     # --- Fall 4: Anlage „ANr ähnlich“ – Später, dann Nur vorhanden behalten
     pg.goto(URL + "/#/vorgaenge/klaerung/" + F["kemper"]["id"]); pg.wait_for_timeout(500)
     vor = kl_daten(pg)
-    kl_aktion(pg, "spaeter", ["bleibt offen"])
+    kl_aktion(pg, "spaeter", ["Bleibt offen"])
     D = kl_daten(pg); f = D["kl"][F["kemper"]["id"]]
     pruef(f["status"] == "offen" and len(f["verlauf"]) == len(vor["kl"][F["kemper"]["id"]]["verlauf"]) + 1 and "Später" in f["verlauf"][-1]["was"] and pg.locator("#kl-aktionen").count() == 1, "Später: offen, Verlaufseintrag", f["verlauf"][-1])
-    kl_aktion(pg, "links", ["verworfen"])
+    kl_aktion(pg, "links", ["Verworfen"])
     D = kl_daten(pg)
     pruef(D["kl"][F["kemper"]["id"]]["status"] == "erledigt" and D["a"]["ka4"] == vor["a"]["ka4"] and len(D["a"]) == len(vor["a"]), "Nur vorhanden behalten: Bestand unverändert", D["a"]["ka4"])
     # --- Fall 5: Anlage „neue Anlagennummer?“ – Zusammenführen mit ANr rechts
@@ -630,7 +630,7 @@ def a_klaerung(ctx, st):
     pg.goto(URL + "/#/vorgaenge/klaerung/" + fk["id"]); pg.wait_for_timeout(500)
     pruef([x.strip() for x in pg.locator("#kl-felder thead th").all_inner_texts()] == ["Feld", "Links (vorhanden)", "Rechts (vorhanden)", "Übernehmen"], "zwei vorhandene: links/rechts")
     L, R = fk["kandidaten"]
-    kl_aktion(pg, "zusammen", ["zusammengeführt in", "Objekt"])
+    kl_aktion(pg, "zusammen", ["Geht über\n1 Objekt", "Ausgeblendet"])
     D = kl_daten(pg)
     pruef(D["k"][R].get("zusammengefuehrt", {}).get("in") == L and not any(okd(o) == R for o in D["o"].values()) and D["k"][R]["nr"] in D["k"][L].get("nrs", []), "Bestandskunden zusammengeführt: Objekte übergegangen, Nr. übernommen, Quelle markiert", [D["k"][L], D["k"][R]])
     pruef(R in D["k"] and not pg.evaluate("async ([r]) => (await import('/js/fach.js')).kundeSichtbar(r)", [R]), "zusammengeführter Kunde erhalten, aber ausgeblendet")

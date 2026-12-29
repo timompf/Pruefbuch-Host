@@ -1,5 +1,6 @@
 // BMA Servicebuch – Wartung / Inspektion: Kopfdaten (mit Ab- und Anmeldung der ÜE), offene Mängel, Prüfpunkte, Melderprüfung
 // (Melder-Matrix, Mithören der Schnittstelle, Import geprüfter Melder, Ereignisabgleich), Netzteile, Steuergruppen, Geräte, Abschluss
+import { folgenHtml } from './folgen.js';
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, quartalVon, mehrzahl, komma, zahl, sha256, bereiche, unterschriftFeld, combobox, bestaetigen } from './kern.js';
 import { inZukunft, mangelWiderspruch } from './angaben.js';
 import * as PERG from './pruefergebnis.js';
@@ -21,7 +22,7 @@ import * as MP from './melderpruefung.js';
 import { reihenfolgeKarte } from './reihenfolgeliste.js';
 import * as MX from './meldermatrix.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revName, revNr, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
-import { zeitenFuer, voKnopf, startenBeimAnlegen, vorgangBeenden, vorgangAlleBeenden, internerAuftragFertig, termineText, termineErledigen } from './vorortui.js';
+import { zeitenFuer, voKnopf, startenBeimAnlegen, vorgangBeenden, vorgangAlleBeenden, internerAuftragFertig, termineZeile, termineErledigen } from './vorortui.js';
 
 let PID = '';
 const ART = () => F.listen().art;
@@ -580,8 +581,8 @@ A.prVorschau = () => pruefungDrucken(hol(PID), false);
 A.prAbbrechen = async () => {
   const p = hol(PID);
   // der Stand bleibt als „abgebrochen“ erhalten, zählt aber nicht (Quartal, Prüfzyklus)
-  const g = await dialog('Prüfung abbrechen', `<p>Die Prüfung wird mit ihrem Stand als „abgebrochen“ aufbewahrt, zählt aber nicht für Quartal und Prüfzyklus und lässt sich nicht fortsetzen. In dieser Prüfung aufgenommene Mängel bleiben bestehen.</p>
-    ${F.ueDa(hol(p.anlage)) && !p.ue?.ohne && (p.ueab || []).some(z => !z.an) ? '<p class="hinweis">Die ÜE ist noch abgemeldet – bitte wieder anmelden.</p>' : ''}${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Prüfung abbrechen', beiOk: d => lesen(d).grund || '–' });
+  const g = await dialog('Prüfung abbrechen', `${folgenHtml([['bleibt', 'Bleibt erhalten', 'bisheriger Stand und aufgenommene Mängel'], ['weg', 'Zählt nicht', 'für Quartal und Prüfzyklus'], ['achtung', 'Endgültig', 'lässt sich nicht fortsetzen'],
+    F.ueDa(hol(p.anlage)) && !p.ue?.ohne && (p.ueab || []).some(z => !z.an) && ['achtung', 'ÜE abgemeldet', 'bitte wieder anmelden']])}${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Prüfung abbrechen', beiOk: d => lesen(d).grund || '–' });
   if (!g) return;
   speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } }); vorgangBeenden('pruefung', PID); internerAuftragFertig(PID);
   location.hash = F.echterAuftrag(p) ? `#/auftrag/${p.auftrag}/phase-${p.id}` : `#/anlage/${p.anlage}/pruefungen`;   // im Auftrag bleiben
@@ -618,9 +619,10 @@ A.prAbschliessen = async () => {
   if (mithoerenAktiv()) { toast('Bitte zuerst das Mithören der Schnittstelle beenden.', 'fehler'); return; }
   if ((p.ueab || []).some(z => z.ab && z.an && z.an <= z.ab)) { toast('Ab- und Anmeldung der ÜE: Die Anmeldung muss nach der Abmeldung liegen.', 'fehler'); return; }
   const hw = abschlussHinweise(p, a);
-  if (!await frage('Prüfung abschließen', `${termineText(p.id)}${hw.length ? 'Hinweise: ' + hw.join(' ') + ' ' : ''}${l.length ? `Noch offen: ${l.join('; ')}. ` : ''}Nach dem Abschließen ist das Protokoll unveränderlich. Mängel aus Prüfpunkten, der Melder-Matrix, Steuergruppen, Geräten, Netzteilen und fälligem Akku- bzw. Meldertausch werden angelegt.`, 'Abschließen')) return;
   const datum = (p.tage || []).slice(-1)[0] || heute();
   const N = neueMaengelVon(p, a, liste('mangel', m => m.anlage === a.id && F.istOffen(m) && !p.abgestellt?.[m.id]));
+  if (!await frage('Prüfung abschließen', [['ok', 'Protokoll steht fest', 'danach nur noch als Revision änderbar'], N.length && ['plus', 'Wird angelegt', mehrzahl(N.length, 'neuer Mangel', 'neue Mängel')],
+    l.length && ['achtung', 'Noch offen', l.map(x => x.replace(/: (\d+) offen$/, '\u00a0$1')).join(' · ')], ...hw.map(h => ['achtung', 'Bitte prüfen', h]), termineZeile(p.id)], 'Abschließen')) return;
   const neu = N.map(m => speichere('mangel', null, { anlage: a.id, pruefung: p.id, datum, von: (p.techniker || [S.benutzer.name])[0], text: m.text, art: m.art, bezug: m.bezug, status: 'offen', fotos: [] }));
   const fehlend = Object.fromEntries(F.fehlendePunkte(a, p.art).map(x => [x.id, { e: 'Nicht vorhanden', auto: true }]));      // im Protokoll nachvollziehbar
   const netzNeu = (a.netz || []).map(n => { const w = p.netz?.[n.id] || {}; return Object.keys(w).length ? { ...n, ...w } : n; });

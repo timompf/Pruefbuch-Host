@@ -2,6 +2,7 @@
 // Prüfungen, Mängel, Termine, Einsätze, Notizen/Aufträge, Dokumente, Ereignisse
 import { seitenName } from './appleiste.js';
 import * as VB from './vorbelegung.js';
+import { folgenHtml } from './folgen.js';
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen, karteKnopf, bestaetigen } from './kern.js';
 import * as AG from './angaben.js';
 import { anleitungLink } from './wiki.js';
@@ -177,7 +178,7 @@ A.anlageLoeschen = async () => {
   const lauf = F.laufende().find(p => p.anlage === AID);      // sonst bliebe die Prüfung ohne Anlage zurück und ließe sich nicht mehr beenden (To-Do 06.12.2026)
   if (lauf) { toast(`Für diese Anlage läuft noch eine Prüfung (${lauf.art}). Bitte sie zuerst abschließen oder abbrechen.`, 'fehler'); return; }
   const a = hol(AID), n = F.pruefungenVon(AID).length, bis = F.aufbewahrtBis(AID);
-  if (bis) { await hinweis('Anlage kann nicht gelöscht werden', `<p>Prüf- und Einsatzprotokolle werden 10 Jahre aufbewahrt. Diese Anlage kann frühestens am <b>${de(bis)}</b> gelöscht werden.</p><p>Wird die Anlage nicht mehr betreut, kennzeichne sie unter „Anlage bearbeiten“ als <b>ehemalig</b>: Sie verschwindet dann aus der Übersicht, die Protokolle bleiben erhalten.</p>`); return; }
+  if (bis) { await hinweis('Anlage kann nicht gelöscht werden', folgenHtml([['weg', 'Gesperrt bis', de(bis), 'Protokolle werden 10 Jahre aufbewahrt'], ['ok', 'Stattdessen', 'als „ehemalig“ kennzeichnen', 'Anlage bearbeiten – verschwindet aus der Übersicht, Protokolle bleiben']])); return; }
   const offenAu = liste('auftrag', x => !x.intern && F.auftragHat(x, AID) && !F.auftragFertig(x)), offenE = liste('einsatz', e => e.anlage === AID && e.status === 'offen');
   if (offenAu.length || offenE.length) { toast(`An dieser Anlage ist noch offen: ${[...offenAu.map(x => `Auftrag ${x.nummer || x.titel || ''}`), ...offenE.map(e => `Einsatz „${e.titel || e.artName || ''}“`)].join(', ')}. Bitte zuerst abschließen.`, 'fehler'); return; }
   const M = liste('mangel', m => m.anlage === AID && F.istOffen(m)).length, TO = liste('termin', t => t.anlage === AID && !t.erledigt), mit = [M && mehrzahl(M, 'offener Mangel', 'offene Mängel'), TO.length && mehrzahl(TO.length, 'offener Termin', 'offene Termine')].filter(Boolean);
