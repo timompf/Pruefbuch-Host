@@ -260,7 +260,7 @@ export function felder(liste, werte = {}, praefix = 'f-') {
       const GR = opt.gruppen || null, alle = GR ? GR.flatMap(g => g.werte) : w;   // opt.gruppen = [{ name, werte }]: Liste mit Gruppenüberschriften
       const hat = alle.some(x => (Array.isArray(x) ? x[0] : x) === v);
       const o1 = x => { const [wv, wt] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(wv)}" ${String(wv) === String(v) ? 'selected' : ''}>${esc(wt)}</option>`; };
-      feld = `<select id="${id}" data-k="${k}"${pf}${ro}><option value="">– bitte wählen –</option>${!hat && v ? `<option selected>${esc(v)}</option>` : ''}${GR ? GR.map(g => `<optgroup label="${esc(g.name)}">${g.werte.map(o1).join('')}</optgroup>`).join('') : w.map(o1).join('')}</select>${opt.symbolwahl ? `<button type="button" class="b klein symwahl" data-symwahl="${id}">Symbol wählen …</button>` : ''}`;
+      feld = `<select id="${id}" data-k="${k}"${pf}${ro}><option value="">${esc(opt.leer || '– bitte wählen –')}</option>${!hat && v ? `<option selected>${esc(v)}</option>` : ''}${GR ? GR.map(g => `<optgroup label="${esc(g.name)}">${g.werte.map(o1).join('')}</optgroup>`).join('') : w.map(o1).join('')}</select>${opt.symbolwahl ? `<button type="button" class="b klein symwahl" data-symwahl="${id}">Symbol wählen …</button>` : ''}`;
     } else if (art === 'auswahl') {
       // nach = { feld, gruppen, form } (eine Oberliste) oder { feld: [felder], optionen: werte => Einträge } (mehrere Oberfelder, Gruppen möglich)
       const nach = opt.nach; let W = typeof opt.werte === 'function' ? opt.werte() : opt.werte || [];
@@ -278,6 +278,11 @@ export function felder(liste, werte = {}, praefix = 'f-') {
     }
     return `<label class="feld${breit}"${fuer}><span>${esc(name)}${opt.pflicht ? ' *' : ''}${km}</span>${feld}${hilfe}</label>`;
   }).join('');
+}
+/** Feld im Dialog nur zeigen, solange die Auswahl einen der Werte hat (Felder nur, wo sie gelten) */
+export function nurBei(d, feld, wahl, ...werte) {
+  const f = $(feld, d).closest('label'), s = $(wahl, d), stand = () => { f.hidden = !werte.includes(s.value); };
+  stand(); s.addEventListener('change', stand);
 }
 /** liest Felder mit data-k aus einem Bereich */
 export function lesen(bereich) {

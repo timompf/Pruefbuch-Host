@@ -7,11 +7,13 @@ import { KOPF, NAMEN } from './kundenplan.js';
 import { VORLAGEN } from './word.js';
 import { anleitungLink, anleitungA } from './wiki.js';
 import * as IBG from './importbegriffe.js';
+import { arbeitskopie, gespeichert } from './ungespeichert.js';
 
 // Form: Felder in Reihen, Lebensdauer der Melder als Zeilen (Typ, Hersteller, Jahre, ✕)
 // mit „＋ Zeile“, Prüfergebnisse mit „Vorgabe wiederherstellen“, unten „Speichern“ mit Rückmeldung daneben.
 let VG = null;
 addEventListener('hashchange', () => { VG = null; });
+arbeitskopie(() => VG?.neu ? 'Prüfregeln' : '', () => { VG = null; });
 const vgZeilen = () => {
   const H = [...new Set([...F.anlagen().map(a => a.hersteller), ...F.herstellerListe()].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
   return (VG.ml.length ? VG.ml.map((m, i) => `<div class="vgmat"><select data-c="vgMl" data-i="vgMl" data-n="${i}" data-f="typ" aria-label="Meldertyp">${[...new Set([...F.MELDERTYPEN.map(t => t[0]), m.typ].filter(Boolean))].map(t => `<option ${t === m.typ ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
@@ -27,13 +29,13 @@ const peZeilen = () => VG.pe.map((e, i) => `<div class="vgmat vgpe"><input data-
 /** Einstellungen › Kataloge › Prüfregeln (bis 20.12.2026 „Vorgaben“): Lebensdauer der Melder, Akkus, Prüfergebnisse der Melder */
 export function fristenAnsicht(c) {
   const v = F.vorgaben();
-  if (!VG) VG = { ml: v.lebensdauer.map(m => ({ ...m })), pe: F.pruefergebnisse(), m: '' };
+  if (!VG) VG = { ml: v.lebensdauer.map(m => ({ ...m })), pe: F.pruefergebnisse(), akku: v.akkuJahre, ohne: v.ohneKomp, m: '' };
   c.innerHTML = `<h2>Prüfregeln</h2><p class="mut">Austauschfristen für die Planung und die Vorschläge beim Prüfen der Melder. Gilt für alle Geräte.</p>
     <div class="karte" id="vgbc">
     <h3>Lebensdauer der Melder</h3><p class="mut klein">Je Meldertyp, auf Wunsch je Hersteller (leer = alle Hersteller). Gilt, wenn bei der Meldegruppe keine Frist eingetragen ist.</p>
     <div id="vg-ml">${vgZeilen()}</div><p><button type="button" class="b mini" data-a="vgMlNeu">＋ Zeile</button></p>
-    <div class="raster"><label class="feld"><span>Rauchmelder ohne Verschmutzungskompensation (Jahre)</span><input id="vg-ohne" type="number" min="1" max="40" step="1" inputmode="numeric" value="${esc(v.ohneKomp)}"></label>
-      <label class="feld"><span>Akkus: Austausch nach (Jahre ab Einbau)</span><input id="vg-akku" type="number" min="1" max="20" step="1" inputmode="numeric" value="${esc(v.akkuJahre)}"></label></div>
+    <div class="raster"><label class="feld"><span>Rauchmelder ohne Verschmutzungskompensation (Jahre)</span><input id="vg-ohne" data-i="vgZahl" data-f="ohne" type="number" min="1" max="40" step="1" inputmode="numeric" value="${esc(VG.ohne)}"></label>
+      <label class="feld"><span>Akkus: Austausch nach (Jahre ab Einbau)</span><input id="vg-akku" data-i="vgZahl" data-f="akku" type="number" min="1" max="20" step="1" inputmode="numeric" value="${esc(VG.akku)}"></label></div>
     <h3>Prüfergebnisse der Melder</h3><p class="mut klein">Vorschläge in der Melder-Matrix; die Kategorie bestimmt, wie ein Ergebnis zählt. ${anleitungA('bedienung-pruefvorgaben')}</p>
     <div id="vg-pe">${peZeilen()}</div><p class="knopfreihe links"><button type="button" class="b mini" data-a="vgPeNeu">＋ Zeile</button><button type="button" class="b mini" data-a="vgPeStd">Vorgabe wiederherstellen</button></p>
     <p class="knopfreihe links"><button class="b primaer" data-a="vgSpeichern">Speichern</button> <span id="vg-m" class="mut">${esc(VG.m)}</span></p></div>`;
@@ -42,21 +44,21 @@ export function fristenAnsicht(c) {
 /** Karte „Firma“ unter Einstellungen › Dokumente › Logo: Firmenname und übliche Form der Nachweise */
 export function firmaVorgabenHtml() {
   const v = F.vorgaben();
-  return `<div class="karte" id="vg-firma-karte"><h3>Firma</h3><div class="raster">
+  return `<div class="karte" id="vg-firma-karte" data-sichern="Firma"><h3>Firma</h3><div class="raster">
       <label class="feld"><span>Firmenname</span><input id="vg-firma" maxlength="60" value="${esc(v.firma)}"><small class="mut">für Anlagenschilder mit QR-Code und den Fuß der Protokolle</small></label>
-      <label class="feld"><span>Nachweise üblicherweise</span><select id="vg-nachweis"><option value="programm" ${v.nachweis !== 'papier' ? 'selected' : ''}>im Programm (Unterschrift am Gerät)</option><option value="papier" ${v.nachweis === 'papier' ? 'selected' : ''}>auf Papier</option></select><small class="mut">Unterschrift, Stunden- und Arbeitsnachweis. „auf Papier“ setzt beim Abschließen eines Einsatzes den Haken „auf Papier“ vor (änderbar).</small></label></div>
+      <label class="feld"><span>Nachweise üblicherweise</span><select id="vg-nachweis"><option value="programm" ${v.nachweis !== 'papier' ? 'selected' : ''}>im Programm</option><option value="papier" ${v.nachweis === 'papier' ? 'selected' : ''}>auf Papier</option></select><small class="mut">Unterschrift, Stunden- und Arbeitsnachweis. „auf Papier“ setzt beim Abschließen eines Einsatzes den Haken „auf Papier“ vor (änderbar).</small></label></div>
     <p class="knopfreihe links"><button class="b primaer" data-a="vgFirma">Speichern</button></p></div>`;
 }
-A.vgFirma = () => { speichere('einstellung', 'vorgaben', { firma: $('#vg-firma').value.trim().slice(0, 60), nachweis: $('#vg-nachweis').value === 'papier' ? 'papier' : 'programm' }); toast('Angaben der Firma gespeichert.'); };
-A.vgMl = el => { const m = VG.ml[+el.dataset.n]; if (m) m[el.dataset.f] = el.value; };
-A.vgMlNeu = () => { VG.ml.push({ typ: F.MELDERTYPEN[0][0], her: '', j: 8 }); $('#vg-ml').innerHTML = vgZeilen(); };
-A.vgMlWeg = el => { VG.ml.splice(+el.dataset.n, 1); $('#vg-ml').innerHTML = vgZeilen(); };
-A.vgPe = el => { const e = VG.pe[+el.dataset.n]; if (e) e[el.dataset.f] = el.value; };
-A.vgPeNeu = () => { VG.pe.push({ t: '', k: 'mangel' }); $('#vg-pe').innerHTML = peZeilen(); };
-A.vgPeWeg = el => { VG.pe.splice(+el.dataset.n, 1); $('#vg-pe').innerHTML = peZeilen(); };
-A.vgPeStd = () => { VG.pe = PERG.ERGEBNISSE_VORGABE.map(e => ({ ...e })); $('#vg-pe').innerHTML = peZeilen(); $('#vg-m').textContent = 'Vorgabe eingesetzt – mit „Speichern“ übernehmen.'; };
+A.vgFirma = () => { speichere('einstellung', 'vorgaben', { firma: $('#vg-firma').value.trim().slice(0, 60), nachweis: $('#vg-nachweis').value === 'papier' ? 'papier' : 'programm' }); gespeichert(); toast('Angaben der Firma gespeichert.'); };
+A.vgZahl = el => { VG[el.dataset.f] = el.value; VG.neu = true; };
+A.vgMl = el => { const m = VG.ml[+el.dataset.n]; if (m) { m[el.dataset.f] = el.value; VG.neu = true; } };
+A.vgMlNeu = () => { VG.ml.push({ typ: F.MELDERTYPEN[0][0], her: '', j: 8 }); VG.neu = true; $('#vg-ml').innerHTML = vgZeilen(); };
+A.vgMlWeg = el => { VG.ml.splice(+el.dataset.n, 1); VG.neu = true; $('#vg-ml').innerHTML = vgZeilen(); };
+A.vgPe = el => { const e = VG.pe[+el.dataset.n]; if (e) { e[el.dataset.f] = el.value; VG.neu = true; } };
+A.vgPeNeu = () => { VG.pe.push({ t: '', k: 'mangel' }); VG.neu = true; $('#vg-pe').innerHTML = peZeilen(); };
+A.vgPeWeg = el => { VG.pe.splice(+el.dataset.n, 1); VG.neu = true; $('#vg-pe').innerHTML = peZeilen(); };
+A.vgPeStd = () => { VG.pe = PERG.ERGEBNISSE_VORGABE.map(e => ({ ...e })); VG.neu = true; $('#vg-pe').innerHTML = peZeilen(); $('#vg-m').textContent = 'Vorgabe eingesetzt – mit „Speichern“ übernehmen.'; };
 A.vgSpeichern = () => {
-  const zahl = (id, min, max, std) => { const n = parseInt($(id).value, 10); return n >= min && n <= max ? n : std; };
   const leb = [];
   for (const [i, m] of VG.ml.entries()) {
     const n = parseInt(m.j, 10), typ = String(m.typ || '').trim();
@@ -64,7 +66,13 @@ A.vgSpeichern = () => {
     if (leb.some(x => x.typ === typ.toUpperCase() && (x.her || '').toLowerCase() === String(m.her || '').trim().toLowerCase())) { toast(`Lebensdauer, Zeile ${i + 1}: ${typ}${m.her ? ' / ' + m.her : ''} steht doppelt in der Liste.`, 'fehler'); return; }
     leb.push({ typ: typ.toUpperCase(), her: String(m.her || '').trim().slice(0, 40), j: n });
   }
-  speichere('einstellung', 'vorgaben', { akkuJahre: zahl('#vg-akku', 1, 20, 4), ohneKomp: zahl('#vg-ohne', 1, 40, 5), lebensdauer: leb, pruefergebnisse: PERG.listeAus(VG.pe) });
+  const zahl = {};
+  for (const [feld, f, max, name] of [['ohneKomp', 'ohne', 40, 'Rauchmelder ohne Verschmutzungskompensation'], ['akkuJahre', 'akku', 20, 'Akkus']]) {   // nicht still durch die Vorgabe ersetzen (29.12.2026)
+    const t = String(VG[f]).trim(), n = +t;
+    if (!/^\d+$/.test(t) || n < 1 || n > max) { toast(`${name}: bitte 1 bis ${max} Jahre angeben.`, 'fehler'); $('#vg-' + f)?.focus(); return; }
+    zahl[feld] = n;
+  }
+  speichere('einstellung', 'vorgaben', { ...zahl, lebensdauer: leb, pruefergebnisse: PERG.listeAus(VG.pe) });
   toast('Fristen und Prüfergebnisse gespeichert.'); VG = null; UI.neuZeichnen(); const z = $('#vg-m'); if (z) z.textContent = 'Gespeichert.';
 };
 
@@ -99,8 +107,8 @@ export function importvorlagenAnsicht(c) {
   c.innerHTML = `<div class="titelzeile"><h2>Import</h2><button class="b primaer" data-a="ivSpeichern">Speichern</button></div>
     <p class="mut">Woran die Importe Spalten und Werte erkennen. Je Feld ein eigener Begriff; „＋“ gibt ein weiteres Feld.</p>${anleitungLink('bedienung-importbegriffe')}
     <label class="feld" id="ib-suche"><span>Begriff oder Bedeutung suchen</span><input type="search" data-i="ibSuche" value="${esc(IB.such)}" placeholder="z. B. Debitor, Rauchmelder"></label>
-    ${ibBereiche().map(B => `<div class="karte" id="ib-${B.id}"><h3>${esc(B.titel)}</h3><p class="mut klein">${esc(B.hinweis)}</p>
-      ${B.gruppen.some(g => g.zeilen.length) ? `<table class="liste ib-tabelle"><thead><tr><th>Bedeutung</th><th>Erkennt das Programm schon</th><th>Eigene Begriffe</th></tr></thead><tbody>${ibZeilen(B)}</tbody></table>` : '<p class="mut">Noch keine Einträge.</p>'}</div>`).join('')}`;
+    <div data-sichern="Import">${ibBereiche().map(B => `<div class="karte" id="ib-${B.id}"><h3>${esc(B.titel)}</h3><p class="mut klein">${esc(B.hinweis)}</p>
+      ${B.gruppen.some(g => g.zeilen.length) ? `<table class="liste ib-tabelle"><thead><tr><th>Bedeutung</th><th>Erkennt das Programm schon</th><th>Eigene Begriffe</th></tr></thead><tbody>${ibZeilen(B)}</tbody></table>` : '<p class="mut">Noch keine Einträge.</p>'}</div>`).join('')}</div>`;
 }
 A.ibNeu = el => { el.insertAdjacentHTML('beforebegin', ibFeld(el.dataset.ib, el.dataset.k, el.dataset.n, '')); el.previousElementSibling.focus(); };
 A.ibSuche = el => {
@@ -125,7 +133,7 @@ A.ivSpeichern = () => {
     const F2 = {}; for (const e of document.querySelectorAll(`input[data-ib="${id}"]`)) (F2[e.dataset.k] ||= []).push(e.value);
     neu[id] = IBG.bereichAusFeldern(F2, v[id], Object.keys(F2));
   }
-  speichere('einstellung', 'importvorlagen', neu); toast('Import-Begriffe gespeichert.');
+  speichere('einstellung', 'importvorlagen', neu); gespeichert(); toast('Import-Begriffe gespeichert.');
 };
 A.ivStd = async el => { const x = VORLAGEN[el.dataset.k]; const b = await (await fetch(x.datei)).blob(); herunterladen(x.datei.split('/').pop(), b, b.type); };
 A.ivHoch = async el => { const f = await dateiWahl('.docx'); if (!f) return; if (!/\.docx$/i.test(f.name)) { toast('Bitte eine Word-Datei (.docx) wählen.', 'fehler'); return; } await dateiAblegen({ anlage: 'vorlagen', name: f.name, kat: 'Sonstiges', bezug: 'vorlage:' + el.dataset.k, blob: f }); toast('Vorlage wird hochgeladen.'); setTimeout(() => UI.neuZeichnen(), 1500); };
