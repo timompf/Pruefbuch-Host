@@ -37,7 +37,7 @@ t((HN.match(/aria-expanded="true"/g) || []).length === 2 && (HN.match(/aria-expa
 t(!N.html({ gruppen: N.gruppen({ auId: 'x', kette: [{ id: 's', art: 'ibn', name: '<script>', stand: 'geplant', vorgang: 'v' }], abschnitteVon: () => ({ haupt: ['bericht'], mehr: [] }), namen: NAMEN }), auId: 'x' }).includes('<script>'), 'HTML maskiert Namen');
 // Knopf am Handy (Rückmeldung 20.12.2026): die ganze Zeile ist ein Knopf, eigenes Symbol statt eines zweiten ☰ neben dem Hauptmenü
 const HK = H.split('id="au-ablauf"')[0];
-t(/<button[^>]*class="[^"]*an-auf[^"]*"[^>]*>[\s\S]*class="an-wo"[\s\S]*<\/button>/.test(HK) && !HK.includes('☰') && HK.includes('<svg') && HK.includes('aria-label="Inbetriebnahme › Melder, Abschnitte öffnen"') && HK.includes('data-stand="laeuft"'),
+t(/<button[^>]*class="[^"]*an-auf[^"]*"[^>]*>[\s\S]*class="an-wo"[\s\S]*<\/button>/.test(HK) && !HK.includes('☰') && HK.includes('<svg') && /Inbetriebnahme<\/small> <b>Melder<\/b><\/span> <span class="an-mehr">Abschnitte/.test(HK) && HK.includes('data-stand="laeuft"'),
   'Handy: ganze Zeile ist der Knopf, Symbol statt ☰, sprechender Name, Stand für die Farbe', HK);
 t(/data-reiter="notizen"[^>]*>Notizen <span class="nz-zahl">3</.test(N.html({ gruppen: N.gruppen({ auId: 'a1', kette: KE, aktiv: 'uebersicht', abschnitteVon: () => null, notizen: 3 }), auId: 'a1' })), 'Zahl am Punkt „Notizen“');
 console.log(`auftragsnav: ${ok} ok, ${nok} Fehler`); if (nok) process.exit(1);

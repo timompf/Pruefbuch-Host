@@ -33,13 +33,6 @@ function ueberbrueckung(n) {
   const u = F.ueberbrueckung(n), soll = n.din ? ` <small class="mut">gefordert ${esc(n.din)} h</small>` : '';
   return u.h === null ? `<span class="mut">${u.grund && n.ir ? 'Alarmstrom fehlt' : 'noch keine Messwerte'}</span>${soll}` : `<span class="${zahl(n.din) && u.h < zahl(n.din) ? 'rot' : ''}">${komma(u.h, 1)} h</span>${u.richtwert ? ' <span class="marke gelb" title="Alarmstrom = 2 × Ruhestrom">Richtwert</span>' : ''}${soll}`;
 }
-/** Gliederung des Netzteil-Dialogs: Stammdaten vor Messwerten */
-export const NETZTEILE = [['Netzteil', ['zentrale', 'ort', 'hersteller', 'typsuche', 'typ', 'sich']], ['Akku', ['akku', 'akkutyp', 'ah', 'anz', 'einbau']], ['Auslegung', ['ub', 'din', 'bf', 'ulv']], ['Messwerte', ['ul', 'ua', 'ir', 'ia', 'temp']], ['Weitere Angaben', ['bem']]];
-/** Formular in Abschnitten; Felder ohne Abschnitt kommen in den letzten */
-export function gegliedert(FELDER, teile, w, felder) {
-  const da = new Set(teile.flatMap(t => t[1])), rest = FELDER.filter(f => !da.has(f[0]));
-  return `<div class="sd">${teile.map(([titel, K], i) => `<fieldset class="sd-teil"><legend>${esc(titel)}</legend><div class="raster">${felder([...K.map(k => FELDER.find(f => f[0] === k)).filter(Boolean), ...(i === teile.length - 1 ? rest : [])], w)}</div></fieldset>`).join('')}</div>`;
-}
 
 // ---------- Geräte
 /** kat: Name der Kategorie (anlage.js › katName), zusatz: Angaben der Zentrale */
@@ -71,24 +64,6 @@ export const folge = (liste, x) => liste === 'steuer' ? steuerFolge(x) : liste =
 export const kopie = (liste, { id, modul, zentrale, bg, znr, ul, ua, ir, ia, temp, sn, adr, marker, haupt, steuerId, alsSteuer, meldungen, abw, bestand, entwurf, geaendert, entfernen, ersetzt, ergaenzt, weg, ...x }) => liste === 'netz' ? { ...x, ort: '' } : { ...x, ...(znr ? { znr } : {}) };
 /** Vorbelegung der ersten neuen Steuergruppe: die nächste freie Nummer */
 export const steuerErste = L => ({ nr: SA.naechsteNr((L || []).map(SA.nrVon)) });
-
-// ---------- Netzteil einer Zentrale (29.12.2026): Auswahl im Dialog; ist eine Zentrale gewählt, entfallen Hersteller und Typ
-const OHNE = '– keine, eigenständiges Netzteil –';
-/** Felder des Netzteil-Dialogs mit der Auswahl der Zentrale */
-export const netzFelder = (FELDER, geraete) => [['zentrale', 'Gehört zu Zentrale', 'wahl', { werte: () => NZ.zentralen(geraete).map(g => [String(g.id), NZ.zentraleName(g, geraete)]), ...(NZ.zentralen(geraete).length ? {} : { hilfe: 'Zuerst die Zentrale unter „Geräte“ anlegen.' }) }], ...FELDER];
-/** Werte für den Dialog: Verweis auf eine gelöschte Zentrale gilt als „keine“ */
-export const netzWerte = (w, geraete) => w?.zentrale && !NZ.zentraleVon(w, geraete) ? { ...w, zentrale: '' } : w;
-/** beim Speichern: höchstens ein Netzteil je Zentrale; ein internes Netzteil trägt keinen Typ (außer einem eingelesenen Netzgerät) */
-export function netzZentralePruefen(x, w, geraete, netz) { NZ.pruefen({ ...x, id: w?.id }, geraete, netz); return x.zentrale && !w?.bg ? { ...x, hersteller: '', typ: '' } : x; }
-export function netzZentraleBinden(d, w, geraete, netz) {
-  const z = d.querySelector('#f-zentrale'), ort = d.querySelector('#f-ort'); if (!z) return;
-  z.options[0].textContent = OHNE; z.disabled = z.options.length < 2;
-  for (const x of NZ.auswahl(w, geraete, netz)) { const o = [...z.options].find(y => y.value === x.id); if (o && x.belegt && z.value !== x.id) { o.disabled = true; o.textContent = `${x.name} – hat schon „${x.belegt}“`; } }
-  const zeigen = () => { for (const k of ['hersteller', 'typsuche', 'typ']) { const l = d.querySelector(`#f-${k}`)?.closest('label'); if (l) l.hidden = !!z.value; } };
-  let auto = '';
-  z.addEventListener('change', () => { zeigen(); if (!ort || (ort.value.trim() && ort.value !== auto)) return; auto = z.value ? NZ.zentraleName(NZ.zentraleVon({ zentrale: z.value }, geraete), geraete) : ''; ort.value = auto; });
-  zeigen();
-}
 
 // ---------- Mehrere anlegen: o = { liste, da: vorhandene Einträge, kategorien: [[k, Name]], hersteller: [Name], speichern: Einträge ohne id → void }
 export function mehrereAnlegen({ liste, da, geraete = [], kategorien = [], hersteller = [], speichern }) {
