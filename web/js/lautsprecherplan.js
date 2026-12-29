@@ -7,7 +7,7 @@ import * as F from './fach.js';
 import * as P from './plaene.js';
 import * as L from './lautsprecher.js';
 import * as PB from './planbild.js';
-import { bereiche } from './planerkennung.js';
+import { bereiche, texteVon } from './planerkennung.js';
 
 const zahl = n => `${n} Lautsprecher`, istLs = m => (m.art || m.ebene) === 'lautsprecher';
 const hatLinien = a => (F.typInfo(a?.typ)?.seiten || []).some(s => s.id === L.LISTE);
@@ -16,7 +16,7 @@ export function saaVon(planId) {
   const p = hol(planId), a = hol(p?.anlage); if (a && hatLinien(a)) return [a];
   const ob = p?.objekt || a?.objekt; return ob ? liste('anlage', x => x.objekt === ob && hatLinien(x)) : [];
 }
-const treffer = (p, ohneAB) => L.trefferLs(p?.texte, ohneAB);
+const treffer = (p, ohneAB) => L.trefferLs(texteVon(p), ohneAB);
 /** Schreibweise: mit A/B, wenn eine solche Nummer vorkommt, sonst „3/2“ nur für Pläne der Sprachalarmanlage selbst */
 const ohneABVon = p => { const a = hol(p?.anlage); return !treffer(p, false).length && !!a && hatLinien(a); };
 export const erkannt = planId => { const p = hol(planId); return treffer(p, ohneABVon(p)).length; };
@@ -48,13 +48,13 @@ export async function erkennen(planId) {
   if (!erkannt(planId) && !await PB.texteHolen(planId, 'Lautsprecher erkennen')) return '';
   const p = hol(planId);
   if (!erkannt(planId)) {
-    await dialog('Lautsprecher erkennen', `<p>Es wurde keine Nummer eines Lautsprechers erkannt (z. B. K 3A/2).</p>${p.gelesen === 'bild' ? '<p class="mut klein">Ein größeres oder schärferes Bild des Plans kann helfen.</p>' : ''}${anleitungLink('bedienung-lautsprecherverzeichnis')}`, { okText: 'Schließen', abbrechen: '' });
+    await dialog('Lautsprecher erkennen', `<p>Es wurde keine Nummer eines Lautsprechers erkannt (z. B. K 3A/2).</p>${p.texteBild ? '<p class="mut klein">Ein größeres oder schärferes Bild des Plans kann helfen.</p>' : ''}${anleitungLink('bedienung-lautsprecherverzeichnis')}`, { okText: 'Schließen', abbrechen: '' });
     return '';
   }
   let ohneAB = ohneABVon(p), aid = AN[0].id, V;
   const fuellen = d => {
     const T = treffer(p, ohneAB), aufPlan = new Set(liste('marker', m => m.plan === planId && istLs(m)).map(m => m.ref)), sicher = T.filter(t => t.sicher >= PB.SICHER || aufPlan.has(t.ref));
-    V = { sicher, unsicher: T.filter(t => !sicher.includes(t)), K: L.vorschlagLs(sicher, linienVon(hol(aid)), aufPlan) };
+    V = { sicher, aufPlan, unsicher: T.filter(t => !sicher.includes(t)), K: L.vorschlagLs(sicher, linienVon(hol(aid)), aufPlan) };
     $('#pe-inhalt', d).innerHTML = inhalt(V); PB.unsicherBinden(d, planId, V.unsicher); zaehlen(d);
   };
   const mitAB = treffer(p, false).length, alle = treffer(p, true).length;
@@ -63,12 +63,12 @@ export async function erkennen(planId) {
     <label class="feld"><span>Schreibweise im Plan</span><select id="lp-stil">${mitAB ? `<option value="ab">K 3A/2 (${mitAB})</option>` : ''}${alle > mitAB || !mitAB ? `<option value="alle" ${ohneAB ? 'selected' : ''}>auch 3/2 ohne A oder B (${alle})</option>` : ''}</select></label>
     <label class="feld"><span>Etage der neuen Lautsprecher</span><input type="text" id="lp-etage" maxlength="40" value="${esc(etageAus(p.name))}"></label></div><div id="pe-inhalt"></div>`, {
     breit: true, okText: 'Übernehmen', beiOk: d => {
-      const etage = $('#lp-etage', d).value.trim(), wahl = [], J = new Map(V.sicher.map(t => [t.ref, t])), da = new Set(V.sicher.map(t => t.ref));
-      for (const li of $$('.pe-gruppen li', d)) { const typ = $('[data-pe="typ"]', li).value; for (const x of $$('[data-pe="melder"]:checked', li)) wahl.push({ ...J.get(x.value), typ }); }
+      const etage = $('#lp-etage', d).value.trim(), wahl = [], J = new Map(V.sicher.map(t => [t.ref, t])), da = new Set(V.aufPlan);
+      for (const li of $$('.pe-gruppen li', d)) { const typ = $('[data-pe="typ"]', li).value; for (const x of $$('[data-pe="melder"]:checked', li)) { da.add(x.value); wahl.push({ ...J.get(x.value), typ }); } }
       for (const [t, text] of PB.unsicherLesen(d, V.unsicher)) {
         const l = L.lesenLs(text, true); if (!l) throw new Error(`„${text}“ ist keine Nummer wie 3A/2.`);
         const ref = `${l.kreis}/${l.nr}`; if (da.has(ref)) throw new Error(`Lautsprecher ${ref} ist doppelt gewählt oder liegt schon auf dem Plan.`);
-        da.add(ref); wahl.push({ ...t, ...l, ref });
+        da.add(ref); wahl.push({ ...t, ...l, ref, zu: ref === t.ref ? t.zu : '' });   // berichtigte Nummer: das gelesene A/B-Paar gehörte zur falschen
       }
       if (!wahl.length) throw new Error('Es ist nichts ausgewählt.');
       return uebernehmen(planId, aid, wahl.map(t => ({ ...t, etage })));
@@ -85,6 +85,8 @@ export async function erkennen(planId) {
 export function insVerzeichnis(planId, E, aid = saaVon(planId)[0]?.id) {
   const a = hol(aid); if (!a) return null; const u = L.uebernehmenLs(linienVon(a), E, () => 'r' + uid());
   if (u.neu || u.ergaenzt || u.linienNeu || u.linienErgaenzt) speichere('anlage', aid, { geraete: { ...(a.geraete || {}), [L.LISTE]: u.linien } });
+  // Hat ein laufender Vorgang die Linie geändert, ersetzt sein Abschluss sie: dort ebenso nachtragen
+  for (const p of liste('pruefung', x => x.anlage === aid && !['abgeschlossen', 'abgebrochen'].includes(x.status))) { const f = L.entwurfErgaenzen(p, u.linien, E); if (Object.keys(f).length) speichere('pruefung', p.id, f); }
   return u;
 }
 function uebernehmen(planId, aid, T) {

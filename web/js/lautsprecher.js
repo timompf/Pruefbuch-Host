@@ -92,6 +92,26 @@ export function lsPruefen(Z, kreis) {
 /** Kreise, deren Lautsprecher ganz oder teilweise auch auf dem anderen Kreis liegen, für die Anzeige: „3B“ */
 export const gegenKreise = l => [...new Set(lsVon(l).map(x => String(x.zu || '').split('/')[0]).filter(Boolean))];
 
+/** Lautsprecher E, die gerade in die Linien der Anlage kamen, auch in Linien nachtragen, die ein laufender Vorgang p geändert hat – sonst ersetzt sein Abschluss sie → Felder des Vorgangs */
+export function entwurfErgaenzen(p, linien, E) {
+  const f = {};
+  for (const [k, v] of Object.entries(p || {})) {
+    if (!k.startsWith(`el_s${LISTE}_`) || !v?.ersetzt || v.weg) continue;
+    const l = (linien || []).find(x => String(x.id) === String(v.id)), kreis = l && kreisAus(l[F.kreis]), N = E.filter(e => e.kreis === kreis); if (!N.length) continue;
+    const eigen = kreisAus(v[F.kreis]), u = uebernehmenLs([v], N.map(e => ({ ...e, kreis: eigen })), () => ''); if (u.neu || u.ergaenzt) f[k] = u.linien[0];
+  }
+  return f;
+}
+/** Neue Linien eines Vorgangs an den Bestand hängen; gibt es die Linie dort inzwischen schon, wird sie ergänzt */
+export function linienDazu(bestand, neu) {
+  let L = kopie(bestand || []);
+  for (const n of neu) {
+    const kreis = kreisAus(n[F.kreis]); if (L.some(x => String(x.id) === String(n.id))) continue; if (!kreis || !linieZu(L, kreis)) { L.push(kopie(n)); continue; }
+    L = uebernehmenLs(L, [{ kreis, anz: n[F.anz], ab: n[F.ab], typ: n[F.typ], etage: n[F.etage], bereich: n[F.bereich], ver: n[F.ver] }, ...lsVon(n).map(x => ({ ...x, nr: +x.nr, kreis }))], () => '').linien;
+  }
+  return L;
+}
+
 // ---------------------------------------------------------------- Tabelle ein- und ausgeben
 export const SPALTEN = ['Linien-nummer', 'Anzahl', 'A/B', 'Typ', 'Etage', 'Lautsprecher-Ort', 'Verstärker'];
 const wort = c => String(c ?? '').toLowerCase().replace(/[^a-zäöüß/]/g, '');
@@ -107,6 +127,12 @@ export function tabelleLs(rows) {
   let k = Z.slice(0, 30).findIndex(r => { const m = spalten(r); return (m.kreis !== undefined || m.nr !== undefined) && Object.keys(m).length >= 2; }), m = k >= 0 ? spalten(Z[k]) : null;
   if (!m) { const i = [0, 1].find(i => Z.filter(r => lesenLs(r[i], true)).length >= 0.8 * Z.length); if (i === undefined) return null; m = { kreis: i, ort: i + 1 }; k = -1; }   // ohne Überschrift: „3A/1“, dahinter der Ort
   if (m.kreis === undefined) { m.kreis = m.nr; delete m.nr; }
+  // Jede Linie nur einmal: „Nr.“ ist dann die laufende Nummer der Zeile und „Lautsprecher“ die Anzahl
+  if (m.nr !== undefined && k >= 0) {
+    const D = Z.slice(k + 1).filter(r => /\d/.test(r[m.kreis] || r[m.nr] || '')), K = D.map(r => kreisAus(r[m.kreis] || '')), einmal = K.length > 1 && K.every(Boolean) && new Set(K).size === K.length;
+    if (einmal && m.anz === undefined && ['lautsprecher', 'lsp'].includes(wort(Z[k][m.nr]))) { m.anz = m.nr; delete m.nr; }
+    else if (einmal && (m.anz !== undefined || D.every((r, i) => +r[m.nr] === i + 1))) delete m.nr;
+  }
   const g = (r, f) => m[f] === undefined ? '' : r[m[f]] || '', L = []; let uebersprungen = 0, letzter = '', einzeln = false;
   for (const r of Z.slice(k + 1)) {
     const roh = g(r, 'kreis'), nr = g(r, 'nr'), ab = glatt(g(r, 'ab')), zu = /AUCH(\d+[AB]?)\/(\d+)/.exec(ab), w = { typ: typAus(g(r, 'typ')), etage: g(r, 'etage') };

@@ -62,7 +62,7 @@ try:
             L.pruefe(g > 3000, "Seitenbild der gescannten PDF in feiner Auflösung", g)
         # nicht sicher Gelesenes: Bildausschnitt, Berichtigen hakt an, nur Angehaktes kommt ins Verzeichnis
         pid = liste(pg, "plan")[0]["id"]; r = {"r": 0.67, "t": [["K 8A/1", 0.09, 0.115, 0.0096, "gruen", 0.95], ["K 8A/7", 0.225, 0.74, 0.0096, "gruen", 0.4], ["K 8A/9", 0.75833, 0.613, 0.0096, "gruen", 0.3]]}
-        pg.goto(U.host + "/#/plan/" + pid); pg.wait_for_selector('[data-a="lpErkennen"]'); speichere(pg, "plan", pid, {"texte": [r]}); pg.click('[data-a="lpErkennen"]')
+        pg.goto(U.host + "/#/plan/" + pid); pg.wait_for_selector('[data-a="lpErkennen"]'); speichere(pg, "plan", pid, {"texteBild": [r]}); pg.click('[data-a="lpErkennen"]')
         warte(pg, "[...document.querySelectorAll('dialog[open] .pe-bilder canvas')].length === 2 && [...document.querySelectorAll('dialog[open] .pe-bilder canvas')].every(c => c.getContext('2d').getImageData(0, 0, 200, 80).data.some((v, i) => i % 4 === 0 && v < 200))")
         L.gut("unsichere Nummern stehen mit Bildausschnitt"); foto(pg, "unsicher"); un = pg.locator(D + "[data-un]"); L.pruefe(not un.nth(0).is_checked() and not un.nth(1).is_checked(), "Unsicheres ist nicht vorausgewählt")
         pg.locator(D + "[data-unref]").nth(0).fill("8A/2"); L.pruefe(un.nth(0).is_checked(), "Berichtigen hakt an"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
@@ -76,6 +76,15 @@ try:
         speichere(pg, "plan", pid, {"eb_lsx": {"name": "Lautsprecher", "art": "lautsprecher", "farbe": "#00796b"}}); pg.wait_for_selector("#pl-ebene option[value=lsx]", state="attached"); pg.select_option("#pl-ebene", "lsx")
         pg.click('[data-a="plSetzen"]'); pg.locator("#pl-svg").click(position={"x": 200, "y": 200}); pg.fill(D + '[data-k="linie"]', "7a"); pg.fill(D + '[data-k="nr"]', "3"); foto(pg, "marker-setzen"); ok(pg)
         pg.wait_for_selector("dialog[open]", state="detached"); L.pruefe([x["nr"] for x in linien(pg)["7A"]["ls"]] == [3], "von Hand gesetzter Lautsprecher steht im Verzeichnis", linien(pg).get("7A"))
+        # laufender Vorgang hat die Linie geändert: ein weiterer Lautsprecher aus dem Plan geht beim Abschluss nicht verloren
+        l7 = linien(pg)["7A"]; speichere(pg, "pruefung", "p7", {"anlage": "s1", "art": "Inbetriebnahme", "status": "laufend", "datum": "2026-12-29", "wer": "Ada Admin", "el_sssaalinien_" + l7["id"]: {**l7, "saa-lber": "Keller", "ersetzt": True}, "el_sssaalinien_neu9": {"id": "neu9", "saa-lnr": "Linie 4A", "saa-lver": "V4"}})
+        pg.locator("#pl-svg").click(position={"x": 260, "y": 260}); pg.fill(D + '[data-k="linie"]', "7A"); pg.fill(D + '[data-k="nr"]', "4"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
+        # Nummer am Marker berichtigt: auch die neue steht im Verzeichnis
+        mid = [m for m in liste(pg, "marker") if m["ref"] == "7A/4"][0]["id"]; pg.evaluate("async id => { (await import('./js/planeditor.js')).markerOeffnen(id); }", mid)
+        pg.fill(D + '[data-k="nr"]', "5"); pg.click(D + "button[value=ok]"); pg.wait_for_selector("dialog[open]", state="detached")
+        X = pg.evaluate("async () => { const s = await import('./js/speicher.js'), i = await import('./js/ibnanlage.js'); return i.listenUebernahme(s.hol('p7'), s.hol('s1')).geraete.ssaalinien; }"); K7 = [x for x in X if x["saa-lnr"] == "7A"]; K4 = [x for x in X if x["saa-lnr"].endswith("4A")]
+        L.pruefe(len(K7) == 1 and [x["nr"] for x in K7[0]["ls"]] == [3, 4, 5] and K7[0]["saa-lber"] == "Keller", "Abschluss des Vorgangs behält Lautsprecher aus dem Plan", K7)
+        L.pruefe(len(K4) == 1 and K4[0]["saa-lver"] == "V4" and len(K4[0]["ls"]) == 2, "Linie aus dem Vorgang wird mit der vorhandenen zusammengeführt", K4)
         pg.set_viewport_size({"width": 390, "height": 800}); pg.click('[data-a="lpErkennen"]'); pg.wait_for_selector(D + '[name="pb-q"]'); ok(pg); pg.wait_for_selector(D + "#pe-inhalt li, " + D + "#pe-inhalt .leer", timeout=120000)
         L.pruefe(pg.evaluate("(() => { const d = document.querySelector('dialog[open]'); return d.scrollWidth <= d.clientWidth + 1; })()"), "Handy: Dialog läuft nicht über den Rand"); foto(pg, "lautsprecher-handy")
         L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler); b.close()

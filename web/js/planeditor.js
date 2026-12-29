@@ -362,7 +362,8 @@ async function markerDetails(id) {
         speichere('marker', id, { notiz: v.notiz || '', mart, ...(satz ? {} : w) }); return;
       }
       const adr = !P.hatAdresse(m) ? m.adr || '' : P.adrPruefen(v.adr);
-      speichere('marker', id, { adr, darstellung: v.darstellung || m.darstellung || 'symbol', ...(art === 'melder' ? { ref, typ: v.typ || m.typ, symbol: v.symbol && v.symbol !== v.typ ? v.symbol : '', farbe: v.farbe || '' } : art === 'lautsprecher' ? { ref } : {}), notiz: v.notiz || '' });
+      speichere('marker', id, { adr, darstellung: v.darstellung || m.darstellung || 'symbol', ...(art === 'melder' ? { ref, typ: v.typ || m.typ, symbol: v.symbol && v.symbol !== v.typ ? v.symbol : '', farbe: v.farbe || '' } : art === 'lautsprecher' ? { ref, ...(ref !== m.ref ? { zu: '' } : {}) } : {}), notiz: v.notiz || '' });
+      if (art === 'lautsprecher' && ref !== m.ref) { const [kreis, nr] = ref.split('/'), S = LP.saaVon(m.plan); LP.insVerzeichnis(m.plan, [{ kreis, nr: +nr }], (S.find(a => a.id === m.anlage) || S[0])?.id); }
       if (adr && adr !== m.adr) adrMelden(id);
     }
   });

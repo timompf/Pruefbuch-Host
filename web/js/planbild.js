@@ -31,7 +31,8 @@ export async function bildLesen(planId) {
         texte.push({ r: Math.round(B.h / B.b * 1e4) / 1e4, t: t.filter(x => x[5] >= MIN_SICHER && WICHTIG.test(x[0])).sort((a, b) => b[5] - a[5]).slice(0, MAX_TEXTE) });
       }
       if (zu) return;
-      speichere('plan', planId, { texte, gelesen: 'bild' }); d._fertig('ok');
+      if (texte.some(s => s.t.length) || !p.texteBild) speichere('plan', planId, { texteBild: texte });   // eigenes Feld: der Text der PDF bleibt (planerkennung.js › texteVon)
+      d._fertig('ok');
     } catch (e) { if (!zu) { $('.dlg-inhalt', d).innerHTML = `<p class="hinweis" role="alert">${esc(e.message)}</p>`; } }
   });
   weg(); return ok === 'ok';
@@ -48,7 +49,7 @@ export function unsicherBinden(d, planId, L) { const C = [...d.querySelectorAll(
 export const unsicherLesen = (d, L) => [...d.querySelectorAll('[data-un]:checked')].map(c => [L[+c.dataset.un], d.querySelector(`[data-unref="${c.dataset.un}"]`).value.trim()]);
 /** Stehen im Plan keine Nummern als Text: aus dem Bild lesen oder dieselbe PDF noch einmal wählen → true, wenn gelesen wurde */
 export async function texteHolen(planId, titel) {
-  const p = hol(planId), n = (p.seiten || []).length, schon = p.gelesen === 'bild';
+  const p = hol(planId), n = (p.seiten || []).length, schon = !!p.texteBild;
   const w = await dialog(titel, `<p>${schon ? 'Im Bild dieses Plans wurden keine passenden Nummern erkannt.' : 'Im Text dieses Plans stehen keine passenden Nummern. Sie lassen sich aus dem Bild lesen.'}</p>
     <fieldset class="feld"><legend>Lesen aus</legend><label class="check"><input type="radio" name="pb-q" value="bild" checked> Bild des Plans</label><label class="check"><input type="radio" name="pb-q" value="pdf"> PDF des Plans (noch einmal wählen)</label></fieldset>
     <label class="feld" id="pb-pdf" hidden><span>PDF des Plans</span><input type="file" id="pe-datei" accept=".pdf,application/pdf"></label><p class="mut klein">Plan und Marker bleiben unverändert. ${anleitungLink('bedienung-plaene')}</p>`, {
@@ -59,7 +60,7 @@ export async function texteHolen(planId, titel) {
       catch (e) { throw new Error(e.code ? e.message : 'Zum Lesen der PDF ist die Verbindung zum Server nötig.'); }
       if (!T.some(s => s.t?.length)) throw new Error('Diese PDF enthält keinen lesbaren Text. Bitte „Bild des Plans“ wählen.');
       if (T.length !== n) throw new Error(`Die PDF hat ${T.length} ${T.length === 1 ? 'Seite' : 'Seiten'}, der Plan ${n}. Bitte dieselbe Datei wählen.`);
-      speichere('plan', planId, { texte: T, gelesen: 'pdf' }); return 'pdf';
+      speichere('plan', planId, { texte: T }); return 'pdf';
     }
   }, d => { const um = () => { $('#pb-pdf', d).hidden = $('[name="pb-q"]:checked', d).value !== 'pdf'; }; d.addEventListener('change', e => { if (e.target.id === 'pe-datei' && e.target.files.length) $('[name="pb-q"][value="pdf"]', d).checked = true; um(); }); });
   return w === 'bild' ? bildLesen(planId) : w === 'pdf';

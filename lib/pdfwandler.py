@@ -174,6 +174,8 @@ _SPAN = re.compile(r'<span bbox="(-?\d+) (-?\d+) (-?\d+) (-?\d+)"[^>]*? size="([
 _ZEICHEN = re.compile(r'<char [^>]*? c="([^"]*)"')
 _TRENNER = re.compile(r"[/.\-–—−]")
 _FERTIG = re.compile(r"\d\s*[/.\-–—−]\s*\d")
+_NUMMER = re.compile(r"^(?:(?:[A-ZÄÖÜ]{1,4}[.:]?\s*)?\d{1,3}\s*[AB]?\s*[/\-–—−]|[A-ZÄÖÜ]{1,4}[.:]?\s*\d{1,3}\s*\.|\d{1,3}\s*[AB]\s*\.)\s*\d{1,3}$", re.I)
+_MASSSTAB = re.compile(r"^(?:M\.?\s*)?1\s*/\s*(?:10|20|25|50|75|100|200|250|500)$", re.I)
 _WICHTIG = re.compile(r"\d|^[A-Za-zÄÖÜ/]{1,6}$")   # Nummern und mögliche Kürzel von Meldertypen; Raumnamen und Legenden bleiben weg
 
 
@@ -220,8 +222,9 @@ def texte_ordnen(seite, breite, hoehe):
 
 
 def nummern_im_text(texte):
-    """Steht im Text der PDF mindestens eine Beschriftung wie „3/12“?"""
-    return any(_FERTIG.search(t[0]) for s in texte or [] for t in s.get("t") or [])
+    """Stehen im Text der PDF Beschriftungen wie „3/12“ oder „K 3A/2“? Einzelne Treffer zählen nicht (Schriftfeld), Zahlen mit Punkt nur mit Kürzel oder A/B (sonst Maße)."""
+    L = [t[0].strip() for s in texte or [] for t in s.get("t") or []]
+    return sum(1 for t in L if _NUMMER.match(t) and not _MASSSTAB.match(t)) >= 3
 
 
 FEIN_DPI, FEIN_KANTE, FEIN_SEITEN = 300, 7000, 20   # höchste Auflösung, längste Seite in Bildpunkten, mehr Seiten bleiben grob

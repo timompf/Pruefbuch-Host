@@ -26,6 +26,7 @@ import * as SL from './steuerliste.js';
 import * as SMX from './steuermatrix.js';
 import * as AL from './anlagelisten.js';
 import * as LU from './lautsprecherui.js';
+import * as LS from './lautsprecher.js';
 import { importZentraleAnsicht } from './importzentrale.js';
 
 let PID = '';
@@ -357,7 +358,7 @@ export function listenUebernahme(p, a) {
       for (const e of ers) { const i = B.findIndex(y => String(y?.id) === String(e.id)); if (i < 0) continue; if (e.weg) B.splice(i, 1); else { const { ersetzt, entwurf, geaendert, weg, ...r } = e; B[i] = r; } }
       if (sid) out.geraete = { ...(out.geraete || a.geraete || {}), [sid]: B }; else out[k] = B; }
     if (!neu.length) continue;
-    if (k.startsWith('s') && k !== 'steuer') { out.geraete = out.geraete || { ...(a.geraete || {}) }; out.geraete[sid] = [...(out.geraete[sid] || []), ...neu.filter(x => !(out.geraete[sid] || []).some(y => y.id === x.id))]; }
+    if (k.startsWith('s') && k !== 'steuer') { out.geraete = out.geraete || { ...(a.geraete || {}) }; out.geraete[sid] = sid === LS.LISTE ? LS.linienDazu(out.geraete[sid], neu) : [...(out.geraete[sid] || []), ...neu.filter(x => !(out.geraete[sid] || []).some(y => y.id === x.id))]; }
     else { const B = out[k] || a[k] || []; out[k] = [...B, ...neu.filter(x => !B.some(y => y.id === x.id))]; }
   }
   // Liste vom 14.12.2026 (D4): ein Gerät Feuerwehrperipherie/ÜE setzt bei der BMA die ÜE (Prüfpunkte erscheinen). Steuergruppen aus Geräten
