@@ -10,6 +10,8 @@ const kurz = L => L.map(s => [s.von, s.bis, s.person]);
 // Gemeinsame Fälle mit dem Server
 const K = N.kanon(X.personen);
 for (const [a, b] of Object.entries(X.kanon)) t(K(a) === b, `kanon ${a}`, K(a));
+const KZ = N.kanon(X.zuordnung.personen, X.zuordnung.konten); for (const [a, b] of Object.entries(X.zuordnung.kanon)) t(KZ(a) === b, `gleichnamiges Konto ${a}`, KZ(a));
+t(KZ.namen.c1 === 'Curt Kiefer' && !('q1' in KZ.namen), 'gleichnamiges Konto: Name des Kontos', KZ.namen);
 t(typeof K('p5') === 'string', 'kanon: im Kreis zusammengeführt endet trotzdem');
 for (const f of X.faelle) gl(kurz(N.wirksam(X.dienste, f.wechsel, K)), f.erwartet, f.name);
 const W0 = N.wirksam(X.dienste, [], K);

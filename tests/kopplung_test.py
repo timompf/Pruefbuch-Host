@@ -149,6 +149,8 @@ try:
     pruefe(hol(GER, T, "a1")["d"]["name"] == "BMZ Halle" and hol(GER, T, "n1")["d"]["text"] == "vom Server" and hol(GER, T, "k1")["d"]["nr"] == "1001", "Daten des Servers liegen auf dem Gerät")
     s, x = req(GER, "/api/dateien/" + F1, None, T); pruefe(s == 200 and x == b"%PDF-1.4 Serverdatei", "Datei des Servers liegt auf dem Gerät")
     s, x = req(GER, "/api/techniker", None, T); pruefe({"Ada Admin", "Tom Tech"} <= {b["name"] for b in x["liste"]}, "Namen aller Konten für die Auswahl")
+    s, x = req(HOST, "/api/benutzer", {"login": "spaeter", "name": "Sina Später", "rolle": "Techniker", "passwort": "abcdefgh1"}, A); pruefe(s in (200, 201), "Konto nach dem Koppeln am Server angelegt", x)
+    jetzt(T); s, x = req(GER, "/api/techniker", None, T); pruefe("Sina Später" in {b["name"] for b in x["liste"]}, "nach dem nächsten Abgleich kennt das Gerät das neue Konto")
     roh = [r[0] for r in con.execute("SELECT d FROM g_daten")]
     pruefe(roh and all(v.startswith("sbw:") for v in roh) and not any("Kunde Eins" in v or "BMZ Halle" in v for v in roh), "Gerät: Inhalte der Datenbank liegen verschlüsselt", roh[:1])
     with open(os.path.join(GDATEN, "dateien", F1[:2], F1), "rb") as fh:
