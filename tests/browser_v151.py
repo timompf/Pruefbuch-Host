@@ -4,8 +4,7 @@ ins Textfeld, Reiterleiste bleibt beim Wechsel an ihrer Stelle (Handy-Breite).
 Aufruf: python tests/browser_v151.py http://localhost:8098   (Server mit leerem Datenordner)"""
 import sys
 from playwright.sync_api import sync_playwright, expect
-from ibn_helfer import waehle
-from vorgang_hilfe import frei, vorgang_id, abschnitt
+from vorgang_hilfe import waehle, frei, vorgang_id, abschnitt
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8098"
 fehler, n = [], 0
 def ok(pg): pg.locator("dialog[open] button[value=ok]").last.click()
