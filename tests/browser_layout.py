@@ -101,7 +101,7 @@ def a_kopplung(ctx, ids):
 
 
 MENUE = ["Mein Bereich", "Kalender", "Termine", "Notdienst", "Übersicht", "Vorgänge", "Wiki", "Listen", "Statistik", "Einstellungen"]
-VGTAB = ["Aufträge", "Instandsetzung", "Inbetriebnahme", "Sachverständigenabnahme", "Übergabe / Unterweisung", "Klärung", "Änderungsvorschläge"]   # 21.12.2026: „Änderungsvorschläge“; 1.6.0: Unterreiter „Klärung“ (Spec 4.5/6, ab Projektleiter); 16.12.2026: ohne „Errichtung“
+VGTAB = ["Aufträge", "Instandsetzung", "Inbetriebnahme", "Sachverständigenabnahme", "Aufschaltung", "Übergabe / Unterweisung", "Klärung", "Änderungsvorschläge"]   # 21.12.2026: „Änderungsvorschläge“; 1.6.0: Unterreiter „Klärung“ (Spec 4.5/6, ab Projektleiter); 16.12.2026: ohne „Errichtung“
 
 
 def a_navigation(ctx, ids):
@@ -110,11 +110,11 @@ def a_navigation(ctx, ids):
     pruef(t == MENUE, "Hauptmenü in neuer Reihenfolge, ohne Mängel", t)
     gehe(pg, "#/vorgaenge")
     pruef(pg.evaluate("location.hash").startswith("#/vorgaenge/auftraege"), "Vorgänge öffnet den Unterreiter Aufträge", pg.evaluate("location.hash"))
-    pruef([re.sub(r"\s*\d+$", "", x.strip()) for x in pg.locator("#vgtab a").all_inner_texts()] == VGTAB, "Unterreiter (fünf Vorgangsarten + Klärung mit Zähler)", pg.locator("#vgtab a").all_inner_texts())
+    pruef([re.sub(r"\s*\d+$", "", x.strip()) for x in pg.locator("#vgtab a").all_inner_texts()] == VGTAB, "Unterreiter (sechs Vorgangsarten + Klärung mit Zähler)", pg.locator("#vgtab a").all_inner_texts())
     pruef(pg.locator('#vgtab a[aria-current="page"]').inner_text().strip() == "Aufträge", "Aufträge als aktiv markiert")
     pruef(pg.locator(".kopf nav a.aktiv").inner_text().strip() == "Vorgänge", "Menüpunkt Vorgänge aktiv")
     pruef(pg.evaluate("getComputedStyle(document.querySelector('#vgtab a')).textDecorationLine") == "none", "Unterreiter sehen aus wie Reiter (nicht unterstrichen)")
-    pruef(pg.locator("table.liste", has_text="2026-7777").count() == 1, "Aufträge-Liste zeigt den Testauftrag")
+    pruef(pg.locator("table.k-auftrag", has_text="2026-7777").count() == 1, "Aufträge-Liste zeigt den Testauftrag")
     gehe(pg, "#/vorgaenge/instandsetzung")
     pruef(pg.locator("table.liste tr", has_text="Instandsetzung Test").count() == 1, "Instandsetzung listet den Test-Einsatz")
     gehe(pg, "#/vorgaenge/errichtung")   # Teil F (19.12.2026, gewollte Änderung): Errichtung / Montage entfällt – die alte Adresse führt zu den Aufträgen
@@ -170,7 +170,7 @@ def a_meinegeraete(ctx, ids):
     k = kopf("dokumente"); pruef(k == ["Logo", "Firmenlogo", "Firma"], "Dokumente › Logo: Firmenlogo und Firma", k)
     k = kopf("dokumente/vorlagen"); pruef(k == ["Vorlagen", "Word-Vorlagen"], "Dokumente › Vorlagen", k)
     k = kopf("hersteller"); pruef(pg.locator("#le-h, #le-a, #le-gt").count() == 3 and pg.locator("#le-l, #le-s").count() == 0, "Hersteller & Typen: Anlagen, Akkus, Gerätetypen", k)
-    k = kopf("listen"); pruef(pg.locator("#le-ll optgroup").count() >= 5 and pg.locator("#le-h, #le-s").count() == 0, "Auswahllisten nach Thema gruppiert", k)
+    k = kopf("listen"); pruef(pg.locator("#le-ll > b").count() >= 5 and pg.locator("#le-h, #le-s").count() == 0, "Auswahllisten nach Thema gruppiert", k)
     # Import-Begriffe (20.12.2026, gewollt): je Bedeutung eine Zeile mit „erkennt schon“ und eigenem Feld statt Textfeldern „Schlüssel = Begriffe“
     k = kopf("importvorlagen"); pruef(k == ["Import", "Spalten der Kundenliste", "Anlagentypen", "Verträge", "Meldertypen"] and pg.locator("#iv-wort, #iv-kopf").count() == 0, "Import-Begriffe in vier Bereichen, ohne Word-Vorlagen", k)
     z = pg.locator('tr[data-ibz="kopf"]', has=pg.locator('input[data-k="nr"]'))
@@ -194,7 +194,7 @@ def a_meinegeraete(ctx, ids):
         except Exception: pass
         pruef(pg.locator('#einh a[data-anleitung="%s"]' % art).count() >= 1, "Einstellungen › %s verlinkt die Anleitung %s" % (tab, art))
     gehe(pg, "#/einstellungen/checklisten", 1.0); pg.locator('#einh a[data-anleitung="bedienung-checklisten"]').first.click()
-    pruef(pg.locator("dialog#anleitung-popup[open]").count() == 1 and "P-TAB" in pg.inner_text("dialog#anleitung-popup"), "„Hilfe“ öffnet den Wiki-Artikel als Fenster"); pg.keyboard.press("Escape")
+    pruef(pg.locator("dialog#anleitung-popup[open]").count() == 1 and "Pflicht laut TAB" in pg.inner_text("dialog#anleitung-popup"), "„Hilfe“ öffnet den Wiki-Artikel als Fenster"); pg.keyboard.press("Escape")
     pruef(pg.evaluate("(() => { const m = document.querySelector('.seitenmenue'); return getComputedStyle(m).overflowY === 'auto' && m.offsetHeight <= innerHeight - 64 && m.scrollHeight >= m.clientHeight; })()"), "lange Seitenleiste passt ins Fenster (eigene Bildlaufleiste)")
     namen = pg.evaluate("async () => { const F = await import('/js/fach.js'); return ['RWA', 'SAA', 'SIBE'].map(k => [F.typName(k), F.typInfo(k).kurz]); }")
     pruef(namen == [["Rauch-Wärme-Abzug", "RWA"], ["Sprachalarmierungsanlage", "SAA"], ["Sicherheitsbeleuchtung", "SiBe"]], "Anlagentypen umbenannt", namen)
@@ -233,7 +233,7 @@ def a_karten(ctx, ids):
         r = pg.evaluate(KARTEN_JS)
         pruef(not r, "Karten am Handy: " + h, r)
     gehe(pg, "#/vorgaenge/auftraege"); pg.fill("#au-suche", "7777"); pg.wait_for_timeout(600)
-    pruef(not pg.evaluate(KARTEN_JS) and pg.locator("table.liste tbody tr").count() >= 1, "nach dem Suchen (Teil-Neuzeichnen) wieder Karten")
+    pruef(not pg.evaluate(KARTEN_JS) and pg.locator("table.k-auftrag tbody tr").count() >= 1, "nach dem Suchen (Teil-Neuzeichnen) wieder Karten")
     pg.evaluate("""() => document.querySelector('#haupt').insertAdjacentHTML('beforeend', '<table class="liste" id="t-test"><thead><tr><th>Alpha</th><th>Beta</th><th></th></tr></thead><tbody><tr><td>1</td><td></td><td><button class="b">x</button></td></tr><tr><td>2</td><td><small></small></td><td></td></tr><tr><td colspan="3">Keine Einträge</td></tr></tbody></table>')""")
     pg.wait_for_timeout(200)
     z = pg.evaluate("""() => { const t = document.querySelector('#t-test'), c = t.tBodies[0].rows[0].cells, v = t.tBodies[0].rows[1].cells[0];
@@ -263,7 +263,7 @@ def a_bilder(ctx, ids):
     pg.close()
 
 
-RASTER_JS = """k => { const t = document.querySelector('#haupt table.liste.' + k); if (!t) return { fehlt: true };
+RASTER_JS = """k => { const t = document.querySelector('#haupt table.' + k); if (!t) return { fehlt: true };
   const pos = {}, abw = [];
   for (const tr of t.tBodies[0].rows) {
     const tops = [...new Set([...tr.cells].filter(c => c.offsetParent).map(c => c.offsetTop))].sort((a, b) => a - b);
@@ -651,7 +651,7 @@ def a_position(ctx, ids):
 DIALOGE = [("#/", '[data-a="neueAnlage"]'), ("#/kalender", '.titelzeile [data-a="kaNeu"]'), ("#/vorgaenge/auftraege", '[data-a="auftragNeuGlobal"]'), ("#/vorgaenge/instandsetzung", '[data-a="vgNeu"]'),
            ("#/anlage/a1/uebersicht", '[data-a="anlageBearb"]'), ("#/anlage/a1/uebersicht", '[data-a="objektBearb"]'), ("#/anlage/a1/maengel", '#ainhalt .titelzeile [data-a]'),
            ("#/anlage/a1/termine", '#ainhalt .titelzeile [data-a]'), ("#/anlage/a1/vorgaenge", '[data-a="notizNeu"]'), ("#/anlage/a1/vorgaenge", '[data-a="auftragNeu"]'), ("#/anlage/a1", '#an-vorgang [data-art="stoerung"]'),
-           ("#/anlage/a1/technik", '#tinhalt .titelzeile [data-a], #tinhalt [data-a]'), ("#/einstellungen/benutzer", '[data-a="bnNeu"]'), ("#/einstellungen/benutzer", '[data-a="bnBearb"]'), ("#/einstellungen/geraet", '[data-a="kcNeu"]')]
+           ("#/anlage/a1/technik", '#tinhalt [data-a="glNeu"]'), ("#/anlage/a1/technik/gruppen", '#tinhalt [data-a="gruppeNeu"]'), ("#/einstellungen/benutzer", '[data-a="bnNeu"]'), ("#/einstellungen/benutzer", '[data-a="bnBearb"]'), ("#/einstellungen/geraet", '[data-a="kcNeu"]')]
 
 
 def a_dialoge(ctx, ids):

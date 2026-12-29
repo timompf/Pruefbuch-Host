@@ -1,6 +1,7 @@
 // BMA Servicebuch – Starten, Pausieren, Fortsetzen der Vorgänge (Spec 2026-12-14, C „Pausieren“).
 // Vor-Ort-Einträge stehen je Eintrag in einem Feld vo_<id> am Ziel des Vorgangs (vorort.js: vorgangZiel):
 // Prüfung oder Einsatz mit Auftrag → am Auftrag, sonst am Vorgang selbst. `status` bleibt unverändert; pausiert ist ein eigenes Feld.
+import { zeilenListe } from './folgen.js';
 import { A, UI, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, komma, toast, bestaetigen } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere } from './speicher.js';
@@ -8,6 +9,7 @@ import * as F from './fach.js';
 import * as V from './vorort.js';
 import * as PE from './personen.js';
 import * as BU from './buchung.js';
+import * as ZW from './zuweisung.js';
 import * as AG from './angaben.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
 
@@ -29,15 +31,17 @@ const auftragFehlt = (quelle, id) => { const v = hol(id); return !!v && !ziel(qu
  *  Das gemeinsame Feld „pausiert“ (für Filter in „Mein Bereich“) entscheidet den Knopf nicht: pausiert A, läuft er für B weiter. */
 const laeuft = r => V.laeuftFuer(r, techniker(), heute(), gleich);
 
-/** Schaltfläche im Kopf: „⏸ Pausieren“ bzw. „▶ Fortsetzen“ (noch nie gestartet: „▶ Starten“) */
+/** Schaltfläche im Kopf für die Zeit vor Ort: „⏸ Zeit pausieren“ bzw. „▶ Zeit fortsetzen“ (noch nie gestartet: „▶ Zeit starten“). Sie sagt, was sie tut, und ist
+ *  nicht die Hauptaktion der Seite (29.12.2026); am Handy kurz „▶ Zeit“ bzw. „⏸ Zeit“ */
+const zeitKnopf = (a, attr, zeichen, tun, titel) => `<button type="button" class="b vo-knopf" data-a="${a}" ${attr} title="${titel}" aria-label="Zeit ${tun}">${zeichen} Zeit<span class="nurpc"> ${tun}</span></button>`;
 export function voKnopf(quelle, id) {
   const z = ziel(quelle, id), r = z && hol(z.id);
   if (!F.darf(1)) return '';
   if (r && z.art === 'auftrag' && F.auftragFertig(r)) return '';      // abgeschlossener Auftrag: nichts mehr zu starten oder zu pausieren (Fehler 21.12.2026)
-  if (!r) return auftragFehlt(quelle, id) ? `<button class="b primaer" data-a="voWeiter" data-q="${esc(quelle)}" data-id="${esc(id)}" title="${FEHLT}">▶ Starten</button>` : '';
+  if (!r) return auftragFehlt(quelle, id) ? zeitKnopf('voWeiter', `data-q="${esc(quelle)}" data-id="${esc(id)}"`, '▶', 'starten', FEHLT) : '';
   const d = `data-q="${esc(quelle)}" data-id="${esc(id)}"`;
-  if (laeuft(r)) return `<button class="b" data-a="voPause" ${d} title="Vor-Ort-Zeit für heute beenden">⏸ Pausieren</button>`;
-  return `<button class="b primaer" data-a="voWeiter" ${d} title="Vor-Ort-Zeit ab jetzt erfassen">▶ ${V.eintraege(r).length ? 'Fortsetzen' : 'Starten'}</button>`;
+  if (laeuft(r)) return zeitKnopf('voPause', d, '⏸', 'pausieren', 'Zeit vor Ort für heute beenden');
+  return zeitKnopf('voWeiter', d, '▶', V.eintraege(r).length ? 'fortsetzen' : 'starten', 'Zeit vor Ort ab jetzt erfassen');
 }
 
 /** Starten bzw. Fortsetzen: offener Eintrag des eigenen Technikers für heute am Ziel; bei Prüfungen heute zusätzlich in „tage“ */
@@ -73,8 +77,8 @@ export function vorgangAlleBeenden(quelle, id) {
  *  Den Erledigt-Haken setzt jeder, auch ohne Terminrecht (server.py: nur_erledigt). */
 export const termineVon = (feld, id) => AG.termineBeimAbschluss(liste('termin', t => t[feld] === id), heute());
 export const termineErledigen = (feld, id) => { for (const t of termineVon(feld, id).erledigt) speichere('termin', t.id, { erledigt: true }); };
-/** Satz für die Rückfrage vor dem Abschluss eines Schritts */
-export const termineText = id => { const O = termineVon('vorgang', id).offen; return O.length ? `${O.length === 1 ? 'Ein Termin dieses Schritts bleibt' : `${O.length} Termine dieses Schritts bleiben`} offen: ${O.map(t => [t.datum ? de(t.datum) : '', t.art || t.titel].filter(Boolean).join(' ')).join(', ')}. ` : ''; };
+/** noch offene Termine des Vorgangs als Zeile für die Rückfrage beim Abschließen (folgen.js) */
+export const termineZeile = id => { const O = termineVon('vorgang', id).offen; return O.length ? ['vorher', O.length === 1 ? 'Termin noch offen' : 'Termine noch offen', zeilenListe(O.map(t => [t.datum ? de(t.datum) : '', t.art || t.titel].filter(Boolean).join(' '))), O.length === 1 ? 'bleibt auch nach dem Abschließen offen' : 'bleiben auch nach dem Abschließen offen'] : null; };
 /** Lastenheft 16.12.2026 (1.0a): Ist der beendete Vorgang (Abschluss, Abbruch) der letzte offene seines internen Auftrags, ist der interne Auftrag
  *  fertig: letzter Status, offene Zeiten vor Ort aller Techniker mit der Abschlusszeit beendet – wie früher bei der eigenständigen Prüfung.
  *  Echte Aufträge bleiben unberührt (andere Phasen laufen weiter, fertig meldet der Auftrag selbst). */
@@ -101,6 +105,7 @@ export function tagPruefen(zeilen, d) {
   });
   bestaetigen(d, [...lang.values()].filter(Boolean).join(' '));
 }
+const GANZ = '-', gewaehlt = x => x === GANZ ? '' : x, anlagenWahl = AN => [[GANZ, 'ganzer Auftrag (keine einzelne Anlage)'], ...AN.map(a => [a, hol(a) ? F.anlageTitel(hol(a), true) : a])];
 export async function vorgangPausieren(quelle, id) {
   const z = ziel(quelle, id); if (!z) { if (auftragFehlt(quelle, id)) toast(FEHLT, 'fehler'); return; }
   const t = techniker(), h = heute();
@@ -109,12 +114,12 @@ export async function vorgangPausieren(quelle, id) {
   const au = hol(z.id), B = liste('buchung', x => x.auftrag === z.id && !x.weg);
   if (!V.fehlenStunden(au, B, t, h, gleich)) return;
   const min = V.zeilen(au, [], h, gleich).filter(e => e.datum === h && gleich(e.techniker, t) && e.dauerMin != null).reduce((s, e) => s + e.dauerMin, 0);
-  const vg = quelle !== 'auftrag' ? id : '', an = (vg && hol(vg)?.anlage) || F.auftragAnlagen(au)[0];
+  const vg = quelle !== 'auftrag' ? id : '', AN = F.auftragAnlagen(au), va = vg ? hol(vg)?.anlage || '' : '', wahl = AN.length > 1 && !va;      // mehrere Anlagen, kein Schritt: Anlage wählbar (29.12.2026)
   await dialog('Stunden für heute', `<p class="mut">Für heute (${esc(t)}) ist am Auftrag ${esc(au.nummer || '')} noch keine Stundenbuchung erfasst. Vorschlag: die Zeit vor Ort, gerundet auf halbe Stunden.</p>
-    <div class="raster">${felder([['std', 'Stunden', 'zahl', { pflicht: true, platz: 'z. B. 7,5' }]], { std: komma(V.vorschlagStunden(min), 2) }, 'vs-')}</div>`, {
+    <div class="raster">${felder([['std', 'Stunden', 'zahl', { pflicht: true, platz: 'z. B. 7,5' }], ...(wahl ? [['anlage', 'Anlage', 'wahl', { werte: anlagenWahl(AN) }]] : [])], { std: komma(V.vorschlagStunden(min), 2), anlage: F.meineAnlage(au) || GANZ }, 'vs-')}</div>`, {
     okText: 'Speichern', abbrechen: 'Später', beiOk: d => {
       pflicht(d); const z2 = BU.stundenZeile({ datum: h, techniker: t, std: lesen(d).std }); tagPruefen([z2], d);
-      return speichere('buchung', null, { ...z2, auftrag: z.id, ...(an ? { anlage: an } : {}), ...(vg ? { vorgang: vg } : {}), nachweis: 'offen', von: t, erfasst: jetztIso() });
+      return speichere('buchung', null, { ...z2, auftrag: z.id, ...ZW.zielAnlage(wahl ? gewaehlt(lesen(d).anlage) : '', va, AN), ...(vg ? { vorgang: vg } : {}), nachweis: 'offen', von: t, erfasst: jetztIso() });
     }
   });
 }
@@ -143,26 +148,27 @@ export function zeitenTabelle(v, buchungen, art = 'auftrag', nurLesen = false, p
 export function zeitenFuer(quelle, id, nurLesen = false, { phasen = null, filter = '' } = {}) {
   const z = ziel(quelle, id), r0 = z && hol(z.id); if (!r0) return '';
   // 1.0b: Auftrag › Zeiten gefiltert auf eine Phase ('auftrag' = Einträge ohne Phase)
-  const passt = vg => !filter || (filter === 'auftrag' ? !vg : vg === filter);
-  const r = filter ? Object.fromEntries(Object.entries(r0).filter(([k, e]) => !k.startsWith('vo_') || passt(e?.vorgang))) : r0;
-  return zeitenTabelle(r, z.art === 'auftrag' ? liste('buchung', b => b.auftrag === z.id && b.typ === 'stunde' && !b.weg && passt(b.vorgang)) : null, z.art, nurLesen, phasen);
+  const passt = x => ZW.passt(filter, x, vg => hol(vg)?.anlage || '');
+  const r = filter ? Object.fromEntries(Object.entries(r0).filter(([k, e]) => !k.startsWith('vo_') || passt(e))) : r0;
+  return zeitenTabelle(r, z.art === 'auftrag' ? liste('buchung', b => b.auftrag === z.id && b.typ === 'stunde' && !b.weg && passt(b)) : null, z.art, nurLesen, phasen);
 }
 /** Teil F (19.12.2026): „Stunden übernehmen“ – je Tag und Techniker ohne Stundenbuchung eine Zeile; Vorschlag = Zeit vor Ort, auf halbe Stunden gerundet, änderbar */
 A.voStundenAus = async el => {
   const id = el.dataset.id, au = hol(id); if (!au) return;
   const VS = V.stundenVorschlaege(au, liste('buchung', b => b.auftrag === id && !b.weg), gleich), AN = F.auftragAnlagen(au);
+  const anlageZu = z => (z.vorgang && hol(z.vorgang)?.anlage) || ZW.meineAnlage(au, [PE.schluessel(z.techniker)], PE.schluessel) || GANZ;
   if (!VS.length) { toast('Für alle Tage mit Zeit vor Ort sind schon Stunden erfasst.'); return; }
-  const n = await dialog('Stunden aus Zeiten vor Ort', `<p class="mut">Für diese Tage gibt es Zeit vor Ort, aber noch keine Stunden. Vorschlag: die Zeit vor Ort, gerundet auf halbe Stunden – je Zeile änderbar.</p>
-    <table class="liste eng" id="vs-liste"><thead><tr><th aria-label="übernehmen"></th><th>Datum</th><th>Techniker</th><th>vor Ort</th><th>Stunden</th></tr></thead><tbody>${VS.map((z, i) => `<tr data-zeile="${i}" data-datum="${esc(z.datum)}">
+  const n = await dialog('Stunden aus Zeiten vor Ort', `<p class="mut">Tage mit Zeit vor Ort, aber ohne Stunden. Vorschlag auf halbe Stunden gerundet, je Zeile änderbar.</p>
+    <table class="liste eng" id="vs-liste"><thead><tr><th aria-label="übernehmen"></th><th>Datum</th><th>Techniker</th><th>vor Ort</th><th>Stunden</th>${AN.length > 1 ? '<th>Anlage</th>' : ''}</tr></thead><tbody>${VS.map((z, i) => `<tr data-zeile="${i}" data-datum="${esc(z.datum)}">
       <td><input type="checkbox" data-an checked aria-label="${esc(de(z.datum))} übernehmen"></td><td>${de(z.datum)}</td><td>${esc(z.techniker)}</td><td>${hm(z.minuten)} h</td>
-      <td><input data-std inputmode="decimal" size="5" maxlength="6" value="${komma(z.std, 2)}" aria-label="Stunden am ${esc(de(z.datum))}"></td></tr>`).join('')}</tbody></table>`, {
+      <td><input data-std inputmode="decimal" size="5" maxlength="6" value="${komma(z.std, 2)}" aria-label="Stunden am ${esc(de(z.datum))}"></td>${AN.length > 1 ? `<td><select data-anl aria-label="Anlage am ${esc(de(z.datum))}">${anlagenWahl(AN).map(([a, t]) => `<option value="${esc(a)}" ${a === anlageZu(z) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></td>` : ''}</tr>`).join('')}</tbody></table>`, {
     okText: 'Stunden übernehmen', beiOk: d => {
-      const W = [...d.querySelectorAll('#vs-liste tr[data-zeile]')].filter(tr => tr.querySelector('[data-an]').checked).map(tr => ({ z: VS[+tr.dataset.zeile], std: tr.querySelector('[data-std]').value }));
+      const W = [...d.querySelectorAll('#vs-liste tr[data-zeile]')].filter(tr => tr.querySelector('[data-an]').checked).map(tr => ({ z: VS[+tr.dataset.zeile], std: tr.querySelector('[data-std]').value, wahl: tr.querySelector('[data-anl]')?.value || '' }));
       if (!W.length) throw new Error('Bitte mindestens eine Zeile wählen.');
-      const Z = W.map(({ z, std }) => ({ z, zeile: BU.stundenZeile({ datum: z.datum, techniker: z.techniker, std }) }));      // prüft alle Zeilen, bevor eine gespeichert wird
+      const Z = W.map(({ z, std, wahl }) => ({ z, wahl, zeile: BU.stundenZeile({ datum: z.datum, techniker: z.techniker, std }) }));      // prüft alle Zeilen, bevor eine gespeichert wird
       tagPruefen(Z.map(x => x.zeile), d);
-      for (const { z, zeile } of Z) { const an = (z.vorgang && hol(z.vorgang)?.anlage) || AN[0];
-        speichere('buchung', null, { ...zeile, auftrag: id, ...(an ? { anlage: an } : {}), ...(z.vorgang ? { vorgang: z.vorgang } : {}), nachweis: 'offen', von: techniker(), erfasst: jetztIso() }); }
+      for (const { z, zeile, wahl } of Z) {
+        speichere('buchung', null, { ...zeile, auftrag: id, ...ZW.zielAnlage(gewaehlt(wahl), wahl === GANZ ? '' : z.vorgang && hol(z.vorgang)?.anlage, AN), ...(z.vorgang ? { vorgang: z.vorgang } : {}), nachweis: 'offen', von: techniker(), erfasst: jetztIso() }); }
       return Z.length;
     }
   });
@@ -178,7 +184,7 @@ A.voBearb = async el => {
       return speichere(art, id, { ['vo_' + e]: { datum: x.datum, von: x.von, bis: x.bis, techniker: x.techniker, ...(E.vorgang ? { vorgang: E.vorgang } : {}) } }); }
   });
   if (erg === 'loeschen') {
-    if (!await frage('Eintrag löschen?', `Die Zeit vor Ort vom ${de(E.datum)} (${E.von || '–'} bis ${E.bis || '–'}, ${E.techniker || '–'}) wird gelöscht.`, 'Löschen')) return;
+    if (!await frage('Eintrag löschen?', [['weg', 'Wird gelöscht', `Zeit vor Ort am ${de(E.datum)}`, `${E.von || '–'} bis ${E.bis || '–'}, ${E.techniker || '–'}`]], 'Löschen')) return;
     speichere(art, id, { ['vo_' + e]: { ...hol(id)['vo_' + e], weg: true } });
   } else if (!erg) return;   // abgebrochen: nichts neu zeichnen
   UI.neuZeichnen();

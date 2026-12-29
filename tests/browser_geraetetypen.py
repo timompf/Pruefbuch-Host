@@ -13,7 +13,7 @@ try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
         pg.goto(U.host + "/#/einstellungen/hersteller"); pg.wait_for_selector("#le-gt")
-        warte(pg, "document.querySelector('#le-gt').textContent.includes('Typen aus den Herstellerkatalogen')")
+        warte(pg, "document.querySelector('#le-gt').textContent.includes('mitgelieferten Typen')")
         t = typen(pg, {"kat": "netzteil", "hersteller": "Hertek"})
         L.pruefe("BNW562" in t, "Typliste beim Start geladen (offline nutzbar über sw.js)", t)
         L.pruefe("Noch keine eigenen Gerätetypen" in pg.inner_text("#le-gt"), "ohne eigene Einträge: Hinweis")

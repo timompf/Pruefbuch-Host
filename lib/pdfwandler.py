@@ -174,6 +174,8 @@ _SPAN = re.compile(r'<span bbox="(-?\d+) (-?\d+) (-?\d+) (-?\d+)"[^>]*? size="([
 _ZEICHEN = re.compile(r'<char [^>]*? c="([^"]*)"')
 _TRENNER = re.compile(r"[/.\-–—−]")
 _FERTIG = re.compile(r"\d\s*[/.\-–—−]\s*\d")
+_NUMMER = re.compile(r"^(?:(?:[A-ZÄÖÜ]{1,4}[.:]?\s*)?\d{1,3}\s*[AB]?\s*[/\-–—−]|[A-ZÄÖÜ]{1,4}[.:]?\s*\d{1,3}\s*\.|\d{1,3}\s*[AB]\s*\.)\s*\d{1,3}$", re.I)
+_MASSSTAB = re.compile(r"^(?:M\.?\s*)?1\s*/\s*(?:10|20|25|50|75|100|200|250|500)$", re.I)
 _WICHTIG = re.compile(r"\d|^[A-Za-zÄÖÜ/]{1,6}$")   # Nummern und mögliche Kürzel von Meldertypen; Raumnamen und Legenden bleiben weg
 
 
@@ -217,6 +219,32 @@ def texte_ordnen(seite, breite, hoehe):
         if 0 <= x <= 1 and 0 <= y <= 1:
             aus.append([t, round(x, 4), round(y, 4), round(s["gr"] / breite, 5)])
     return aus[:MAX_TEXTE]
+
+
+def nummern_im_text(texte):
+    """Stehen im Text der PDF Beschriftungen wie „3/12“ oder „K 3A/2“? Einzelne Treffer zählen nicht (Schriftfeld), Zahlen mit Punkt nur mit Kürzel oder A/B (sonst Maße)."""
+    L = [t[0].strip() for s in texte or [] for t in s.get("t") or []]
+    return sum(1 for t in L if _NUMMER.match(t) and not _MASSSTAB.match(t)) >= 3
+
+
+FEIN_DPI, FEIN_KANTE, FEIN_SEITEN = 300, 7000, 20   # höchste Auflösung, längste Seite in Bildpunkten, mehr Seiten bleiben grob
+
+
+def pdf_seiten_fein(daten, groessen, timeout=240):
+    """Seiten als JPEG in der Auflösung, die zum Lesen kleiner Beschriftungen nötig ist; längste Seite höchstens FEIN_KANTE Bildpunkte. groessen in Punkt [(b, h), …]."""
+    gs = gs_pfad()
+    if gs is None or not groessen or len(groessen) > FEIN_SEITEN:
+        return []
+    dpi = min(FEIN_DPI, int(FEIN_KANTE * 72 / max(max(g) for g in groessen)))
+    if dpi <= 110:
+        return []
+    with tempfile.TemporaryDirectory(prefix="sb_gs_") as d:
+        quelle = Path(d) / "ein.pdf"
+        quelle.write_bytes(daten)
+        r = subprocess.run([gs, "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-sDEVICE=jpeg", "-dJPEGQ=88", "-r%d" % dpi, "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4",
+                            "-dFirstPage=1", "-dLastPage=%d" % len(groessen), "-sOutputFile=%s" % (Path(d) / "s%03d.jpg"), str(quelle)], capture_output=True, timeout=timeout,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform.startswith("win") else 0)
+        return [x.read_bytes() for x in sorted(Path(d).glob("s*.jpg"))] if r.returncode == 0 else []
 
 
 def pdf_texte(daten, groessen, timeout=120):

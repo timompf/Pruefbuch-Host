@@ -4,6 +4,7 @@
 import { A, UI, $, $$, esc, uid, dialog, felder, lesen, pflicht, frage, toast } from './kern.js';
 import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
+import * as ZW from './zuweisung.js';
 import * as K from './kette.js';
 
 /** Schritte, die das Büro anlegen kann (ohne „abschluss“, der steht immer am Ende) */
@@ -36,7 +37,7 @@ export function artFeld(auftrag) {
 export function schritteHtml(auftrag) {
   const ohne = !K.schritteVon(auftrag).length;
   return `<div class="feld breit" id="au-schritte" ${ohne ? 'data-ohne="1"' : ''}>
-    <p class="mut klein">Die Auftragsart schlägt die Schritte vor. Haken entfernen streicht einen Schritt, die Pfeile ändern die Reihenfolge. „Abschluss“ steht immer am Ende.</p>
+    <p class="mut klein">Vorschlag nach Auftragsart. Haken weg streicht einen Schritt, die Pfeile ändern die Reihenfolge.</p>
     <div id="sc-listen">${listen(auftrag, startArt(auftrag))}</div></div>`;
 }
 /** Auftragsart gewechselt: ohne vorhandene Schritte die Vorschläge neu setzen; vorhandene Schritte bleiben */
@@ -49,7 +50,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', async e => {
   const c = e.target.closest?.('.sc-zeile[data-inhalt] [data-schritt]'); if (!c || c.checked) return;
   // Streichen eines Schritts, dessen Vorgang schon Inhalt hat: nachfragen (Gefahr-Dialog, Fokus auf „Abbrechen“); der Vorgang bleibt in jedem Fall
-  if (!await frage('Schritt streichen', 'Zu diesem Schritt ist schon etwas erfasst. Er verschwindet aus der Kette; der Vorgang mit seinen Einträgen bleibt erhalten.', 'Schritt entfernen')) c.checked = true;
+  if (!await frage('Schritt streichen', ['Zu diesem Schritt ist schon etwas erfasst.', ['weg', 'Wird entfernt', 'Schritt im Auftrag'], ['bleibt', 'Bleibt erhalten', 'Vorgang mit seinen Einträgen']], 'Schritt entfernen')) c.checked = true;
 });
 /** Liste im Dialog lesen → { art, felder: { sch_<id>: {…} }, neu: [{ sid, art }] } – neu = Schritte, für die ein Einsatz (geplant) anzulegen ist */
 export function schritteLesen(d, auftrag) {
@@ -71,7 +72,7 @@ export async function einsaetzeAnlegen(auftragId, anlageId, neu, uebernehmen = t
   for (const n of neu) {
     // bisheriger Auftrag bekommt nachträglich Schritte: ein vorhandener Einsatz dieser Art (noch in keinem Schritt) wird übernommen statt verdoppelt
     const vorh = !uebernehmen ? null : liste('einsatz', e => e.auftrag === auftragId && e.art === n.art && !e.geloescht && !belegt.has(e.id) && (!anlageId || e.anlage === anlageId)).sort((x, y) => String(x.datum || '').localeCompare(String(y.datum || '')))[0];
-    const eid = vorh ? vorh.id : E.einsatzGeplant(anlageId, n.art, auftragId, { techniker: au?.techniker || '' }); belegt.add(eid); patch['sch_' + n.sid] = { ...(au?.['sch_' + n.sid] || { art: n.art, pos: 99 }), vorgang: eid, anlage: anlageId }; }
+    const eid = vorh ? vorh.id : E.einsatzGeplant(anlageId, n.art, auftragId, { techniker: ZW.vorschlag(au, anlageId) }); belegt.add(eid); patch['sch_' + n.sid] = { ...(au?.['sch_' + n.sid] || { art: n.art, pos: 99 }), vorgang: eid, anlage: anlageId }; }
   speichere('auftrag', auftragId, patch);
 }
 /** „＋ Schritt“ (Büro): ein Dialog – Anlage und Art; der Schritt steht danach am Ende der Kette, vor „Abschluss“ */

@@ -21,6 +21,8 @@ def pruefe(b, t, zeig=None):
 X = json.load(open(os.path.join(HIER, "beispieldaten", "notdienst_faelle.json"), encoding="utf-8"))
 K = ND.kanon(X["personen"])
 pruefe(all(K(a) == b for a, b in X["kanon"].items()) and isinstance(K("p5"), str), "kanon")
+KZ = ND.kanon(X["zuordnung"]["personen"], X["zuordnung"]["konten"])
+pruefe(all(KZ(a) == b for a, b in X["zuordnung"]["kanon"].items()), "Techniker ohne eingetragenes Konto gehört zum gleichnamigen Konto", {a: KZ(a) for a in X["zuordnung"]["kanon"]})
 for f in X["faelle"]:
     w = [[s["von"], s["bis"], s["person"]] for s in ND.wirksam(X["dienste"], f["wechsel"], K)]
     pruefe(w == f["erwartet"], f["name"], w)

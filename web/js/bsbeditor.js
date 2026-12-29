@@ -1,7 +1,7 @@
 // BMA Servicebuch – Ringliste und Blockschaltbild-Editor (seit 1.7.0, Spec 6). Teilnehmer aus dem Melderimport liegen in der IBN je Ring
 // im Feld tn_<zentrale>_<ring>; das Blockschaltbild ist ein Dokument (art 'blockschaltbild') mit dem Bild (Knoten/Kanten) und wird als
 // Dokument gedruckt. Seit 11.12.2026 in Blattform (Zentrale links, Reihen, Schriftfeld): Kabel, Geräte und Zentralen per Klick über ein Menü.
-import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, jetztIso, feldSetzen } from './kern.js';
+import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, jetztIso, feldSetzen, mehrzahl } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
@@ -120,8 +120,8 @@ const bildVon = d => BS.posAusFeldern(BS.bildUmstellen(d.bild), d);   // K2.2: f
 const nameVon = k => k.rolle === 'zentrale' ? [ZA.zKurz(k), k.name].filter(Boolean).join(' – ') : k.mg ? `${k.mg}/${k.nr ?? ''}` : k.name || k.typ || k.id;
 /** Editor über dem Dokument: Blätter wie im Druck (quer); Klick auf Kabel, Gerät oder Zentrale öffnet das Menü */
 export function bsbEditor(el, d, ed, logo = '') {
-  const teil = bildVon(d).teil || '', nurRinge = teil === 'ringe', RD = ringDatenVon(d), hatRingliste = RD.T.length > 0;
-  const knoepfe = nurRinge ? `<button class="b klein" data-a="bsbRingeNeu" title="Verlauf und Teilnehmer der Ringe neu übernehmen – ${esc(RD.T.length ? RD.text : RD.grund)}; von Hand Geändertes bleibt" ${hatRingliste ? '' : 'disabled'}>Ringdaten neu einlesen</button>${d.pruefung ? '<button class="b klein" data-a="bsbRingliste" title="Zur Ringliste der Inbetriebnahme: Melder neu importieren, Reihenfolge ändern, Adressen stapeln">Ringliste / Import …</button>' : '<button class="b klein" data-a="bsbMeldergruppen" title="Melder importieren oder die Primärleitung der Meldegruppen angeben">Meldegruppen / Import …</button>'}<button class="b klein" data-a="bsbZentrale" title="Weitere Zentrale anlegen; Ringe lassen sich danach zuordnen">＋ Zentrale</button>`
+  const teil = bildVon(d).teil || '', nurRinge = teil === 'ringe', RD = ringDatenVon(d), hatRingliste = RD.T.length > 0, saa = istSaa(d);
+  const knoepfe = nurRinge ? `<button class="b klein" data-a="bsbRingeNeu" title="Verlauf und Teilnehmer der ${saa ? 'Linien' : 'Ringe'} neu übernehmen – ${esc(RD.T.length ? RD.text : RD.grund)}; von Hand Geändertes bleibt" ${hatRingliste ? '' : 'disabled'}>${saa ? 'Linien neu einlesen' : 'Ringdaten neu einlesen'}</button>${d.pruefung && !saa ? '<button class="b klein" data-a="bsbRingliste" title="Zur Ringliste der Inbetriebnahme: Melder neu importieren, Reihenfolge ändern, Adressen stapeln">Ringliste / Import …</button>' : saa ? '<button class="b klein" data-a="bsbLinien" title="Linien und Lautsprecher im Verzeichnis ändern oder einlesen">Lautsprecherverzeichnis …</button>' : '<button class="b klein" data-a="bsbMeldergruppen" title="Melder importieren oder die Primärleitung der Meldegruppen angeben">Meldegruppen / Import …</button>'}<button class="b klein" data-a="bsbZentrale" title="Weitere Zentrale anlegen; Ringe lassen sich danach zuordnen">＋ Zentrale</button>`
     : '<button class="b klein" data-a="bsbModul">＋ Modul</button><button class="b klein" data-a="bsbGeraet">＋ Gerät</button><button class="b klein" data-a="bsbGeraete" title="mehrere Geräte auf einmal anlegen">＋ Geräte</button><button class="b klein" data-a="bsbKabel" title="Kabel zwischen zwei Komponenten außerhalb der Ringe">＋ Kabel</button><button class="b klein" data-a="bsbZentrale" title="Weitere Zentrale anlegen; Ringe lassen sich danach zuordnen">＋ Zentrale</button>' + (BS.kannGruppeBilden(bildVon(d)) ? '<button class="b klein" data-a="bsbFibs" title="FAT, FBF und Prüfmelder als Gruppe FIBS darstellen">FIBS als Gruppe</button>' : '') + Object.entries(OPTIONEN).map(([k, o]) => { const an = bildVon(d).knoten.some(x => x.id === o.id); return `<button class="b klein schalter${an ? ' an' : ''}" data-a="bsbOption" data-o="${k}" aria-pressed="${an}">${esc(o.knopf)}</button>`; }).join('');
   const fest = bildVon(d).knoten.some(k => k.pos), alleAuto = `<button class="b klein" data-a="bsbAlleAuto" title="Frei verschobene Geräte des aktuellen Blatts wieder automatisch setzen (mit Rückfrage)" ${fest ? '' : 'disabled'}>Alle automatisch</button>`;
   DID = d.id; ED = !!ed; const B = BS.blaetter(bildVon(d), blattOpt(d)).map(b => ({ ...b, svg: BS.logoEinsetzen(b.svg, logo) })), n = id => { const x = bildVon(d).knoten.find(y => y.id === id); return x ? nameVon(x) : id; };
@@ -129,11 +129,11 @@ export function bsbEditor(el, d, ed, logo = '') {
   const regel = B.map((b, i) => { const k = b.konflikte || {}, n = (k.kreuzungen || []).length, m = (k.schriften || []).length; return n || m ? `Blatt ${i + 1}: ${[n ? `${n} ${n === 1 ? 'Kreuzung' : 'Kreuzungen'}` : '', m ? `${m}-mal überlappende Schrift` : ''].filter(Boolean).join(', ')}` : ''; }).filter(Boolean);
   el.insertAdjacentHTML('afterbegin', `<div class="karte" id="bsb-editor"><div class="titelzeile"><h3>Blockschaltbild bearbeiten <small class="mut">${B.length} ${B.length === 1 ? 'Blatt' : 'Blätter'}</small></h3>${ed ? `<div class="knopfreihe">${knoepfe}<button class="b klein" data-a="bsbSchrift" title="Felder unten rechts auf den Blättern ändern: Kunde, Objekt, Nummern, Datum, Bezeichnung">Schriftfeld</button>${alleAuto}</div>` : ''}</div>
     ${anleitungLink('bedienung-blockschaltbild')}<p class="mut klein">${ed ? 'Gerät, Kabel, Zentrale, Ringname oder Schriftfeld (unten rechts) antippen zum Ändern, Geräte ziehen zum Verschieben (am Handy nach langem Druck).' : 'Das Dokument ist gesperrt.'}</p>
-    ${hinweiseVon(bildVon(d), nurRinge).length ? `<p class="hinweis" id="bsb-hinweise">${hinweiseVon(bildVon(d), nurRinge).map(esc).join(' · ')}. Geräte der Feuerwehrperipherie werden unter Inbetriebnahme › Anlage › Geräte bzw. Anlagentechnik › Geräte erfasst; danach das Blockschaltbild neu erzeugen oder hier mit „＋ Gerät“ ergänzen.</p>` : ''}
+    ${hinweiseVon(bildVon(d), nurRinge).length ? `<p class="hinweis" id="bsb-hinweise">${hinweiseVon(bildVon(d), nurRinge).map(esc).join(' · ')}. Fehlende Geräte in der Geräteliste erfassen und das Bild neu erzeugen oder hier mit „＋ Gerät“ ergänzen.</p>` : ''}
     ${B.length ? '' : `<p class="leer">${nurRinge ? 'Noch keine Ringe. Die Ringdaten kommen aus dem Melderimport der Zentrale (Inbetriebnahme › Anlage › Ringe) – danach „Ringdaten neu einlesen“.' : 'Noch nichts zu zeichnen.'}</p>`}
     <p class="knopfreihe bsbzoom"><button class="b klein" data-a="bsbZoom" data-d="-1" title="Verkleinern" ${ZOOMB <= 1 ? 'disabled' : ''}>−</button><span id="bsb-zoomwert">${Math.round(ZOOMB * 100)} %</span><button class="b klein" data-a="bsbZoom" data-d="1" title="Vergrößern" ${ZOOMB >= 3 ? 'disabled' : ''}>＋</button>${ZOOMB > 1 ? '<button class="b klein" data-a="bsbZoom" data-d="0">Einpassen</button>' : ''}${regel.length ? `<span class="marke gelb" id="bsb-konflikt" title="${esc(regel.join('; '))} – Hinweis unter der Zeichnung">⚠ Überschneidung</span>` : ''}</p>
     <div class="bsbflaeche" id="bsb-svg">${B.map((b, i) => `<div class="bsbblatt" data-blatt="${i + 1}" style="width:${ZOOMB * 100}%;min-width:${Math.round(1040 * ZOOMB)}px" title="Blatt ${i + 1}: ${esc(b.titel)}">${b.svg}</div>`).join('')}</div>
-    ${regel.length ? `<p class="hinweis" id="bsb-regel">⚠ Hier ließ sich die Zeichnung nicht ohne Überschneidung setzen: ${esc(regel.join('; '))}. Meist hilft es, ein Kabel anders zu führen (Kabel antippen › Kabelführung) oder ein Gerät in der Reihenfolge zu verschieben.${fest ? ' Liegt ein frei verschobenes Gerät auf Leitungen oder Schrift: an eine freie Stelle ziehen oder mit Pos1 bzw. „Automatisch setzen“ im Gerätemenü wieder automatisch setzen.' : ''}</p>` : ''}
+    ${regel.length ? `<p class="hinweis" id="bsb-regel">⚠ Überschneidung in der Zeichnung: ${esc(regel.join('; '))}. Kabel anders führen oder ein Gerät verschieben${fest ? ' (frei verschobene Geräte: Pos1 oder „Automatisch setzen“ im Gerätemenü)' : ''}.</p>` : ''}
     ${teil !== 'allgemein' ? tnListen(bildVon(d), ed) : ''}
     ${ed && !nurRinge ? `<details><summary>Kabel außerhalb der Ringe als Liste (${bildVon(d).kanten.filter(k => !k.ring).length})</summary><div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>von</th><th>nach</th><th>Kabel</th><th>Kommentar</th><th></th></tr></thead><tbody>${bildVon(d).kanten.filter(k => !k.ring).map(k => `<tr><td>${esc(n(k.von))}</td><td>${esc(n(k.nach))}</td><td>${esc(k.kabel || '')}${k.farbe ? ` <span class="marke">${esc((BS.FARBEN[k.farbe] || [k.farbe])[0])}</span>` : ''}</td><td>${esc(k.text || '')}</td><td><button class="b mini" data-a="bsbKante" data-id="${esc(k.id)}">Bearbeiten</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}</div>`);
   const fl = $('#bsb-svg'); if (ROLL && ROLL.did === d.id && fl) { fl.scrollTop = ROLL.top; fl.scrollLeft = ROLL.left; } ROLL = null;
@@ -142,7 +142,7 @@ export function bsbEditor(el, d, ed, logo = '') {
   ORTE = B.map(b => b.orte || {});
   if (!ed) return;
   const GL = $$('#bsb-svg .geraet', el), wahl = (FOKUS && FOKUS.did === d.id && GL.find(g => g.dataset.id === FOKUS.id)) || GL[0];   // K4.3: roving tabindex – nur das gewählte Gerät liegt in der Tab-Reihenfolge
-  for (const g of GL) { g.setAttribute('tabindex', g === wahl ? '0' : '-1'); g.setAttribute('role', 'button'); g.setAttribute('aria-label', `Gerät ${g.querySelector('title')?.textContent || g.dataset.id}: ziehen oder mit den Pfeiltasten verschieben, Strg + Pfeil wählt das nächste Gerät`); }   // P5.3: per Tab wählbar
+  for (const g of GL) { g.setAttribute('tabindex', g === wahl ? '0' : '-1'); g.setAttribute('role', 'button'); g.setAttribute('aria-label', `Gerät ${[g.querySelector('title')?.textContent || g.dataset.id, ...[...g.querySelectorAll('text')].map(t => t.textContent)].filter((t, i, L) => t && !L.slice(0, i).some(x => x.includes(t))).join(' ')}: ziehen oder mit den Pfeiltasten verschieben, Strg + Pfeil wählt das nächste Gerät`); }   // P5.3: per Tab wählbar
   if (FOKUS && FOKUS.did === d.id && (!document.activeElement || document.activeElement === document.body)) $(`#bsb-svg .geraet[data-id="${CSS.escape(FOKUS.id)}"]`)?.focus({ preventScroll: true });
   fl.addEventListener('keydown', geraetTaste);
   fl.addEventListener('click', e => { const nk = e.target.closest('.netzkante'); if (nk) return kanteDialog(nk.dataset.kante); const k = e.target.closest('.kante'), g = e.target.closest('.geraet'), z = e.target.closest('.zentrale, .zentrale-ports'), r = e.target.closest('.ringname'), sf = e.target.closest('.schriftfeld'); if (sf) schriftDialog(e.target.closest('[data-feld]')?.dataset.feld); else if (k) kanteDialog(k.dataset.id); else if (g) geraetDialog(g.dataset.id); else if (r) ringDialog(r.dataset.ring); else if (z) zentraleDialog(z.dataset.id); });
@@ -291,13 +291,17 @@ export const ausschnittSetzen = m => { const fl = $('#bsb-svg'); if (fl && m && 
 A.bsbKante = el => kanteDialog(el.dataset.id);
 /** Ringdaten eines Blockschaltbilds: Inbetriebnahme des Dokuments, sonst Import an der Anlage, frühere Inbetriebnahme oder Meldegruppen */
 function ringDatenVon(d) { const a = hol(d.anlage), p = d.pruefung ? hol(d.pruefung) : null; return a ? ringDaten(a, p, p ? entwurfMitBestand(p, a.gruppen) : null) : { T: [], text: '', grund: 'Anlage nicht gefunden' }; }
+A.bsbLinien = async () => { const d = hol(DID); if (!d.pruefung) { location.hash = `#/anlage/${d.anlage}/technik/s%3Assaalinien`; return; } (await import('./ibnanlage.js')).reiterSetzen('sssaalinien'); location.hash = `#/ibn/${d.pruefung}/anlage`; };
 A.bsbMeldergruppen = () => { const d = hol(DID); location.hash = `#/anlage/${d.anlage}/technik/gruppen`; };
+/** Sprachalarmanlage: Lautsprecherlinien statt Ringe (Lautsprecherverzeichnis) */
+const istSaa = d => hol(d?.anlage)?.typ === 'SAA';
 A.bsbRingeNeu = async () => {
   const d = hol(DID), RD = ringDatenVon(d), T = RD.T;
   if (!T.length) { toast(RD.grund || 'Keine Ringdaten vorhanden.', 'fehler'); return; }
   const r = BS.ringeNeuEinlesen(bildVon(d), T, netzVon(d)), n = new Set(T.map(t => `${t.zentrale}|${t.ring}`)).size;
-  if (!await frage('Ringdaten neu einlesen', `Die Ringdaten (${RD.text}) haben ${T.length} Teilnehmer in ${n} ${n === 1 ? 'Ring' : 'Ringen'}. Übernehmen? ${r.neu} neu, ${r.weg} entfallen; Reihenfolge wie in der Ringliste. Symbole, Bezeichnungen, Abschnitte, Ein-/Ausgänge und Kabelangaben bleiben.`, 'Übernehmen')) return;
-  bildSetzen(r.bild); toast(`Ringdaten übernommen: ${r.neu} neu, ${r.weg} entfallen.`);
+  const [was, ein, mehr, liste_] = istSaa(d) ? ['Linien', 'Linie', 'Linien', 'im Lautsprecherverzeichnis'] : ['Ringdaten', 'Ring', 'Ringen', 'in der Ringliste'];
+  if (!await frage(`${was} neu einlesen`, [['geht', 'Wird eingelesen', `${T.length} Teilnehmer in ${n} ${n === 1 ? ein : mehr}, Reihenfolge wie ${liste_}`, was === 'Linien' ? '' : RD.text], r.neu && ['plus', 'Kommt dazu', `${r.neu} Teilnehmer`], r.weg && ['weg', 'Fällt weg', `${r.weg} Teilnehmer`], !r.neu && !r.weg && ['bleibt', 'Bleibt gleich', 'Alle Teilnehmer, keiner neu oder entfallen'], ['bleibt', 'Bleibt gleich', 'Symbole, Bezeichnungen, Abschnitte, Ein- und Ausgänge, Kabelangaben']], 'Übernehmen')) return;
+  bildSetzen(r.bild); toast(`${was} übernommen: ${r.neu} neu, ${r.weg} entfallen.`);
 };
 A.bsbRingliste = async () => { const d = hol(DID); if (!d.pruefung) return; (await import('./ibnanlage.js')).reiterSetzen('ringe'); location.hash = `#/ibn/${d.pruefung}/anlage`; };
 /** K2.2: Nur Positionen geändert → nur die Felder bpos_<id> speichern (Abgleich je Gerät); die gezeichneten Blöcke folgen gesammelt 300 ms nach der
@@ -399,7 +403,7 @@ async function aufBlatt(id) {
   const BL = BS.blaetter(b, blattOpt(d)), A = BL.map((x, i) => [i, x]).filter(([, x]) => x.art === 'allgemein'), jetzt = BL.findIndex(x => x.orte?.[id]);
   if (!A.length) return; const o = (jetzt >= 0 && BL[jetzt].orte[id]) || k.pos || { x: 0, y: 0 };
   const x = await dialog(`Auf Blatt … – ${nameVon(k)}`, `<div class="raster">${felder([['blatt', 'Blatt', 'wahl', { werte: A.map(([i, y]) => [String(i), `Blatt ${i + 1}: ${y.titel}`]), pflicht: true }]], { blatt: String(jetzt >= 0 ? jetzt : A[0][0]) }, 'bb-')}</div>
-    <p class="mut klein">Das Gerät steht auf dem gewählten Blatt an derselben Stelle fest und lässt sich dort ziehen. „Automatisch setzen“ im Gerätemenü hebt das wieder auf.</p>`, { beiOk: dl => { pflicht(dl); return lesen(dl); } });
+    <p class="mut klein">Das Gerät steht dann fest an dieser Stelle und lässt sich dort ziehen. Zurück mit „Automatisch setzen“.</p>`, { beiOk: dl => { pflicht(dl); return lesen(dl); } });
   if (x) geraetAblegen(id, { blatt: +x.blatt, x: o.x, y: o.y });
 }
 /** „Alle automatisch“: feste Positionen des aktuellen Blatts (das am meisten sichtbare) nach Rückfrage aufheben */
@@ -409,7 +413,7 @@ const aktuellesBlatt = () => { const fl = $('#bsb-svg'); if (!fl) return 0; cons
 A.bsbAlleAuto = async () => {
   const bild = bildVon(hol(DID)), bi = aktuellesBlatt(), da = new Set(Object.keys(ORTE[bi] || {})), fest = bild.knoten.filter(k => k.pos && (k.ring ? da.has(k.id) : k.pos.blatt === bi || da.has(k.id)));
   if (!fest.length) { toast(`Auf Blatt ${bi + 1} ist kein Gerät frei verschoben.`); return; }
-  if (!await frage('Alle automatisch', `Die ${fest.length === 1 ? 'Position eines frei verschobenen Geräts' : `Positionen von ${fest.length} frei verschobenen Geräten`} auf Blatt ${bi + 1} aufheben? Die Geräte werden wieder automatisch gesetzt.`, 'Automatisch setzen')) return;
+  if (!await frage('Alle automatisch', [['anders', 'Wird neu gesetzt', mehrzahl(fest.length, 'frei verschobenes Gerät', 'frei verschobene Geräte'), `auf Blatt ${bi + 1}, wieder automatisch angeordnet`]], 'Automatisch setzen')) return;
   const b = BS.posAlleWeg(bild, -1); for (const k of b.knoten) if (k.pos && (da.has(k.id) || (!k.ring && k.pos.blatt === bi))) delete k.pos;   // auch feste Geräte, deren Blatt es nicht (mehr) gibt und die hier stehen
   posSpeichern(b);
 };

@@ -1,9 +1,10 @@
 // BMA Servicebuch – Termine im Auftrag (1.9.0, Spec B5): Zweck, Bemerkung, Phase, Uhrzeit von–bis, Serientermine.
 // Speicherung im `termin`: Zweck in `art`, Bemerkung in `notiz`, dazu `auftrag`, `vorgang`, `bis`, `serie`, `serieDatum`, `ausnahme`.
 import * as VB from './vorbelegung.js';
-import { A, UI, $, $$, esc, de, heute, quartalVon, jahrVon, dialog, frage, felder, lesen, pflicht, toast } from './kern.js';
-import { hol, liste, speichere, loesche } from './speicher.js';
+import { A, UI, $, $$, esc, escz, de, heute, quartalVon, jahrVon, dialog, frage, felder, lesen, pflicht, toast } from './kern.js';
+import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
+import * as ZW from './zuweisung.js';
 import * as PH from './phasen.js';
 import * as SE from './serie.js';
 import { zeitraumFehler } from './angaben.js';
@@ -16,7 +17,7 @@ export function termineZeichnen(c, au, P) {
   const T = liste('termin', t => t.auftrag === au.id).sort((x, y) => String(x.datum || '').localeCompare(String(y.datum || '')) || String(x.zeit || '').localeCompare(String(y.zeit || '')));
   const h = heute(), ed = F.darf(1), pn = id => { const p = P.find(x => x.id === id); return p ? PH.reiterName(p) : ''; };
   const zeile = t => `<tr data-termin="${esc(t.id)}" class="${t.erledigt ? 'erledigt' : ''}"><td>${de(t.datum)} ${zeitText(t)}</td><td>${esc(t.art || '')}${t.serie ? ' <span class="marke grau" title="Serientermin">↻ Serie</span>' : ''}</td>
-    <td>${pn(t.vorgang) ? esc(pn(t.vorgang)) : '<span class="mut">ohne Schritt</span>'}</td><td>${esc(t.techniker || '')}</td><td>${esc(t.notiz || '')}</td><td>${ed && F.darfTermin(t) ? `<button class="b mini" data-a="teBearb" data-id="${esc(t.id)}">Bearbeiten</button>` : ''}</td></tr>`;
+    <td>${pn(t.vorgang) ? esc(pn(t.vorgang)) : '<span class="mut">ohne Schritt</span>'}</td><td>${esc(t.techniker || '')}</td><td>${escz(t.notiz || '')}</td><td>${ed && F.darfTermin(t) ? `<button class="b mini" data-a="teBearb" data-id="${esc(t.id)}">Bearbeiten</button>` : ''}</td></tr>`;
   const tabelle = (L, id) => L.length ? `<table class="liste eng" id="${id}"><thead><tr><th>Datum</th><th>Zweck</th><th>Schritt</th><th>Techniker</th><th>Bemerkung</th><th></th></tr></thead><tbody>${L.map(zeile).join('')}</tbody></table>` : '<p class="leer">Keine Termine.</p>';
   const gruppen = ANSICHT === 'phase' ? [...P.map(p => [PH.reiterName(p), T.filter(t => t.vorgang === p.id)]), ['Ohne Schritt', T.filter(t => !t.vorgang || !P.some(p => p.id === t.vorgang))]].filter(([, L]) => L.length)
     : [['Kommend', T.filter(t => (t.datum || '') >= h)], ['Vergangen', T.filter(t => (t.datum || '') < h).reverse()]];
@@ -32,7 +33,7 @@ export async function terminDialog(t = null, vor = {}) {
   const AN = au ? F.auftragAnlagen(au) : (vor.anlage ? [vor.anlage] : []);
   // Vorgabe 19.12.2026 (22:20): Zweck aus dem Schritt, aus dem der Termin angelegt wird; die Anlage, wenn der Auftrag nur eine hat
   const ph0 = vor.vorgang ? P.find(p => p.id === vor.vorgang) : null, zweck = VB.terminZweck(ph0?.art, F.terminArten('anlage'));
-  const w = { art: zweck || 'Sonstiges', datum: heute(), techniker: au?.techniker || '', ...(AN.length === 1 ? { anlage: AN[0] } : {}), ...(vor.vorgang && !vor.anlage && hol(vor.vorgang)?.anlage ? { anlage: hol(vor.vorgang).anlage } : {}), ...vor, ...(t || {}), wdh: '' };   // aus einer Phase: deren Anlage
+  const w = { art: zweck || 'Sonstiges', datum: heute(), techniker: ZW.vorschlag(au, vor.anlage || hol(vor.vorgang)?.anlage || (AN.length === 1 ? AN[0] : ''), S.benutzer?.name), ...(AN.length === 1 ? { anlage: AN[0] } : {}), ...(vor.vorgang && !vor.anlage && hol(vor.vorgang)?.anlage ? { anlage: hol(vor.vorgang).anlage } : {}), ...vor, ...(t || {}), wdh: '' };   // aus einer Phase: deren Anlage
   let id = null;
   const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin', `<div class="raster">${felder([['art', 'Art', 'liste', { werte: F.terminArten('anlage'), pflicht: true }], ['datum', 'Datum', 'datum', { pflicht: true }],
       ['zeit', 'Uhrzeit von', 'zeit'], ['bis', 'bis', 'zeit'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }],

@@ -9,6 +9,27 @@
   {"id": "p6", "name": "Kreis B", "zusammengefuehrt": "p5"}
  ],
  "kanon": {"p1": "k1", "k1": "k1", "p2": "p2", "p3": "p2", "p4": "k4", "fremd": "fremd"},
+ "zuordnung": {
+  "_": "29.12.2026: Techniker ohne eingetragenes Konto gehören zum gleichnamigen Konto (Name oder andere Schreibweise), sofern das eindeutig ist.",
+  "personen": [
+   {"id": "q1", "name": "Kiefer Curt"},
+   {"id": "q2", "name": "C. Kiefer", "aliase": ["Curt Kiefer"]},
+   {"id": "q3", "name": "Dora Müller"},
+   {"id": "q4", "name": "Emil Esche"},
+   {"id": "q5", "name": "Emil Esche", "konto": "e2"},
+   {"id": "q6", "name": "Frida Fichte"},
+   {"id": "q7", "name": "G. Ginster", "zusammengefuehrt": "q1"},
+   {"id": "q8", "name": "Hans Hasel"},
+   {"id": "q9", "name": "Ida Ilex", "aliase": ["I. Ilex"], "konto": "i1"},
+   {"id": "q10", "name": "I. Ilex"},
+   {"id": "q11", "name": "Curt Kiefer", "aliase": ["Dora Müller"]}
+  ],
+  "konten": [
+   {"id": "c1", "name": "Curt Kiefer"}, {"id": "d1", "name": "Dora Mueller"}, {"id": "e1", "name": "Emil Esche"}, {"id": "e2", "name": "Emil E."},
+   {"id": "h1", "name": "Hans Hasel"}, {"id": "h2", "name": "Hasel Hans"}, {"id": "i1", "name": "Ida Ilex"}
+  ],
+  "kanon": {"q1": "c1", "q2": "c1", "q3": "d1", "q4": "e2", "q5": "e2", "q6": "q6", "q7": "c1", "q8": "q8", "q9": "i1", "q10": "i1", "q11": "q11", "c1": "c1"}
+ },
  "dienste": [
   {"id": "d2", "von": "2027-01-08T14:00", "bis": "2027-01-15T08:00", "person": "p3", "name": "B. Buche"},
   {"id": "d1", "von": "2027-01-01T14:00", "bis": "2027-01-08T08:00", "person": "p1", "name": "Anna Amsel"},

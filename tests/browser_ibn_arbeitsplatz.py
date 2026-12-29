@@ -15,7 +15,7 @@ try:
         pg.wait_for_selector("#ph-abschnitte a")   # 16.12.2026 (1.0a): IBN als Phase des internen Auftrags
         nav = " ".join(pg.locator("#ph-abschnitte a").evaluate_all("l => l.map(e => e.textContent)"))
         L.pruefe(all(x in nav for x in ("Angaben", "Anlage", "Bericht")), "Abschnitte Angaben (bisher „Überblick“, Auftragskette Stufe 1 (19.12.2026, gewollte Änderung)) · Anlage · Bericht vorhanden", nav)
-        ibn_zu(pg, "anlage"); pg.wait_for_selector("#ia-matrix")
+        ibn_zu(pg, "anlage"); pg.click('#ia-reiter [data-r="mg"]'); pg.wait_for_selector("#ia-matrix")
         L.pruefe(pg.locator('#ia-matrix .mzeile[data-mg="1"] .marke').first.inner_text() == "Bestand", "MG 1 mit Marke „Bestand“")
         L.pruefe(pg.locator('#ia-matrix .mz.ent-bestand').count() == 3, "drei Bestandsmelder gesperrt")
         pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #mw-bis", "4"); ok(pg)
@@ -26,30 +26,32 @@ try:
         L.pruefe([g["mg"] for g in a["gruppen"]] == [1] and len(a["gruppen"][0]["melder"]) == 3, "a.gruppen bleibt unverändert", a["gruppen"])
         L.pruefe("eg_1" in pr and "eg_2" in pr and pr["eg_1"]["melder"]["2"]["status"] == "umbau" and len(pr["eg_2"]["melder"]) == 4, "IBN hat getrennte Felder eg_1 und eg_2", list(k for k in pr if k.startswith("eg_")))
         pg.click('#ia-reiter [data-r="netz"]'); pg.click('[data-a="iaListeNeu"][data-l="netz"]'); pg.fill("dialog[open] #f-ort", "UV 2. OG"); ok(pg)
-        expect(pg.locator('table[data-liste="netz"]')).to_contain_text("UV 2. OG"); L.gut("Netzteil im Entwurf angezeigt"); pg.click('#ia-reiter [data-r="mg"]')
+        expect(pg.locator('.sl[data-liste="netz"]')).to_contain_text("UV 2. OG"); L.gut("Netzteil im Entwurf angezeigt"); pg.click('#ia-reiter [data-r="mg"]')
         L.pruefe(len(hol(pg, "a1")["netz"]) == 1, "Netzteil im Entwurf nicht in a.netz")
         pg.click('[data-a="iaHolen"]'); pg.click('dialog[open] .gwchip[data-mg="1"]'); pg.check('dialog[open] input[name="ih-melder"][value="nur"]'); pg.fill("dialog[open] #ih-von", "3"); pg.select_option("dialog[open] #f-art", "getauscht"); ok(pg)
         expect(pg.locator('#ia-matrix [data-k="1/3"]')).to_have_class(re.compile("ent-getauscht")); L.gut("Melder per Dialog als getauscht gekennzeichnet")
         if os.environ.get("IBN_TEIL") == "A2":
             raise SystemExit
         # ---------------- A4: Notizen
-        ibn_zu(pg, "kopf"); pg.wait_for_selector("#ib-notizen")
+        ibn_zu(pg, "kopf"); L.pruefe(pg.locator("#ib-notizen").count() == 0, "IBN mit Auftrag: keine Notizkarte in den Angaben (29.12.2026)"); pg.evaluate("() => { location.hash = location.hash.replace(/(phase-[^/]+).*$/, '$1/notizen'); }"); pg.wait_for_selector("#au-notizen")
         # 16.12.2026 (1.0a): die IBN hat einen (internen) Auftrag – To-dos stehen dort unter „Aufgaben“, die Notiz-Art „To-do“ entfällt hier
-        L.pruefe(pg.locator('#no-art option[value="todo"]').count() == 0, "IBN mit Auftrag: keine Notiz-Art To-do (Aufgaben im Auftrag)")
+        L.pruefe(pg.locator('#au-notizen [name=nz-art][value="todo"]').count() == 0, "IBN mit Auftrag: keine Notiz-Art To-do (Aufgaben im Auftrag)")
         for art, text in (("frei", "Schlüssel beim Hausmeister"), ("protokoll", "Melder 3/4 neu beschriftet")):
-            pg.select_option("#no-art", art); pg.fill("#no-text", text); pg.click('[data-a="noNeu"]')
-            expect(pg.locator("#ib-notizen")).to_contain_text(text)
+            pg.check('#au-notizen [name=nz-art][value="bem"]'); pg.fill("#au-notizen .nz-text", text); pg.click('#au-notizen [data-a="nzNeu"]')
+            expect(pg.locator("#au-notizen .nz-listen")).to_contain_text(text)
+            if art == "protokoll":      # 29.12.2026 (gewollte Änderung): Bemerkung mit Haken „ins Protokoll“ statt eigener Notizart
+                pg.check("#au-notizen li:has-text('%s') [data-c=\"nzProt\"]" % text)
         L.gut("zwei Notizen angelegt")
         pr = hol(pg, pid); no = [v for k, v in pr.items() if k.startswith("no_")]
         L.pruefe(len(no) == 2 and {n.get("art") for n in no} == {"frei", "protokoll"}, "Notizen als eigene Felder no_<id>", no)
         if os.environ.get("IBN_TEIL") == "A4":
             raise SystemExit
         # ---------------- A5: Prüfung über die Melder-Matrix (Prüfumfang)
-        ibn_zu(pg, "pruefung"); pg.wait_for_selector("#ip-matrix")
+        pg.evaluate("p => { location.hash = '#/ibn/' + p + '/pruefung'; }", pid); pg.wait_for_selector("#ip-matrix")
         n = pg.locator("#ip-matrix .mz").count()
         L.pruefe(n == 6, "Prüfliste zeigt nur den Prüfumfang (4 neu + 1 Umbau + 1 getauscht)", n)
         pg.click('#ip-matrix [data-a="ibGruppeAlle"][data-mg="2"]')
-        expect(pg.locator("dialog[open]")).to_contain_text("Reihenfolge entspricht der Nummernfolge"); ok(pg)
+        expect(pg.locator("dialog[open]")).to_contain_text("Erfasst wird die Nummernfolge"); ok(pg)
         pr = hol(pg, pid); m2 = pr.get("m_2", {})
         L.pruefe([m2[str(i)]["pos"] for i in range(1, 5)] == sorted(m2[str(i)]["pos"] for i in range(1, 5)) and len(m2) == 4, "Sammelhaken setzt pos aufsteigend in m_2", m2)
         pg.click('#ip-matrix [data-k="1/2"]')
@@ -88,7 +90,7 @@ try:
         speichere(pg, "pruefung", pid3, {"eg_1": {"mg": 1, "art": "ORM", "typ": "auto", "text": "Flur EG", "ring": "1", "bestand": True, "melder": {"1": {"nr": 1, "status": "entfaellt"}, "2": {"nr": 2, "status": "bestand"}, "3": {"nr": 3, "status": "bestand", "tauschTs": m3.get("tauschTs")}}}})
         pg.goto(U.host + "/#/ibn/%s/abschluss" % pid3); pg.wait_for_selector("#ibab"); pg.select_option("#ia-ergebnis", index=1)
         pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]")
-        expect(pg.locator("dialog[open]")).to_contain_text("entfällt"); L.gut("Rückfrage zu entfallenden Meldern")
+        expect(pg.locator("dialog[open]")).to_contain_text("fehlt in der importierten Liste"); L.gut("Rückfrage zu entfallenden Meldern")
         pg.locator("dialog[open] [data-entf]").first.check(); ok(pg)
         pg.wait_for_selector("dialog[open]"); ok(pg)
         warte(pg, "document.querySelector('iframe.protokoll, #ib-protokoll')", 10000)   # 16.12.2026 (2.6): IBN verlinkt das Protokolldokument

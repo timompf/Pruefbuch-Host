@@ -88,7 +88,7 @@ with sync_playwright() as p:
 
     # ------------------------------------------------ Einsatz ohne Auftrag → interner Auftrag IA + JJ + KW + nnnn
     pg.goto(URL + "/#/anlage/a1/einsaetze"); pg.click("#an-vorgang > summary"); pg.click('#an-vorgang [data-art="instandsetzung"]')
-    d = pg.locator("dialog[open]"); expect(d.locator("#f-art option")).to_have_count(6)      # fünf Einsatzarten + „bitte wählen“ (16.12.2026: Errichtung entfällt; Teil F, 19.12.2026: SV-Begleitung ist in der Sachverständigenabnahme aufgegangen)
+    d = pg.locator("dialog[open]"); expect(d.locator("#f-art option")).to_have_count(7)      # sechs Einsatzarten (29.12.2026: mit Aufschaltung) + „bitte wählen“ (16.12.2026: Errichtung entfällt; Teil F, 19.12.2026: SV-Begleitung ist in der Sachverständigenabnahme aufgegangen)
     d.locator("#f-art").select_option("instandsetzung"); d.locator("#f-titel").fill("Neubau Halle 2"); ok(pg)
     expect(pg.locator(".phasenkopf")).to_be_visible(); expect(pg.locator("#haupt h1, .phasenkopf h2", has_text="Instandsetzung").first).to_be_visible()   # 1.9.0: Phasenreiter; seit 20.12.2026 steht der Name im internen Auftrag mit einem Vorgang nur im Seitentitel
     e1 = vid(pg)
@@ -105,7 +105,7 @@ with sync_playwright() as p:
     expect(pg.locator("h2", has_text="Teilnehmer")).to_be_visible()   # 1.9.0: Unterweisung mit Teilnehmern
     assert pg.locator("text=Einweisung / Unterweisung").count() == 0
     # Auftragsseite: Reiter
-    pg.goto(URL + "/#/auftraege"); expect(pg.locator("#vgtab a")).to_have_count(7)              # 21.12.2026: dazu „Änderungsvorschläge“; 16.12.2026: ohne „Errichtung“; seit 1.5.3: Vorgänge mit sechs Unterreitern, seit 1.6.0 dazu „Klärungsliste“ (ab Projektleiter)
+    pg.goto(URL + "/#/auftraege"); expect(pg.locator("#vgtab a")).to_have_count(8)              # 29.12.2026: dazu „Aufschaltung“; 21.12.2026: dazu „Änderungsvorschläge“; 16.12.2026: ohne „Errichtung“; seit 1.5.3: Vorgänge mit sechs Unterreitern, seit 1.6.0 dazu „Klärungsliste“ (ab Projektleiter)
     expect(pg.locator("p.leer", has_text="Keine Aufträge")).to_be_visible()                      # interne stehen nicht bei den Aufträgen
     pg.locator('[data-c="auFilter"]').select_option("intern"); expect(pg.locator("tr", has_text=au["nummer"])).to_be_visible()
     pg.locator('#vgtab [data-t="instandsetzung"]').click(); expect(pg.locator("tr", has_text="Neubau Halle 2")).to_be_visible(); expect(pg.locator("table.liste").first.locator("tbody tr")).to_have_count(1)
@@ -119,7 +119,7 @@ with sync_playwright() as p:
         d.locator("#au-posneu").click(); z = d.locator("#au-pos tr").nth(i)
         z.locator('[data-f="anz"]').fill(anz); z.locator('[data-f="artikel"]').fill(art); z.locator('[data-f="ep"]').select_option(ep)
     ok(pg); pg.wait_for_timeout(400)
-    zeile = pg.locator("tr", has_text="2026-0815"); expect(zeile.locator(".epmarke")).to_have_text("+ 1 EP"); expect(zeile).to_contain_text("Handfeuermelder"); expect(zeile).to_contain_text("EP beauftragt")
+    zeile = pg.locator("tr", has_text="2026-0815"); expect(zeile).to_contain_text("geplant"); zeile.locator(".za-mehr summary").click()      # 29.12.2026: Positionen stehen unter „Material“, Bearbeiten unter „⋯“
     zeile.locator('[data-a="auftragBearb"]').click(); d = pg.locator("dialog[open]")
     expect(d.locator("#auvg")).to_contain_text("Noch keine Vorgänge"); expect(d.locator('#au-pos tr').nth(1).locator('[data-f="ep"]')).to_have_value("ep")
     d.locator('[data-auvgneu="abnahme"]').click()
@@ -132,7 +132,7 @@ with sync_playwright() as p:
     pg.fill("#es-svName", "Dr. Prüf, TÜV"); pg.locator("#es-svName").dispatch_event("change"); pg.fill("#es-svDatum", time.strftime("%Y-%m-%d")); pg.locator("#es-svDatum").dispatch_event("change")
     pg.select_option("#es-svErgebnis", "ohne Mängel"); pg.wait_for_timeout(200)
     pg.locator('[data-a="esAbschluss"]').click(); ok(pg); toast(pg, "Einsatz abgeschlossen")
-    pg.goto(URL + "/#/auftraege"); pg.locator("tr", has_text="2026-0815").locator('[data-a="auftragBearb"]').click()
+    pg.goto(URL + "/#/auftraege"); pg.locator("tr", has_text="2026-0815").locator(".za-mehr summary").click(); pg.locator("tr", has_text="2026-0815").locator('[data-a="auftragBearb"]').click()
     expect(pg.locator("dialog[open] #auvg li")).to_have_count(1); expect(pg.locator("dialog[open] #auvg")).to_contain_text("abgeschlossen"); pg.locator("dialog[open] [data-zu]").first.click()
     # Übergabe verweist auf die Abnahme
     pg.goto(URL + "/#/anlage/a1/einsaetze"); pg.click("#an-vorgang > summary"); pg.click('#an-vorgang [data-art="instandsetzung"]'); d = pg.locator("dialog[open]")
@@ -228,10 +228,10 @@ with sync_playwright() as p:
         return json.loads(urllib.request.urlopen(r).read())
     api("/api/benutzer", {"login": "tom", "name": "Tom Tech", "rolle": "Techniker", "passwort": "start12345"})
     pg.goto(URL + "/#/einstellungen/benutzer"); pg.locator("tr", has_text="Tom Tech").locator('[data-a="bnRechte"]').click(); d = pg.locator("dialog[open]")
-    expect(d.locator("[data-rct]")).to_have_count(4); expect(d.locator("[data-rcw]")).to_have_count(9); d.locator("#rc-alle").uncheck(); d.locator('[data-rcw="abnahme"]').select_option("")   # Teil F (19.12.2026, gewollt): die Tätigkeit „Errichtung / Montage“ entfällt
+    expect(d.locator("[data-rct]")).to_have_count(4); expect(d.locator("[data-rcw]")).to_have_count(10); d.locator("#rc-alle").uncheck(); d.locator('[data-rcw="abnahme"]').select_option("")   # Teil F (19.12.2026, gewollt): die Tätigkeit „Errichtung / Montage“ entfällt
     d.locator("#rc-herneu").click(); z = d.locator("#rc-her tbody tr").first; z.locator('[data-hr="h"]').fill("Hekatron"); z.locator('[data-hr="m"]').fill("Integral IP"); z.locator('[data-hr="t"][value="inspektion"]').check(); ok(pg); toast(pg, "Rechte gespeichert")
     rc = [u for u in api("/api/benutzer")["liste"] if u["login"] == "tom"][0]["rechte"]
-    assert rc["taetigV"] == 3 and "abnahme" not in rc["taetig"] and rc["taetigHer"] == {"Hekatron|Integral IP": ["inspektion"]}, rc
+    assert rc["taetigV"] == 4 and "abnahme" not in rc["taetig"] and rc["taetigHer"] == {"Hekatron|Integral IP": ["inspektion"]}, rc
     expect(pg.locator("tr", has_text="Tom Tech")).to_contain_text("eigene Tätigkeiten für Hekatron Integral IP")
     pg.goto(URL + "/#/einstellungen/abgleich/kopplung"); pg.locator('[data-a="bnZugang"]').click();   # 22.12.2026 (gewollt): Kopplungscode unter „Kopplung“
     pg.locator("dialog[open] #kp-los").click(); expect(pg.locator("dialog[open] #kp-code")).to_be_visible()   # seit 1.5: Einmal-Code je Konto (ausführlich: browser_kopplung.py)

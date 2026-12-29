@@ -24,9 +24,11 @@ class ImportFehler(Exception):
 
 
 def text_aus(b: bytes) -> str:
-    """Text einer Datei: UTF-16 (mit BOM), UTF-8 (auch mit BOM) oder sonst Windows-1252."""
+    """Text einer Datei: UTF-16 (mit oder ohne BOM), UTF-8 (auch mit BOM) oder sonst Windows-1252."""
     if b[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return b.decode("utf-16", "replace")
+    if len(b) > 3 and b[0] and not b[1] and b[2] and not b[3]:   # UTF-16 ohne Kennung am Anfang (DataCenter)
+        return b.decode("utf-16-le", "replace")
     try:
         return b.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -438,7 +440,7 @@ def _nf_rolle(t):
     x = re.sub(r"[\s\-_]", "", str(t or "").lower())
     if re.search(r"dkm|hand|callpoint", x):
         return None
-    if "steuer" in x:
+    if re.search(r"steuer|relay|relais", x):   # 29.12.2026: Relaismodule sind Steuerungen
         return "steuerung"
     if re.search(r"akust|sounder|beacon|strobe", x):
         return "signalgeber"
@@ -605,6 +607,7 @@ INSPIRE_TYP = {"CLIP-OPT": "ORM", "CLIP-MULTI": "O/T", "CLIP-HEAT": "T", "CLIP-M
 INSPIRE_ZONE = {"detection_zone": "Meldegruppe", "alarm_zone": "Alarmzone", "control_zone": "Steuerzone"}
 INSPIRE_GERAET_AUS = {"address", "brand", "model", "serial_number", "family", "blink_mode", "type_code", "remote_LED"}
 # Steckplätze ohne Geräte-Vorschlag (werden ausgewertet bzw. sind Teil der Zentrale)
+INSPIRE_UEBERW = {"true": {"ueberw": "Ja"}, "false": {"ueberw": "Nein"}}   # is_monitored → „Leitung überwacht“
 INSPIRE_STECKPLATZ_BEKANNT = {"main_cpu_module", "fire_loop_modules", "serial_interface_module", "input_output_module",
                               "fare_fre_module", "fat_fbf_module", "charger_module"}
 
@@ -748,7 +751,7 @@ def inspire_zip(b: bytes):
 
     gesehen, unbekannt, panels = set(), {}, 0
 
-    def teilnehmer(zentrale, ring, adr, sort, rolle, typ, innen, ort_uids, kanal=None, zweck=None):
+    def teilnehmer(zentrale, ring, adr, sort, rolle, typ, innen, ort_uids, kanal=None, zweck=None, sg=None):
         (zart, znr), zuid = zone_von(_a(innen, "uid"), *ort_uids)
         nr = _int(_ktext(innen, "number_in_zone")) if innen is not None else None
         ort = next((texte[u] for u in ort_uids if u in texte), "") or (texte.get(zuid, "") if zuid else "")
@@ -764,10 +767,17 @@ def inspire_zip(b: bytes):
             t["kanal"] = kanal
         if zweck:
             t["zweck"] = zweck
+        if sg:
+            t["sg"] = sg
         t["topologieSicher"] = False
         t["_sort"] = sort
         P["teilnehmer"].append(t)
         return t, zart, znr, nr, zuid
+
+    def uebertragung(zentrale, slot, zweck, typ, k, text):
+        t = teilnehmer(zentrale, "", f"Steckplatz {slot or '?'} {zweck}", (_int(slot) or 0, 3, 0), "steuerung", typ, k, [_a(k, "uid")], zweck=zweck,
+                       sg={"anschluss": f"Steckplatz {slot or '?'} · {zweck}"})[0]
+        t["ort"] = t["ort"] or text
 
     def melderzeile(t, zart, znr, nr, zuid, tc, ring):
         typ = INSPIRE_TYP.get(tc.upper()) or notifier_typ(tc)
@@ -821,7 +831,7 @@ def inspire_zip(b: bytes):
                     ka = _int(_a(c, "channel_id"))
                     kt = _ln(k.tag)
                     if kt == "alarm_output":
-                        rolle, zweck = "signalgeber", None
+                        rolle, zweck = "signalgeber", _ktext(k, "alarm_output_type") or None
                     elif kt in ("fire_protection_output", "control_output"):
                         rolle, zweck = "steuerung", _ktext(k, "fire_protection_type") or None
                     elif "input" in kt:
@@ -830,13 +840,17 @@ def inspire_zip(b: bytes):
                         rolle, zweck = "modul", None
                         unbekannt[f"Kanal „{kt}“ (als Modul übernommen)"] = 1
                     teilnehmer(zentrale, ring, f"M{adr}.{ka}" if mehr and ka is not None else f"M{adr}", (adr, 1, ka or 0), rolle,
-                               _ln(c.tag), k, [_a(k, "uid"), _a(d, "uid")], kanal=ka, zweck=zweck)
+                               _ln(c.tag), k, [_a(k, "uid"), _a(d, "uid")], kanal=ka, zweck=zweck,
+                               sg=INSPIRE_UEBERW.get(_ktext(c, "is_monitored").lower()) if rolle in ("steuerung", "signalgeber") else None)
         # Steckplätze der Zentrale
         for m in module:
             mt = _ln(m.tag)
             slot = _ktext(m, "slot")
             if mt == "fare_fre_module":
                 P["geraete"].append({"kat": "fwp", "unterart": "ÜE", "bez": "Ansteuerung ÜE (FARE/FRE)", "typ": ""})
+                for kt, zw, text in (("fare_output", "FARE", "ÜE: Brand"), ("fre_output", "FRE", "ÜE: Störung")):   # 29.12.2026: Übertragungen als Steuerungen
+                    for k in (e for e in m.iter() if _ln(e.tag) == kt):
+                        uebertragung(zentrale, slot, zw, mt, k, text)
             elif mt == "fat_fbf_module":
                 P["geraete"].append({"kat": "fwp", "unterart": "FAT", "bez": "Feuerwehr-Anzeigetableau (FAT/FBF-Modul)", "typ": ""})
                 P["geraete"].append({"kat": "fwp", "unterart": "FBF", "bez": "Feuerwehr-Bedienfeld (FAT/FBF-Modul)", "typ": ""})
@@ -852,6 +866,8 @@ def inspire_zip(b: bytes):
                 P["hin"].append(f"Zentrale {zentrale}: Steckplatz {slot or '?'} „{mt}“ wird nicht ausgewertet.")
             if any(_ln(e.tag) == "keysafe" for e in m.iter()):
                 P["geraete"].append({"kat": "fwp", "unterart": "FSD", "bez": "Feuerwehr-Schlüsseldepot (Keysafe-Anschluss)", "typ": ""})
+                for k in (e for e in m.iter() if _ln(e.tag) == "keysafe"):
+                    uebertragung(zentrale, slot, "KEYSAFE", mt, k, "Feuerwehr-Schlüsseldepot")
             # Kanäle der Zentrale (Ein-/Ausgabemodul): Steuerausgänge und Eingänge ohne Ring
             if mt == "input_output_module":
                 for ch in (e for e in m.iter() if _ln(e.tag) == "channel"):

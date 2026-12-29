@@ -16,6 +16,13 @@ t(T.find(x => x.top === 12).rolle === 'eingang', 'BxEingang → Eingang');
 const asd = T.find(x => x.top === 2 && x.ring === '2');
 t(asd.rolle === 'melder' && asd.mg === 5 && asd.nr === 1, 'Mehrfachgerät: erster Melder');
 t(P.rows.filter(r => r[0] === '5').length === 2 && P.rows.length === 1 + 4, 'Vorschau: je Melder eine Zeile (auch beide Melder eines ASD)', P.rows);
+{ const Q = X.integralLesen(xml.replace('<Ausgang ElementNumber="65535" relPos="1"/>', '<Ausgang ElementNumber="1101" relPos="1"/>').replace('<BxEingang ElementNumber="65535" relPos="1"/>', '<BxIomAusgang ElementNumber="1199" relPos="1"/>'));
+  t(JSON.stringify(Q.steuerungen.map(s => [s.nr, s.zentrale, s.ring, s.pos, s.anschluss])) === JSON.stringify([['1101', '1', '2', 13, 'Ring 2 · Adresse 13 · BX-REL4 · Ausgang 1'], ['1102', '1', '2', 13, 'Ring 2 · Adresse 13 · BX-REL4 · Ausgang 2'], ['1200', '1', '2', 12, 'Ring 2 · Adresse 12 · BX-OI3 · Ausgang 1']]), 'jeder benutzte Ausgang ist eine Steuerung', Q.steuerungen);
+  t(Q.teilnehmer.length === 5 && Q.teilnehmer.find(x => x.top === 12).rolle === 'eingang', 'Teilnehmer unverändert');
+  const G = await import(pathToFileURL(BASIS + '/web/js/steuergruppen.js').href), V = G.importVorschlag(Q, { mitGruppen: true }), F = G.freigeben(V.gruppen, V.tn);
+  t(JSON.stringify(F.map(g => [g.gruppe, g.nr, g.schalt || '', g.znr]).sort()) === JSON.stringify([['Steuerung 1101', '1101', 'potentialfrei', '1'], ['Steuerung 1102', '1102', 'potentialfrei', '1'], ['Steuerung 1200', '1200', '', '1']]), 'Vorschlag: drei Steuerungen nach Nummer', F); }
+{ const M = '<r><SlaveeepromData LoopNumber="1" SCU="1"><BX-O2I4 TopAddress="9"><BxEingang ElementNumber="20" relPos="0"/><BxEingang ElementNumber="21" relPos="1"/><BxIomAusgang ElementNumber="65535" relPos="4"/><BxIomAusgang ElementNumber="40" relPos="5"/></BX-O2I4></SlaveeepromData></r>', Q = X.integralLesen(M);
+  t(Q.teilnehmer[0].nr === 41 || Q.teilnehmer[0].nr === 21, 'Nummern zählen ab 1', Q.teilnehmer); t(Q.steuerungen.length === 1 && Q.steuerungen[0].nr === '41' && /Ausgang 2$/.test(Q.steuerungen[0].anschluss), 'Ausgang: der wievielte des Moduls, Eingänge zählen nicht mit', Q.steuerungen); }
 t(X.integralLesen('<root><x/></root>') === null && X.integralLesen('Nummer;Typ') === null, 'anderes Format → null');
 
 // Import & Zentrale (Plan 20.12.2026, Task 3): Baugruppen der Zentralen (LoopNumber 0)

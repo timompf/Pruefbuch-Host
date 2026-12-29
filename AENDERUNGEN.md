@@ -5,6 +5,178 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.32.0 – Aufträge, Geräte und Anlagen schneller erfassen, Aufschaltung, Lautsprecherverzeichnis (29.12.2026)
+
+**Zuerst den Server aktualisieren, danach App und Laptops.** Anlagen, deren Melder aus Hekatron-Teilnehmerdaten als XML stammen, bitte prüfen (Abschnitt „Import mit echten Herstellerdateien geprüft“).
+
+### Aufträge übersichtlicher (29.12.2026)
+- **Ein Stand, überall gleich:** geplant, läuft, pausiert, fertig (Auftrag: fertig gemeldet, abgeschlossen) mit einer Farbe je Stand. Rot steht nur für Überfälliges, Dringendes und Mängel. „Arbeiten“ gilt erst als fertig, wenn Nachweise und Aufgaben erledigt sind.
+- **Übersicht des Auftrags neu:** Die Karte „Als Nächstes“ führt mit „Weiterarbeiten“ in den Schritt, der dran ist. Kacheln zeigen Aufgaben, Mängel, Termine, Stunden, Material und Dokumente. Das Material steht nicht mehr in den Kopfdaten. Auftragsdaten sind eingeklappt.
+- **Notizen sind ein eigener Punkt beim Auftrag** und nicht mehr in den einzelnen Schritten. Dort stehen alle Einträge; „Gehört zu“ ordnet neue Einträge dem Auftrag oder einem Schritt zu. Der Knopf „Notizen“ im Kopf jedes Schritts bleibt.
+- **Auftragsliste kompakter:** je Auftrag eine Zeile mit Schritt, nächstem Termin, Frist, Techniker und Stand; „Bearbeiten“, „Laufzettel“ und „Archivieren“ liegen unter „⋯“. Am Handy kurze Karten, Filter hinter einem Knopf.
+- **Mehr Platz in den Schritten:** Der Kopf ist am PC eine Zeile. In den Prüfpunkten im Auftrag steht die Wahl des Abschnitts oben mit Fortschritt; die dritte Spalte entfällt.
+- **„Zeit starten“ und „Zeit pausieren“** statt „Starten“ und „Pausieren“.
+- **Abschluss geordnet:** offene Punkte in zwei Gruppen mit je einem Knopf, Erledigtes eingeklappt. Solange etwas offen ist, ist „Fertig melden“ die Hauptaktion und „Trotzdem abschließen …“ steht daneben.
+- **Zeiten und Material am Handy als Zeilen:** antippen zeigt die Einzelheiten, der Haken „nachgewiesen“ hat Daumengröße.
+- **Tastatur und Vorlesen:** Der Fokus springt nach dem Wechsel zum neuen Inhalt, der Fenstertitel nennt Abschnitt und Auftrag, „Zum Inhalt“ überspringt die Leiste links.
+- **Umbrüche auch in den neuen Eingabetabellen:** Notizen an Geräten und Anlagen und Bemerkungen in der Steuermatrix lassen sich mehrzeilig schreiben (`web/js/mehrere.js`, `web/js/anlagelisten.js`, `web/js/steuerdialog.js`, `web/js/anlage.js`).
+- Dateien: `web/js/kette.js`, `web/js/heute.js`, `web/js/auftrag.js`, `web/js/auftragsblatt.js`, `web/js/auftragsbuch.js`, `web/js/auftragsnav.js`, `web/js/abschlussauftrag.js`, `web/js/phasen.js`, `web/js/phasenteile.js`, `web/js/notizenui.js`, `web/js/vorortui.js`, `web/js/ibn.js`, `web/js/meinbereich.js`, `web/js/app.js`, `web/app.css`, `web/wiki.json`.
+
+### Geräte wie im Geräteverzeichnis (29.12.2026)
+- **Eingabezeile in der Geräteliste:** Art, Hersteller, Typ, Bezeichnung, Anzahl und VdS-Nummer nebeneinander. In jede Spalte lässt sich tippen, die anderen bieten dann nur Passendes an. Enter legt das Gerät an. Gleich in Anlagentechnik und Vorgang.
+- **App:** Statt langer Klapplisten öffnet sich eine Auswahl über die ganze Höhe mit Suche; je Eintrag Typ, Hersteller, Beschreibung und VdS-Nummer.
+- **„Geräte“ ist der erste Reiter** der Anlagentechnik (bisher „Geräteaufstellung“, letzter Reiter) und der Anlage im Vorgang. Die Liste ist nach Kategorie geordnet.
+- **Prüfpunkte folgen den Geräten:** Fehlt ein Gerät in der Liste, sind seine Punkte in Wartung, Inspektion und Inbetriebnahme ausgeblendet. Jeder lässt sich in der Prüfung einblenden und ausfüllen, sonst steht er im Protokoll als „Nicht vorhanden“. Solange aus einer Gruppe (Feuerwehrperipherie, Signalgeber, Sondermelder) nichts erfasst ist, bleibt alles sichtbar; „Keine vorhanden“ blendet die Gruppe aus.
+- **Ergänzt an anderer Stelle:** Eine Zentrale bringt ihr internes Netzteil mit, eine weitere bekommt die nächste Nummer, eine ÜE schaltet die Übertragung der Anlage ein.
+- **Behoben:** „Nicht vorhanden“ gesetzte Punkte fehlten im Protokoll einer abgeschlossenen Prüfung.
+- **Barrierefreiheit:** Techniker-Auswahl der Termine und Zeile „Abschnitte“ am Handy haben passende Namen für Vorlesehilfen.
+- **Wartungsfelder Q1 bis Q4:** Die kleine Beschriftung ist hell und dunkel besser lesbar.
+- Dateien: `web/js/geraetetabelle.js`, `web/js/geraetewahl.js`, `web/js/punktgeraete.js` (neu), `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/anlagelisten.js`, `web/js/fach.js`, `web/js/pruefung.js`, `web/js/ibn.js`, `web/js/dokument.js`, `web/js/listen.js`, `web/js/auftragsnav.js`, `web/js/app.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`; Tests `tests/geraetewahl_test.mjs`, `tests/punktgeraete_test.mjs`, `tests/browser_geraetetabelle.py`.
+
+### Lautsprecherverzeichnis und Nummern aus Planbildern (29.12.2026)
+- **Pläne als JPEG, PNG, Foto oder Scan:** „Melder erkennen“ liest die Nummern jetzt auch aus Bildern und aus PDFs ohne lesbaren Text. Das geschieht auf dem Gerät, ohne Zusatzprogramm und ohne Verbindung. Nicht sicher gelesene Nummern stehen mit Bildausschnitt zum Berichtigen. Rote Schilder zwischen andersfarbigen gelten als Handfeuermelder.
+- **Lautsprecher erkennen:** Im Plan einer Sprachalarmanlage liest das Programm Linie und Nummer (z. B. K 3A/2) und macht daraus den Entwurf des Lautsprecherverzeichnisses. Marker kommen auf die Ebene „Lautsprecher“.
+- **Lautsprecherverzeichnis** (Anlagentechnik › Lautsprecherlinien, auch im Vorgang): je Linie Anzahl, Typ, A/B, Etage, Ort und Verstärker, dazu einzelne Lautsprecher. „Verzeichnis einlesen“ nimmt Word, Excel, CSV oder kopierte Zellen; „Als Word“ gibt es wie das Meldegruppenverzeichnis aus.
+- **Blockschaltbild aus den Linien:** je Linie ein Stich mit ihren Lautsprechern, anpassbar wie bei der Brandmeldeanlage. „Linien neu einlesen“ behält von Hand Geändertes.
+- **Hochladen:** „Nummern im Plan danach erkennen“ lässt sich abwählen. PDFs ohne Text werden feiner gespeichert, damit kleine Schrift lesbar bleibt.
+- **Word-Vorlagen** (Meldegruppenverzeichnis, Geräteverzeichnis, Laufzettel): Personennamen und Dateipfade aus den Dateieigenschaften entfernt; Aussehen und Inhalt unverändert.
+- Hilfe: „Lautsprecherverzeichnis“ (neu), „Pläne und Marker“, „Blockschaltbild und Ringliste“.
+- Dateien: `web/js/planlesen.js`, `web/js/planleser.js`, `web/js/planschrift.js`, `web/js/planbild.js`, `web/js/lautsprecher.js`, `web/js/lautsprecherui.js`, `web/js/lautsprecherplan.js`, `web/vorlagen/lautsprecherverzeichnis.docx`, `tools/planschrift/` (neu), `web/js/planerkennung.js`, `web/js/planerkennungui.js`, `web/js/planeditor.js`, `web/js/plaene.js`, `web/js/blockschaltbild.js`, `web/js/bsbeditor.js`, `web/js/dokumenteditor.js`, `web/js/word.js`, `web/js/mehrere.js`, `web/js/anlage.js`, `web/js/ibnanlage.js`, `lib/pdfwandler.py`, `server.py`, `web/app.css`, `web/sw.js`, `web/katalog.json`, `web/wiki.json`
+
+### Steuerungen und Steuergruppen (29.12.2026)
+- **Übersicht der Steuergruppen neu:** je Gruppe eine Zeile mit Nummer, Art, Auslöser, Ausgang und letzter Prüfung, geordnet nach Art. **Ein Klick klappt die Einzelheiten auf** und öffnet nicht mehr das Bearbeiten; „Bearbeiten“ ist ein eigener Knopf in der Zeile. „Angaben fehlen“ zeigt unvollständige Gruppen, ab zehn Gruppen gibt es eine Suche. Gleich in Anlagentechnik und Vorgang.
+- **Neue Steuerungsarten in Gruppen**, darunter eigene Arten für Übertragung Brand, Störung, Abschaltung, Sabotage und Technik. Ältere Einträge „ÜE-Meldung“ zeigt das Programm nach ihrer Meldung an. Eigene Arten: Einstellungen › Kataloge › Auswahllisten.
+- **Ausgang:** potentialfrei, 24 V, 12 V, 230 V schaltend oder Bus/Schnittstelle, dazu Strom, Kontaktart, Arbeits- oder Ruhestrom, Leitungsüberwachung, Rückmeldung, Nummer an der Zentrale und Ziel der Meldung. Der Dialog zeigt nur passende Felder.
+- **Import:** Esser, Hekatron, Hertek, Notifier NF und INSPIRE liefern je nach Datei Nummer, Art, Auslöser, Ausgang und Anschluss. Bekannte Auslöser kommen in die Steuermatrix. An vorhandenen Gruppen füllt der Import nur leere Felder.
+- **Übertragungsgeräte:** Die Meldung „Störung“ bekommt beim Anlegen gleich ihre Zuordnung in der Steuermatrix.
+- Wartung, Protokoll und Dokumente zeigen Nummer, Auslöser und Ausgang der Steuergruppe.
+- Dateien: `web/js/steuerarten.js`, `web/js/steuerdialog.js`, `web/js/steuerliste.js` (neu), `web/js/steuergruppen.js`, `web/js/sgkarte.js`, `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/importe.js`, `web/js/importzusammen.js`, `web/js/esserbericht.js`, `web/js/datacenter.js`, `web/js/integralxml.js`, `lib/importe.py`, `web/js/pruefung.js`, `web/js/protokoll.js`, `web/js/dokument.js`, `web/js/steuermatrixui.js`, `web/js/einstellungen.js`, `web/sw.js`, `web/app.css`, `web/wiki.json`
+
+### Import mit echten Herstellerdateien geprüft (29.12.2026)
+- **Behoben – Hekatron Integral, Teilnehmerdaten als XML:** Meldergruppen, Steuerungen und Eingänge kamen mit einer um 1 zu niedrigen Nummer an. **Anlagen, deren Melder aus dieser XML-Datei stammen, bitte prüfen;** CSV und DataCenter waren richtig.
+- **Behoben – DataCenter „Text“ (.txt):** Die Datei wird jetzt gelesen.
+- **Steuerungen ohne Text** („Steuerung 104“) bleiben einzelne Gruppen und stehen nach Nummer geordnet. Namen werden nicht mehr abgeschnitten, „kein Zusatztext“ ist kein Name mehr.
+- **Neue Arten:** Türsteuerung, Anzeige/Tableau, Musikabschaltung, Jalousie/Sonnenschutz und Reserve für nicht belegte Ausgänge. Der Import erkennt sie, dazu Brandschutztore, Hausruf, Wählgeräte und Signalgeber am Ringbus.
+- Eine Hekatron-Revisionsliste im Melder-Import nennt jetzt den richtigen Ort zum Einlesen.
+- Dateien: `web/js/integralxml.js`, `web/js/importe.js`, `web/js/steuergruppen.js`, `web/js/steuerarten.js`, `lib/importe.py`; Tests `tests/integralxml_test.mjs`, `tests/steuergruppen_test.mjs`, `tests/steuerarten_test.mjs`.
+
+### Netzteil-Dialog neu aufgebaut, Oberfläche geprüft (29.12.2026)
+- **Netzteil anlegen und bearbeiten:** Drei Abschnitte in Arbeitsfolge – Netzteil, Akku, Überbrückung. Messwerte, Sicherung und Bemerkung sind eingeklappt und öffnen sich, wenn etwas eingetragen ist. Am PC passt alles ohne Rollen auf den Schirm.
+- **Überbrückungszeit immer im Blick:** Das Ergebnis steht fest über den Knöpfen, mit Balken gegen die geforderte Zeit. Fehlt etwas, nennt die Zeile die fehlenden Angaben.
+- **Weniger Eingaben:** Betriebsspannung und Bemessungsfaktor sind mit einem Klick gewählt; 24 V und Faktor 1,25 sind vorgewählt.
+- **Behoben:** Enter auf einer Auswahl oder einem Kästchen konnte im Dialog „Löschen“ auslösen; es gilt jetzt immer der Hauptknopf.
+- **Ganze Oberfläche (PC, Handy, hell, dunkel):** Erledigte und stornierte Einträge sind besser lesbar, das × zum Schließen und kleine Kästchen besser zu treffen, fehlende Feldnamen für Vorlesehilfen ergänzt. Bericht: `docs/befunde/2026-12-29-oberflaeche.md`.
+- Dateien: `web/js/netzdialog.js` (neu), `web/js/angaben.js`, `web/js/anlage.js`, `web/js/anlagelisten.js`, `web/js/ibnanlage.js`, `web/js/kern.js`, `web/js/auftragsnav.js`, `web/js/planeditor.js`, `web/js/klaerungsansicht.js`, `web/js/notdienstseite.js`, `web/js/kunde.js`, `web/js/app.js`, `web/app.css`, `web/sw.js`.
+
+### Netzteil mit Zentrale verknüpfen (29.12.2026)
+- **Kästchen „Zentralennetzteil“:** Erst danach erscheint die Auswahl der Zentrale; ist nur eine frei, ist sie gleich gewählt. Das Netzteil einer Zentrale braucht weder Hersteller noch Typ. Zu jeder Zentrale gehört höchstens ein Netzteil; belegte Zentralen sind gesperrt und nennen ihr Netzteil. Die Übersichten der Netzteile und Geräte zeigen die Verknüpfung.
+- Eingelesene Netzgeräte werden gleich mit ihrer Zentrale verknüpft. Im Geräteverzeichnis zählt das Netzteil einer Zentrale nicht extra.
+- Dateien: `web/js/netzzentrale.js` (neu), `web/js/anlagelisten.js`, `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/importzentrale.js`, `web/js/geraete.js`, `web/sw.js`, `web/wiki.json`; Tests `tests/netzzentrale_test.mjs`, `tests/browser_netz_zentrale.py`.
+
+### Anlage schneller anlegen (29.12.2026)
+- **Alle Übersichten zeigen das Wichtigste in der Zeile:** Netzteile (Akku, Überbrückung, Akkutausch), Geräte, Bereiche und weitere Listen, an der Anlage und im Vorgang. Ein Klick klappt die Einzelheiten auf, „Bearbeiten“ ist ein eigener Knopf.
+- **„Mehrere anlegen“** für Netzteile, Steuergruppen, Bereiche und Geräte; für Meldegruppen jetzt auch im Vorgang. Enter führt zur nächsten Zeile, Nummer und gleichbleibende Angaben kommen mit, Zeilen aus Excel lassen sich einfügen.
+- **„Speichern und neu“** legt gleich den nächsten Eintrag an, **„Kopieren“** gibt es auch bei Netzteilen und Geräten.
+- **Steuergruppe:** Die nächste Nummer ist vorgeschlagen, die Bezeichnung ist freiwillig. Steht bei älteren Einträgen nur eine Zahl als Name, zeigt das Programm sie als Nummer.
+- **Inbetriebnahme › Anlage:** Die Reiter zeigen die Anzahl der Einträge, „Weiter“ führt zum nächsten Reiter. Der Netzteil-Dialog ist gegliedert, Messwerte stehen getrennt.
+- Beim Anlegen am PC steht der Cursor im ersten Feld.
+- **Behoben:** Änderungen an vorhandenen Einträgen weiterer Listen (z. B. bei Rauch- und Wärmeabzug) gingen beim Abschluss verloren. Am Handy blieb „Mehr“ nach der Auswahl eines Reiters offen.
+- Dateien: `web/js/eintragsliste.js`, `web/js/mehrere.js`, `web/js/anlagelisten.js` (neu), `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/steuerliste.js`, `web/js/steuerdialog.js`, `web/js/steuerarten.js`, `web/js/steuergruppen.js`, `web/js/kern.js`, `web/js/leiste.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`
+
+### Notizen und Bemerkungen in jedem Schritt (29.12.2026)
+- **Knopf „Notizen“ im Kopf jedes Schritts**, in jedem Abschnitt, mit der Zahl der Einträge (am Handy neben „⋯“). Auf den Seiten des Auftrags gilt er dem Auftrag.
+- **„Intern“:** Notizen für alle Kollegen, die den Auftrag sehen. Sie kommen nie in ein Protokoll und bleiben nach dem Abschluss des Schritts änderbar.
+- **„Bemerkung“:** für alle Kollegen, mit Haken „ins Protokoll“. Vor dem Abschließen zeigt die Karte „Bemerkungen fürs Protokoll“ alle Bemerkungen zum Anhaken. Neue Bemerkungen sind zunächst ohne Haken.
+- Einträge lassen sich bearbeiten und nennen die Stelle, an der sie entstanden.
+- **Geändert:** Bisherige Notizen und To-dos stehen unter „Bemerkungen“.
+- **Behoben:** Bemerkungen fehlten im Protokoll von Wartung und Inspektion.
+- Dateien: `web/js/notizenui.js` (neu), `web/js/notizen.js`, `web/js/phasenteile.js`, `web/js/phasen.js`, `web/js/auftrag.js`, `web/js/ibn.js`, `web/js/einsatz.js`, `web/js/pruefung.js`, `web/js/protokoll.js`, `web/js/auftragsblatt.js`, `web/app.css`, `web/wiki.json`. Tests: `server_test_notiz_intern`, `browser_notizen_schritte` (neu), `notizen_test`
+
+### Zeilenumbrüche in allen Notizen und Bemerkungen (29.12.2026)
+- **Enter macht einen Umbruch** in jedem Notiz-, Bemerkungs- und Kommentarfeld. Die kurzen Felder in Listen und Tabellen (z. B. Bemerkung am Prüfpunkt) bleiben eine Zeile hoch und wachsen mit dem Text.
+- **Umbrüche bleiben erhalten** in Listen, an Kunde, Objekt und Anlage, in Protokollen und Dokumenten; ebenso bei Mängeltexten.
+- **Behoben:** Die Bemerkung zur Abstellung eines Mangels wurde in der Mängelliste ungeschützt als HTML ausgegeben.
+- Dateien: `web/js/kern.js` (`escz`, `zeilenFeld`), die Seiten mit solchen Feldern, `web/app.css`, `tests/browser_umbrueche.py` (neu)
+
+### Angefangene Eingaben bleiben stehen (29.12.2026)
+- **Behoben:** Tippte man neben ein Feld, zeichnete der wartende Abgleich die Seite neu und löschte Text, den erst ein Knopf speichert (z. B. eine Notiz in der App). Der Text bleibt jetzt stehen, ebenso wenn ein Häkchen oder eine Auswahl die Seite neu zeichnet.
+- Dateien: `web/js/kern.js` (`eingabenSichern`, `eingabenHerstellen`), `web/js/app.js`, `web/js/ibn.js`, `tests/browser_eingaben_halten.py` (neu)
+
+### Auswahllisten: gewählter Eintrag bleibt gewählt (29.12.2026)
+- **Behoben:** Zeichnete der Abgleich die Einstellungen im Hintergrund neu, ging der gewählte Eintrag in Auswahllisten und Typenlisten verloren; „Entfernen“ tat dann nichts.
+- Dateien: `web/js/einstellungen.js`, `tests/browser_terminarten.py`
+
+### Vorgang „Aufschaltung“ (29.12.2026)
+- **Neuer Vorgang „Aufschaltung“** an der Anlage, als Schritt im Auftrag und als Terminart. Beim Anlegen wählt man **Feuerwehr (über Konzessionär)** oder **Notruf- und Serviceleitstelle (NSL)**; das Ziel lässt sich später ändern.
+- **Feuerwehr:** Es gilt die ganze Checkliste „Abnahme & Aufschaltung“ mit den Punkten der geltenden TAB. Nichts ist vorangekreuzt.
+- **NSL:** kurze eigene Checkliste ohne TAB, bei Einbruchmeldeanlagen mit Sabotage und Scharf/Unscharf. Änderbar unter Einstellungen › Kataloge › Checklisten & TAB.
+- **Die Checkliste „Abnahme & Aufschaltung“ steht nicht mehr in der Inbetriebnahme.** Sie erscheint im Auftrag, sobald eine Aufschaltung zur Feuerwehr angelegt ist.
+- **Brandmeldeanlage:** Ausführungsunterlagen, vollständige Montage und Errichterbescheinigung stehen jetzt in den Prüfpunkten der Inbetriebnahme, auch ohne Aufschaltung. Sind sie dort mit „OK“ geprüft, hakt eine danach angelegte Aufschaltung sie gleich ab.
+- **Schon Ausgefülltes bleibt:** Haken laufender Inbetriebnahmen gehen in die Aufschaltung über; ohne Aufschaltung stehen sie im Protokoll der Inbetriebnahme. Abgeschlossene Inbetriebnahmen und ihre Protokolle bleiben unverändert.
+- **Anlagen ohne Feuerwehr-Punkte (EMA, SAA, RWA, FSA, Sicherheitsbeleuchtung, sonstige):** „Dokumentation“ und „Übergabe und Abnahme“ stehen wieder bei den Prüfpunkten der Inbetriebnahme; erledigte Punkte werden dorthin übernommen.
+- **Abschluss** mit Konzessionär bzw. NSL, Datum und Unterschrift; danach Aufschaltungsprotokoll. Die Anlage zeigt „Feuerwehr (…) seit …“.
+- **Starten:** Projektleiter und Admin selbst, Techniker nach Zuweisung, Monteur nicht; einstellbar in der Rechteverwaltung.
+- Im Kopf eines Vorgangs steht der Titel nicht mehr doppelt, wenn er so heißt wie der Vorgang.
+- Dateien: `web/js/aufschaltung.js`, `web/js/aufschaltungui.js` (neu), `web/js/phasen.js`, `kette.js`, `startknopf.js`, `vorbelegung.js`, `terminarten.js`, `auftragsbuch.js`, `app.js`, `anlage.js`, `fach.js`, `rollenrechte.js`, `einstellungen.js`, `einsatz.js`, `protokoll.js`, `phasenteile.js`, `auftrag.js`, `ibn.js`, `kurzhinweis.js`, `dokument.js`, `checklisten.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `server.py`. Tests: `aufschaltung_test`, `browser_aufschaltung` (neu)
+
+### „Mein Bereich“: ein Eintrag je Auftrag (29.12.2026)
+- **„Meine Vorgänge“ entfällt.** „Meine Aufträge“ zeigt je Auftrag genau eine Zeile: Schritte mit Stand, laufender Schritt, Ablaufstand, Frist. Der Klick auf die Zeile öffnet den Auftrag. Suche und Filter sind dorthin gewandert.
+- Wartungen und Einsätze ohne Auftrag stehen als eine Zeile, z. B. „Wartung – BMZ Halle“.
+- **Dringend:** Fällige Aufgaben stehen unter ihrem Auftrag statt als eigene Einträge.
+- Filter „Stand“ nutzt dieselben Namen wie die Marke am Auftrag (in Arbeit, pausiert, geplant, fertig gemeldet).
+- Dateien: `web/js/meinliste.js`, `web/js/meinbereich.js`, `web/js/heute.js`, `web/app.css`, `web/wiki.json`. Tests: `meinliste_test`, `browser_mein`, `browser_fertigmelden`, `browser_auftrag_einheitlich`
+
+### Mehrere Techniker je Auftrag und Anlage, Hauptzuständiger (29.12.2026)
+- **Mehrere Techniker:** Im Auftrag unter „Planung“ steht je Techniker eine Zeile, „＋ Techniker“ fügt weitere hinzu. Hat der Auftrag mehrere Anlagen, lassen sich in der Übersicht unter „Anlagen“ auch jeder Anlage Techniker zuweisen. Alle Zugewiesenen sehen den Auftrag in „Mein Bereich“, starten ihre Schritte und buchen.
+- **Hauptzuständig:** Schalter je Techniker, für den ganzen Auftrag oder eine Anlage. Dann kennzeichnet nur er Stunden und Material als nachgewiesen (verbucht) und ändert oder löscht verbuchte Zeilen. Seine eigenen Stunden bucht weiter jeder. Ohne Hauptzuständigen bleibt alles wie bisher.
+- **Je Anlage:** Stunden, Material, Aufgaben und Berichte lassen sich einer Anlage oder dem ganzen Auftrag zuordnen und danach filtern. Neuer Abschnitt Arbeiten › „Je Anlage“ mit Summen je Anlage und Ausdruck. Bei mehreren Anlagen gilt eine Stundenzeile je Tag, Techniker und Anlage.
+- **Behoben:** Meldete man sich am Laptop oder in der App nach abgelaufener Sperrfrist mit Verbindung zum Server an, konnte sich das Gerät sofort wieder sperren (`lib/kopplung.py`).
+- Ältere Buchungen ohne gewählte Anlage zählen wie bisher zur ersten Anlage des Auftrags.
+- Dateien: `web/js/zuweisung.js`, `web/js/zuweisungui.js`, `web/js/jeanlage.js` (neu), `server.py`, `web/js/auftragsbuch.js`, `web/js/auftrag.js`, `web/js/anlage.js`, `web/js/vorortui.js`, `web/js/phasenteile.js`, `web/js/fach.js`, `web/js/rollenrechte.js`, `web/js/personen.js`, `web/js/meinliste.js`, `web/js/auftragsnav.js`, `web/js/phasen.js`, `web/js/termine.js`, `web/js/schritte.js`, `web/js/word.js`, `web/js/app.js`, `web/app.css`, `web/wiki.json`, `web/sw.js`
+
+### Anmeldung am Gerät bleibt bei unvollständiger Serverantwort (29.12.2026)
+- **Behoben:** Antwortete unter der Serveradresse ein alter oder fremder Dienst ohne Kontenliste, löschte das Gerät beim Abgleich Konten, Anmeldung und Schlüssel. Jetzt bleibt alles unverändert, und das Gerät meldet den Fehler (`lib/kopplung.py`).
+
+### Notdienst: Dienst des Kollegen ließ sich nicht zum Tauschen wählen (29.12.2026)
+- **Neue Benutzer kommen mit dem Abgleich an.** Bisher las die App die Benutzer nur beim Start: Wer die App offen hatte, konnte den Dienst eines neu angelegten Kollegen bis zum Neustart nicht wählen. Das gilt für alle Techniker-Auswahlen (`web/js/app.js`).
+- **Importierte Techniker gehören zum gleichnamigen Konto**, auch ohne eingetragene Verknüpfung, sofern der Name eindeutig ist (`web/js/notdienst.js`, `lib/notdienst.py`, `server.py`).
+- **Kollegen ohne Konto stehen mit Begründung in der Liste** statt zu fehlen. Wer Notdienste vergibt, kann sie wählen und trägt den Wechsel direkt ein (`web/js/notdienstwechsel.js`).
+- Aus dem Dienst eines Kollegen heraus zeigt der Tausch zuerst dessen Dienste. Bei einzelnen Tagen steht der Tag der Übergabe dabei, der Plan danach steht in Spalten (`web/js/notdienstwechsel.js`, `web/js/notdienstseite.js`, `web/app.css`).
+- **Statistik mit Filtern, Sortierung und Sprung in die Übersicht:** Filter nach Jahr, Quartal, Techniker, Anlagentyp und Kunde gelten für die ganze Seite. Die neue Tabelle „Auswertung“ fasst nach Techniker, Kunde, Ort oder Anlagentyp zusammen und lässt sich nach jeder Spalte sortieren. Ein Klick auf eine Zahl öffnet die Übersicht mit genau diesen Anlagen; über der Liste steht die Auswahl mit „Zur Statistik“ und „Auswahl aufheben“ (`web/js/statistikseite.js`, `web/js/statistik.js`, `web/js/listen.js`).
+- **Übersicht:** neues Auswahlfeld „Anlagentyp“ und Filter „Mit offenen Mängeln“ und „Mit offenen Aufträgen“ (`web/js/app.js`). Neue Anleitung „Statistik“ im Wiki.
+
+### Einstellungen und Popups überarbeitet (29.12.2026)
+- **Nicht gespeicherte Änderungen gehen nicht mehr verloren:** Beim Verlassen einer Seite der Einstellungen, beim Wechsel der Checkliste und beim Abmelden fragt das Programm nach („Verwerfen“ oder „Hier bleiben“). Neben „Liste speichern“ steht „Noch nicht gespeichert.“
+- **Prüfregeln und Vorgaben für Geräte:** Eine ungültige Zahl wird gemeldet statt still durch die Vorgabe ersetzt.
+- **Fragen nennen Gerät und Person:** Abmelden, Daten löschen, Kopplung aufheben, Konto umstellen, Registrierung ablehnen. Neue Rückfrage beim Entfernen eines freien Tags und beim Wiederherstellen der Checklisten-Vorgabe.
+- **Handy:** „×“, Haken und Auswahlpunkte in Popups sind 44 px groß; das Rechte-Popup passt in die Breite, Benutzer und Anlagentyp auch bei 130 % Schrift.
+- **App › Abgleich:** ein Block statt zwei, ein Knopf „Jetzt abgleichen“. Vor dem Löschen der Gerätedaten steht, wie viel noch nicht am Server ist.
+- **Konflikte** zeigen Feldnamen und Werte in Worten. **Meine Geräte** beginnt mit den eigenen Geräten.
+- Popups zeigen Felder nur, wo sie gelten (Unterart, Auswahlwerte, Bezeichnung eines Eintrags).
+- **Checklisten** werden als Liste bearbeitet statt als Text mit Kürzeln: Text, Kennzeichen, Normbezug, Reihenfolge. „＋ Mehrere …“ nimmt eine eingefügte Aufzählung an. Umformulierte und verschobene Punkte behalten in offenen Schritten ihre Haken (bisher gingen sie verloren).
+- **Hersteller, Auswahllisten, Symbole und Rechte:** Listen zum Antippen statt mehrzeiliger Auswahlfelder. Im Rechte-Popup wählt man Kunden und Anlagen mit Haken, lange Listen haben eine Suche.
+- **Anlagentypen:** Prüfpunkt und Hinweis stehen ganz da, das Feld wächst mit dem Text.
+- **Tablet hochkant:** Das Hauptmenü zeigt alle Einträge.
+- Bericht: `docs/befunde/2026-12-29-einstellungen.md`
+- Dateien: `web/js/ungespeichert.js`, `web/js/checklisteneditor.js` (neu), `web/js/checklisten.js`, `web/wiki.json`, `web/js/einstellungen.js`, `web/js/vorgaben.js`, `web/js/katalogeditor.js`, `web/js/konfliktui.js`, `web/js/abschluss.js`, `web/js/kern.js`, `web/js/app.js`, `web/js/mail.js`, `web/js/notdienstplan.js`, `web/app.css`, `web/sw.js`. Test: `tests/browser_einstellungen_popups.py` (neu)
+
+### Knappe Texte im ganzen Programm (29.12.2026)
+- **„Das passiert“ und weitere Rückfragen** zeigen je Zeile ein Zeichen, ein Stichwort und eine kurze Angabe statt ganzer Sätze: Kunden und Techniker zusammenführen, Klärungsliste, Prüfung abschließen und abbrechen, Einsatz abschließen, Gerät zuordnen, Daten löschen, Kopplung aufheben, Anlage löschen, Ringdaten neu einlesen, Inbetriebnahme und Auftrag abschließen, Protokoll stornieren, Dokument fertigstellen, Meldegruppe löschen, TAB wechseln, Plan ablegen, Updates, Abgleichsdatei und Datenbank bereinigen.
+- **Jeder Punkt hat eine eigene Zeile**, der Zusatz steht gedämpft darunter.
+- **Erklärungen** in Ansichten und Fenstern sind auf ein bis zwei kurze Sätze gekürzt. Was dort wegfiel, steht in der Hilfe (Inbetriebnahme, Wartung, Mängel, Klärungsliste, Aufträge, Melderprüfung, Installation).
+- Reihenfolge nach der Zeit: Was vorher zu erledigen ist, steht gelb hinterlegt oben, was danach zu beachten ist, unten; feste Abläufe sind nummeriert.
+- „Prüfung abschließen“ nennt vorher, wie viele und welche Mängel angelegt werden. Bei „Prüfung abbrechen“ heißt der zweite Knopf „Weiter prüfen“ statt „Abbrechen“.
+- Dateien: `web/js/folgen.js` (neu), `web/js/kern.js`, `web/js/klaerung.js`, `web/js/klaerungsansicht.js`, `web/js/kundezusammen.js`, `web/js/pruefung.js`, `web/js/einsatz.js`, `web/js/vorortui.js`, `web/js/anlage.js`, `web/js/bsbeditor.js`, `web/js/einstellungen.js`, `web/js/qr.js`, `web/js/angaben.js`, `web/app.css`, `web/sw.js`, `tests/folgen_test.mjs` (neu), `tests/klaerung_test.mjs`, `tests/browser_personen.py`, `tests/browser_import.py`, `tests/browser_blockschaltbild.py`, `tests/browser_geraete.py`, `tests/browser_ibn_arbeitsplatz.py`, `tests/browser_teil_f.py`, `web/js/abschlussauftrag.js`, `web/js/app.js`, `web/js/bedienung.js`, `web/js/dokumenteditor.js`, `web/js/ibn.js`, `web/js/ibnanlage.js`, `web/js/importansicht.js`, `web/js/importe.js`, `web/js/importzentrale.js`, `web/js/katalogeditor.js`, `web/js/kontrollliste.js`, `web/js/koppeln.js`, `web/js/kunde.js`, `web/js/kundenimport.js`, `web/js/mail.js`, `web/js/objekt.js`, `web/js/phasenteile.js`, `web/js/planeditor.js`, `web/js/planerkennungui.js`, `web/js/plangeraete.js`, `web/js/reihenfolgeliste.js`, `web/js/revision.js`, `web/js/speicher.js`, `web/js/updates.js`, `web/js/vorschlaege.js`, `web/js/wiki.js`, `web/wiki.json`.
+
+### Kunden nachträglich zusammenführen (29.12.2026)
+- **Kundenseite › ⋯ › „Mit anderem Kunden zusammenführen …“:** Zwei beliebige Kunden lassen sich zusammenführen, auch mit ganz verschiedenen Namen. Bisher ging das nur in der Klärungsliste bei Kunden, die das Programm selbst als mögliches Doppel fand. Vermutlich gleiche Kunden stehen in der Auswahl oben.
+- **Ein Dialog:** welcher Kunde bleibt, welche Angaben gelten, und „Das passiert“ als Vorschau. Objekte, Anlagen, Verträge, Aufträge, Ansprechpartner und Adressen gehen über; der andere Kunde wird ausgeblendet, nicht gelöscht.
+- **Nichts wird überschrieben:** Gewählt wird nur, wie der Kunde künftig geführt wird. Die andere Anschrift bleibt als weitere Adresse, die andere Nummer als weitere Kunden-Nummer, anderer Name und anderes Kürzel in der Notiz. Das steht an jeder Angabe und in der Vorschau; es gilt auch in der Klärungsliste für zwei vorhandene Kunden.
+- Derselbe Weg steht unter Vorgänge › Klärung als „Kunden zusammenführen …“.
+- **Behoben:** Telefon, E-Mail und Fahrzone des anderen Kunden gingen beim Zusammenführen bisher nicht mit über. Leere Angaben werden jetzt ergänzt, abweichende stehen in der Notiz.
+- Rechte wie bei der Klärungsliste, dazu das Ändern von Kunden-, Objekt- und Anlagendaten.
+- Dateien: `web/js/kundezusammen.js` (neu), `web/js/klaerung.js`, `web/js/kunde.js`, `web/js/klaerungsansicht.js`, `web/js/suchwahl.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `tests/browser_kunden_zusammen.py` (neu), `tests/klaerung_test.mjs`.
+
 ## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
 
 **Diese Version noch einmal von Hand installieren: zuerst der Server, danach App und Laptops.** Ab dann aktualisieren sich alle selbst, sobald eine Version freigegeben ist.

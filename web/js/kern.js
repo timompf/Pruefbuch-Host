@@ -1,6 +1,7 @@
 // BMA Servicebuch – kleine Hilfen für die Oberfläche (ohne Fremdbibliotheken)
 import { werteNach } from './listenwahl.js';
 import { zustandSchluessel, gefahrErkannt } from './bedienung.js';
+import { folgenHtml } from './folgen.js';
 import { markeHtml } from './konfliktmarke.js';
 /** Aktionen der Oberfläche: data-a="name" (Klick), data-c (Änderung), data-i (Eingabe) → A.name(element, ereignis) */
 export const A = {};
@@ -8,6 +9,8 @@ export const A = {};
 export const UI = { neuZeichnen: () => {} };
 export const $ = (s, w = document) => w.querySelector(s);
 export const $$ = (s, w = document) => [...w.querySelectorAll(s)];
+/** wie esc(), Zeilenumbrüche bleiben sichtbar – für Notizen, Bemerkungen und andere Texte mit mehreren Zeilen */
+export const escz = v => esc(v).replace(/\r?\n/g, '<br>');
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** Knopf „Karte“: öffnet die Anschrift in der Karten-App (geo:; die Android-App reicht den Verweis weiter). Ohne Anschrift leer. */
 export const karteKnopf = (adr, kl = 'b klein') => adr ? `<a class="${kl}" data-karte href="geo:0,0?q=${encodeURIComponent(adr)}" title="In der Karten-App öffnen">Karte</a>` : '';
@@ -63,7 +66,7 @@ export function toast(text, art = '') {
 // ---------- Dialoge (Popup-Fenster)
 let offen = [];
 let DLG_NR = 0;   // eindeutige Kennung der Überschrift: Vorlesehilfen nennen den Titel des Dialogs
-export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = null, okText = 'Speichern', abbrechen = 'Abbrechen', schliessbar = true, gefahr } = {}, nachOeffnen = null) {
+export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = null, okText = 'Speichern', abbrechen = 'Abbrechen', schliessbar = true, gefahr, start: erstes = '' } = {}, nachOeffnen = null) {
   return new Promise(res => {
     const d = document.createElement('dialog');
     d.className = 'dlg' + (breit ? ' breit' : ''); const tid = 'dlg-titel-' + (++DLG_NR); d.setAttribute('aria-labelledby', tid);
@@ -77,9 +80,9 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
     d.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault();
       const wert = e.submitter?.value || 'ok';
-      if (wert !== 'ok' || !beiOk) return fertig(wert);
+      if ((wert !== 'ok' && wert !== 'weiter') || !beiOk) return fertig(wert);
       const f = d.querySelector('.fehler'); f.textContent = '';
-      try { const r = await beiOk(d); if (r === false) return; fertig(r === undefined ? true : r); }
+      try { const r = await beiOk(d); if (r === false) return; fertig(wert === 'weiter' ? 'weiter' : r === undefined ? true : r); }   // „Speichern und nächstes“ (29.12.2026)
       catch (err) { f.textContent = err.message || String(err); }
     });
     // Lastenheft 16.12.2026 (1.2): Ohne Gefahr hat „OK“ den Fokus und Enter (auch im einzeiligen Feld) bestätigt; mit Gefahr (Löschen, Verwerfen …)
@@ -91,14 +94,19 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
       const t = e.target; if (t.tagName === 'TEXTAREA' || t.isContentEditable) return;
       if (istGefahr && (t.tagName !== 'BUTTON' || t.value === 'ok')) e.preventDefault();
       // ohne Gefahr bestätigt Enter im Eingabefeld immer „OK“ – nicht den ersten Absende-Knopf des Formulars (das wäre z. B. „Löschen“ im Netzteil-Dialog)
-      else if (!istGefahr && okKnopf && t.tagName === 'INPUT' && !/^(button|submit|reset|checkbox|radio|file)$/.test(t.type)) { e.preventDefault(); d.querySelector('form').requestSubmit(okKnopf); }
+      else if (!istGefahr && okKnopf && t.tagName === 'INPUT' && !/^(button|submit|reset|file)$/.test(t.type)) { e.preventDefault(); d.querySelector('form').requestSubmit(okKnopf); }
     });
     d.setAttribute('tabindex', '-1');
     d.showModal();
-    const start = istGefahr ? d.querySelector('footer [data-zu]') : okKnopf;
+    // erstes (29.12.2026): beim Neuanlegen am PC gleich ins erste Feld
+    const start = istGefahr ? d.querySelector('footer [data-zu]') : (erstes && matchMedia('(hover:hover) and (pointer:fine)').matches && d.querySelector(erstes)) || okKnopf;
     (start || d).focus({ preventScroll: true });      // nicht ins erste Textfeld springen (am Handy ginge sofort die Tastatur auf); Tab bzw. Antippen führt hinein
     d._fertig = fertig;
     if (nachOeffnen) nachOeffnen(d);
+    // Inhalt ohne bedienbares Feld (nur Text oder gesperrte Felder): mit der Tastatur erreichbar, sonst ließe er sich nicht rollen
+    // (erst nach dem Zeichnen messen: Tabellen werden am Handy noch zu Karten)
+    requestAnimationFrame(() => setTimeout(() => { const feld = d.querySelector('.dlg-inhalt');
+      if (feld && feld.scrollHeight > feld.clientHeight + 1 && !feld.querySelector('a[href],button:enabled,input:enabled:not([type=hidden]),select:enabled,textarea:enabled,summary,[tabindex="0"]')) feld.tabIndex = 0; }));
   });
 }
 /** Ungewöhnliche, aber mögliche Angabe im Dialog: der Text erscheint als Rückfrage, ein weiterer Klick auf „Speichern“ bestätigt ihn.
@@ -150,12 +158,56 @@ export function zustandHerstellen(c, z) {
   if (z.fokus && (!ae || ae === document.body)) { const el = finde(c, z.fokus.key); if (el) { el.focus({ preventScroll: true }); try { if (z.fokus.a != null && el.setSelectionRange) el.setSelectionRange(z.fokus.a, z.fokus.e); } catch { /* Feldart ohne Cursor */ } } }
   rollen(); requestAnimationFrame(rollen);
 }
+// Angefangene Eingaben (29.12.2026): Felder, die erst ein Knopf speichert (ohne eigene Aktion data-c/data-i), verlieren ihren Text nicht, wenn die Seite
+// ohne Zutun des Benutzers neu gezeichnet wird – z. B. nach dem Tippen neben das Feld, sobald ein Abgleich wartet.
+const GETIPPT = new WeakSet();
+const eingabeFeld = e => e?.matches?.('textarea, select, input:not([type=file]):not([type=password]):not([type=button]):not([type=submit]):not([type=radio])') && !e.dataset.c && !e.dataset.i && !e.closest('dialog');
+if (typeof document !== 'undefined') for (const ev of ['input', 'change']) document.addEventListener(ev, e => { if (e.isTrusted !== false && eingabeFeld(e.target)) GETIPPT.add(e.target); }, true);
+const feldWert = e => e.type === 'checkbox' ? e.checked : e.value;
+const vorgabeWert = e => e.type === 'checkbox' ? e.defaultChecked : e.tagName === 'SELECT' ? ([...e.options].find(o => o.defaultSelected) || e.options[0])?.value ?? '' : e.defaultValue;
+const feldSchluessel = e => e.id ? '#' + CSS.escape(e.id) : e.dataset.k ? `[data-k="${CSS.escape(e.dataset.k)}"]` : '';
+/** getippte, noch nicht gespeicherte Werte eines Bereichs → [[Selektor, Wert, gespeicherter Wert beim Zeichnen]] */
+export const eingabenSichern = c => c ? [...c.querySelectorAll('textarea, select, input')].filter(e => GETIPPT.has(e) && feldWert(e) !== vorgabeWert(e)).map(e => [feldSchluessel(e), feldWert(e), vorgabeWert(e)]).filter(([k]) => k && c.querySelectorAll(k).length === 1) : [];
+/** Werte nach dem Neuzeichnen zurücksetzen; Ansichten, die nachladen, bekommen sie etwas später. Was der Benutzer inzwischen selbst ändert, bleibt;
+ *  steht im Feld inzwischen ein anderer gespeicherter Wert (selbst gespeichert oder vom Abgleich), gilt dieser. */
+export function eingabenHerstellen(c, L) {
+  if (!c || !L?.length) return;
+  const ort = location.hash, setzen = () => { if (location.hash !== ort) return; for (const [k, w, alt] of L) { const e = c.querySelector(k); if (!e || GETIPPT.has(e) || vorgabeWert(e) !== alt) continue; if (e.type === 'checkbox') e.checked = w; else e.value = w; GETIPPT.add(e); taWachs(e); } };
+  setzen(); for (const ms of [0, 150, 600]) setTimeout(setzen, ms);
+}
 export function neuZeichnen(c, html) {
   if (!c) return;
   const z = zustandSichern(c); c.innerHTML = html; zustandHerstellen(c, z);
 }
+/** Textfelder, die mit ihrem Inhalt wachsen (<textarea class="wachs" rows="1">, einzeiliger Wert ohne Umbruch): nach dem Zeichnen aufrufen */
+const FELD_WAECHST = typeof CSS !== 'undefined' && !!CSS.supports?.('field-sizing', 'content');
+const hoehe = t => { if (FELD_WAECHST) return; t.style.height = 'auto'; if (t.scrollHeight) t.style.height = t.scrollHeight + t.offsetHeight - t.clientHeight + 'px'; };
+export const wachsen = c => c.querySelectorAll('textarea.wachs').forEach(hoehe);
+/** Liste zum Antippen statt <select size> (29.12.2026): Android zeigt mehrzeilige Auswahlfelder nur als Aufklappfeld.
+ *  eintraege: [wert, text] oder { gruppe }; gewaehlt(wert) → true; attr: Attribute je Eintrag (z. B. data-c); mehrfach: Haken statt Auswahlpunkt, ab 13 Einträgen mit Suche */
+export function wahlliste(id, name, eintraege, gewaehlt, { attr = '', mehrfach = false } = {}) {
+  let n = 0;
+  return `${mehrfach && eintraege.length > 12 ? `<input type="search" class="wl-suche" data-wl="${id}" placeholder="Suchen" aria-label="${esc(name)} suchen">` : ''}<div class="wahlliste" id="${id}" role="${mehrfach ? 'group' : 'radiogroup'}" aria-label="${esc(name)}">${eintraege.map(e => e.gruppe ? `<b>${esc(e.gruppe)}</b>`
+    : `<label><input type="${mehrfach ? 'checkbox' : 'radio'}" id="${id}-${n++}" name="${id}" value="${esc(e[0])}" ${gewaehlt(e[0]) ? 'checked' : ''} ${attr}><span>${esc(e[1])}</span></label>`).join('') || '<span class="mut">Keine Einträge.</span>'}</div>`;
+}
+export const wahllisteWerte = (id, c = document) => [...c.querySelectorAll(`#${id} input:checked`)].map(i => i.value);
+/** gewählten Eintrag jeder Liste in ihren sichtbaren Bereich rollen (die Seite bleibt stehen) */
+export const wahllisteZeigen = c => c.querySelectorAll('.wahlliste').forEach(w => { const l = w.querySelector('input[type=radio]:checked')?.parentElement; if (!l) return;
+  const o = l.offsetTop, u = o + l.offsetHeight; if (o < w.scrollTop) w.scrollTop = o; else if (u > w.scrollTop + w.clientHeight) w.scrollTop = u - w.clientHeight; });
+if (typeof document !== 'undefined') {
+  document.addEventListener('input', e => {
+    const el = e.target; if (el.matches?.('textarea.wachs')) { hoehe(el); return; }
+    if (el.dataset?.wl) { const s = klein(el.value.trim()); document.getElementById(el.dataset.wl)?.querySelectorAll('label').forEach(l => { l.hidden = !!s && !klein(l.textContent).includes(s); }); }
+  });
+  // einzeiliger Wert: Zeilenumbrüche (auch eingefügte) werden zu Leerzeichen, bevor die Aktion des Felds läuft
+  document.addEventListener('input', e => { const el = e.target; if (el.matches?.('textarea.wachs') && /[\r\n]/.test(el.value)) { const p = el.selectionStart; el.value = el.value.replace(/\r\n|[\r\n]/g, ' '); el.setSelectionRange(p, p); } }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.ctrlKey && e.target.matches?.('textarea.wachs')) e.preventDefault(); });
+  let breite = 0; addEventListener('resize', () => { if (breite !== innerWidth) { breite = innerWidth; wachsen(document); } });
+}
 /** Ja/Nein-Frage. Lösch-Fragen („Daten löschen“, „Löschen lassen“ …) gelten als Gefahr, auch wenn das Wort nicht vorn steht (Lastenheft 16.12., 1.2) */
-export const frage = (titel, text, ja = 'Ja', nein = 'Abbrechen') => dialog(titel, `<p>${esc(text)}</p>`, { okText: ja, abbrechen: nein, gefahr: gefahrErkannt(ja) || /lösch|entfern|verwerf|stornier|leeren/i.test(ja) }).then(Boolean);
+// text: ein Satz oder eine Liste von Folgen (folgen.js: [art, stichwort, angabe, zusatz]) – ein Satz als erster Eintrag steht darüber
+const frageHtml = t => !Array.isArray(t) ? `<p>${esc(t)}</p>` : (typeof t[0] === 'string' ? `<p>${esc(t[0])}</p>` : '') + folgenHtml(t.filter(Array.isArray), 'folgen');
+export const frage = (titel, text, ja = 'Ja', nein = 'Abbrechen') => dialog(titel, frageHtml(text), { okText: ja, abbrechen: nein, gefahr: gefahrErkannt(ja) || /lösch|entfern|verwerf|stornier|leeren/i.test(ja) }).then(Boolean);
 export const hinweis = (titel, html) => dialog(titel, html, { knoepfe: '<button class="b primaer" value="ok">OK</button>' });
 
 /** Formularfelder: [schlüssel, beschriftung, art, optionen] → HTML; art: text|zahl|datum|zeit|textlang|wahl|janein|check */
@@ -260,7 +312,7 @@ export function felder(liste, werte = {}, praefix = 'f-') {
       const GR = opt.gruppen || null, alle = GR ? GR.flatMap(g => g.werte) : w;   // opt.gruppen = [{ name, werte }]: Liste mit Gruppenüberschriften
       const hat = alle.some(x => (Array.isArray(x) ? x[0] : x) === v);
       const o1 = x => { const [wv, wt] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(wv)}" ${String(wv) === String(v) ? 'selected' : ''}>${esc(wt)}</option>`; };
-      feld = `<select id="${id}" data-k="${k}"${pf}${ro}><option value="">– bitte wählen –</option>${!hat && v ? `<option selected>${esc(v)}</option>` : ''}${GR ? GR.map(g => `<optgroup label="${esc(g.name)}">${g.werte.map(o1).join('')}</optgroup>`).join('') : w.map(o1).join('')}</select>${opt.symbolwahl ? `<button type="button" class="b klein symwahl" data-symwahl="${id}">Symbol wählen …</button>` : ''}`;
+      feld = `<select id="${id}" data-k="${k}"${pf}${ro}><option value="">${esc(opt.leer || '– bitte wählen –')}</option>${!hat && v ? `<option selected>${esc(v)}</option>` : ''}${GR ? GR.map(g => `<optgroup label="${esc(g.name)}">${g.werte.map(o1).join('')}</optgroup>`).join('') : w.map(o1).join('')}</select>${opt.symbolwahl ? `<button type="button" class="b klein symwahl" data-symwahl="${id}">Symbol wählen …</button>` : ''}`;
     } else if (art === 'auswahl') {
       // nach = { feld, gruppen, form } (eine Oberliste) oder { feld: [felder], optionen: werte => Einträge } (mehrere Oberfelder, Gruppen möglich)
       const nach = opt.nach; let W = typeof opt.werte === 'function' ? opt.werte() : opt.werte || [];
@@ -278,6 +330,13 @@ export function felder(liste, werte = {}, praefix = 'f-') {
     }
     return `<label class="feld${breit}"${fuer}><span>${esc(name)}${opt.pflicht ? ' *' : ''}${km}</span>${feld}${hilfe}</label>`;
   }).join('');
+}
+/** Bemerkungsfeld in einer Zeile oder Tabelle: eine Zeile hoch, Enter macht einen Umbruch, wächst mit dem Text (taWachs; attr: fertige Attribute, wert: Text) */
+export const zeilenFeld = (attr, wert) => `<textarea rows="1" data-waechst ${attr}>${esc(wert)}</textarea>`;
+/** Feld im Dialog nur zeigen, solange die Auswahl einen der Werte hat (Felder nur, wo sie gelten) */
+export function nurBei(d, feld, wahl, ...werte) {
+  const f = $(feld, d).closest('label'), s = $(wahl, d), stand = () => { f.hidden = !werte.includes(s.value); };
+  stand(); s.addEventListener('change', stand);
 }
 /** liest Felder mit data-k aus einem Bereich */
 export function lesen(bereich) {

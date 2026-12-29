@@ -30,6 +30,10 @@ def muster(h):
 
 def laden(pg, h):
     pg.goto(BL.URL + "/" + h); pg.wait_for_timeout(700)
+    # 29.12.2026: Der Rundgang drückt „＋ Zeile“ u. Ä. und lässt Ungespeichertes zurück – Rückfrage mit „Verwerfen“ beantworten, sonst bliebe er auf der Seite stehen
+    fr = pg.locator("dialog[open]", has_text="Nicht gespeichert")
+    if fr.count():
+        fr.last.locator("button[value=ok]").click(); pg.wait_for_timeout(700)
     try:
         pg.wait_for_load_state("networkidle", timeout=3000)
     except Exception:
@@ -175,13 +179,13 @@ def gezielt(pg, extra):
     # Vorgänge, Auftrag und Phasen (12.12.2026, zweite Prüfung)
     laden(pg, "#/auftrag/auR/phase-eR2/maengel")   # 16.12.2026 (1.0b): Zeiten gehören dem Auftrag; seit 20.12.2026 Leiste links, am Handy als Schublade
     v = pg.evaluate("(() => { const h = document.querySelector('#an-handy'), n = document.querySelector('#au-ablauf'); return [h.querySelector('b').textContent, h.checkVisibility() && !n.checkVisibility({ visibilityProperty: true }), document.documentElement.scrollWidth <= innerWidth, new Set([...document.querySelectorAll('#ph-abschnitte a[data-abschnitt]')].map(x => x.dataset.abschnitt)).size]; })()")
-    p(v == ["Mängel", True, True, 6], "Phase am Handy: Zeile mit ☰ nennt den Abschnitt, Leiste als Schublade zu, nichts läuft über, alle 6 Abschnitte erreichbar", v)
+    p(v == ["Mängel", True, True, 4], "Phase am Handy: Zeile mit ☰ nennt den Abschnitt, Leiste als Schublade zu, nichts läuft über, alle 4 Abschnitte erreichbar (Notizen seit 29.12.2026 beim Auftrag)", v)
     laden(pg, "#/auftrag/auR/phase-eR2/bericht")
     v = pg.evaluate("(() => { const s = q => [...document.querySelectorAll(q)].filter(x => x.checkVisibility()).length; const ab = document.querySelector('#ph-inhalt [data-a=esAbschluss]'), weg = document.querySelector('.phasenkopf .mehr-liste [data-a=esWeg]'); return [s('#ph-inhalt .vorgangstitel'), s('#ph-inhalt .esauftrag'), s('#esfolge li'), s('#esfolge [data-a=esFolge]') > 0, ab.getBoundingClientRect().top > document.querySelector('.sigs').getBoundingClientRect().top, !!weg && !weg.checkVisibility()]; })()")
     p(v == [0, 0, 0, True, True, True], "Bericht in der Phase: Titel und Auftrag nicht doppelt, andere Phasen nur in den Reitern; „Abschließen“ hinter den Unterschriften, „Löschen“ unter „⋯“", v)
     laden(pg, "#/auftrag/auR/uebersicht")
     v = pg.evaluate("(() => [document.querySelectorAll('#au-verknuepft').length, document.querySelectorAll('#haupt [data-a=auVorgang]').length, document.querySelectorAll('#au-phasen tbody tr').length, [...document.querySelectorAll('#au-phasen tbody td.leerwert')].filter(x => x.checkVisibility()).length, Math.min(...[...document.querySelectorAll('#au-phasen tbody tr')].map(r => [...r.cells].filter(x => x.checkVisibility()).length))])()")
-    p(v == [0, 1, 11, 0, 3], "Auftrag Übersicht: eine Liste der Phasen statt zusätzlich „Verknüpft“, kompakte Karten am Handy", v)
+    p(v[:2] == [0, 1] and v[2] == 14 and v[3] == 0 and v[4] >= 2, "Auftrag Übersicht: eine Liste aller Schritte statt zusätzlich „Verknüpft“, kompakte Karten am Handy", v)
     laden(pg, "#/auftrag/auR/phase-pR2/maengel")
     v = pg.evaluate("(() => [[...document.querySelectorAll('#ph-inhalt .seitenmenue, #ph-inhalt .melder-matrix, #ph-inhalt .knopfreihe')].filter(x => x.checkVisibility() && !x.children.length && !x.textContent.trim()).length, [...document.querySelectorAll('table.k-abstell tbody tr')].map(r => { const o = r.querySelector('td[data-l=Ort]').getBoundingClientRect(), a = r.querySelector('td:first-child').getBoundingClientRect(), f = r.querySelector('td[data-l=Festgestellt]').getBoundingClientRect(); return o.top < a.top && Math.abs(a.top - f.top) < 2; }).every(Boolean)])()")
     p(v == [0, True], "Wartung › Mängel: kein leerer Kasten, Karten mit Ort als Titel und „Abgestellt“ neben „Festgestellt“", v)
@@ -189,8 +193,8 @@ def gezielt(pg, extra):
     v = pg.evaluate("(() => [...document.querySelectorAll('table.karten.kl-feld tr.diff > td.kl-feldname')].map(x => getComputedStyle(x).boxShadow))()")
     p(len(v) > 0 and all(x == "none" for x in v), "Klärungsfall als Karte: kein Strich durch den Feldnamen", v)
     laden(pg, "#/vorgaenge/auftraege")
-    v = pg.evaluate("(() => [...document.querySelectorAll('table.k-auftrag.karten tbody tr')].map(r => new Set([...r.querySelectorAll('td.aktionen > .b, td.aktion > .b')].map(b => Math.round(b.getBoundingClientRect().top))).size))()")
-    p(len(v) > 0 and all(x == 1 for x in v), "Auftragskarten: die drei Knöpfe stehen in einer Zeile", v)
+    v = pg.evaluate("(() => [...document.querySelectorAll('table.k-auftrag tbody tr')].map(r => r.getBoundingClientRect().height <= 200 && r.querySelector('.za-mehr summary').offsetHeight >= 44 ? 1 : 0))()")
+    p(len(v) > 0 and all(x == 1 for x in v), "Auftragskarten: auch mit sehr langen Namen höchstens 200 px hoch, „⋯“ in Daumengröße", v)
     laden(pg, "#/auftrag/auR/phase-eR8/checkliste")
     v = pg.evaluate("(() => [...document.querySelectorAll('#ph-inhalt .marke')].filter(m => m.checkVisibility() && m.getBoundingClientRect().height > 30).map(m => m.textContent))()")
     p(not v, "Checkliste: Marken (z. B. „P-TAB“) brechen nicht buchstabenweise um", v[:4])
@@ -254,7 +258,7 @@ def zustaende(pg, extra):
         laden(pg, "#/anlage/%s/technik/netz" % aid)
         if da('#tinhalt [data-a="netzBearb"]', "Netzteile"):
             pg.locator('#tinhalt [data-a="netzBearb"]').first.click(); pg.wait_for_selector("dialog[open]")
-            p(zustandswechsel(pg, "#tinhalt .titelzeile, .unterreiter, #tinhalt table.liste td:last-child", zu), "Netzteile: Zeile bearbeiten und schließen verschiebt keine Schaltfläche" + n)
+            p(zustandswechsel(pg, "#tinhalt .titelzeile, .unterreiter, #tinhalt .sl-bearb", zu), "Netzteile: Zeile bearbeiten und schließen verschiebt keine Schaltfläche" + n)
         ibn = next((x for x in extra if x.startswith("#/ibn/")), None)
         if ibn:
             laden(pg, "#/ibn/%s/kopf" % ibn.split("/")[2])

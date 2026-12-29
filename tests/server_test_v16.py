@@ -100,6 +100,17 @@ try:
         s, y = req(U.host, "/api/plan/texte?anlage=a1", None, U.tok["tom"], "POST", roh=plan_pdf([stuecke + [(60, 100, "3   -   7", 9), (300, 100, "5/1", 9), (320, 100, "5/2", 9)]]))
         t = [q[0] for q in y["texte"][0]["t"]]
         pruefe([q.replace(" ", "") for q in t[:5]] == ["4/20", "4-21", "4/22", "4-23", "4/24"] and t[5:] == ["3 - 7", "5/1", "5/2"], "einzeln gezeichnete Stücke zusammengesetzt, benachbarte Beschriftungen getrennt", t)
+    if pdfwandler.gs_pfad():   # Scan ohne Text (29.12.2026): feinere Seitenbilder, damit das Gerät die Nummern lesen kann; mit Text bleibt es bei 110 dpi
+        from helfer.plan_pdf import scan_pdf
+        scan = scan_pdf(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten", "plan_schilder.png"), "rb").read())
+        s, x = req(U.host, "/api/plan/seiten?anlage=a1&name=Scan.pdf", None, U.tok["tom"], "POST", roh=scan)
+        bild = req(U.host, "/api/dateien/" + x["seiten"][0], None, U.tok["tom"])[1] if s == 200 else b""
+        pruefe(s == 200 and len(x["seiten"]) == 1 and bild[:2] == b"\xff\xd8", "Scan: Seite als feines JPEG", (s, x, str(bild)[:80]))
+        g = pdfwandler.pdf_seiten_fein(scan, [(842, 595)]); g0 = pdfwandler.pdf_seiten_fein(scan, [(842, 595)] * 21)
+        pruefe(len(g) == 1 and g0 == [], "über 20 Seiten bleibt es bei der groben Auflösung")
+    nit = lambda *t: pdfwandler.nummern_im_text([{"r": 1, "t": [[x, 0.1, 0.1, 0.01] for x in t]}, {}])
+    pruefe(nit("3/12", "3 - 13", "4/1") and nit("K 3A/2", "K 3B/2", "3A.4") and nit("MG 1/2", "MG 1/3", "MG 1/4"), "Beschriftungen wie 3/12 und K 3A/2 im Text erkannt")
+    pruefe(not nit("Flur", "Lager") and not nit("29.12.2026", "1.4.2026", "M 1/100", "1/50", "Tel. 0123/45678", "2.01", "1.25", "0.80", "3/12"), "Schriftfeld (Datum, Maßstab, Telefon) und Maße zählen nicht")
     s, x = req(U.host, "/api/plan/texte?anlage=a1", None, U.tok["tom"], "POST", roh=png)
     pruefe(s == 422 and "PDF" in x.get("fehler", ""), "Beschriftungen lesen: Bild abgelehnt", (s, x))
     s, x = req(U.host, "/api/plan/texte?anlage=a2", None, U.tok["tom"], "POST", roh=beschriftet)

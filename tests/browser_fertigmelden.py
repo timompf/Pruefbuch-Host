@@ -58,8 +58,8 @@ try:
         warte(pt, "(document.querySelector('#au-stand') || {}).innerText === 'fertig gemeldet'"); L.gut("Marke „fertig gemeldet“")
         au = hol(pt, "auF")
         L.pruefe(au["gemeldet"]["hinweis"].startswith("Schild wird") and au["gemeldet"]["von"] == "Tom Tech" and all(v.get("bis") for k, v in au.items() if k.startswith("vo_")), "Meldung gespeichert, laufende Zeit vor Ort beendet", {k: v for k, v in au.items() if k.startswith("vo_") or k == "gemeldet"})
-        pt.goto(U.host + "/#/mein"); pt.wait_for_selector("#me-vg"); pt.wait_for_timeout(300)
-        L.pruefe("A-2026-600" not in pt.inner_text("#me-vg") and pt.locator("#mein-gemeldet").count() == 0, "der Auftrag fehlt in „Meine Vorgänge“; Techniker sieht keinen Abschnitt „Fertig gemeldet“", pt.inner_text("#me-vg")[:200])
+        pt.goto(U.host + "/#/mein"); pt.wait_for_selector("#me-au"); pt.wait_for_timeout(300)
+        L.pruefe("fertig gemeldet" in pt.inner_text('#me-au li[data-mein="auF"]') and pt.locator("#mein-gemeldet").count() == 0, "der Auftrag steht in „Meine Aufträge“ als „fertig gemeldet“; Techniker sieht keinen Abschnitt „Fertig gemeldet“", pt.inner_text("#me-au")[:200])
         # ---------- Büro: Mein Bereich, Zurückgeben
         beide(pt, pg)
         pg.goto(U.host + "/#/mein"); pg.wait_for_selector("#mein-gemeldet")
@@ -71,7 +71,7 @@ try:
         pg.fill("dialog[open] #zr-hinweis", "Bitte Schild noch anbringen"); pg.locator("dialog[open] button[value=ok]").click(); warte(pg, "!document.querySelector('dialog[open]')")
         beide(pg, pt)
         pt.goto(U.host + "/#/auftrag/auF"); pt.wait_for_selector("#au-zurueck")
-        L.pruefe(pt.inner_text("#au-stand") == "in Arbeit" and "Bitte Schild noch anbringen" in pt.inner_text("#au-zurueck"), "Techniker sieht „in Arbeit“ und den Hinweis oben im Blatt", pt.inner_text("#au-zurueck"))
+        L.pruefe(pt.inner_text("#au-stand") == "läuft" and "Bitte Schild noch anbringen" in pt.inner_text("#au-zurueck"), "Techniker sieht „läuft“ und den Hinweis oben im Blatt", pt.inner_text("#au-zurueck"))
         # ---------- Revision der Dokumentation: bleibt wie zur Abnahme
         pt.goto(U.host + "/#/auftrag/auF/dokumente"); pt.wait_for_selector("#doku-revision"); pt.click('[data-a="dokuBleibt"]'); pt.wait_for_timeout(500)
         L.pruefe(hol(pt, "auF").get("dokuRev", {}).get("wahl") == "bleibt" and pt.locator('#au-ablauf a[data-art="doku"]').get_attribute("data-stand") == "fertig" and pt.locator("#doku-revision").count() == 0, "„bleibt wie zur Abnahme“ setzt dokuRev, Stand wieder ✓", hol(pt, "auF").get("dokuRev"))

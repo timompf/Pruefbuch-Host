@@ -29,8 +29,8 @@ with sync_playwright() as p:
     expect(pg.locator("h1", has_text="BMA Verwaltung")).to_be_visible()
     # Lastenheft 16.12.2026 (1.0): Anlagentechnik nur über einen Vorgang – hier als Administrator „ohne Vorgang ändern“ (Erfassung einer Bestandsanlage)
     pg.evaluate("async () => { const id = location.hash.split('/')[2]; (await import('./js/anlage.js')).ohneVorgangFreigeben(id); (await import('./js/kern.js')).UI.neuZeichnen(); }")
-    # Meldegruppen
-    pg.click("text=Mehrere anlegen")      # seit 13.12.2026 eine Tabelle statt Textzeilen
+    # Meldegruppen (erster Reiter ist seit 29.12.2026 „Geräte“)
+    pg.click('.unterreiter a[href$="/gruppen"]'); pg.click("[data-a=gruppenSchnell]")      # seit 13.12.2026 eine Tabelle statt Textzeilen
     for i, (mg, anz, art, text, ring) in enumerate(((1, 5, "ORM", "Flur EG", "1"), (2, 3, "DKM", "Treppenhaus", "1"), (3, 4, "O/T", "Büros 1.OG", "2"))):
         if i: pg.locator("dialog[open] [data-gsplus]").click()
         z = pg.locator("dialog[open] #gs-zeilen tr").nth(i)
@@ -41,10 +41,10 @@ with sync_playwright() as p:
     pg.click(".unterreiter >> text=Netzteile und Akkus")
     pg.click("text=＋ Netzteil")
     d = pg.locator("dialog[open]")
-    d.locator("#f-ort").fill("BMZ"); d.locator("#f-ah").select_option("12"); d.locator("#f-anz").fill("2"); d.locator("#f-ub").select_option("24")
+    d.locator("#f-ort").fill("BMZ"); d.locator("#f-ah").select_option("12"); d.locator("#f-anz").fill("2"); d.locator('[name="nt-ub"][value="24"]').check()
     d.locator("#f-din").select_option("30"); d.locator("#f-ir").fill("150"); d.locator("#f-ia").fill("600"); d.locator("#f-einbau").fill("2024-03-01")
     d.locator("button[value=ok]").click()
-    expect(pg.locator("td", has_text="BMZ")).to_be_visible()
+    expect(pg.locator(".sl-name", has_text="BMZ")).to_be_visible()
     # Steuergruppe
     pg.click(".unterreiter >> text=Steuergruppen")
     pg.click("text=＋ Steuergruppe")

@@ -137,7 +137,7 @@ try:
             pg.set_viewport_size({"width": 1280, "height": 950})
         if TEIL in ("alle", "ibn"):
             pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
-            pg.goto(U.host + "/#/ibn/%s/anlage" % pid); pg.wait_for_selector("#ia-matrix")
+            pg.goto(U.host + "/#/ibn/%s/anlage" % pid); pg.click('#ia-reiter [data-r="mg"]'); pg.wait_for_selector("#ia-matrix")
             L.pruefe(pg.locator('#ia-matrix .mz[data-k="1/1"] .mzs svg').count() == 1, "Inbetriebnahme › Anlage: Melder mit Symbol")
             pg.click('[data-a="iaGruppeHolen"][data-mg="1"]'); pg.click('[data-a="iaGruppeHolen"][data-mg="2"]'); pg.wait_for_timeout(300)
             pg.goto(U.host + "/#/ibn/%s/pruefung" % pid); pg.wait_for_selector("#ip-matrix .mz")
@@ -164,7 +164,7 @@ try:
         if TEIL in ("alle", "entwurf"):
             # Antwort vom 13.12.2026: auch im Entwurf (Inbetriebnahme › Anlage) Klickfolge und Menü statt Vorauswahl
             pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
-            pg.goto(U.host + "/#/ibn/%s/anlage" % pid); pg.wait_for_selector("#ia-matrix .mz")
+            pg.goto(U.host + "/#/ibn/%s/anlage" % pid); pg.click('#ia-reiter [data-r="mg"]'); pg.wait_for_selector("#ia-matrix .mz")
             st = lambda k: zelle(pg, k).get_attribute("data-status")
             L.pruefe(pg.locator('input[name="iam"]').count() == 0 and "Klick auf einen Melder:" not in pg.inner_text("#haupt") and "getauscht" in pg.inner_text("#ia-hinweis"), "Entwurf: keine Vorauswahl mehr, Hinweis auf Klickfolge")
             folge = []

@@ -11,7 +11,7 @@ try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("#haupt h1"); pid = ibn_starten(pg)
-        ibn_zu(pg, "anlage"); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #mw-bis", "3"); ok(pg)
+        ibn_zu(pg, "anlage"); pg.click('#ia-reiter [data-r="mg"]'); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #mw-bis", "3"); ok(pg)
         speichere(pg, "pruefung", pid, {"m_2": {"1": {"e": "ok"}, "2": {"e": "ok"}, "3": {"e": "ok"}}})
         pg.goto(U.host + "/#/ibn/%s/melder" % pid); pg.wait_for_selector('[data-auto="m10"]')
         L.pruefe("3 ×" in pg.inner_text('[data-auto="m10"]') and "OK" in pg.inner_text('[data-auto="m10"]') and "Melder-Matrix" in pg.inner_text('[data-auto="m10"]'), "Rauchmelder: Anzahl und Ergebnis aus der Matrix", pg.inner_text('[data-auto="m10"]'))
@@ -43,8 +43,8 @@ try:
         pg.goto(U.host + "/#/anlage/a3"); pg.wait_for_selector("#haupt h1"); pid3 = ibn_starten(pg, "a3")
         # 16.12.2026 (1.0a): jede IBN liegt als Phasenreiter; Abschnitte der Phase plus Katalogabschnitte unter „Prüfpunkte“
         pg.wait_for_selector("#ph-abschnitte"); r = pg.locator("#ph-abschnitte a").all_inner_texts()
-        pg.evaluate("() => { location.hash = location.hash.replace(/(phase-[^/]+).*$/, '$1/pruefpunkte'); }"); pg.wait_for_selector("#ph-inhalt .seitenmenue a")
-        r += pg.locator("#ph-inhalt .seitenmenue a").all_inner_texts()
+        pg.evaluate("() => { location.hash = location.hash.replace(/(phase-[^/]+).*$/, '$1/pruefpunkte'); }"); pg.wait_for_selector("#pp-abschnitt")
+        r += pg.locator("#pp-abschnitt option").all_inner_texts()
         L.pruefe(not any("STIPA" in x for x in r) and any("Schallmessung" in x for x in r), "SAA: kein Prüfpunkt-Abschnitt Schallmessung/STIPA, dafür Reiter Schallmessung", r)
         speichere(pg, "messpunkt", "mp3", {"pruefung": pid3, "art": "stipa", "nr": "1", "ort": "Halle", "sti": "0,62"})
         speichere(pg, "messpunkt", "mp4", {"pruefung": pid3, "art": "stipa", "nr": "2", "ort": "Büro", "sti": "0,48"})

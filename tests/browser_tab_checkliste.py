@@ -3,7 +3,7 @@ Aufruf: python tests/browser_tab_checkliste.py"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten
+from ibn_helfer import eigene_liste, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten
 
 L = Lauf("TAB-Checklisten")
 U = aufbauen(weitere=(
@@ -49,27 +49,34 @@ try:
         pid = pg.evaluate("location.hash.split('phase-')[1].split('/')[0]")
         L.pruefe(hol(pg, pid).get("ckab") is True, "neue IBN trägt ckab")
         pg.goto(U.host + "/#/auftrag/au2/phase-%s/pruefpunkte" % pid); pg.wait_for_selector("#iinhalt")
-        menue = " | ".join(pg.locator(".seitenmenue a").all_inner_texts())
-        L.pruefe(all(x not in menue for x in ("Unterlagen vor Beginn", "Aufschaltung an die Feuerwehr", "Übergabe und Abnahme", "Sonstiges / Dokumentation")) and "Zentrale" in menue, "Prüfpunkte ohne die vier organisatorischen Abschnitte", menue)
+        menue = " | ".join(pg.locator("#pp-abschnitt option").all_inner_texts())
+        L.pruefe(all(x not in menue for x in ("Aufschaltung an die Feuerwehr", "Sonstiges / Dokumentation")) and all(x in menue for x in ("Unterlagen vor Beginn", "Übergabe und Abnahme", "Zentrale")), "Prüfpunkte ohne die Abschnitte der Aufschaltung", menue)
+        pg.goto(U.host + "/#/auftrag/au2/phase-%s/unterlagen" % pid); pg.wait_for_selector("#iinhalt .ibzeile")
+        L.pruefe(pg.locator("#iinhalt .ibzeile").count() == 2 and "Montage vollständig" in pg.inner_text("#iinhalt"), "29.12.2026: Ausführungsunterlagen und Montage als Prüfpunkte der BMA", pg.inner_text("#iinhalt"))
+        # 29.12.2026 (gewollte Änderung): die Checkliste steht im Vorgang „Aufschaltung“ zur Feuerwehr, nicht in der Inbetriebnahme
+        L.pruefe(pg.locator('a[href*="phase-%s/checkliste"]' % pid).count() == 0, "Inbetriebnahme ohne Abschnitt Checkliste")
+        ibn = pid; pid = pg.evaluate("async () => { const s = await import('./js/speicher.js'); return s.speichere('einsatz', null, { anlage: 'a2', auftrag: 'au2', art: 'aufschaltung', asZiel: 'feuerwehr', titel: 'Aufschaltung', datum: '2026-12-11', techniker: 'Ada', status: 'offen' }); }")
         pg.goto(U.host + "/#/auftrag/au2/phase-%s/checkliste" % pid); pg.wait_for_selector("#ph-checkliste #ck-voraus")
         leg = pg.locator("#ph-checkliste legend").all_inner_texts()
-        L.pruefe(leg == ["Voraussetzungen aus anderen Vorgängen", "Vorbereitung: Anmeldung und Verträge", "Vorbereitung: Abstimmung mit der Feuerwehr", "Vorbereitung: Anlage betriebsbereit", "Vorbereitung: Feuerwehrperipherie", "Vorbereitung: Dokumentation an der Anlage", "Vorbereitung: Nachweise zur Abnahme", "Am Termin: Abnahme und Aufschaltung"], "IBN-Checkliste: Gruppen", leg)
+        L.pruefe(leg == ["Voraussetzungen aus anderen Vorgängen", "Vorbereitung: Anmeldung und Verträge", "Vorbereitung: Abstimmung mit der Feuerwehr", "Vorbereitung: Anlage betriebsbereit", "Vorbereitung: Feuerwehrperipherie", "Vorbereitung: Dokumentation an der Anlage", "Vorbereitung: Nachweise zur Abnahme", "Am Termin: Abnahme und Aufschaltung"], "Checkliste der Aufschaltung: Gruppen", leg)
         L.pruefe("abgeschlossen" in pg.inner_text("#ck-voraus"), "Voraussetzung: Unterweisung abgeschlossen")
         # Teil F (19.12.2026, gewollte Änderung): in der Checkliste „Abnahme & Aufschaltung“ ist nichts vorbelegt – auch der TAB-Punkt beginnt offen
         L.pruefe(ID(pg, '[data-punkt="w6"] input.ck-wert') and ID(pg, '[data-punkt="ab_ue_vertrag"] input') and not ID(pg, '[data-punkt="ab_ue_vertrag"] input:checked') and "Teilnehmeranschlussvertrag" in pg.inner_text('[data-punkt="ab_ue_vertrag"]') and pg.locator('[data-punkt="t_rh_01"]').count() == 0, "Eingabefeld für ÜE-Nr.; TAB-Punkt der Region im allgemeinen Punkt, nicht vorbelegt")
         pg.fill('[data-punkt="w6"] input.ck-wert', "HM 4711"); pg.locator('[data-punkt="w6"] input.ck-wert').blur(); warte(pg, "true"); pg.wait_for_timeout(400)
         L.pruefe(hol(pg, pid).get("ck_w6", {}).get("wert") == "HM 4711", "Eingabewert gespeichert", hol(pg, pid).get("ck_w6"))
         # Wert ohne Haken (Review Important 5): ohne TAB ist w5 (P-TAB) nicht vorangekreuzt; ein Eintrag hakt an
-        speichere(pg, "pruefung", pid, {"tab": "keine"}); pg.wait_for_selector('[data-punkt="w5"] input.ck-wert')
+        speichere(pg, "einsatz", pid, {"tab": "keine"}); pg.wait_for_selector('[data-punkt="w5"] input.ck-wert')
         L.pruefe(not pg.locator('[data-punkt="w5"] input[type=checkbox]').is_checked(), "ohne TAB: w5 nicht angehakt")
         pg.fill('[data-punkt="w5"] input.ck-wert', "IP über Router"); pg.locator('[data-punkt="w5"] input.ck-wert').blur(); warte(pg, "true"); pg.wait_for_timeout(400)
         L.pruefe(hol(pg, pid).get("ck_w5", {}).get("an") is True, "eingetragener Wert hakt den Punkt an", hol(pg, pid).get("ck_w5"))
-        speichere(pg, "pruefung", pid, {"tab": None})
+        speichere(pg, "einsatz", pid, {"tab": None})
         # Bericht (Review Important 3): ausgeblendete Abschnitte gelten nicht als unbeantwortet
-        pg.goto(U.host + "/#/auftrag/au2/phase-%s/bericht" % pid); pg.wait_for_selector("#ibab")
-        L.pruefe("Unterlagen vor Beginn" not in pg.inner_text("#ph-inhalt") and "Aufschaltung an die Feuerwehr" not in pg.inner_text("#ph-inhalt"), "Bericht nennt die Checklisten-Abschnitte nicht als offen")
-        html = pg.evaluate("async id => { const m = await import('./js/protokoll.js'), s = await import('./js/speicher.js'); return m.ibnHtml(s.hol(id)); }", pid)
-        L.pruefe("Abnahme und Aufschaltung" in html and "HM 4711" in html and "Region Hannover" in html and "<h2>Aufschaltung an die Feuerwehr</h2>" not in html, "IBN-Protokoll: Checkliste statt der vier Abschnitte")
+        pg.goto(U.host + "/#/auftrag/au2/phase-%s/bericht" % ibn); pg.wait_for_selector("#ibab")
+        L.pruefe("Aufschaltung an die Feuerwehr" not in pg.inner_text("#ph-inhalt"), "Bericht nennt die Checklisten-Abschnitte nicht als offen")
+        html = pg.evaluate("async id => { const m = await import('./js/protokoll.js'), s = await import('./js/speicher.js'); return m.ibnHtml(s.hol(id)); }", ibn)
+        L.pruefe("Siehe Aufschaltungsprotokoll" in html and "HM 4711" not in html and "<h2>Aufschaltung an die Feuerwehr</h2>" not in html, "IBN-Protokoll: Verweis statt Checkliste und der vier Abschnitte")
+        html = pg.evaluate("async id => { const m = await import('./js/protokoll.js'), s = await import('./js/speicher.js'); return m.einsatzHtml(s.hol(id)); }", pid)
+        L.pruefe("HM 4711" in html and "Region Hannover" in html, "Aufschaltungsprotokoll: erledigte Punkte und TAB")
         # alte IBN ohne ckab: unverändert
         pg.goto(U.host + "/#/ibn/palt/kopf"); pg.wait_for_selector(".seitenmenue")
         menue = " | ".join(pg.locator(".seitenmenue a").all_inner_texts())
@@ -81,10 +88,10 @@ try:
         L.pruefe(hol(pg, "o2").get("tab") == "schaumburg", "Objektseite: TAB gewählt")
         # Einstellungen: IBN-Liste und eigene Zuordnung der Orte
         speichere(pg, "objekt", "o2", {"tab": None})
-        pg.goto(U.host + "/#/einstellungen/checklisten"); pg.wait_for_selector("#ck-text")
-        pg.select_option("#ck-liste", "ibn"); warte(pg, "document.querySelector('#ck-text')?.value.includes('# Am Termin')")
-        L.pruefe("# Vorbereitung: Anmeldung und Verträge" in pg.input_value("#ck-text"), "Einstellungen: Liste Abnahme & Aufschaltung als Text")
-        pg.fill("#ck-text", "# Eigene Gruppe\nP: Eigener IBN-Punkt"); pg.click('[data-a="ckSpeichern"]'); warte(pg, "true"); pg.wait_for_timeout(300)
+        pg.goto(U.host + "/#/einstellungen/checklisten"); pg.wait_for_selector("#ck-karte .ck-block")
+        pg.select_option("#ck-liste", "ibn"); warte(pg, "[...document.querySelectorAll('.ketitel')].some(e => e.value.startsWith('Am Termin'))")
+        L.pruefe(pg.input_value(".ketitel >> nth=0") == "Vorbereitung: Anmeldung und Verträge", "Einstellungen: Liste Abnahme & Aufschaltung")
+        eigene_liste(pg, "Eigene Gruppe", [("P", "Eigener IBN-Punkt", "")]); pg.click('[data-a="ckSpeichern"]'); warte(pg, "true"); pg.wait_for_timeout(300)
         g = pg.evaluate("async id => { const f = await import('./js/fach.js'), s = await import('./js/speicher.js'); return f.ckVon(s.hol(id)).vorgabe.map(x => x.gruppe); }", pid)
         L.pruefe(g[0] == "Eigene Gruppe" and "Vorbereitung: Anmeldung und Verträge" in g, "eigene IBN-Liste wirkt, TAB-Punkte kommen dazu", g)
         L.pruefe(ID(pg, "#tab-zuordnung") and "Wennigsen" in pg.locator("#tab-zuordnung details").text_content(), "Karte TAB-Zuordnung mit mitgelieferter Liste")

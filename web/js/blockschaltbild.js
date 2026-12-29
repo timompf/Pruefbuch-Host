@@ -215,10 +215,10 @@ export function bildAusAnlage(a, teilnehmer, o = {}) {
   const ringe = [], tnId = new Map(), FELD = tnFelder(teilnehmer);
   for (const k of Object.keys(R).sort(zNum)) {
     const L = R[k], [znr, rnr] = k.split('|'), zen = zId[znr];
-    const ring = { id: k, name: `Ring ${rnr}`, nr: rnr, zentrale: zen, sicher: L.every(x => x.topologieSicher), teilnehmer: [] };
+    const linie = L.some(x => x.offen), kabel = linie ? '' : KABEL.ring, ring = { id: k, name: `${linie ? 'Linie' : 'Ring'} ${rnr}`, nr: rnr, zentrale: zen, sicher: L.every(x => x.topologieSicher), ...(linie ? { offen: true, wort: 'Linie' } : {}), teilnehmer: [] };   // Lautsprecherlinie: offen, Kabeltyp unbekannt (29.12.2026)
     let vor = zen;
-    for (const t of L) { const id = nid('t'); knoten.push({ id, name: t.ort || '', rolle: t.rolle, typ: t.typ, adresse: t.adresse, mg: t.mg, nr: t.nr, ring: k, ...(t.info ? { info: t.info } : {}), ...(t.stapel ? { stapel: t.stapel.map(x => ({ rolle: x.rolle, typ: x.typ, adresse: x.adresse, mg: x.mg, nr: x.nr })) } : {}) }); K(vor, id, { kabel: KABEL.ring, linie: 'gestrichelt', art: 'ring', ring: k }); ring.teilnehmer.push(id); vor = id; for (const x of t.stapel || [t]) tnId.set(modulRef(FELD.get(k), x.adresse), id); }
-    if (L.length) K(vor, zen, { kabel: KABEL.ring, linie: 'gestrichelt', art: 'ring', ring: k, rueck: true });
+    for (const t of L) { const id = nid('t'); knoten.push({ id, name: t.ort || '', rolle: t.rolle, typ: t.typ, adresse: t.adresse, mg: t.mg, nr: t.nr, ring: k, ...(t.info ? { info: t.info } : {}), ...(t.stapel ? { stapel: t.stapel.map(x => ({ rolle: x.rolle, typ: x.typ, adresse: x.adresse, mg: x.mg, nr: x.nr })) } : {}) }); K(vor, id, { kabel, linie: 'gestrichelt', art: 'ring', ring: k }); ring.teilnehmer.push(id); vor = id; for (const x of t.stapel || [t]) tnId.set(modulRef(FELD.get(k), x.adresse), id); }
+    if (L.length && !linie) K(vor, zen, { kabel: KABEL.ring, linie: 'gestrichelt', art: 'ring', ring: k, rueck: true });
     ringe.push(ring);
   }
   modulNetzteile(o.netz, tnId, knoten, kanten, K);
@@ -526,13 +526,13 @@ export function bildAusDatei(x) {
 // ---------------------------------------------------------------- weitere Arten (G1, G2)
 /** Liste 12.12.2026: zwei Dokumente statt eines – „Zentrale/Peripherie“ (Blätter Allgemein) und „Ringe“ (Ringblätter). Ohne teil (alte Bilder): beides. */
 export const TEIL_TITEL = { allgemein: 'Blockschaltbild Zentrale/Peripherie', ringe: 'Blockschaltbild Ringe' };
-export function bildTeil(bild, teil) { const b = kopie(bildUmstellen(bild)); b.teil = teil; b.titel = TEIL_TITEL[teil] || b.titel; return b; }
+export function bildTeil(bild, teil) { const b = kopie(bildUmstellen(bild)); b.teil = teil; b.titel = teil === 'ringe' && (b.ringe || []).length && b.ringe.every(r => r.wort === 'Linie') ? 'Blockschaltbild Lautsprecherlinien' : TEIL_TITEL[teil] || b.titel; return b; }
 export const ringKnoten = (t, rk) => ({ name: t.ort || '', rolle: t.rolle, typ: t.typ, adresse: t.adresse, mg: t.mg, nr: t.nr, ring: rk, ...(t.info ? { info: t.info } : {}), ...(t.stapel ? { stapel: t.stapel.map(x => ({ rolle: x.rolle, typ: x.typ, adresse: x.adresse, mg: x.mg, nr: x.nr })) } : {}) });
 /** Ringleitung eines Rings neu ziehen (Zentrale → Teilnehmer in Reihenfolge → Zentrale). Die Angaben eines Kabels (Typ, Farbe, Linie, Kommentar)
  *  gehören zum Teilnehmer, an dem es ankommt, und bleiben bei ihm; neue Abschnitte bekommen die Angaben des Rings. */
 function ringLeitungNeu(b, ring, altKanten, frisch) {
   const AK = altKanten.filter(k => k.ring === ring.id), nachAlt = new Map(AK.filter(k => !k.rueck).map(k => [k.nach, k])), rueckAlt = AK.find(k => k.rueck), v0 = AK[0] || {};
-  const vorlage = { kabel: v0.kabel ?? KABEL.ring, linie: v0.linie ?? 'gestrichelt', farbe: v0.farbe ?? '' }, an = x => x ? { kabel: x.kabel, linie: x.linie, farbe: x.farbe, text: x.text || '' } : { ...vorlage, text: '' };
+  const vorlage = { kabel: v0.kabel ?? (ring.wort ? '' : KABEL.ring), linie: v0.linie ?? 'gestrichelt', farbe: v0.farbe ?? '' }, an = x => x ? { kabel: x.kabel, linie: x.linie, farbe: x.farbe, text: x.text || '' } : { ...vorlage, text: '' };
   b.kanten = b.kanten.filter(k => k.ring !== ring.id); let vor = ring.zentrale;
   for (const id of ring.teilnehmer) { b.kanten.push({ id: frisch('k'), von: vor, nach: id, ...an(nachAlt.get(id)), art: 'ring', ring: ring.id }); vor = id; }
   if (ring.teilnehmer.length && !ring.offen) b.kanten.push({ id: frisch('k'), von: vor, nach: ring.zentrale, ...an(rueckAlt), art: 'ring', ring: ring.id, rueck: true });
@@ -551,7 +551,7 @@ export function ringeNeuEinlesen(bild, teilnehmer, netz) {
     const L = R[rk], [znr, rnr] = rk.split('|'), ar = (alt.ringe || []).find(r => r.id === rk);
     let zen = ar?.zentrale && Z.some(z => z.id === ar.zentrale) ? ar.zentrale : (ZR0.find(z => z.nr != null && String(z.nr) === znr) || (ar ? null : Z.length === 1 && Z[0].nr == null ? Z[0] : null) || {}).id;
     if (!zen) { const zn = { id: frisch('BMZ_'), name: Z[0]?.name || 'Brandmelderzentrale', rolle: 'zentrale', nr: znr, ...(Z[0]?.zart ? { zart: Z[0].zart } : {}) }; b.knoten.splice(Z.length ? b.knoten.indexOf(Z[Z.length - 1]) + 1 : 0, 0, zn); Z.push(zn); ZR0.push(zn); zen = zn.id; }
-    const ring = { id: rk, name: ar?.name || `Ring ${rnr}`, nr: ar?.nr ?? rnr, zentrale: zen, sicher: L.every(x => x.topologieSicher), ...(ar?.offen ? { offen: true } : {}), teilnehmer: [] };
+    const linie = L.some(x => x.offen), ring = { id: rk, name: ar?.name || `${linie ? 'Linie' : 'Ring'} ${rnr}`, nr: ar?.nr ?? rnr, zentrale: zen, sicher: L.every(x => x.topologieSicher), ...(ar?.offen || linie ? { offen: true } : {}), ...(ar?.wort || linie ? { wort: ar?.wort || 'Linie' } : {}), teilnehmer: [] };
     for (const t of L) {
       const kn = ringKnoten(t, rk), a0 = altK.get(key(kn)), wieder = a0 && !benutzt.has(a0.id);
       if (wieder) { benutzt.add(a0.id); for (const f of ['symbol', 'abschnitt', 'ports']) if (a0[f] !== undefined) kn[f] = a0[f]; if (a0.name) kn.name = a0.name; } else neu++;
@@ -665,6 +665,7 @@ export function symbolVon(k) {
   if (k.symbol) return k.symbol;
   const t = String(k.typ || '').toUpperCase();
   if (k.rolle === 'melder') return symbolFuer(k.typ) !== symbolFuer('?') && !BHE_NUR_GEWAEHLT.has(k.typ) ? k.typ : /MCP|DKM|HAND|HFM/.test(t) ? 'DKM' : /MTD|MULTI|O\/?T/.test(t) ? 'O/T' : /SSD|OSD|ORM|OPT|RAUCH/.test(t) ? 'ORM' : /WÄRME|THERM|TMM|^TD|^T$/.test(t) ? 'T' : '';
+  if (k.rolle === 'lautsprecher') return 'LSP';
   if (k.rolle === 'signalgeber') return /BLITZ|OPTISCH|FLASH/i.test(t + ' ' + (k.name || '')) ? 'SO' : 'SA';
   if (k.typ && BHE_SVG[k.typ] && !BHE_KASTEN.has(k.typ) && !BHE_NUR_GEWAEHLT.has(k.typ)) return k.typ;      // Typ ist ein BHE-Kürzel mit eigenem Symbol (ABF, AT, NG …); Kasten-Kürzel bleiben beschriftete Kästen
   return k.rolle === 'standard' ? '' : ROLLENSYMBOL[k.rolle] || '';
@@ -870,8 +871,8 @@ function allgemeinSetzen(bild, quer, stich) {
   return { blaetter: fertig, abkuerzen };
 }
 // ---- Ringblätter
-/** Offene Linie (r.offen, z. B. Stich oder Bus ohne Rückleitung, Einlesen aus BuildWatch) heißt „Stich“, sonst „Ring“ */
-export const ringWort = r => r?.offen ? 'Stich' : 'Ring';
+/** Offene Linie (r.offen, z. B. Stich oder Bus ohne Rückleitung, Einlesen aus BuildWatch) heißt „Stich“, Lautsprecherlinie (wort) „Linie“, sonst „Ring“ */
+export const ringWort = r => r?.wort === 'Linie' ? 'Linie' : r?.offen ? 'Stich' : 'Ring';
 function ringTitel(R) { const G = new Map(); for (const r of R) { const w = ringWort(r); (G.get(w) || G.set(w, []).get(w)).push(r.nr != null ? String(r.nr) : String(r.id).split('|')[1] ?? ''); } return [...G].map(([w, n]) => `${w} ${n.join(', ')}`).join(', '); }
 /** Höhe eines Ein-/Ausgangs am Ringteilnehmer (Kommentar auf bis zu zwei Zeilen) */
 const portHoehe = p => 13 + Math.max(0, zweiZeilen(p.text, 24).length - 1) * 8;

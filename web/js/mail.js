@@ -11,7 +11,7 @@ export async function mailEinstellungen(c) {
   let e, p; try { [e, p] = await Promise.all([api('mail/einstellungen'), api('mail/postausgang')]); } catch (err) { c.innerHTML = `<h2>E-Mail</h2><p class="hinweis">${esc(err.message)} – die E-Mail-Einstellungen liegen am Server und brauchen eine Verbindung.</p>`; return; }
   if (!c.isConnected) return;   // inzwischen neu gezeichnet (Hintergrund-Abgleich): diese Fassung verwerfen
   c.innerHTML = `<h2>E-Mail</h2>${anleitungLink('bedienung-dokumente')}<p class="mut">Dein Ausgangsserver (SMTP) für Dokumente und Protokolle, gültig auf allen deinen Geräten.</p>
-    <form id="mlf" class="raster karte">${felder([['absender', 'Absenderadresse', 'email', { pflicht: true }], ['absender_name', 'Absendername', 'text', { max: 100 }], ['server', 'Ausgangsserver (SMTP)', 'text', { pflicht: true, platz: 'z. B. smtp.firma.de' }], ['port', 'Port', 'zahl', { platz: '587' }],
+    <form id="mlf" class="raster karte" data-sichern="E-Mail">${felder([['absender', 'Absenderadresse', 'email', { pflicht: true }], ['absender_name', 'Absendername', 'text', { max: 100 }], ['server', 'Ausgangsserver (SMTP)', 'text', { pflicht: true, platz: 'z. B. smtp.firma.de' }], ['port', 'Port', 'zahl', { platz: '587' }],
       ['sicherheit', 'Verschlüsselung', 'wahl', { werte: [['starttls', 'STARTTLS (üblich, Port 587)'], ['ssl', 'SSL/TLS (Port 465)'], ['keine', 'keine (nur im eigenen Netz)']] }], ['benutzer', 'Benutzername', 'text'],
       ['passwort', e.pw_gesetzt ? 'Passwort (gespeichert – leer lassen, um es zu behalten)' : 'Passwort', 'text'], ['antwort_an', 'Antwort an (optional)', 'email'],
       ['signatur', 'Signatur', 'textlang', { zeilen: 4, max: 2000 }], ['kopie_an_mich', 'Kopie jeder Mail an mich (Blindkopie an die Absenderadresse)', 'check', { breit: true }]], { ...e, port: e.port || '', passwort: '' }, 'ml-')}
@@ -33,8 +33,8 @@ A.mlPostSenden = async () => { try { const r = await api('mail/postausgang/sende
 export async function mailDialog({ anlage, auftrag = '', dateien = [], protokolle = [], betreff = '' }) {
   if (!F.darfTaetig('mail', hol(anlage))) { toast('Der Mail-Versand ist für dich nicht freigegeben.', 'fehler'); return false; }
   let v; try { v = await api('mail/vorschlag?' + new URLSearchParams({ anlage: anlage || '', ...(auftrag ? { auftrag } : {}) })); } catch (e) { toast(S.online ? e.message : 'Der Mail-Versand braucht eine Verbindung zum Server.', 'fehler'); return false; }
-  if (!v.bereit) { if (await frage('E-Mail einrichten', 'Für den Versand fehlt noch dein Ausgangsserver. Jetzt unter Einstellungen › Mein Konto › E-Mail eintragen?', 'Zu den Einstellungen')) location.hash = '#/einstellungen/mail'; return false; }
-  if (protokolle.length && !v.pdf) { toast('Am Server fehlt ein Browser (Edge, Chrome oder Chromium) für die Umwandlung der Protokolle in PDF – siehe Einstellungen › Mein Konto › E-Mail.', 'fehler'); return false; }
+  if (!v.bereit) { if (await frage('E-Mail einrichten', 'Für den Versand fehlt noch dein Ausgangsserver. Jetzt eintragen?', 'Zu den Einstellungen')) location.hash = '#/einstellungen/mail'; return false; }
+  if (protokolle.length && !v.pdf) { toast('Protokolle lassen sich nicht in PDF umwandeln: Am Server fehlt Edge, Chrome oder Chromium.', 'fehler'); return false; }
   const anh = [...dateien.map(f => f.name), ...protokolle.map(p => p.name + '.pdf')], haupt = v.empfaenger.find(e => e.haupt) || v.empfaenger[0];
   const titel = betreff || [anh.length === 1 ? anh[0].replace(/\.[a-z0-9]+$/i, '') : mehrzahl(anh.length, 'Dokument', 'Dokumente'), v.anlage].filter(Boolean).join(' – ');
   const ok = await dialog('Per E-Mail senden', `<div id="maildlg"><div class="raster">

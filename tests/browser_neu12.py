@@ -109,7 +109,7 @@ with sync_playwright() as p:
     expect(pg.locator(".kachel", has_text="offene Aufträge")).to_contain_text("1")
 
     # Primärleitungen, Melderalter, Matrixfilter
-    pg.goto(URL + "/#/anlage/a1/technik"); frei(pg, "a1")
+    pg.goto(URL + "/#/anlage/a1/technik/gruppen"); frei(pg, "a1")
     # seit 13.12.2026: Gruppen wählen (MG von – bis), dann Sammelaktion – keine Textzeilen „Ring 1 = 1-12“ mehr
     pg.fill("#mg-von", "99"); pg.click('[data-a="mgBereich"]'); expect(pg.locator(".toast", has_text="gibt es keine Meldegruppe")).to_have_count(1)
     pg.fill("#mg-von", "1"); pg.fill("#mg-bis", "2"); pg.click('[data-a="mgBereich"]'); pg.click('#mg-auswahl [data-w="ring"]')
@@ -149,7 +149,8 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/anlage/a1/maengel")
     expect(pg.locator("td", has_text="Einheit 2 (Klappe Treppe): Defekt")).to_be_visible()
     pg.goto(URL + "/#/anlage/a1/technik/steuer")
-    expect(pg.locator("#sg-karten .sg-karte", has_text="Funktionale Kette: zuletzt").first).to_be_visible()   # 16.12.2026 (3.1 B1): Karten
+    pg.locator("#sg-uebersicht .sl-kopf").first.click()   # 29.12.2026: Übersicht statt Karten, Einzelheiten aufklappen
+    expect(pg.locator("#sg-uebersicht .sl-mehr dd", has_text="zuletzt").first).to_be_visible()
 
     # Begleitung Sachverständigenabnahme (Teil F, 19.12.2026: Abnahme und SV-Begleitung sind ein Schritt): Mängel mit Herkunft „Sachverständigenprüfung“
     pg.goto(URL + "/#/anlage/a1")

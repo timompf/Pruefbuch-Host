@@ -3,7 +3,7 @@
 // darunter die Abschnitte; Gruppen lassen sich einklappen. Am Handy dieselbe Leiste als Schublade (Bedienung in ablaufleiste.js).
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const STAND_ZEICHEN = { geplant: '○', laeuft: '●', pausiert: '◐', fertig: '✓', revision: '↻', fehlt: '–' };
-export const STAND_TEXT = { geplant: 'geplant', laeuft: 'läuft', pausiert: 'pausiert', fertig: 'abgeschlossen', revision: 'Revision prüfen', fehlt: 'nicht verfügbar' };
+export const STAND_TEXT = { geplant: 'geplant', laeuft: 'läuft', pausiert: 'pausiert', fertig: 'fertig', revision: 'Revision prüfen', fehlt: 'nicht verfügbar' };
 /** Adresse eines Eintrags der Kette (Teil hinter #/auftrag/<id>/): Vorgang → Phase; Arbeiten → Bericht; Dokumentation → Dokumente; sonst die Schrittseite */
 export const schrittZiel = s => s.stand !== 'fehlt' && s.vorgang ? `phase-${s.vorgang}` : s.art === 'arbeiten' ? 'bericht' : s.art === 'doku' ? 'dokumente' : `schritt-${s.id}`;
 /** Kennung des Eintrags (data-reiter) */
@@ -15,18 +15,18 @@ const ARBEITEN = [['bericht', 'Bericht'], ['zeiten', 'Zeiten'], ['material', 'Ma
 /** Gruppen der Leiste.
  *  kette: Einträge der Auftragskette { id, art, name, stand, vorgang }; aktiv: geöffnete Gruppe ('uebersicht', 'arbeiten', 'phase-<id>', 'schritt-<id>', 'dokumente');
  *  abschnitt: geöffneter Abschnitt der Phase; reiter: geöffneter Reiter in Auftrag/Arbeiten; abschnitteVon(vorgangId) → { haupt, mehr };
- *  namen: Abschnittsnamen; hatDoku: Kette hat den Schritt „Dokumentation“; einzel: interner Auftrag mit einem Vorgang.
+ *  namen: Abschnittsnamen; hatDoku: Kette hat den Schritt „Dokumentation“; einzel: interner Auftrag mit einem Vorgang; mitAnlagen: mehrere Anlagen → Abschnitt „Je Anlage“; notizen: Anzahl am Punkt „Notizen“ (steht beim Auftrag, nicht in den Schritten; Auftraggeber 29.12.2026).
  *  → [{ key, name, href, stand, art, zeichen, aktiv, liste, abschnitte: [{ k, name, href, neben, aktiv, attr }] }] */
-export function gruppen({ auId = '', kette = [], aktiv = '', abschnitt = '', reiter = '', abschnitteVon = () => null, namen = {}, hatDoku = false, einzel = false } = {}) {
+export function gruppen({ auId = '', kette = [], aktiv = '', abschnitt = '', reiter = '', abschnitteVon = () => null, namen = {}, hatDoku = false, einzel = false, mitAnlagen = false, notizen = 0 } = {}) {
   const basis = `#/auftrag/${auId}`, G = [];
   const leiste = (key, name, href, L, attr, extra = {}) => {
     const an = key === aktiv;
     return { key, name, href, stand: '', art: '', zeichen: '', aktiv: an, liste: an && attr === 'reiter' ? 'au-reiter' : '', ...extra,
-      abschnitte: L.map(([k, n, neben]) => ({ k, name: n, href: k === 'uebersicht' && !einzel ? basis : `${basis}/${k}`, neben: !!neben, aktiv: an && k === (reiter || L[0][0]), attr })) };
+      abschnitte: L.map(([k, n, neben]) => ({ k, name: n, href: k === 'uebersicht' && !einzel ? basis : `${basis}/${k}`, neben: !!neben, aktiv: an && k === (reiter || L[0][0]), attr, zahl: k === 'notizen' ? notizen : 0 })) };
   };
-  const auftrag = () => leiste('uebersicht', 'Auftrag', basis, einzel ? [['uebersicht', 'Auftragsdaten'], ['dokumente', 'Dokumente'], ['termine', 'Termine']]
-    : [['uebersicht', 'Übersicht'], ...(hatDoku ? [] : [['dokumente', 'Dokumente']]), ['plaene', 'Pläne'], ['termine', 'Termine']], 'reiter');
-  const arbeiten = s => leiste('arbeiten', s?.name || 'Arbeiten', `${basis}/bericht`, ARBEITEN, 'reiter', s ? { stand: s.stand, art: s.art, zeichen: STAND_ZEICHEN[s.stand] || '○' } : {});
+  const auftrag = () => leiste('uebersicht', 'Auftrag', basis, einzel ? [['uebersicht', 'Auftragsdaten'], ['notizen', 'Notizen'], ['dokumente', 'Dokumente'], ['termine', 'Termine']]
+    : [['uebersicht', 'Übersicht'], ['notizen', 'Notizen'], ...(hatDoku ? [] : [['dokumente', 'Dokumente']]), ['plaene', 'Pläne'], ['termine', 'Termine']], 'reiter');
+  const arbeiten = s => leiste('arbeiten', s?.name || 'Arbeiten', `${basis}/bericht`, mitAnlagen ? [...ARBEITEN, ['anlagen', 'Je Anlage']] : ARBEITEN, 'reiter', s ? { stand: s.stand, art: s.art, zeichen: STAND_ZEICHEN[s.stand] || '○' } : {});
   const schritt = s => {
     const key = schrittReiter(s), z = { stand: s.stand, art: s.art, zeichen: STAND_ZEICHEN[s.stand] || '○' };
     if (s.art === 'arbeiten') return arbeiten(s);
@@ -56,11 +56,11 @@ export function kopf(G) {
   return { gruppe: g.name, abschnitt: g.abschnitte.find(a => a.aktiv)?.name || '', zeichen: g.zeichen || '', stand: g.stand || '' };
 }
 /** Handy: Zeile „wo bin ich – Abschnitte ›“, öffnet die Navigation (nav = Kennung) als Schublade; auch für die Einstellungen (21.12.2026) */
-export const handyZeile = ({ klein = '', gross = '', zeichen = '', stand = '', wort = 'Abschnitte', nav = 'au-ablauf', ziel = '' }) =>
-  `<div class="an-handy" id="an-handy"><button type="button" class="an-auf" data-a="navAuf" aria-controls="${esc(nav)}" aria-expanded="false" aria-label="${esc(wort)} öffnen: ${esc(ziel || `${klein} › ${gross}`)}">`
+export const handyZeile = ({ klein = '', gross = '', zeichen = '', stand = '', wort = 'Abschnitte', nav = 'au-ablauf' }) =>
+  `<div class="an-handy" id="an-handy"><button type="button" class="an-auf" data-a="navAuf" aria-controls="${esc(nav)}" aria-expanded="false">`
     + `<span class="an-symbol" aria-hidden="true">${SYMBOL}</span>`
-    + `<span class="an-wo"><small${stand ? ` data-stand="${esc(stand)}"` : ''}>${zeichen ? `<span class="al-z">${esc(zeichen)}</span> ` : ''}${esc(klein)}</small><b>${esc(gross)}</b></span>`
-    + `<span class="an-mehr" aria-hidden="true">${esc(wort)} ${PFEIL}</span></button></div>`
+    + `<span class="an-wo"><small${stand ? ` data-stand="${esc(stand)}"` : ''}>${zeichen ? `<span class="al-z" aria-hidden="true">${esc(zeichen)}</span> ` : ''}${esc(klein)}</small> <b>${esc(gross)}</b></span> `
+    + `<span class="an-mehr">${esc(wort)} ${PFEIL}</span></button></div>`
     + `<div class="an-schleier" data-a="navZu" hidden></div>`;
 /** HTML der Leiste. merk: gemerkter Klappzustand; neu: „＋ Schritt anlegen“ */
 export function html({ gruppen: G = [], merk = {}, neu = false, auId = '' } = {}) {
@@ -74,13 +74,12 @@ export function html({ gruppen: G = [], merk = {}, neu = false, auId = '' } = {}
     let trenner = false;
     const ab = mit ? `<div class="an-abschnitte" id="${esc(lid)}"${auf ? '' : ' hidden'}>${g.abschnitte.map(a => {
       const tr = a.neben && !trenner ? (trenner = true, '<hr class="an-trenner">') : '';
-      return `${tr}<a href="${esc(a.href)}" data-${a.attr === 'abschnitt' ? 'abschnitt' : 'reiter'}="${esc(a.k)}" data-lin="1" class="${[a.aktiv ? 'aktiv' : '', a.neben ? 'neben' : ''].filter(Boolean).join(' ')}"${a.aktiv ? ' aria-current="page"' : ''}>${esc(a.name)}</a>`;
+      return `${tr}<a href="${esc(a.href)}" data-${a.attr === 'abschnitt' ? 'abschnitt' : 'reiter'}="${esc(a.k)}" data-lin="1" class="${[a.aktiv ? 'aktiv' : '', a.neben ? 'neben' : ''].filter(Boolean).join(' ')}"${a.aktiv ? ' aria-current="page"' : ''}>${esc(a.name)}${a.zahl ? ` <span class="nz-zahl">${esc(a.zahl)}</span>` : ''}</a>`;
     }).join('')}</div>` : '';
     return `<div class="an-gruppe${g.aktiv ? ' hier' : ''}" data-gruppe="${esc(g.key)}"><div class="an-kopf">${pf}${kopfLink}</div>${ab}</div>`;
   }).join('');
   // Handy (Rückmeldung 20.12.2026): die ganze Zeile ist der Knopf – Symbol „Seitenleiste“ (kein zweites ☰ neben dem Hauptmenü), wo man ist, Pfeil
-  const wo = k.abschnitt ? `${k.gruppe} › ${k.abschnitt}` : k.gruppe;
-  return handyZeile({ klein: k.abschnitt ? k.gruppe : 'Auftrag', gross: k.abschnitt || k.gruppe, zeichen: k.zeichen, stand: k.stand, ziel: wo })
+  return handyZeile({ klein: k.abschnitt ? k.gruppe : 'Auftrag', gross: k.abschnitt || k.gruppe, zeichen: k.zeichen, stand: k.stand })
     + `<nav class="auftragsnav" id="au-ablauf" aria-label="Navigation im Auftrag" data-au="${esc(auId)}">${teile}`
     + `${neu ? `<button type="button" class="an-neu" id="al-neu" data-a="auVorgang" data-au="${esc(auId)}" aria-label="Schritt anlegen" title="Schritt anlegen (Inbetriebnahme, Sachverständigenabnahme, Unterweisung …)">＋ Schritt anlegen</button>` : ''}</nav>`;
 }

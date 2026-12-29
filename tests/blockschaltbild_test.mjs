@@ -572,4 +572,12 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   t(B.geraeteMehrfach([{ name: 'X', anzahl: 500 }]).length === 50, 'D5: höchstens 50 Geräte je Zeile');
   const b = bildK({ hersteller: 'Esser', modell: 'IQ8', gruppen: [] }, []), n = b.knoten.length, b2 = B.geraeteHinzu(b, G, 'SDA');
   t(b2.knoten.length === n + 3 && B.baum(b2).kinder.get('SDA').filter(x => b2.knoten.find(k => k.id === x)?.name.startsWith('FSD ')).length === 2, 'D5: geraeteHinzu hängt alle an das gewählte Gerät'); }
+// Sprachalarmanlage (29.12.2026): Lautsprecherlinien aus dem Verzeichnis, offen und ohne angenommenen Kabeltyp
+{ const L = await import(pathToFileURL(BASIS + '/web/js/lautsprecher.js').href), Z = [{ id: 'a', 'saa-lnr': '3A', 'saa-lanz': '3', ls: [{ nr: 1, ort: 'Foyer', zu: '3B/1' }, { nr: 2 }, { nr: 4 }] }, { id: 'b', 'saa-lnr': '3B', ls: [{ nr: 1, zu: '3A/1' }] }, { id: 'c', 'saa-lnr': '12', 'saa-lanz': '2' }];
+  const b = B.bildTeil(B.bildAusAnlage({ typ: 'SAA', hersteller: 'Muster', modell: 'X' }, L.teilnehmerLs(Z), {}), 'ringe'), bl = alle(b);
+  t(b.titel === 'Blockschaltbild Lautsprecherlinien' && b.ringe.map(r => [r.name, r.teilnehmer.length, r.offen].join()).join('|') === 'Linie 3A,3,true|Linie 3B,1,true|Linie 12,2,true', 'SAA: je Linie eine offene Leitung', b.ringe);
+  t(!b.kanten.some(k => k.rueck) && b.kanten.filter(k => k.ring).every(k => k.kabel === ''), 'SAA: keine Rückleitung, Kabeltyp bleibt offen');
+  t(/Linie 3A/.test(bl) && />3A\/4</.test(bl) && /Foyer/.test(bl) && /SAZ/.test(bl) && !/Ring 3A|Stich/.test(bl), 'SAA: Beschriftung Linie, Lautsprecher und Ort', bl.slice(0, 300));
+  const h = B.knotenSetzen(b, b.ringe[0].teilnehmer[0], { name: 'Foyer Nord' }), r = B.ringeNeuEinlesen(h, L.teilnehmerLs([{ ...Z[0], ls: [...Z[0].ls, { nr: 5 }] }, Z[1]]));
+  t(r.neu === 1 && r.weg === 2 && r.bild.ringe[0].name === 'Linie 3A' && r.bild.ringe[0].offen && r.bild.knoten.some(k => k.name === 'Foyer Nord') && !r.bild.kanten.some(k => k.rueck), 'SAA: neu einlesen behält Handänderungen', [r.neu, r.weg]); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

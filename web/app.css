@@ -46,10 +46,10 @@ main#haupt:focus{outline:none}
 
 /* Eingaben */
 input,select,textarea{font:inherit;color:var(--text);background:var(--flaeche);border:1px solid var(--linie);border-radius:6px;padding:6px 8px;max-width:100%}
-textarea{resize:vertical;width:100%}input[type=checkbox],input[type=radio]{width:auto;accent-color:var(--akzent)}
+textarea{resize:vertical;width:100%}textarea[data-waechst]{field-sizing:content;min-height:2.3em;max-height:16em;min-width:9em}input[type=checkbox],input[type=radio]{width:auto;accent-color:var(--akzent)}
 .raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 14px;align-items:start}
 .feld{display:flex;flex-direction:column;gap:3px}.feld>span,.feld legend{font-size:.86rem;color:var(--mut);font-weight:600}.feld input,.feld select,.feld textarea{width:100%}
-.feld.breit,fieldset.breit{grid-column:1/-1}fieldset{border:1px solid var(--linie);border-radius:6px;padding:8px}
+.feld.breit,fieldset.breit{grid-column:1/-1}fieldset{border:1px solid var(--linie);border-radius:6px;padding:8px;min-width:0}
 .check,.radio{display:inline-flex;gap:6px;align-items:center;margin-right:10px}
 .fehler{color:var(--rot);font-weight:600;min-height:1em}
 .tag{display:inline-flex;gap:3px;margin:0 6px 4px 0}
@@ -82,7 +82,7 @@ table.liste{width:100%;border-collapse:collapse;background:var(--flaeche)}
 .liste th{font-size:.84rem;color:var(--mut);font-weight:600;background:var(--grund);position:sticky;top:0}
 .liste.eng th,.liste.eng td{padding:4px 7px}
 .liste tr:hover td{background:color-mix(in srgb,var(--grund) 60%,transparent)}
-.liste tr.erledigt td,.liste tr.storno td{opacity:.6}.liste tr.warn td{background:var(--rot-h)}.liste tr.gewaehlt td{background:var(--blau-h)}
+.liste tr.erledigt td,.liste tr.storno td{color:var(--mut)}.liste tr.warn td{background:var(--rot-h)}.liste tr.gewaehlt td{background:var(--blau-h)}
 .aktionen{text-align:right}.aktionen .b{margin:2px 0 2px 3px;white-space:nowrap}
 
 /* Übersicht: Quartale */
@@ -95,7 +95,7 @@ td.q.ok,.q.ok{background:var(--gruen-h);color:var(--gruen)}td.q.plan,.q.plan{bac
 .seitenlayout{display:grid;grid-template-columns:230px 1fr;gap:18px;align-items:start}
 .seitenmenue{position:sticky;top:64px;display:flex;flex-direction:column;gap:2px;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius);padding:6px}
 .seitenmenue a{padding:7px 10px;border-radius:6px;color:var(--text);text-decoration:none}.seitenmenue a:hover{background:var(--grund)}
-.seitenmenue a.aktiv{background:var(--akzent-h);color:var(--akzent);font-weight:600}.seitenmenue .stand{font-size:.8rem;color:var(--mut);font-weight:400}
+.seitenmenue a.aktiv{background:var(--akzent-h);color:var(--akzent);font-weight:600}.seitenmenue .stand{white-space:nowrap;font-size:.8rem;color:var(--mut);font-weight:400}
 .inhalt{min-width:0}
 .unterreiter{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--linie);margin-bottom:8px}
 .unterreiter a{padding:7px 12px;text-decoration:none;color:var(--text);border-bottom:2px solid transparent}.unterreiter a.aktiv{border-color:var(--akzent);color:var(--akzent);font-weight:600}
@@ -154,7 +154,7 @@ dialog.dlg.sig-gedreht footer{padding:4px 8px}
 dialog.dlg::backdrop{background:rgba(0,0,0,.4)}
 dialog.dlg form{display:flex;flex-direction:column;max-height:92vh}
 dialog.dlg header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--linie)}dialog.dlg header h2{margin:0}
-.x{border:0;background:none;font-size:1.5rem;cursor:pointer;color:var(--mut);line-height:1}
+.x{min-width:32px;min-height:32px;border:0;background:none;font-size:1.5rem;cursor:pointer;color:var(--mut);line-height:1}
 .dlg-inhalt{padding:12px 16px;overflow:auto}
 dialog.dlg .fehler{padding:0 16px;margin:0}
 dialog.dlg footer{display:flex;justify-content:flex-end;gap:8px;padding:10px 16px;border-top:1px solid var(--linie)}
@@ -187,7 +187,7 @@ td.zahl{text-align:right;font-variant-numeric:tabular-nums}
 .wikitext{line-height:1.55;max-width:60rem}.wikitext table{margin:8px 0}.wikitext code{background:var(--grau-h);padding:0 3px;border-radius:3px}.wikitext blockquote{border-left:3px solid var(--linie);margin:6px 0;padding-left:10px;color:var(--mut)}
 .wikibild{max-width:100%;height:auto;border:1px solid var(--linie);border-radius:4px;margin:6px 0}.wikitext a.fehlt{color:var(--rot)}
 .wkpunkte{max-height:260px;overflow:auto;display:grid;grid-template-columns:1fr;gap:2px;margin-top:4px}.wikiknopf{padding:0 4px;font-size:.85rem}
-.keblock .ketitel{font-weight:600;font-size:1rem;min-width:18rem}.keblock td input{width:100%}
+.keblock .ketitel{font-weight:600;font-size:1rem;min-width:min(18rem,100%)}.keblock table.liste:not(.karten) td.aktionen{white-space:nowrap}.keblock td input{width:100%}
 @media print{.kopf,.seitenmenue,.knopfreihe,.wikinav{display:none!important}}
 .qrbild svg{width:45mm;height:auto;display:block;margin:6px auto}
 .mxkopf{background:none;border:0;padding:0;font:inherit;cursor:pointer;color:inherit;writing-mode:inherit}.mxkopf b{display:block;writing-mode:horizontal-tb;font-size:.8rem}
@@ -274,7 +274,7 @@ input.kurz{width:4.5em}
   table.liste.karten .aktion{display:flex;flex-wrap:wrap;gap:6px;white-space:normal}
   table.liste.karten .aktion>.b{flex:1 1 calc(50% - 6px);margin:0;justify-content:center;text-align:center;white-space:normal}
   table.liste.karten tr:hover td{background:none}
-  table.liste.karten tr.erledigt,table.liste.karten tr.storno{opacity:.6}table.liste.karten tr.erledigt td,table.liste.karten tr.storno td{opacity:1}
+  
   table.liste.karten tr.warn{background:var(--rot-h)}table.liste.karten tr.gewaehlt{background:var(--blau-h)}
   table.liste.karten td input:not([type=checkbox]):not([type=radio]),table.liste.karten td select,table.liste.karten td textarea{width:100%;min-width:0}
 /* Version 1.5.3: eigene Raster der Hauptlisten in der Kartenansicht – jede Angabe hat in jeder Karte ihren festen Platz (Reihenfolge per order, volle Breite wo nötig) */
@@ -331,6 +331,7 @@ input.kurz{width:4.5em}
   table.liste.karten.k-benutzer>tbody>tr>td[data-l="Name"]{order:1;font-weight:600}
   table.liste.karten.k-benutzer>tbody>tr>td[data-l="Name"]::before{display:none!important}
   table.liste.karten.k-benutzer>tbody>tr>td{order:2;grid-column:1/-1!important}
+  table.liste.karten.pe-wahl>tbody>tr>td[data-l="Schreibweise"]{order:-1;grid-column:1/-1;font-weight:600}
   table.liste.karten.k-ue>tbody>tr{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"ku ku ku ku" "ob ob an an" "wa wa wa wa" "iv iv te te" "mg mg au au" "ak ak ak ak"}
   table.liste.karten.k-ue>tbody>tr>td.qzelle{grid-area:wa}table.liste.karten.k-ue>tbody>tr>td.qzelle::before{display:none!important}
   table.liste.karten.k-ue>tbody>tr>td[data-l="Kunde"]{grid-area:ku}
@@ -410,7 +411,7 @@ ul.fehlend li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;alig
    Datum-mit-Uhrzeit-Felder über die volle Kartenbreite (z. B. Ab- und Anmeldung der ÜE), einzelner Entfernen-Knopf klein und rechts */
 fieldset.feld .check,fieldset.feld .radio{justify-content:flex-start}
 fieldset.feld .check input,fieldset.feld .radio input,.check input[type=checkbox],.radio input[type=radio]{width:auto;flex:0 0 auto}
-@media (max-width:700px),(max-width:960px) and (max-height:480px){fieldset.feld{display:grid;gap:6px;justify-items:start}fieldset.feld .check,fieldset.feld .radio{display:flex;margin:0}}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){fieldset.feld{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;justify-items:start}fieldset.feld .check,fieldset.feld .radio{display:flex;margin:0}}
 table.liste.karten>tbody>tr>td:first-child:has(input,select,textarea):not(.aktion):not([data-l=""])::before{content:attr(data-l);display:block;font-size:.8rem;font-weight:600;color:var(--mut);margin-bottom:1px}
 table.liste.karten>tbody>tr>td:first-child:has(input,select,textarea){font-weight:400}
 table.liste.karten>tbody>tr>td:has(input[type=datetime-local]){grid-column:1/-1}
@@ -423,10 +424,11 @@ ul.kontakte li a{overflow-wrap:anywhere}
 @media (min-width:961px) and (max-width:1400px),(min-width:701px) and (max-width:1400px) and (min-height:481px){.kopf nav a{padding-left:8px;padding-right:8px}.kopf nav{gap:0}}
 @media (min-width:961px) and (max-width:1300px),(min-width:701px) and (max-width:1300px) and (min-height:481px){.kopf .wer small{display:none}}
 /* Version 1.5.5: Wartungsfelder je Intervall (1–4 Felder in einer Zelle), ganze Zeile der Übersicht anklickbar */
+summary{min-height:24px}label.check{min-height:24px}
 td.qzelle{min-width:13rem;padding-top:6px;padding-bottom:6px}
 .qfelder{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:4px}
 .qfelder .q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:2.6rem;padding:3px 2px;border-radius:6px;font-weight:600;line-height:1.15}
-.qfelder .q small{font-size:.8rem;font-weight:600;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.qfelder .q small{font-size:.8rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .qfelder .q b{font-size:.8rem}
 table.k-ue tbody tr[data-anlage]{cursor:pointer}/* 25.12.2026: Markierung der Zeile durchgehend über alle Zellen, neutral getönt (die rötliche Tönung glich den Feldern „überfällig“, deshalb war die Zelle der Wartungsfelder ausgenommen und die Markierung unterbrochen); roter Strich links als Kennzeichen */
 @media (hover:hover){table.k-ue:not(.karten) tbody tr[data-anlage]:hover>td{background:color-mix(in srgb,var(--text) 6%,var(--flaeche))}table.k-ue:not(.karten) tbody tr[data-anlage]:hover>td:first-child{box-shadow:inset 3px 0 0 var(--akzent)}}
@@ -550,7 +552,20 @@ table.kl-feld tr.diff>td.kl-feldname{box-shadow:inset 3px 0 0 var(--lila)}
 .kl-objekte .karte ul{margin:0}
 .kl-aktionen .knopfreihe{margin-bottom:var(--a2)}#kl-sperre{margin:var(--a2) 0}
 ul.kl-verlauf li{padding:var(--a1) 0;border-bottom:1px solid var(--linie)}ul.kl-verlauf li:last-child{border-bottom:0}
-ul.kl-passiert{margin:0 0 var(--a2);padding-left:1.2rem}ul.kl-passiert li{margin:var(--a1) 0}
+/* Kunden zusammenführen (29.12.2026): zwei Karten „bleibt“, darunter die Felder mit Unterschied */
+.kz-karten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--a2);border:0;padding:0;margin:0 0 var(--a3);min-width:0}.kz-karten legend{font-weight:600;margin-bottom:var(--a1);padding:0}
+.kz-karte{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 var(--a2);align-items:start;border:1px solid var(--linie);border-radius:7px;padding:var(--a2) var(--a3);cursor:pointer;overflow-wrap:anywhere}
+.kz-karte:has(input:checked){border-color:var(--akzent);background:var(--akzent-h)}.kz-karte small{display:block;color:var(--mut)}.kz-karte input{margin-top:4px}
+.kz-feld{display:grid;grid-template-columns:8rem repeat(2,minmax(0,1fr));gap:var(--a2);align-items:center;margin-bottom:var(--a2)}.kz-feld .b.schalter small{display:block;font-weight:400;font-size:.86em;color:var(--mut)}.kz-feld .b.schalter[aria-checked=true] small{color:inherit}.kz-feld .b.schalter{white-space:normal;overflow-wrap:anywhere;text-align:left;justify-content:flex-start;height:100%}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){.kz-karten{grid-template-columns:minmax(0,1fr)}.kz-feld{grid-template-columns:repeat(2,minmax(0,1fr))}.kz-feld>b{grid-column:1/-1}}
+/* Folgen einer Aktion (folgen.js): Zeichen · Stichwort · kurze Angabe */
+ul.folgen{list-style:none;margin:0 0 var(--a3);padding:0;border:1px solid var(--linie);border-radius:7px}
+ul.folgen>li{display:grid;grid-template-columns:1.5rem 11rem minmax(0,1fr);gap:0 var(--a2);align-items:start;padding:var(--a2) var(--a3);margin:0}ul.folgen>li+li{border-top:1px solid var(--linie)}
+.fo-z{display:inline-flex;align-items:center;justify-content:center;width:1.4rem;height:1.4rem;border-radius:50%;font-weight:700;line-height:1;background:var(--grau-h);color:var(--mut)}
+.fo-geht .fo-z,.fo-anders .fo-z,.fo-schritt .fo-z{background:var(--blau-h);color:var(--blau)}.fo-plus .fo-z,.fo-ok .fo-z{background:var(--gruen-h);color:var(--gruen)}.fo-achtung .fo-z,.fo-vorher .fo-z{background:var(--gelb);color:var(--flaeche)}ul.folgen>.fo-achtung,ul.folgen>.fo-vorher{background:var(--gelb-h)}
+ul.folgen>li:first-child{border-radius:6px 6px 0 0}ul.folgen>li:last-child{border-radius:0 0 6px 6px}ul.folgen>li:only-child{border-radius:6px}
+.fo-w,.fo-w>span{display:block;min-width:0;overflow-wrap:anywhere}.fo-w>span+span{margin-top:var(--a1)}.fo-w small{display:block;color:var(--mut);font-size:.92em}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){ul.folgen>li{grid-template-columns:1.5rem minmax(0,1fr)}.fo-w{grid-column:2}}
 #kl-naechster{margin-left:auto}
 table.liste.karten.kl-feld{table-layout:auto}
 table.liste.karten.kl-feld>tbody>tr{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"fe fe" "li re" "wa wa";padding:var(--a2) var(--a3);gap:var(--a1) var(--a3)}
@@ -566,7 +581,14 @@ table.liste.karten.k-klzeilen>tbody>tr{grid-template-columns:repeat(3,minmax(0,1
 .mz.ent-umbau{background:var(--akzent-h);color:var(--akzent);border-color:var(--akzent)}.mz.ent-getauscht{background:var(--akzent);color:var(--akzent-t);border-color:var(--akzent)}
 .mz.ent-entfaellt{background:var(--flaeche);color:var(--rot);border-color:var(--rot);text-decoration:line-through}
 tr.gesperrt td{color:var(--mut)}
-.notizliste{list-style:none;padding:0;margin:.4rem 0}.notizliste li{padding:4px 0;border-bottom:1px solid var(--linie)}.notizneu{display:flex;gap:6px;flex-wrap:wrap}.notizneu input{flex:1;min-width:180px}
+.notizliste{list-style:none;padding:0;margin:.4rem 0}.notizliste li{padding:4px 0;border-bottom:1px solid var(--linie)}
+/* Notizen und Bemerkungen in jedem Schritt (29.12.2026, notizenui.js) */
+.nz h3{margin-top:0}.nz h4{margin:var(--a3) 0 0}.nz-neu{display:grid;gap:var(--a2);margin-bottom:var(--a3)}.nz-neu textarea{width:100%;box-sizing:border-box}
+.nz-wahl{display:flex;flex-wrap:wrap;gap:var(--a1) var(--a3)}.nz-wahl label{display:inline-flex;align-items:center;gap:6px;min-height:32px;cursor:pointer}
+.nz-fuss{display:flex;align-items:center;justify-content:space-between;gap:var(--a3)}.nz-fuss .b{flex:none}
+.nz-liste{list-style:none;padding:0;margin:0}.nz-liste>li{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:var(--a2);align-items:start;padding:var(--a2) 0;border-bottom:1px solid var(--linie)}.nz-liste>li:last-child{border-bottom:0}
+.nz-liste p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.nz-liste .check{display:flex;align-items:center;gap:6px;width:max-content;margin:2px 0 0}.nz-liste .knopfreihe{flex-wrap:nowrap;width:auto}.nz-liste .knopfreihe>.b{flex:none;width:auto}
+.nz-zahl{display:inline-block;min-width:1.3em;padding:0 .35em;margin-left:4px;border-radius:1em;background:var(--akzent-h);color:var(--akzent);font-size:.82em;line-height:1.5;text-align:center;box-sizing:border-box}
 .mz.unsicher{outline:3px solid var(--gelb,#e0a800);outline-offset:-3px}
 /* Pläne (1.7.0) */
 .planliste{list-style:none;padding:0}.planliste li{padding:6px 0;border-bottom:1px solid var(--linie)}
@@ -629,6 +651,14 @@ table.k-klaer th,table.k-imp th,table.kl-feld th{white-space:normal;overflow-wra
 .eingepasst.kuerzen>a.aktiv,.eingepasst.kuerzen>button.aktiv,.eingepasst.kuerzen>[aria-current]{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Kennzahlen der Statistik: mehrere je Zeile, auch am Handy */
 .zahlkacheln{grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))}
+a.kachel{color:var(--text);text-decoration:none}a.kachel:hover{border-color:var(--mut)}a.kachel>b{color:var(--blau)}
+.sortkopf{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}.sortkopf:hover{text-decoration:underline}
+#ue-werkzeug>select[data-c=ueTyp]{max-width:9rem}
+#se-auswertung th.zahl,.se-quartale th.zahl{text-align:right}
+/* Statistik am Handy: Sprünge mit 44 px Tippfläche, Quartale ohne Balken als Tabelle */
+@media (max-width:700px),(max-width:960px) and (max-height:480px){#haupt .zahlkacheln{grid-template-columns:repeat(auto-fit,minmax(6.4rem,1fr))}.se-sprung{display:inline-block;padding:12px 14px 12px 0;margin:-12px 0}td.zahl>.se-sprung{min-width:30px}.liste.kompakt:not(.karten) td:has(>.se-sprung){height:44px}.liste.kompakt:not(.karten) tr:has(.se-sprung)>td{vertical-align:middle}.liste.kompakt:not(.karten) td.zahl>.se-sprung{padding:12px 0 12px 14px}.se-quartale .balken{display:none}#ue-werkzeug>select[data-c=ueTyp]{max-width:none}}
+th[aria-sort=descending]>.sortkopf::after{content:" ↓"}th[aria-sort=ascending]>.sortkopf::after{content:" ↑"}
+#ue-wahl{display:flex;flex-wrap:wrap;gap:var(--a2);align-items:center;justify-content:space-between}#ue-wahl>span:first-child{flex:1 1 14rem;min-width:0}
 /* Geltende TAB am Objekt, automatisch abmelden: Hinweis unter der Auswahl statt angehängt */
 .ob-tab label{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%}.ob-tab select{max-width:100%;min-width:0}.ob-tab small{display:block;margin-top:4px}
 /* Wiki: Kategorien als Baum über dem Artikel; am Handy beim Lesen eines Artikels eingeklappt */
@@ -737,8 +767,6 @@ table.liste:not(.karten) td.aktionen>.b,table.liste:not(.karten) td.aktion>.b{ma
 .ibfeld>.b.mini[data-a="ibOk"]:focus-visible{outline:3px solid var(--akzent,#1565c0);outline-offset:2px}
 h3.ib-unter{margin-top:22px}
 /* Bereiche als Baum; Geräte je Bereich; Inbetriebnahme › Anlage mit Unterreitern (Foto 1) */
-table.k-bereiche .ber-name{display:inline-block}table.k-bereiche td.ber-notiz{white-space:pre-line;max-width:28rem}
-table.k-bereiche td.aktionen{white-space:nowrap}
 .ber-geraete{display:flex;flex-direction:column;gap:8px}.ber-gruppe{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}.ber-gruppe>small{flex-basis:100%}
 #ia-inhalt>.titelzeile{align-items:center;margin:14px 0 10px}#ia-inhalt>.titelzeile>h3{margin:0}
 #ia-matrix .mzeile{grid-template-columns:minmax(0,17rem) 1fr}
@@ -781,7 +809,7 @@ table.k-mg tr.gewaehlt>td{background:var(--akzent-h)}
 .mwchip{min-width:38px;height:34px;border:1px solid var(--linie);border-radius:5px;background:var(--flaeche);color:var(--text);font:600 .82rem system-ui;cursor:pointer}
 .mwchip.neu{border-color:var(--gruen);background:var(--gruen-h);color:var(--gruen)}.mwchip.weg{text-decoration:line-through;background:var(--rot-h);border-color:var(--rot);color:var(--rot)}
 .mw-neu,.gs-reihe{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.mw-neu label,.gs-reihe label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-fieldset.gs-reihe{margin-bottom:10px;flex-direction:row;justify-content:flex-start;align-items:center;text-align:left}fieldset.gs-reihe input,fieldset.gs-reihe select{width:auto}table.gs-tabelle input,table.gs-tabelle select{width:100%;min-width:0;box-sizing:border-box}table.gs-tabelle td:nth-child(1){width:5.5rem}table.gs-tabelle td:nth-child(2){width:5rem}table.gs-tabelle td:nth-child(6){width:2.6rem}
+fieldset.gs-reihe{margin-bottom:10px;flex-direction:row;justify-content:flex-start;align-items:center;text-align:left}fieldset.gs-reihe input,fieldset.gs-reihe select{width:auto}table.gs-tabelle input,table.gs-tabelle select{width:100%;min-width:0;box-sizing:border-box}table.gs-tabelle:not(.mz-tabelle) td:nth-child(1){width:5.5rem}table.gs-tabelle:not(.mz-tabelle) td:nth-child(2){width:5rem}table.gs-tabelle:not(.mz-tabelle) td:nth-child(6){width:2.6rem}
 /* Liste 14.12.2026 (A3): Löschen am rechten Rand, abgesetzt von „Bearbeiten“; Mail-Knöpfe antippbar */
 .mgl-weg{justify-content:flex-end}.mgl-name.weg,.mgl-weg{border-top:1px solid var(--linie);padding-top:8px}
 .b.mini.mailknopf{font-size:1.25rem;min-width:max(2.25rem,36px);min-height:max(2.25rem,36px)}
@@ -887,7 +915,7 @@ dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wi
 /* Liste 13.12.2026 – Blockschaltbild durch Ziehen verschieben */
 .bsbflaeche{cursor:grab}.bsbflaeche.zieht,.bsbflaeche.zieht *{cursor:grabbing!important;user-select:none}
 /* Liste 13.12.2026 – Planeditor: Schaltflächen statt Checkboxen (aus = normale Schaltfläche, an = Akzentfarbe), Beschriftung über einzelne Schalter */
-.b.schalter{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.b.schalter.an,.b.schalter[aria-checked="true"]{background:var(--akzent);border-color:var(--akzent);color:var(--akzent-t)}
+.b.schalter{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.b.schalter.an,.b.schalter[aria-checked="true"],#kl-alle .b.schalter[aria-pressed="true"]{background:var(--akzent);border-color:var(--akzent);color:var(--akzent-t)}
 .b.schalter:focus-visible{outline:2px solid var(--akzent);outline-offset:2px}.schalterreihe{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}.schalterreihe .pw-name{color:var(--mut)}
 .b.schalter .farbpunkt{box-shadow:0 0 0 1.5px #fff}.zoomwahl #pl-zoomwert{display:inline-block;min-width:3.4rem;text-align:center;font-variant-numeric:tabular-nums}
 @media (max-width:820px),(max-width:960px) and (max-height:480px){.planwerkzeug>.schalterreihe{grid-column:1/-1;flex-direction:row!important;flex-wrap:wrap;align-items:center!important}.planwerkzeug>.b.schalter{justify-content:center}}
@@ -966,6 +994,11 @@ dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wi
 .pe-gruppen select{width:100%;min-width:0}.pe-gruppen details{min-width:0;overflow-wrap:anywhere}.pe-gruppen summary{cursor:pointer}.pe-gruppen details[open]{grid-column:1/-1}
 .pe-melder{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:4px 10px;padding:6px 0}.pe-nummern{overflow-wrap:anywhere;margin-top:2px}
 @media (max-width:600px),(max-width:960px) and (max-height:480px){.pe-gruppen>li{grid-template-columns:minmax(0,1fr)}.pe-gruppen summary{padding:11px 0}.pe-gruppen .check,.pe-melder .check{min-height:44px;display:flex;align-items:center}}
+/* Unsicher gelesene Nummern (29.12.2026): Bildausschnitt, darunter Haken und Eingabefeld, feste Kacheln */
+th>input[data-c=plGAlleWahl]{width:22px;height:22px}.pe-unsicher{margin-top:12px}.pe-unsicher>summary{cursor:pointer;font-weight:600}.pe-bilder{list-style:none;padding:0;margin:8px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pe-bilder li{border:1px solid var(--linie);border-radius:var(--radius);padding:6px;min-width:0}.pe-bilder canvas{display:block;width:100%;height:auto;background:#fff;border-radius:4px}.pe-bilder span{display:flex;gap:6px;align-items:center;margin-top:6px}.pe-bilder input[type=text]{width:100%;min-width:0}.pe-bilder input[type=checkbox]{width:22px;height:22px;flex:none}
+.pb-stand{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.pb-stand progress{flex:1 1 200px;height:12px}
+@media (max-width:600px),(max-width:960px) and (max-height:480px){input[type=file]{min-height:44px}.dk-vorschau-rahmen>summary{padding:12px 0}.feld+.feld.breit{margin-top:4px}label.check:has(#pl-lesen){min-height:44px;align-items:center}.pe-unsicher>summary{padding:11px 0}.pe-bilder input[type=checkbox]{width:24px;height:24px;margin:10px}.pe-bilder input[type=text]{min-height:44px}}
 .plgeraete{margin-top:12px}.plgeraete>summary{cursor:pointer;font-weight:600}.pg-leiste{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;padding:0;border:0;background:none}
 .pg-tab td.pg-a,.pg-tab th.pg-a{background:color-mix(in srgb,var(--linie) 22%,transparent)}
 .pg-tab td{vertical-align:middle}.pg-tab td.aktion{white-space:nowrap}.pg-tab td.aktion>.b{margin-left:4px}.pg-tab tr.gewaehlt>td{background:var(--akzent-h)}.pg-unt{color:var(--mut)}
@@ -1000,7 +1033,12 @@ dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wi
 .vo-zeiten tr.fehlerhaft td{background:var(--rot-h)}
 /* Mein Bereich (#/mein, Liste 14.12.2026): Abschnitte als Karten, am PC zweispaltig, am Handy untereinander */
 .mein-raster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:4px 14px;align-items:start}
-.mein-teil{min-width:0}.mein-teil[data-teil="vorgaenge"]{grid-column:1/-1}
+.mein-teil{min-width:0}.mein-teil[data-teil="auftraege"]{grid-column:1/-1}
+.mein-auftraege>li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,19rem) 8.5rem 13rem;gap:2px 14px;align-items:center}
+.ma-titel .marke{vertical-align:middle}.ma-schritt{font-weight:600}.mein-auftraege .heute-kette{white-space:nowrap}
+@media (max-width:960px){.mein-auftraege>li{grid-template-columns:minmax(0,1fr) auto}.ma-titel,.ma-schritte{grid-column:1/-1}.ma-frist:empty{display:none}}
+@media (min-width:1300px){.mein-teil[data-teil="kunden"]{grid-column:2/-1}}
+.mein-aufgaben{list-style:none;margin:2px 0 0;padding:0 0 0 12px;border-left:2px solid var(--linie)}.mein-liste .mein-aufgaben li{padding:3px 0;border-top:0}
 .mein-kopf{display:flex;align-items:center;justify-content:space-between;gap:8px}.mein-kopf h2{margin:4px 0}
 .mein-liste{list-style:none;margin:0;padding:0}.mein-liste li{padding:7px 0;border-top:1px solid var(--linie);overflow-wrap:anywhere}.mein-liste li:first-child{border-top:0}
 .mein-kunden{display:flex;flex-wrap:wrap;gap:4px 14px}.mein-kunden li{border-top:0;padding:3px 0}
@@ -1027,7 +1065,6 @@ dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wi
 @media (max-width:700px),(max-width:960px) and (max-height:480px){#sg-vorschlag .sg-abgleich{grid-template-columns:minmax(0,1fr)}}
 /* P5.3: Geräte im Blockschaltbild frei verschieben – Schatten am Rasterpunkt, gezogenes Gerät, Fokus; langer Druck markiert nichts */
 #bsb-svg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.bsbflaeche .geraet[tabindex]{cursor:move}#bsb-svg .geraet[tabindex]:focus{outline:none}#bsb-svg .geraet[tabindex]:focus-visible{filter:drop-shadow(0 0 3px var(--akzent)) drop-shadow(0 0 3px var(--akzent))}#bsb-svg .geraet.wird-gezogen{opacity:.45}#bsb-svg .bsb-schatten{fill:rgba(255,111,0,.15);stroke:#e65100;stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
-.netzrechnung-zeile{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;min-height:2.2rem}.netzrechnung-zeile .netzrechnung{margin:0}
 tr.zeilenklick,[data-zeilenklick]{cursor:pointer}tr.zeilenklick:focus-visible,[data-zeilenklick]:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
 #ib-zentrale .zb-zeile{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.5fr) 4.5rem auto;gap:6px;margin:4px 0}#ib-zentrale .feldhinweis{color:var(--rot,#b00);min-height:1.2em;margin:4px 0}
 #haupt{overflow-anchor:none}   /* Lastenheft 16.12. (1.1): beim Neuzeichnen stellt das Programm die Lage selbst wieder her – der Ausgleich des Browsers verschob sonst die Seite */
@@ -1069,12 +1106,76 @@ tr.zeilenklick,[data-zeilenklick]{cursor:pointer}tr.zeilenklick:focus-visible,[d
 .sm-steuer{max-height:14em;overflow:auto;display:flex;flex-direction:column}
 .sm-feld{display:inline-flex;align-items:center;gap:2px;margin:2px 6px 2px 0}.sm-feld .kurz{width:5.5em}
 input.unbekannt{outline:2px dashed #c77700}
-/* Lastenheft 16.12.2026 (3.1 B1): Steuergruppen als Karten */
-.sg-karten{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-@media (max-width:1100px){.sg-karten{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:700px),(max-width:960px) and (max-height:480px){.sg-karten{grid-template-columns:minmax(0,1fr)}}
-.sg-karte{display:flex;flex-direction:column;gap:4px;margin:0}.sg-karte .sg-kopf[role=button]{cursor:pointer}
-.sg-karte .sg-fuss{margin-top:auto;padding-top:6px;border-top:1px solid var(--linie)}
+/* Steuergruppen als Liste (Vorgabe Timon 29.12.2026): je Gruppe eine Zeile, Klick klappt die Einzelheiten auf; schmal (Handy, „Nebeneinander“) untereinander */
+.sl{container-type:inline-size;--sl-spalten:minmax(0,2.3fr) minmax(0,1.5fr) minmax(0,1.6fr) minmax(0,1.2fr) 1rem}
+.sl-kopfzeile,.sl-kopf{display:grid;grid-template-columns:var(--sl-spalten);gap:4px 14px;align-items:start;padding:9px 12px}
+.sl-kopfzeile{padding-right:calc(12px + 7.6rem);}.sl-reihe{display:grid;grid-template-columns:minmax(0,1fr) 7.6rem;align-items:start}.sl-bearb{padding:8px 12px 8px 0;text-align:right}
+.sl-zeile[data-tiefe] .sl-name{padding-left:calc(var(--sl-tiefe)*1.25rem)}.sl .ber-notiz{white-space:pre-line}.sl-hinweis{margin:8px 0}
+.unterreiter a[data-zahl]::after{content:" " attr(data-zahl);font-variant-numeric:tabular-nums;font-size:.86rem;opacity:.85}.ia-weiter{margin:16px 0 0;text-align:right}
+.mz-tabelle th.breit{width:30%}.mz-tabelle th.schmal{width:5.5rem}.mz-tabelle th.wahl{width:13rem}.mz-tabelle.karten td.breit{width:100%;grid-column:1/-1}.mz-tabelle td.weg::before{white-space:nowrap}.mz-tabelle input,.mz-tabelle select{width:100%;min-width:0}.mz-tabelle td.weg{width:2.6rem}
+.sl-kopfzeile{font-size:.86rem;font-weight:600;color:var(--mut);padding-block:4px}
+.sl-gruppe>h3{margin:12px 0 4px}.sl-gruppe>h3 small{font-weight:400}
+.sl-kopfzeile+.sl-gruppe>h3{margin-top:2px}
+.sl-liste{list-style:none;margin:0;padding:0;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius)}
+.sl-zeile+.sl-zeile{border-top:1px solid var(--linie)}
+.sl-kopf{width:100%;min-height:44px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:var(--radius)}
+.sl-kopf:focus-visible{outline-offset:-2px}
+@media (hover:hover){.sl-reihe:hover{background:color-mix(in srgb,var(--text) 6%,var(--flaeche))}}
+.sl-kopf>span{min-width:0;overflow-wrap:anywhere}.sl-name small{display:block;font-size:.86rem}
+.sl-nr{color:var(--mut);font-variant-numeric:tabular-nums;margin-right:2px}
+.sl-zelle{font-size:.93rem;position:relative}.sl-titel{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.sl-zelle small{white-space:nowrap}
+.sl-offen{color:var(--gelb)}
+.sl-pfeil{width:9px;height:9px;margin:5px 3px 0;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.sl-kopf[aria-expanded=true] .sl-pfeil{transform:rotate(-135deg);margin-top:10px}
+.sl-mehr{padding:2px 12px 12px}.sl-daten{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:8px 14px;margin:6px 0}.sl-daten dt{color:var(--mut);font-size:.86rem}.sl-daten dd{margin:0;overflow-wrap:anywhere}.sl-orte{margin:8px 0}.sl-orte .schlicht{columns:16rem;column-gap:14px}.sl-mehr .sl-orte ul.schlicht:not(.kd-liste)>li{break-inside:avoid;border:0;padding:3px 0}.sl-knoepfe{margin-top:10px}.sl-knoepfe .gefahr{margin-left:auto}.sl-liste:last-child{margin-bottom:10px}
+.sl-weg .sl-name b{text-decoration:line-through}
+.sl .b.schalter[aria-pressed=true]{background:var(--akzent);border-color:var(--akzent);color:var(--akzent-t)}
+@container (max-width:680px){.sl-kopfzeile{display:none}.sl-reihe{grid-template-columns:minmax(0,1fr)}.sl-bearb{padding:0 12px 10px;text-align:left}.sl-bearb:empty{display:none}.sl-bearb .b{min-height:44px}.sl-zelle.leer{display:none}.sl-kopf{grid-template-columns:minmax(0,1fr) 1rem}.sl-name{grid-column:1}.sl-zelle{grid-column:1;display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:0 8px}.sl-titel{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;color:var(--mut)}.sl-pfeil{grid-column:2;grid-row:1}.sl-knoepfe .b{min-height:44px;margin-left:0}.sl-werkzeug .b{min-height:44px}}
+/* Geräte wie im Geräteverzeichnis (29.12.2026): Eingabezeile in denselben Spalten wie die Tabelle darunter */
+.sl.gt{--sl-spalten:minmax(0,1.7fr) minmax(0,1.15fr) minmax(0,1.25fr) minmax(0,1.9fr) 3.9rem minmax(0,1fr) 1rem}.gt .sl-kopf>.sl-zelle,.gt .sl-kopfzeile>span{min-width:0}
+.gt .sl-zelle{hyphens:auto}.gt .sl-gruppe>h3{margin:14px 0 4px;font-size:1rem}
+.gt .sl-zeile[data-neu]{animation:gt-neu 2.4s ease-out}@keyframes gt-neu{0%,45%{background:color-mix(in srgb,var(--gruen) 16%,var(--flaeche))}}
+@media (prefers-reduced-motion:reduce){.gt .sl-zeile[data-neu]{animation:none;background:color-mix(in srgb,var(--gruen) 16%,var(--flaeche))}}
+.gt-handy{display:none}
+.gt-neu{border:1px solid var(--linie);border-radius:var(--radius);background:var(--flaeche);margin-bottom:6px}
+.gt-neu .gt-felder{display:grid;grid-template-columns:var(--sl-spalten) minmax(7.6rem,max-content);gap:4px 8px;padding:8px 4px 8px 6px;align-items:center}
+.gt-neu .gt-feld{position:relative;min-width:0}
+.gt-neu input{width:100%;min-width:0;min-height:38px;text-overflow:ellipsis}.gt-aktion{grid-column:7/-1;display:flex;gap:6px;justify-content:flex-end;padding-right:8px}
+.gt-stand{margin:0;padding:0 12px 8px}.gt-stand:empty{display:none}
+.gt-auswahl{position:fixed;z-index:60;display:flex;flex-direction:column;overflow:hidden;background:var(--flaeche);color:var(--text);border:1px solid var(--linie);border-radius:7px;box-shadow:0 8px 24px rgb(0 0 0/.22);font-size:.93rem}
+.gt-auswahl ul{list-style:none;margin:0;padding:4px;overflow-y:auto;min-height:0}.gt-aktion .gt-leeren{min-width:38px;min-height:38px}.gt-eintrag,.gt-treffer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;align-items:baseline}.gt-eintrag{padding:7px 9px;border-radius:5px;cursor:pointer}
+.gt-eintrag b,.gt-treffer b{overflow-wrap:anywhere}.gt-eintrag small,.gt-treffer small{grid-column:1/-1;color:var(--mut);font-size:.86rem}.gt-neben{color:var(--mut);text-align:right}
+.gt-eintrag.akt,.gt-eintrag:hover{background:var(--akzent-h)}.gt-eintrag.akt{outline:2px solid var(--akzent);outline-offset:-2px}
+.gt-filter{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0;padding:8px 9px;border-bottom:1px solid var(--linie);color:var(--mut)}.gt-filter>span{min-width:0;overflow-wrap:anywhere}.gt-filter .b{flex:none}
+.gt-nichts{margin:0;padding:9px}.gt-trenner{margin:0;padding:9px 9px 3px;color:var(--mut);font-size:.86rem;font-weight:600}
+.gt-dialogwahl #gt-suche{width:100%;min-height:44px}.gt-blatt{display:grid;gap:6px;align-content:start;margin-top:8px}.gt-blatt .gt-filter{padding:4px 0 8px}.gt-treffer{min-height:52px;align-items:center}.gt-eigen{border-style:dashed}
+.gt-imdialog .gt-alt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.gt-imdialog{position:relative}
+.gt-fehlt{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}ul.fehlend small{display:block}
+@container (max-width:680px){.gt .sl-gruppe{margin-bottom:10px}.gt-neu .gt-felder{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 12px;gap:8px 10px}.gt-neu .gt-feld>span{font-size:.86rem}.gt-aktion{grid-column:1/-1;padding:0}.gt-neu input,.gt-aktion .b{min-height:44px}}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){.gt-pc,.gt-neu{display:none}.gt-handy{display:inline}.gt-einzeln{order:-1;background:var(--akzent);border-color:var(--akzent);color:var(--akzent-t)}
+  .gt-dialogwahl{height:calc(100dvh - 16px)}.gt-dialogwahl form{height:100%;display:flex;flex-direction:column}.gt-dialogwahl .dlg-inhalt{flex:1}.gt-fehlt .b,#gt-folgen .b,.gt-filter .b{min-height:44px}.gt-imdialog input,#iz-datei{min-height:44px}}
+/* Dialog „Steuergruppe“: gegliedert, Felder je nach Art und Ausgang */
+.sd{display:grid;gap:14px}.sd-teil{border:0;padding:0;margin:0;min-width:0}.sd-teil[hidden],.sd .feld[hidden]{display:none}.sd-teil>legend{font-weight:700;padding:0;margin-bottom:6px}
+/* Dialog „Netzteil“ (29.12.2026): sechs Spalten, je Zeile drei Felder (Handy zwei); das Ergebnis steht fest über den Knöpfen */
+dialog.dlg.nt-dlg{width:min(860px,97vw)}
+.nt-raster{clear:both;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px;align-items:start}.nt-raster>*{min-width:0}.nt-raster>[hidden]{display:none}
+.nt-voll{grid-column:1/-1}.nt-intern{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer}.nt-intern input{flex:none;width:18px;height:18px;margin:0}.nt-intern small{display:block;font-weight:400;color:var(--mut)}.nt-wahl [hidden]{display:none}.nt .feld:has(>#f-ort){grid-column:1/-1}.nt .feld:has(>#f-bem){grid-column:span 2}
+.nt-wahl{border:0;padding:0;margin:0;min-width:0}.nt-wahl>legend{padding:0;margin-bottom:3px;font-size:.86rem;font-weight:600;color:var(--mut)}
+.nt-wahl>div{display:flex;flex-wrap:wrap;gap:6px}.nt-wahl label{flex:1 1 0;display:flex;align-items:center;gap:7px;min-width:0;min-height:2.3rem;padding:4px 10px;border:1px solid var(--linie);border-radius:6px;cursor:pointer}
+.nt-wahl input{flex:none;margin:0}.nt-wahl span{min-width:0;overflow-wrap:anywhere;line-height:1.25}.nt-wahl small{display:block;color:var(--mut)}
+.nt-wahl label:hover{border-color:var(--mut)}.nt-wahl label:has(:checked){border-color:var(--akzent);background:var(--akzent-h)}.nt-wahl label:has(:focus-visible){outline:2px solid var(--blau);outline-offset:2px}.nt-wahl input:focus-visible{outline:none}
+.nt-wahl label.aus{cursor:not-allowed;background:var(--grau-h);color:var(--mut)}.nt-voll .nt-wahl label{flex:1 1 12rem}
+.nt-richtwert{padding-top:1.4rem}.nt-richtwert .b{width:100%;justify-content:center;min-height:2.3rem;white-space:normal}.nt-richtwert:has([hidden]){visibility:hidden}
+.nt-mehr{border-top:1px solid var(--linie);padding-top:10px}.nt-mehr>summary{cursor:pointer;font-weight:700}.nt-mehr[open]>summary{margin-bottom:8px}
+.nt-ergebnis{padding:10px 16px;border-top:1px solid var(--linie);background:var(--grau-h)}.nt-ergebnis p{margin:0}.nt-ergebnis b{margin-right:6px;font-variant-numeric:tabular-nums}
+.nt-ergebnis[data-art=gut]{background:var(--gruen-h)}.nt-ergebnis[data-art=gut] :is(b,span){color:var(--gruen)}.nt-ergebnis[data-art=kurz]{background:var(--rot-h)}.nt-ergebnis[data-art=kurz] :is(b,span){color:var(--rot)}
+.nt-balken{position:relative;height:6px;margin-top:8px;border-radius:3px;background:color-mix(in srgb,var(--text) 14%,transparent)}.nt-ergebnis:not([data-art=gut],[data-art=kurz]) .nt-balken{display:none}
+.nt-balken i{display:block;height:100%;border-radius:3px;background:var(--gruen)}[data-art=kurz] .nt-balken i{background:var(--rot)}.nt-balken u{position:absolute;top:-4px;width:2px;height:14px;margin-left:-1px;background:var(--text)}
+@media (max-width:700px){.nt .nt-intern{min-height:44px}.nt-raster{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.nt .feld:is(:has(>#f-hersteller),:has(>#f-typsuche),:has(>#f-typ),:has(>#f-einbau),:has(>#f-ulv),:has(>#f-sich),:has(>#f-bem)),.nt-wahl,.nt-richtwert{grid-column:1/-1}
+  .nt-richtwert{padding-top:0}.nt-richtwert:has([hidden]){display:none}.nt-wahl label,.nt-richtwert .b,.nt-mehr>summary{min-height:44px}.nt-mehr>summary{align-content:center}.nt-mehr{padding-top:0}}
+.sd-teil+.sd-teil{border-top:1px solid var(--linie);border-radius:0;padding-top:4px}.sd-teil+.sd-teil>legend{float:left;width:100%;padding-top:8px}.sd-teil+.sd-teil>.raster{clear:both}
+#sg-vorschlag .sg-angaben{margin:4px 0 0 1.6em;color:var(--mut);overflow-wrap:anywhere}
+.sg-zeile .sg-info{display:block;font-weight:400}
 
 /* ===== Befunde Teil E vom 18.12.2026, Paket 2 (E1): Übersicht am Handy – kompakte Karte, Filter hinter einem Knopf, Legende hinter „?“ ===== */
 .nur-karte,#ue-werkzeug>.ue-filterknopf,#ue-werkzeug>.ue-legknopf{display:none}
@@ -1205,7 +1306,7 @@ ul.knopfspalte li{display:grid;grid-template-columns:minmax(0,1fr) max-content;g
 ul.knopfspalte li:last-child{border-bottom:0}
 ul.knopfspalte li>.knopfreihe{justify-content:flex-end;flex-wrap:nowrap}
 ul.knopfspalte li>.knopfreihe{width:auto}ul.knopfspalte li>.knopfreihe>.b,ul.knopfspalte li>.b{flex:none;white-space:nowrap}
-@media (max-width:600px){.pe-vorschlaege ul.knopfspalte li{grid-template-columns:minmax(0,1fr)}.pe-vorschlaege ul.knopfspalte li>.knopfreihe{justify-content:flex-start}}   /* Techniker-Vorschläge: lange Namenslisten am Handy über den Knöpfen */
+@media (max-width:600px){.pe-vorschlaege ul.knopfspalte li{grid-template-columns:minmax(0,1fr)}.pe-vorschlaege ul.knopfspalte li>.knopfreihe{justify-content:flex-start;flex-wrap:wrap}}   /* Techniker-Vorschläge: lange Namenslisten am Handy über den Knöpfen */
 @media (max-width:700px),(max-width:960px) and (max-height:480px){.ki-raster{grid-template-columns:minmax(0,1fr) max-content}.ki-raster>.ki-namen{grid-column:1/-1}.ki-raster>.ki-ziel,.ki-raster>.ki-knopf{border-top:0;padding-top:0}.ki-raster>.ki-kopf{display:none}}
 /* Import & Zentrale (20.12.2026): Bereichskarten im festen Raster, Knöpfe unten an fester Stelle */
 .iz-karten{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:stretch}
@@ -1290,7 +1391,8 @@ table.liste:not(.karten) .marke{white-space:nowrap;overflow-wrap:normal}
   .phasenkopf.kompakt{position:relative;padding:4px 6px 4px 12px;margin:0 0 6px}.phasenkopf.kompakt .pk-kopf{flex-wrap:nowrap;min-height:44px;padding-right:50px}
   .phasenkopf.kompakt h2{flex:0 1 auto;min-width:0;font-size:1rem}.phasenkopf.kompakt h2,.phasenkopf.kompakt .pk-kopf>.mut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.phasenkopf.kompakt .pk-kopf>.mut{flex:1 1 0;min-width:0;font-size:.85rem}
   .phasenkopf.kompakt .pk-kopf>.marke{flex:none}.phasenkopf.kompakt .pk-tab,.phasenkopf.kompakt .pk-wer{display:none}
-  .phasenkopf.kompakt .pk-kopf>details.mehr{position:absolute;right:4px;top:4px}
+  .phasenkopf.kompakt .pk-kopf>details.mehr{position:absolute;right:4px;top:4px}.phasenkopf.kompakt .pk-kopf>.nz-knopf{flex:none;margin-left:auto;min-height:44px;padding:6px 10px}
+  .nz-wahl label,.nz-liste .check{min-height:44px}.nz-liste>li{grid-template-columns:minmax(0,1fr)}
   .phasenkopf.kompakt .pk-kopf>details.mehr>summary{display:grid;place-items:center;width:44px;height:44px;padding:0;font-size:1.2rem;box-sizing:border-box}
   .phasenkopf.kompakt .pk-knoepfe{margin:4px 0;padding-top:8px}.phasenkopf.kompakt .pk-neben{display:none}
   .phasenkopf .kennzahlen .kz.null,.phasenkopf .kennzahlen:not(:has(.kz:not(.null))){display:none}.phasenkopf.kompakt #ph-kennzahlen{margin:0 0 4px}
@@ -1312,6 +1414,10 @@ table.liste:not(.karten) .marke{white-space:nowrap;overflow-wrap:normal}
   .mehr-liste>*{min-height:44px;display:flex!important;align-items:center}.seitenmenue:not(.wikinav) a,.unterreiter>a{gap:.3em}
   .kopf .chip{min-width:44px}
   .karte>label.check{min-height:44px;margin-right:0}
+  /* Einstellungen und Popups (29.12.2026): „×“, Haken und Auswahlpunkte */
+  dialog.dlg header .x{min-width:44px;min-height:44px;margin:-8px -12px -8px 0}dialog.dlg .check,dialog.dlg .radio,#einh .check,#einh .radio,.anmelden .radio{min-height:44px;min-width:44px;box-sizing:border-box}
+  dialog.dlg .check input,dialog.dlg .radio input,#einh .check input,#einh .radio input{width:20px;height:20px}
+  dialog.dlg .check+br,dialog.dlg .radio+br{display:none}.nur-maus{display:none}
   .mx .b,.mx select,.mx input,.planflaeche .b{min-height:0;min-width:0}
   body.mit-wechsel main#haupt{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 }
@@ -1496,7 +1602,7 @@ table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}tab
 .mehr-liste>.mehr-gruppe{padding:8px 14px 2px;min-height:0;font-size:.8rem;font-weight:600;color:var(--mut);cursor:default;background:none}.mehr-liste>.mehr-gruppe:not(:first-child){border-top:1px solid var(--linie);margin-top:4px}
 .mehr-liste>button:disabled{color:var(--mut);cursor:not-allowed;background:none}
 .an-stand{margin:-4px 0 12px}
-.rv-start{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr));gap:6px 24px;margin:6px 0 10px}.rv-start>label{display:flex;align-items:center;justify-content:space-between;gap:10px}.rv-start span{min-width:0}#rollenvorgaben td select{width:auto;max-width:100%}.rv-start select{flex:none;width:10.5rem}
+.rv-start{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr));gap:6px 24px;margin:6px 0 10px}.rv-start>label{display:flex;align-items:center;justify-content:space-between;gap:10px}.rv-start span{min-width:0}#rollenvorgaben td select{width:auto;max-width:100%}.rv-start select{flex:0 1 10.5rem;width:10.5rem;min-width:7rem}fieldset>.rv-start{width:100%}
 @media (max-width:700px),(max-width:960px) and (max-height:480px){
   .titelzeile>.an-start>#an-haupt{flex:1 1 0;width:auto;min-width:0}.titelzeile>.an-start>#an-vorgang{flex:none;order:9}.an-start>#an-vorgang>summary{width:64px;padding:7px 4px}
 }
@@ -1585,15 +1691,112 @@ table.nd-jahr{border-collapse:collapse;table-layout:fixed;width:100%;min-width:1
 .nd-aktionen{margin-top:14px}.nd-zeiten li{padding:1px 0;border:0}
 .nd-schritte{list-style:none;display:flex;gap:6px;margin:0 0 14px;padding:0}.nd-schritte li{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding-top:8px;border-top:3px solid var(--linie);color:var(--mut);font-size:.88rem}.nd-schritte li.fertig{border-color:var(--gruen)}.nd-schritte li.aktiv{border-color:var(--akzent);color:var(--text);font-weight:600}.nd-schritte .nr{flex:none}
 .nd-frage{margin:0 0 8px;font-size:1.15rem;outline:0}.nd-bisher{margin:0 0 10px;color:var(--mut)}.nd-bisher b{color:var(--text)}.nd-filter{margin-bottom:10px;display:block}
-.nd-wahl{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}.nd-wahl li{border:1px solid var(--linie);border-radius:var(--radius);background:var(--flaeche);min-width:0}.nd-wahl li.an{border-color:var(--akzent);box-shadow:inset 0 0 0 1px var(--akzent)}.nd-wahl label{display:flex;gap:12px;align-items:center;padding:10px 12px;min-height:44px;cursor:pointer;margin:0}.nd-wahl input[type=radio]{flex:none;width:18px;height:18px;margin:0}.nd-wahl li:has(input[type=radio]:focus-visible){outline:2px solid var(--blau);outline-offset:2px}
+.nd-wahl{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}.nd-wahl li{border:1px solid var(--linie);border-radius:var(--radius);background:var(--flaeche);min-width:0}.nd-wahl li.zu{background:none;border-style:dashed}.nd-wahl li.zu label{cursor:default;color:var(--mut)}.nd-wahl li.an{border-color:var(--akzent);box-shadow:inset 0 0 0 1px var(--akzent)}.nd-wahl label{display:flex;gap:12px;align-items:center;padding:10px 12px;min-height:44px;cursor:pointer;margin:0}.nd-wahl input[type=radio]{flex:none;width:18px;height:18px;margin:0}.nd-wahl li:has(input[type=radio]:focus-visible){outline:2px solid var(--blau);outline-offset:2px}
 .nd-umfang{padding:0 12px 12px}.nd-ganz{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nd-ganz .b,.nd-tage .b{justify-content:center;text-align:center;min-height:44px}.nd-umfang .b[aria-pressed=true]{background:var(--akzent-h);border-color:var(--akzent);color:var(--akzent);font-weight:600}
 .nd-tage{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin-top:10px}.nd-auswahl{margin:10px 0 0}.nd-genau{margin-top:8px}.nd-genau summary{padding:6px 0;cursor:pointer;color:var(--mut)}.nd-umfang .nd-genau label{display:grid;padding:0;gap:4px;cursor:auto}
-.nd-pruefen{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-bottom:14px}.nd-block{display:grid;gap:2px;background:var(--grund);border-radius:var(--radius);padding:10px 14px}.nd-block b{font-size:1.05rem}.nd-danach{margin-bottom:12px}
+.nd-pruefen{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-bottom:14px}.nd-block{display:grid;gap:2px;background:var(--grund);border-radius:var(--radius);padding:10px 14px}.nd-block b{font-size:1.05rem}.nd-danach{margin-bottom:12px}.nd-danach li{display:grid;grid-template-columns:minmax(0,14.5em) 1fr;gap:10px}.nd-hinweis{align-self:center}
 .nd-reihe{list-style:none;counter-reset:nd;margin:0 0 10px;padding:0}.nd-reihe li{counter-increment:nd;display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--linie)}.nd-reihe li::before{content:counter(nd) '.';width:1.8em;color:var(--mut)}.nd-reihe li>span{flex:1;min-width:0;overflow-wrap:anywhere}
 .nd-vorschau{max-height:15rem;overflow-y:auto}.nd-zuordnung{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:8px 18px}.nd-zuordnung label{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;align-items:center}.nd-zuordnung span{overflow-wrap:anywhere}.nd-zuordnung select{width:100%;min-width:0}
 .nd-az{list-style:none;margin:0;padding:0}.nd-az li{display:grid;grid-template-columns:minmax(9rem,12rem) 1fr;align-items:center;gap:8px;min-height:44px;border-bottom:1px solid var(--linie)}.nd-az li:last-child{border:0}.nd-az label{margin:0}.nd-az input[type=time]{width:auto}
 .nd-paar{display:grid;grid-template-columns:1fr auto;gap:8px}.nd-paar input{width:auto!important}.nd-ft span{display:inline-block;min-width:8.5em;color:var(--mut)}
 .knd{display:block;padding:2px 5px;margin-bottom:3px;border-left:3px solid var(--lila);background:var(--lila-h);color:var(--text);text-decoration:none;font-size:.8rem;border-radius:3px;overflow-wrap:anywhere}.knd.mein{border-color:var(--gelb);background:var(--gelb-h);font-weight:600}.kft{font-size:.8rem;color:var(--rot);margin:0 0 2px}.kpunkt.notdienst{background:var(--gelb)}
-@media (max-width:700px),(max-width:960px) and (max-height:480px){.ka-tagliste .knd{padding:9px 11px;font-size:.95rem;margin-bottom:8px}.nd-az li{grid-template-columns:minmax(0,1fr);gap:0;padding:6px 0}.nd-genau summary{padding:11px 0}}
+.nd-titel:not(:has(.knopfreihe>.b))>.knopfreihe{flex:none;width:auto}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){.nd-danach li{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}.ka-tagliste .knd{padding:9px 11px;font-size:.95rem;margin-bottom:8px}.nd-az li{grid-template-columns:minmax(0,1fr);gap:0;padding:6px 0}.nd-genau summary{padding:11px 0}}
 @media (min-width:1401px) and (max-width:1560px){.kopf nav a{padding-left:8px;padding-right:8px}.kopf nav{gap:0}}
 @media (min-width:1101px) and (max-width:1400px){.kopf nav a{padding-left:6px;padding-right:6px}}
+/* Aufschaltung (29.12.2026): Wahl Feuerwehr / NSL als eigene Zeile mit Abstand zu den Angaben darunter */
+.schalterreihe.as-ziel{display:flex;margin:6px 0 12px}
+/* Mehrere Techniker je Auftrag und Anlage (29.12.2026): je Name eine Zeile mit festem Raster, darunter „＋ Techniker“; „Je Anlage“ mit zwei Tabellen nebeneinander */
+.zuw{display:grid;gap:6px}.zuw-zeile{display:grid;grid-template-columns:minmax(0,1fr) 9rem 44px;gap:6px;align-items:center;max-width:560px}.zuw-zeile input{width:100%;min-width:0}
+.zuw-haupt[aria-pressed=true]{background:var(--akzent-h);border-color:var(--akzent);color:var(--akzent);font-weight:600}
+.zuw-haupt,.zuw-weg{justify-content:center;text-align:center;padding-left:4px;padding-right:4px}
+.zuw-anzeige{overflow-wrap:anywhere}#au-anlagen li.mit-zuw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}#au-anlagen li.mit-zuw .knopfreihe{flex-wrap:nowrap;margin:0}
+.ja-anlage>.knopfreihe{margin-top:10px}
+.ja-tabellen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
+@media(max-width:700px){.zuw-zeile .b,#au-anlagen li.mit-zuw .b{min-height:44px;min-width:44px}.ja-tabellen{grid-template-columns:1fr}}
+
+/* ===== Auftragsdarstellung (29.12.2026, Entwurf 2026-12-29-auftragsdarstellung-design.md) ===== */
+/* Ein Stand, eine Farbe: „läuft“ ist überall blau, Rot heißt überfällig, Mangel oder dringend */
+.an-name[data-stand=laeuft] .al-z,.an-wo small[data-stand=laeuft] .al-z,.heute-kette>span[data-stand=laeuft]{color:var(--blau)}
+.auftragsseite-titel h1 .marke{font-size:.8rem;vertical-align:middle;font-weight:600;white-space:nowrap}.au-frist{font-size:.9rem;font-weight:400;white-space:nowrap}
+#haupt:focus,#au-inhalt:focus{outline:none}
+.mehr-liste>button:not(.b){display:block;width:100%;padding:9px 14px;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}.mehr-liste>button:not(.b):hover{background:var(--grau-h)}
+#au-auftragsdaten details.mehr>summary,.za-mehr details.mehr>summary{display:grid;place-items:center;width:40px;height:38px;padding:0;border:1px solid var(--linie);border-radius:7px;box-sizing:border-box}
+/* Karte „Als Nächstes“: die eine Hauptaktion der Übersicht */
+.au-weiter{display:flex;align-items:center;gap:16px;padding:12px 16px;margin:0 0 12px}.au-weiter>div{flex:1;min-width:0}.au-weiter b{display:block;font-size:1.1rem}.au-weiter small{display:block;color:var(--mut);font-size:.86rem}
+.au-weiter>.b{flex:none;min-height:44px;display:inline-flex;align-items:center;padding:8px 20px}
+.ue-kopf{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;margin-bottom:12px;align-items:start}.ue-kopf .karte{margin:0}
+.ue-kacheln{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;grid-auto-rows:1fr}
+.ue-kacheln>.kz{display:flex;flex-direction:column;justify-content:center;min-height:76px;box-sizing:border-box;padding:8px 12px;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius);color:var(--text);text-decoration:none;line-height:1.35}
+.ue-kacheln>.kz:hover{border-color:var(--akzent)}.ue-kacheln>.kz:focus-visible{outline:2px solid var(--akzent);outline-offset:1px}
+.ue-kacheln b{font-size:1.25rem}.ue-kacheln small{font-size:.8rem}.ue-kacheln .null b{color:var(--mut)}.ue-kacheln small.fehler{font-weight:600}
+#au-details>summary{cursor:pointer;color:var(--mut);padding:6px 0;min-height:32px;box-sizing:border-box}#au-auftragsdaten #au-anlagen{border:0;box-shadow:none;padding:0;margin:12px 0 0}
+/* Ruhige Zeilen: Schritte in der Übersicht, Auftragsliste */
+table.zeilen{width:100%;border-collapse:collapse;background:var(--flaeche)}table.zeilen th{text-align:left;font-size:.8rem;font-weight:600;color:var(--mut);padding:4px 10px;white-space:nowrap}
+table.zeilen td{padding:9px 10px;border-top:1px solid var(--linie);vertical-align:middle;overflow-wrap:anywhere}table.zeilen td a{font-weight:600}table.zeilen .marke{white-space:nowrap;overflow-wrap:normal}
+table.k-phasen td>a{display:inline-block;padding:3px 0}
+table.zeilen tr.jetzt>td{background:color-mix(in srgb,var(--blau-h) 45%,transparent)}table.zeilen tr.jetzt>td:first-child{box-shadow:inset 3px 0 0 var(--blau)}
+table.zeilen tr[data-zeilenklick]{cursor:pointer}table.zeilen tr[data-zeilenklick]:hover>td{background:var(--grund)}table.zeilen tr[data-zeilenklick]:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
+table.k-auftrag.zeilen{border:1px solid var(--linie);border-radius:var(--radius)}table.k-auftrag.zeilen thead th{padding-top:10px}
+.za-schritt .heute-kette{white-space:nowrap}.za-schritt .heute-kette>span{font-size:.92rem}.za-termin,.za-frist{white-space:nowrap}.za-mehr{width:44px}
+/* Kopf eines Schritts am PC: eine Zeile */
+@media not all and (max-width:700px){@media not all and (max-width:960px) and (max-height:480px){
+  .phasenkopf{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.phasenkopf .pk-kopf{flex:1 1 20rem;min-width:0;flex-wrap:nowrap}.phasenkopf .pk-kopf>h2{flex:0 1 auto;min-width:0}
+  .phasenkopf .pk-info{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem}.phasenkopf .pk-tab{margin-left:0;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .phasenkopf .pk-knoepfe{flex:0 1 auto;flex-wrap:wrap;margin:0;padding:0;border:0}.phasenkopf #ph-kennzahlen{flex:1 1 100%;margin:0}
+}}
+.phasenkopf .kennzahlen .kz.null,.phasenkopf .kennzahlen:not(:has(.kz:not(.null))){display:none}
+/* Prüfpunkte: Abschnitt oben wählen, Fortschritt daneben */
+.pp-wahl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}.pp-wahl>.pp-pfeil{flex:none;width:44px;min-height:44px;display:grid;place-items:center;padding:0;box-sizing:border-box;font-size:1.3rem}.pp-pfeil[data-leer]{opacity:.35}
+.pp-wahl>select{flex:0 1 26rem;min-width:0;min-height:44px;font-weight:600}.pp-stand{flex:1 1 12rem;min-width:0;text-align:right;font-size:.86rem;color:var(--mut)}
+.pp-stand progress{display:block;width:100%;height:6px;margin-top:4px;border:0;border-radius:3px;overflow:hidden;background:var(--linie);appearance:none}.pp-stand progress::-webkit-progress-bar{background:var(--linie)}.pp-stand progress::-webkit-progress-value{background:var(--blau)}.pp-stand progress::-moz-progress-bar{background:var(--blau)}
+/* Abschluss: offene Punkte nach Gruppen, je Zeile ein Knopf */
+#ab-liste h3{margin:14px 0 4px;font-size:1rem}#ab-liste .ab-liste li.offen{display:flex;align-items:center;gap:12px;min-height:52px;padding:4px 0;box-sizing:border-box}#ab-liste li.offen>span{flex:1;min-width:0}#ab-liste li.offen b{font-weight:600}#ab-liste li.offen small{display:block}#ab-liste li.offen>.b{flex:none;min-height:44px;display:inline-flex;align-items:center}
+#ab-liste li.ok i{font-style:normal;color:var(--gruen)}#ab-erledigt{margin-top:12px}#ab-erledigt>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--mut)}
+#ab-aktionen{justify-content:space-between}
+/* Notizen beim Auftrag */
+.nz-ziel{display:flex;align-items:center;gap:8px}.nz-ziel select{min-height:44px;max-width:100%;min-width:0}.an-abschnitte .nz-zahl{margin-left:6px}
+/* Stunden und Material am Handy: eine Buchung ist eine Zeile */
+.bu-kopf{text-align:right;margin:2px 0 0}.bu-zeilen{list-style:none;margin:0;padding:0}.bu-zeilen>li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--linie)}
+.bu-auf{flex:1;min-width:0;min-height:52px;padding:6px 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}.bu-auf>b,.bu-auf>small{display:block;overflow-wrap:anywhere}.bu-auf>b{font-weight:600}.bu-menge{white-space:nowrap}
+.bu-haken{display:grid;place-items:center;width:44px;height:44px;flex:none;cursor:pointer}.bu-haken>input{width:22px;height:22px;margin:0}
+.bu-fahrt>summary{cursor:pointer;color:var(--mut);min-height:32px;padding:4px 0;box-sizing:border-box}
+#au-werkzeug>.ue-filterknopf{display:none}
+@media (max-width:1100px){.ue-kopf{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){
+  .auftragsseite-titel .vo-knopf,.auftragsseite-titel .nz-knopf{flex:none!important;width:auto!important;min-height:44px}
+  .ue-kacheln>.kz{padding:8px 10px}.au-weiter{padding:12px;gap:10px}.au-weiter>.b{padding:8px 14px}
+  .bu-fahrt>summary,#au-details>summary{min-height:44px;display:flex;align-items:center}.ue-kopf{gap:8px;margin-bottom:8px}
+  #au-auftragsdaten details.mehr>summary,.za-mehr details.mehr>summary{width:44px;height:44px}#au-auftragsdaten .knopfreihe .b{min-height:44px}
+  /* Schritte und Aufträge als kompakte Karten */
+  table.zeilen thead{display:none}table.zeilen,table.zeilen>tbody{display:block}table.zeilen>tbody>tr{display:grid}table.zeilen>tbody>tr>td{border:0;padding:0}table.zeilen td.leerwert{display:none!important}
+  table.k-phasen.zeilen>tbody>tr{grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:6px 0;border-top:1px solid var(--linie);min-height:48px;box-sizing:border-box}table.k-phasen.zeilen>tbody>tr:first-child{border-top:0}
+  table.k-phasen.zeilen>tbody>tr>td{grid-column:1/-1;font-size:.86rem;color:var(--mut)}table.k-phasen.zeilen>tbody>tr>td:first-child{grid-column:1;grid-row:1;font-size:1rem}table.k-phasen.zeilen>tbody>tr>td:has(>.marke){grid-column:2;grid-row:1}
+  table.k-phasen.zeilen tr.jetzt{box-shadow:inset 3px 0 0 var(--blau);padding-left:10px}table.k-phasen.zeilen tr.jetzt>td{background:none}table.k-phasen.zeilen tr.jetzt>td:first-child{box-shadow:none}table.k-phasen td>a{padding:6px 0}
+  table.k-auftrag.zeilen{background:none;border:0}table.k-auftrag.zeilen>tbody>tr{grid-template-columns:minmax(0,1fr) auto 44px;grid-template-areas:"t s m" "p p p" "d d d";gap:2px 8px;align-items:center;margin:0 0 8px;padding:8px 8px 8px 12px;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius)}
+  .za-titel{grid-area:t}.za-stand{grid-area:s}.za-mehr{grid-area:m;width:auto}.za-schritt{grid-area:p;font-size:.92rem}.za-tech{display:none}
+  table.k-auftrag.zeilen>tbody>tr>.za-termin,table.k-auftrag.zeilen>tbody>tr>.za-frist{font-size:.86rem;color:var(--mut);grid-row:3}.za-termin{grid-column:1}.za-frist{grid-column:2/-1}.za-termin::before{content:"Termin "}.za-frist::before{content:"Frist "}
+  #au-werkzeug>.ue-filterknopf{display:inline-flex;flex:none}#au-werkzeug>input[type=search]{flex:1 1 100%}#au-werkzeug>select[data-c="auFilter"]{flex:1 1 0;min-width:0;width:auto}#au-werkzeug:not([data-auf])>:is(#au-f-stand,#au-f-tech){display:none}#au-werkzeug>:is(#au-f-stand,#au-f-tech){flex:1 1 calc(50% - 6px);min-width:0}
+}
+@media print{.au-weiter,.pp-wahl{display:none}}
+/* Feinheiten nach der Durchsicht am Gerät */
+#ab-erledigt>summary::before,.bu-fahrt>summary::before,#au-details>summary::before{content:"▸";display:inline-block;width:1.1em;color:var(--mut)}#ab-erledigt[open]>summary::before,.bu-fahrt[open]>summary::before,#au-details[open]>summary::before{content:"▾"}
+#ab-erledigt>summary,.bu-fahrt>summary,#au-details>summary{list-style:none}#ab-erledigt>summary::-webkit-details-marker,.bu-fahrt>summary::-webkit-details-marker,#au-details>summary::-webkit-details-marker{display:none}
+#au-anlagen .b{white-space:nowrap;overflow-wrap:normal}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){.pp-wahl{flex-flow:row wrap}.pp-wahl>select{flex:1 1 0;width:0}.pp-wahl>.pp-stand{flex:1 1 100%}.pp-wahl>.pp-pfeil{order:0}.phasenkopf.kompakt .pk-info{display:none}}
+/* Prüfung der Oberfläche 29.12.2026: Schließen im Dialog und Marken mit Verweis am Handy gut antippbar */
+@media (max-width:700px),(max-width:960px) and (max-height:480px){dialog.dlg header{padding-block:6px}dialog.dlg header .x{min-width:44px;min-height:44px;margin-right:-10px}a.marke:not(.kopf a){display:inline-block;padding-top:5px;padding-bottom:5px}}
+/* 29.12.2026: Listen zum Antippen (wahlliste in kern.js) statt mehrzeiliger Auswahlfelder, mitwachsende Textfelder, Checklisten-Editor, Menü am Tablet */
+.wahlliste{position:relative;max-height:22rem;overflow-y:auto;border:1px solid var(--linie);border-radius:8px;background:var(--flaeche);padding:3px}
+.wahlliste>label{display:flex;align-items:center;gap:8px;margin:0;padding:5px 8px;border-radius:6px;font-weight:400;cursor:pointer}.wahlliste>label[hidden]{display:none}
+.wahlliste>label>span{min-width:0;overflow-wrap:anywhere}.wahlliste input{flex:none;margin:0;width:auto}
+.wahlliste>label:has(input[type=radio]:checked){background:var(--akzent-h);font-weight:600}.wahlliste>label:has(:focus-visible){outline:2px solid var(--blau);outline-offset:-2px}
+.wahlliste>b,.wahlliste>.mut{display:block;padding:8px 8px 3px;font-size:.85rem;color:var(--mut)}
+.raster:has(>.feld>.wahlliste){align-items:start}.wl-suche{width:100%;box-sizing:border-box;margin-bottom:4px}.hed>div{min-width:0}.hed>div>b{display:block;margin-bottom:3px}.knopfpaar{display:inline-flex;gap:6px;flex:none}
+textarea.wachs{display:block;width:100%;box-sizing:border-box;min-height:0;resize:none;overflow:hidden;field-sizing:content;overflow-wrap:anywhere}
+.keblock table.liste:not(.karten) td{vertical-align:top}.ck-block{padding:12px 0;border-top:1px solid var(--linie)}
+.ck-block table.liste:not(.karten){table-layout:fixed;width:100%}.ck-block table.liste:not(.karten) :is(th,td):nth-child(2){width:11rem}.ck-block table.liste:not(.karten) :is(th,td):nth-child(3){width:12rem}.ck-block table.liste:not(.karten) :is(th,td):nth-child(4){width:8.5rem}.ck-block select{width:100%}
+@media (max-width:700px),(max-width:960px) and (max-height:480px),(pointer:coarse){.wahlliste>label{min-height:44px;box-sizing:border-box}}
+@media (max-width:1180px),(pointer:coarse){.ck-block table.liste:not(.karten) :is(th,td):nth-child(2){width:10rem}.ck-block table.liste:not(.karten) :is(th,td):nth-child(3){width:10rem}.ck-block table.liste:not(.karten) :is(th,td):nth-child(4){width:11.5rem}}
+table.karten td:has(>textarea.wachs){grid-column:1/-1}
+@media (min-width:701px) and (max-width:820px) and (min-height:481px){.kopf nav{flex-wrap:wrap;overflow:visible}.kopf nav a{padding:8px 6px}}

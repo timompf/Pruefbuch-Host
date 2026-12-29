@@ -1,6 +1,6 @@
 // BMA Servicebuch – gemeinsame Bausteine der Seiten Kunde, Objekt und Anlage › Übersicht (Entwurf 2026-12-25-stammseiten-raster-design.md):
 // Kacheln im Raster, Adressfelder, „Liste links, Einzelheiten rechts“, Ansprechpartner.
-import { A, $, $$, esc } from './kern.js';
+import { A, $, $$, esc, escz } from './kern.js';
 import * as F from './fach.js';
 import * as ST from './stammseite.js';
 
@@ -74,7 +74,7 @@ export function kontaktEintrag(c, art, x, mitOrt = false) {
   return { k: `${art}:${c.bei}:${c.i}`, titel: stern(c) + esc(c.name), unter: esc([c.funktion, mitOrt ? x.name : c.firma].filter(Boolean).join(' · ')),
     detail: `<div class="ld-k"><h3>${stern(c)}${esc(c.name)}</h3>${kontaktKnopf(c, art)}</div>${c.funktion || c.firma ? `<p class="mut">${esc([c.firma, c.funktion].filter(Boolean).join(' · '))}</p>` : ''}
       <div class="ld-2"><div><h4>Kontakt</h4>${angaben(c.daten.map(d => [d.art, datumHtml(d)])) || '<p class="mut">Keine Kontaktdaten hinterlegt.</p>'}</div>
-      <div><h4>Zuordnung</h4>${angaben([['Gehört zu', `<span class="marke grau">${art === 'objekt' ? 'Objekt' : 'Kunde'}</span> <a href="#/${art}/${esc(x.id)}">${esc(x.name || '–')}</a>`], ['Vor Ort', esc(adr)], ['Rolle', c.haupt ? 'Hauptansprechpartner' : ''], ['Notiz', esc(c.notiz)]])}</div></div>` };
+      <div><h4>Zuordnung</h4>${angaben([['Gehört zu', `<span class="marke grau">${art === 'objekt' ? 'Objekt' : 'Kunde'}</span> <a href="#/${art}/${esc(x.id)}">${esc(x.name || '–')}</a>`], ['Vor Ort', esc(adr)], ['Rolle', c.haupt ? 'Hauptansprechpartner' : ''], ['Notiz', escz(c.notiz)]])}</div></div>` };
 }
 /** Ansprechpartner als Zeilen (Anlage › Übersicht, in den Einzelheiten eines Objekts oder Kunden) */
 export const kontaktZeilen = (L, art) => L.length ? `<ul class="st-kontakte">${L.map(c => `<li><b>${stern(c)}${esc(c.name)}</b><span class="mut">${esc([c.funktion, c.firma].filter(Boolean).join(', '))}</span><span class="st-tel">${c.daten.filter(d => d.art !== 'E-Mail').map(datumHtml).join(' ')}</span><span class="st-mail">${c.daten.filter(d => d.art === 'E-Mail').map(datumHtml).join(' ')}</span>${kontaktKnopf(c, art, 'b mini')}</li>`).join('')}</ul>` : '<p class="mut">Noch kein Ansprechpartner hinterlegt.</p>';

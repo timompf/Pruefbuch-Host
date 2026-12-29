@@ -9,9 +9,11 @@ import { A, UI, $$, esc, frage, toast } from './kern.js';
 import { anleitungA } from './wiki.js';
 import { hol, speichere } from './speicher.js';
 import * as SG from './steuergruppen.js';
+import * as SA from './steuerarten.js';
 
 let ZIEL = null;
 export const sgLeer = v => !v || (!(v.gruppen || []).length && !(v.geraete || []).length);
+const artOptionen = (arten, w) => { const o = a => `<option ${a === w ? 'selected' : ''}>${esc(a)}</option>`, da = arten.some(g => g.werte.includes(w)); return `${w && !da ? o(w) : ''}${arten.map(g => `<optgroup label="${esc(g.name)}">${g.werte.map(o).join('')}</optgroup>`).join('')}`; };
 const zeilenVon = o => (Array.isArray(o) ? o : String(o ?? '').split(/\r?\n/)).map(z => String(z ?? '').trim()).filter(Boolean);
 /** vorhandene Steuergruppen des Ziels (nur mit Id) und wirksame Zuordnung des Vorschlags r.sgv */
 export function sgAbgleich(ziel, r) {
@@ -20,7 +22,7 @@ export function sgAbgleich(ziel, r) {
 }
 const sgListe = L => L.length ? `<ul class="sg-orte">${L.map(o => `<li>${esc(o)}</li>`).join('')}</ul>` : '<span class="mut">–</span>';
 const marke = h => h.ergaenzt ? '<span class="marke grau">Bestand · ergänzt</span>' : h.bestand ? '<span class="marke grau">Bestand</span>' : h.entwurf ? '<span class="marke gruen">Entwurf</span>' : '';
-/** Karte #sg-vorschlag zum Datensatz r (Prüfung oder Anlage). o: { arten (Steuerungsarten), mitGruppen, geraeteHtml (Geräte-Vorschläge, nur IBN) } */
+/** Karte #sg-vorschlag zum Datensatz r (Prüfung oder Anlage). o: { arten (Steuerungsarten in Gruppen, steuerdialog.js › artWahl), mitGruppen, geraeteHtml (Geräte-Vorschläge, nur IBN) } */
 export function sgKarte(ziel, r, { arten = [], mitGruppen = true, geraeteHtml = '' } = {}) {
   const v = r?.sgv; if (sgLeer(v) || (!mitGruppen && !geraeteHtml)) return '';
   ZIEL = ziel;
@@ -31,6 +33,9 @@ export function sgKarte(ziel, r, { arten = [], mitGruppen = true, geraeteHtml = 
   // 3.4 B4: als ÜE-Meldung erkannte Steuerung einer Übertragungseinrichtung zuordnen (Auswahl, nichts automatisch)
   const UE = ziel.ueGeraete ? ziel.ueGeraete(r) : [];
   const ueWahl = g => `<select data-c="sgGruppe" data-id="${esc(g.id)}" data-f="ue" aria-label="Übertragungseinrichtung der Meldung"><option value="">– welche ÜE? –</option>${UE.map(u => `<option value="${esc(u.id)}" ${g.ue === u.id ? 'selected' : ''}>ÜE ${esc(u.bez || u.typ || u.id)}</option>`).join('')}</select>`;
+  // 29.12.2026: was der Import über die Gruppe weiß – erst mit „Übernehmen“ gespeichert, an vorhandenen Gruppen nur in leere Felder
+  const angaben = g => { const x = SG.angabenVon(g.mitglieder.map(k => nach.get(k)).filter(Boolean)), T = [x.nr ? `Nr. ${x.nr}` : '', x.znr && x.znr !== '1' ? `Zentrale ${x.znr}` : '', SA.ausgangText(x), x.anschluss, x.durch ? `ausgelöst durch ${x.durch}` : ''].filter(Boolean);
+    return T.length ? `<p class="sg-angaben klein">${esc(T.join(' · '))}</p>` : ''; };
   const hName = h => `${h.gruppe || '–'}${h.entwurf ? ' (Entwurf)' : ''}`;
   // Zuordnung je Gruppe mit den Unterschieden nebeneinander (Anzahl und Orte, nur im Import bzw. nur in der Gruppe)
   const zuordnung = g => {
@@ -42,16 +47,16 @@ export function sgKarte(ziel, r, { arten = [], mitGruppen = true, geraeteHtml = 
     return `<div class="sg-zuordnung"><select data-c="sgWahl" data-id="${esc(g.id)}" aria-label="Zuordnung der Gruppe ${esc(g.gruppe)}"><option value="neu" ${wert === 'neu' ? 'selected' : ''}>neu anlegen</option>${AB.H.map(x => `<option value="zu:${esc(x.id)}" ${wert === `zu:${x.id}` ? 'selected' : ''}>zu bestehender Gruppe ${esc(hName(x))}</option>`).join('')}<option value="ignorieren" ${wert === 'ignorieren' ? 'selected' : ''}>ignorieren</option></select>
       ${z.grund && z.grund !== 'kein Treffer' ? `<small class="mut">${esc(z.grund)}</small>` : ''}</div>${vergleich}`;
   };
-  const vorhanden = AB.H.length ? `<div class="sg-vorhanden"><h4>Vorhandene Steuergruppen</h4><ul class="sg-liste">${AB.H.filter(h => !AB.nurAnlage.includes(String(h.id))).map(h => `<li><strong>${esc(h.gruppe || '–')}</strong> ${marke(h)}<small class="mut">${esc(h.art || '')}${h.anz != null && h.anz !== '' ? ` · Anzahl ${esc(h.anz)}` : ''}</small>${sgListe(zeilenVon(h.orte))}</li>`).join('')}</ul>
-      ${AB.nurAnlage.length ? `<div id="sg-nur-anlage"><p class="mut klein">Nicht im Import – bleibt unverändert (z. B. Steuerung direkt an der Zentrale)</p><ul class="sg-liste">${AB.nurAnlage.map(id => HN.get(id)).map(h => `<li><strong>${esc(h.gruppe || '–')}</strong> <small class="mut">${esc(h.art || '')}${h.anz != null && h.anz !== '' ? ` · Anzahl ${esc(h.anz)}` : ''}</small>${sgListe(zeilenVon(h.orte))}</li>`).join('')}</ul></div>` : ''}</div>` : '';
+  const vorhanden = AB.H.length ? `<div class="sg-vorhanden"><h4>Vorhandene Steuergruppen</h4><ul class="sg-liste">${AB.H.filter(h => !AB.nurAnlage.includes(String(h.id))).map(h => `<li><strong>${esc(h.gruppe || '–')}</strong> ${marke(h)}<small class="mut">${esc([h.nr ? `Nr. ${h.nr}` : '', SA.artVon(h)].filter(Boolean).join(' · '))}${h.anz != null && h.anz !== '' ? ` · Anzahl ${esc(h.anz)}` : ''}</small>${sgListe(zeilenVon(h.orte))}</li>`).join('')}</ul>
+      ${AB.nurAnlage.length ? `<div id="sg-nur-anlage"><p class="mut klein">Nicht im Import – bleibt unverändert (z. B. Steuerung direkt an der Zentrale)</p><ul class="sg-liste">${AB.nurAnlage.map(id => HN.get(id)).map(h => `<li><strong>${esc(h.gruppe || '–')}</strong> <small class="mut">${esc([h.nr ? `Nr. ${h.nr}` : '', SA.artVon(h)].filter(Boolean).join(' · '))}${h.anz != null && h.anz !== '' ? ` · Anzahl ${esc(h.anz)}` : ''}</small>${sgListe(zeilenVon(h.orte))}</li>`).join('')}</ul></div>` : ''}</div>` : '';
   const gruppen = G.length ? `<div class="sg-abgleich"><div class="sg-import"><h4>Aus dem Import</h4><ul class="sg-liste">${G.map(g => `<li class="sg-gruppe" data-sgg="${esc(g.id)}"><div class="sg-kopf"><input type="checkbox" data-sgwahl="${esc(g.id)}" aria-label="Gruppe ${esc(g.gruppe)} wählen">
       <input data-c="sgGruppe" data-id="${esc(g.id)}" data-f="gruppe" value="${esc(g.gruppe)}" maxlength="80" aria-label="Name der Steuergruppe">
-      <select data-c="sgGruppe" data-id="${esc(g.id)}" data-f="art" aria-label="Steuerungsart">${[...new Set([...arten, g.art].filter(Boolean))].map(a => `<option ${a === g.art ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
-      <span class="marke grau" title="Teilnehmer">${g.mitglieder.length}</span>${g.art === 'ÜE-Meldung' ? ueWahl(g) : ''}</div>${zuordnung(g)}<ul class="sg-mitglieder">${g.mitglieder.map(k => tnZeile(g, k)).join('')}</ul></li>`).join('')}</ul></div>${vorhanden}</div>
+      <select data-c="sgGruppe" data-id="${esc(g.id)}" data-f="art" aria-label="Steuerungsart">${artOptionen(arten, g.art)}</select>
+      <span class="marke grau" title="Teilnehmer">${g.mitglieder.length}</span>${SA.istUebertragung(g) && UE.length ? ueWahl(g) : ''}</div>${angaben(g)}${zuordnung(g)}<ul class="sg-mitglieder">${g.mitglieder.map(k => tnZeile(g, k)).join('')}</ul></li>`).join('')}</ul></div>${vorhanden}</div>
     <label class="check"><input type="checkbox" id="sg-anzorte" data-c="sgAnzOrte" ${v.anzOrte ? 'checked' : ''}> Anzahl und Orte ergänzen (bei „zu bestehender Gruppe“)</label>
     <div class="knopfreihe"><button class="b" data-a="sgZusammen" title="angehakte Gruppen zu einer zusammenlegen">Zusammenlegen</button><button class="b" data-a="sgAufteilen" title="angehakte Teilnehmer einer Gruppe in eine neue Gruppe">Aufteilen</button><button class="b primaer" data-a="sgUebernehmen">Übernehmen</button><button class="b gefahr" data-a="sgVerwerfen">Verwerfen</button></div>` : '';
   return `<div class="karte" id="sg-vorschlag"><h3>${G.length ? 'Steuergruppen: Import und Anlage' : 'Vorschlag aus dem Import'} <small class="mut">${esc(v.fmt || 'Import')}</small></h3>
-    ${G.length ? `<p class="mut klein">Je Gruppe „neu anlegen“, „zu bestehender Gruppe“ oder „ignorieren“ wählen; erst „Übernehmen“ setzt alles um. ${anleitungA('bedienung-import')}</p>` : ''}${gruppen}${geraeteHtml}</div>`;
+    ${G.length ? `<p class="mut klein">Je Gruppe wählen, was geschehen soll. Erst „Übernehmen“ setzt es um. ${anleitungA('bedienung-import')}</p>` : ''}${gruppen}${geraeteHtml}</div>`;
 }
 /** Vorschlag des Ziels speichern (leer → null) und neu zeichnen */
 export const sgSpeichern = v => { if (!ZIEL) return; speichere(ZIEL.art, ZIEL.id, { sgv: sgLeer(v) ? null : v }); UI.neuZeichnen(); };

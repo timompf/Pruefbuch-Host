@@ -1,12 +1,14 @@
 // BMA Servicebuch – Anlagentypen und Prüfpunkte bearbeiten:
 // eigene Anlagentypen, Merkmale, Seiten mit Feldern, Felder in Kopf/Abschluss, Prüfpunkt-Blöcke und Prüfpunkte. Gespeichert als Einstellung „katalog“.
-import { A, UI, $, $$, esc, dialog, frage, felder, lesen, pflicht, toast, mehrzahl } from './kern.js';
+import { A, UI, $, $$, esc, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, nurBei, wachsen } from './kern.js';
+import { arbeitskopie } from './ungespeichert.js';
 import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
 import { typKey } from './kundenplan.js';
 import { anleitungA } from './wiki.js';
 
 const ED = { key: '', typ: null, geaendert: false };
+arbeitskopie(() => ED.typ && ED.geaendert ? `Anlagentyp ${ED.typ.name}` : '', () => { ED.typ = null; ED.geaendert = false; });
 const klon = x => JSON.parse(JSON.stringify(x));
 const ARTEN = [['text', 'Text'], ['textlang', 'Mehrzeiliger Text'], ['zahl', 'Zahl'], ['datum', 'Datum'], ['wahl', 'Auswahl'], ['janein', 'Ja/Nein']];
 const NUR = [['', 'immer'], ['W', 'nur Wartung'], ['N', 'nur mit Notstrom'], ['WN', 'nur Wartung, mit Notstrom']];
@@ -39,10 +41,10 @@ export function anlagentypenAnsicht(c) {
     ${t.bloecke.map((b, bi) => `<div class="karte keblock"><div class="titelzeile"><input class="ketitel" value="${esc(b.titel)}" data-c="keBlock" data-b="${bi}" aria-label="Titel des Blocks" maxlength="80">
       <div class="knopfreihe"><button class="b mini" data-a="keBlockAuf" data-b="${bi}" ${bi ? '' : 'disabled'} aria-label="Block nach oben">↑</button><button class="b mini" data-a="keBlockAb" data-b="${bi}" ${bi < t.bloecke.length - 1 ? '' : 'disabled'} aria-label="Block nach unten">↓</button><button class="b mini gefahr" data-a="keBlockWeg" data-b="${bi}">Block entfernen</button></div></div>
       <table class="liste eng"><thead><tr><th>Prüfpunkt</th><th>Herkunft</th><th>Gilt</th><th>Hinweis</th><th></th></tr></thead><tbody>
-      ${b.punkte.map((p, pi) => `<tr><td><input value="${esc(p.n)}" data-c="kePunkt" data-b="${bi}" data-p="${pi}" data-f="n" maxlength="200" aria-label="Prüfpunkt"></td>
-        <td><select data-c="kePunkt" data-b="${bi}" data-p="${pi}" data-f="h">${Object.entries(H).map(([k, v]) => `<option value="${k}" ${p.h === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></td>
-        <td><select data-c="kePunkt" data-b="${bi}" data-p="${pi}" data-f="nur">${NUR.map(([k, v]) => `<option value="${k}" ${(p.nur || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
-        <td><input value="${esc(p.hin || '')}" data-c="kePunkt" data-b="${bi}" data-p="${pi}" data-f="hin" maxlength="400" aria-label="Hinweis"></td>
+      ${b.punkte.map((p, pi) => `<tr><td><textarea class="wachs" rows="1" data-c="kePunkt" data-b="${bi}" data-p="${pi}" data-f="n" maxlength="200" aria-label="Prüfpunkt">${esc(p.n)}</textarea></td>
+        <td><select data-c="kePunkt" data-b="${bi}" data-p="${pi}" data-f="h" aria-label="Herkunft">${Object.entries(H).map(([k, v]) => `<option value="${k}" ${p.h === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></td>
+        <td><select data-c="kePunkt" data-b="${bi}" data-p="${pi}" data-f="nur" aria-label="Gilt">${NUR.map(([k, v]) => `<option value="${k}" ${(p.nur || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+        <td><textarea class="wachs" rows="1" data-c="kePunkt" data-b="${bi}" data-p="${pi}" data-f="hin" maxlength="400" aria-label="Hinweis">${esc(p.hin || '')}</textarea></td>
         <td class="aktionen"><button class="b mini" data-a="kePAuf" data-b="${bi}" data-p="${pi}" ${pi ? '' : 'disabled'} aria-label="nach oben">↑</button><button class="b mini" data-a="kePAb" data-b="${bi}" data-p="${pi}" ${pi < b.punkte.length - 1 ? '' : 'disabled'} aria-label="nach unten">↓</button><button class="b mini gefahr" data-a="kePWeg" data-b="${bi}" data-p="${pi}" aria-label="entfernen">×</button></td></tr>`).join('')}</tbody></table>
       <button class="b klein" data-a="kePNeu" data-b="${bi}">＋ Prüfpunkt</button></div>`).join('')}
     <button class="b" data-a="keBlockNeu">＋ Block</button>
@@ -56,6 +58,7 @@ export function anlagentypenAnsicht(c) {
     <button class="b mini" data-a="keFeldNeu" data-bereich="kopf">＋ Feld</button>`;
   $$('[id^="ke-"]', c).forEach(i => i.addEventListener('change', () => { const x = lesen($('.karte.raster', c));
     Object.assign(t, { name: x.name || t.name, kurz: x.kurz, melder: x.melder === 'ja' ? true : x.melder || false, steuer: x.steuer === 'Ja', netz: x.netz === 'Ja', notstrom: x.notstrom || 'feld', ue: x.ue === 'Ja' }); geaendert(); }));
+  wachsen(c);
 }
 const neu = () => UI.neuZeichnen();
 function geaendert() { ED.geaendert = true; const h = $('[data-a="keSpeichern"]'); if (h) h.disabled = false; }
@@ -107,24 +110,24 @@ A.keSeite = el => seiteDialog(+el.dataset.s);
 async function seiteDialog(i) {
   const t = ED.typ, s = i >= 0 ? t.seiten[i] : { titel: '', art: 'angaben', eintrag: 'Eintrag', pruefen: false };
   const ok = await dialog(i >= 0 ? 'Seite bearbeiten' : 'Neue Seite', `<div class="raster">${felder([['titel', 'Titel', 'text', { pflicht: true, max: 60 }], ['art', 'Art', 'wahl', { werte: [['angaben', 'Angaben (ein Formular)'], ['liste', 'Liste (mehrere Einträge)']] }],
-    ['eintrag', 'Bezeichnung eines Eintrags (bei Listen)', 'text', { max: 30 }], ['pruefen', 'Liste wird in der Wartung geprüft', 'check']], s)}</div>`, {
-    beiOk: d => { pflicht(d); const x = lesen(d); if (i >= 0) Object.assign(t.seiten[i], x); else t.seiten.push({ id: 's' + Date.now().toString(36), menue: 'anlagentechnik', ...x, ...(x.pruefen ? { schritt: '8' } : {}) }); }
-  });
+    ['eintrag', 'Bezeichnung eines Eintrags', 'text', { max: 30 }], ['pruefen', 'wird in der Wartung geprüft', 'check']], s)}</div>`, {
+    beiOk: d => { pflicht(d); const x = lesen(d); if (x.art !== 'liste') x.pruefen = false; if (i >= 0) Object.assign(t.seiten[i], x); else t.seiten.push({ id: 's' + Date.now().toString(36), menue: 'anlagentechnik', ...x, ...(x.pruefen ? { schritt: '8' } : {}) }); }
+  }, d => { nurBei(d, '#f-eintrag', '#f-art', 'liste'); nurBei(d, '#f-pruefen', '#f-art', 'liste'); });
   if (ok) { if (!t.geraeteTitel && t.seiten.some(x => x.pruefen)) t.geraeteTitel = 'Geräteprüfung'; geaendert(); neu(); }
 }
-A.keSeiteWeg = async el => { const t = ED.typ, s = t.seiten[+el.dataset.s]; if (!await frage('Seite entfernen', `Seite „${s.titel}“ mit ihren Feldern entfernen? Bereits erfasste Angaben bleiben in den Anlagen gespeichert, werden aber nicht mehr angezeigt.`, 'Entfernen')) return; t.felder = t.felder.filter(f => f.bereich !== s.id); t.seiten.splice(+el.dataset.s, 1); geaendert(); neu(); };
+A.keSeiteWeg = async el => { const t = ED.typ, s = t.seiten[+el.dataset.s]; if (!await frage('Seite entfernen', [['weg', 'Wird entfernt', `Seite „${s.titel}“ mit ihren Feldern`], ['bleibt', 'Bleibt gespeichert', 'Schon erfasste Angaben in den Anlagen', 'werden nicht mehr angezeigt']], 'Entfernen')) return; t.felder = t.felder.filter(f => f.bereich !== s.id); t.seiten.splice(+el.dataset.s, 1); geaendert(); neu(); };
 A.keFeldNeu = el => feldDialog(null, el.dataset.bereich);
 A.keFeld = el => feldDialog(ED.typ.felder.find(f => f.id === el.dataset.id));
 async function feldDialog(f, bereich) {
   const t = ED.typ, w = f ? { ...f, werte: (f.werte || []).join('\n') } : { art: 'text', bereich };
   const bereiche = [...t.seiten.map(s => [s.id, 'Seite: ' + s.titel]), ['kopf', 'Wartung: Kopfdaten'], ['ue', 'Wartung: Übertragungseinrichtung'], ['abschluss', 'Wartung: Abschluss']];
   const ok = await dialog(f ? 'Feld bearbeiten' : 'Neues Feld', `<div class="raster">${felder([['name', 'Beschriftung', 'text', { pflicht: true, max: 80 }], ['art', 'Art', 'wahl', { werte: ARTEN }], ['bereich', 'Wo', 'wahl', { werte: bereiche }],
-    ['werte', 'Auswahlwerte (je Zeile einer, nur bei „Auswahl“)', 'textlang', { zeilen: 4 }], ['haupt', 'Hauptfeld (Bezeichnung eines Listeneintrags)', 'check']], w)}</div>`, {
+    ['werte', 'Auswahlwerte (je Zeile einer)', 'textlang', { zeilen: 4 }], ['haupt', 'Hauptfeld (Bezeichnung eines Listeneintrags)', 'check']], w)}</div>`, {
     knoepfe: `${f ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => { pflicht(d); const x = lesen(d); const werte = x.werte.split(/\r?\n/).map(s => s.trim()).filter(Boolean); if (x.art === 'wahl' && werte.length < 2) throw new Error('Eine Auswahl braucht mindestens zwei Werte.');
       const n = { name: x.name, art: x.art, bereich: x.bereich, ...(x.art === 'wahl' ? { werte } : {}), ...(x.haupt ? { haupt: true } : {}) };
       if (f) { Object.keys(f).filter(k => k !== 'id').forEach(k => delete f[k]); Object.assign(f, n); } else t.felder.push({ id: (ED.key + '-' + Date.now().toString(36)).toLowerCase(), ...n }); }
-  });
+  }, d => nurBei(d, '#f-werte', '#f-art', 'wahl'));
   if (ok === 'weg') t.felder = t.felder.filter(x => x !== f);
   if (ok) { geaendert(); neu(); }
 }

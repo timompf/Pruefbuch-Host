@@ -1,11 +1,12 @@
 // BMA Servicebuch – Oberfläche der Steuermatrix (Lastenheft 16.12.2026, 3.3 B3). Zwei Orte:
 // Anlage › Anlagentechnik › Steuermatrix (Ansicht und Simulation; Bearbeiten nur im Vorgang bzw. mit „ohne Vorgang ändern“) und
 // im Vorgang (IBN, Anlagenänderung) Reiter Anlage › Steuermatrix mit Bearbeiten im Entwurf (el_sm_<id>, Übernahme beim Abschluss).
-import { A, UI, $, $$, esc, uid, dialog, toast } from './kern.js';
+import { A, UI, $, $$, esc, escz, zeilenFeld, uid, dialog, toast } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as SM from './steuermatrix.js';
+import { artVon } from './steuerarten.js';
 
 let K = null;   // Kontext der aktuellen Ansicht: { aid, pid, ed, steuer }
 const SICHT = { v: 'liste', st: '' };
@@ -39,9 +40,9 @@ export function smAnsicht(el, o) {
   const S_ = fs ? S0.filter(s => `${s.gruppe || ''} ${s.art || ''}`.toLowerCase().includes(fs)) : S0;   // Filter nach Steuergruppe oder Art
   let Z = zuordnungenVon(a, p); const alt = !Z.length && a.matrix && Object.values(a.matrix).some(l => (l || []).length) ? SM.ausAlterMatrix(a.matrix, S0) : [];
   const alle = [...Z, ...alt], mx = SM.matrix(S_, alle, F.gruppenVon(a).map(g => g.mg)), an = new Set(simAus(alle));
-  const zText = z => `${z.art === 'mg' ? `MG ${esc(SM.spaltenText(SM.mgAusdehnen(z)))}` : esc(SM.kurzfassung(z.steuer?.[0], [{ ...z, bedingung: 'jeder' }]))} · ${esc(SM.BEDINGUNGEN[z.bedingung] || '')}${z.verz ? ` · ${esc(z.verz)} s` : ''}${z.bem ? ` <small class="mut">${esc(z.bem)}</small>` : ''}`;
+  const zText = z => `${z.art === 'mg' ? `MG ${esc(SM.spaltenText(SM.mgAusdehnen(z)))}` : esc(SM.kurzfassung(z.steuer?.[0], [{ ...z, bedingung: 'jeder' }]))} · ${esc(SM.BEDINGUNGEN[z.bedingung] || '')}${z.verz ? ` · ${esc(z.verz)} s` : ''}${z.bem ? ` <small class="mut">${escz(z.bem)}</small>` : ''}`;
   const liste = `<div id="sm-liste">${S_.map(s => { const eig = alle.filter(z => (z.steuer || []).includes(s.id)), kf = SM.kurzfassung(s.id, alle);
-    return `<div class="karte sm-gruppe${an.has(s.id) ? ' sim-an' : ''}" data-s="${esc(s.id)}"><b>${esc(s.gruppe || '')}</b> <small class="mut">${esc(s.art || '')}</small>
+    return `<div class="karte sm-gruppe${an.has(s.id) ? ' sim-an' : ''}" data-s="${esc(s.id)}"><b>${esc(s.gruppe || '')}</b> <small class="mut">${esc(artVon(s))}</small>
       <div>ausgelöst durch ${kf ? esc(kf) : s.durch ? `<span class="mut">${esc(s.durch)} (Text)</span>` : '<span class="mut">–</span>'}</div>
       ${eig.length ? `<ul class="knopfspalte">${eig.map(z => `<li class="${z.alt ? 'sm-alt mut' : ''}"><span>${zText(z)}${z.alt ? ' <span class="marke grau">aus alter Matrix</span>' : ''}</span>${!z.alt && o.ed ? `<span class="knopfreihe"><button class="b mini" data-a="smBearb" data-id="${esc(z.id)}" aria-label="Zuordnung bearbeiten">✎</button><button class="b mini gefahr" data-a="smWeg" data-id="${esc(z.id)}" aria-label="Zuordnung löschen">×</button></span>` : ''}</li>`).join('')}</ul>` : ''}</div>`; }).join('')}</div>`;
   const mgSp = mx.spalten.filter(x => x.art === 'mg');
@@ -51,7 +52,7 @@ export function smAnsicht(el, o) {
   const andere = mx.spalten.filter(x => x.art !== 'mg');
   el.innerHTML = `<div id="sm-ansicht"><div class="titelzeile"><h3>Steuermatrix</h3><div class="knopfreihe">${o.ed ? '<button class="b primaer" data-a="smNeu">＋ Zuordnung</button>' : ''}
       <span class="segment" role="group" aria-label="Ansicht"><button class="b${SICHT.v === 'liste' ? ' aktiv' : ''}" data-a="smSicht" data-v="liste" aria-pressed="${SICHT.v === 'liste'}">Liste</button><button class="b${SICHT.v === 'matrix' ? ' aktiv' : ''}" data-a="smSicht" data-v="matrix" aria-pressed="${SICHT.v === 'matrix'}">Matrix</button></span></div></div>${anleitungLink('bedienung-steuermatrix')}
-    ${alt.length ? `<p class="hinweis" id="sm-althinweis">Diese Anlage hat noch die alte Klick-Matrix. Die Zuordnungen stehen grau als „aus alter Matrix“.${o.ed ? ' <button class="b klein" data-a="smAltUebernehmen">übernehmen</button>' : ''}</p>` : ''}
+    ${alt.length ? `<p class="hinweis" id="sm-althinweis">Noch aus der alten Klick-Matrix: grau, mit „aus alter Matrix“ gekennzeichnet.${o.ed ? ' <button class="b klein" data-a="smAltUebernehmen">übernehmen</button>' : ''}</p>` : ''}
     <div class="werkzeug"><input type="search" id="sm-st" placeholder="Steuergruppe oder Art" value="${esc(SICHT.st)}" data-i="smFilter" aria-label="Steuergruppen filtern"></div>
     ${S0.length ? S_.length ? '' : '<p class="leer" id="sm-kein">Keine Steuergruppe passt zum Filter.</p>' : '<p class="leer">Noch keine Steuergruppen.</p>'}
     <div class="karte simfeld" id="sm-sim"><b>Auslösung simulieren</b> ${SIM.map((z, i) => `<span class="sim-zeile"><select data-c="smSimMg" data-i="${i}" aria-label="Meldegruppe"><option value="">– Meldegruppe –</option>${[...new Set([...F.gruppenVon(a).map(g => g.mg), ...mgSp.map(x => x.mg)])].sort((x, y) => x - y).map(m => `<option value="${m}" ${+z.mg === m ? 'selected' : ''}>MG ${m}</option>`).join('')}</select>
@@ -83,7 +84,7 @@ async function zuordnungDialog(z = null, vor = {}) {
         <div><span class="mut">Bereiche:</span> <span id="sm-ber-liste">${(x.bereiche || []).map(berFeld).join('')}</span> <button type="button" class="b klein" data-a="smBerPlus">＋ Bereich</button></div>
         <div class="sm-bed"><span class="mut">Bedingung:</span> ${Object.entries(SM.BEDINGUNGEN).map(([k, n]) => `<label class="check"><input type="radio" name="sm-bed" value="${k}" ${(x.bedingung || 'jeder') === k ? 'checked' : ''}> ${esc(n)}</label>`).join(' ')}</div></div>
       <div data-fuer="andere"><div id="sm-import">${''}</div><div><span class="mut">Nummer und Text:</span> <span id="sm-frei-liste">${(x.frei || []).map(freiFeld).join('')}</span> <button type="button" class="b klein" data-a="smFreiPlus">＋ Auslöser</button></div></div>
-      <div class="raster"><label class="feld"><span>Verzögerung (s)</span><input id="sm-verz" inputmode="numeric" value="${esc(x.verz ?? '')}" class="kurz"></label><label class="feld"><span>Bemerkung</span><input id="sm-bem" maxlength="200" value="${esc(x.bem ?? '')}"></label></div></fieldset>`, {
+      <div class="raster"><label class="feld"><span>Verzögerung (s)</span><input id="sm-verz" inputmode="numeric" value="${esc(x.verz ?? '')}" class="kurz"></label><label class="feld"><span>Bemerkung</span>${zeilenFeld('id="sm-bem" maxlength="200"', x.bem)}</label></div></fieldset>`, {
     breit: true, okText: 'Übernehmen',
     beiOk: d => {
       const n = v => { const i = parseInt(String(v).trim(), 10); return Number.isFinite(i) && i >= 0 ? i : null; }, art = $('#sm-art', d).value;
