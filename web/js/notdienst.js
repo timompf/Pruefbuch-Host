@@ -1,6 +1,8 @@
-// BMA Servicebuch – Notdienst: Rechenregeln (27.12.2026, Entwurf 2026-12-27-notdienstkalender-design.md), rein, ohne Imports. Test: tests/notdienst_test.mjs.
+// BMA Servicebuch – Notdienst: Rechenregeln (27.12.2026, Entwurf 2026-12-27-notdienstkalender-design.md), rein (nur der Namensschlüssel kommt aus personen.js). Test: tests/notdienst_test.mjs.
 // Grundplan (Datensätze `notdienst`) und Wechsel (`notdiensttausch`) ergeben zusammen den wirksamen Dienst. Gegenstück am Server: lib/notdienst.py (gemeinsame Fälle).
 // Zeiten sind Ortszeiten „JJJJ-MM-TTThh:mm“: Vergleiche als Text, gerechnet wird mit Kalendertagen (so verschiebt die Zeitumstellung nichts).
+
+import { schluessel } from './personen.js';
 
 const p2 = n => String(n).padStart(2, '0');
 const zuUtc = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
@@ -72,12 +74,22 @@ export function feiertag(d, E) {
 export const arbeitszeit = (d, E) => feiertag(d, E) ? null : E.zeiten[wochentag(d)];
 
 // ---------- wirksamer Dienst
+/** Konto zu einem Techniker ohne eingetragenes Konto (29.12.2026): das eine Konto, zu dem sein Name oder eine seiner Schreibweisen gehört, sonst ''.
+ *  Ohne diese Zuordnung zählte ein importierter Techniker neben seinem gleichnamigen Konto als zweiter Mensch. Wie konto_nach_name in lib/notdienst.py. */
+function kontoNachName(personen, konten) {
+  const namen = p => [p.name, ...(Array.isArray(p.aliase) ? p.aliase : [])].map(schluessel).filter(Boolean), J = new Map();
+  const dazu = (k, id) => { if (k) J.set(k, (J.get(k) || new Set()).add(id)); };
+  const fest = (personen || []).filter(p => p.konto && !p.zusammengefuehrt), vergeben = new Map();
+  for (const p of fest) for (const k of namen(p)) { dazu(k, p.konto); vergeben.set(k, p.konto); }
+  for (const k of konten || []) { const s = schluessel(k?.name); if (!vergeben.has(s)) dazu(s, k.id); }      // Der Name gehört schon jemand anderem: Dann zählt die eingetragene Zuordnung
+  return p => { if (!konten) return ''; const T = new Set(namen(p).flatMap(k => [...(J.get(k) || [])])); return T.size === 1 ? [...T][0] : ''; };
+}
 /** Kennung vereinheitlichen: zusammengeführten Personen folgen, dann das Konto der Person. So bleibt ein Dienst bei seinem Techniker, auch wenn der später
- *  zusammengeführt wird oder ein Konto bekommt. Die Funktion trägt `namen` (einheitliche Kennung → Name). */
+ *  zusammengeführt wird oder ein Konto bekommt. Ist kein Konto eingetragen, gilt das gleichnamige (kontoNachName). Die Funktion trägt `namen` (einheitliche Kennung → Name). */
 export function kanon(personen, konten = null) {
-  const P = new Map((personen || []).filter(Boolean).map(p => [p.id, p])), namen = {};
-  const f = id => { const da = new Set(); let p = P.get(id); while (p && p.zusammengefuehrt && P.has(p.zusammengefuehrt) && !da.has(p.id)) { da.add(p.id); p = P.get(p.zusammengefuehrt); } return p ? p.konto || p.id : id; };
-  for (const p of P.values()) if (!p.zusammengefuehrt && p.name) namen[p.konto || p.id] = p.name;
+  const P = new Map((personen || []).filter(Boolean).map(p => [p.id, p])), namen = {}, zu = kontoNachName([...P.values()], konten);
+  const f = id => { const da = new Set(); let p = P.get(id); while (p && p.zusammengefuehrt && P.has(p.zusammengefuehrt) && !da.has(p.id)) { da.add(p.id); p = P.get(p.zusammengefuehrt); } return p ? p.konto || zu(p) || p.id : id; };
+  for (const p of P.values()) if (!p.zusammengefuehrt && p.name) namen[p.konto || zu(p) || p.id] = p.name;
   for (const k of konten || []) if (k?.name) namen[k.id] = k.name;
   f.namen = namen; return f;
 }

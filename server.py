@@ -1222,7 +1222,7 @@ def notdienst_daten(d):
         x = _json(r["d"], {})
         if isinstance(x, dict):
             L[r["art"]].append(dict(x, id=r["id"]))
-    return [x for x in L["notdienst"] if ND.zeit_ok(x.get("von")) and ND.zeit_ok(x.get("bis"))], L["notdiensttausch"], ND.kanon(L["person"])
+    return [x for x in L["notdienst"] if ND.zeit_ok(x.get("von")) and ND.zeit_ok(x.get("bis"))], L["notdiensttausch"], ND.kanon(L["person"], [dict(r) for r in d.execute("SELECT id,name FROM benutzer WHERE aktiv=1")])
 
 
 def notdienst_konto(d, kid):

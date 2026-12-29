@@ -144,6 +144,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### 27.12.2026 – Notdienst
 - **Notdienste stehen überall nur mit Wochentag und Datum da** („Fr 15.01. bis Fr 22.01.2027“). Die Uhrzeit entfällt für gewöhnlich; sie steht nur in den Einzelheiten des Dienstes, in den Einstellungen und bei einer Übergabe, die von der üblichen abweicht. Umsetzung: `spanne()` in `web/js/notdienst.js`.
 - **Abläufe mit mehreren Entscheidungen führen** (Beispiel Notdienst tauschen): eine Frage je Schritt, Leiste mit den Schritten, bisherige Auswahl sichtbar, am Ende eine Zusammenfassung. Umsetzung: `web/js/notdienstwechsel.js`.
+- **Was sich nicht wählen lässt, fehlt nicht einfach** (Folge aus der Meldung vom 29.12.2026): Es steht gesperrt da, mit Grund und Weg.
 
 ### 29.12.2026 – Listen und Steuergruppen
 - **Ein einfacher Klick zeigt, er bearbeitet nicht:** Ein Klick auf einen Eintrag der Übersicht klappt die Einzelheiten auf; „Bearbeiten“ ist ein eigener Knopf.
