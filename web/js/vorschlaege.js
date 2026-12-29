@@ -1,6 +1,6 @@
 // BMA Servicebuch – Änderungsvorschläge zu Kunden-, Objekt- und Anlagendaten (21.12.2026): speichern als Vorschlag, Liste unter
 // Vorgänge › Änderungsvorschläge, Hinweis an Kunde, Objekt und Anlage, Übernehmen und Ablehnen. Regeln: web/js/stammvorschlag.js, Server: stammvorschlag_pruefen.
-import { A, UI, esc, de, dialog, frage, toast, jetztIso, sortDe } from './kern.js';
+import { A, UI, esc, escz, de, dialog, frage, toast, jetztIso, sortDe } from './kern.js';
 import { S, hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as SV from './stammvorschlag.js';
@@ -43,7 +43,7 @@ export function ansicht(el, kopf) {
     const ae = Object.entries(v.felder || {}).map(([k, w]) => `<span class="sv-feld"><b>${esc(v.namen?.[k] || k)}:</b> <s class="mut">${esc(SV.wertText(v.alt?.[k]))}</s> → ${esc(SV.wertText(w))}</span>`).join('<br>');
     return `<li data-sv="${esc(v.id)}"><span><b><a href="${zielLink(v)}">${esc(SV.ZIEL[v.ziel_art] || '')} ${esc(zielTitel(v))}</a></b> <small class="mut">von ${esc(v.von || '?')}, ${de(String(v.datum || '').slice(0, 10))}</small>
       ${v.status !== 'offen' ? ` <span class="marke ${v.status === 'angenommen' ? 'gruen' : 'grau'}">${SV.STATUS[v.status] || esc(v.status)}</span>${v.durch ? ` <small class="mut">durch ${esc(v.durch)}</small>` : ''}` : ''}
-<br><span class="klein sv-aenderungen">${ae}</span>${v.kommentar ? '<br>' : ''}${v.kommentar ? `<small>„${esc(v.kommentar)}“</small>` : ''}${v.antwort ? `<br><small class="mut">Antwort: ${esc(v.antwort)}</small>` : ''}</span>
+<br><span class="klein sv-aenderungen">${ae}</span>${v.kommentar ? '<br>' : ''}${v.kommentar ? `<small>„${escz(v.kommentar)}“</small>` : ''}${v.antwort ? `<br><small class="mut">Antwort: ${escz(v.antwort)}</small>` : ''}</span>
       <span class="knopfreihe">${darf ? `<button class="b mini primaer" data-a="svAnnehmen" data-id="${esc(v.id)}">Übernehmen</button><button class="b mini" data-a="svAblehnen" data-id="${esc(v.id)}">Ablehnen</button>` : ''}${eigen ? `<button class="b mini" data-a="svZurueck" data-id="${esc(v.id)}">Zurückziehen</button>` : ''}</span></li>`;
   };
   el.innerHTML = `${kopf}<div class="werkzeug"><select data-c="svFilter" aria-label="Filter">${[['offen', 'Offene'], ['alle', 'Alle']].map(([k, t]) => `<option value="${k}" ${SVF.filter === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>

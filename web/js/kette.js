@@ -8,7 +8,7 @@ export const SCHRITTNAMEN = {
   arbeiten: 'Arbeiten', doku: 'Dokumentation', abschluss: 'Abschluss',
   stoerung: 'Störungseinsatz', instandsetzung: 'Instandsetzung', ibn: 'Inbetriebnahme', meldertausch: 'Meldertausch', abnahme: 'Begleitung Sachverständigenabnahme',
   sv: 'Begleitung Sachverständigenabnahme', uebergabe: 'Übergabe an den Betreiber', unterweisung: 'Unterweisung', wartung: 'Wartung', inspektion: 'Inspektion',
-  aenderung: 'Anlagenänderung', errichtung: 'Errichtung (alt)',
+  aenderung: 'Anlagenänderung', errichtung: 'Errichtung (alt)', aufschaltung: 'Aufschaltung',
 };
 /** Kurze Namen für die Ablaufleiste */
 export const SCHRITT_KURZ = { doku: 'Doku', stoerung: 'Störung', abnahme: 'SV-Abnahme', sv: 'SV-Abnahme', uebergabe: 'Übergabe', aenderung: 'Änderung', errichtung: 'Errichtung' };
@@ -17,21 +17,21 @@ export const STAND_ZEICHEN = { geplant: '○', laeuft: '●', pausiert: '◐', f
 export const ABLAUF_NAMEN = { geplant: 'geplant', arbeit: 'in Arbeit', pausiert: 'pausiert', gemeldet: 'fertig gemeldet', abgeschlossen: 'abgeschlossen' };
 /** Schritte ohne eigenen Vorgang · Schritte, deren Vorgang ein Einsatz ist (entsteht beim Anlegen) · Schritte, deren Vorgang eine Prüfung ist (entsteht beim Starten) */
 export const OHNE_VORGANG = ['arbeiten', 'doku', 'abschluss'];
-export const EINSATZ_SCHRITTE = ['stoerung', 'instandsetzung', 'abnahme', 'sv', 'uebergabe', 'unterweisung'];
+export const EINSATZ_SCHRITTE = ['stoerung', 'instandsetzung', 'abnahme', 'sv', 'aufschaltung', 'uebergabe', 'unterweisung'];
 export const PRUEF_SCHRITTE = ['ibn', 'meldertausch'];
 /** Schritte, die sich neu anlegen lassen (Teil F, 19.12.2026): „sv“ ist in der Sachverständigenabnahme aufgegangen und bleibt nur für frühere Einsätze */
-export const SCHRITTE_NEU = ['arbeiten', 'stoerung', 'instandsetzung', 'ibn', 'meldertausch', 'doku', 'abnahme', 'uebergabe', 'unterweisung'];
+export const SCHRITTE_NEU = ['arbeiten', 'stoerung', 'instandsetzung', 'ibn', 'meldertausch', 'doku', 'abnahme', 'aufschaltung', 'uebergabe', 'unterweisung'];
 
 const VORSCHLAG = {
   stoerung: 'instandsetzung+ stoerung-', meldertausch: 'meldertausch+',
-  erweiterung: 'arbeiten+ ibn+ doku+ abnahme- uebergabe+ unterweisung-', neuanlage: 'arbeiten+ ibn+ doku+ abnahme+ uebergabe+ unterweisung+', sonstiges: 'arbeiten+',
+  erweiterung: 'arbeiten+ ibn+ doku+ abnahme- aufschaltung- uebergabe+ unterweisung-', neuanlage: 'arbeiten+ ibn+ doku+ abnahme+ aufschaltung- uebergabe+ unterweisung+', sonstiges: 'arbeiten+',
 };
 /** Schritte, die eine Auftragsart vorschlägt: [{ art, an }] – ohne „abschluss“, der steht immer am Ende */
 export function vorschlag(art) {
   return (VORSCHLAG[art] || VORSCHLAG.sonstiges).split(' ').map(x => ({ art: x.slice(0, -1), an: x.endsWith('+') }));
 }
 /** Fachliche Reihenfolge für Phasen, die in keinem Schritt stehen, und für Aufträge ohne Schritte */
-const STUFE = { arbeiten: 0, stoerung: 1, instandsetzung: 1, errichtung: 1, wartung: 1, inspektion: 1, aenderung: 1, ibn: 2, meldertausch: 3, doku: 4, abnahme: 5, sv: 6, uebergabe: 7, unterweisung: 8, abschluss: 9 };
+const STUFE = { arbeiten: 0, stoerung: 1, instandsetzung: 1, errichtung: 1, wartung: 1, inspektion: 1, aenderung: 1, ibn: 2, meldertausch: 3, doku: 4, abnahme: 5, sv: 6, aufschaltung: 6.5, uebergabe: 7, unterweisung: 8, abschluss: 9 };
 const stufe = art => STUFE[art] ?? 1;
 
 /** Schritte eines Auftrags aus seinen Feldern `sch_*`, ohne gestrichene, nach `pos` (bei Gleichstand nach Kennung) */

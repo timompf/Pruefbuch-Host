@@ -1,7 +1,7 @@
 // BMA Servicebuch – Planbibliothek und Plan-Editor (seit 1.7.0, Spec 3). Pläne liegen an der Anlage (Datensatz „plan“ mit Seitenbildern),
 // Marker sind eigene Datensätze „marker“ (Ebenen Melder, Messpunkte, Notizen). Gegen Unübersichtlichkeit: Plan abdunkeln, kleine Marker
 // (Details beim Antippen), Filter (Meldegruppe, nur ungeprüfte, „Meine Marker aus“). Pläne bleiben in der Wartung nutzbar.
-import { A, UI, $, $$, esc, de, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast } from './kern.js';
+import { A, UI, $, $$, esc, escz, de, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { istHandy } from './breite.js';
 import { S, hol, liste, speichere, loesche, api, dateiUrl, dateiAblegen, dateienListe } from './speicher.js';
@@ -34,7 +34,7 @@ const messPid = aid => (hol(ZUSTAND.vorPruefung)?.anlage === aid && hol(ZUSTAND.
 /** Messpunkt der Messliste zu einem Marker (gleiche Prüfung, Nummer und Messart) */
 const messSatz = m => m.pruefung ? liste('messpunkt', x => x.pruefung === m.pruefung && !x.weg && String(x.nr) === String(m.nr) && (!m.mart || x.art === m.mart))[0] || null : null;
 const messFelder = (art, vor = {}) => [['ort', 'Ort / Raum', 'text', { max: 120, std: vor.ort }], ...(art === 'stipa' ? [['sti', 'STI-Wert', 'zahl', { platz: 'z. B. 0,52', std: vor.sti }]]
-  : [['schlaf', 'Schlafraum', 'check'], ['ruhe', 'Ruhepegel (Betriebsschall) dB(A)', 'zahl', { std: vor.ruhe }], ['alarm', 'Alarmschallpegel dB(A)', 'zahl', { std: vor.alarm }]]), ['notiz', 'Notiz', 'text', { max: 200, std: vor.notiz, breit: true }]];
+  : [['schlaf', 'Schlafraum', 'check'], ['ruhe', 'Ruhepegel (Betriebsschall) dB(A)', 'zahl', { std: vor.ruhe }], ['alarm', 'Alarmschallpegel dB(A)', 'zahl', { std: vor.alarm }]]), ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 200, std: vor.notiz }]];
 function messWerte(v, art) {
   const o = { ort: v.ort || '' };
   for (const k of art === 'stipa' ? ['sti'] : ['ruhe', 'alarm']) { const w = String(v[k] ?? '').trim(); if (w && !isFinite(+w.replace(',', '.'))) throw new Error('Messwerte bitte als Zahl (Komma erlaubt).'); o[k] = w; }
@@ -196,7 +196,7 @@ function notizListe(sicht) {
   const N = sicht.filter(m => String(m.notiz || '').trim() && !['frei', 'datei'].includes(m.art || m.ebene));
   if (!N.length) return '';
   const L = N.map(m => [m, P.beschriftung(m, { nr: true, notiz: true }, 24)]).sort((a, b) => String(a[0].ref || '').localeCompare(String(b[0].ref || ''), 'de', { numeric: true }));
-  return `<details class="notizliste" ${L.some(([, b]) => b.gekuerzt) ? 'open' : ''}><summary>Notizen auf dieser Seite (${N.length})</summary><ul>${L.map(([m]) => `<li><a href="javascript:void 0" data-a="plMarkerZeigen" data-id="${esc(m.id)}">${esc(m.ref || (FARBEN[m.ebene] || {}).name || 'Notiz')}</a> ${esc(m.notiz)}</li>`).join('')}</ul></details>`;
+  return `<details class="notizliste" ${L.some(([, b]) => b.gekuerzt) ? 'open' : ''}><summary>Notizen auf dieser Seite (${N.length})</summary><ul>${L.map(([m]) => `<li><a href="javascript:void 0" data-a="plMarkerZeigen" data-id="${esc(m.id)}">${esc(m.ref || (FARBEN[m.ebene] || {}).name || 'Notiz')}</a> ${escz(m.notiz)}</li>`).join('')}</ul></details>`;
 }
 function binden(planId, ed) {
   const svg = $('#pl-svg'); if (!svg) return;
@@ -273,11 +273,11 @@ async function markerNeu(planId, x, y) {
     UI.neuZeichnen(); return;
   }
   if (art === 'messpunkt') return messpunktNeu(p, planId, x, y, ebene);
-  const F_ = art === 'aufgabe' ? [['ref', 'Aufgabe', 'wahl', { werte: AU.map(x => [x.id, x.titel]), pflicht: true }], ['notiz', 'Notiz', 'text', { max: 200 }]]
-    : art === 'mangel' ? [['ref', 'Mangel', 'wahl', { werte: MA.map(m => [m.id, `${F.mangelOrt(m)}: ${m.text}`]), pflicht: true }], ['notiz', 'Notiz', 'text', { max: 200 }]]
+  const F_ = art === 'aufgabe' ? [['ref', 'Aufgabe', 'wahl', { werte: AU.map(x => [x.id, x.titel]), pflicht: true }], ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 200 }]]
+    : art === 'mangel' ? [['ref', 'Mangel', 'wahl', { werte: MA.map(m => [m.id, `${F.mangelOrt(m)}: ${m.text}`]), pflicht: true }], ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 200 }]]
     : art === 'datei' ? [['ref', 'Foto / Dokument', 'wahl', { werte: DT.map(f => [f.id, `${f.name} (${f.kat || ''})`]), pflicht: true }]]
     : art === 'frei' ? [['notiz', 'Text', 'text', { pflicht: true, max: 80 }]]
-    : art === 'melder' ? [['mg', 'Meldegruppe', 'zahl', { std: V.mg, hilfe: 'leer lassen = Marker ohne Melder' }], ['nr', 'Meldernummer', 'zahl', { std: V.nr }], ['typ', 'Vorgesehener Meldertyp', 'wahl', { gruppen: TYPGRUPPEN(), pflicht: true, std: V.typ }], ['zusatz', 'Zusatz', 'wahl', { werte: P.ZUSATZ.slice(1), std: V.zusatz }], ['adr', 'Adresse/SN', 'text', { max: 6, std: adrVorschlag(), hilfe: V.adrAn ? `höchstens 6 Zeichen · gezählt wird bis ${V.adrMax || 'ohne Grenze'}` : 'höchstens 6 Zeichen' }], ['notiz', 'Notiz', 'text', { max: 200 }]]
+    : art === 'melder' ? [['mg', 'Meldegruppe', 'zahl', { std: V.mg, hilfe: 'leer lassen = Marker ohne Melder' }], ['nr', 'Meldernummer', 'zahl', { std: V.nr }], ['typ', 'Vorgesehener Meldertyp', 'wahl', { gruppen: TYPGRUPPEN(), pflicht: true, std: V.typ }], ['zusatz', 'Zusatz', 'wahl', { werte: P.ZUSATZ.slice(1), std: V.zusatz }], ['adr', 'Adresse/SN', 'text', { max: 6, std: adrVorschlag(), hilfe: V.adrAn ? `höchstens 6 Zeichen · gezählt wird bis ${V.adrMax || 'ohne Grenze'}` : 'höchstens 6 Zeichen' }], ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 200 }]]
     : [['notiz', 'Notiz', 'textlang', { pflicht: true }]];
   const ok = await dialog(`${eb.name || P.EBENENARTEN[art]}: Marker setzen`, `<div class="raster">${felder(F_, {}, 'mk-')}</div>`, {
     beiOk: d => {
@@ -323,8 +323,8 @@ async function markerDetails(id) {
   const fehlt = art === 'melder' && m.ref && !KONTEXT.melder(m.anlage || hol(m.plan)?.anlage).some(x => x.key === m.ref), T = P.meldeTeile(m.ref);
   const mp = art === 'messpunkt', satz = mp ? messSatz(m) : null, mw = satz || m, mart = m.mart || satz?.art || 'schall';
   const mb = mp && mart !== 'stipa' && String(mw.alarm ?? '') !== '' ? ME.bewerteSchall(mw) : null;
-  const ok = await dialog(`${(FARBEN[m.ebene] || {}).name || P.EBENENARTEN[art] || ''}${art === 'melder' && m.ref ? ' ' + m.ref : bezugText(m) ? ': ' + bezugText(m) : ''}`, `<dl class="daten">${mp ? `<dt>Messpunkt</dt><dd>Nr. ${esc(m.nr || '')} · ${esc(P.MESSARTEN[mart] || '')}${satz ? ' · in der Messliste der Inbetriebnahme' : ''}</dd>${mb ? `<dt>Bewertung</dt><dd class="${mb.ok ? '' : 'rot'}">${mb.ok ? 'bestanden' : 'nicht bestanden: ' + esc(mb.gruende.join('; '))}</dd>` : ''}` : ''}${m.typ ? `<dt>Meldertyp</dt><dd>${esc(F.melderTypName(m.typ))} (${esc(m.typ)})</dd>` : ''}${m.zusatz ? `<dt>Zusatz</dt><dd>${esc(P.zusatzName(m.zusatz))}</dd>` : ''}${m.adr && !mp ? `<dt>Adresse/SN</dt><dd>${esc(m.adr)}</dd>` : ''}${m.notiz && !mp ? `<dt>Notiz</dt><dd>${esc(m.notiz)}</dd>` : ''}${fehlt ? '<dt>Melder</dt><dd>noch nicht angelegt – der Marker wird verknüpft, sobald es den Melder gibt</dd>' : ''}<dt>Gesetzt von</dt><dd>${esc(m.von || '')}</dd></dl>
-    ${ed ? `<div class="raster">${felder([...(art === 'melder' ? [['mg', 'Meldegruppe', 'zahl'], ['nr', 'Meldernummer', 'zahl'], ['typ', 'Meldertyp', 'wahl', { gruppen: TYPGRUPPEN() }], ['darstellung', 'Darstellung', 'wahl', { werte: Object.entries(P.DARSTELLUNG) }]] : []), ...(art === 'melder' ? [['symbol', 'Symbol tauschen', 'wahl', { gruppen: symbolListe(), symbolwahl: true }], ['farbe', 'Farbe (Original)', 'text', { max: 9, platz: '#c62828' }]] : []), ...(mp ? messFelder(mart) : [...(!P.hatAdresse(m) ? [] : [['adr', 'Adresse/SN', 'text', { max: 6, hilfe: 'höchstens 6 Zeichen, muss nicht eindeutig sein' }]]), ['notiz', 'Notiz', 'text', { max: 200 }]])], { ...T, adr: m.adr, typ: m.typ, darstellung: m.darstellung, symbol: m.symbol || m.typ, farbe: m.farbe, notiz: m.notiz, ...(mp ? { ort: mw.ort, schlaf: mw.schlaf, ruhe: mw.ruhe, alarm: mw.alarm, sti: mw.sti } : {}) }, 'md-')}</div>` : ''}`, {
+  const ok = await dialog(`${(FARBEN[m.ebene] || {}).name || P.EBENENARTEN[art] || ''}${art === 'melder' && m.ref ? ' ' + m.ref : bezugText(m) ? ': ' + bezugText(m) : ''}`, `<dl class="daten">${mp ? `<dt>Messpunkt</dt><dd>Nr. ${esc(m.nr || '')} · ${esc(P.MESSARTEN[mart] || '')}${satz ? ' · in der Messliste der Inbetriebnahme' : ''}</dd>${mb ? `<dt>Bewertung</dt><dd class="${mb.ok ? '' : 'rot'}">${mb.ok ? 'bestanden' : 'nicht bestanden: ' + esc(mb.gruende.join('; '))}</dd>` : ''}` : ''}${m.typ ? `<dt>Meldertyp</dt><dd>${esc(F.melderTypName(m.typ))} (${esc(m.typ)})</dd>` : ''}${m.zusatz ? `<dt>Zusatz</dt><dd>${esc(P.zusatzName(m.zusatz))}</dd>` : ''}${m.adr && !mp ? `<dt>Adresse/SN</dt><dd>${esc(m.adr)}</dd>` : ''}${m.notiz && !mp ? `<dt>Notiz</dt><dd>${escz(m.notiz)}</dd>` : ''}${fehlt ? '<dt>Melder</dt><dd>noch nicht angelegt – der Marker wird verknüpft, sobald es den Melder gibt</dd>' : ''}<dt>Gesetzt von</dt><dd>${esc(m.von || '')}</dd></dl>
+    ${ed ? `<div class="raster">${felder([...(art === 'melder' ? [['mg', 'Meldegruppe', 'zahl'], ['nr', 'Meldernummer', 'zahl'], ['typ', 'Meldertyp', 'wahl', { gruppen: TYPGRUPPEN() }], ['darstellung', 'Darstellung', 'wahl', { werte: Object.entries(P.DARSTELLUNG) }]] : []), ...(art === 'melder' ? [['symbol', 'Symbol tauschen', 'wahl', { gruppen: symbolListe(), symbolwahl: true }], ['farbe', 'Farbe (Original)', 'text', { max: 9, platz: '#c62828' }]] : []), ...(mp ? messFelder(mart) : [...(!P.hatAdresse(m) ? [] : [['adr', 'Adresse/SN', 'text', { max: 6, hilfe: 'höchstens 6 Zeichen, muss nicht eindeutig sein' }]]), ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 200 }]])], { ...T, adr: m.adr, typ: m.typ, darstellung: m.darstellung, symbol: m.symbol || m.typ, farbe: m.farbe, notiz: m.notiz, ...(mp ? { ort: mw.ort, schlaf: mw.schlaf, ruhe: mw.ruhe, alarm: mw.alarm, sti: mw.sti } : {}) }, 'md-')}</div>` : ''}`, {
     knoepfe: `${offenbar ? '<button class="b" value="oeffnen">Öffnen</button>' : ''}${art === 'messpunkt' && m.pruefung ? '<button class="b" value="liste">Zur Messliste</button>' : ''}${ed ? '<button class="b gefahr" value="weg">Entfernen</button><button type="button" class="b" data-zu>Schließen</button><button class="b primaer" value="ok">Speichern</button>' : '<button class="b primaer" value="zu">Schließen</button>'}`,
     beiOk: d => {
       const v = lesen(d), ref = art === 'melder' ? P.meldeRef(v.mg, v.nr) : null;

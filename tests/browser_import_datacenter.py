@@ -1,5 +1,5 @@
 """Browsertest Lastenheft 16.12.2026 (Task 4.5): Import „DataCenter › Daten › BMZ-Elemente“ im Vorgang „Anlagenänderung“.
-Ringe nach Top-Adresse, Steuergruppen-Vorschlag mit Steuerungen ohne Ring (eine als ÜE-Meldung), importierte Auslöser
+Ringe nach Top-Adresse, Steuergruppen-Vorschlag mit Steuerungen ohne Ring (eine als Übertragung Brand), importierte Auslöser
 (Extern 500) in der Steuermatrix, Geräte-Vorschläge Zentrale, FAT und Akku; nach dem Abschluss an der Anlage.
 Aufruf: python tests/browser_import_datacenter.py"""
 import os, sys
@@ -28,9 +28,9 @@ try:
         pos = [t.get("top", t.get("pos")) for t in r2]
         L.pruefe(len(ringe) >= 2 and pos and pos == sorted(pos) and r2[0].get("pos") <= 4, "Ringe gefüllt, Reihenfolge nach Top-Adresse", pos)
 
-        # Steuergruppen: vier Steuerungen (auch ohne Ring), eine als ÜE-Meldung
+        # Steuergruppen: vier Steuerungen (auch ohne Ring), eine als Übertragung Brand
         sgv = q.get("sgv") or {}
-        L.pruefe(len(sgv.get("tn", [])) == 4 and any(g.get("art") == "ÜE-Meldung" for g in sgv.get("gruppen", [])), "Vorschlag: vier Steuerungen, eine als ÜE-Meldung", sgv.get("gruppen"))
+        L.pruefe(len(sgv.get("tn", [])) == 4 and any(g.get("art") == "Übertragung Brand" for g in sgv.get("gruppen", [])), "Vorschlag: vier Steuerungen, eine als Übertragung Brand", sgv.get("gruppen"))
         reiter_klicken(pg, '#ia-reiter [data-r="steuer"]'); pg.wait_for_selector("#sg-vorschlag")
         L.pruefe("Hauptmelder Feuer" in pg.inner_text("#sg-vorschlag"), "Gegenüberstellung zeigt die Steuerung ohne Ring (Hauptmelder)")
         pg.click('#sg-vorschlag [data-a="sgUebernehmen"]'); warte(pg, "!document.querySelector('#sg-vorschlag [data-a=\"sgUebernehmen\"]')"); ruhe(pg)

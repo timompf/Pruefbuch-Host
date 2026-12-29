@@ -2,7 +2,7 @@
 // Auftrag vom 13.12.2026: In der Prüfung (Wartung, Inbetriebnahme, Meldertausch) stehen hier alle Ergebnisse – ein einfacher Klick schaltet nur
 // weiter (geprüft → Mangel → nicht möglich → offen) und öffnet kein Fenster. „Mangel …“ und „Prüfen nicht möglich …“ fragen im Menü nach einer
 // Beschreibung bzw. Bemerkung; „Bemerkung …“ ergänzt sie nachträglich. Dasselbe für die ganze Gruppe („⋯“ am Gruppenkopf oder Rechtsklick darauf).
-import { A, $$, esc, dialog, felder, lesen, pflicht, toast, jetztIso, heute, uid, UI } from './kern.js';
+import { A, $$, esc, escz, dialog, felder, lesen, pflicht, toast, jetztIso, heute, uid, UI } from './kern.js';
 import { S, hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 
@@ -48,7 +48,7 @@ function menueAuf(el, x, y) {
     const e = (p['m_' + k.split('/')[0]] || {})[k.split('/')[1]] || {}, cur = e.e || '';
     h += punkt('e:ok', '✓ geprüft', { an: cur === 'ok' }) + punkt('e:mangel', '✗ Mangel …', { an: cur === 'mangel' }) + punkt('e:pnm', '– Prüfen nicht möglich …', { an: cur === 'pnm' })
       + (seite === 'ibn' ? '' : punkt('e:np', '– nicht prüfpflichtig', { an: cur === 'np' })) + punkt('e:', '○ offen (zurücksetzen)', { an: !cur }) + punkt('erg', '✎ Ergebnis eingeben …') + (cur ? '<hr>' + punkt('rb', '✔ Reihenfolge bestätigt') + punkt('rbbis', '✔ Alle bis hier bestätigen') : '')
-      + '<hr>' + punkt('bem', cur === 'mangel' ? 'Mangel beschreiben …' : e.bem ? 'Bemerkung ändern …' : 'Bemerkung …', { aus: !cur }) + (e.bem ? `<small class="mut bem">${esc(e.bem)}</small>` : '') + '<hr>';
+      + '<hr>' + punkt('bem', cur === 'mangel' ? 'Mangel beschreiben …' : e.bem ? 'Bemerkung ändern …' : 'Bemerkung …', { aus: !cur }) + (e.bem ? `<small class="mut bem">${escz(e.bem)}</small>` : '') + '<hr>';
     h += punkt('plan', 'Auf Plan zeigen') + punkt('notiz', 'Notiz');
   } else h += punkt('plan', 'Auf Plan zeigen') + punkt('mangel', 'Mangel') + punkt('notiz', 'Notiz');
   zeigen(h, { k }, el, x, y); return true;

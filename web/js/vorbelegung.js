@@ -55,7 +55,7 @@ export function objektVorgabe(kunde) {
   const o = {}; for (const [ziel, quelle] of [['strasse', 'strasse'], ['plz', 'plz'], ['ort', 'ort'], ['zone', 'fz']]) { const w = String(kunde?.[quelle] ?? '').trim(); if (w) o[ziel] = w; }
   return o;
 }
-const ZWECK = { ibn: 'Inbetriebnahme', instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', abnahme: 'Sachverständigenabnahme', sv: 'Sachverständigenabnahme', unterweisung: 'Unterweisung', uebergabe: 'Übergabe', wartung: 'Wartung', inspektion: 'Inspektion' };
+const ZWECK = { ibn: 'Inbetriebnahme', instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', abnahme: 'Sachverständigenabnahme', sv: 'Sachverständigenabnahme', unterweisung: 'Unterweisung', uebergabe: 'Übergabe', aufschaltung: 'Aufschaltung', wartung: 'Wartung', inspektion: 'Inspektion' };
 /** Zweck eines Termins aus der Art des Schritts – nur, wenn die (einstellbare) Liste der Zwecke ihn kennt */
 export const terminZweck = (schrittArt, zwecke) => (zwecke || []).includes(ZWECK[schrittArt]) ? ZWECK[schrittArt] : '';
 /** Sachverständiger der jüngsten Sachverständigenabnahme an dieser Anlage ('' = keiner bekannt) */

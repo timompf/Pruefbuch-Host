@@ -81,6 +81,7 @@ SCHREIBEN = {
     "stammvorschlag": 1,              # Änderungsvorschläge zu Kunden-, Objekt- und Anlagendaten (21.12.2026), bestätigt von jemandem mit dem Stammdaten-Recht
     "notdienst": 2,                   # Notdienst, Grundplan (27.12.2026): Schreiben nach dem Recht „notdienst“ (VERW_SCHREIBEN), sehen dürfen alle
     "notdiensttausch": 1,             # Tausch, Übernahme, Vertretung: Anfrage und Antwort der Techniker (notdiensttausch_pruefen)
+    "eigennotiz": 1,                  # Notiz „nur für mich“ zu einem Vorgang oder Auftrag (29.12.2026): sehen und schreiben darf sie nur ihr Konto (eigennotiz_pruefen)
     "person": 2,                      # Technikerverwaltung: Personen (Name, Schreibweisen, Zusammenführung), ohne Anlagenbezug wie `wiki` (Liste 14.12.2026)
 }
 IMPORTPROTOKOLL = "importlog"         # Einstellung „Importprotokoll“: schreibt schon der Projektleiter (Import ab Projektleiter), löschen nur der Administrator
@@ -279,12 +280,12 @@ def benutzer_info(r):
 # Vorgänge mit Startrecht (23.12.2026): je Rolle und Konto „selbst“, „nur zugewiesen“ oder „nein“ (start_stand). Gleiche Werte in web/js/rollenrechte.js.
 VORGAENGE = {"wartung": "Wartung", "inspektion": "Inspektion", "meldertausch": "Meldertausch", "inbetriebnahme": "Inbetriebnahme", "stoerung": "Störungseinsatz",
              "instandsetzung": "Instandsetzung", "aenderung": "Anlagenänderung (technische Daten)", "abnahme": "Begleitung Sachverständigenabnahme",
-             "uebergabe": "Übergabe und Unterweisung"}
+             "aufschaltung": "Aufschaltung (Feuerwehr, NSL)", "uebergabe": "Übergabe und Unterweisung"}
 TAETIGKEITEN = dict(VORGAENGE, revision="Protokolle nachträglich bearbeiten (Revision)", maengel="Mängel abstellen",
                     auftraege="Aufträge anlegen und ändern", mail="Dokumente per E-Mail versenden")
 # Teil F (19.12.2026): die Tätigkeit „Errichtung / Montage“ entfällt; frühere Errichtungen zählen zur Instandsetzung
 EINSATZ_TAET = {"instandsetzung": "instandsetzung", "stoerung": "stoerung", "errichtung": "instandsetzung", "abnahme": "abnahme", "sv": "abnahme",
-                "uebergabe": "uebergabe", "unterweisung": "uebergabe"}
+                "aufschaltung": "aufschaltung", "uebergabe": "uebergabe", "unterweisung": "uebergabe"}
 # Vorgaben je Rolle (20.12.2026): Tätigkeiten und Stammdaten-Rechte, die gelten, solange für ein Konto keine eigene Liste eingetragen ist.
 # Der Administrator ändert sie unter Benutzer & Rechte (Einstellung „rollenrechte“, je Rolle ein Feld {taetig, stamm}); Administratoren dürfen immer alles.
 # Gleiche Werte in web/js/rollenrechte.js.
@@ -608,7 +609,7 @@ def _sicht_rechnen(d, ich, geraet=None):
         fertig = auftrag_fertig_regel(d)
         for r in d.execute("SELECT d FROM daten WHERE art='auftrag' AND weg=0"):
             x = _json(r["d"], {})
-            if isinstance(x, dict) and mein(x.get("techniker")) and not fertig(x):
+            if isinstance(x, dict) and auftrag_namen(x) & namen and not fertig(x):      # auch wer nur einer Anlage des Auftrags zugewiesen ist (29.12.2026)
                 nahe |= auftrag_anlagen(x)
         for r in d.execute("SELECT anlage,d FROM daten WHERE art='einsatz' AND weg=0 AND anlage IS NOT NULL"):
             x = _json(r["d"], {})
@@ -820,6 +821,26 @@ def schritt_gueltig(v):
     return v.get("weg") in (None, True, False)
 
 
+MAX_TECHNIKER = 30
+
+
+def namensliste_ok(v):
+    return isinstance(v, list) and len(v) <= MAX_TECHNIKER and all(isinstance(x, str) and len(x) <= 200 for x in v)
+
+
+def anlage_feldname(aid):
+    """Feld der Zuweisung einer Anlage am Auftrag – wie feldname in web/js/zuweisung.js."""
+    return "at_" + re.sub(r"[^A-Za-z0-9_]", "_", str(aid))[:37]
+
+
+def zuweisung_gueltig(k, v):
+    """at_<Anlage> = None oder {anlage, techniker: [Namen], haupt} – der Feldname gehört zur Anlage (ein Feld je Anlage: kein Konflikt zwischen zwei Geräten)."""
+    if v is None:
+        return True
+    return (isinstance(v, dict) and not set(v) - {"anlage", "techniker", "haupt"} and isinstance(v.get("anlage"), str) and bool(ID_OK.match(v["anlage"]))
+            and anlage_feldname(v["anlage"]) == k and namensliste_ok(v.get("techniker", [])) and isinstance(v.get("haupt", ""), str) and len(v.get("haupt", "")) <= 200)
+
+
 def stamm_pruefen(art, felder, alt=None):
     """Kundenverweise (1.8.0): anlage.kunde/auftrag.kunde leer oder gültige Kennung; kr_<kunde> = None oder {kunde, rolle, protokolle},
     Feldname passend zur Kennung. Sonst 400 – ein falscher Typ legte sonst die Sichtberechnung aller beschränkten Benutzer lahm.
@@ -854,6 +875,13 @@ def stamm_pruefen(art, felder, alt=None):
         for k, v in felder.items():
             if k.startswith("sch_") and not schritt_gueltig(v):
                 raise Fehler(400, "Ungültiger Schritt (Art, Position, Vorgang).")
+            if k.startswith("at_") and not zuweisung_gueltig(k, v):
+                raise Fehler(400, "Ungültige Zuweisung der Techniker einer Anlage.")
+        t = felder.get("techniker")      # mehrere Techniker (29.12.2026): Text oder Liste von Namen
+        if isinstance(t, (dict, bool)) or (isinstance(t, list) and not namensliste_ok(t)):
+            raise Fehler(400, "Ungültige Technikerliste (höchstens %d Namen)." % MAX_TECHNIKER)
+        if felder.get("hauptzustaendig") is not None and (not isinstance(felder["hauptzustaendig"], str) or len(felder["hauptzustaendig"]) > 200):
+            raise Fehler(400, "Ungültiger Hauptzuständiger.")
         for k in ("gemeldet", "zurueck"):
             if k in felder and not vermerk_gueltig(felder[k]):
                 raise Fehler(400, "Ungültiger Vermerk „%s“ (Zeit, Name, Hinweis höchstens 2000 Zeichen)." % k)
@@ -870,7 +898,7 @@ def stamm_pruefen(art, felder, alt=None):
                 raise Fehler(400, "Ungültige Verbindung zwischen Kunde und Objekt.")
 
 
-TEXT_ARTEN = ("mangel", "auftrag", "notiz", "termin", "aufgabe", "terminserie")
+TEXT_ARTEN = ("mangel", "auftrag", "notiz", "termin", "aufgabe", "terminserie", "eigennotiz")
 
 
 def felder_trennen(art, felder, alt=None):
@@ -891,11 +919,27 @@ def felder_trennen(art, felder, alt=None):
     return ok, ab
 
 
+def fremde_notiz(ich, r):
+    """Notiz „nur für mich“ eines anderen Kontos (r mit art und d): gilt überall als nicht vorhanden, auch für den Administrator und auch gelöscht."""
+    return r["art"] == "eigennotiz" and _json(r["d"], {}).get("konto") != ich["id"]
+
+
+def eigennotiz_pruefen(ich, row, felder):
+    """Schreiben und Löschen nur durch den Besitzer. Er steht mit dem Anlegen fest: das eigene Konto; eine Notiz unter fremdem Konto
+    (Abgleichsdatei eines Kollegen, zweites Konto im selben Browser) wird abgelehnt statt umgeschrieben. Rückgabe: Felder mit gesetztem Besitzer."""
+    if row and fremde_notiz(ich, row):
+        raise Fehler(403, "Diese Notiz gehört zu einem anderen Konto.")
+    if not row and felder.get("konto") not in (None, "", ich["id"]):
+        raise Fehler(403, "Diese Notiz gehört zu einem anderen Konto.")
+    ohne = {k: v for k, v in felder.items() if k != "konto"}
+    return ohne if row else dict(ohne, konto=ich["id"])
+
+
 def abgelehnt_ablegen(d, rid, art, abgelehnt, dd, wer, erg):
     """Abgelehnte Felder einer sonst übernommenen Änderung unter Einstellungen › Geräte & Abgleich › Konflikte aufheben (verworfen = Wert des Geräts,
     behalten = Stand des Servers) und im Ergebnis nennen („abgelehnt“: [{feld, fehler}]), damit das Gerät es meldet. Erst nach dem
     Schreiben: wird die Änderung vorher noch abgelehnt, entsteht kein Konflikt zu einer Änderung, die es nicht gibt."""
-    for k, v, _t in abgelehnt:
+    for k, v, _t in abgelehnt if art != "eigennotiz" else []:      # Konflikte sieht der Projektleiter
         d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
                   (rid, art, k, json.dumps(v, ensure_ascii=False)[:200000], json.dumps(dd.get(k), ensure_ascii=False)[:200000], wer, jetzt()))
     if abgelehnt:
@@ -948,6 +992,16 @@ def taetig_ergaenzen(tl):
     return out
 
 
+TAETIG_V = 4      # Stand der Listen mit Startrechten: 4 = kennt „Aufschaltung“ (29.12.2026); Rolle: Feld tv, Konto: taetigV
+
+
+def mit_aufschaltung(tl, v=None):
+    """Listen vor Stand 4 kennen die Aufschaltung nicht: sie folgt der Sachverständigenabnahme. Wie mitAufschaltung in web/js/rollenrechte.js."""
+    if (isinstance(v, int) and v >= TAETIG_V) or "abnahme" not in tl or "aufschaltung" in tl:
+        return tl
+    return list(tl) + ["aufschaltung"]
+
+
 def rollen_vorgabe(rolle):
     """Vorgabe der Rolle {taetig, selbst, stamm, dok, abmelden}: eingestellt (Einstellung „rollenrechte“), sonst ROLLEN_VORGABE (abmelden: 0 = keine Vorgabe)."""
     adm = STUFE.get(rolle, 0) >= 3
@@ -959,8 +1013,8 @@ def rollen_vorgabe(rolle):
     e = _json(r["d"], {}).get(rolle) if r else None
     if isinstance(e, dict):
         if isinstance(e.get("taetig"), list):
-            out["taetig"] = [t for t in (e["taetig"] if isinstance(e.get("selbst"), list) else taetig_ergaenzen(e["taetig"])) if t in TAETIGKEITEN]
-        out["selbst"] = [t for t in (e["selbst"] if isinstance(e.get("selbst"), list) else out["selbst"]) if t in VORGAENGE and t in out["taetig"]]
+            out["taetig"] = [t for t in mit_aufschaltung(e["taetig"] if isinstance(e.get("selbst"), list) else taetig_ergaenzen(e["taetig"]), e.get("tv")) if t in TAETIGKEITEN]
+        out["selbst"] = [t for t in (mit_aufschaltung(e["selbst"], e.get("tv")) if isinstance(e.get("selbst"), list) else out["selbst"]) if t in VORGAENGE and t in out["taetig"]]
         if isinstance(e.get("stamm"), list):
             out["stamm"] = [t for t in e["stamm"] if t in STAMM_RECHTE or t in STAMM_ZUSATZ]
         if isinstance(e.get("dok"), list):
@@ -1014,8 +1068,55 @@ def _namen(v):
     return out
 
 
+HAUPT_VERTRETUNG = False      # True: Projektleiter und Administrator kennzeichnen auch dann, wenn ein anderer hauptzuständig ist (wie in web/js/zuweisung.js)
+
+
+def anlage_zuweisung(au, aid):
+    """Zuweisung einer Anlage im Auftrag (at_<Anlage>) oder {}."""
+    z = au.get(anlage_feldname(aid)) if aid else None
+    return z if isinstance(z, dict) and z.get("anlage") == aid else {}
+
+
+def auftrag_namen(au):
+    """Namensschlüssel aller zugewiesenen Techniker: Auftrag, Hauptzuständige und seine Anlagen – wie alle in web/js/zuweisung.js."""
+    out = _namen(au.get("techniker")) | _namen(au.get("hauptzustaendig"))
+    for a in auftrag_anlagen(au):
+        z = anlage_zuweisung(au, a)
+        out |= _namen(z.get("techniker")) | _namen(z.get("haupt"))
+    return out
+
+
+def haupt_namen(au, b):
+    """Namensschlüssel der Hauptzuständigen einer Buchung: der ihrer Anlage und der des ganzen Auftrags; leer = keiner bestimmt – wie hauptFuer in web/js/zuweisung.js."""
+    return _namen(au.get("hauptzustaendig")) | (set() if b.get("ohneAnlage") else _namen(anlage_zuweisung(au, b.get("anlage")).get("haupt")))
+
+
+def verbuchen_pruefen(d, ich, alt, felder, weg):
+    """Hauptzuständiger (29.12.2026): Gibt es für die Anlage der Buchung oder den ganzen Auftrag einen, kennzeichnet nur er Stunden und Material als
+    verbucht (nachweis = nachgewiesen) und ändert oder löscht verbuchte Zeilen. Frei bleiben Umhängen (Auftrag, Schritt, Lieferschein) und das
+    Zusammenführen von Technikernamen (Recht „personen“). alt = gespeicherte Buchung oder None."""
+    war = bool(alt) and alt.get("nachweis") == "nachgewiesen"
+    neu = {**(alt or {}), **felder}
+    if war:
+        anders = {k for k, v in felder.items() if v != alt.get(k)} - {"auftrag", "vorgang", "lieferschein"}
+        if not weg and (not anders or (anders == {"techniker"} and darf_verw(ich, "personen"))):
+            return
+    elif weg or neu.get("nachweis") != "nachgewiesen":
+        return
+    if HAUPT_VERTRETUNG and STUFE.get(ich["rolle"], 0) >= 2:
+        return
+    meine = None
+    for b in ([alt] if war else [alt, neu] if alt else [neu]):
+        r = d.execute("SELECT d FROM daten WHERE id=? AND art='auftrag' AND weg=0", (b.get("auftrag"),)).fetchone() if isinstance(b.get("auftrag"), str) else None
+        haupt = haupt_namen(_json(r["d"], {}), b) if r else set()
+        if haupt:
+            meine = meine_namen(d, ich) if meine is None else meine
+            if not haupt & meine:
+                raise Fehler(403, "Als verbucht (nachgewiesen) kennzeichnet und ändert diese Zeile nur der Hauptzuständige.", {"ablegen": True} if alt and felder and not weg else None)
+
+
 def auftrag_zustaendig(d, ich, aid, nur_vorgaenge=False, ausser=None):
-    """Zuständig für den Auftrag (21.12.2026): als Projektleiter oder Techniker des Auftrags eingetragen oder Techniker einer seiner Phasen
+    """Zuständig für den Auftrag (21.12.2026): als Projektleiter oder Techniker des Auftrags eingetragen, einer seiner Anlagen zugewiesen oder Techniker einer seiner Phasen
     (Einsätze und Prüfungen mit auftrag = aid, ohne die Kennung ausser); nur_vorgaenge: die Eintragung am Auftrag selbst zählt nicht. Wie zustaendig in web/js/rollenrechte.js."""
     if not aid or not isinstance(aid, str):
         return False
@@ -1024,7 +1125,7 @@ def auftrag_zustaendig(d, ich, aid, nur_vorgaenge=False, ausser=None):
         return False
     meine = meine_namen(d, ich)
     au = _json(r["d"], {})
-    if not nur_vorgaenge and (_namen(au.get("projektleiter")) | _namen(au.get("techniker"))) & meine:
+    if not nur_vorgaenge and (_namen(au.get("projektleiter")) | auftrag_namen(au)) & meine:
         return True
     for p in d.execute("SELECT id,d FROM daten WHERE art IN ('einsatz','pruefung') AND weg=0 AND d LIKE ?", ("%" + aid + "%",)):
         pd = _json(p["d"], {})
@@ -1256,7 +1357,7 @@ def start_stand(ich, v, anlage=None):
     if st < 1 or not darf_taetig(ich, v, anlage):
         return ""
     rc = _json(ich.get("rechte"), {})
-    return "selbst" if v in (rc["selbst"] if isinstance(rc.get("selbst"), list) else rollen_vorgabe(ich["rolle"])["selbst"]) else "zugewiesen"
+    return "selbst" if v in (mit_aufschaltung(rc["selbst"], rc.get("taetigV")) if isinstance(rc.get("selbst"), list) else rollen_vorgabe(ich["rolle"])["selbst"]) else "zugewiesen"
 
 
 def wartungstermin(art):
@@ -1302,7 +1403,7 @@ def darf_taetig(ich, t, anlage=None):
     if tl is None:   # nichts eingetragen: Vorgabe der Rolle (Techniker: alles außer „Aufträge anlegen und ändern“, Entwurf 18.12.2026; Monteur: 20.12.2026)
         return t in rollen_vorgabe(ich["rolle"])["taetig"]
     v = rc.get("taetigV")
-    if t in (tl if isinstance(v, int) and v >= 3 else taetig_ergaenzen(tl)):
+    if t in mit_aufschaltung(tl if isinstance(v, int) and v >= 3 else taetig_ergaenzen(tl), v):
         return True
     if v:
         return False
@@ -1600,11 +1701,12 @@ def abschluss_als_revision(d, art, rid, alt, felder, ich, wer, roh=None):
     return zus, {k for k in zus if r2(k)} | {"status", "protokoll_neu", "rev_nr", "rev_log", "rev_alt", "sig_frueher"}, nr
 
 
-def zusammenfuehren(d, wer, aend, ich, geraet=None):
+def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
     """Eine Änderung einarbeiten. aend = {id, art, basis, felder:{…}, weg?}.
     Je Feld gilt: wurde es seit dem Stand des Geräts (basis) am Server nicht geändert, wird es übernommen.
     Wurde dasselbe Feld inzwischen auch am Server geändert, gewinnt die spätere Änderung (dieses Gerät);
-    der verworfene Wert wird als Konflikt aufgehoben und lässt sich wiederherstellen."""
+    der verworfene Wert wird als Konflikt aufgehoben und lässt sich wiederherstellen.
+    umzug: Import eines ganzen Servicebuchs – verbuchte Buchungen kommen verbucht mit."""
     if not isinstance(aend, dict):
         raise Fehler(400, "Ungültige Änderung.")
     rid, art = aend.get("id"), aend.get("art")
@@ -1660,6 +1762,8 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         alt_s = _json(row["d"], {}) if row else {}
         if stamm_betroffen(art, alt_s, felder, weg or not row or bool(row["weg"])):
             raise Fehler(403, "%s ist für dich nicht freigegeben." % STAMM_RECHTE[art], {"ablegen": True} if row and felder and not weg else None)
+    if art == "eigennotiz":
+        felder = eigennotiz_pruefen(ich, row, felder)
     if art == "stammvorschlag":
         stammvorschlag_pruefen(d, ich, row, felder, weg, sicht(d, ich))
     if art == "einstellung" and rid == "notdienst" and not weg and not all(ND.einstellung_ok(k, v) for k, v in felder.items()):
@@ -1678,6 +1782,8 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         if not ((alt_b is None or buchung_erlaubt(d, ich, alt_b)) and (weg or buchung_erlaubt(d, ich, {**(alt_b or {}), **felder}))):
             raise Fehler(403, "An diesem Auftrag darfst du nicht buchen: nur der Projektleiter und die Techniker des Auftrags (Einstellungen › Benutzer & Rechte › Rechte).",
                          {"ablegen": True} if row and felder and not weg else None)
+    if art == "buchung" and not umzug:
+        verbuchen_pruefen(d, ich, _json(row["d"], {}) if row and not row["weg"] else None, felder, weg)
     if art == "person" and not weg and stufe < 3:
         # Konto und Schreibweisen bestimmen, welche Anlagen ein Konto mit „nur zugewiesene Anlagen“ sieht (meine_namen) – das ordnet nur der Administrator zu.
         # Der Projektleiter legt Personen ohne Konto und ohne Aliase an (Kundenlisten-Import) und ändert Name, Kürzel, aktiv (bei Personen mit Konto nur Kürzel, aktiv); Unverändertes darf mitkommen.
@@ -1842,7 +1948,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
                               (rid, art, k, json.dumps(verworfen, ensure_ascii=False), json.dumps(behalten, ensure_ascii=False), wer, jetzt()))
                 if streit:
                     konflikt.append(k)
-            elif fv.get(k, 0) > basis and dd.get(k) != v and k not in vom_server:
+            elif fv.get(k, 0) > basis and dd.get(k) != v and k not in vom_server and art != "eigennotiz":      # eigene Notiz: die spätere Fassung gilt
                 konflikt.append(k)
                 d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
                           (rid, art, k, json.dumps(dd.get(k), ensure_ascii=False), json.dumps(v, ensure_ascii=False), wer, jetzt()))
@@ -1896,7 +2002,9 @@ def konflikt_ablegen(d, a, e, von, ohne_datensatz=False):
     Ohne gespeicherten Datensatz nur mit ohne_datensatz (gekoppeltes Gerät). e = der Fehler (nur zur Nachvollziehbarkeit im Aufruf)."""
     if not (isinstance(a, dict) and isinstance(a.get("felder"), dict) and isinstance(a.get("id"), str) and ID_OK.match(a["id"])):
         return
-    alt = d.execute("SELECT d FROM daten WHERE id=?", (a["id"],)).fetchone()
+    alt = d.execute("SELECT art,d FROM daten WHERE id=?", (a["id"],)).fetchone()
+    if a.get("art") == "eigennotiz" or (alt and alt["art"] == "eigennotiz"):
+        return      # Notiz „nur für mich“: die Konflikte sieht der Projektleiter
     if not alt and not ohne_datensatz:
         return
     dd = _json(alt["d"], {}) if alt else {}
@@ -2627,7 +2735,7 @@ class Handler(BaseHTTPRequestHandler):
             r = d.execute("SELECT id,art,d,v,weg,anlage FROM daten WHERE id=?", (teile[1],)).fetchone()
             if r:
                 V = sicht(d, ich)   # Einschränkungen wie im Abgleich: Unsichtbares gilt als nicht vorhanden
-                if r["art"] == "klaerung" and not klaerung_sichtbar(ich, V):
+                if fremde_notiz(ich, r) or (r["art"] == "klaerung" and not klaerung_sichtbar(ich, V)):
                     r = None
                 elif V is not None:
                     ob, ku = sicht_filter(d, V, ich)
@@ -2665,7 +2773,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.antwort(200, {"liste": [{"name": f, "groesse": os.path.getsize(os.path.join(ziel_dir, f))} for f in l]})
         if a == "export" and m == "GET":
             self.darf_recht(ich, "sicherung", voll=True)
-            rows = db().execute("SELECT id,art,d,v,weg FROM daten ORDER BY id").fetchall()
+            rows = db().execute("SELECT id,art,d,v,weg FROM daten WHERE art<>'eigennotiz' ORDER BY id").fetchall()      # Notizen „nur für mich“ bleiben beim Konto
             daten = [{"id": r["id"], "art": r["art"], "d": json.loads(r["d"]), "weg": bool(r["weg"])} for r in rows]
             verlauf(ich["name"], "Export")
             return self.antwort(200, {"app": "BMA Servicebuch", "version": VERSION, "erstellt": jetzt(), "daten": daten},
@@ -2874,7 +2982,7 @@ class Handler(BaseHTTPRequestHandler):
             zuletzt_v = r["v"]
             if nur and not ((nur == "stamm" and r["art"] in K.STAMM_ARTEN) or r["anlage"] in voll or (r["art"] == "anlage" and r["id"] in voll)):
                 continue
-            if r["art"] == "klaerung" and not kl_ok:
+            if fremde_notiz(ich, r) or (r["art"] == "klaerung" and not kl_ok):
                 continue
             if V is not None:
                 a = r["art"]
@@ -3019,8 +3127,8 @@ class Handler(BaseHTTPRequestHandler):
                 if isinstance(rc.get("taetig"), list):
                     sauber["taetig"] = [t for t in rc["taetig"] if t in TAETIGKEITEN or t == "einsaetze"]
                     if rc.get("taetigV"):
-                        # 2: Einsatzarten einzeln (seit 1.4); 3: auch Störung, Meldertausch und Anlagenänderung (23.12.2026)
-                        sauber["taetigV"] = 3 if isinstance(rc["taetigV"], int) and rc["taetigV"] >= 3 else 2
+                        # 2: Einsatzarten einzeln (seit 1.4); 3: auch Störung, Meldertausch und Anlagenänderung (23.12.2026); 4: auch Aufschaltung (29.12.2026)
+                        sauber["taetigV"] = min(rc["taetigV"], TAETIG_V) if isinstance(rc["taetigV"], int) and rc["taetigV"] >= 3 else 2
                 if isinstance(rc.get("selbst"), list):  # ohne Zuweisung beginnen (23.12.2026); fehlt die Liste, gilt die Vorgabe der Rolle
                     sauber["selbst"] = [t for t in rc["selbst"] if t in VORGAENGE]
                 if isinstance(rc.get("taetigHer"), dict):   # abweichende Tätigkeiten je Hersteller („Hekatron“) oder Fabrikat („Hekatron|Integral IP“)
@@ -3028,7 +3136,7 @@ class Handler(BaseHTTPRequestHandler):
                     if her:
                         sauber["taetigHer"] = her
                         if isinstance(rc.get("taetigV"), int) and rc["taetigV"] >= 3:
-                            sauber["taetigV"] = 3
+                            sauber["taetigV"] = min(rc["taetigV"], TAETIG_V)
                 if isinstance(rc.get("stamm"), list):   # Stammdaten-Rechte (20.12.2026); fehlt die Liste, gilt die Vorgabe der Rolle
                     sauber["stamm"] = [t for t in rc["stamm"] if t in STAMM_RECHTE or t in STAMM_ZUSATZ]
                 if isinstance(rc.get("dok"), list):   # Dokument-Rechte (Lastenheft 16.12.2026, 2.6 E); fehlt die Liste, gilt die Vorgabe der Rolle
@@ -3568,7 +3676,7 @@ class Handler(BaseHTTPRequestHandler):
         for rec in x["daten"]:
             if not isinstance(rec, dict) or rec.get("art") not in ARTEN or not isinstance(rec.get("id"), str) or not ID_OK.match(rec["id"]) or not isinstance(rec.get("d"), dict):
                 continue
-            if rec.get("weg"):
+            if rec.get("weg") or rec["art"] == "eigennotiz":      # eigene Notizen hängen am Konto dieses Servers
                 continue
             felder = {k: v for k, v in rec["d"].items() if FELD_OK.match(k)}
             gueltig.append({"id": rec["id"], "art": rec["art"], "basis": 0, "felder": felder})
@@ -3588,7 +3696,7 @@ class Handler(BaseHTTPRequestHandler):
                 spaeter = {"aufgabe": 1, "termin": 1, "terminserie": 1}   # 1.9.0: erst nach Einsätzen und Prüfungen (Aufgaben prüfen ihre Phase)
                 for rec in sorted(gueltig, key=lambda r: spaeter.get(r["art"], 0)):
                     try:
-                        zusammenfuehren(d, ich["name"], rec, ich)
+                        zusammenfuehren(d, ich["name"], rec, ich, umzug=True)
                     except Fehler as e:
                         if e.extra.get("geloescht"):
                             geloescht += 1

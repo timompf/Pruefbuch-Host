@@ -1,7 +1,7 @@
 // BMA Servicebuch – Inbetriebnahme nach den Katalogen (BMA, EMA, SAA/ELA, RWA, Feststellanlage, Sicherheitsbeleuchtung)
 // Jeder Abschnitt ist eine eigene Seite. „Nicht OK“, Messwerte außerhalb der Grenze, zu kurze Überbrückungszeit und zu leise Räume
 // werden beim Abschließen als Mangel angelegt. Danach ist das Protokoll unveränderlich (Storno möglich).
-import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, zahl, komma, mehrzahl, bestaetigen } from './kern.js';
+import { A, UI, $, $$, esc, escz, zeilenFeld, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, zahl, komma, mehrzahl, bestaetigen } from './kern.js';
 import { anleitungLink, anleitungA } from './wiki.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
 import * as RA from './ringabgleich.js';
@@ -22,7 +22,9 @@ import * as KH from './kurzhinweis.js';
 import { reihenfolgeKarte } from './reihenfolgeliste.js';
 import * as MX from './meldermatrix.js';
 import * as NO from './notizen.js';
+import * as NU from './notizenui.js';
 import * as CL from './checklisten.js';
+import * as AS from './aufschaltung.js';
 import * as DST from './dokstand.js';
 import { zuordnungenVon } from './steuermatrixui.js';
 import * as KA from './katalogauto.js';
@@ -88,7 +90,7 @@ export async function ibnStarten(aid, vor0 = {}) {
         gruppen: G.length ? `${G.filter(g => g.typ !== 'hand').length} automatisch / ${G.filter(g => g.typ === 'hand').length} Handfeuermelder` : '', firmware: a.firmware || '', tab: F.ckTabText({ anlage: aid, art: 'Inbetriebnahme' }),
         signalgeber: VB.signalgeberText(a.geraeteliste), artDerArbeit: VB.artDerArbeit(hol(x.auftrag || vor0.auftrag)?.art) } });      // Vorgabe 19.12.2026 (22:20): z. B. Erweiterung → „Art der Arbeit“
       const ibk = vb.ibk;
-      const id = speichere('pruefung', null, { anlage: aid, art: 'Inbetriebnahme', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ibk, ...(vb.anzahl ? { ibkAus: vb.aus, ...(letzte && Object.values(vb.aus).includes('letzte') ? { ibkVon: letzte.datum || '' } : {}) } : {}), ckab: true, ...((x.auftrag || vor0.auftrag) ? { auftrag: x.auftrag || vor0.auftrag } : {}) });
+      const id = speichere('pruefung', null, { anlage: aid, art: 'Inbetriebnahme', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ibk, ...(vb.anzahl ? { ibkAus: vb.aus, ...(letzte && Object.values(vb.aus).includes('letzte') ? { ibkVon: letzte.datum || '' } : {}) } : {}), ckab: AS.mitAufschaltung(katalog(a)), ...((x.auftrag || vor0.auftrag) ? { auftrag: x.auftrag || vor0.auftrag } : {}) });
       vorgangAuftragSichern('pruefung', id);   // Lastenheft 16.12. (1.0a): jeder Vorgang hängt an einem Auftrag
       ringeInVorgang(id);   // 1.8: Ringe der Anlage als Ausgangsstand
       if (zt) { const f = F.typFinden(zt.typ, zt.hersteller), zid = 'g' + Date.now().toString(36), Z = { [`el_geraeteliste_${zid}`]: { id: zid, kat: 'zentrale', unterart: 'Zentrale', bez: f?.bez || 'Brandmelderzentrale', hersteller: zt.hersteller, typ: zt.typ, vds: f?.vds || '', ...(f?.artnr ? { artnr: f.artnr } : {}), anz: '1' } };
@@ -185,39 +187,41 @@ export function ibnAnsicht(el, id, seite, { eingebettet = false, eigen = null } 
   if (netzIn(katalog(a))?.id === seite) seite = 'energie';   // alter Link auf „Netzteile und Akkus“
   const akt = L.find(x => x[0] === seite) ? seite : 'kopf';
   const knoepfe = eingebettet ? ibnKnoepfe(p) : `${voKnopf('pruefung', p.id)}<button class="b" data-a="ibVorschau">Protokoll ansehen</button>${inRev(p) ? '' : '<button class="b gefahr" data-a="ibVerwerfen">Abbrechen</button>'}`;
-  const ids = new Set(katalog(a).abschnitte.map(s => s.id)), punkte = eingebettet && ids.has(akt);
+  const ids = new Set(katalogVon(p, a).abschnitte.map(s => s.id)), punkte = eingebettet && ids.has(akt);
   const M = eingebettet ? (punkte ? L.filter(x => ids.has(x[0])) : []) : L, ix = M.findIndex(x => x[0] === akt);   // im Auftrag: Seitenleiste nur in den Prüfpunkten (Spec 2026-12-11, B2)
   const menue = M.length ? `<nav class="seitenmenue">${M.map(([k, n, gr]) => { const o = offen(p, a, k); return `${gr && !eingebettet ? `<span class="menuegruppe">${esc(gr)}</span>` : ''}<a href="#/ibn/${id}/${k}" data-reiter="${k}" class="${k === akt ? 'aktiv' : ''}">${n}<span class="stand">${standText(o)}</span></a>`; }).join('')}</nav>` : '';
   el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a> › ${esc(p.art)}</p>
     <div class="titelzeile"><h1>${esc(p.art)} <small class="mut">${esc(F.anlageTitel(a, true))} · ${de(p.datum)}</small></h1><div class="knopfreihe">${knoepfe}</div></div>`}
     ${revZeile('pruefung', p)}${menue ? `<div class="seitenlayout">${menue}<section class="inhalt" id="iinhalt"></section></div>` : '<section class="inhalt voll" id="iinhalt"></section>'}
     ${M.length && !eigen ? `<div class="weiterleiste">${ix > 0 ? `<a class="b" href="#/ibn/${id}/${M[ix - 1][0]}">← Zurück</a>` : '<span></span>'}${ix < M.length - 1 ? `<a class="b primaer" href="#/ibn/${id}/${M[ix + 1][0]}">Weiter →</a>` : ''}</div>` : ''}`;
-  const c = $('#iinhalt'), K = katalog(a), r = REITER[akt];
+  const c = $('#iinhalt'), K = katalogVon(p, a), r = REITER[akt];
   if (eigen) return eigen(c, p, a);   // Plan, Blockschaltbild oder Dokument im Rahmen der Inbetriebnahme (Liste 13.12.2026)
   if (r) r(c, p, a, K); else abschnitt(c, p, a, K.abschnitte.find(s => s.id === akt));
 }
+/** Katalog einer Inbetriebnahme: ohne die Punkte, die im Vorgang „Aufschaltung“ stehen */
+export const katalogVon = (p, a) => { const K = katalog(a); return { ...K, abschnitte: AS.ibnAbschnitte(p, K.abschnitte) }; };
 /** Reiter der IBN (seit 1.7.0 als Arbeitsplatz): Übersicht · Pläne · Anlage · Prüfung · Prüfpunkte des Katalogs · Schallmessung · Dokumentation · Bericht.
  *  Der Meldertausch nutzt Übersicht · Anlage · Prüfung · Bericht. [Schlüssel, Name, Gruppenüberschrift?] */
 export function reiter(p, a) {
   if (p.art === F.AENDERUNG) return [['kopf', 'Übersicht'], ['anlage', 'Anlage'], ['abschluss', 'Abschluss']];   // Lastenheft 16.12. (1.0)
-  const K = katalog(a), mt = p.art === 'Meldertausch', t = F.typInfo(a.typ), L = [['kopf', 'Übersicht']];
+  const K = katalogVon(p, a), mt = p.art === 'Meldertausch', t = F.typInfo(a.typ), L = [['kopf', 'Übersicht']];
   for (const [k, n, nur] of ZUSATZ) if (!nur || nur(p, a)) L.push([k, n]);
-  if (!mt) K.abschnitte.filter(s => !(s.checkliste && p.ckab)).forEach((s, i) => { if (!(s.liste === 'schall' && REITER.schallmessung) && !KA.schallAbschnittLeer(s, a.typ) && s !== netzIn(K)) L.push([s.id, s.t, i === 0 ? 'Prüfpunkte' : '']); });   // ckab: organisatorische Abschnitte stehen in der Checkliste   // Schallpunkte stehen im Reiter Schallmessung
+  if (!mt) K.abschnitte.forEach((s, i) => { if (!(s.liste === 'schall' && REITER.schallmessung) && !KA.schallAbschnittLeer(s, a.typ) && s !== netzIn(K)) L.push([s.id, s.t, i === 0 ? 'Prüfpunkte' : '']); });  // Schallpunkte stehen im Reiter Schallmessung
   for (const [k, n, nur] of ZUSATZ_HINTEN) if (!nur || nur(p, a)) L.push([k, n, '']);
   L.push(['abschluss', 'Bericht']);
   return L;
 }
 /** Reiter-Darsteller: Schlüssel → (c, p, a, K) */
-export const REITER = { checkliste: (c, p, a) => import('./phasenteile.js').then(m => m.zeichnen(c, null, { id: p.id, quelle: 'pruefung', art: 'ibn', anlage: a.id }, 'checkliste')), dokumentation: (c, p, a) => import('./dokumenteditor.js').then(m => m.dokListe(c, a, { p, kontext: () => dokKontext(p, m) })), schallmessung: (c, p, a) => { MU.messAnsicht(c, p.id); schallPunkte(c, p, a); }, plaene: (c, p, a) => import('./planeditor.js').then(m => { planKontext(m, p); m.planBibliothek(c, a.id, { rueck: `#/ibn/${p.id}/plaene` }); }), pruefung: (c, p, a) => melderPruefung(c, p, a), kopf: (c, p, a, K) => kopf(c, p, a, K), abschluss: (c, p, a, K) => abschluss(c, p, a, K), anlage: (c, p) => ibnAnlageAnsicht(c, p.id) };
+export const REITER = { dokumentation: (c, p, a) => import('./dokumenteditor.js').then(m => m.dokListe(c, a, { p, kontext: () => dokKontext(p, m) })), schallmessung: (c, p, a) => { MU.messAnsicht(c, p.id); schallPunkte(c, p, a); }, plaene: (c, p, a) => import('./planeditor.js').then(m => { planKontext(m, p); m.planBibliothek(c, a.id, { rueck: `#/ibn/${p.id}/plaene` }); }), pruefung: (c, p, a) => melderPruefung(c, p, a), kopf: (c, p, a, K) => kopf(c, p, a, K), abschluss: (c, p, a, K) => abschluss(c, p, a, K), anlage: (c, p) => ibnAnlageAnsicht(c, p.id) };
 /** weitere Reiter vor den Prüfpunkten bzw. danach: [Schlüssel, Name, nur(p, a)?] – Module tragen sich hier ein */
 export const ZUSATZ = [['plaene', 'Pläne', p => p.art !== 'Meldertausch'], ['anlage', 'Anlage'], ['pruefung', 'Prüfung', (p, a) => !!F.typInfo(a.typ).melder]];
-export const ZUSATZ_HINTEN = [['schallmessung', 'Schallmessung', (p, a) => p.art !== 'Meldertausch' && (F.typInfo(a.typ).melder || katalog(a).abschnitte.some(s => s.liste === 'schall' || s.p.some(x => KA.istSchall(a.typ, s.id, x[0]))))], ['dokumentation', 'Dokumentation', p => p.art !== 'Meldertausch'], ['checkliste', 'Abnahme & Aufschaltung', p => !!p.ckab]];
+export const ZUSATZ_HINTEN = [['schallmessung', 'Schallmessung', (p, a) => p.art !== 'Meldertausch' && (F.typInfo(a.typ).melder || katalog(a).abschnitte.some(s => s.liste === 'schall' || s.p.some(x => KA.istSchall(a.typ, s.id, x[0]))))], ['dokumentation', 'Dokumentation', p => p.art !== 'Meldertausch']];
 /** offene Punkte je Zusatzreiter: Schlüssel → (p, a) => Zahl|null */
 export const OFFEN = { pruefung: (p, a) => { const E = melderErg(p); return melderListe(p, a).filter(m => !E[m.key]?.e).length; } };
 const standText = o => o === null ? '' : o ? ` · ${o} offen` : ' ✓';
 function beantwortet(x, w) { if (!w) return false; if (x[2] === 'w' || x[2] === 't' || x[2] === 'x') return String(w.wert ?? w.e ?? '').trim() !== ''; return !!String(w.e || '').trim(); }
 function offen(p, a, k) {
-  const K = katalog(a);
+  const K = katalogVon(p, a);
   if (k === 'kopf') return p.art === 'Meldertausch' || p.art === F.AENDERUNG ? null : K.kopf.filter(x => x[3]?.pf && !String((p.ibk || {})[x[0]] ?? '').trim()).length;
   if (k === 'abschluss') return p.art === F.AENDERUNG ? null : p.ergebnis ? 0 : 1;
   if (OFFEN[k]) return OFFEN[k](p, a);
@@ -233,8 +237,8 @@ function kopf(c, p, a, K) {
   const W = p.ibk || {};
   const vor = { zentrale: [a.hersteller, a.modell].filter(Boolean).join(' '), gruppen: (() => { const G = entwurfGruppen(p, a); return G.length ? `${G.filter(g => g.typ !== 'hand').length} automatisch / ${G.filter(g => g.typ === 'hand').length} Handfeuermelder` : ''; })() };
   if (p.art === 'Meldertausch' || p.art === F.AENDERUNG) { c.innerHTML = `<h2>Übersicht</h2><p class="mut">${p.art === F.AENDERUNG ? `Anlagenänderung${p.titel ? ': ' + esc(p.titel) : ''}` : 'Meldertausch'} an ${esc(F.anlageTitel(a))}${p.auftrag && hol(p.auftrag) ? ` · Auftrag <a href="#/auftrag/${p.auftrag}">${esc(hol(p.auftrag).nummer || '')}</a>` : ''}</p><div id="ib-zusatz"></div>`; UEBERSICHT.forEach(f => f($('#ib-zusatz'), p, a)); return; }
-  const aus = p.ibkAus || {}, nAus = K.kopf.filter(x => aus[x[0]]).length, ck = p.ckab ? CL.zaehlung(F.ckStand(p)) : null;
-  c.innerHTML = `<h2>Übersicht</h2>${anleitungLink('bedienung-inbetriebnahme')}${ck ? `<p id="ib-cklink">Checkliste „Abnahme & Aufschaltung“ – <b>${ck.erledigt} von ${ck.gesamt} erledigt</b> · <a href="#/ibn/${esc(p.id)}/checkliste">öffnen</a></p>` : ''}${p.auftrag && hol(p.auftrag) ? `<p>Auftrag: <a href="#/auftrag/${p.auftrag}">${esc(hol(p.auftrag).nummer || '')} ${esc(hol(p.auftrag).titel || '')}</a></p>` : ''}<div id="ib-zusatz"></div><h3>Angaben zur Anlage</h3><p class="mut">${esc(K.form)}</p>
+  const aus = p.ibkAus || {}, nAus = K.kopf.filter(x => aus[x[0]]).length, ckAlt = p.ckab && !p.ckfest && AS.hatHaken(p) && !F.ckBeiAufschaltung(p);
+  c.innerHTML = `<h2>Übersicht</h2>${anleitungLink('bedienung-inbetriebnahme')}${ckAlt ? '<p class="mut klein" id="ib-ckalt">Schon abgehakte Punkte der früheren Checkliste „Abnahme &amp; Aufschaltung“ sind gespeichert. Sie erscheinen im Vorgang „Aufschaltung“ zur Feuerwehr, sobald er in diesem Auftrag angelegt ist.</p>' : ''}${p.auftrag && hol(p.auftrag) ? `<p>Auftrag: <a href="#/auftrag/${p.auftrag}">${esc(hol(p.auftrag).nummer || '')} ${esc(hol(p.auftrag).titel || '')}</a></p>` : ''}<div id="ib-zusatz"></div><h3>Angaben zur Anlage</h3><p class="mut">${esc(K.form)}</p>
     ${nAus ? `<p class="mut klein" id="ib-vorbelegt">${mehrzahl(nAus, 'Angabe ist', 'Angaben sind')} aus ${Object.values(aus).includes('letzte') ? `der Anlage und der letzten Inbetriebnahme${p.ibkVon ? ' vom ' + de(p.ibkVon) : ''}` : 'den vorliegenden Daten'} übernommen (↺) – bitte prüfen, änderbar.</p>` : ''}<div class="karte">${K.kopf.map(x => {
     const [id, t, art, o = {}] = x, v = W[id] ?? (o.aus ? vor[o.aus] || '' : '');
     let f;
@@ -285,9 +289,10 @@ function dokKontext(p0, m) {
   const punkte = e => CL.fuerDokument(F.ckStand(e));
   const eu = ph('unterweisung'), eue = ph('uebergabe'), bem = e => NO.protokollText(NO.notizenAusPruefung(e));
   const ud = eu && liste('dokument', d => d.anlage === a.id && d.art === 'unterweisung' && d.fertig).sort((x, y) => (+y.rev || 0) - (+x.rev || 0))[0];
-  return { ...(p.ckab ? { checkliste: { tab: F.ckTabText(p), gruppen: CL.fuerDokument(F.ckStand(p)) } } : {}), entwurf: ENT.entwurfMitBestand(p, a.gruppen), kopf: m.kopfVon(a, au), unterwiesen: unterw, messpunkte: MU.messpunkte(p.id), katalog: katalog(a), typName: F.typInfo(a.typ).name, schallpunkte: schallErgebnisse(p, a), offeneMelder: OFFENE_MELDER(p, a), melderGesamt: F.typInfo(a.typ).melder ? melderListe(p, a).length : 0, zuordnungen: zuordnungenVon(a, p),
+  return { entwurf: ENT.entwurfMitBestand(p, a.gruppen), kopf: m.kopfVon(a, au), unterwiesen: unterw, messpunkte: MU.messpunkte(p.id), katalog: katalog(a), typName: F.typInfo(a.typ).name, schallpunkte: schallErgebnisse(p, a), offeneMelder: OFFENE_MELDER(p, a), melderGesamt: F.typInfo(a.typ).melder ? melderListe(p, a).length : 0, zuordnungen: zuordnungenVon(a, p),
     ...(eu ? { unterweisung: { datum: eu.datum, dauer: eu.dauer, unterweisender: eu.unterweisender || eu.techniker, qualifikation: eu.qualifikation, personen: eu.personen || [], punkte: punkte(eu), bemerkungen: bem(eu) } } : {}),
     ...(eue ? { uebergabePhase: { datum: eue.datum, uebergebender: eue.uebergebender || eue.techniker, uebernehmender: eue.uebernehmender, punkte: punkte(eue) } } : {}),
+    ...(F.aufschaltungStand(a.id) ? { aufgeschaltet: true } : {}),
     ...(ud ? { unterweisungDok: { datum: ud.fertig, rev: ud.rev } } : {}),
     ...(() => { const eab = ph('abnahme') || ph('sv'), mz = m => ({ ort: F.mangelOrt(m), text: m.text, art: m.art, datum: m.datum, quelle: m.quelle || '', status: m.status }), lebend = F.mangelSichtbar;   // P4.4: ohne doppelte Mängel   // 1.9.0 (B7)
       return { ibnMaengel: liste('mangel', m => (m.vorgang === p.id || m.pruefung === p.id) && lebend(m)).map(mz), maengel: liste('mangel', m => m.anlage === a.id && F.istOffen(m)).map(mz),
@@ -322,21 +327,13 @@ IBN_ZUSATZ.push((p, a) => {
   const auf = OFFENE_MELDER(p, a);
   return `<h2>Melderprüfung</h2><p>Prüfumfang: ${M.length} Melder (${st.neu} neu, ${st.umbau} geändert/versetzt, ${st.getauscht} getauscht) · geprüft: ${zt.geprueft}</p>
     <p>davon ${st.neu} in Betrieb genommen: ${txt(neuT)}</p><p>Geänderte und getauschte Melder je Typ: ${txt(Object.fromEntries(Object.entries(um).map(([t, z]) => [t, z - (neuT[t] || 0)]).filter(x => x[1] > 0)))}</p>
-    ${auf.length ? `<p class="rot"><b>${esc(KH.offeneMelderText(auf.length, M.length))}</b></p>${p.abschlussBem ? `<p><b>Bemerkung dazu:</b> ${esc(p.abschlussBem)}</p>` : ''}` : ''}`;
+    ${auf.length ? `<p class="rot"><b>${esc(KH.offeneMelderText(auf.length, M.length))}</b></p>${p.abschlussBem ? `<p><b>Bemerkung dazu:</b> ${escz(p.abschlussBem)}</p>` : ''}` : ''}`;
 });
 /** offene Melder beim Abschluss (neu/getauscht ohne „ok“ plus unsichere) */
 export const OFFENE_MELDER = (p, a) => F.typInfo(a.typ).melder ? ENT.offeneMelder(ENT.entwurfMitBestand(p, a.gruppen), melderErg(p), ENT.unsichere(p)) : [];
 
 // ---------------------------------------------------------------- Notizen (Spec 1.6): frei, To-do, fürs Protokoll – je Notiz ein Feld no_<id>
-function notizenBlock(el, p) {
-  const N = NO.notizenAusPruefung(p);
-  el.insertAdjacentHTML('beforeend', `<div class="karte" id="ib-notizen"><h3>Notizen <small class="mut">${N.length}</small></h3>
-    ${N.length ? `<ul class="notizliste knopfspalte">${N.map(n => `<li class="no-${n.art}"><span>${n.art === 'todo' ? `<label class="check"><input type="checkbox" data-c="noErledigt" data-id="${esc(n.id)}" ${n.erledigt ? 'checked' : ''}> ` : ''}<span class="marke ${n.art === 'protokoll' ? 'blau' : n.art === 'todo' ? 'gelb' : 'grau'}">${esc(NO.ARTEN[n.art])}</span> ${esc(n.text)}${n.art === 'todo' ? '</label>' : ''} <small class="mut">${de(n.ts)}${n.von ? ' · ' + esc(n.von) : ''}</small></span><button class="b mini" data-a="noWeg" data-id="${esc(n.id)}" title="Notiz löschen">×</button></li>`).join('')}</ul>` : '<p class="mut klein">Noch keine Notizen. To-dos erscheinen beim Abschluss als Erinnerung, Vermerke „fürs Protokoll“ stehen in den Bemerkungen des Protokolls.</p>'}
-    <div class="notizneu"><select id="no-art" aria-label="Art der Notiz">${Object.entries(NO.ARTEN).filter(([k]) => k !== 'todo' || !p.auftrag).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select><input id="no-text" aria-label="Notiz" placeholder="Notiz …" maxlength="500"><button class="b" data-a="noNeu">＋ Notiz</button></div></div>`);
-}
-A.noNeu = () => { const t = $('#no-text').value.trim(); if (!t) return; const f = NO.notizFelder($('#no-art').value, t, jetztIso(), uid()); const k = Object.keys(f)[0]; f[k].von = S.benutzer.name; speichere('pruefung', PID, f); UI.neuZeichnen(); };
-A.noErledigt = el => { const k = 'no_' + el.dataset.id, n = hol(PID)[k]; if (n) speichere('pruefung', PID, { [k]: { ...n, erledigt: el.checked, erledigtTs: el.checked ? jetztIso() : '' } }); };
-A.noWeg = async el => { const k = 'no_' + el.dataset.id, n = hol(PID)[k]; if (n && await frage('Notiz löschen', 'Diese Notiz löschen?', 'Löschen')) { speichere('pruefung', PID, { [k]: { ...n, weg: true } }); UI.neuZeichnen(); } };
+function notizenBlock(el, p) { el.insertAdjacentHTML('beforeend', NU.karte('pruefung', p.id, 'alle', { eid: 'ib-notizen' })); }
 const ohneAus = id => { const A_ = { ...(hol(PID).ibkAus || {}) }; if (!A_[id]) return {}; delete A_[id]; return { ibkAus: A_ }; };      // geänderte Angabe ist nicht mehr „übernommen“
 A.ibKopf = el => { const W = { ...(hol(PID).ibk || {}) }; W[el.dataset.id] = el.value; speichere('pruefung', PID, { ibk: W, ...ohneAus(el.dataset.id) }); };
 A.ibKopfM = el => { const W = { ...(hol(PID).ibk || {}) }, id = el.dataset.id; W[id] = $$(`[data-c="ibKopfM"][data-id="${id}"]:checked`).map(i => i.value); speichere('pruefung', PID, { ibk: W, ...ohneAus(id) }); };
@@ -350,7 +347,7 @@ function punktHtml(x, w = {}, pfad, zu = null) {
     const quelle = zu.art === 'matrix' ? 'Melder-Matrix' : 'Messung';
     const text = w.auto && (w.anz || w.e || w.wert) ? `${w.anz ? esc(w.anz) + ' × ' : ''}${w.wert ? esc(w.wert) + ' ' + esc(o.e || '') : ''}<span class="${w.e === 'Nicht OK' ? 'rot' : ''}">${esc(w.e || (w.wert ? '' : 'noch offen'))}</span>` : `<span class="mut">${zu.art === 'matrix' ? ((zu.codes || []).length || zu.muster ? 'keine Melder dieses Typs in der Matrix' : 'Meldertyp nicht eindeutig') : (zu.regel ? 'noch keine passende Messung' : 'nicht aus der Messung ableitbar')} – manuell erfassen</span>`;
     return `<div class="ibzeile ib-auto ${w.e === 'Nicht OK' || aussen(x, w.wert) ? 'mangel' : beantwortet(x, w) ? 'ok' : ''}" data-auto="${id}"><div class="pname">${esc(t)}<small class="mut">aus der ${quelle}</small>${o.q ? `<small class="quelle">${esc(o.q)}</small>` : ''}</div>
-      <div class="ibfeld"><span class="autowert">${text}</span>${w.auto && w.bem ? ` <small class="mut">${esc(w.bem)}</small>` : ''}${haken}</div></div>`;
+      <div class="ibfeld"><span class="autowert">${text}</span>${w.auto && w.bem ? ` <small class="mut">${escz(w.bem)}</small>` : ''}${haken}</div></div>`;
   }
   if (art === 'p' || art === 'a') f = `${art === 'a' ? `<input class="anz" aria-label="Anzahl: ${esc(t)}" inputmode="numeric" placeholder="Anzahl" value="${esc(w.anz || '')}" data-c="ibWert" data-f="anz" ${d}>` : ''}
     ${['OK', 'Nicht OK'].map(e => `<button class="b mini ${w.e === e ? (e === 'OK' ? 'gruen' : 'rot') : ''}" data-a="ibOk" data-e="${e}" ${d}${e === 'OK' ? ' title="Leertaste = OK, N = Nicht OK"' : ''}>${e}</button>`).join('')}
@@ -359,7 +356,7 @@ function punktHtml(x, w = {}, pfad, zu = null) {
   else if (art === 'x') f = `<select data-c="ibWert" data-f="wert" aria-label="${esc(t)}" ${d}><option value="">–</option>${o.o.map(v => `<option ${w.wert === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
   else f = `<input value="${esc(w.wert || '')}" data-c="ibWert" data-f="wert" aria-label="${esc(t)}" ${d}>`;
   return `<div class="ibzeile ${w.e === 'Nicht OK' || aussen(x, w.wert) ? 'mangel' : beantwortet(x, w) ? 'ok' : ''}"${zu ? ` data-manuell="${id}"` : ''}><div class="pname">${esc(t)}${o.h ? `<small class="mut">${esc(o.h)}</small>` : ''}${o.q ? `<small class="quelle">${esc(o.q)}</small>` : ''}</div>
-    <div class="ibfeld">${f}<input class="pbem" aria-label="Bemerkung: ${esc(t)}" placeholder="Bemerkung" value="${esc(w.bem || '')}" data-c="ibWert" data-f="bem" ${d}>${haken}</div></div>`;
+    <div class="ibfeld">${f}${zeilenFeld(`class="pbem" aria-label="Bemerkung: ${esc(t)}" placeholder="Bemerkung" data-c="ibWert" data-f="bem" ${d}`, w.bem)}${haken}</div></div>`;
 }
 const aussen = (x, v) => { const o = x[3] || {}, z = zahl(v); return x[2] === 'w' && isFinite(z) && ((o.min != null && z < o.min) || (o.max != null && z > o.max)); };
 function abschnitt(c, p, a, s) {
@@ -375,7 +372,7 @@ function abschnittHtml(p, a, s, unter = false) {
     const R = W.raeume || [];
     html += `<table class="liste eng"><thead><tr><th>Raum</th><th>Soll dB(A)</th><th>Gemessen dB(A)</th><th>Bemerkung</th><th></th></tr></thead><tbody>${R.map((r, i) => `<tr class="${zahl(r.ist) < zahl(r.soll) ? 'warn' : ''}"><td><input value="${esc(r.raum || '')}" data-c="ibSchall" data-i="${i}" data-f="raum" aria-label="Raum"></td>
       <td><input inputmode="decimal" size="5" value="${esc(r.soll || '65')}" data-c="ibSchall" data-i="${i}" data-f="soll" aria-label="Soll dB(A)"></td><td><input inputmode="decimal" size="5" value="${esc(r.ist || '')}" data-c="ibSchall" data-i="${i}" data-f="ist" aria-label="Gemessen dB(A)"></td>
-      <td><input value="${esc(r.bem || '')}" data-c="ibSchall" data-i="${i}" data-f="bem" aria-label="Bemerkung"></td><td><button class="b mini" data-a="ibSchallWeg" data-i="${i}">×</button></td></tr>`).join('')}</tbody></table>
+      <td>${zeilenFeld(`data-c="ibSchall" data-i="${i}" data-f="bem" aria-label="Bemerkung"`, r.bem)}</td><td><button class="b mini" data-a="ibSchallWeg" data-i="${i}">×</button></td></tr>`).join('')}</tbody></table>
       <button class="b klein" data-a="ibSchallNeu" data-s="${s.id}">＋ Raum</button><p class="mut klein">Mindestens 65 dB(A) bzw. 10 dB(A) über dem Umgebungsgeräusch (DIN VDE 0833-2); Schlafräume 75 dB(A) am Kopfende.</p>`;
   } else if (s.liste) {
     const E = listenEintraege(a, s.liste, p);
@@ -387,7 +384,7 @@ function abschnittHtml(p, a, s, unter = false) {
 /** Nach einer Antwort nur das Geänderte nachziehen (Zeilenfarbe, Knöpfe, Überbrückungszeit, Zähler im Menü): der Fokus bleibt, wo er ist,
  *  und mit Tabulator geht es durch alle Felder der Zeile zur nächsten Antwort (Liste 12.12.2026, Rückmeldung 13.12.). Passt der Aufbau nicht mehr, wird neu gezeichnet. */
 function sanft() {
-  const c = $('#iinhalt'), p = hol(PID), a = p && hol(p.anlage), K = a && katalog(a), s = K?.abschnitte.find(x => x.id === c?.dataset.s);
+  const c = $('#iinhalt'), p = hol(PID), a = p && hol(p.anlage), K = a && katalogVon(p, a), s = K?.abschnitte.find(x => x.id === c?.dataset.s);
   if (!s || s.liste === 'schall') return UI.neuZeichnen();
   const t = document.createElement('section'); abschnitt(t, p, a, s);
   const Z0 = $$('.ibzeile', c), Z1 = $$('.ibzeile', t), R0 = $$('.netzrechnung', c), R1 = $$('.netzrechnung', t), ae = document.activeElement;
@@ -396,7 +393,7 @@ function sanft() {
     const n = Z1[i]; if (z.outerHTML === n.outerHTML) return;
     if (!z.contains(ae)) { z.replaceWith(n); return; }
     z.className = n.className;
-    $$('button,input,select', z).forEach((f, j) => { const g = $$('button,input,select', n)[j]; if (!g || g.tagName !== f.tagName) return; f.className = g.className; if (f !== ae && f.tagName !== 'BUTTON' && f.type !== 'checkbox') f.value = g.value; });
+    $$('button,input,select,textarea', z).forEach((f, j) => { const g = $$('button,input,select,textarea', n)[j]; if (!g || g.tagName !== f.tagName) return; f.className = g.className; if (f !== ae && f.tagName !== 'BUTTON' && f.type !== 'checkbox') f.value = g.value; });
   });
   R0.forEach((r, i) => { if (r.outerHTML !== R1[i].outerHTML) r.replaceWith(R1[i]); });
   for (const l of $$('.seitenmenue a[data-reiter]')) { const st = $('.stand', l); if (st) st.textContent = standText(offen(p, a, l.dataset.reiter)); }
@@ -424,6 +421,7 @@ A.ibManuell = el => { const [sid] = el.dataset.p.split('|'), p = hol(PID), W = {
 /** Automatische Werte (Matrix, Messung) in die Prüfpunkte schreiben – nur, wo nicht „manuell erfassen“ gesetzt ist; speichert nur Änderungen */
 export function autoAbgleich(p, a) {
   if (!p || !a || p.status !== 'laufend' || p.art === 'Meldertausch') return;
+  if (p.ckab && !AS.mitAufschaltung(katalog(a))) { speichere('pruefung', p.id, AS.inPruefpunkte(p, katalog(a).abschnitte, F.ckStand(p))); p = hol(p.id); }   // frühere Checkliste ohne Bezug zur Aufschaltung: wieder Prüfpunkte
   const K = katalog(a), M = melderListe(p, a), E = melderErg(p), MS = MU.messpunkte(p.id, 'schall'), MT = MU.messpunkte(p.id, 'stipa'), aend = {};
   for (const s of K.abschnitte) {
     if (s.liste) continue;
@@ -456,7 +454,7 @@ A.ibOk = el => { const p = hol(PID), [sid, key] = el.dataset.p.split('|'), W = p
 // Erst nach dem Fokuswechsel nachziehen: Beim Verlassen eines Felds mit Tab steht der Fokus während „change“ noch nirgends – die Zeile würde sonst
 // ersetzt und das Zielfeld (z. B. die Bemerkung derselben Zeile) verlöre den Fokus (Rückmeldung 13.12.2026: Tab läuft durch alle Felder).
 A.ibWert = el => { setzeWert(el.dataset.p, el.dataset.id, el.dataset.f, el.value.trim()); if (el.dataset.f !== 'bem') setTimeout(() => { if ($('#iinhalt')?.dataset.s) sanft(); }, 0); };
-A.ibAlleOk = el => { const p = hol(PID), a = hol(p.anlage), s = katalog(a).abschnitte.find(x => x.id === el.dataset.s), W = { ...(p[feld(s.id)] || {}) }; for (const x of s.p) if ((x[2] === 'p' || x[2] === 'a') && !W[x[0]]?.e && !(KA.zuordnung(a.typ, s.id, x) && !W[x[0]]?.manuell)) W[x[0]] = { ...(W[x[0]] || {}), e: 'OK' }; speichere('pruefung', PID, { [feld(s.id)]: W }); UI.neuZeichnen(); };
+A.ibAlleOk = el => { const p = hol(PID), a = hol(p.anlage), s = katalogVon(p, a).abschnitte.find(x => x.id === el.dataset.s), W = { ...(p[feld(s.id)] || {}) }; for (const x of s.p) if ((x[2] === 'p' || x[2] === 'a') && !W[x[0]]?.e && !(KA.zuordnung(a.typ, s.id, x) && !W[x[0]]?.manuell)) W[x[0]] = { ...(W[x[0]] || {}), e: 'OK' }; speichere('pruefung', PID, { [feld(s.id)]: W }); UI.neuZeichnen(); };
 const schallFeld = () => { const sid = $('#iinhalt').dataset.s; return [sid, JSON.parse(JSON.stringify(hol(PID)[feld(sid)] || {}))]; };
 A.ibSchallNeu = () => { const [sid, W] = schallFeld(); W.raeume = [...(W.raeume || []), { raum: '', soll: '65', ist: '' }]; speichere('pruefung', PID, { [feld(sid)]: W }); UI.neuZeichnen(); };
 A.ibSchall = el => { const [sid, W] = schallFeld(); W.raeume[+el.dataset.i][el.dataset.f] = el.value; speichere('pruefung', PID, { [feld(sid)]: W }); };
@@ -485,20 +483,19 @@ function abschluss(c, p, a, K) {
     $$('#ibab [data-k]').forEach(i => i.addEventListener('change', () => speichere('pruefung', PID, { [i.dataset.k]: i.value })));
     return;
   }
-  const M = ibnMaengel(p, a), off = p.art === 'Meldertausch' ? [] : K.abschnitte.filter(s => !(s.checkliste && p.ckab) && s !== netzIn(K)).map(s => [s.t, offen(p, a, s.id)]).filter(x => x[1]);
+  const M = ibnMaengel(p, a), off = p.art === 'Meldertausch' ? [] : AS.ibnAbschnitte(p, K.abschnitte).filter(s => s !== netzIn(K)).map(s => [s.t, offen(p, a, s.id)]).filter(x => x[1]);
   const OM = OFFENE_MELDER(p, a), w = ENT.entwurfMitBestand(p, a.gruppen), NP = F.typInfo(a.typ).melder ? ENT.neupruefungEmpfohlen(w, melderErg(p)) : [];
   // Teil F (19.12.2026): ein Kasten „Vor dem Abschließen“ – je Punkt eine kurze Zeile mit Anzahl und Verweis statt Aufzählungen (kurzhinweis.js)
   const T = [...NO.offeneTodos(NO.notizenAusPruefung(p)), ...liste('aufgabe', x => x.vorgang === p.id && !x.erledigt && !x.weg)];
   const GL = listeEntwurf(p, 'geraeteliste', a), zDa = GL.some(g => g.kat === 'zentrale' && !g.bestandteil), bDa = GL.some(g => g.kat === 'zentrale' && g.bestandteil), akDa = listeEntwurf(p, 'netz', a).length > 0;
-  const ck = p.ckab && p.art !== 'Meldertausch' ? CL.zaehlung(F.ckStand(p)) : null, ziel = z => p.auftrag ? `#/auftrag/${esc(p.auftrag)}/phase-${esc(p.id)}/${z}` : `#/ibn/${esc(p.id)}/${z}`;
+  const ziel = z => p.auftrag ? `#/auftrag/${esc(p.auftrag)}/phase-${esc(p.id)}/${z}` : `#/ibn/${esc(p.id)}/${z}`;
   const VZ = KH.vorAbschluss({ offeneMelder: OM.length, melderGesamt: OM.length ? melderListe(p, a).length : 0, neupruefung: NP.length, todos: T.length, punkte: off.reduce((n, x) => n + x[1], 0), abschnitte: off.length,
-    checkOffen: ck ? ck.offen : 0, checkGesamt: ck ? ck.gesamt : 0,
     zentrale: !zDa || (bDa && akDa) ? '' : !bDa && !akDa ? 'Bestandteile und Akku der Zentrale sind nicht eingetragen' : !bDa ? 'Bestandteile der Zentrale sind nicht eingetragen' : 'Netzteil/Akku der Zentrale ist nicht eingetragen' });
   c.innerHTML = `<h2>Bericht und Abschluss</h2>${anleitungLink('bedienung-abschluss')}
     ${VZ.length ? `<div class="hinweis" id="ib-vorab"><b>Vor dem Abschließen</b><ul>${VZ.map(z => `<li data-h="${z.id}" id="ib-${z.id}">${esc(z.text)} · <a href="${ziel(z.ziel)}">${esc(z.zielText)}</a></li>`).join('')}</ul><small class="mut">Der Abschluss ist trotzdem möglich.</small></div>` : ''}
     <div class="karte raster" id="ibab">${felder([['ergebnis', 'Ergebnis', 'wahl', { werte: F.KAT.ibnErgebnis, pflicht: true }], ['bem', 'Bemerkungen', 'textlang'], ...(OM.length ? [['abschlussBem', 'Bemerkung zu den noch zu prüfenden Meldern *', 'textlang']] : [])], { ergebnis: p.ergebnis, bem: p.bem, abschlussBem: p.abschlussBem }, 'ia-')}</div>
-    ${M.length > 5 ? `<details id="ib-maengel"><summary><b>${M.length} Mängel werden beim Abschließen angelegt</b></summary><ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul></details>` : `<h3>Mängel, die beim Abschließen angelegt werden (${M.length})</h3>${M.length ? `<ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul>` : '<p class="mut">keine</p>'}`}
-    ${revSigBlock('pruefung', p)}<div class="knopfreihe"><button class="b primaer" data-a="ibAbschliessen">${esc(p.art)} abschließen</button></div>`;
+    ${M.length > 5 ? `<details id="ib-maengel"><summary><b>${M.length} Mängel werden beim Abschließen angelegt</b></summary><ul>${M.map(m => `<li>${escz(m.text)}</li>`).join('')}</ul></details>` : `<h3>Mängel, die beim Abschließen angelegt werden (${M.length})</h3>${M.length ? `<ul>${M.map(m => `<li>${escz(m.text)}</li>`).join('')}</ul>` : '<p class="mut">keine</p>'}`}
+    ${NU.abschlussKarte('pruefung', p.id)}${revSigBlock('pruefung', p)}<div class="knopfreihe"><button class="b primaer" data-a="ibAbschliessen">${esc(p.art)} abschließen</button></div>`;
   $$('#ibab [data-k]').forEach(i => i.addEventListener('change', () => speichere('pruefung', PID, { [i.dataset.k]: i.value })));
 }
 A.ibVorschau = () => { const q = hol(PID); autoAbgleich(q, hol(q.anlage)); pruefungDrucken(hol(PID), false); };
@@ -553,7 +550,7 @@ A.ibAbschliessen = async () => {
   const revF = revAbschlussFelder(p);
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }
   if (p.art === 'Inbetriebnahme' && !rev) { const PE = await import('./planeditor.js'); if (PE.planeVon(a.id).length) speichere('pruefung', p.id, { planstand: PE.planstandKopieren(a.id, `Inbetriebnahme ${de(p.datum)}`) }); }   // Planstand als nicht bearbeitbare Kopie für die Dokumentation
-  const ck = p.ckab ? (() => { const c = F.ckVon(p); return CL.festschreiben(p, c.vorgabe, c.tabAktiv ? c.tab.profil : null, { offen: c.offen }); })() : {};   // Checkliste Abnahme & Aufschaltung festschreiben
+  const ck = p.ckab && (p.ckfest || AS.hatHaken(p)) && !F.ckBeiAufschaltung(p) ? (() => { const c = F.ckVon(p); return CL.festschreiben(p, c.vorgabe, c.tabAktiv ? c.tab.profil : null, { offen: c.offen }); })() : {};   // Haken aus der Zeit vor dem Vorgang „Aufschaltung“ (29.12.2026) bleiben als Nachweis im Protokoll
   speichere('pruefung', p.id, { ...revF, ...ck, status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu] });
   termineErledigen('vorgang', p.id);
   vorgangBeenden('pruefung', p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C)

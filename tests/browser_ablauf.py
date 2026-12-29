@@ -44,7 +44,7 @@ with sync_playwright() as p:
     d.locator("#f-ort").fill("BMZ"); d.locator("#f-ah").select_option("12"); d.locator("#f-anz").fill("2"); d.locator("#f-ub").select_option("24")
     d.locator("#f-din").select_option("30"); d.locator("#f-ir").fill("150"); d.locator("#f-ia").fill("600"); d.locator("#f-einbau").fill("2024-03-01")
     d.locator("button[value=ok]").click()
-    expect(pg.locator("td", has_text="BMZ")).to_be_visible()
+    expect(pg.locator(".sl-name", has_text="BMZ")).to_be_visible()
     # Steuergruppe
     pg.click(".unterreiter >> text=Steuergruppen")
     pg.click("text=＋ Steuergruppe")

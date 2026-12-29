@@ -73,6 +73,8 @@ export function starten(wurzel) {
   beob = new MutationObserver(R => { if (betrifft(R)) planen(); }); beob.observe(wurzel, { childList: true, subtree: true });
   addEventListener('resize', planen); planen();
 }
+// 29.12.2026: Ein Eintrag, der die Seite sofort neu zeichnet (Reiter der Inbetriebnahme), ließ „Mehr“ offen stehen und den Inhalt verdecken → schon vor der Aktion schließen
+document.addEventListener('click', e => { const m = e.target.closest?.('details.mehr.auto[open]'); if (m && e.target.closest('.mehr-liste a, .mehr-liste button')) { offenMerk = null; m.open = false; } }, true);
 // „Mehr“ schließt bei Klick daneben oder auf einen Eintrag und mit Esc (Fokus zurück auf „Mehr“)
 document.addEventListener('click', e => { for (const m of document.querySelectorAll('details.mehr[open]')) if (!m.contains(e.target) || e.target.closest('.mehr-liste a, .mehr-liste button')) m.open = false; });
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; for (const m of document.querySelectorAll('details.mehr[open]')) { m.open = false; m.querySelector('summary')?.focus(); } });

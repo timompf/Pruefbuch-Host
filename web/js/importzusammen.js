@@ -14,6 +14,8 @@ export function importeZusammen(Ps) {
   const haupt = [...L].sort((x, y) => (y.rows?.length || 0) - (x.rows?.length || 0))[0];   // Melderliste aus der ausführlicheren Datei
   const P = { ...haupt, fmt: L.map(p => p.fmt).join(' + '), hin: [...new Set(L.flatMap(p => p.hin || []))], skip: L.flatMap(p => p.skip || []), mg: Object.assign({}, ...L.map(p => p.mg || {}).reverse()), teilnehmer: [] };
   for (const k of LISTEN) { const W = L.flatMap(p => p[k] || []); if (W.length) P[k] = W.filter((x, i) => W.findIndex(y => JSON.stringify(y) === JSON.stringify(x)) === i); }
+  if (P.steuerungen) { const G = new Map(); for (const x of P.steuerungen) { const k = s(x.nr) ? `${s(x.zentrale) || '1'}|${s(x.nr)}` : `#${G.size}`, y = G.get(k);   // 29.12.2026: dieselbe Steuerung aus zwei Dateien – Felder ergänzen sich
+    if (!y) G.set(k, { ...x }); else for (const [f, v] of Object.entries(x)) if ((y[f] == null || y[f] === '') && v != null && v !== '') y[f] = v; } P.steuerungen = [...G.values()]; }
   // Import & Zentrale (20.12.2026): Zentralen je Nummer (Felder ergänzen sich), Baugruppen je Seriennummer bzw. Zentrale + Steckplatz + Typ, Geräte je Inhalt
   { const Zs = []; for (const z of L.flatMap(p => p.zentralen || [])) { const y = Zs.find(x => s(x.nr) === s(z.nr)); if (!y) Zs.push({ ...z }); else for (const [k, v] of Object.entries(z)) if ((y[k] == null || y[k] === '') && v != null && v !== '') y[k] = v; }
     if (Zs.length) P.zentralen = Zs;

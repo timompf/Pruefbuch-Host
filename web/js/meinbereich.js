@@ -1,5 +1,5 @@
 // BMA Servicebuch – Seite „Mein Bereich“ (#/mein, Spec C, Liste vom 14.12.2026): Startseite des angemeldeten Technikers.
-// Abschnitte: Meine nächsten Termine · Dringend · Meine Vorgänge (Suche, Filter Stand und Art) · Meine Aufträge · Meine fälligen Wartungen · Meine Kunden.
+// Abschnitte: Meine nächsten Termine · Dringend · Meine Aufträge (je Auftrag eine Zeile; Suche, Filter Stand und Art) · Meine fälligen Wartungen · Meine Kunden.
 // Die Auswahl rechnet meinliste.js (rein); „mein“ = Name gehört zu meinen Namen (Konto, Person, Aliase; personen.js).
 import { A, UI, $, esc, de, heute, karteKnopf } from './kern.js';
 import { anleitungLink } from './wiki.js';
@@ -17,8 +17,7 @@ import { suchwort, tippen } from './suche.js';
 
 /** Zustand von Suche und Filtern (bleibt beim Seitenwechsel erhalten, wie UE/TE in app.js) */
 const ME = { suche: '', stand: 'alle', art: '', alle: {} };   // alle[teil]: Abschnitt „Dringend“ bzw. „Wartungen“ aufgeklappt
-const MAX = 20;   // Dringend und fällige Wartungen: höchstens 20 Einträge, dann „alle anzeigen (N)“
-const ART = { pruefung: 'Prüfung', einsatz: 'Einsatz', auftrag: 'Auftrag' };
+const MAX = 20;   // Dringend, Aufträge und fällige Wartungen: höchstens 20 Einträge, dann „alle anzeigen (N)“
 
 /** Fälligkeit einer Anlage wie in der Übersicht (Filter „Überfällig“/„Fällig in 30 Tagen“): nur Anlagen mit Wartungsvertrag */
 function faellig(a) {
@@ -37,34 +36,29 @@ function daten() {
     kundeName: id => hol(id)?.name || '', anlageTitel: a => F.anlageTitel(a, true),
     suchtextAnlage: a => [F.anlageTitel(a), F.anschrift(F.objektVon(a))].join(' '),   // Suche: Kunde › Objekt › Anlage und Anschrift; Anzeige bleibt kurz
     phaseName: v => PH.PHASENARTEN[PH.phasenArt(v, einsaetze.has(v.id) ? 'einsatz' : 'pruefung')] || '',
-    auftragFertig: F.auftragFertig,
+    auftragFertig: F.auftragFertig, standVon: au => ablaufstandVon(au),
   });
 }
 
-/** Ziel eines Vorgangs: Prüfung bzw. Inbetriebnahme (verwaiste Prüfungen zeigt pruefung.js), Einsatz, Auftrag; mit Auftrag leitet der Router in die Phase */
-function vorgangZiel(v) {
-  if (v.art === 'auftrag') return `#/auftrag/${encodeURIComponent(v.id)}`;
-  const r = hol(v.id);   // Lastenheft 16.12.2026 (1.0b): nur noch die Auftragsansicht (ohne geladenen Auftrag: Rahmen „Vorgang ohne Auftrag“)
-  return r ? PH.vorgangLink({ id: r.id, auftrag: r.auftrag && hol(r.auftrag) ? r.auftrag : '' }) : `#/${v.art === 'einsatz' ? 'einsatz' : 'pruefung'}/${encodeURIComponent(v.id)}`;
+/** Ziel eines Eintrags: der Auftrag selbst; beim internen Auftrag mit einem Vorgang gleich dieser Vorgang; älterer Vorgang ohne Auftrag: Rahmen „Vorgang ohne Auftrag“ */
+function auftragZiel(x) {
+  if (!x.auftrag || x.intern && x.vorgaenge.length === 1) return PH.vorgangLink({ id: encodeURIComponent(x.vorgaenge[0]), auftrag: x.auftrag && encodeURIComponent(x.auftrag) });
+  return `#/auftrag/${encodeURIComponent(x.auftrag)}`;
 }
 function terminZiel(t) {
   if (t.auftrag && hol(t.auftrag)) return `#/auftrag/${encodeURIComponent(t.auftrag)}`;      // Auftragskette Stufe 1: ein Termin öffnet das Auftragsblatt
   if (t.anlage && hol(t.anlage)) return `#/anlage/${encodeURIComponent(t.anlage)}/termine`;
   return '#/kalender';
 }
-function dringendZiel(d) {
-  if (d.art === 'wartung') return `#/anlage/${encodeURIComponent(d.id)}`;
-  if (d.art === 'auftrag') return `#/auftrag/${encodeURIComponent(d.id)}`;
-  const b = d.bezug || {};
-  return b.auftrag ? `#/auftrag/${encodeURIComponent(b.auftrag)}/${b.phase ? 'phase-' + encodeURIComponent(b.phase) : 'gesamt'}` : '#/mein';
-}
+const dringendZiel = d => `#/${d.art === 'wartung' ? 'anlage' : 'auftrag'}/${encodeURIComponent(d.id)}`;
+const aufgabeZiel = (d, g) => `#/auftrag/${encodeURIComponent(d.id)}/${g.phase ? 'phase-' + encodeURIComponent(g.phase) : 'aufgaben'}`;
 const prioMarke = p => p === 'Hoch' ? '<span class="marke rot">Priorität Hoch</span>' : p === 'Mittel' ? '<span class="marke gelb">Priorität Mittel</span>' : '';
 const fristText = (f, ueber) => f ? `<span class="${ueber ? 'fehler' : 'mut'}">Frist ${esc(de(f))}${ueber ? ' (überfällig)' : ''}</span>` : '';
 const abschnitt = (teil, titel, inhalt, extra = '') => `<section class="karte mein-teil" data-teil="${teil}"><div class="mein-kopf"><h2>${titel}</h2>${extra}</div>${inhalt}</section>`;
 const gesehen = () => { try { return HE.gesehenLesen(localStorage.getItem(HE.GESEHEN)); } catch { return new Set(); } };
 /** Abschnitt „Heute“: Karten der heutigen Termine und der laufenden Aufträge; Knopf „Wartung starten“ */
 function heuteHtml(D) {
-  const AU = D.auftraege.map(x => hol(x.id)).filter(Boolean), ketten = {}, L = [];
+  const AU = D.auftraege.filter(x => x.auftrag && !x.intern).map(x => hol(x.auftrag)).filter(Boolean), ketten = {}, L = [];
   for (const au of AU) { const P = phasenVon(au.id), a = hol(au.anlage), o = F.objektVon(a); ketten[au.id] = ketteVon(au, P); L.push({ id: au.id, nummer: au.nummer, titel: au.titel, objekt: o?.name || (a ? F.anlageTitel(a, true) : ''), ort: F.anschrift(o), stand: ablaufstandVon(au, P) }); }
   const KA = HE.heuteKarten({ termine: D.termine, auftraege: L, ketten, heute: heute(), gesehen: gesehen() });
   return `<section class="karte mein-teil" data-teil="heute" id="mein-heute"><div class="mein-kopf"><h2>Heute${KA.length ? ` <span class="zaehler">${KA.length}</span>` : ''}</h2>${F.startKnopf('wartung') || F.startKnopf('inspektion') ? '<button type="button" class="b klein" data-a="meWartung" title="Anlage suchen und die Wartung beginnen">Wartung starten</button>' : ''}</div>
@@ -81,17 +75,20 @@ const leer = t => `<p class="leer">${esc(t)}</p>`;
 const zeile = (inhalt, attr = '') => `<li ${attr}>${inhalt}</li>`;
 /** Höchstens MAX Einträge, außer der Abschnitt ist aufgeklappt → [Einträge, Knopf] */
 const begrenzt = (teil, l) => (ME.alle[teil] || l.length <= MAX ? [l, ''] : [l.slice(0, MAX), `<button type="button" class="b klein mein-alle" data-a="meAlle" data-teil="${teil}">alle anzeigen (${l.length})</button>`]);
-const STAND = { laufend: ['gelb', 'läuft'], pausiert: ['grau', 'pausiert'], offen: ['', 'offen'] };
+const ketteHtml = (KE, s) => `<span class="heute-kette" role="img" aria-label="${esc('Schritte: ' + KE.map(x => `${x.name} ${K.STAND_NAMEN[x.stand] || ''}`).join(', '))}">${KE.map(x => `<span data-stand="${esc(x.stand)}" title="${esc(x.name)} – ${esc(K.STAND_NAMEN[x.stand] || '')}">${esc(K.STAND_ZEICHEN[x.stand] || '○')}</span>`).join('')}</span>${s ? ` <span class="ma-schritt">${esc(s.name)}</span>` : ''}`;
 
-function vorgaengeHtml(alle) {
+/** „Meine Aufträge“: je Auftrag eine Zeile im festen Raster (Auftrag · Schritte · Stand · Frist); seine Vorgänge stehen als Schritte in der Zeile */
+function auftraegeHtml(alle) {
   const l = filtern(alle, { ...ME, suche: suchwort(ME.suche) });
-  if (!l.length) return leer(alle.length ? 'Kein Vorgang passt zu Suche und Filter.' : 'Keine laufenden oder pausierten Vorgänge.');
-  return `<ul class="mein-liste">${l.map(v => {
-    const r = hol(v.id), art = v.art === 'einsatz' && r ? PH.PHASENARTEN[PH.phasenArt(r, 'einsatz')] || ART.einsatz : v.art === 'pruefung' && r ? (r.art || ART.pruefung) : ART[v.art];
-    const au = v.art !== 'auftrag' && r?.auftrag ? hol(r.auftrag) : null, k = r && hol(r.anlage) ? F.kundeVon(hol(r.anlage)) : null;
-    return zeile(`<a href="${vorgangZiel(v)}">${esc(v.titel)}</a> <span class="marke ${(STAND[v.stand] || STAND.laufend)[0]}">${(STAND[v.stand] || STAND.laufend)[1]}</span>
-      <br><small class="mut">${esc(art || '')}${k ? ' · ' + esc(k.name || '') : ''}${au ? ' · Auftrag ' + esc(au.nummer || '') : ''}</small>`, `data-vg="${esc(v.id)}"`);
-  }).join('')}</ul>`;
+  if (!l.length) return leer(alle.length ? 'Kein Auftrag passt zu Suche und Filter.' : 'Keine offenen Aufträge.');
+  const [sicht, knopf] = begrenzt('auftraege', l);
+  return `<ul class="mein-liste mein-auftraege">${sicht.map(x => {
+    const au = x.auftrag ? hol(x.auftrag) : null, P = au ? phasenVon(au.id) : [], KE = au && !x.intern ? ketteVon(au, P) : [], o = x.anlage ? F.objektVon(hol(x.anlage)) : null, ziel = auftragZiel(x);
+    return zeile(`<div class="ma-titel"><a href="${ziel}">${esc([x.nummer && !x.intern ? x.nummer : '', x.titel].filter(Boolean).join(' ') || 'Auftrag')}</a> ${prioMarke(x.prio)}<br><small class="mut">${esc([...new Set([x.kunde, o?.name])].filter(Boolean).join(' · '))}</small></div>
+      <div class="ma-schritte">${KE.length ? ketteHtml(KE, HE.aktuellerSchritt(KE)) : `<span class="mut">ohne Auftrag</span>`}</div>
+      <div class="ma-stand">${au ? standMarke(au, P) : `<span class="marke ${x.stand === 'pausiert' ? 'gelb' : 'blau'}">${esc(K.ABLAUF_NAMEN[x.stand])}</span>`}</div>
+      <div class="ma-frist"><small>${fristText(x.frist, x.frist && x.frist < heute())}</small></div>`, `data-mein="${esc(x.id)}" data-zeilenklick="heuteAuf" data-ziel="${esc(ziel)}"`);
+  }).join('')}</ul>${knopf}`;
 }
 
 export function meinBereichAnsicht(el) {
@@ -100,17 +97,14 @@ export function meinBereichAnsicht(el) {
   const termine = TE.length ? `<ul class="mein-liste">${TE.map(t => { const a = hol(t.anlage), au = t.auftrag && hol(t.auftrag);
     return zeile(`<b>${esc(de(t.datum))}${t.bisDatum > t.datum ? ' bis ' + esc(de(t.bisDatum)) : ''}${t.zeit ? ' ' + esc(t.zeit) : ''}</b> <a href="${terminZiel(t)}">${esc(t.art || t.titel || 'Termin')}</a>${offenT.has(t) ? ' <span class="marke gelb">nicht erledigt</span>' : ''}
       <br><small class="mut">${a ? esc(F.anlageTitel(a)) : esc(t.titel || '')}${au ? ' · Auftrag ' + esc(au.nummer || '') : ''}</small>`, `data-termin="${esc(t.id)}"`); }).join('')}</ul>` : leer('Keine Termine ab heute.');
-  const DART = { wartung: 'Wartung überfällig', auftrag: 'Auftrag', aufgabe: 'Aufgabe' };
   const [dl, dk] = begrenzt('dringend', D.dringend), [wl, wk] = begrenzt('wartungen', D.wartungen);
-  const dringend = D.dringend.length ? `<ul class="mein-liste">${dl.map(d => { const b = d.bezug || {};
-    const bez = [b.nummer ? 'Auftrag ' + b.nummer : '', b.phaseName || '', b.kunde || ''].filter(Boolean).map(esc).join(' · ');
-    return zeile(`<a href="${dringendZiel(d)}">${esc(d.art === 'auftrag' ? [b.nummer, d.titel].filter(Boolean).join(' ') : d.titel)}</a> ${prioMarke(d.prio)}
-      <br><small><span class="mut">${esc(DART[d.art] || '')}${bez && d.art !== 'auftrag' ? ' · ' : ''}${d.art === 'auftrag' ? (b.kunde ? ' · ' + esc(b.kunde) : '') : bez}</span> ${d.art === 'wartung' ? `<span class="fehler">fällig seit ${esc(de(d.frist))}</span>` : fristText(d.frist, d.ueberfaellig)}</small>`, `data-dringend="${esc(d.art + ':' + d.id)}"`); }).join('')}</ul>${dk}` : leer('Nichts Dringendes.');
-  const werkzeug = `<div class="werkzeug"><input type="search" id="me-suche" placeholder="Suchen ab 2 Zeichen: Kunde, Objekt, Anlage, Nummer …" value="${esc(ME.suche)}" data-i="meSuche" aria-label="Meine Vorgänge durchsuchen">
-    <select data-c="meStand" aria-label="Stand">${[['laufend', 'Laufend'], ['pausiert', 'Pausiert'], ['offen', 'Offen (nicht gestartet)'], ['alle', 'Alle']].map(([v, t]) => `<option value="${v}" ${ME.stand === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
-    <select data-c="meArt" aria-label="Art">${[['', 'Alle Arten'], ['pruefung', 'Prüfungen'], ['einsatz', 'Einsätze'], ['auftrag', 'Aufträge']].map(([v, t]) => `<option value="${v}" ${ME.art === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
-  const auftraege = D.auftraege.length ? `<ul class="mein-liste">${D.auftraege.map(au => zeile(`<a href="#/auftrag/${encodeURIComponent(au.id)}">${esc([au.nummer, au.titel].filter(Boolean).join(' ') || 'Auftrag')}</a> ${prioMarke(au.prio)}${hol(au.id) ? ' ' + standMarke(hol(au.id)) : ''}
-      <br><small class="mut">${esc([au.kunde, au.status].filter(Boolean).join(' · '))}</small> <small>${fristText(au.frist, au.frist && au.frist < heute())}</small>`, `data-auftrag="${esc(au.id)}"`)).join('')}</ul>` : leer('Keine offenen Aufträge.');
+  const dringend = D.dringend.length ? `<ul class="mein-liste">${dl.map(d => { const b = d.bezug || {}, W = d.art === 'wartung';
+    return zeile(`<a href="${dringendZiel(d)}">${esc(W ? d.titel : [b.nummer, d.titel].filter(Boolean).join(' '))}</a> ${prioMarke(d.prio)}
+      <br><small><span class="mut">${esc([W ? 'Wartung überfällig' : 'Auftrag', b.kunde].filter(Boolean).join(' · '))}</span> ${W ? `<span class="fehler">fällig seit ${esc(de(d.frist))}</span>` : fristText(d.frist, d.ueberfaellig)}</small>
+      ${d.aufgaben ? `<ul class="mein-aufgaben">${d.aufgaben.map(g => `<li data-aufgabe="${esc(g.id)}"><small>Aufgabe: <a href="${aufgabeZiel(d, g)}">${esc(g.titel)}</a>${g.phaseName ? ` <span class="mut">${esc(g.phaseName)}</span>` : ''} ${fristText(g.frist, g.ueberfaellig)}</small></li>`).join('')}</ul>` : ''}`, `data-dringend="${esc(d.art + ':' + d.id)}"`); }).join('')}</ul>${dk}` : leer('Nichts Dringendes.');
+  const werkzeug = `<div class="werkzeug"><input type="search" id="me-suche" placeholder="Suchen ab 2 Zeichen: Kunde, Objekt, Anlage, Nummer …" value="${esc(ME.suche)}" data-i="meSuche" aria-label="Meine Aufträge durchsuchen">
+    <select data-c="meStand" aria-label="Stand">${[['alle', 'Jeder Stand'], ['arbeit', 'In Arbeit'], ['pausiert', 'Pausiert'], ['geplant', 'Geplant'], ['gemeldet', 'Fertig gemeldet']].map(([v, t]) => `<option value="${v}" ${ME.stand === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <select data-c="meArt" aria-label="Art">${[['', 'Alle Arten'], ['pruefung', 'Mit Prüfung'], ['einsatz', 'Mit Einsatz']].map(([v, t]) => `<option value="${v}" ${ME.art === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
   const wartungen = D.wartungen.length ? `<ul class="mein-liste">${wl.map(w => zeile(`<a href="#/anlage/${encodeURIComponent(w.id)}">${esc(w.titel)}</a>
       <br><small><span class="mut">${esc(w.kunde)}</span> <span class="${w.ueberfaellig ? 'fehler' : 'mut'}">${w.ueberfaellig ? 'überfällig seit' : 'fällig ab'} ${esc(de(w.datum))}</span></small>`, `data-wartung="${esc(w.id)}"`)).join('')}</ul>${wk}` : leer('Keine Wartung in den nächsten 30 Tagen fällig.');
   const kunden = D.kunden.length ? `<ul class="mein-liste mein-kunden">${D.kunden.map(k => zeile(`<a href="#/kunde/${encodeURIComponent(k.id)}">${esc(k.name || '–')}</a>`)).join('')}</ul>` : leer('Keine Anlagen mit dir als Techniker.');
@@ -122,15 +116,14 @@ export function meinBereichAnsicht(el) {
     <div class="mein-raster">${heuteHtml(D)}${meinNotdienstHtml()}${gemeldet}
     ${abschnitt('termine', 'Meine nächsten Termine', termine, '<a class="b klein" href="#/kalender">alle</a>')}
     ${abschnitt('dringend', `Dringend${D.dringend.length ? ` <span class="zaehler">${D.dringend.length}</span>` : ''}`, dringend)}
-    ${abschnitt('vorgaenge', 'Meine Vorgänge', werkzeug + `<div id="me-vg">${vorgaengeHtml(D.vorgaenge)}</div>`)}
-    ${abschnitt('auftraege', 'Meine Aufträge', auftraege)}
+    ${abschnitt('auftraege', `Meine Aufträge${D.auftraege.length ? ` <span class="zaehler">${D.auftraege.length}</span>` : ''}`, werkzeug + `<div id="me-au">${auftraegeHtml(D.auftraege)}</div>`)}
     ${abschnitt('wartungen', 'Meine fälligen Wartungen', wartungen)}
     ${abschnitt('kunden', 'Meine Kunden', kunden)}</div>`;
   updateHolen();
 }
 
-/** Nur die Liste der Vorgänge neu zeichnen: das Suchfeld bleibt stehen und behält Fokus und Schreibmarke */
-const listeNeu = () => { const z = $('#me-vg'); if (z) z.innerHTML = vorgaengeHtml(daten().vorgaenge); };
+/** Nur die Liste der Aufträge neu zeichnen: das Suchfeld bleibt stehen und behält Fokus und Schreibmarke */
+const listeNeu = () => { const z = $('#me-au'); if (z) z.innerHTML = auftraegeHtml(daten().auftraege); };
 A.meSuche = el => tippen(ME, el.value, listeNeu);
 A.meStand = el => { ME.stand = el.value; listeNeu(); };
 A.meArt = el => { ME.art = el.value; listeNeu(); };

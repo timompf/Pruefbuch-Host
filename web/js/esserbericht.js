@@ -11,6 +11,15 @@ const modulTyp = t => /essernet\s*62/i.test(t) ? 'essernet-Modul 62,5 kBd' : /es
 /** Alarmierungskoppler → signalgeber (wie Melderservice); Koppler, Relais, TAL, FCT → modul; sonst Melder */
 const rolleVon = typ => /^alarm|signal|sirene|blitz/i.test(typ) ? 'signalgeber' : /rel|tal|fct|gruppe|koppler|transponder/i.test(typ) ? 'modul' : 'melder';
 
+/** „Ansteuerung durch“ einer Steuergruppe → { durch, mg?, ausl? }: mg nur, wenn jede Zeile „Feuer von Gruppe n“ lautet; ausl „stoerung“ nur bei reinen Störungen (29.12.2026) */
+export function ansteuerungLesen(zeilen) {
+  const L = (zeilen || []).map(z => s(z).replace(/^-\s*/, '')).filter(Boolean), out = { durch: L.join('; ') }; if (!L.length) return out;
+  const G = L.map(z => (z.match(/^Feuer von (?:Melder)?gruppen?\s+([\d\s,–-]+|\d+(?:\s*bis\s*\d+)?)$/i) || [])[1]);
+  if (G.every(Boolean)) { const M = new Set(); for (const g of G) for (const x of g.split(',')) { const [a, b] = x.split(/\s*(?:-|–|bis)\s*/).map(Number); if (a > 0) for (let n = a; n <= Math.min(b || a, a + 999); n++) M.add(n); } if (M.size) out.mg = [...M].sort((a, b) => a - b); }
+  else if (L.every(z => /^Störung\b/i.test(z))) out.ausl = 'stoerung';
+  return out;
+}
+
 /** Zeilen (string[]) → P | null */
 export function esserBerichtLesen(zeilen) {
   const Z = (Array.isArray(zeilen) ? zeilen : []).map(s);
@@ -19,7 +28,7 @@ export function esserBerichtLesen(zeilen) {
   const zentrale = nr => { let z = P.zentralen.find(x => x.nr === nr); if (!z) P.zentralen.push(z = { nr, marke: 'Esser', typ: '', bez: '', sn: '' }); return z; };
   const ringZ = new Map();   // Primärleitung → Zentrale
   const gesehen = new Set();
-  let teil = '', znr = '1', karte = '', ring = '', gruppe = null, steuer = null;
+  let teil = '', znr = '1', karte = '', ring = '', gruppe = null, steuer = null, liste = null; const ues = new Map();   // ÜE → Meldergruppen, die sie auslösen
   for (let i = 0; i < Z.length; i++) {
     const z = Z[i]; let m;
     if ((m = z.match(/\bZentrale (\d+);/)) && !/^Zentralennummer/.test(z)) znr = m[1];
@@ -62,22 +71,29 @@ export function esserBerichtLesen(zeilen) {
     if (teil === 'Meldergruppen') {
       if ((m = z.match(/^(\d+);\s*(.*?)\s+Installationsort:\s*(.*)$/))) { gruppe = { mg: m[1], text: m[2].trim(), ring: (m[3].match(/(\d+)\s*$/) || [])[1] || '' }; P.mg[gruppe.mg] = gruppe.text; continue; }
       if (gruppe && (m = z.match(/^Melder (\d+);\s*[^;]*;\s*(.+?)(?:\s+mit Trenner)?(?:\s+SN:\S*)?$/))) P.rows.push([gruppe.mg, m[1], m[2].trim(), gruppe.text, gruppe.ring, '']);
+      if (gruppe && /^Konfiguration:\s*Feuer\b/i.test(z)) for (const u of z.matchAll(/(?:^|[;,]\s*)ÜE (\d+)/g)) { const k = `${znr}|${u[1]}`; if (!ues.has(k)) ues.set(k, new Set()); ues.get(k).add(+gruppe.mg); }
       continue;
     }
     // Steuergruppen: „n; Text“, darunter „Installationsort: …“, „Kontaktart: …“, „Konfiguration: …“
     if (teil === 'Steuergruppen') {
-      if ((m = z.match(/^(\d+);\s*(.*)$/))) { steuer = { nr: m[1], text: m[2].trim(), zentrale: znr, ort: '', kontakt: '', konfig: '' }; P.steuerungen.push(steuer); continue; }
+      if ((m = z.match(/^(\d+);\s*(.*)$/))) { steuer = { nr: m[1], text: m[2].trim(), zentrale: znr, ort: '', kontakt: '', konfig: '', fest: true }; liste = null; P.steuerungen.push(steuer); continue; }
       if (!steuer) continue;
+      if ((m = z.match(/^Ansteuerung durch:\s*(.*)$/))) { liste = [m[1]]; Object.assign(steuer, ansteuerungLesen(liste)); continue; }
+      if (liste && /^-\s/.test(z)) { liste.push(z); delete steuer.mg; delete steuer.ausl; Object.assign(steuer, ansteuerungLesen(liste)); continue; }
+      liste = null;
       if ((m = z.match(/^Installationsort:\s*(.*)$/))) {
         steuer.ort = m[1].trim(); const o = steuer.ort.match(/esserbus-Modul (\d+)\s*-\s*\S+\s+(\d+)\/(\d+)/);
-        if (o) { steuer.ring = o[1]; const tn = P.teilnehmer.find(x => x.ring === o[1] && x.mg === +o[2] && x.nr === +o[3]); if (tn) steuer.pos = tn.pos; }
+        if (o) { steuer.ring = o[1]; const tn = P.teilnehmer.find(x => x.ring === o[1] && x.mg === +o[2] && x.nr === +o[3]); if (tn) { steuer.pos = tn.pos; steuer.typ = tn.typ; } }
+        if (!steuer.typ && /relais/i.test(steuer.ort)) steuer.typ = 'Relais';
+        steuer.anschluss = steuer.pos ? `Ring ${steuer.ring} · Adresse ${steuer.pos} · ${steuer.typ}` : steuer.ort;
       } else if ((m = z.match(/^Kontaktart:\s*(.*)$/))) steuer.kontakt = m[1].trim();
-      else if ((m = z.match(/^Konfiguration:\s*(.*)$/))) steuer.konfig = m[1].trim();
+      else if ((m = z.match(/^Konfiguration:\s*(.*)$/))) { steuer.konfig = m[1].trim(); if (/\binvers\b/i.test(steuer.konfig)) steuer.ruhe = 'Ruhestrom'; }
     }
   }
   if (!P.zentralen.length && !P.teilnehmer.length) return null;
   const n = () => P.zentralen.filter(z => z.typ).length;
   P.hin.push(`Anlagenreport: ${P.zentralen.length} Zentrale(n), ${P.baugruppen.length} Baugruppen, ${P.teilnehmer.length} Busteilnehmer, ${P.steuerungen.length} Steuergruppen.`);
+  for (const [k, M] of ues) { const [z, u] = k.split('|'); P.steuerungen.push({ kennung: `UE${u}`, nr: '', text: `ÜE ${u}: Brand`, zentrale: z, zweck: 'FARE', fest: true, mg: [...M].sort((a, b) => a - b) }); }   // 29.12.2026: Brandübertragung mit ihren Gruppen
   if (n() < P.zentralen.length) P.hin.push('Nicht bei jeder Zentrale steht ein Zentralentyp.');
   return P;
 }

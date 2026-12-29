@@ -155,12 +155,16 @@ function hvHekatron(text,wr){const Z=hvZeilen(text),k=Z.findIndex(z=>/^"?Nummer"
  if(P.rows.length>1)P.hin.push("Die Datei enthält keine Gruppentexte – Texte bei Bedarf danach in der Matrix ergänzen.");
  P.teilnehmer.sort((a,b)=>+a.zentrale-+b.zentrale||+a.ring-+b.ring||a.pos-b.pos);
  return P.rows.length>1?P:null;}
+/* 29.12.2026: Relais- und Ausgangsmodule sind Steuerungen, Eingangsmodule Eingänge; Module mit beidem und Koppler bleiben „Modul“ */
+const hertekRolle=tt=>/signal|sirene|blitz|akust/i.test(tt)?"signalgeber":/ein-?\s*[\/&+-]|ein.*ausgang|e\/a/i.test(tt)?"modul":/relais|ausgang/i.test(tt)?"steuerung":/eingang/i.test(tt)?"eingang":/modul|koppler/i.test(tt)?"modul":"melder";
 /* --- Hertek: Teilnehmer-Info (CSV, durch Komma getrennt, mit Abschnitt „MG-Text“) --- */
 function hvHertekCsv(text){const Z=hvZeilen(text),k=Z.findIndex(z=>/Knoten,\s*Loop,\s*Adresse,\s*MG-?Nr/i.test(z));if(k<0)return null;
  const T={};{const t=Z.findIndex(z=>/^;?\s*Meldegruppe,\s*Beschreibung/i.test(z));if(t>=0)for(const z of Z.slice(t+1)){if(!z.trim()||/:-\s*$/.test(z))break;if(/^;/.test(z))continue;const c=z.split(",");if(/^\d+$/.test(c[0].trim()))T[+c[0]]=c.slice(1).join(",").trim();}}
  const P={fmt:"Hertek – Teilnehmer-Info (CSV)",rows:[HVK_E],einz:true,skip:[],mg:{},hin:[]};
  for(const z of Z.slice(k+1)){if(/^;/.test(z))continue;if(!z.trim()||/:-\s*$/.test(z))break;const c=z.split(",").map(x=>x.trim());if(c.length<8)continue;
-  const mg=+c[3],nr=+c[c.length-1],tt=c[c.length-3],tx=c.slice(4,c.length-3).join(",");if(!Number.isInteger(mg)||mg<1)continue;
+  const mg=+c[3],nr=+c[c.length-1],tt=c[c.length-3],tx=c.slice(4,c.length-3).join(","),ro=hertekRolle(tt);
+  if(ro==="steuerung"||ro==="signalgeber")P.steuerungen=[...(P.steuerungen||[]),{zentrale:c[0],nr:"",ring:c[1],adresse:c[2],typ:tt,rolle:ro,text:(ro==="signalgeber"&&T[mg])||tx||"",...(ro==="signalgeber"&&mg>=1?{zone:`Gruppe ${mg}`}:{})}];   /* 29.12.2026 */
+  if(!Number.isInteger(mg)||mg<1)continue;
   const typ=hvTypHertek(tt);if(typ=="-"||!(nr>=1)){hvSkip(P,`kein Melder (${tt})`,mg);continue;}
   if(typ=="T")hvAdd(P,mg,"h",`„${tt}“: TDM oder TMM nicht angegeben – als T (kombiniert) übernommen`);
   P.rows.push([String(mg),String(nr),typ||tt,T[mg]||tx,c[1],""]);}
@@ -171,7 +175,7 @@ function hvHertekSemikolon(text){const Z=hvZeilen(text),k=Z.findIndex(z=>/^"?Kno
  const K=hvSplit(Z[k],";").map(x=>xk(x)),ix=n=>K.findIndex(c=>c.startsWith(n)),iK=0,iL=1,iA=2,iM=3,iTx=ix("teilnehmertext"),iT=ix("teilnehmertyp"),iN=ix("meldernr");
  const P={fmt:"Hertek – Teilnehmer (CSV)",rows:[HVK_E],einz:true,skip:[],mg:{},hin:["Hertek: Die Reihenfolge am Ring folgt den Adressen – die tatsächliche Topologie ist nicht bekannt (bitte vor Ort prüfen)."],teilnehmer:[]};   /* 16.12.2026 (4.4 F3) */
  for(const z of Z.slice(k+1)){if(!z.trim())continue;const c=hvSplit(z,";").map(x=>String(x).trim());if(!c[iK]||!c[iL]||!c[iA])continue;
-  const mg=+c[iM],nr=+c[iN],tt=c[iT]||"",typ=hvTypHertek(tt),rolle=/signal|sirene|blitz|akust/i.test(tt)?"signalgeber":/relais|eingang|ausgang|modul|koppler/i.test(tt)?"modul":"melder";
+  const mg=+c[iM],nr=+c[iN],tt=c[iT]||"",typ=hvTypHertek(tt),rolle=hertekRolle(tt);
   const info=hvInfo(hvSplit(Z[k],";"),c,[iK,iL,iA,iM,iTx,iT,iN]);P.teilnehmer.push({zentrale:c[iK],ring:c[iL],pos:0,adresse:c[iA],rolle,typ:tt,...(mg>=1?{mg}:{}),...(rolle==="melder"&&nr>=1?{nr}:{}),ort:c[iTx]||"",topologieSicher:false,...(info?{info}:{})});
   if(rolle!=="melder"||typ=="-"||!(nr>=1)||!(mg>=1)){hvSkip(P,`kein Melder (${tt||"?"})`,mg>=1?mg:null);continue;}
   P.rows.push([String(mg),String(nr),typ||tt,c[iTx]||"",c[iL],""]);}
@@ -194,6 +198,7 @@ function hvEsserMelderservice(text){const Z=hvZeilen(text),k=Z.findIndex(z=>/^"?
   if(rolle!=="melder"){hvSkip(P,`kein Melder (${tt||"?"})`,g?+g[1]:null);continue;}
   const typ=hvTypEsser(tt,"")||tt,pd=String(c[iD]||"").match(/^(\d\d)\.(\d\d)\.(\d{4})$/);P.rows.push([g[1],g[2],typ,"",String(c[iL]),pd?`${pd[2]}.${pd[3].slice(2)}`:""]);}
  P.teilnehmer.sort((a,b)=>+a.ring-+b.ring||a.pos-b.pos);
+ if(P.teilnehmer.some(t=>t.rolle!=="melder"))P.hin.push("Steuergruppen stehen nicht in dieser Datei. Der Anlagenreport (PDF aus tools 8000) enthält sie mit Nummer, Kontaktart und Auslösung.");
  return P.rows.length>1||P.teilnehmer.length?P:null;}
 /* --- Hertek: Ereignisspeicher-Export (Excel) – Abschnitt „Teilnehmer aktuell“ --- */
 function hvHertekXlsx(rows){const k=rows.findIndex(r=>{const L=r.map(x=>xk(x));return L.includes("mg")&&L.includes("meldernummer")&&L.includes("teilnehmertyp");});if(k<0)return null;
@@ -346,6 +351,7 @@ async function textVon(buf) {
   const u = new Uint8Array(buf);
   if (u[0] === 0xFF && u[1] === 0xFE) return new TextDecoder('utf-16le').decode(buf);
   if (u[0] === 0xFE && u[1] === 0xFF) return new TextDecoder('utf-16be').decode(buf);
+  if (u.length > 3 && u[0] && !u[1] && u[2] && !u[3]) return new TextDecoder('utf-16le').decode(buf);   // DataCenter speichert „Text“ als UTF-16 ohne Kennung am Anfang
   try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { return new TextDecoder('windows-1252').decode(buf); }
 }
 async function serverLesen(pfad, datei) {
@@ -579,6 +585,7 @@ async function pAusDatei(f, d) {
     else if (u[0] === 0xD0 && u[1] === 0xCF) throw new Error('Alte Excel-Datei (.xls): bitte in Excel als .xlsx speichern.');
     else {
       const t = await textVon(buf);
+      if (/<RevisionEntry\b/.test(t.slice(0, 4000))) throw new Error('Das ist eine Hekatron-Revisionsliste – sie nennt geprüfte Melder, keine Anlagendaten. Bitte unter „Ereignisse“ einlesen.');
       if (/^"?Adresse:"?\t[^\n]*"?Gruppennummer:"?/m.test(t.slice(0, 4000))) P = await serverLesen('melderquelle', f);
       else if (!(P = melderAusText(t, wr))) throw new Error(importHinweis(t, f.name));   // P3.2: Meldung nennt den erwarteten Export
     }

@@ -1,12 +1,13 @@
 // BMA Servicebuch – Wartung / Inspektion: Kopfdaten (mit Ab- und Anmeldung der ÜE), offene Mängel, Prüfpunkte, Melderprüfung
 // (Melder-Matrix, Mithören der Schnittstelle, Import geprüfter Melder, Ereignisabgleich), Netzteile, Steuergruppen, Geräte, Abschluss
-import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, quartalVon, mehrzahl, komma, zahl, sha256, bereiche, unterschriftFeld, combobox, bestaetigen } from './kern.js';
+import { A, UI, $, $$, esc, escz, zeilenFeld, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, quartalVon, mehrzahl, komma, zahl, sha256, bereiche, unterschriftFeld, combobox, bestaetigen } from './kern.js';
 import { inZukunft, mangelWiderspruch } from './angaben.js';
 import * as PERG from './pruefergebnis.js';
 import * as RF from './reihenfolge.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
+import * as NU from './notizenui.js';
 import { sigHtml, hatSig, sigBinden } from './signatur.js';
 import * as ENT from './entwurf.js';
 import { mangelDialog } from './anlage.js';
@@ -20,6 +21,8 @@ import { plausWartung, plausNetz, plausHtml, plausStand, sidVon } from './plaus.
 import * as MP from './melderpruefung.js';
 import { reihenfolgeKarte } from './reihenfolgeliste.js';
 import * as MX from './meldermatrix.js';
+import * as SA from './steuerarten.js';
+import * as SMX from './steuermatrix.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revName, revNr, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
 import { zeitenFuer, voKnopf, startenBeimAnlegen, vorgangBeenden, vorgangAlleBeenden, internerAuftragFertig, termineText, termineErledigen } from './vorortui.js';
 
@@ -188,7 +191,7 @@ function ueBlock(p) {
     <label class="check"><input type="checkbox" data-c="prUeOhne" ${u.ohne ? 'checked' : ''}> Die ÜE wurde nicht abgeschaltet</label>
     ${u.ohne ? '' : `<table class="liste eng"><thead><tr><th>Abgemeldet</th><th>Angemeldet</th><th>bei (Leitstelle, Konzessionär, Wachdienst)</th><th>Bemerkung</th><th></th></tr></thead><tbody>
     ${L.map((z, i) => `<tr class="${z.ab && z.an && z.an <= z.ab ? 'warn' : ''}"><td><input type="datetime-local" value="${esc(z.ab || '')}" data-c="prUe" data-i="${i}" data-f="ab" aria-label="Abgemeldet"></td><td><input type="datetime-local" value="${esc(z.an || '')}" data-c="prUe" data-i="${i}" data-f="an" aria-label="Angemeldet"></td>
-      <td><input value="${esc(z.stelle || '')}" data-c="prUe" data-i="${i}" data-f="stelle" aria-label="Abgemeldet bei"></td><td><input value="${esc(z.bem || '')}" data-c="prUe" data-i="${i}" data-f="bem" aria-label="Bemerkung"></td><td><button class="b mini" data-a="prUeWeg" data-i="${i}" aria-label="Zeile entfernen">×</button></td></tr>`).join('')}</tbody></table>
+      <td><input value="${esc(z.stelle || '')}" data-c="prUe" data-i="${i}" data-f="stelle" aria-label="Abgemeldet bei"></td><td>${zeilenFeld(`data-c="prUe" data-i="${i}" data-f="bem" aria-label="Bemerkung"`, z.bem)}</td><td><button class="b mini" data-a="prUeWeg" data-i="${i}" aria-label="Zeile entfernen">×</button></td></tr>`).join('')}</tbody></table>
     ${L.some(z => z.ab && z.an && z.an <= z.ab) ? '<p class="fehler">Die Anmeldung muss nach der Abmeldung liegen.</p>' : ''}
     <button class="b klein" data-a="prUeNeu">＋ Ab- und Anmeldung</button>
     <div class="raster"><label class="feld"><span>Ersatzmaßnahme während der Abschaltung</span><select data-c="prUeErsatz"><option value="">– bitte wählen –</option>${F.KAT.ueErsatz.map(e => `<option ${u.ersatz === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></label>
@@ -208,8 +211,8 @@ function maengel(c, p, a) {
   c.innerHTML = `<div class="titelzeile"><h2>Offene Mängel</h2><button class="b" data-a="prMangelNeu">＋ Neuer Mangel</button></div>${anleitungLink('bedienung-maengel')}
     <p class="mut">Mängel bleiben in jedem neuen Protokoll, bis sie als abgestellt gekennzeichnet sind. Abgestellt wird beim Abschließen der Prüfung.</p>
     <table class="liste k-abstell"><thead><tr><th>Abgestellt</th><th>Ort</th><th>Mangel</th><th>Festgestellt</th><th>Bemerkung zur Abstellung</th></tr></thead><tbody>
-    ${L.map(m => `<tr><td><input type="checkbox" data-c="prAbgestellt" data-id="${m.id}" ${ab[m.id] ? 'checked' : ''} aria-label="abgestellt"></td><td>${esc(F.mangelOrt(m))}</td><td>${esc(m.text)}${m.pruefung === p.id ? ' <span class="marke blau">neu</span>' : ''}</td>
-    <td>${de(m.datum)}<br><small class="mut">${esc(m.von || '')}</small></td><td><input value="${esc(ab[m.id]?.bem || '')}" data-c="prAbBem" data-id="${m.id}" aria-label="Bemerkung zur Abstellung" ${ab[m.id] ? '' : 'disabled'} placeholder="z. B. Melder getauscht"></td></tr>`).join('')}</tbody></table>
+    ${L.map(m => `<tr><td><input type="checkbox" data-c="prAbgestellt" data-id="${m.id}" ${ab[m.id] ? 'checked' : ''} aria-label="abgestellt"></td><td>${esc(F.mangelOrt(m))}</td><td>${escz(m.text)}${m.pruefung === p.id ? ' <span class="marke blau">neu</span>' : ''}</td>
+    <td>${de(m.datum)}<br><small class="mut">${esc(m.von || '')}</small></td><td>${zeilenFeld(`data-c="prAbBem" data-id="${m.id}" aria-label="Bemerkung zur Abstellung" ${ab[m.id] ? '' : 'disabled'} placeholder="z. B. Melder getauscht"`, ab[m.id]?.bem)}</td></tr>`).join('')}</tbody></table>
     ${L.length ? '' : '<p class="leer">Keine offenen Mängel.</p>'}`;
 }
 A.prAbgestellt = el => { const ab = { ...(hol(PID).abgestellt || {}) }; if (el.checked) ab[el.dataset.id] = { datum: heute(), von: S.benutzer.name, bem: '' }; else delete ab[el.dataset.id]; setze({ abgestellt: ab }); UI.neuZeichnen(); };
@@ -225,7 +228,7 @@ function punkte(c, p, a) {
       <div class="punkte">${b.punkte.map(x => { const e = E[x.id] || {}, m = F.KAT.mangelstatus.includes(e.e);
         return `<div class="punkt ${m ? 'mangel' : e.e ? 'ok' : ''}"><div class="pname">${esc(x.n)}${x.nur ? ` <span class="marke grau">${esc(F.KAT.nurText[x.nur] || '')}</span>` : ''}${x.h && x.h !== 'T' ? ` <span class="herkunft" title="${esc(H[x.h] || '')}">${esc(x.h)}</span>` : ''}${artikelZuPunkt(x.id).length ? ` <button class="b mini wikiknopf" data-a="wkZeigen" data-p="${x.id}" title="Wissen zu diesem Prüfpunkt im Wiki" aria-label="Wiki">📖</button>` : ''}${x.hin ? `<small class="mut">${esc(x.hin)}</small>` : ''}</div>
         <select data-c="prPunkt" data-id="${x.id}" aria-label="Ergebnis: ${esc(x.n)}"><option value="">– offen –</option>${W.map(w => `<option ${e.e === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>
-        <input class="pbem" placeholder="Bemerkung" value="${esc(e.bem || '')}" data-c="prPunktBem" data-id="${x.id}" aria-label="Bemerkung: ${esc(x.n)}"></div>`; }).join('')}</div>
+        ${zeilenFeld(`class="pbem" placeholder="Bemerkung" data-c="prPunktBem" data-id="${x.id}" aria-label="Bemerkung: ${esc(x.n)}"`, e.bem)}</div>`; }).join('')}</div>
       <button class="b klein" data-a="prBlockOk" data-b="${bi}">Alle offenen: Geprüft</button></details>`).join('')}${ausgeblendet ? `<p class="mut klein">${mehrzahl(ausgeblendet, 'Punkt ist', 'Punkte sind')} ausgeblendet (${p.art === 'Inspektion' ? 'nur bei der Wartung fällig' : ''}${p.art === 'Inspektion' && !F.notstromDa(a) ? ' oder ' : ''}${!F.notstromDa(a) ? 'keine Notstromversorgung' : ''}).</p>` : ''}${fehlendHtml(p, a)}${zusatzHtml(p, a, 'w3')}`;
   zusatzBinden(c);
 }
@@ -409,16 +412,18 @@ function netz(c, p, a) {
 // oben „Alle offenen Gruppen i. O.“, die funktionale Kette am Listenende
 const SG_AUF = new Set();
 function steuer(c, p, a) {
+  const ZM = SMX.zuordnungenAus(a), Z = ZM.length ? ZM : SMX.ausAlterMatrix(a.matrix || {}, a.steuer || []);
+  const sgInfo = s => { const d = SMX.kurzfassung(s.id, Z) || s.durch; return [d ? `ausgelöst durch ${d}` : '', SA.ausgangText(s), s.anschluss].filter(Boolean).join(' · '); };   // 29.12.2026: was beim Prüfen auslöst und schaltet
   const L = a.steuer || [], W = F.listen().punkt, opt = v => `<option value="">– offen –</option>${W.map(w => `<option ${v === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}`;
   const cb = (s, wert) => combobox('sg_' + s.id, W, wert || '', { id: 'sg-erg-' + s.id, platz: '– offen –' }).replace('<input ', `<input data-c="prSgErg" data-id="${esc(s.id)}" aria-label="Ergebnis ${esc(s.gruppe)}" `);
   c.innerHTML = `<h2>Steuergruppen</h2><p class="mut klein">Bei mehreren Einheiten gilt das schlechteste Ergebnis.</p>
     ${L.length ? '<div class="knopfreihe"><button class="b" data-a="prSteuerOk">Alle offenen Gruppen i. O.</button></div>' : '<p class="leer">Keine Steuergruppen erfasst.</p>'}
     <div class="punkte" id="sg-pruefung">${L.map(s => { const e = p.steuer?.[s.id] || {}, E = F.steuerEinheiten(s), ges = F.steuerGesamt(s, e), auf = SG_AUF.has(s.id);
-      return `<div class="punkt sg-zeile ${F.KAT.mangelstatus.includes(ges) ? 'mangel' : ges ? 'ok' : ''}" data-id="${esc(s.id)}"><div class="pname">${esc(s.gruppe)} <small class="mut">${esc([s.art, `${E.length || 1}×`].filter(Boolean).join(' · '))}</small></div>
+      return `<div class="punkt sg-zeile ${F.KAT.mangelstatus.includes(ges) ? 'mangel' : ges ? 'ok' : ''}" data-id="${esc(s.id)}"><div class="pname">${esc([s.nr, s.gruppe].filter(Boolean).join(' '))} <small class="mut">${esc([SA.artVon(s), `${E.length || 1}×`].filter(Boolean).join(' · '))}</small>${sgInfo(s) ? `<small class="mut sg-info">${esc(sgInfo(s))}</small>` : ''}</div>
       ${cb(s, ges)}<button type="button" class="b mini ohnerand" data-a="prSgAuf" data-id="${esc(s.id)}" aria-expanded="${auf}" aria-label="Einheiten und Bemerkung ${auf ? 'zuklappen' : 'aufklappen'}">${auf ? '⌃' : '⌄'}</button>
       ${auf ? `<div class="sg-mehr">${E.length > 1 ? `<table class="liste eng einheiten" data-id="${esc(s.id)}"><tbody>${E.map(x => `<tr><td>${x.n}</td><td>${esc(x.ort || '')}</td><td><select data-c="prSteuerE" data-id="${s.id}" data-n="${x.n}" aria-label="Einheit ${x.n}">${opt(e.einheiten?.[x.n])}</select></td></tr>`).join('')}</tbody></table>
         <button class="b mini" data-a="prSteuerEOk" data-id="${s.id}">Offene Einheiten: Geprüft</button>` : ''}
-        <input class="pbem" placeholder="Bemerkung" value="${esc(e.bem || '')}" data-c="prSteuerBem" data-id="${s.id}" aria-label="Bemerkung ${esc(s.gruppe)}"></div>` : e.bem ? `<small class="mut">${esc(e.bem)}</small>` : ''}</div>`; }).join('')}</div>
+        ${zeilenFeld(`class="pbem" placeholder="Bemerkung" data-c="prSteuerBem" data-id="${s.id}" aria-label="Bemerkung ${esc(s.gruppe)}"`, e.bem)}</div>` : e.bem ? `<small class="mut">${escz(e.bem)}</small>` : ''}</div>`; }).join('')}</div>
     ${L.length ? `<div class="karte" id="sg-kette"><h3>Funktionale Kette</h3><p class="mut klein">Vom Melder bis zur gesteuerten Einrichtung, mindestens alle 3 Jahre je Brandszenario vollständig zu prüfen.</p>
       ${L.map(s => { const e = p.steuer?.[s.id] || {}, kz = F.ketteZuletzt(a.id, s.id, p.id); return `<label class="check"><input type="checkbox" data-c="prSteuerKette" data-id="${s.id}" ${e.kette ? 'checked' : ''}> ${esc(s.gruppe)} vollständig geprüft <small class="${!kz || kz < `${+heute().slice(0, 4) - 3}${heute().slice(4)}` ? 'rot' : 'mut'}">(zuletzt: ${kz ? de(kz) : 'nicht erfasst'})</small></label>`; }).join('<br>')}</div>` : ''}`;
 }
@@ -440,7 +445,7 @@ function bau(c, p, a) {
     <div class="punkte">${(a.bereiche || []).map(b => { const e = p.bau?.[b.id] || {};
       return `<div class="punkt ${e.e === 'm' ? 'mangel' : e.e ? 'ok' : ''}"><div class="pname">${esc(b.name)} <small class="mut">${(b.mg || []).length ? 'MG ' + esc(bereiche(b.mg)) : ''}</small></div>
       <select data-c="prBau" data-id="${b.id}" aria-label="Ergebnis ${esc(b.name)}"><option value="">– offen –</option>${Object.entries(BAU).map(([k, t]) => `<option value="${k}" ${e.e === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
-      <input class="pbem" placeholder="Was wurde festgestellt?" value="${esc(e.n || '')}" data-c="prBauN" data-id="${b.id}" aria-label="Feststellung ${esc(b.name)}"></div>`; }).join('')}</div>
+      ${zeilenFeld(`class="pbem" placeholder="Was wurde festgestellt?" data-c="prBauN" data-id="${b.id}" aria-label="Feststellung ${esc(b.name)}"`, e.n)}</div>`; }).join('')}</div>
     <button class="b klein" data-a="prBauAlle">Alle offenen: unverändert</button>`;
 }
 const bauSetzen = (id, f) => { const B = { ...(hol(PID).bau || {}) }; B[id] = f({ ...(B[id] || {}) }); setze({ bau: B }); };
@@ -479,7 +484,7 @@ function geraete(c, p, a) {
     <div class="punkte">${L.map(r => { const e = p.geraete?.[r.key] || {};
       return `<div class="punkt ${F.KAT.mangelstatus.includes(e.e) ? 'mangel' : e.e ? 'ok' : ''}"><div class="pname">${esc(r.name)} <small class="mut">${esc(r.seite)}</small></div>
       <select data-c="prGeraet" data-id="${r.key}" aria-label="Ergebnis ${esc(r.name)}"><option value="">– offen –</option>${W.map(w => `<option ${e.e === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>
-      <input class="pbem" placeholder="Bemerkung" value="${esc(e.bem || '')}" data-c="prGeraetBem" data-id="${r.key}" aria-label="Bemerkung ${esc(r.name)}"></div>`; }).join('')}</div>
+      ${zeilenFeld(`class="pbem" placeholder="Bemerkung" data-c="prGeraetBem" data-id="${r.key}" aria-label="Bemerkung ${esc(r.name)}"`, e.bem)}</div>`; }).join('')}</div>
     ${L.length ? '<button class="b klein" data-a="prGeraeteOk">Alle offenen: Geprüft</button>' : '<p class="leer">Keine Einträge in den Gerätelisten (Anlagentechnik).</p>'}`;
 }
 A.prGeraet = el => { const P = { ...(hol(PID).geraete || {}) }; P[el.dataset.id] = { ...(P[el.dataset.id] || {}), e: el.value }; setze({ geraete: P }); UI.neuZeichnen(); };
@@ -550,7 +555,7 @@ function abschluss(c, p, a) {
   const w = { umgebung: p.texte?.umgebung, ueberwachung: p.texte?.ueberwachung, nutzung: p.texte?.nutzung, notiz: p.texte?.notiz, maengel: p.texte?.maengel, zustand: p.zustand };
   c.innerHTML = `<h2>Abschluss</h2>${anleitungLink('bedienung-abschluss')}<div class="raster karte" id="absf">${felder([['umgebung', 'Abweichung: veränderte Umgebungsbedingung', 'text', { platz: 'keine' }], ['ueberwachung', 'Abweichung: veränderte Überwachung', 'text', { platz: 'keine' }],
     ['nutzung', 'Abweichung: veränderte Nutzung', 'text', { platz: 'keine' }], ['maengel', 'Neue Mängel zur Anlage (je Zeile einer; „keine“ legt keinen an)', 'textlang', { zeilen: 3 }],
-    ['notiz', 'Bemerkungen', 'textlang', { zeilen: 3 }], ['zustand', 'Anlagenzustand', 'wahl', { werte: F.listen().zustand, pflicht: true }]], w, 'ab-')}</div>${zusatzHtml(p, a, 'abschluss')}
+    ['notiz', 'Bemerkungen', 'textlang', { zeilen: 3 }], ['zustand', 'Anlagenzustand', 'wahl', { werte: F.listen().zustand, pflicht: true }]], w, 'ab-')}</div>${zusatzHtml(p, a, 'abschluss')}${NU.abschlussKarte('pruefung', p.id)}
     ${(() => { const pl = prPlaus(p, a); return pl.length ? `<h3>Plausibilitätsprüfung</h3>${plausHtml(pl, p.abw, 'p:' + p.id, !F.darf(1))}` : ''; })()}
     ${(() => { const h = abschlussHinweise(p, a); return h.length ? `<div class="hinweis"><b>Bitte prüfen:</b><ul>${h.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''; })()}
     ${(() => { const R = reihenfolgeVon(p, a), z = RF.reihenfolgeZahlen(R); return R.length ? `<p id="rb-zahlen"><b>Reihenfolge der Melderprüfung:</b> ${z.bestaetigt} bestätigt · <span class="${z.abweichend ? 'rot' : ''}">${z.abweichend} abweichend</span> · ${z.offen} unbestätigt</p>` : ''; })()}

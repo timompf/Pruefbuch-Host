@@ -78,7 +78,7 @@ try:
         L.pruefe(len(uw) == 1 and uw[0].get("auftrag") == au and len(liste(pg, "auftrag")) == n_au, "Unterweisung aus der IBN: Schritt im selben Auftrag, kein neuer Auftrag", uw)
         pg.goto(U.host + "/#/mein"); pg.wait_for_selector("#haupt h1"); ruhe(pg)
         H = pg.locator("#haupt a[href]").evaluate_all("l => l.map(a => a.getAttribute('href'))")
-        L.pruefe(any(h.startswith("#/auftrag/%s/phase-%s" % (au, pid)) for h in H) and not any(h.startswith(("#/ibn/", "#/pruefung/", "#/einsatz/")) for h in H), "Mein Bereich verlinkt in die Auftragsansicht", [h for h in H if "phase" in h or h.startswith(("#/ibn", "#/pr", "#/ei"))])
+        L.pruefe(any(h.startswith("#/auftrag/%s" % au) for h in H) and not any(h.startswith(("#/ibn/", "#/pruefung/", "#/einsatz/")) for h in H), "Mein Bereich verlinkt den Auftrag (29.12.2026: nicht mehr je Vorgang)", [h for h in H if "phase" in h or h.startswith(("#/ibn", "#/pr", "#/ei"))])
         pg.goto(U.host + "/#/anlage/a1/pruefungen"); pg.wait_for_selector("#haupt h1"); ruhe(pg)
         H = pg.locator("#haupt a.b.mini[href]").evaluate_all("l => l.map(a => a.getAttribute('href'))")
         L.pruefe("#/auftrag/%s/phase-%s" % (au, pid) in H and "#/auftrag/-/phase-w1" in H, "Anlage › Prüfungen verlinkt in die Auftragsansicht (ohne Auftrag: Rahmen)", H)

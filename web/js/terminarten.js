@@ -1,6 +1,6 @@
 // Terminarten und mehrtägige eigene Termine (28.12.2026) – reine Regeln, ohne Imports
 /** Mitgelieferte Terminarten: eine Liste für Termine an der Anlage, im Auftrag und ohne Anlage */
-const ANLAGE = ['Wartung', 'Inspektion', 'Inbetriebnahme', 'Instandsetzung', 'Störungseinsatz', 'Montage', 'Lieferung', 'Baubesprechung', 'Begehung', 'Sachverständigenabnahme', 'Unterweisung', 'Übergabe'];
+const ANLAGE = ['Wartung', 'Inspektion', 'Inbetriebnahme', 'Instandsetzung', 'Störungseinsatz', 'Montage', 'Lieferung', 'Baubesprechung', 'Begehung', 'Sachverständigenabnahme', 'Aufschaltung', 'Unterweisung', 'Übergabe'];
 const EIGEN = ['Besprechung', 'Schulung', 'Werkstatt', 'Urlaub / Abwesenheit'];
 const SONST = 'Sonstiges';
 /** Terminarten aus der Einstellung „listen“. Bis 1.29.0 hieß die Liste „Terminzwecke“ und kannte die Arten eigener Termine nicht: Sie werden ergänzt,

@@ -153,6 +153,7 @@ def bt_status():
     import btbruecke
     ok, grund = btbruecke.verfuegbar()
     return dict(btbruecke.ZUSTAND, moeglich=ok, grund=grund, an=m_hol("bt_an") == "1", kanal=int(m_zahl("bt_kanal", 22)), pc=socket.gethostname())
+schluessel_sperre = threading.RLock()      # Öffnen samt Serverkontakt und Prüfen der Sperrfrist schließen sich aus
 sync_sperre = threading.Lock()
 zustand = {"laeuft": False, "versuch": 0.0, "netz": True, "erste": 0.0, "letzte": 0.0}   # erste/letzte: Zeit der ersten bzw. letzten noch nicht gesendeten Änderung (kurzes Sammeln)
 BREMSE_MAX, BREMSE_GLOBAL = 5, 30          # Fehlversuche je Adresse bzw. insgesamt je Minute (Kopplungscode, Abholschein)
@@ -965,8 +966,9 @@ def sperren_lokal(grund=""):
 
 def frist_pruefen():
     """Sperrfrist abgelaufen → verschließen. Gilt nur für gekoppelte Geräte, die ihren Schlüssel am Server hinterlegt haben."""
-    if gekoppelt() and m_hol("tresor_srv") and frist_abgelaufen() and (T.offen() or S.db().execute("SELECT 1 FROM tresor LIMIT 1").fetchone()):
-        sperren_lokal("Die Sperrfrist ist abgelaufen. Die Daten dieses Geräts bleiben verschlüsselt, bis es sich wieder mit dem Server verbindet.")
+    with schluessel_sperre:      # sonst sperrte der Abgleich-Takt ein Gerät, das gerade mit dem Server geöffnet wird und dessen neuer Kontakt noch nicht vermerkt ist
+        if gekoppelt() and m_hol("tresor_srv") and frist_abgelaufen() and (T.offen() or S.db().execute("SELECT 1 FROM tresor LIMIT 1").fetchone()):
+            sperren_lokal("Die Sperrfrist ist abgelaufen. Die Daten dieses Geräts bleiben verschlüsselt, bis es sich wieder mit dem Server verbindet.")
 
 
 def schluessel_hinterlegen():
@@ -1056,8 +1058,9 @@ def entsperren(b, pw, ueber_server=False):
             key = os.urandom(32)          # nach dem Leeren bzw. Umbinden: neuer Schlüssel, wird gleich am Server hinterlegt
         else:
             raise Fehler(409, "Für dieses Gerät ist am Server kein passender Schlüssel hinterlegt. Bitte das Gerät leeren und neu koppeln.")
-        T.schluessel = key
-        zeit_merken(kontakt=True)
+        with schluessel_sperre:
+            T.schluessel = key
+            zeit_merken(kontakt=True)
         m_setz("hub_fehler", "")
         if x.get("dtoken"):
             kennwoerter_merken(x["token"], x["dtoken"])
@@ -1351,6 +1354,11 @@ def geraet_koppeln(x, sitzung=None):
     gleicher_server = m_hol("hub_kennung") == r.get("kennung")
     with S.schreib_sperre:
         if not gekoppelt() and T.offen():        # bisher eigenständig genutzt: der vorhandene Bestand geht an den Server (soweit das gebundene Konto es darf)
+            if sitzung:      # Notizen „nur für mich“ dessen, der koppelt, gehören künftig seinem Konto am Server
+                for r0 in d.execute("SELECT id,d FROM daten WHERE art='eigennotiz'").fetchall():
+                    x0 = json.loads(r0["d"])
+                    if x0.get("konto") == sitzung["id"]:
+                        d.execute("UPDATE daten SET d=? WHERE id=?", (json.dumps(dict(x0, konto=r["benutzer"]["id"]), ensure_ascii=False), r0["id"]))
             for r0 in d.execute("SELECT id,art,d,weg FROM daten ORDER BY v").fetchall():
                 d.execute("INSERT INTO hub_aus(id,art,felder,weg,extra) VALUES(?,?,?,?,?)", (r0["id"], r0["art"], r0["d"], r0["weg"], None))   # Bestand: ohne Kennzeichen, gelöscht bleibt gelöscht
         kennwoerter_merken(r["token"], r.get("dtoken"))
@@ -1485,6 +1493,9 @@ def stamm_holen(timeout=20):
         if e.code != 401 or not T.offen():
             raise
         x = anfrage("GET", "/api/hub/stamm", timeout=timeout, token=m_hol("hub_token"))      # Daten-Kennwort verfallen (z. B. umgebunden): mit dem Status-Kennwort
+    if not isinstance(x, dict) or not x.get("gebunden") or x["gebunden"] not in [b.get("id") for b in x.get("benutzer") or []]:
+        # Antwort ohne das gebundene Konto (fremder oder alter Dienst unter dieser Adresse): nichts übernehmen, sonst gingen Konten, Anmeldung und Schlüssel verloren
+        raise HostFehler(502, "Der Server hat unvollständige Stammdaten geliefert. Auf dem Gerät bleibt alles unverändert.")
     if m_hol("hub_gebunden") and x.get("gebunden") and x["gebunden"] != m_hol("hub_gebunden"):
         # am Server an ein anderes Konto gebunden: nichts vom bisherigen Konto bleibt auf dem Gerät (Daten, Schlüssel, Mail, Postausgang)
         S.log.warning("Gerät an ein anderes Konto gebunden: lokale Daten werden verworfen")
