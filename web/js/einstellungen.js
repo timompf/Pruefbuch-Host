@@ -621,6 +621,7 @@ function listen(c, teil = LE?.teil || 'listen') {
   const H = LE.h[LE.gruppe]; LE.hs = Math.max(0, Math.min(LE.hs, H.length - 1)); const x = H[LE.hs];
   LE.as = Math.max(0, Math.min(LE.as, LE.ak.length - 1)); const y = LE.ak[LE.as], E = LE.l[LE.ls];
   LE.sg = Math.max(0, Math.min(LE.sg, LE.sy.length - 1)); const SG = LE.sy[LE.sg], SW = SG ? SG.werte : []; LE.ss = Math.max(0, Math.min(LE.ss, SW.length - 1)); const sym = SW[LE.ss];
+  const gew = (id, i) => LE.pos?.[id] === i ? 'selected' : '';
   const knopf = (akt, w, text, an = true) => `<button type="button" class="b mini" data-a="${akt}" data-w="${w}" ${an ? '' : 'disabled'}>${text}</button>`;
   const fuss = k => `<p class="knopfreihe links"><button class="b primaer" data-a="leSpeichern" data-k="${k}">Liste speichern</button> <span class="mut" id="le-m-${k}">${esc(LE.m[k] || '')}</span></p>`;
   const K = {
@@ -628,16 +629,16 @@ function listen(c, teil = LE?.teil || 'listen') {
       <select data-c="leGruppe" aria-label="Art der Anlagen">${Object.entries(HGRUPPEN).map(([k, n]) => `<option value="${k}" ${k === LE.gruppe ? 'selected' : ''}>${n}</option>`).join('')}</select></p>
       <div class="hed"><div><label for="le-hh">Hersteller</label><select id="le-hh" size="8" data-c="leWahl" data-w="hs">${H.map((h, i) => `<option value="${i}" ${i === LE.hs ? 'selected' : ''}>${esc(h.n)}${leBenutzt(h.n) ? ` (${leBenutzt(h.n)})` : ''}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leH', 'neu', 'Neu')}${knopf('leH', 'um', 'Umbenennen', !!x)}${knopf('leH', 'weg', 'Entfernen', !!x)}</p></div>
-      <div><label for="le-ht">Typen${x ? ' von ' + esc(x.n) : ''}</label><select id="le-ht" size="8">${(x ? x.t : []).map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select>
+      <div><label for="le-ht">Typen${x ? ' von ' + esc(x.n) : ''}</label><select id="le-ht" size="8" data-c="leMerk">${(x ? x.t : []).map((t, i) => `<option value="${i}" ${gew('le-ht', i)}>${esc(t)}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leH', 'tneu', 'Neu', !!x)}${knopf('leH', 'tum', 'Umbenennen', !!(x && x.t.length))}${knopf('leH', 'tweg', 'Entfernen', !!(x && x.t.length))}</p></div></div>${fuss('h')}</div>`,
     a: `<div class="karte" id="le-a"><h3>Akkus: Hersteller und Typen</h3><p class="mut klein">Auswahl bei den Akkus eines Netzteils. Kapazität je Akku in Ah – der gewählte Typ trägt sie beim Netzteil ein.</p>
       <div class="hed"><div><label for="le-ah">Hersteller</label><select id="le-ah" size="7" data-c="leWahl" data-w="as">${LE.ak.map((h, i) => `<option value="${i}" ${i === LE.as ? 'selected' : ''}>${esc(h.n)}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leA', 'neu', 'Neu')}${knopf('leA', 'um', 'Umbenennen', !!y)}${knopf('leA', 'weg', 'Entfernen', !!y)}</p></div>
-      <div><label for="le-at">Typen${y ? ' von ' + esc(y.n) : ''}</label><select id="le-at" size="7">${(y ? y.t : []).map((t, i) => `<option value="${i}">${esc(t.t)}${t.kap ? ' – ' + esc(String(t.kap).replace('.', ',')) + ' Ah' : ''}</option>`).join('')}</select>
+      <div><label for="le-at">Typen${y ? ' von ' + esc(y.n) : ''}</label><select id="le-at" size="7" data-c="leMerk">${(y ? y.t : []).map((t, i) => `<option value="${i}" ${gew('le-at', i)}>${esc(t.t)}${t.kap ? ' – ' + esc(String(t.kap).replace('.', ',')) + ' Ah' : ''}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leA', 'tneu', 'Neu', !!y)}${knopf('leA', 'tum', 'Ändern', !!(y && y.t.length))}${knopf('leA', 'tweg', 'Entfernen', !!(y && y.t.length))}</p></div></div>${fuss('a')}</div>`,
     l: `<div class="karte" id="le-l"><h3>Listen nach Thema</h3><p class="mut klein">Links die Liste wählen, rechts ihre Einträge bearbeiten. „Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ legen Mängel an und sollten erhalten bleiben. Terminarten, die mit „Wartung“ oder „Inspektion“ beginnen, zählen als Prüfungstermin (Quartal, Zuweisung). ${anleitungA('bedienung-listen')}</p>
       <div class="hed"><div><label for="le-ll">Liste</label><select id="le-ll" size="12" data-c="leWahl" data-w="ls">${LISTEN_GRUPPEN.map(([g, K]) => `<optgroup label="${esc(g)}">${K.map(k => `<option value="${k}" ${k === LE.ls ? 'selected' : ''}>${esc(LISTEN_NAMEN[k])} (${LE.l[k].length})</option>`).join('')}</optgroup>`).join('')}</select></div>
-      <div><label for="le-le">Einträge</label><select id="le-le" size="8">${E.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select>
+      <div><label for="le-le">Einträge</label><select id="le-le" size="8" data-c="leMerk">${E.map((t, i) => `<option value="${i}" ${gew('le-le', i)}>${esc(t)}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leL', 'neu', 'Neu')}${knopf('leL', 'um', 'Umbenennen', !!E.length)}${knopf('leL', 'weg', 'Entfernen', !!E.length)}${knopf('leL', 'auf', '▲', E.length > 1)}${knopf('leL', 'ab', '▼', E.length > 1)}</p></div></div>${fuss('l')}</div>`,
     s: `<div class="karte" id="le-s"><h3>Symbole in Plänen und Blockschaltbild</h3><p class="mut klein">Gruppen, Reihenfolge und ausgeblendete Symbole in „Symbol wählen“. ${anleitungA('bedienung-listen')}</p>
       <div class="hed"><div><label for="le-sg">Gruppen</label><select id="le-sg" size="9" data-c="leWahl" data-w="sg">${LE.sy.map((g, i) => `<option value="${i}" ${i === LE.sg ? 'selected' : ''}>${esc(g.name)} (${g.werte.filter(w => !w[2]).length}${g.werte.some(w => w[2]) ? ' + ' + g.werte.filter(w => w[2]).length + ' ausgeblendet' : ''})</option>`).join('')}</select>
@@ -687,7 +688,7 @@ A.leGT = async el => {
   }
   speichere('einstellung', 'listen', { geraetetypen: L }); toast('Gerätetypen gespeichert.'); leNeu({ gt: 'Gespeichert.' });
 };
-const leNeu = (m = {}) => { LE.m = m; const c = $('#einh'); if (c) listen(c, LE.teil); };
+const leNeu = (m = {}) => { LE.m = m; LE.pos = {}; const c = $('#einh'); if (c) listen(c, LE.teil); };
 const leIdx = id => { const s = $('#' + id); return s && s.value !== '' ? +s.value : -1; };
 /** Name erfragen: nicht leer, höchstens 60 Zeichen, noch nicht in der Liste */
 async function leName(titel, alt, liste, feld = 'Name') {
@@ -714,6 +715,8 @@ A.leS = async el => {
 };
 A.leSymSpeichern = () => { speichere('einstellung', 'listen', { symbole: PL.symbolEinstellung(LE.sy) }); toast('Symbole gespeichert.'); leNeu({ s: 'Gespeichert.' }); };
 A.leSymVorgabe = async () => { if (!await frage('Vorgabe wiederherstellen', 'Gruppen, Reihenfolge und ausgeblendete Symbole auf die Vorgabe zurücksetzen?', 'Zurücksetzen')) return; speichere('einstellung', 'listen', { symbole: null }); LE.sy = PL.symbolOrdnung(F.MELDERTYPEN, null); LE.sg = 0; LE.ss = 0; toast('Vorgabe wiederhergestellt.'); leNeu({ s: 'Vorgabe wiederhergestellt.' }); };
+/** Gewählten Eintrag (Listen ohne eigene Aktion) merken: zeichnet der Abgleich die Seite neu, bleibt er gewählt; leNeu() hebt die Wahl auf */
+A.leMerk = el => { LE.pos = { ...LE.pos, [el.id]: +el.value }; };
 A.leGruppe = el => { LE.gruppe = el.value; LE.hs = 0; leNeu(); };
 A.leWahl = el => { LE[el.dataset.w] = el.dataset.w === 'ls' ? el.value : +el.value; if (el.dataset.w === 'sg') LE.ss = 0; leNeu(['sg', 'ss'].includes(el.dataset.w) ? { s: LE.m.s || '' } : {}); };
 A.leH = async el => {
@@ -751,7 +754,7 @@ A.leL = async el => {
     if (i < 0) { toast('Bitte zuerst einen Eintrag in der Liste anklicken.', 'fehler'); return; }
     if (w === 'um') { const n = await leName('Eintrag umbenennen', E[i], E, 'Eintrag'); if (!n) return; E[i] = n; }
     else if (w === 'weg') E.splice(i, 1);
-    else { const j = i + (w === 'auf' ? -1 : 1); if (j < 0 || j >= E.length) return; [E[i], E[j]] = [E[j], E[i]]; leNeu(); const s = $('#le-le'); if (s) s.value = String(j); return; }
+    else { const j = i + (w === 'auf' ? -1 : 1); if (j < 0 || j >= E.length) return; [E[i], E[j]] = [E[j], E[i]]; leNeu(); const s = $('#le-le'); if (s) { s.value = String(j); A.leMerk(s); } return; }
   }
   leNeu();
 };
