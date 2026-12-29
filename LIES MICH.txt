@@ -119,7 +119,7 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
 
 Neu in Version 1.32.1 (29.12.2026)
 - Fehlerbehebungen: Zwei Unterschriften kurz nacheinander stehen sicher beide im abgelegten PDF. Das Fenster „Plan wird
-  gelesen“ schließt sich, wenn die Seite gewechselt wird.
+  gelesen“ schließt sich, wenn die Seite gewechselt wird. Die Windows-Deinstallation lässt keine leeren Ordner zurück.
 
 
 Neu in Version 1.32.0 (29.12.2026)
