@@ -5,6 +5,9 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Statistik mit Filtern, Sortierung und Sprung in die Übersicht:** Filter nach Jahr, Quartal, Techniker, Anlagentyp und Kunde gelten für die ganze Seite. Die neue Tabelle „Auswertung“ fasst nach Techniker, Kunde, Ort oder Anlagentyp zusammen und lässt sich nach jeder Spalte sortieren. Ein Klick auf eine Zahl öffnet die Übersicht mit genau diesen Anlagen; über der Liste steht die Auswahl mit „Zur Statistik“ und „Auswahl aufheben“ (`web/js/statistikseite.js`, `web/js/statistik.js`, `web/js/listen.js`).
+- **Übersicht:** neues Auswahlfeld „Anlagentyp“ und Filter „Mit offenen Mängeln“ und „Mit offenen Aufträgen“ (`web/js/app.js`). Neue Anleitung „Statistik“ im Wiki.
+
 ## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
 
 **Diese Version noch einmal von Hand installieren: zuerst der Server, danach App und Laptops.** Ab dann aktualisieren sich alle selbst, sobald eine Version freigegeben ist.

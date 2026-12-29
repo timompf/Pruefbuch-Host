@@ -47,7 +47,8 @@ import * as VS from './vorschlaege.js';      // Änderungsvorschläge zu Stammda
 import { wikiAnsicht, wikiLaden, anleitungLink } from './wiki.js';
 import { qrOeffnen } from './qr.js';
 import { mitZertifikat as zertifikatFragen } from './koppeln.js';
-import { listenAnsicht, kalenderAnsicht, statistikAnsicht, eigenerTermin, berichtWaehlen } from './listen.js';
+import { statistikAnsicht, trifft, mitEhemaligen, auswahlText } from './statistikseite.js';
+import { listenAnsicht, kalenderAnsicht, eigenerTermin, berichtWaehlen } from './listen.js';
 import { intervallVon } from './kundenplan.js';
 import { vorgangBeenden } from './vorortui.js';
 import { meinBereichAnsicht } from './meinbereich.js';
@@ -532,7 +533,7 @@ function zeichnen(el, still) {
 }
 
 // ---------------------------------------------------------------- Übersicht (Wartungsverzeichnis)
-const UE = { max: ZEILEN, suche: '', jahr: new Date().getFullYear(), tech: '', filter: '', sort: 'kunde' };
+const UE = { max: ZEILEN, suche: '', jahr: new Date().getFullYear(), tech: '', typ: '', filter: '', sort: 'kunde', wahl: null };      // wahl = Auswahl aus der Statistik (statistikseite.js: trifft)
 /** Feld der Übersicht (seit 1.5.5 je Intervall 1–4 Felder): Zustand des Soll-Quartals; „monatlich“ = laufendes Quartal, in Vorjahren alle vier */
 UI.qFeld = (...x) => qFeld(...x);
 export function qFeld(f, qs, jahr) {
@@ -549,19 +550,21 @@ function uebersicht(el) {
   const s = klein(suchwort(UE.suche));
   const zeilen = [];
   // Anlagen ohne Wartungsvertrag (gekündigt, Spec 4.6) nur unter dem Filter „Ohne Wartungsvertrag“; ehemalige wie bisher nur unter „Ehemalige Anlagen“
-  const passt = a => a.zusammengefuehrt ? false : UE.filter === 'ehemalig' ? a.ehemalig : UE.filter === 'ohnevertrag' ? !a.ehemalig && a.vertrag === F.OHNE_VERTRAG : F.mitVertrag(a);
+  const passt = a => a.zusammengefuehrt ? false : UE.filter === 'ehemalig' ? a.ehemalig : UE.filter === 'ohnevertrag' ? !a.ehemalig && a.vertrag === F.OHNE_VERTRAG : UE.wahl ? !a.ehemalig || mitEhemaligen(UE.wahl) : F.mitVertrag(a);   // die Statistik zählt auch Anlagen ohne Vertrag
+  const ausWahl = UE.wahl ? trifft(UE.wahl, UE.jahr) : null;
   let ohneV = 0;   // ausgeblendete Anlagen ohne Wartungsvertrag, die zu Suche und Technikerfilter passen (Legende, Leertext)
   const ausgeblendet = a => !a.ehemalig && !a.zusammengefuehrt && a.vertrag === F.OHNE_VERTRAG;
   for (const a of F.anlagen(a => passt(a) || ausgeblendet(a))) {
     const o = F.objektVon(a), k = F.kundeVon(a);
     const text = klein(ST.suchtextAnlage({ anlage: a, objekt: o, kunde: k, kunden: F.kundenVon(o).map(v => hol(v.kunde)).filter(Boolean), typ: F.typName(a.typ) }));   // Teil E (E3): auch Ansprechpartner, Telefon, Kundenanschrift, Hinweise
     if (s && !s.split(/\s+/).every(w => text.includes(w))) continue;
-    if (UE.tech && a.techniker !== UE.tech) continue;
+    if (UE.tech && a.techniker !== UE.tech || UE.typ && a.typ !== UE.typ || ausWahl && !ausWahl(a)) continue;
     if (!passt(a)) { ohneV++; continue; }
     const qs = [1, 2, 3, 4].map(q => F.quartalStatus(a, UE.jahr, q));
     if (UE.filter === 'offen' && !qs.some(q => q.s === 'offen')) continue;
     if (UE.filter === 'jetzt' && !(UE.jahr === jj && qs[jq - 1].s === 'offen')) continue;
     if (['ueber', 'f30', 'f90'].includes(UE.filter)) { const f = F.faelligVon(a, heute()); if (UE.filter === 'ueber' ? !f.ueber.length : !F.faelligIn(f, heute(), UE.filter === 'f30' ? 30 : 90)) continue; }
+    if (UE.filter === 'maengel' && !F.offeneMaengel(a.id).length || UE.filter === 'auftraege' && !F.offeneAuftraege(a.id).length) continue;
     zeilen.push({ a, o, k, qs, mg: F.offeneMaengel(a.id).length, au: F.offeneAuftraege(a.id).length, off: qs.filter(q => q.s === 'offen').length });
   }
   const grund = (x, y) => sortDe(x.k?.name, y.k?.name) || sortDe(x.o?.name, y.o?.name) || sortDe(x.a.bez, y.a.bez);
@@ -569,18 +572,21 @@ function uebersicht(el) {
     faellig: (x, y) => y.off - x.off, maengel: (x, y) => y.mg - x.mg, auftraege: (x, y) => y.au - x.au, typ: (x, y) => sortDe(x.a.typ, y.a.typ) };
   zeilen.sort((x, y) => (SORT[UE.sort] || grund)(x, y) || grund(x, y));
   const tech = [...new Set(liste('anlage').map(a => a.techniker).filter(Boolean))].sort(sortDe);
-  const nFilter = (UE.jahr !== jj) + !!UE.tech + !!UE.filter + (UE.sort !== 'kunde' && !!UE.sort);      // Teil E (E1): am Handy zeigt der Knopf „Filter“, wie viele gesetzt sind
+  const typen = [...new Set([...liste('anlage').map(a => a.typ), UE.typ].filter(Boolean))].map(t => [t, F.typName(t)]).sort((x, y) => sortDe(x[1], y[1]));
+  const nFilter = (UE.jahr !== jj) + !!UE.tech + !!UE.typ + !!UE.filter + (UE.sort !== 'kunde' && !!UE.sort);      // Teil E (E1): am Handy zeigt der Knopf „Filter“, wie viele gesetzt sind
   const links = el.id === 'nb-liste';
   const titel = `<div class="titelzeile ue-titel"><h1>Übersicht</h1><div class="knopfreihe"><button class="b" data-a="qrScannen">QR scannen</button>${F.volleSicht() ? '<button class="b" data-a="kundenImport">Kundenliste importieren</button>' : ''}${F.darf(1) && F.darfStamm('anlage') ? '<button class="b primaer" data-a="neueAnlage"><span class="nur-pc">＋ Neuer Kunde / neue Anlage</span><span class="nur-handy">＋ Neue Anlage</span></button>' : ''}</div></div>`;
   if (NB_ART && !links) { el.innerHTML = '<h1 class="nur-vorlesen">Übersicht</h1>' + NB.leer('uebersicht'); return; }      // „Nebeneinander“: die Liste steht links, hier ist noch nichts gewählt
   const werkzeug = `<div class="werkzeug" id="ue-werkzeug"${UE.auf ? ' data-auf' : ''}><input type="search" id="ue-suche" placeholder="Suchen ab 2 Zeichen: Kunde, Objekt, Ort, Anlage, Techniker …" value="${esc(UE.suche)}" data-i="ueSuche" aria-label="Suchen">
     <button type="button" class="b ue-filterknopf${nFilter ? ' aktiv' : ''}" data-a="ueFilterAuf" aria-expanded="${UE.auf ? 'true' : 'false'}" title="Jahr, Techniker, Filter und Sortierung">Filter${nFilter ? ` · ${nFilter}` : ''}</button><button type="button" class="b ue-legknopf" data-a="ueLegende" aria-expanded="${UE.leg ? 'true' : 'false'}" aria-label="Legende der Wartungsfelder" title="Legende der Wartungsfelder">?</button>
-    <select data-c="ueJahr" aria-label="Jahr">${[jj - 2, jj - 1, jj, jj + 1].map(j => `<option ${j === UE.jahr ? 'selected' : ''}>${j}</option>`).join('')}</select>
+    <select data-c="ueJahr" aria-label="Jahr">${[...new Set([UE.jahr, jj - 2, jj - 1, jj, jj + 1])].sort().map(j => `<option ${j === UE.jahr ? 'selected' : ''}>${j}</option>`).join('')}</select>
     <select data-c="ueTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === UE.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
-    <select data-c="ueFilter" aria-label="Filter">${[['', 'Alle Anlagen'], ['ueber', 'Überfällig'], ['f30', 'Fällig in 30 Tagen'], ['f90', 'Fällig in 90 Tagen'], ['offen', 'Mit offener Wartung im Jahr'], ['jetzt', `Jetzt fällig (Q${jq})`], ['ohnevertrag', 'Ohne Wartungsvertrag'], ['ehemalig', 'Ehemalige Anlagen']].map(([v, t]) => `<option value="${v}" ${UE.filter === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <select data-c="ueTyp" aria-label="Anlagentyp"><option value="">Alle Typen</option>${typen.map(([v, t]) => `<option value="${esc(v)}" ${v === UE.typ ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+    <select data-c="ueFilter" aria-label="Filter">${[['', 'Alle Anlagen'], ['ueber', 'Überfällig'], ['f30', 'Fällig in 30 Tagen'], ['f90', 'Fällig in 90 Tagen'], ['offen', 'Mit offener Wartung im Jahr'], ['jetzt', `Jetzt fällig (Q${jq})`], ['maengel', 'Mit offenen Mängeln'], ['auftraege', 'Mit offenen Aufträgen'], ['ohnevertrag', 'Ohne Wartungsvertrag'], ['ehemalig', 'Ehemalige Anlagen']].map(([v, t]) => `<option value="${v}" ${UE.filter === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
     <select data-c="ueSort" aria-label="Sortieren" title="Sortieren">${[['kunde', 'Kunde'], ['nr', 'Kundennummer'], ['ort', 'PLZ/Ort'], ['typ', 'Anlagentyp'], ['tech', 'Techniker'], ['faellig', 'Offene Wartungen'], ['maengel', 'Offene Mängel'], ['auftraege', 'Offene Aufträge']].map(([v, t]) => `<option value="${v}" ${UE.sort === v ? 'selected' : ''}>${t}</option>`).join('')}</select>${links ? '' : NB.schalter(false)}</div>
+    ${UE.wahl ? `<div class="hinweis" id="ue-wahl"><span>Auswahl aus der Statistik: <b>${esc(auswahlText(UE.wahl, UE.jahr))}</b></span><span class="knopfreihe"><a class="b klein" href="#/statistik">Zur Statistik</a><button type="button" class="b klein" data-a="ueWahlWeg">Auswahl aufheben</button></span></div>` : ''}
     <p class="legende ue-legende${UE.leg ? ' auf' : ''}"><span class="ue-leg"><span class="q ok">Q</span> durchgeführt <span class="q plan">Q</span> Termin geplant <span class="q offen">Q</span> offen ohne Termin <span class="q strich">–</span> nicht erforderlich · </span>${mehrzahl(zeilen.length, 'Anlage', 'Anlagen')}${ohneV && UE.filter !== 'ehemalig' && UE.filter !== 'ohnevertrag' ? ` <span class="mut">(${ohneV} ohne Wartungsvertrag ausgeblendet – Filter „Ohne Wartungsvertrag“${zeilen.length ? ' <button type="button" class="b mini" data-a="ueOhneVertrag">anzeigen</button>' : ''})</span>` : ''}</p>`;
-  const leer = zeilen.length ? '' : `<p class="leer">${liste('anlage').length ? `Keine Anlage passt zur Suche.${ohneV && UE.filter !== 'ehemalig' && UE.filter !== 'ohnevertrag' ? ` ${ohneV === 1 ? 'Eine passende Anlage ohne Wartungsvertrag ist' : `${ohneV} passende Anlagen ohne Wartungsvertrag sind`} ausgeblendet – Filter „Ohne Wartungsvertrag“ wählen. <button type="button" class="b klein" data-a="ueOhneVertrag">anzeigen</button>` : ''}` : 'Noch keine Anlagen. Lege mit „Neuer Kunde / neue Anlage“ die erste an oder lies mit „Kundenliste importieren“ eine Kundenliste ein.'}</p>`;
+  const leer = zeilen.length ? '' : `<p class="leer">${liste('anlage').length ? `Keine Anlage passt zur ${UE.wahl || UE.tech || UE.typ || UE.filter ? 'Auswahl' : 'Suche'}.${ohneV && UE.filter !== 'ehemalig' && UE.filter !== 'ohnevertrag' ? ` ${ohneV === 1 ? 'Eine passende Anlage ohne Wartungsvertrag ist' : `${ohneV} passende Anlagen ohne Wartungsvertrag sind`} ausgeblendet – Filter „Ohne Wartungsvertrag“ wählen. <button type="button" class="b klein" data-a="ueOhneVertrag">anzeigen</button>` : ''}` : 'Noch keine Anlagen. Lege mit „Neuer Kunde / neue Anlage“ die erste an oder lies mit „Kundenliste importieren“ eine Kundenliste ein.'}</p>`;
   if (links) {      // Listenspalte: dieselben Einträge kompakt; die Wartungsfelder (qFeld) unverändert
     el.innerHTML = `${nbKopf('Übersicht', '<button class="b" data-a="qrScannen">QR scannen</button>', (F.volleSicht() ? '<button class="b" data-a="kundenImport">Kundenliste importieren</button>' : '') + (F.darf(1) && F.darfStamm('anlage') ? '<button class="b primaer" data-a="neueAnlage">＋ Neue Anlage</button>' : ''))}${werkzeug}
       <ul class="nb-eintraege" aria-label="Anlagen">${zeilen.slice(0, UE.max).map(({ a, o, k, qs, mg, au }) => `<li><a href="#/anlage/${a.id}" data-nb="${a.id}"${a.id === NB_WAHL ? ' aria-current="true"' : ''}>
@@ -608,6 +614,10 @@ A.ueSuche = el => tippen(UE, el.value, () => { if (!$('#ue-suche')) return; ueNe
 A.ueMehr = el => { UE.max = neueZahl(el); neuZeichnen(); };
 A.ueJahr = el => { UE.jahr = +el.value; ueNeu(); };
 A.ueTech = el => { UE.tech = el.value; ueNeu(); };
+A.ueTyp = el => { UE.typ = el.value; ueNeu(); };
+/** Sprung aus der Statistik: Filter der Übersicht setzen, Suche leeren, Seite öffnen */
+UI.uebersichtWaehlen = x => { Object.assign(UE, { max: ZEILEN, suche: '', sort: 'kunde' }, x); location.hash = '#/'; };
+A.ueWahlWeg = () => { Object.assign(UE, { wahl: null, jahr: new Date().getFullYear(), tech: '', typ: '', filter: '' }); ueNeu(); };
 A.ueFilter = el => { UE.filter = el.value; ueNeu(); };
 A.ueFilterAuf = () => { UE.auf = !UE.auf; uebersicht(listenOrt()); };      // Teil E (E1): Jahr, Techniker, Filter, Sortierung am Handy hinter einem Knopf
 A.ueLegende = () => { UE.leg = !UE.leg; uebersicht(listenOrt()); };
