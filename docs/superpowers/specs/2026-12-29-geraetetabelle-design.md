@@ -28,5 +28,5 @@ Auftrag Timon, 29.12.2026: Geräte an der Anlage und in Aufträgen in einer Tabe
 | Techniker-Auswahl der Termine ohne Namen für Vorlesehilfen | hoch | behoben |
 | Handy: Name der Zeile „Abschnitte“ wich vom sichtbaren Text ab | mittel | behoben |
 | Kontrast der kleinen Beschriftung in den Wartungsfeldern Q1 bis Q4 (4,37:1 hell, 4,05:1 dunkel, nötig 4,5:1) | mittel | behoben, freigegeben am 29.12.2026 |
-| Knöpfe je Meldegruppe am Handy 34 px hoch statt 44 px | gering | offen, Vorschau liegt beim Auftraggeber (29.12.2026) |
+| Knöpfe je Meldegruppe am Handy 34 px hoch statt 44 px | gering | bleibt so, Entscheidung des Auftraggebers vom 29.12.2026 |
 | Notdienst: Name des Dienstes für Vorlesehilfen weicht vom sichtbaren Text ab | gering | offen |
