@@ -63,7 +63,7 @@ export function toast(text, art = '') {
 // ---------- Dialoge (Popup-Fenster)
 let offen = [];
 let DLG_NR = 0;   // eindeutige Kennung der Überschrift: Vorlesehilfen nennen den Titel des Dialogs
-export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = null, okText = 'Speichern', abbrechen = 'Abbrechen', schliessbar = true, gefahr } = {}, nachOeffnen = null) {
+export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = null, okText = 'Speichern', abbrechen = 'Abbrechen', schliessbar = true, gefahr, start: erstes = '' } = {}, nachOeffnen = null) {
   return new Promise(res => {
     const d = document.createElement('dialog');
     d.className = 'dlg' + (breit ? ' breit' : ''); const tid = 'dlg-titel-' + (++DLG_NR); d.setAttribute('aria-labelledby', tid);
@@ -77,9 +77,9 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
     d.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault();
       const wert = e.submitter?.value || 'ok';
-      if (wert !== 'ok' || !beiOk) return fertig(wert);
+      if ((wert !== 'ok' && wert !== 'weiter') || !beiOk) return fertig(wert);
       const f = d.querySelector('.fehler'); f.textContent = '';
-      try { const r = await beiOk(d); if (r === false) return; fertig(r === undefined ? true : r); }
+      try { const r = await beiOk(d); if (r === false) return; fertig(wert === 'weiter' ? 'weiter' : r === undefined ? true : r); }   // „Speichern und nächstes“ (29.12.2026)
       catch (err) { f.textContent = err.message || String(err); }
     });
     // Lastenheft 16.12.2026 (1.2): Ohne Gefahr hat „OK“ den Fokus und Enter (auch im einzeiligen Feld) bestätigt; mit Gefahr (Löschen, Verwerfen …)
@@ -95,7 +95,8 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
     });
     d.setAttribute('tabindex', '-1');
     d.showModal();
-    const start = istGefahr ? d.querySelector('footer [data-zu]') : okKnopf;
+    // erstes (29.12.2026): beim Neuanlegen am PC gleich ins erste Feld
+    const start = istGefahr ? d.querySelector('footer [data-zu]') : (erstes && matchMedia('(hover:hover) and (pointer:fine)').matches && d.querySelector(erstes)) || okKnopf;
     (start || d).focus({ preventScroll: true });      // nicht ins erste Textfeld springen (am Handy ginge sofort die Tastatur auf); Tab bzw. Antippen führt hinein
     d._fertig = fertig;
     if (nachOeffnen) nachOeffnen(d);

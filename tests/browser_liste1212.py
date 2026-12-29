@@ -109,7 +109,7 @@ try:
             ok(pg); pg.wait_for_timeout(300)
             B = hol(pg, "a1")["bereiche"]; fw = [x for x in B if x["name"] == "Flur West"][0]
             L.pruefe(fw.get("eltern") == "b1" and "Hausmeister" in fw.get("notiz", "") and sorted(fw.get("geraete", [])) == ["netz:n1", "steuer:s1"] and fw.get("mg") == [2, 3], "Unterbereich mit Notizen, Geräten und Meldegruppen gespeichert", fw)
-            z = pg.locator("#tinhalt table.k-bereiche tbody tr")
+            z = pg.locator("#tinhalt .sl-zeile")
             L.pruefe(z.count() == 2 and z.nth(1).get_attribute("data-tiefe") == "1" and "Aufzug" in z.nth(1).inner_text() and "BMZ" in z.nth(1).inner_text() and "Hausmeister" in z.nth(1).inner_text(), "Baum: Unterbereich eingerückt unter „Erdgeschoss“, zeigt Geräte und Notiz", z.nth(1).inner_text())
             pg.locator('[data-a="berBearb"]').first.click(); d = pg.locator("dialog[open]")
             L.pruefe("Flur West" not in d.locator("#f-eltern option").all_text_contents(), "ein Bereich kann nicht unter seinen eigenen Unterbereich gehängt werden")
@@ -121,15 +121,15 @@ try:
             pg.goto(U.host + "/#/ibn/%s/anlage" % pid); pg.wait_for_selector("#ia-reiter")
             R = [t.strip() for t in pg.locator("#ia-reiter [data-a='iaReiter']").all_text_contents()]
             L.pruefe(R[:3] == ["Import & Zentrale", "Meldegruppen und Melder", "Ringe"] and {"Netzteile", "Steuergruppen", "Bereiche", "Geräte"} <= set(R), "Reiter je Abschnitt", R)
-            L.pruefe(pg.locator("#ia-matrix").count() == 1 and pg.locator('#iinhalt table[data-liste]').count() == 0, "erster Reiter zeigt nur Meldegruppen und Melder")
-            pg.locator("#ia-reiter [data-a='iaReiter']", has_text="Bereiche").click(); pg.wait_for_selector('#iinhalt table[data-liste="bereiche"]')
-            L.pruefe(pg.locator("#ia-matrix").count() == 0 and pg.locator('#iinhalt table[data-liste]').count() == 1, "Reiter „Bereiche“ zeigt nur die Bereiche")
+            L.pruefe(pg.locator("#ia-matrix").count() == 1 and pg.locator('#iinhalt .sl[data-liste]').count() == 0, "erster Reiter zeigt nur Meldegruppen und Melder")
+            pg.locator("#ia-reiter [data-a='iaReiter']", has_text="Bereiche").click(); pg.wait_for_selector('#iinhalt .sl[data-liste="bereiche"]')
+            L.pruefe(pg.locator("#ia-matrix").count() == 0 and pg.locator('#iinhalt .sl[data-liste]').count() == 1, "Reiter „Bereiche“ zeigt nur die Bereiche")
             pg.locator('.titelzeile [data-a="iaListeNeu"]').click(); d = pg.locator("dialog[open]"); d.locator("#f-name").fill("Technikraum"); d.locator("#f-eltern").select_option(label="Flur West"); d.locator("#f-notiz").fill("nur mit Begleitung")
             L.pruefe(d.locator("#f-mg").count() == 0 and d.locator("#gw-chips .gwchip").count() == 3, "Entwurf: Bereich mit Kacheln der Meldegruppen"); d.locator('.gwchip[data-mg="3"]').click(); ok(pg)
-            pg.wait_for_selector('#iinhalt table[data-liste="bereiche"] tr[data-tiefe="1"]')
+            pg.wait_for_selector('#iinhalt .sl[data-liste="bereiche"] .sl-zeile[data-tiefe="1"]')
             e = [v for k, v in hol(pg, pid).items() if k.startswith("el_bereiche_")]
             L.pruefe(len(e) == 1 and e[0].get("eltern") == B[0]["id"] and e[0].get("notiz") == "nur mit Begleitung" and e[0].get("mg") == [3], "Entwurf: Unterbereich unter einem Bestandsbereich mit Notiz und Meldegruppe", e)
-            kn = pg.locator('#iinhalt .titelzeile [data-a="iaListeNeu"]').bounding_box(); tb = pg.locator('#iinhalt table[data-liste="bereiche"]').bounding_box()
+            kn = pg.locator('#iinhalt .titelzeile [data-a="iaListeNeu"]').bounding_box(); tb = pg.locator('#iinhalt .sl[data-liste="bereiche"]').bounding_box()
             L.pruefe(kn["y"] + kn["height"] <= tb["y"] + 1, "„＋ Neu im Entwurf“ überlappt die Tabelle nicht (Foto 1)", [kn, tb])
             # Rückmeldung 13.12.2026: „In Inbetriebnahme holen“ über Kacheln und Felder statt Nummernlisten
             st = lambda mg: {k: v.get("status") for k, v in (hol(pg, pid).get("eg_%d" % mg) or {}).get("melder", {}).items()}

@@ -61,11 +61,13 @@ try:
         L.pruefe(pg.locator('#tinhalt [data-a="netzBearb"]').count() >= 1 and any(k.startswith("ov_") and "ohne Vorgang" in (v or {}).get("text", "") for k, v in hol(pg, "a1").items()), "1.4: Administrator „ohne Vorgang ändern“ → bearbeitbar, Vermerk an der Anlage")
 
         # ---------- 1.3 Zeilenklick
-        pg.locator("#tinhalt table.liste tbody tr").first.locator("td").first.click(); pg.wait_for_selector("dialog[open] [data-k=ort]")
-        L.pruefe(pg.locator("dialog[open] h2").inner_text().startswith("Netzteil"), "1.3: Klick in die Zelle „Standort“ öffnet „Netzteil bearbeiten“", pg.locator("dialog[open] h2").inner_text())
+        # Vorgabe Timon 29.12.2026: ein einfacher Klick klappt nur die Einzelheiten auf, Bearbeiten ist ein eigener Knopf in der Zeile
+        pg.locator("#tinhalt .sl-kopf").first.click(); pg.wait_for_selector("#tinhalt .sl-mehr:not([hidden])")
+        L.pruefe(pg.locator("dialog[open]").count() == 0, "29.12.: Klick auf die Zeile öffnet kein Bearbeiten"); pg.locator('#tinhalt [data-a="netzBearb"]').first.click(); pg.wait_for_selector("dialog[open] [data-k=ort]")
+        L.pruefe(pg.locator("dialog[open] h2").inner_text().startswith("Netzteil"), "1.3: Knopf „Bearbeiten“ öffnet „Netzteil bearbeiten“", pg.locator("dialog[open] h2").inner_text())
         pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')")
-        pg.locator("#tinhalt table.liste tbody tr").first.focus(); pg.keyboard.press("Enter"); pg.wait_for_selector("dialog[open] [data-k=ort]")
-        L.pruefe(pg.locator("dialog[open]").count() == 1, "1.3: Tab auf die Zeile + Enter öffnet sie"); pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')")
+        pg.locator('#tinhalt [data-a="netzBearb"]').first.focus(); pg.keyboard.press("Enter"); pg.wait_for_selector("dialog[open] [data-k=ort]")
+        L.pruefe(pg.locator("dialog[open]").count() == 1, "1.3: Tab auf „Bearbeiten“ + Enter öffnet"); pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')")
         pg.goto(U.host + "/#/einstellungen/techniker"); ruhe(pg)
         if pg.locator("#haupt input[data-pe]").count():
             pg.locator("#haupt input[data-pe]").first.click(); ruhe(pg)

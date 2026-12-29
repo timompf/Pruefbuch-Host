@@ -75,7 +75,7 @@ with sync_playwright() as p:
     # --- Bereiche, Auslösebedingung, Simulation, Zuweisen-Modus
     pg.goto(URL + "/#/anlage/a1/technik/bereiche"); frei(pg, "a1")
     pg.click("text=＋ Bereich"); pg.locator("dialog[open] #f-name").fill("Erdgeschoss"); pg.locator("dialog[open] #gw-von").fill("1"); pg.locator("dialog[open] #gw-bis").fill("2"); ok(pg)
-    expect(pg.locator("td", has_text="Erdgeschoss")).to_be_visible()
+    expect(pg.locator(".sl-name", has_text="Erdgeschoss")).to_be_visible()
     pg.goto(URL + "/#/anlage/a1/matrix")
     # 16.12.2026 (3.3): Zuordnung statt Klick-Matrix; 2-Gruppen-Abhängigkeit statt UND
     pg.click('[data-a="smNeu"]'); d = pg.locator("dialog[open]"); d.locator('[data-sm-st="s1"]').check(); d.locator('[data-a="smMgPlus"]').click(); d.locator(".sm-mg").last.fill("1")

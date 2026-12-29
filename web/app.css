@@ -737,8 +737,6 @@ table.liste:not(.karten) td.aktionen>.b,table.liste:not(.karten) td.aktion>.b{ma
 .ibfeld>.b.mini[data-a="ibOk"]:focus-visible{outline:3px solid var(--akzent,#1565c0);outline-offset:2px}
 h3.ib-unter{margin-top:22px}
 /* Bereiche als Baum; Geräte je Bereich; Inbetriebnahme › Anlage mit Unterreitern (Foto 1) */
-table.k-bereiche .ber-name{display:inline-block}table.k-bereiche td.ber-notiz{white-space:pre-line;max-width:28rem}
-table.k-bereiche td.aktionen{white-space:nowrap}
 .ber-geraete{display:flex;flex-direction:column;gap:8px}.ber-gruppe{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}.ber-gruppe>small{flex-basis:100%}
 #ia-inhalt>.titelzeile{align-items:center;margin:14px 0 10px}#ia-inhalt>.titelzeile>h3{margin:0}
 #ia-matrix .mzeile{grid-template-columns:minmax(0,17rem) 1fr}
@@ -781,7 +779,7 @@ table.k-mg tr.gewaehlt>td{background:var(--akzent-h)}
 .mwchip{min-width:38px;height:34px;border:1px solid var(--linie);border-radius:5px;background:var(--flaeche);color:var(--text);font:600 .82rem system-ui;cursor:pointer}
 .mwchip.neu{border-color:var(--gruen);background:var(--gruen-h);color:var(--gruen)}.mwchip.weg{text-decoration:line-through;background:var(--rot-h);border-color:var(--rot);color:var(--rot)}
 .mw-neu,.gs-reihe{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.mw-neu label,.gs-reihe label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-fieldset.gs-reihe{margin-bottom:10px;flex-direction:row;justify-content:flex-start;align-items:center;text-align:left}fieldset.gs-reihe input,fieldset.gs-reihe select{width:auto}table.gs-tabelle input,table.gs-tabelle select{width:100%;min-width:0;box-sizing:border-box}table.gs-tabelle td:nth-child(1){width:5.5rem}table.gs-tabelle td:nth-child(2){width:5rem}table.gs-tabelle td:nth-child(6){width:2.6rem}
+fieldset.gs-reihe{margin-bottom:10px;flex-direction:row;justify-content:flex-start;align-items:center;text-align:left}fieldset.gs-reihe input,fieldset.gs-reihe select{width:auto}table.gs-tabelle input,table.gs-tabelle select{width:100%;min-width:0;box-sizing:border-box}table.gs-tabelle:not(.mz-tabelle) td:nth-child(1){width:5.5rem}table.gs-tabelle:not(.mz-tabelle) td:nth-child(2){width:5rem}table.gs-tabelle:not(.mz-tabelle) td:nth-child(6){width:2.6rem}
 /* Liste 14.12.2026 (A3): Löschen am rechten Rand, abgesetzt von „Bearbeiten“; Mail-Knöpfe antippbar */
 .mgl-weg{justify-content:flex-end}.mgl-name.weg,.mgl-weg{border-top:1px solid var(--linie);padding-top:8px}
 .b.mini.mailknopf{font-size:1.25rem;min-width:max(2.25rem,36px);min-height:max(2.25rem,36px)}
@@ -1072,6 +1070,10 @@ input.unbekannt{outline:2px dashed #c77700}
 /* Steuergruppen als Liste (Vorgabe Timon 29.12.2026): je Gruppe eine Zeile, Klick klappt die Einzelheiten auf; schmal (Handy, „Nebeneinander“) untereinander */
 .sl{container-type:inline-size;--sl-spalten:minmax(0,2.3fr) minmax(0,1.5fr) minmax(0,1.6fr) minmax(0,1.2fr) 1rem}
 .sl-kopfzeile,.sl-kopf{display:grid;grid-template-columns:var(--sl-spalten);gap:4px 14px;align-items:start;padding:9px 12px}
+.sl-kopfzeile{padding-right:calc(12px + 7.6rem);}.sl-reihe{display:grid;grid-template-columns:minmax(0,1fr) 7.6rem;align-items:start}.sl-bearb{padding:8px 12px 8px 0;text-align:right}
+.sl-zeile[data-tiefe] .sl-name{padding-left:calc(var(--sl-tiefe)*1.25rem)}.sl .ber-notiz{white-space:pre-line}.sl-hinweis{margin:8px 0}
+.unterreiter a[data-zahl]::after{content:" " attr(data-zahl);font-variant-numeric:tabular-nums;font-size:.86rem;opacity:.85}.ia-weiter{margin:16px 0 0;text-align:right}
+.mz-tabelle th.breit{width:30%}.mz-tabelle th.schmal{width:5.5rem}.mz-tabelle th.wahl{width:13rem}.mz-tabelle.karten td.breit{width:100%;grid-column:1/-1}.mz-tabelle td.weg::before{white-space:nowrap}.mz-tabelle input,.mz-tabelle select{width:100%;min-width:0}.mz-tabelle td.weg{width:2.6rem}
 .sl-kopfzeile{font-size:.86rem;font-weight:600;color:var(--mut);padding-block:4px}
 .sl-gruppe>h3{margin:12px 0 4px}.sl-gruppe>h3 small{font-weight:400}
 .sl-kopfzeile+.sl-gruppe>h3{margin-top:2px}
@@ -1079,7 +1081,7 @@ input.unbekannt{outline:2px dashed #c77700}
 .sl-zeile+.sl-zeile{border-top:1px solid var(--linie)}
 .sl-kopf{width:100%;min-height:44px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:var(--radius)}
 .sl-kopf:focus-visible{outline-offset:-2px}
-@media (hover:hover){.sl-kopf:hover{background:color-mix(in srgb,var(--text) 6%,var(--flaeche))}}
+@media (hover:hover){.sl-reihe:hover{background:color-mix(in srgb,var(--text) 6%,var(--flaeche))}}
 .sl-kopf>span{min-width:0;overflow-wrap:anywhere}.sl-name small{display:block;font-size:.86rem}
 .sl-nr{color:var(--mut);font-variant-numeric:tabular-nums;margin-right:2px}
 .sl-zelle{font-size:.93rem;position:relative}.sl-titel{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.sl-zelle small{white-space:nowrap}
@@ -1089,7 +1091,7 @@ input.unbekannt{outline:2px dashed #c77700}
 .sl-mehr{padding:2px 12px 12px}.sl-daten{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:8px 14px;margin:6px 0}.sl-daten dt{color:var(--mut);font-size:.86rem}.sl-daten dd{margin:0;overflow-wrap:anywhere}.sl-orte{margin:8px 0}.sl-orte .schlicht{columns:16rem;column-gap:14px}.sl-mehr .sl-orte ul.schlicht:not(.kd-liste)>li{break-inside:avoid;border:0;padding:3px 0}.sl-knoepfe{margin-top:10px}.sl-knoepfe .gefahr{margin-left:auto}.sl-liste:last-child{margin-bottom:10px}
 .sl-weg .sl-name b{text-decoration:line-through}
 .sl .b.schalter[aria-pressed=true]{background:var(--akzent);border-color:var(--akzent);color:var(--akzent-t)}
-@container (max-width:680px){.sl-kopfzeile{display:none}.sl-kopf{grid-template-columns:minmax(0,1fr) 1rem}.sl-name{grid-column:1}.sl-zelle{grid-column:1;display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:0 8px}.sl-titel{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;color:var(--mut)}.sl-pfeil{grid-column:2;grid-row:1}.sl-knoepfe .b{min-height:44px;margin-left:0}.sl-werkzeug .b{min-height:44px}}
+@container (max-width:680px){.sl-kopfzeile{display:none}.sl-reihe{grid-template-columns:minmax(0,1fr)}.sl-bearb{padding:0 12px 10px;text-align:left}.sl-bearb:empty{display:none}.sl-bearb .b{min-height:44px}.sl-zelle.leer{display:none}.sl-kopf{grid-template-columns:minmax(0,1fr) 1rem}.sl-name{grid-column:1}.sl-zelle{grid-column:1;display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:0 8px}.sl-titel{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;color:var(--mut)}.sl-pfeil{grid-column:2;grid-row:1}.sl-knoepfe .b{min-height:44px;margin-left:0}.sl-werkzeug .b{min-height:44px}}
 /* Dialog „Steuergruppe“: gegliedert, Felder je nach Art und Ausgang */
 .sd{display:grid;gap:14px}.sd-teil{border:0;padding:0;margin:0;min-width:0}.sd-teil[hidden],.sd .feld[hidden]{display:none}.sd-teil>legend{font-weight:700;padding:0;margin-bottom:6px}
 .sd-teil+.sd-teil{border-top:1px solid var(--linie);border-radius:0;padding-top:4px}.sd-teil+.sd-teil>legend{float:left;width:100%;padding-top:8px}.sd-teil+.sd-teil>.raster{clear:both}

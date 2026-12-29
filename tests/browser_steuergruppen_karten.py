@@ -24,7 +24,7 @@ try:
         L.pruefe("alle MG" in pg.inner_text(Z("s2")), "ohne Zuordnung: Text „Auslösung durch“")
         pg.click(Z("s1") + " .sl-kopf"); k1 = pg.inner_text(Z("s1"))
         L.pruefe(pg.locator("dialog[open]").count() == 0 and "Ring 1" in k1 and "Flur rechts" in k1 and pg.get_attribute(Z("s1") + " .sl-kopf", "aria-expanded") == "true", "einfacher Klick klappt die Einzelheiten auf, öffnet keinen Dialog", k1)
-        L.pruefe(pg.locator(Z("s1") + " .sl-knoepfe [data-a]").evaluate_all("K => K.map(k => k.dataset.a)") == ["steuerBearb", "steuerKopie", "sgMatrix", "steuerWeg"], "Knöpfe: Bearbeiten, Kopieren, Steuermatrix, Löschen")
+        L.pruefe(pg.locator(Z("s1") + " .sl-knoepfe [data-a]").evaluate_all("K => K.map(k => k.dataset.a)") == ["steuerKopie", "sgMatrix", "steuerWeg"] and pg.locator(Z("s1") + " .sl-bearb [data-a=steuerBearb]").count() == 1, "„Bearbeiten“ in der Zeile; aufgeklappt Kopieren, Steuermatrix, Löschen")
         pg.click(Z("s1") + " .sl-kopf"); L.pruefe("Ring 1" not in pg.inner_text(Z("s1")), "zweiter Klick klappt zu")
         # Angaben fehlen
         pg.click('[data-a="slFehlt"]'); L.pruefe(pg.locator("#sg-uebersicht .sl-zeile:visible").count() == 4 and pg.get_attribute('[data-a="slFehlt"]', "aria-pressed") == "true", "„Angaben fehlen“ zeigt unvollständige Gruppen (ohne Angabe, was der Ausgang schaltet)"); pg.click('[data-a="slFehlt"]')

@@ -45,7 +45,7 @@ with sync_playwright() as p:
     pg.click("text=＋ Netzteil"); d = pg.locator("dialog[open]")
     d.locator("#f-ort").fill("Unterverteiler"); d.locator("#f-ah").select_option("7"); d.locator("#f-anz").fill("2"); d.locator("#f-ub").select_option("24")
     d.locator("#f-din").select_option("72"); d.locator("#f-ir").fill("100"); d.locator("#f-ia").fill("400"); d.locator("#f-einbau").fill("2020-01-15"); ok(pg)
-    expect(pg.locator("td", has_text="Akkutausch fällig").first).to_be_visible()
+    expect(pg.locator(".sl-zeile", has_text="Unterverteiler").get_by_text("fällig seit 15.01.2024").first).to_be_visible()
 
     # Prüfung 1: Q4, Melderprüfung zeigt übernommene Prüfmarken Q1
     pg.goto(URL + "/#/anlage/a1"); pg.click("#an-haupt"); ok(pg)
