@@ -46,7 +46,7 @@ try:
             # Rückmeldung 13.12.2026: Tab läuft durch alle Felder der Zeile, dann zur nächsten Antwort
             weg = []
             for _ in range(4): pg.keyboard.press("Tab"); weg.append(aktiv(pg))
-            L.pruefe(weg == [["BUTTON", "e4", "Nicht OK"], ["INPUT", "e4", "e"], ["INPUT", "e4", "bem"], ["BUTTON", "e5", "OK"]], "Tab: OK → Nicht OK → anderes Ergebnis → Bemerkung → nächste Antwort", weg)
+            L.pruefe(weg == [["BUTTON", "e4", "Nicht OK"], ["INPUT", "e4", "e"], ["TEXTAREA", "e4", "bem"], ["BUTTON", "e5", "OK"]], "Tab: OK → Nicht OK → anderes Ergebnis → Bemerkung → nächste Antwort", weg)
             pg.keyboard.press("n")
             warte(pg, "document.querySelector('#iinhalt [data-id=\"e5\"][data-e=\"Nicht OK\"]').classList.contains('rot')")
             L.pruefe(hol(pg, pid)["i_energie"]["e5"]["e"] == "Nicht OK" and aktiv(pg)[1] == "e5", "Taste N setzt „Nicht OK“", aktiv(pg))
@@ -54,16 +54,16 @@ try:
             for _ in range(40):
                 pg.keyboard.press("Tab"); weg.append(aktiv(pg))
                 if weg[-1] == ["INPUT", "ul", "wert"]: break
-            L.pruefe(weg[-1] == ["INPUT", "ul", "wert"] and ["INPUT", "e5", "bem"] in weg and not any(x is None or x[0] == "BODY" for x in weg), "Tab erreicht über die Bemerkungen den Messwert des Netzteils", weg)
+            L.pruefe(weg[-1] == ["INPUT", "ul", "wert"] and ["TEXTAREA", "e5", "bem"] in weg and not any(x is None or x[0] == "BODY" for x in weg), "Tab erreicht über die Bemerkungen den Messwert des Netzteils", weg)
             pg.keyboard.type("27,3"); weg = []
             for _ in range(6):
                 pg.keyboard.press("Tab"); pg.wait_for_timeout(150); weg.append(aktiv(pg))
                 if weg[-1] == ["INPUT", "ir", "wert"]: break
             warte(pg, "(document.querySelector('#iinhalt input[data-id=\"ul\"]') || {}).value === '27,3'")
-            L.pruefe(weg == [["INPUT", "ul", "bem"], ["INPUT", "ir", "wert"]] and hol(pg, pid)["i_netz"]["n1"]["ul"]["wert"] == "27,3", "Messwert gespeichert; Tab führt über die Bemerkung zum nächsten Messwert", weg)
+            L.pruefe(weg == [["TEXTAREA", "ul", "bem"], ["INPUT", "ir", "wert"]] and hol(pg, pid)["i_netz"]["n1"]["ul"]["wert"] == "27,3", "Messwert gespeichert; Tab führt über die Bemerkung zum nächsten Messwert", weg)
             # Tab aus einem Textfeld in das nächste Feld derselben Zeile: gespeichert wird beim Verlassen, der Fokus bleibt im Zielfeld
             pg.locator('#iinhalt input.anders[data-id="e4"]').focus(); pg.keyboard.type("entfällt"); pg.keyboard.press("Tab"); pg.wait_for_timeout(350)
-            L.pruefe(aktiv(pg) == ["INPUT", "e4", "bem"] and hol(pg, pid)["i_energie"]["e4"]["e"] == "entfällt", "Tab von „anderes Ergebnis“ in die Bemerkung derselben Zeile hält den Fokus", aktiv(pg))
+            L.pruefe(aktiv(pg) == ["TEXTAREA", "e4", "bem"] and hol(pg, pid)["i_energie"]["e4"]["e"] == "entfällt", "Tab von „anderes Ergebnis“ in die Bemerkung derselben Zeile hält den Fokus", aktiv(pg))
             pg.keyboard.type("siehe Notiz"); pg.keyboard.press("Tab"); pg.wait_for_timeout(350)
             L.pruefe(aktiv(pg) == ["BUTTON", "e5", "OK"] and hol(pg, pid)["i_energie"]["e4"]["bem"] == "siehe Notiz", "Tab aus der Bemerkung führt zur nächsten Antwort", aktiv(pg))
             st = pg.inner_text('.seitenmenue a[data-reiter="energie"] .stand')

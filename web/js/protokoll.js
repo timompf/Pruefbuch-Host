@@ -2,7 +2,7 @@
 // Die Fassung beim Abschließen wird im Datensatz gespeichert und danach unverändert angezeigt.
 import * as ZF from './zusammenfassung.js';
 import * as MP from './melderpruefung.js';
-import { esc, de, komma, zahl, bereiche } from './kern.js';
+import { esc, escz, de, komma, zahl, bereiche } from './kern.js';
 import { hol, liste } from './speicher.js';
 import * as F from './fach.js';
 import * as ST from './stamm.js';
@@ -76,11 +76,11 @@ export function pruefungTeile(p) {
   h += zeigeZusatz('kopf');
   const ue = p.ue || {};
   if (ue.ohne) h += '<h2>Ab- und Anmeldung der Übertragungseinrichtung</h2><p>Die ÜE wurde nicht abgeschaltet.</p>';
-  else if ((p.ueab || []).length) h += `<h2>Ab- und Anmeldung der Übertragungseinrichtung</h2><table><tr><th>Abgemeldet</th><th>Angemeldet</th><th>bei</th><th>Bemerkung</th></tr>${p.ueab.map(z => `<tr><td>${de(z.ab?.replace('T', ' '))}</td><td>${de(z.an?.replace('T', ' ')) || '<span class="rot">nicht angemeldet</span>'}</td><td>${esc(z.stelle || '–')}</td><td>${esc(z.bem || z.ersatz || '')}</td></tr>`).join('')}</table>
+  else if ((p.ueab || []).length) h += `<h2>Ab- und Anmeldung der Übertragungseinrichtung</h2><table><tr><th>Abgemeldet</th><th>Angemeldet</th><th>bei</th><th>Bemerkung</th></tr>${p.ueab.map(z => `<tr><td>${de(z.ab?.replace('T', ' '))}</td><td>${de(z.an?.replace('T', ' ')) || '<span class="rot">nicht angemeldet</span>'}</td><td>${esc(z.stelle || '–')}</td><td>${escz(z.bem || z.ersatz || '')}</td></tr>`).join('')}</table>
     <p>Ersatzmaßnahme: ${esc(ue.ersatz || '–')} · Zustimmung des Betreibers: ${ue.zustimmung ? 'ja' : 'nein'}</p>`;
   const B = p.bloeckeListe || (p.punkteListe ? null : F.bloecke(a, p.art, { alle: true }));      // mit den Punkten nicht vorhandener Geräte (stehen als „Nicht vorhanden“ im Protokoll)
   h += '<h2>Prüfpunkte</h2>';
-  const zeile = (x) => { const e = p.punkte?.[x.id]?.e ? p.punkte[x.id] : F.punktFehlt(a, x) ? { e: 'Nicht vorhanden' } : p.punkte?.[x.id] || {}; return `<tr><td>${esc(x.n)}</td><td class="${F.KAT.mangelstatus.includes(e.e) ? 'rot' : ''}">${esc(e.e || 'nicht beantwortet')}</td><td>${esc(e.bem || '')}</td></tr>`; };
+  const zeile = (x) => { const e = p.punkte?.[x.id]?.e ? p.punkte[x.id] : F.punktFehlt(a, x) ? { e: 'Nicht vorhanden' } : p.punkte?.[x.id] || {}; return `<tr><td>${esc(x.n)}</td><td class="${F.KAT.mangelstatus.includes(e.e) ? 'rot' : ''}">${esc(e.e || 'nicht beantwortet')}</td><td>${escz(e.bem || '')}</td></tr>`; };
   if (B) h += B.map(b => `<h3>${esc(b.titel)}</h3><table><tr><th style="width:55%">Prüfpunkt</th><th style="width:18%">Ergebnis</th><th>Bemerkung</th></tr>${b.punkte.map(zeile).join('')}</table>`).join('');
   else h += `<table><tr><th style="width:55%">Prüfpunkt</th><th style="width:18%">Ergebnis</th><th>Bemerkung</th></tr>${p.punkteListe.map(zeile).join('')}</table>`;
   h += zeigeZusatz('w3');
@@ -102,20 +102,20 @@ export function pruefungTeile(p) {
   }
   if ((a.netz || []).length && F.notstromDa(a)) h += `<h2>Netzteile und Akkus</h2><table><tr><th>Standort</th><th>Akku</th><th>Einbau</th><th>U<sub>L</sub> V</th><th>U<sub>A</sub> V</th><th>I<sub>R</sub> mA</th><th>I<sub>A</sub> mA</th><th>Temp. °C</th><th>Überbrückung</th></tr>${(a.netz || []).map(n => { const w = { ...n, ...(p.netz?.[n.id] || {}) }, ub = F.ueberbrueckung(w), st = ub.h;
     return `<tr><td>${esc(n.ort)}</td><td>${esc(F.akkuName(n))} ${n.anz ? esc(n.anz) + '×' : ''}${esc(n.ah || '')} Ah</td><td>${de(w.einbau)}</td>${['ul', 'ua', 'ir', 'ia', 'temp'].map(f => `<td>${esc(p.netz?.[n.id]?.[f] ?? '–')}</td>`).join('')}<td class="${st !== null && zahl(n.din) && st < zahl(n.din) ? 'rot' : ''}">${st === null ? esc(F.ueberbrueckungText(w)) : komma(st, 1) + ' h' + (ub.richtwert ? ' (Richtwert: I<sub>A</sub> = 2 × I<sub>R</sub>)' : '')} (Soll ${esc(n.din || '–')} h)</td></tr>`; }).join('')}</table>`;
-  if ((a.bereiche || []).length && p.bau) h += `<h2>Bauliche Änderungen je Bereich</h2><table><tr><th>Bereich</th><th>Ergebnis</th><th>Bemerkung</th></tr>${a.bereiche.map(b => { const e = p.bau[b.id] || {}; return `<tr><td>${esc(b.name)}</td><td class="${e.e === 'm' ? 'rot' : ''}">${esc({ u: 'unverändert', a: 'angepasst', m: 'Mangel', k: 'zu prüfen durch den Kunden' }[e.e] || 'nicht beantwortet')}</td><td>${esc(e.n || '')}</td></tr>`; }).join('')}</table>`;
-  if ((a.steuer || []).length && F.typInfo(a.typ).steuer) h += `<h2>Steuergruppen</h2><table><tr><th>Steuergruppe</th><th>Art</th><th>Ergebnis</th><th>Bemerkung</th></tr>${a.steuer.map(s => { const e = p.steuer?.[s.id] || {}; return `<tr><td>${esc(s.gruppe)}</td><td>${esc(s.art || '')}</td><td class="${F.KAT.mangelstatus.includes(e.e) ? 'rot' : ''}">${esc(F.steuerGesamt(s, e) || 'nicht beantwortet')}${F.steuerEinheiten(s).length > 1 ? `<br><small>${F.steuerEinheiten(s).map(u => `${u.n}${u.ort ? ' ' + esc(u.ort) : ''}: ${esc(e.einheiten?.[u.n] || '–')}`).join('; ')}</small>` : ''}</td><td>${esc(e.bem || '')}${e.kette ? `${e.bem ? '<br>' : ''}<small>Funktionale Kette vollständig geprüft</small>` : ''}</td></tr>`; }).join('')}</table>`;
+  if ((a.bereiche || []).length && p.bau) h += `<h2>Bauliche Änderungen je Bereich</h2><table><tr><th>Bereich</th><th>Ergebnis</th><th>Bemerkung</th></tr>${a.bereiche.map(b => { const e = p.bau[b.id] || {}; return `<tr><td>${esc(b.name)}</td><td class="${e.e === 'm' ? 'rot' : ''}">${esc({ u: 'unverändert', a: 'angepasst', m: 'Mangel', k: 'zu prüfen durch den Kunden' }[e.e] || 'nicht beantwortet')}</td><td>${escz(e.n || '')}</td></tr>`; }).join('')}</table>`;
+  if ((a.steuer || []).length && F.typInfo(a.typ).steuer) h += `<h2>Steuergruppen</h2><table><tr><th>Steuergruppe</th><th>Art</th><th>Ergebnis</th><th>Bemerkung</th></tr>${a.steuer.map(s => { const e = p.steuer?.[s.id] || {}; return `<tr><td>${esc(s.gruppe)}</td><td>${esc(s.art || '')}</td><td class="${F.KAT.mangelstatus.includes(e.e) ? 'rot' : ''}">${esc(F.steuerGesamt(s, e) || 'nicht beantwortet')}${F.steuerEinheiten(s).length > 1 ? `<br><small>${F.steuerEinheiten(s).map(u => `${u.n}${u.ort ? ' ' + esc(u.ort) : ''}: ${esc(e.einheiten?.[u.n] || '–')}`).join('; ')}</small>` : ''}</td><td>${escz(e.bem || '')}${e.kette ? `${e.bem ? '<br>' : ''}<small>Funktionale Kette vollständig geprüft</small>` : ''}</td></tr>`; }).join('')}</table>`;
   const t = F.typInfo(a.typ);
   for (const s of t.seiten.filter(s => s.pruefen)) {
     const rows = (a.geraete || {})[s.id] || []; if (!rows.length) continue;
     const hf = t.felder.find(f => f.bereich === s.id && f.haupt) || t.felder.find(f => f.bereich === s.id);
-    h += `<h2>${esc(s.titel)}</h2><table><tr><th>${esc(hf?.name || 'Eintrag')}</th><th>Ergebnis</th><th>Bemerkung</th></tr>${rows.map(r => { const e = p.geraete?.[`${s.id}_${r.id}`] || {}; return `<tr><td>${esc(r[hf?.id] || '')}</td><td class="${F.KAT.mangelstatus.includes(e.e) ? 'rot' : ''}">${esc(F.steuerGesamt(s, e) || 'nicht beantwortet')}${F.steuerEinheiten(s).length > 1 ? `<br><small>${F.steuerEinheiten(s).map(u => `${u.n}${u.ort ? ' ' + esc(u.ort) : ''}: ${esc(e.einheiten?.[u.n] || '–')}`).join('; ')}</small>` : ''}</td><td>${esc(e.bem || '')}${e.kette ? `${e.bem ? '<br>' : ''}<small>Funktionale Kette vollständig geprüft</small>` : ''}</td></tr>`; }).join('')}</table>`;
+    h += `<h2>${esc(s.titel)}</h2><table><tr><th>${esc(hf?.name || 'Eintrag')}</th><th>Ergebnis</th><th>Bemerkung</th></tr>${rows.map(r => { const e = p.geraete?.[`${s.id}_${r.id}`] || {}; return `<tr><td>${esc(r[hf?.id] || '')}</td><td class="${F.KAT.mangelstatus.includes(e.e) ? 'rot' : ''}">${esc(F.steuerGesamt(s, e) || 'nicht beantwortet')}${F.steuerEinheiten(s).length > 1 ? `<br><small>${F.steuerEinheiten(s).map(u => `${u.n}${u.ort ? ' ' + esc(u.ort) : ''}: ${esc(e.einheiten?.[u.n] || '–')}`).join('; ')}</small>` : ''}</td><td>${escz(e.bem || '')}${e.kette ? `${e.bem ? '<br>' : ''}<small>Funktionale Kette vollständig geprüft</small>` : ''}</td></tr>`; }).join('')}</table>`;
   }
   const offeneM = liste('mangel', m => m.anlage === a.id && F.istOffen(m)), abgestellt = Object.keys(p.abgestellt || {}).map(hol).filter(Boolean);
-  h += `<h2>Mängel</h2>${offeneM.length ? `<table><tr><th>Ort</th><th>Mangel</th><th>Festgestellt</th></tr>${offeneM.map(m => `<tr><td>${esc(F.mangelOrt(m))}</td><td>${esc(m.text)}${m.pruefung === p.id ? ' <b>(neu)</b>' : ''}</td><td>${de(m.datum)} ${esc(m.von || '')}</td></tr>`).join('')}</table>` : '<p>Keine offenen Mängel.</p>'}
-    ${abgestellt.length ? `<h3>In dieser Prüfung abgestellt</h3><table>${abgestellt.map(m => `<tr><td>${esc(F.mangelOrt(m))}</td><td>${esc(m.text)}</td><td>${esc(p.abgestellt[m.id]?.bem || '')}</td></tr>`).join('')}</table>` : ''}`;
+  h += `<h2>Mängel</h2>${offeneM.length ? `<table><tr><th>Ort</th><th>Mangel</th><th>Festgestellt</th></tr>${offeneM.map(m => `<tr><td>${esc(F.mangelOrt(m))}</td><td>${escz(m.text)}${m.pruefung === p.id ? ' <b>(neu)</b>' : ''}</td><td>${de(m.datum)} ${esc(m.von || '')}</td></tr>`).join('')}</table>` : '<p>Keine offenen Mängel.</p>'}
+    ${abgestellt.length ? `<h3>In dieser Prüfung abgestellt</h3><table>${abgestellt.map(m => `<tr><td>${esc(F.mangelOrt(m))}</td><td>${escz(m.text)}</td><td>${escz(p.abgestellt[m.id]?.bem || '')}</td></tr>`).join('')}</table>` : ''}`;
   const tx = p.texte || {};
   const pl = p.plaus || [];
-  if (pl.length) h += `<h2>Hinweise der Plausibilitätsprüfung</h2>${pl.map(x => `<p class="${x.ok ? '' : 'rot'}">${esc(x.text)} <span class="mut">(${esc(x.quelle || '')})</span><br><span class="mut">${esc(x.ok ? plausText(x) : 'Nicht als zulässige Abweichung bestätigt.')}</span></p>`).join('')}`;
+  if (pl.length) h += `<h2>Hinweise der Plausibilitätsprüfung</h2>${pl.map(x => `<p class="${x.ok ? '' : 'rot'}">${esc(x.text)} <span class="mut">(${esc(x.quelle || '')})</span><br><span class="mut">${escz(x.ok ? plausText(x) : 'Nicht als zulässige Abweichung bestätigt.')}</span></p>`).join('')}`;
   const bemerk = [tx.notiz, protokollText(notizenAusPruefung(p))].filter(x => String(x || '').trim()).join('\n');   // 29.12.2026: angehakte Bemerkungen auch bei Wartung und Inspektion
   h += `<h2>Abschluss</h2><div class="grid"><div><b>Veränderte Umgebung:</b> ${esc(tx.umgebung || '–')}</div><div><b>Veränderte Überwachung:</b> ${esc(tx.ueberwachung || '–')}</div><div><b>Veränderte Nutzung:</b> ${esc(tx.nutzung || '–')}</div><div><b>Anlagenzustand:</b> <span class="${p.zustand && p.zustand !== F.KAT.zustandGut ? 'rot' : ''}">${esc(p.zustand || '–')}</span></div></div>${bemerk ? `<p><b>Bemerkungen:</b> ${esc(bemerk).replace(/\n/g, '<br>')}</p>` : ''}${zeigeZusatz('abschluss')}`;
   const inhalt = h, html = seite(`${titel} ${a.bez || ''} ${de(p.datum)}`, kopfH + h.replace(/^<div class="storno">[\s\S]*?<\/div>/, '') + sigs(p.unterschriften, [['techniker', 'Techniker'], ['betreiber', 'Betreiber']]));
@@ -128,7 +128,7 @@ function altHtml(p, a) {
   const kv = Object.entries({ ...tx, ...(x.zusatz || {}) }).filter(([, v]) => typeof v === 'string' && v.trim());
   if (kv.length) h += `<h2>Angaben</h2><table>${kv.map(([kk, v]) => `<tr><th style="width:35%">${esc(NAMEN[kk] || kk)}</th><td>${esc(v)}</td></tr>`).join('')}</table>`;
   if (x.ueab?.ohne) h += '<p><b>Übertragungseinrichtung:</b> nicht abgeschaltet.</p>';
-  else if (x.ueab?.liste?.length) h += `<h2>Ab- und Anmeldung der Übertragungseinrichtung</h2><table><tr><th>Abgemeldet</th><th>Angemeldet</th><th>bei</th><th>Bemerkung</th></tr>${x.ueab.liste.map(z => `<tr><td>${de(z.abd)} ${esc(z.abz || '')}</td><td>${de(z.and)} ${esc(z.anz || '')}</td><td>${esc(z.stelle || '–')}</td><td>${esc(z.bem || '')}</td></tr>`).join('')}</table><p>Ersatzmaßnahme: ${esc(x.ueab.ersatz || '–')} · Zustimmung des Betreibers: ${x.ueab.zustimmung ? 'ja' : 'nein'}</p>`;
+  else if (x.ueab?.liste?.length) h += `<h2>Ab- und Anmeldung der Übertragungseinrichtung</h2><table><tr><th>Abgemeldet</th><th>Angemeldet</th><th>bei</th><th>Bemerkung</th></tr>${x.ueab.liste.map(z => `<tr><td>${de(z.abd)} ${esc(z.abz || '')}</td><td>${de(z.and)} ${esc(z.anz || '')}</td><td>${esc(z.stelle || '–')}</td><td>${escz(z.bem || '')}</td></tr>`).join('')}</table><p>Ersatzmaßnahme: ${esc(x.ueab.ersatz || '–')} · Zustimmung des Betreibers: ${x.ueab.zustimmung ? 'ja' : 'nein'}</p>`;
   if (Array.isArray(x.pliste) && Array.isArray(x.punkte)) h += `<h2>Prüfpunkte</h2><table><tr><th style="width:60%">Prüfpunkt</th><th>Ergebnis</th></tr>${x.pliste.map((pp, i) => `<tr><td>${esc(pp.name || pp.n || pp.id)}</td><td>${esc(x.punkte[i] ?? '')}</td></tr>`).join('')}</table>`;
   if (Array.isArray(x.melder) && x.melder.length) h += `<h2>Bemerkungen an Meldern</h2><ul>${x.melder.map(m => `<li>${esc(m)}</li>`).join('')}</ul>`;
   if (Array.isArray(x.maengel) && x.maengel.length) h += `<h2>Mängel</h2><ul>${x.maengel.map(m => `<li>${esc(typeof m === 'string' ? m : m.text || JSON.stringify(m))}</li>`).join('')}</ul>`;
@@ -143,7 +143,7 @@ export const IBN_ZUSATZ = [];
 /** Auftrag 13.12.2026: Bemerkungen zu Meldern und alle „Prüfen nicht möglich“ / „nicht prüfpflichtig“ als Tabelle */
 function melderBemerkungen(M, E) {
   const Z = MP.bemerkungsZeilen(M, E);
-  return Z.length ? `<table class="melder-bem"><tr><th style="width:28%">Melder</th><th style="width:24%">Ergebnis</th><th>Bemerkung</th></tr>${Z.map(z => `<tr><td>${esc(z.wo)}</td><td class="${z.e === 'mangel' ? 'rot' : ''}">${esc(z.ergebnis)}</td><td>${esc(z.bem)}</td></tr>`).join('')}</table>` : '';
+  return Z.length ? `<table class="melder-bem"><tr><th style="width:28%">Melder</th><th style="width:24%">Ergebnis</th><th>Bemerkung</th></tr>${Z.map(z => `<tr><td>${esc(z.wo)}</td><td class="${z.e === 'mangel' ? 'rot' : ''}">${esc(z.ergebnis)}</td><td>${escz(z.bem)}</td></tr>`).join('')}</table>` : '';
 }
 export function ibnHtml(p) {
   const a = hol(p.anlage) || {}, K0 = F.KAT.ibn[a.typ] || F.KAT.ibn.ALLG, K = a.typ && !F.notstromDa(a) ? { ...K0, abschnitte: K0.abschnitte.filter(s => s.liste !== 'netzteile') } : K0;
@@ -153,13 +153,13 @@ export function ibnHtml(p) {
   const W = p.ibk || {};
   if (!mt) h += `<h2>Angaben zur Anlage</h2><table>${K.kopf.map(x => `<tr><th style="width:45%">${esc(x[1])}</th><td>${esc(Array.isArray(W[x[0]]) ? W[x[0]].join(', ') : W[x[0]] || '')}</td></tr>`).join('')}</table>`;
   const wert = (x, w = {}) => x[2] === 'p' || x[2] === 'a' ? `${w.anz ? esc(w.anz) + ' × ' : ''}<span class="${w.e === 'Nicht OK' ? 'rot' : ''}">${esc(w.e || '–')}</span>` : `${esc(w.wert || '–')} ${esc(x[3]?.e || '')}`;
-  const tab = (P, W2) => `<table><tr><th style="width:50%">Prüfpunkt</th><th style="width:16%">Ergebnis</th><th>Bemerkung</th></tr>${P.map(x => `<tr><td>${esc(x[1])}</td><td>${wert(x, W2?.[x[0]])}</td><td>${esc(W2?.[x[0]]?.bem || '')}</td></tr>`).join('')}</table>`;
+  const tab = (P, W2) => `<table><tr><th style="width:50%">Prüfpunkt</th><th style="width:16%">Ergebnis</th><th>Bemerkung</th></tr>${P.map(x => `<tr><td>${esc(x[1])}</td><td>${wert(x, W2?.[x[0]])}</td><td>${escz(W2?.[x[0]]?.bem || '')}</td></tr>`).join('')}</table>`;
   for (const s of mt ? [] : K.abschnitte) {
     if (s.checkliste && p.ckab) continue;      // seit der Checkliste „Abnahme & Aufschaltung“ (Spec 2026-12-11) dort
     const S2 = p['i_' + s.id] || {};
     if (s.liste === 'schall' && !(S2.raeume || []).length) continue;      // seit 1.7.0 im Reiter „Schallmessung“ (eigener Abschnitt)
     if (!(s.liste === 'netzteile' && K.abschnitte.some(x => x.id === 'energie' && !x.liste))) h += `<h2>${esc(s.t)}</h2>`;   // Netzteile stehen im Abschnitt „Energieversorgung“ (Liste 12.12.2026)
-    if (s.liste === 'schall') h += (S2.raeume || []).length ? `<table><tr><th>Raum</th><th>Soll dB(A)</th><th>Gemessen dB(A)</th><th>Bemerkung</th></tr>${S2.raeume.map(r => `<tr><td>${esc(r.raum)}</td><td>${esc(r.soll)}</td><td class="${zahl(r.ist) < zahl(r.soll) ? 'rot' : ''}">${esc(r.ist)}</td><td>${esc(r.bem || '')}</td></tr>`).join('')}</table>` : '<p class="mut">keine Messungen</p>';
+    if (s.liste === 'schall') h += (S2.raeume || []).length ? `<table><tr><th>Raum</th><th>Soll dB(A)</th><th>Gemessen dB(A)</th><th>Bemerkung</th></tr>${S2.raeume.map(r => `<tr><td>${esc(r.raum)}</td><td>${esc(r.soll)}</td><td class="${zahl(r.ist) < zahl(r.soll) ? 'rot' : ''}">${esc(r.ist)}</td><td>${escz(r.bem || '')}</td></tr>`).join('')}</table>` : '<p class="mut">keine Messungen</p>';
     else if (s.liste) {
       const E = s.liste === 'netzteile' ? (a.netz || []).map(n => ({ key: n.id, name: n.ort })) : s.liste === 'gruppen' ? F.gruppenVon(a).map(g => ({ key: 'g' + g.mg, name: `MG ${g.mg} ${g.text || ''}` })) : s.liste === 'steuer' ? (a.steuer || []).map(x => ({ key: x.id, name: x.gruppe })) : (((a.geraete || {})[s.liste.slice(6)]) || []).map(r => ({ key: r.id, name: Object.values(r).find(v => typeof v === 'string' && v && v !== r.id) || '?' }));
       if (s.liste === 'gruppen' && E.length) {   // Liste 12.12.2026: Meldegruppen mit gleichem Ergebnis in einer Tabelle; einzeln nur mit Abweichung oder Bemerkung
@@ -177,7 +177,7 @@ export function ibnHtml(p) {
   h += IBN_ZUSATZ.map(f => f(p, a)).join('');
   if (F.typInfo(a.typ || '')?.melder) { const E = {}; for (const [kk, v] of Object.entries(p)) if (kk.startsWith('m_') && v) for (const [nr, e] of Object.entries(v)) E[`${kk.slice(2)}/${nr}`] = e;
     const t = melderBemerkungen(Object.keys(E).map(k => ({ key: k, mg: +k.split('/')[0], nr: +k.split('/')[1] })).sort((x, y) => x.mg - y.mg || x.nr - y.nr), E); if (t) h += `<h2>Prüfung der Melder – Bemerkungen</h2>${t}`; }
-  h += `<h2>Ergebnis</h2><p><b>${esc(p.ergebnis || '–')}</b></p>${bemerk ? `<h3>Bemerkungen</h3><p>${esc(bemerk).replace(/\n/g, '<br>')}</p>` : ''}${M.length ? `<h3>Angelegte Mängel</h3><ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul>` : ''}`;
+  h += `<h2>Ergebnis</h2><p><b>${esc(p.ergebnis || '–')}</b></p>${bemerk ? `<h3>Bemerkungen</h3><p>${esc(bemerk).replace(/\n/g, '<br>')}</p>` : ''}${M.length ? `<h3>Angelegte Mängel</h3><ul>${M.map(m => `<li>${escz(m.text)}</li>`).join('')}</ul>` : ''}`;
   h += sigs(p.unterschriften || {}, [['techniker', 'Errichter / Techniker'], ['betreiber', 'Betreiber']]);
   return seite(`${mt ? 'Meldertausch' : 'Inbetriebnahme'} ${a.bez || ''} ${de(p.datum)}`, h);
 }
@@ -201,10 +201,10 @@ export function einsatzHtml(e) {
       if (D.length) h += `<h2>${e.art === 'unterweisung' ? 'Inhalte der Unterweisung' : 'Punkte der Übergabe'}</h2>${D.map(g => `<h3>${esc(g.gruppe)}</h3><ul>${g.punkte.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`).join('')}`; }
   }
   const beh = (e.behoben || []).map(hol).filter(Boolean);
-  if (beh.length) h += `<h2>Behobene Mängel</h2><ul>${beh.map(m => `<li>${esc(F.mangelOrt(m))}: ${esc(m.text)}</li>`).join('')}</ul>`;
+  if (beh.length) h += `<h2>Behobene Mängel</h2><ul>${beh.map(m => `<li>${esc(F.mangelOrt(m))}: ${escz(m.text)}</li>`).join('')}</ul>`;
   if (e.neueMaengel?.trim()) h += `<h2>${e.art === 'sv' || e.art === 'abnahme' ? 'Mängel aus dem SV-Bericht' : 'Neue Mängel'} (bisherige Angabe)</h2><p>${esc(e.neueMaengel).replace(/\n/g, '<br>')}</p>`;
   const pm = liste('mangel', m => m.vorgang === e.id && F.mangelSichtbar(m) && !(e.neueMaengelIds || []).includes(m.id));   // 1.9.0: Mängel der Phase
-  if (pm.length) h += `<h2>${e.art === 'sv' || e.art === 'abnahme' ? 'Mängel aus dem SV-Bericht' : 'Mängel'}</h2><ul>${pm.map(m => `<li>${esc(F.mangelOrt(m))}: ${esc(m.text)}</li>`).join('')}</ul>`;
+  if (pm.length) h += `<h2>${e.art === 'sv' || e.art === 'abnahme' ? 'Mängel aus dem SV-Bericht' : 'Mängel'}</h2><ul>${pm.map(m => `<li>${esc(F.mangelOrt(m))}: ${escz(m.text)}</li>`).join('')}</ul>`;
   const bem = protokollText(notizenAusPruefung(e));   // 1.9.0: Bemerkungen der Phase
   if (bem) h += `<h2>Bemerkungen</h2><p>${esc(bem).replace(/\n/g, '<br>')}</p>`;
   if ((e.personen || []).length) h += `<h2>${e.art === 'unterweisung' ? 'Teilnehmer' : 'Unterwiesene Personen'}</h2>${e.personen.some(p => p.telefon || p.schluessel || p.entscheidung) ? `<table><tr><th>Name</th><th>Funktion</th><th>Telefon</th><th>schlüsselberechtigt</th><th>entscheidungsberechtigt</th></tr>${e.personen.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.funktion || '')}</td><td>${esc(p.telefon || '')}</td><td>${p.schluessel ? 'ja' : '–'}</td><td>${p.entscheidung ? 'ja' : '–'}</td></tr>`).join('')}</table>` : ''}<div class="sigs" style="flex-wrap:wrap">${e.personen.map(p => `<div style="min-width:30%">${hatSig(p) ? `${sigHtml(p)}` : '<div class="leer"></div>'}<div class="linie">${esc(p.name)}${p.funktion ? ', ' + esc(p.funktion) : ''}</div></div>`).join('')}</div>`;

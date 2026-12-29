@@ -1,6 +1,6 @@
 // BMA Servicebuch – Abschnitte eines Phasenreiters (1.9.0, Spec B3): Überblick, Dokumente, Notizen, Bemerkungen, Mängel, Checkliste (Zeiten, Material, Aufgaben seit dem 16.12.2026 am Auftrag).
 // Notizen (nur für mich) und Bemerkungen (gemeinsam, wahlweise ins Protokoll): notizenui.js.
-import { A, UI, $, $$, esc, de, heute, jetztIso, uid, frage, toast, komma, dialog, felder, lesen } from './kern.js';
+import { A, UI, $, $$, esc, escz, de, heute, jetztIso, uid, frage, toast, komma, dialog, felder, lesen } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere, dateiAblegen, dateiUrl, dateienListe, warteschlange, api } from './speicher.js';
 import * as F from './fach.js';
@@ -55,7 +55,7 @@ const TEILE = {
     d.innerHTML = `${kennzahlZeile('ph-kennzahlen', [['stunden', komma(K.stunden, 2), 'h', 'h', gibt('zeiten')], ['material', K.positionen, 'Material', 'Material', gibt('material')], ['aufgaben', K.aufgabenOffen, 'Aufgabe offen', 'Aufgaben offen', gibt('aufgaben')],
       ...(K.aufgabenUeberfaellig ? [['ueberfaellig', K.aufgabenUeberfaellig, 'überfällig', 'überfällig', gibt('aufgaben'), true]] : []), ['maengel', K.maengelOffen, 'Mangel offen', 'Mängel offen', gibt('maengel'), true]])}
       <div class="karte" id="ph-naechstes"><h3>Als Nächstes</h3>${(() => { const TT = T.filter(t => !t.erledigt).slice(0, 3), AA = offen.slice(0, 5);
-        return TT.length || AA.length ? `<ul class="schlicht">${TT.map(t => `<li>📅 ${de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''} · ${esc(t.art || '')}${t.notiz ? ` <small class="mut">${esc(t.notiz)}</small>` : ''}</li>`).join('')}${AA.map(x => `<li>☐ ${esc(x.titel)}${x.frist ? ` <small class="${x.frist < heute() ? 'rot' : 'mut'}">bis ${de(x.frist)}</small>` : ''}</li>`).join('')}</ul>${offen.length > 5 ? `<p class="klein"><a href="#/auftrag/${esc(au.id)}/phase-${esc(ph.id)}/aufgaben">alle ${offen.length} Aufgaben</a></p>` : ''}` : '<p class="leer">Nichts geplant.</p>'; })()}</div>
+        return TT.length || AA.length ? `<ul class="schlicht">${TT.map(t => `<li>📅 ${de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''} · ${esc(t.art || '')}${t.notiz ? ` <small class="mut">${escz(t.notiz)}</small>` : ''}</li>`).join('')}${AA.map(x => `<li>☐ ${esc(x.titel)}${x.frist ? ` <small class="${x.frist < heute() ? 'rot' : 'mut'}">bis ${de(x.frist)}</small>` : ''}</li>`).join('')}</ul>${offen.length > 5 ? `<p class="klein"><a href="#/auftrag/${esc(au.id)}/phase-${esc(ph.id)}/aufgaben">alle ${offen.length} Aufgaben</a></p>` : ''}` : '<p class="leer">Nichts geplant.</p>'; })()}</div>
       ${(() => { const PL = PLAENE(au); return PL.length ? `<div class="karte" id="ph-plaene"><h3>Pläne mit den Ebenen dieses Schritts</h3><ul class="schlicht">${PL.map(p => `<li><a href="#/plan/${esc(p.id)}?vorgang=${esc(ph.id)}&zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/phase-' + ph.id)}">${esc(p.name)}</a></li>`).join('')}</ul></div>` : ''; })()}`;
   },
   async dokumente(d, au, ph) {
@@ -76,7 +76,7 @@ const TEILE = {
   maengel(d, au, ph) {
     const M = liste('mangel', m => (m.vorgang === ph.id || m.pruefung === ph.id) && F.mangelSichtbar(m));
     d.innerHTML = `<div class="karte" id="ph-maengel"><div class="titelzeile"><h3>Mängel dieses Schritts <small class="mut">${M.length}</small></h3>${darf() ? '<button class="b klein" data-a="phMangel">＋ Mangel</button>' : ''}</div>${anleitungLink('bedienung-maengel')}
-      ${M.length ? `<ul class="schlicht">${M.map(m => `<li>${esc(F.mangelOrt(m))}: ${esc(m.text)} ${F.istOffen(m) ? '<span class="marke rot">offen</span>' : '<span class="marke gruen">behoben</span>'}</li>`).join('')}</ul>` : '<p class="leer">Keine Mängel.</p>'}
+      ${M.length ? `<ul class="schlicht">${M.map(m => `<li>${esc(F.mangelOrt(m))}: ${escz(m.text)} ${F.istOffen(m) ? '<span class="marke rot">offen</span>' : '<span class="marke gruen">behoben</span>'}</li>`).join('')}</ul>` : '<p class="leer">Keine Mängel.</p>'}
       <p class="mut klein">Erscheinen im Protokoll dieses Schritts und in der Mängelverfolgung der Anlage.</p></div>`;
   },
 };
@@ -113,7 +113,7 @@ export function aufgabenListe(d, au, vorgang, ed, filter = '') {   // filter (nu
   d.insertAdjacentHTML('beforeend', `<div class="karte" id="ph-aufgaben"><div class="titelzeile"><h3>Aufgaben <small class="mut">${L.filter(x => !x.erledigt).length} offen</small></h3>${ed ? `<button class="b klein" data-a="agNeu" data-vorgang="${esc(AG_VORGABE)}">＋ Aufgabe</button>` : ''}</div>
     ${L.length ? `<table class="liste eng k-aufgabe" id="ag-liste"><thead><tr><th></th><th>Aufgabe</th><th>Frist</th>${vorgang === null ? '<th>Schritt</th>' : ''}<th>Benötigt</th><th>Termin</th><th>Status</th><th></th></tr></thead><tbody>${L.map(x => { const st = AG.aufgabeStatus(x, h), t = x.termin && hol(x.termin);
       return `<tr data-aufgabe="${esc(x.id)}" class="${st === 'ueberfaellig' ? 'rot' : ''}"><td><input type="checkbox" data-c="agErledigt" data-id="${esc(x.id)}" ${x.erledigt ? 'checked' : ''} ${ed ? '' : 'disabled'} aria-label="erledigt"></td>
-        <td><b>${esc(x.titel)}</b>${x.text ? `<br><small>${esc(x.text)}</small>` : ''}</td><td>${x.frist ? de(x.frist) : '–'}</td>${vorgang === null ? `<td>${P[x.vorgang] ? `<a href="#/auftrag/${esc(au.id)}/aufgaben/${esc(x.vorgang)}">${esc(P[x.vorgang])}</a>` : '<span class="mut">ohne Schritt</span>'}</td>` : ''}
+        <td><b>${esc(x.titel)}</b>${x.text ? `<br><small>${escz(x.text)}</small>` : ''}</td><td>${x.frist ? de(x.frist) : '–'}</td>${vorgang === null ? `<td>${P[x.vorgang] ? `<a href="#/auftrag/${esc(au.id)}/aufgaben/${esc(x.vorgang)}">${esc(P[x.vorgang])}</a>` : '<span class="mut">ohne Schritt</span>'}</td>` : ''}
         <td>${esc(x.benoetigt || '')}${(x.material || []).map(m => `<br><small>${esc(pos[m.pos]?.artikel || m.pos)}: ${komma(m.menge, 3)}</small>`).join('')}</td><td>${t ? de(t.datum) + (t.zeit ? ' ' + esc(t.zeit) : '') : '–'}</td><td>${STATUSMARKE[st]}${x.erledigt && x.erledigtVon ? ` <small class="mut">${esc(x.erledigtVon)}</small>` : ''}</td>
         <td>${ed ? `<button class="b mini" data-a="agBearb" data-id="${esc(x.id)}">bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '<p class="leer">Keine Aufgaben.</p>'}</div>`);
 }

@@ -8,6 +8,8 @@ export const A = {};
 export const UI = { neuZeichnen: () => {} };
 export const $ = (s, w = document) => w.querySelector(s);
 export const $$ = (s, w = document) => [...w.querySelectorAll(s)];
+/** wie esc(), Zeilenumbrüche bleiben sichtbar – für Notizen, Bemerkungen und andere Texte mit mehreren Zeilen */
+export const escz = v => esc(v).replace(/\r?\n/g, '<br>');
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** Knopf „Karte“: öffnet die Anschrift in der Karten-App (geo:; die Android-App reicht den Verweis weiter). Ohne Anschrift leer. */
 export const karteKnopf = (adr, kl = 'b klein') => adr ? `<a class="${kl}" data-karte href="geo:0,0?q=${encodeURIComponent(adr)}" title="In der Karten-App öffnen">Karte</a>` : '';
@@ -279,6 +281,10 @@ export function felder(liste, werte = {}, praefix = 'f-') {
     return `<label class="feld${breit}"${fuer}><span>${esc(name)}${opt.pflicht ? ' *' : ''}${km}</span>${feld}${hilfe}</label>`;
   }).join('');
 }
+/** Bemerkungsfeld in einer Zeile oder Tabelle: eine Zeile hoch, Enter macht einen Umbruch, wächst mit dem Text (attr: fertige Attribute, wert: Text) */
+export const zeilenFeld = (attr, wert) => `<textarea rows="1" data-waechst ${attr}>${esc(wert)}</textarea>`;
+const wachsen = t => { if (t?.matches?.('textarea[data-waechst]') && !CSS.supports('field-sizing', 'content')) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; } };   // ältere Browser ohne field-sizing
+if (typeof document !== 'undefined') for (const e of ['input', 'focusin']) document.addEventListener(e, x => wachsen(x.target));
 /** liest Felder mit data-k aus einem Bereich */
 export function lesen(bereich) {
   const o = {};

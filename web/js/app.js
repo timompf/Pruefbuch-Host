@@ -410,7 +410,7 @@ function chip() {
 A.syncJetzt = () => SP.abgleich();
 A.registrieren = async () => {
   const ok = await dialog('Zugang beantragen', `<p class="mut">Ein Administrator prüft den Antrag und gibt den Zugang frei.</p><div class="raster">${felder([['name', 'Vor- und Nachname', 'text', { pflicht: true, max: 80 }], ['login', 'Anmeldename', 'text', { pflicht: true, max: 40, platz: 'z. B. m.muster' }],
-    ['passwort', 'Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['bemerkung', 'Bemerkung (z. B. Abteilung)', 'text', { max: 300 }]], {}, 'rg-')}</div>`, {
+    ['passwort', 'Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['bemerkung', 'Bemerkung (z. B. Abteilung)', 'textlang', { zeilen: 2, max: 300 }]], {}, 'rg-')}</div>`, {
     okText: 'Beantragen', beiOk: async d => { pflicht(d); const x = lesen(d); await api('registrieren', { methode: 'POST', daten: x }); }
   });
   if (ok) toast('Antrag gesendet. Du kannst dich anmelden, sobald ein Administrator den Zugang freigegeben hat.');

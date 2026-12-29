@@ -15,6 +15,12 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Reihenfolge:** zuerst den Server aktualisieren, dann App und Laptops; ein älterer Server nimmt Notizen „nur für mich“ nicht an.
 - Dateien: `web/js/notizenui.js` (neu), `web/js/notizen.js`, `web/js/phasenteile.js`, `web/js/phasen.js`, `web/js/auftrag.js`, `web/js/ibn.js`, `web/js/einsatz.js`, `web/js/pruefung.js`, `web/js/protokoll.js`, `web/js/speicher.js`, `web/app.css`, `web/wiki.json`, `server.py`, `lib/kopplung.py`. Tests: `server_test_eigennotiz`, `browser_notizen_schritte` (neu), `notizen_test`
 
+### Zeilenumbrüche in allen Notizen und Bemerkungen (29.12.2026)
+- **Enter macht einen Umbruch** in jedem Notiz-, Bemerkungs- und Kommentarfeld. Die kurzen Felder in Listen und Tabellen (z. B. Bemerkung am Prüfpunkt) bleiben eine Zeile hoch und wachsen mit dem Text.
+- **Umbrüche bleiben erhalten** in Listen, an Kunde, Objekt und Anlage, in Protokollen und Dokumenten; ebenso bei Mängeltexten.
+- **Behoben:** Die Bemerkung zur Abstellung eines Mangels wurde in der Mängelliste ungeschützt als HTML ausgegeben.
+- Dateien: `web/js/kern.js` (`escz`, `zeilenFeld`), die Seiten mit solchen Feldern, `web/app.css`, `tests/browser_umbrueche.py` (neu)
+
 ### Auswahllisten: gewählter Eintrag bleibt gewählt (29.12.2026)
 - **Behoben:** Zeichnete der Abgleich die Einstellungen im Hintergrund neu, ging der gewählte Eintrag in Auswahllisten und Typenlisten verloren; „Entfernen“ tat dann nichts.
 - Dateien: `web/js/einstellungen.js`, `tests/browser_terminarten.py`
