@@ -2111,7 +2111,7 @@ def update_suchen():
         meta_setzen("update_stand", json.dumps(s, ensure_ascii=False))
 
 
-GERAET_UPDATE = GU.Lauf(VERSION, lambda: K.m_hol("hub_version") or "" if K.gekoppelt() else None)
+GERAET_UPDATE = GU.Lauf(VERSION, lambda: K.m_hol("hub_version") or "" if K.gekoppelt() else None, lambda: K.gemessen())
 
 
 def geraet_update(x=None):
@@ -2126,6 +2126,8 @@ def geraet_update(x=None):
             t.start()
             t.join(8)                   # suchen geht schnell; das Laden läuft im Hintergrund weiter
         elif a == "neustart" and GU.EIN and L.stand()["lage"] == "bereit":
+            if GU.EIN["art"] == "apk":
+                raise Fehler(400, "In der App installiert Android die neue Version.")
             L.neustart()
         else:
             raise Fehler(400, "Unbekannte Aktion.")
@@ -2166,7 +2168,7 @@ def hintergrund():
         except Exception:
             log.exception("Fehler bei der Update-Suche")
         try:
-            if UPD.SCHLUESSEL and cfg.get("geraet") and not cfg.get("app") and time.time() >= geraet_ab:
+            if UPD.SCHLUESSEL and cfg.get("geraet") and (GU.EIN or not cfg.get("app")) and time.time() >= geraet_ab:
                 GERAET_UPDATE.durchlauf()
         except Exception:
             log.exception("Fehler beim Update des Geräts")

@@ -1,6 +1,6 @@
 """Hinweis auf neue Versionen (28.12.2026): Karte in „Mein Bereich“ und Abschnitt „Updates“ für den Administrator; Texte aus update.json werden nie als HTML
 gezeigt; Techniker sehen nichts. Nutzt ibn_helfer (eigener Server)."""
-import os, re, sys
+import os, re, shutil, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ibn_helfer import *
 from server_test_update import vorbereiten, anbieten
@@ -61,11 +61,11 @@ try:
         # Laptop: gekoppelt, älter als der Server; lädt dessen Version, spielt sie nach dem Schließen ein
         p_ = os.path.join(U.tmp, "server.py"); s = open(p_, encoding="utf-8").read(); hv = re.search(r'^VERSION = "([^"]+)"', s, re.M).group(1); anbieten(U, hv)
         open(p_, "w", encoding="utf-8").write(s.replace('VERSION = "%s"' % hv, 'VERSION = "1.0.0"', 1))
-        g = os.path.join(U.tmp, "geraet.py"); s = open(g, encoding="utf-8").read(); o = os.path.join(U.tmp, "laptop"); os.makedirs(o)
-        open(g, "w", encoding="utf-8").write(s.replace("    import server\n", "    import server\n    if os.path.exists(%r):\n        server.GU.EIN.update(art='flatpak', ordner=%r, huelle=1)\n" % (o, o), 1))
+        g = os.path.join(U.tmp, "geraet.py"); s = open(g, encoding="utf-8").read(); o = os.path.join(U.tmp, "laptop"); os.makedirs(o); open(o + "/art", "w").write("flatpak")
+        open(g, "w", encoding="utf-8").write(s.replace("    import server\n", "    import server\n    if os.path.exists(%r):\n        server.GU.EIN.update(art=open(%r).read(), ordner=%r, huelle=1)\n" % (o, o + '/art', o), 1))
         l = os.path.join(U.tmp, "lib", "aktualisierung.py"); s = open(l, encoding="utf-8").read()
         zipd = os.path.join(U.tmp, "netz.zip")
-        open(l, "w", encoding="utf-8").write(s + "\n_info = oeffnen\n\n\ndef oeffnen(url):\n    return open(%r, 'rb') if url.endswith('.zip') else _info(url)\n" % zipd)
+        open(l, "w", encoding="utf-8").write(s + "\n_info = oeffnen\n\n\ndef oeffnen(url):\n    return open(%r, 'rb') if url.endswith(('.zip', '.apk')) else _info(url)\n" % zipd)
         from server_test_zipupdate import bauen
         bauen(U, hv); U.koppeln("G1", "tom"); W = U.url("G1")
         for breite, bild in ((1300, "pc"), (390, "handy")):
@@ -86,6 +86,19 @@ try:
                 pg.click('#geraet-update [data-a="guNeustart"]'); pg.click('dialog[open] button:has-text("Neu starten")'); pg.wait_for_timeout(1000)
                 L.pruefe(os.path.exists(os.path.join(o, "beenden")) and os.path.exists(os.path.join(o, "update", "danach")), "Laptop: „Jetzt neu starten“ kommt an")
             L.pruefe(not pg.fehler, "keine Fehler im Browser (Laptop %s)" % bild, pg.fehler); pg.close()
+        # Android-App: die Hülle ist durch SBAndroid nachgestellt
+        open(o + "/art", "w").write("apk"); shutil.rmtree(o + "/update"); U.stopp("G1"); U.start_geraet("G1")
+        pg = b.new_page(viewport={"width": 390, "height": 850}); pg.fehler = []; pg.on("pageerror", lambda e: pg.fehler.append(str(e)))
+        pg.add_init_script("window.rufe=[];window.erlaubt=false;window.SBAndroid={updateStand:()=>JSON.stringify({erlaubt:window.erlaubt,still:true}),updateErlauben:()=>{rufe.push('erlauben');window.erlaubt=true;updateErgebnis('')},updateInstallieren:()=>rufe.push('installieren')}")
+        pg.goto(W); pg.fill("#f-login", "tom"); pg.fill("#f-passwort", PW["tom"]); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt h1")
+        pg.goto(W + "/#/einstellungen/abgleich"); u = pg.locator("#geraet-update"); expect(u).to_contain_text("Installiert: 1.0.0"); pg.click('[data-a="guSuchen"]')
+        expect(u.locator('[data-a="guErlauben"]')).to_be_visible(timeout=20000); L.pruefe(u.locator("a[target]").count() == 0, "App: kein Link nach außen, den die App nicht öffnet"); pg.click('[data-a="guErlauben"]')
+        expect(u).to_contain_text("wenn die App eine halbe Stunde nicht benutzt wird"); L.gut("App: nach der Erlaubnis automatisch")
+        if os.environ.get("BILDER"):
+            pg.wait_for_timeout(800); u.scroll_into_view_if_needed(); pg.screenshot(path="%s/app.png" % os.environ["BILDER"])
+        pg.click('#geraet-update [data-a="guInstallieren"]'); pg.click('dialog[open] button:has-text("Installieren")'); pg.wait_for_timeout(300)
+        L.pruefe(pg.evaluate("rufe.join()") == "erlauben,installieren", "App: „Jetzt installieren“ ruft die Hülle", pg.evaluate("rufe"))
+        pg.goto(W + "/#/mein"); expect(pg.locator("#mein-update")).to_contain_text("Neue Version " + hv); L.pruefe(not pg.fehler, "keine Fehler im Browser (App)", pg.fehler); pg.close()
         b.close()
 finally:
     U.ende()
