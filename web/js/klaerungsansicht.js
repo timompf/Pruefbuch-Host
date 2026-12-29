@@ -1,5 +1,6 @@
 // BMA Servicebuch – Klärungsliste (Spec 4.5): Liste der Fälle (Vorgänge › Klärung) und Fallansicht #/vorgaenge/klaerung/<id>.
 // Darstellung und Bedienung; die Regeln (Gegenüberstellung, Feldwahl, Entscheidungen, Doppelsuche) stehen rein in klaerung.js.
+import { folgenHtml } from './folgen.js';
 import { A, UI, $, $$, esc, de, dialog, toast, klein, sortDe, heute, uid, jetztIso, mehrzahl } from './kern.js';
 import { hol, liste, speichere, S, schnappschuss, zuruecksetzen, verwerfeNeu, stapel, dateienListe, warteschlange } from './speicher.js';
 import { suchwort, tippen } from './suche.js';
@@ -183,8 +184,7 @@ A.klAktion = async el => {
   const P = KL.planen(f, k, opt, c);
   if (!P.ok) { toast(P.fehler, 'fehler'); return; }
   const titel = KL.aktionText(f, k);
-  const ok = await dialog(`Das passiert: ${titel}`, `<ul class="kl-passiert" id="kl-passiert">${P.texte.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-    <p class="mut klein">Geschrieben wird erst nach „${esc(titel)}“ – ganz oder gar nicht.</p>`, { okText: titel });
+  const ok = await dialog(`Das passiert: ${titel}`, folgenHtml(P.zeilen, 'kl-passiert'), { okText: titel });
   if (!ok) return;
   const r = stapel(() => KL.entscheiden(hol(fid), k, opt, SPEICHER, ctx({ dateien: c.dateien })));
   if (!r.ok) { toast(r.fehler, 'fehler'); still(); return; }

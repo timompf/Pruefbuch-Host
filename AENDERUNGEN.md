@@ -5,6 +5,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Folgen einer Aktion knapp statt ausführlich (29.12.2026, erster Teil)
+- **„Das passiert“ und weitere Rückfragen** zeigen je Zeile ein Zeichen, ein Stichwort und eine kurze Angabe statt ganzer Sätze: Kunden und Techniker zusammenführen, Klärungsliste, Prüfung abschließen und abbrechen, Einsatz abschließen, Gerät zuordnen, Daten löschen, Kopplung aufheben, Anlage nicht löschbar, Ringdaten neu einlesen, QR-Schild.
+- „Prüfung abschließen“ nennt vorher, wie viele Mängel angelegt werden.
+- Dateien: `web/js/folgen.js` (neu), `web/js/kern.js`, `web/js/klaerung.js`, `web/js/klaerungsansicht.js`, `web/js/kundezusammen.js`, `web/js/pruefung.js`, `web/js/einsatz.js`, `web/js/vorortui.js`, `web/js/anlage.js`, `web/js/bsbeditor.js`, `web/js/einstellungen.js`, `web/js/qr.js`, `web/app.css`, `web/sw.js`, `tests/folgen_test.mjs` (neu), `tests/klaerung_test.mjs`, `tests/browser_personen.py`, `tests/browser_import.py`.
+
 ### Kunden nachträglich zusammenführen (29.12.2026)
 - **Kundenseite › ⋯ › „Mit anderem Kunden zusammenführen …“:** Zwei beliebige Kunden lassen sich zusammenführen, auch mit ganz verschiedenen Namen. Bisher ging das nur in der Klärungsliste bei Kunden, die das Programm selbst als mögliches Doppel fand. Vermutlich gleiche Kunden stehen in der Auswahl oben.
 - **Ein Dialog:** welcher Kunde bleibt, welche Angaben gelten, und „Das passiert“ als Vorschau. Objekte, Anlagen, Verträge, Aufträge, Ansprechpartner und Adressen gehen über; der andere Kunde wird ausgeblendet, nicht gelöscht.
