@@ -98,5 +98,8 @@ Automatisch: Unterschrift falsch, Datei verändert, ältere Version, Abbruch bei
 - **Windows-Laptop** wie entworfen: Setup je Benutzer nach dem Schließen, „Jetzt neu starten“ öffnet das Servicebuch danach wieder.
 - **Laptop aus dem ZIP-Ordner** (`geraet.py`): nur Hinweis.
 
+## Teil 4: Umsetzung (29.12.2026)
+Laden, Prüfen und Oberfläche im Hauptprogramm (`lib/geraetupdate.py`, `web/js/updates.js`), Übergabe an Android in `Aktualisierung.kt` (pruefbuch-android #10). Von selbst geladen wird nur im WLAN. Ab Android 12 installiert die App ohne Rückfrage, nachdem sie eine halbe Stunde nicht zu sehen war; Voraussetzung ist die einmalige Erlaubnis „Unbekannte Apps installieren“. Sonst Knopf und Bestätigung von Android.
+
 ## Noch zu belegen, vor Teil 3 und 4
 - Android: genaue Bedingungen für Updates ohne Tipp; am echten Gerät prüfen.

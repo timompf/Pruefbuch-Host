@@ -915,7 +915,7 @@ async function darstellung(c) {
 async function abgleich(c) {
   const { T, gd } = await geraetTeile();
   if (!c.isConnected) return;
-  c.innerHTML = `<h2>Abgleich</h2><p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darfVerw('geraete') && !gd ? ' Vorgaben für alle Geräte stehen unter <a href="#/einstellungen/abgleich/geraete">Geräte</a>.' : ''}</p>${anleitungLink('bedienung-abgleich')}${T.stand}${T.hub}${gd && !gd.app ? geraetUpdateHtml() : ''}${T.dateien}${T.partner}${T.umfang}${T.ohnenetz}`;
+  c.innerHTML = `<h2>Abgleich</h2><p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darfVerw('geraete') && !gd ? ' Vorgaben für alle Geräte stehen unter <a href="#/einstellungen/abgleich/geraete">Geräte</a>.' : ''}</p>${anleitungLink('bedienung-abgleich')}${T.stand}${T.hub}${gd && (!gd.app || window.SBAndroid?.updateStand) ? geraetUpdateHtml() : ''}${T.dateien}${T.partner}${T.umfang}${T.ohnenetz}`;
   geraetNach(gd);
   geraetUpdateHolen();
 }

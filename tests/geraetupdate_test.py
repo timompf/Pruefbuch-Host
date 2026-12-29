@@ -45,7 +45,7 @@ def freigeben(v, inhalt=None, neueste=True, **k):
     d = json.dumps({"version": v, "datum": "2026-12-29", "neuerungen": ["Neu"], "dateien": {a: f for a in U.DATEIEN}}).encode()
     roh = U.packen(d, K.sign(U.ZWECK + d))
     NETZ["%s/releases/download/v%s/update.json" % (U.HOST, v)] = roh
-    for a in ("zip", "msi"):
+    for a in ("zip", "msi", "apk"):
         NETZ[U.datei_adresse(a, v)] = b
     if neueste:
         NETZ[U.QUELLE] = roh
@@ -124,6 +124,18 @@ try:
     lebt[0] = True; o, L = geraet("msi"); L.durchlauf(); G.beim_ende(o, "1.0.0"); pruefe(G.beim_start(o, "1.0.0", nach_update=True), "vom Setup neu geöffnet: wartet nicht auf sich selbst")
     gestartet.clear(); o, L = geraet("msi"); L.durchlauf(); open(os.path.join(o, "update", "neu.msi"), "ab").write(b"x"); G.beim_ende(o, "1.0.0"); pruefe(not gestartet, "vor dem Start noch einmal geprüft: veränderte Datei startet nicht")
     G.setup_aktiv = lambda: True; o, L = geraet("msi"); L.durchlauf(); G.beim_ende(o, "1.0.0"); pruefe(not gestartet and G.stand_lesen(o)["lage"] == "bereit", "anderes Setup läuft (z. B. Deinstallation): später")
+    # ---- Android
+    mobil = [True]; o, _ = geraet("apk"); L = G.Lauf("1.0.0", lambda: "1.1.0", lambda: mobil[0])
+    s = L.durchlauf(); pruefe(s["lage"] == "verfuegbar" and "WLAN" in s["text"] and not any(u.endswith(".apk") for u in GEHOLT), "App über mobile Daten: nur melden", s)
+    GEHOLT.clear(); L.durchlauf(); pruefe(not GEHOLT, "… ohne immer wieder nachzusehen")
+    pruefe(L.durchlauf(knopf=True, laden=True)["lage"] == "bereit" and any(u.startswith(U.APP) and u.endswith("1.1.0.apk") for u in GEHOLT), "App: auf Knopfdruck auch über mobile Daten, aus dem App-Repository", GEHOLT)
+    p = G.apk_bereit(o, "1.0.0", True); pruefe(p.endswith("neu.apk") and G.stand_lesen(o)["lage"] == "laeuft", "App: geprüfte APK an Android übergeben")
+    G.apk_abgebrochen(o, ""); pruefe(G.stand_lesen(o)["lage"] == "bereit" and os.path.exists(p), "App: abgelehnt, bleibt für später liegen")
+    G.apk_bereit(o, "1.0.0", False); pruefe(G.beim_start(o, "1.1.0") and G.stand_lesen(o)["ergebnis"] == "ok" and not os.path.exists(p), "App: neue Version läuft, aufgeräumt", G.stand_lesen(o))
+    mobil[0] = False; o, _ = geraet("apk"); s = L.durchlauf(knopf=True); pruefe(s["lage"] == "bereit", "App im WLAN: von selbst geladen", s)
+    L.modus("melden"); pruefe(G.apk_bereit(o, "1.0.0", True) == "" and G.stand_lesen(o)["lage"] == "bereit", "App, nur melden: nichts ohne Knopf installieren")
+    open(os.path.join(o, "update", "neu.apk"), "ab").write(b"x"); pruefe(G.apk_bereit(o, "1.0.0", False) == "", "App: veränderte APK wird nicht übergeben")
+    o, _ = geraet("apk"); L.durchlauf(knopf=True); G.apk_bereit(o, "1.0.0", False); G.apk_abgebrochen(o, "INSTALL_FAILED"); pruefe(G.stand_lesen(o)["gescheitert"] == "1.1.0", "App: Fehler von Android vermerkt", G.stand_lesen(o))
     # ---- jetzt neu starten
     o, L = geraet(); L.durchlauf(); L.neustart(); pruefe(os.path.exists(os.path.join(o, "beenden")) and G.beim_ende(o, "1.0.0") is True, "„Jetzt neu starten“: beenden und wieder öffnen")
     pruefe(G.beim_ende(o, "1.0.0") is False, "… nur einmal")

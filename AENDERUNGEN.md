@@ -5,7 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
-### Automatische Updates für Laptops und Docker (29.12.2026)
+### Automatische Updates für App, Laptops und Docker (29.12.2026)
+- **Android-App:** lädt im WLAN die Version ihres Servers und installiert sie. Einmal nötig: „Installieren erlauben“ unter Einstellungen › Geräte & Abgleich › Abgleich › Updates. Ab Android 12 geht es danach ohne Rückfrage, wenn die App eine halbe Stunde nicht benutzt wird, sonst über „Jetzt installieren“. Braucht die App aus pruefbuch-android #10.
 - **Laptops (Windows und Linux)** laden eine neue Version im Hintergrund und spielen sie ein, sobald das Servicebuch geschlossen wird. **Ein gekoppelter Laptop geht nie über die Version seines Servers hinaus**; ein nicht gekoppelter nimmt die neueste freigegebene.
 - Einstellungen › Geräte & Abgleich › Abgleich › **Updates**: automatisch oder nur melden, „Jetzt prüfen“, „Jetzt neu starten“. Hinweis auch in „Mein Bereich“.
 - **Linux-Laptop:** Startet eine neue Version nicht, läuft sofort wieder die vorige samt Daten. **Windows-Laptop:** Scheitert das Setup, bleibt die bisherige Version.

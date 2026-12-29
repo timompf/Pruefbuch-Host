@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""BMA Servicebuch – automatische Updates auf Laptops (29.12.2026)
+"""BMA Servicebuch – automatische Updates auf Laptops und in der Android-App (29.12.2026)
 
 Ein gekoppeltes Gerät holt genau die Version seines Servers, nie eine neuere; ein nicht gekoppeltes die neueste freigegebene. Vom Server kommt nur die Nummer:
 Angaben und Datei kommen von GitHub und müssen unterschrieben sein (aktualisierung.py). Geladen wird im Hintergrund, eingespielt erst nach dem Beenden:
@@ -8,7 +8,10 @@ Angaben und Datei kommen von GitHub und müssen unterschrieben sein (aktualisier
   Linux (Flatpak)  Das Paket selbst kann ein Programm darin nicht ersetzen. installiert.py startet deshalb das unterschriebene ZIP aus dem Datenordner. Es wird vor
                  jedem Start geprüft und frisch entpackt. Startet eine neue Version nicht, läuft beim nächsten Versuch wieder die vorige.
 
-Alles liegt in „update“ neben den Daten: stand.json, neu.json + neu.zip/.msi (geladen), aktiv.json + aktiv.zip (läuft), programm/ (entpackt).
+  Android        Die Hülle (pruefbuch-android, Aktualisierung.kt) übergibt die geprüfte APK dem Installationsdienst von Android. Der nimmt sie nur mit derselben
+                 App-Signatur an. Von selbst geladen wird nur im WLAN.
+
+Alles liegt in „update“ neben den Daten: stand.json, neu.json + neu.zip/.msi/.apk (geladen), aktiv.json + aktiv.zip (läuft), programm/ (entpackt).
 """
 import datetime
 import hashlib
@@ -26,10 +29,11 @@ import zipfile
 import aktualisierung as U
 import zipupdate as ZU
 
-EIN = {}                # {"art": "msi" | "flatpak", "ordner", "huelle"}: setzt installation/installiert.py. Leer = aus dem ZIP-Ordner gestartet, nur melden
+EIN = {}                # {"art": "msi" | "flatpak" | "apk", "ordner", "huelle"}: setzt installation/installiert.py bzw. android_main.py. Leer = aus dem ZIP-Ordner gestartet, nur melden
 HUELLE_NOETIG = 1       # so neu muss HUELLE in installation/installiert.py mindestens sein, damit diese Version in einem Flatpak läuft
-DATEI = {"msi": "msi", "flatpak": "zip"}
+DATEI = {"msi": "msi", "flatpak": "zip", "apk": "apk"}
 TAG, STUNDE = 86400, 3600
+IM_WLAN = "Wird im WLAN geladen."
 
 
 # ---------------------------------------------------------------- Ablage
@@ -47,7 +51,7 @@ def _weg(ordner, *namen):
 
 
 def neu_weg(ordner):
-    _weg(ordner, "neu.json", "neu.zip", "neu.msi", "laden")
+    _weg(ordner, "neu.json", "neu.zip", "neu.msi", "neu.apk", "laden")
 
 
 def stand_lesen(ordner):
@@ -89,8 +93,9 @@ def huelle_noetig(datei):
 
 # ---------------------------------------------------------------- suchen und laden (im laufenden Programm)
 class Lauf:
-    def __init__(self, version, server):
-        """server(): Version des gekoppelten Servers, "" solange unbekannt, None ohne Kopplung."""
+    def __init__(self, version, server, mobil=lambda: False):
+        """server(): Version des gekoppelten Servers, "" solange unbekannt, None ohne Kopplung. mobil(): gerade nur über mobile Daten verbunden?"""
+        self.mobil = mobil
         self.version, self.server, self.sperre, self.naechste, self.zuletzt = version, server, threading.Lock(), 0, None
         self.ohne = {}                  # Stand ohne eigenen Ordner (ZIP) nur im Speicher
 
@@ -130,7 +135,7 @@ class Lauf:
             s = self.stand()
             if s["lage"] == "bereit" and soll in (None, s["version"]) and time.time() < self.naechste:
                 return s
-            if time.time() < self.naechste and not knopf:
+            if not knopf and (time.time() < self.naechste or s["text"] == IM_WLAN and soll in (None, s["version"]) and self.mobil()):
                 return s
             self.naechste = time.time() + STUNDE + random.randrange(1800)       # gilt nach einem Fehler; nicht alle Geräte zur selben Minute
             if self._holen(soll, laden):
@@ -158,8 +163,13 @@ class Lauf:
                 return True
             neu = {"version": v, "datum": info["datum"], "neuerungen": info["neuerungen"], "geprueft": zeit}
             if not EIN or not laden and (s["modus"] != "auto" or s["gescheitert"] == v):
-                self.merken(lage="fehler" if s["gescheitert"] == v and s["lage"] == "fehler" else "verfuegbar", **neu)
+                fehler = s["gescheitert"] == v and s["lage"] == "fehler"
+                self.merken(lage="fehler" if fehler else "verfuegbar", text=s["text"] if fehler else "", **neu)
                 return True
+            if not laden and self.mobil():
+                self.merken(lage="verfuegbar", text=IM_WLAN, **neu)
+                self.naechste = 0            # sobald WLAN da ist
+                return False
             self.merken(lage="laedt", text="", **neu)
             self._laden(roh, info)
             return True
@@ -202,11 +212,11 @@ def _gescheitert(ordner, v, text):
 
 
 def beim_start(ordner, version, nach_update=False):
-    """Windows: Ergebnis des Setups feststellen. False = das Setup läuft noch; es öffnet das Servicebuch danach selbst."""
+    """Windows und Android: Ergebnis der Installation feststellen. False = das Setup läuft noch; es öffnet das Servicebuch danach selbst."""
     s = stand_lesen(ordner)
     if s["lage"] != "laeuft":
         return True
-    if not nach_update and time.time() - float(s.get("seit") or 0) < 1800 and lebt(s.get("pid")):
+    if EIN.get("art") == "msi" and not nach_update and time.time() - float(s.get("seit") or 0) < 1800 and lebt(s.get("pid")):
         with open(_pfad(ordner, "danach"), "w"):
             pass
         return False
@@ -215,8 +225,34 @@ def beim_start(ordner, version, nach_update=False):
         neu_weg(ordner)
         stand_schreiben(ordner, dict(s, lage="aktuell", ergebnis="ok", gescheitert="", versuch="", text=""))
     else:
-        _gescheitert(ordner, s["versuch"], "Version %s ließ sich nicht installieren, die bisherige läuft weiter. Einzelheiten: %s" % (s["versuch"], _pfad(ordner, "msi.log")))
+        _gescheitert(ordner, s["versuch"], "Version %s ließ sich nicht installieren, die bisherige läuft weiter.%s"
+                     % (s["versuch"], " Einzelheiten: " + _pfad(ordner, "msi.log") if EIN.get("art") == "msi" else ""))
     return True
+
+
+# ---------------------------------------------------------------- Android (Aufrufe aus android_main.py)
+def apk_bereit(ordner, version, still):
+    """Pfad der geladenen APK, unmittelbar vor der Übergabe noch einmal geprüft – oder "". still: ohne Zutun des Benutzers, also nur mit „automatisch“."""
+    s = stand_lesen(ordner)
+    if s["lage"] != "bereit" or still and s["modus"] != "auto":
+        return ""
+    info = geprueft(ordner, "neu", "apk")
+    if not info or not U.neuer(info["version"], version):
+        neu_weg(ordner)
+        stand_schreiben(ordner, dict(s, lage="aktuell", version=""))
+        return ""
+    stand_schreiben(ordner, dict(s, lage="laeuft", versuch=info["version"]))
+    return _pfad(ordner, "neu.apk")
+
+
+def apk_abgebrochen(ordner, text):
+    """Android hat nicht installiert. Ohne Text: Der Benutzer hat abgelehnt, die Datei bleibt für später liegen."""
+    s = stand_lesen(ordner)
+    if s["lage"] == "laeuft":
+        if text:
+            _gescheitert(ordner, s["versuch"], "Version %s ließ sich nicht installieren: %s" % (s["versuch"], text[:200]))
+        else:
+            stand_schreiben(ordner, dict(s, lage="bereit", versuch=""))
 
 
 def programm(ordner, eigen):
