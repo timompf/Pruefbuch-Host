@@ -20,6 +20,8 @@ import { plausWartung, plausNetz, plausHtml, plausStand, sidVon } from './plaus.
 import * as MP from './melderpruefung.js';
 import { reihenfolgeKarte } from './reihenfolgeliste.js';
 import * as MX from './meldermatrix.js';
+import * as SA from './steuerarten.js';
+import * as SMX from './steuermatrix.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revName, revNr, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
 import { zeitenFuer, voKnopf, startenBeimAnlegen, vorgangBeenden, vorgangAlleBeenden, internerAuftragFertig, termineText, termineErledigen } from './vorortui.js';
 
@@ -409,12 +411,14 @@ function netz(c, p, a) {
 // oben „Alle offenen Gruppen i. O.“, die funktionale Kette am Listenende
 const SG_AUF = new Set();
 function steuer(c, p, a) {
+  const ZM = SMX.zuordnungenAus(a), Z = ZM.length ? ZM : SMX.ausAlterMatrix(a.matrix || {}, a.steuer || []);
+  const sgInfo = s => { const d = SMX.kurzfassung(s.id, Z) || s.durch; return [d ? `ausgelöst durch ${d}` : '', SA.ausgangText(s), s.anschluss].filter(Boolean).join(' · '); };   // 29.12.2026: was beim Prüfen auslöst und schaltet
   const L = a.steuer || [], W = F.listen().punkt, opt = v => `<option value="">– offen –</option>${W.map(w => `<option ${v === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}`;
   const cb = (s, wert) => combobox('sg_' + s.id, W, wert || '', { id: 'sg-erg-' + s.id, platz: '– offen –' }).replace('<input ', `<input data-c="prSgErg" data-id="${esc(s.id)}" aria-label="Ergebnis ${esc(s.gruppe)}" `);
   c.innerHTML = `<h2>Steuergruppen</h2><p class="mut klein">Bei mehreren Einheiten gilt das schlechteste Ergebnis.</p>
     ${L.length ? '<div class="knopfreihe"><button class="b" data-a="prSteuerOk">Alle offenen Gruppen i. O.</button></div>' : '<p class="leer">Keine Steuergruppen erfasst.</p>'}
     <div class="punkte" id="sg-pruefung">${L.map(s => { const e = p.steuer?.[s.id] || {}, E = F.steuerEinheiten(s), ges = F.steuerGesamt(s, e), auf = SG_AUF.has(s.id);
-      return `<div class="punkt sg-zeile ${F.KAT.mangelstatus.includes(ges) ? 'mangel' : ges ? 'ok' : ''}" data-id="${esc(s.id)}"><div class="pname">${esc(s.gruppe)} <small class="mut">${esc([s.art, `${E.length || 1}×`].filter(Boolean).join(' · '))}</small></div>
+      return `<div class="punkt sg-zeile ${F.KAT.mangelstatus.includes(ges) ? 'mangel' : ges ? 'ok' : ''}" data-id="${esc(s.id)}"><div class="pname">${esc([s.nr, s.gruppe].filter(Boolean).join(' '))} <small class="mut">${esc([SA.artVon(s), `${E.length || 1}×`].filter(Boolean).join(' · '))}</small>${sgInfo(s) ? `<small class="mut sg-info">${esc(sgInfo(s))}</small>` : ''}</div>
       ${cb(s, ges)}<button type="button" class="b mini ohnerand" data-a="prSgAuf" data-id="${esc(s.id)}" aria-expanded="${auf}" aria-label="Einheiten und Bemerkung ${auf ? 'zuklappen' : 'aufklappen'}">${auf ? '⌃' : '⌄'}</button>
       ${auf ? `<div class="sg-mehr">${E.length > 1 ? `<table class="liste eng einheiten" data-id="${esc(s.id)}"><tbody>${E.map(x => `<tr><td>${x.n}</td><td>${esc(x.ort || '')}</td><td><select data-c="prSteuerE" data-id="${s.id}" data-n="${x.n}" aria-label="Einheit ${x.n}">${opt(e.einheiten?.[x.n])}</select></td></tr>`).join('')}</tbody></table>
         <button class="b mini" data-a="prSteuerEOk" data-id="${s.id}">Offene Einheiten: Geprüft</button>` : ''}

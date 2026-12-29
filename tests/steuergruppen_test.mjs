@@ -287,7 +287,8 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   t(W.gruppen.length === 3, 'Gruppen ohne Angaben: Ergänzung angeboten', W?.gruppen);
   const G = S.gegenueberstellung(W.gruppen, alt, W.tn), neu = alt.map(a => { const z = G.zuordnung.find(q => q.ziel === a.id); return S.zuordnenAnwenden(a, W.gruppen.find(v => v.id === z.vid), W.tn, { anzOrte: true }); });
   t(G.zuordnung.every(z => z.wahl === 'zu') && neu.find(x => x.gruppe === 'BSK Halle').nr === '101–103' && neu.every((x, i) => x.anz === alt[i].anz), 'Ergänzung füllt leere Felder', neu);
-  t(S.importVorschlag(P, { mitGruppen: true, steuer: neu }) === null, 'danach kein weiterer Vorschlag'); }
+  t(S.importVorschlag(P, { mitGruppen: true, steuer: neu }) === null, 'danach kein weiterer Vorschlag');
+  const eine = S.zusammenlegen(V.gruppen, V.gruppen.map(g => g.id)); t(S.importVorschlag(P, { mitGruppen: true, steuer: S.freigeben(eine, V.tn) }) === null, 'von Hand zusammengelegt: der nächste Import schlägt die Teile nicht wieder vor'); }
 // Von Hand Eingetragenes bleibt; Platzhalternamen gelten als leer
 { const tn = [{ zentrale: '1', ring: '2', adresse: '5', rolle: 'steuerung', typ: 'BX-REL4', ort: 'BSK Halle', sg: { nr: '7', kontakt: 'Schließer' } }], v = S.vorschlag(tn)[0];
   const h = S.zuordnenAnwenden({ id: 'a', gruppe: 'Klappen', art: 'Lüftung', schalt: '24 V schaltend', kontakt: '' }, v, tn);

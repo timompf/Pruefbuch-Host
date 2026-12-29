@@ -1,6 +1,7 @@
 // BMA Servicebuch – Dokumentmodell (seit 1.7.0, Spec 5). Rein, importiert nur die reinen Module geraete.js und steuermatrix.js.
 import { geraeteverzeichnis } from './geraete.js';
 import * as SMX from './steuermatrix.js';
+import { artVon, ausgangText } from './steuerarten.js';
 import { offeneMelderText } from './kurzhinweis.js';
 export const GERAETE_KOPF = ['Anzahl', 'Bezeichnung', 'Hersteller', 'Gerätetyp', 'VdS-Nummer'];
 // Ein Dokument besteht aus Blöcken (kopfdaten, tabelle, text, unterschrift, bild). Kopfleiste aus drei umrahmten Kacheln:
@@ -66,7 +67,7 @@ export function dokumentAusDaten(art, a, entwurf, p, ctx = {}) {
     // Lastenheft 16.12.2026 (3.3): Auslösung aus den Zuordnungen (sm_*, im Vorgang ctx.zuordnungen); ohne Zuordnungen aus der alten Matrix, sonst der Text „durch“
     const ST = [...(a.steuer || []), ...(ctx.steuer || [])], Z0 = ctx.zuordnungen || SMX.zuordnungenAus(a), Z = Z0.length ? Z0 : SMX.ausAlterMatrix(a.matrix || {}, ST);
     const bed = s => [...new Set(Z.filter(z => (z.steuer || []).includes(s.id)).map(z => SMX.BEDINGUNGEN[z.bedingung] + (z.verz ? `, ${z.verz} s` : '')))].join('; ');
-    B.push({ art: 'tabelle', kopf: ['Steuergruppe', 'Art', 'Anzahl', 'Auslösung durch', 'Bedingung', 'Anschluss', 'Kontakt', 'Bemerkung'], zeilen: ST.map(s => [s.gruppe || '', s.art || '', String(s.anz || '1'), SMX.kurzfassung(s.id, Z) || s.durch || '', bed(s), s.anschluss || '', s.kontakt || '', s.bem || '']) });
+    B.push({ art: 'tabelle', kopf: ['Steuergruppe', 'Art', 'Anzahl', 'Auslösung durch', 'Bedingung', 'Anschluss', 'Ausgang', 'Bemerkung'], zeilen: ST.map(s => [[s.nr, s.gruppe].filter(Boolean).join(' '), artVon(s), String(s.anz || '1'), SMX.kurzfassung(s.id, Z) || s.durch || '', bed(s), s.anschluss || '', ausgangText(s), s.bem || '']) });
   } else if (art === 'ibnprotokoll') {
     B[0].zusatz.push(['Datum', de(p.datum)], ['Ergebnis', p.ergebnis || '–']);
     for (const s of ctx.katalog?.abschnitte || []) { if (s.checkliste && p.ckab) continue; const W = p['i_' + s.id] || {}; const Z = s.liste ? [] : s.p.filter(x => W[x[0]]).map(x => [x[1], W[x[0]].e || W[x[0]].wert || '', W[x[0]].bem || '']); if (Z.length) B.push({ art: 'tabelle', titel: s.t, kopf: ['Prüfpunkt', 'Ergebnis', 'Bemerkung'], zeilen: Z }); }

@@ -65,12 +65,12 @@ try:
             el = [v for k, v in pr.items() if k.startswith("el_steuer_") and v and not v.get("weg")]
             L.pruefe(len(el) == 1 and el[0]["gruppe"].startswith("Steuerung") and el[0].get("tnk") and el[0]["id"].startswith("sg"), "Steuerung aus dem Import „neu anlegen“ → el_steuer_<steuerId>", el)
             L.pruefe(not (pr.get("sgv") or {}).get("gruppen"), "Gruppen-Vorschlag nach „Übernehmen“ leer", pr.get("sgv"))
-            pg.wait_for_selector('table[data-liste="steuer"]'); tl = pg.inner_text('table[data-liste="steuer"]')
-            zeile = pg.evaluate("() => [...document.querySelectorAll('table[data-liste=\"steuer\"] tbody tr')].map(r => r.textContent).find(x => x.includes('Sirenen OG')) || ''")
+            pg.wait_for_selector('#sg-uebersicht'); tl = pg.inner_text('#sg-uebersicht')
+            zeile = pg.evaluate("() => [...document.querySelectorAll('#sg-uebersicht .sl-zeile')].map(r => r.textContent).find(x => x.includes('Sirenen OG')) || ''")
             L.pruefe("Bestand · ergänzt" in zeile, "Liste zeigt „Sirenen OG“ als „Bestand · ergänzt“", zeile)
             L.pruefe(tl.count("Sirenen OG") == 1, "Liste: eine Sirenen-Gruppe", tl)
             # erneuter Import: nichts mehr vorzuschlagen
-            importieren(); unter("steuer"); pg.wait_for_selector('table[data-liste="steuer"]')
+            importieren(); unter("steuer"); pg.wait_for_selector('#sg-uebersicht')
             sgv = hol(pg, pid).get("sgv")
             L.pruefe(not sgv or not sgv.get("gruppen"), "erneuter Import schlägt nichts vor", sgv)
             L.pruefe(pg.locator("#sg-vorschlag").count() == 0, "erneuter Import → keine Karte")
@@ -164,7 +164,7 @@ try:
             nst = [x for x in st if x.get("id") not in ("st_sir", "st_zen")]
             L.pruefe(len(nst) == 1 and nst[0]["id"].startswith("sg") and nst[0].get("tnk") and nst[0]["gruppe"].startswith("Steuerung"), "neue Gruppe mit steuerId angehängt", nst)
             L.pruefe(not (a.get("sgv") or {}).get("gruppen") and not any(k in x for x in st for k in ("bestand", "entwurf", "ergaenzt")), "Vorschlag leer, keine Anzeige-Kennzeichen in a.steuer", a.get("sgv"))
-            pg.wait_for_selector("#sg-karten"); L.pruefe(pg.inner_text("#sg-karten").count("Sirenen OG") == 1, "Liste der Steuergruppen: eine Sirenen-Gruppe")   # 16.12.2026 (3.1 B1): Karten
+            pg.wait_for_selector("#sg-uebersicht"); L.pruefe(pg.inner_text("#sg-uebersicht").count("Sirenen OG") == 1, "Liste der Steuergruppen: eine Sirenen-Gruppe")   # 29.12.2026: Übersicht statt Karten
             anl_import("a4"); steuer_reiter("a4")
             sgv = hol(pg, "a4").get("sgv")
             L.pruefe(not sgv or not sgv.get("gruppen"), "erneuter Import in Anlagentechnik schlägt nichts vor", sgv)

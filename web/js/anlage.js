@@ -30,6 +30,9 @@ import { teilnehmerQuelle } from './ringquelle.js';
 import { vorgangBeenden, termineErledigen } from './vorortui.js';
 import * as SG from './steuergruppen.js';
 import * as SK from './sgkarte.js';
+import * as SA from './steuerarten.js';
+import * as SD from './steuerdialog.js';
+import * as SL from './steuerliste.js';
 const PLAUS_AUF = new Set();
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.plaus) d.open ? PLAUS_AUF.add(d.dataset.plaus) : PLAUS_AUF.delete(d.dataset.plaus); }, true);
 
@@ -496,23 +499,16 @@ A.ueBearb = el => listenDialog('uegeraete', 'Übertragungsgerät', UEFELD(), +el
 A.ueWachSpeichern = () => { const a = hol(AID); speichere('anlage', AID, { seiten: { ...(a.seiten || {}), ...lesen($('#uewach')) } }); toast('Gespeichert.'); };
 
 // --- Steuergruppen
-export const SFELD = [['gruppe', 'Steuergruppe', 'text', { pflicht: true }], ['art', 'Steuerungsart', 'auswahl', { werte: ['Feuerwehraufzug', 'Aufzug', 'Brandschutzklappe', 'Lüftung', 'RWA', 'Feststellanlage', 'Löschanlage', 'Sirene/Akustik', 'Blitzleuchte', 'Fluchttür', 'Gaszufuhr', 'SAA/ELA', 'ÜE-Meldung', 'Sonstiges'] }],
-  ['anz', 'Anzahl', 'zahl'], ['durch', 'Auslösung durch', 'text'], ['anschluss', 'Anschluss', 'text'], ['kontakt', 'Kontaktart', 'wahl', { werte: ['Öffner', 'Schließer'] }], ['bem', 'Bemerkungen', 'text'],
-  ['orte', 'Ortstexte der Einheiten (eine Zeile je Einheit, z. B. „Klappe 1 – Flur EG“)', 'textlang', { zeilen: 3, breit: true }]];
 function steuer(z, a) {
   const L = a.steuer || [], ed = technikEd(a), Z = SMX.zuordnungenAus(a), ZA = Z.length ? Z : SMX.ausAlterMatrix(a.matrix || {}, L);
-  // Lastenheft 16.12.2026 (3.1 B1): je Steuergruppe eine Karte im Raster – Kopf, „ausgelöst durch“ aus der Steuermatrix, Anschluss/Kontakt, Orte eingeklappt
-  const karte = (s, i) => { const E = F.steuerEinheiten(s).filter(x => x.ort), kf = SMX.kurzfassung(s.id, ZA), d = F.ketteZuletzt(a.id, s.id), alt = !d || d < `${+heute().slice(0, 4) - 3}${heute().slice(4)}`;
-    return `<div class="karte sg-karte" data-id="${esc(s.id)}"><div class="sg-kopf"${ed ? ` data-a="steuerBearb" data-i="${i}" role="button" tabindex="0" title="Bearbeiten"` : ''}><b>${esc(s.gruppe || '')}</b> <small class="mut">${esc([s.art, `${s.anz || 1}×`].filter(Boolean).join(' · '))}</small></div>
-      <div class="sg-durch">ausgelöst durch ${kf ? esc(kf) : s.durch ? esc(s.durch) : '<span class="mut">–</span>'}</div>
-      ${s.anschluss || s.kontakt ? `<div class="mut klein">${esc([s.anschluss, s.kontakt].filter(Boolean).join(' · '))}</div>` : ''}${s.bem ? `<div class="klein">${esc(s.bem)}</div>` : ''}
-      ${E.length ? `<details class="sg-orte"><summary class="klein">Orte (${E.length})</summary><ul class="schlicht klein">${E.map(x => `<li>${x.n}: ${esc(x.ort)}</li>`).join('')}</ul></details>` : ''}
-      <div class="klein ${alt ? 'rot' : 'mut'}">Funktionale Kette: ${d ? 'zuletzt ' + de(d) : 'noch nicht erfasst'}${alt ? ' (fällig, alle 3 Jahre)' : ''}</div>
-      <div class="sg-fuss knopfreihe">${ed ? `<button class="b mini" data-a="steuerBearb" data-i="${i}">Bearbeiten</button>` : ''}<a class="b mini" data-a="sgMatrix" href="#/anlage/${esc(a.id)}/technik/steuermatrix">Steuermatrix</a>${ed ? `<button class="b mini gefahr" data-a="steuerWeg" data-i="${i}">Löschen</button>` : ''}</div></div>`; };
-  z.innerHTML = `${ed ? SK.sgKarte(sgZiel(a), a, { arten: SFELD.find(f => f[0] === 'art')[3].werte }) : (SK.sgLeer(a.sgv) ? '' : `<p class="mut klein" id="sg-nur-lesen">${esc('Offener Steuergruppen-Vorschlag aus dem Import – Übernehmen nur mit Schreibrecht')}</p>`)}<div class="titelzeile"><h2>Steuergruppen</h2>${ed ? `<div class="knopfreihe">${L.filter(x => x.art === 'ÜE-Meldung').length > 1 ? '<button class="b" data-a="ueZusammenAnlage">ÜE-Meldungen zusammenführen</button>' : ''}<button class="b primaer" data-a="steuerNeu">＋ Steuergruppe</button></div>` : ''}</div>
-    <div class="sg-karten" id="sg-karten">${L.map(karte).join('')}</div>
-    ${L.length ? '' : '<p class="leer">Keine Steuergruppen.</p>'}<p class="mut klein">Steuerungen mit dem Ergebnis „Defekt“, „Eingeschränkt“ oder „Austausch“ werden in der Wartung automatisch als Mangel angelegt.</p>`;
+  // Vorgabe Timon 29.12.2026: Übersicht als Liste, Klick klappt die Einzelheiten auf (steuerliste.js)
+  const knoepfe = s => { const i = L.indexOf(s); return `${ed ? `<button class="b klein" data-a="steuerBearb" data-i="${i}">Bearbeiten</button><button class="b klein" data-a="steuerKopie" data-i="${i}">Kopieren</button>` : ''}<a class="b klein" data-a="sgMatrix" href="#/anlage/${esc(a.id)}/technik/steuermatrix">Steuermatrix</a>${ed ? `<button class="b klein gefahr" data-a="steuerWeg" data-i="${i}">Löschen</button>` : ''}`; };
+  z.innerHTML = `${ed ? SK.sgKarte(sgZiel(a), a, { arten: SD.artWahl() }) : (SK.sgLeer(a.sgv) ? '' : `<p class="mut klein" id="sg-nur-lesen">${esc('Offener Steuergruppen-Vorschlag aus dem Import – Übernehmen nur mit Schreibrecht')}</p>`)}<div class="titelzeile"><h2>Steuergruppen</h2>${ed ? `<div class="knopfreihe">${L.filter(SA.istUebertragung).length > 1 ? '<button class="b" data-a="ueZusammenAnlage">Übertragungen zusammenführen</button>' : ''}<button class="b primaer" data-a="steuerNeu">＋ Steuergruppe</button></div>` : ''}</div>
+    ${L.length ? SL.steuerListeHtml(L, { key: a.id, kf: s => SMX.kurzfassung(s.id, ZA), stand: SL.steuerStand(a.id), knoepfe, ue: ueVon(a), mehrere: SD.znrFragen({}, a.geraeteliste, L) }) : '<p class="leer">Keine Steuergruppen.</p>'}${anleitungLink('bedienung-steuergruppen')}`;
 }
+const ueVon = a => (a.geraeteliste || []).filter(istUeGeraet);
+/** Angaben für den Dialog „Steuergruppe“ */
+const steuerRahmen = (a, w) => ({ ue: ueVon(a), kf: w.id ? SMX.kurzfassung(w.id, SMX.zuordnungenAus(a)) : '', znr: SD.znrFragen(w, a.geraeteliste, a.steuer) });
 A.sgMatrix = el => { location.hash = el.getAttribute('href'); };
 A.steuerWeg = async el => { const a = hol(AID), L = [...(a.steuer || [])], s = L[+el.dataset.i]; if (!s || !technikEd(a)) return;
   if (!await frage('Steuergruppe löschen', `„${s.gruppe}“ löschen? Zuordnungen der Steuermatrix verlieren diese Steuerung.`, 'Löschen')) return;
@@ -520,21 +516,21 @@ A.steuerWeg = async el => { const a = hol(AID), L = [...(a.steuer || [])], s = L
 // P2.4 (Spec P2): Steuergruppen-Vorschlag aus dem Melder-Import (a.sgv) – dieselbe Karte wie in der IBN (sgkarte.js). Die Anlage ist hier nicht gesperrt:
 // „Übernehmen“ schreibt a.steuer direkt (nur mit Schreibrecht) – ergänzte Gruppen nach Id (zuordnenAnwenden), neue mit steuerId angehängt, nicht genannte unverändert;
 // „ignorieren“ merkt die Teilnehmer in a.sgi. listenBasis (Zusammenführung je Id) setzt speicher.js.
-const sgZiel = a => ({ art: 'anlage', id: a.id || AID, vorhandene: x => x.steuer || [], uebernehmen: sgUebernehmen, ueGeraete: x => (x.geraeteliste || []).filter(istUeGeraet) });
+const sgZiel = a => ({ art: 'anlage', id: a.id || AID, vorhandene: x => x.steuer || [], uebernehmen: sgUebernehmen, ueGeraete: ueVon });
 function sgUebernehmen(a) {
   if (!technikEd(a)) { toast(F.darf(1) ? 'Steuergruppen ändert man über einen Vorgang (✎ Ändern).' : 'Keine Berechtigung, Steuergruppen zu ändern.', 'fehler'); return; }
   const v = a.sgv; if (!v?.gruppen?.length) return;
   const { zuordnung } = SK.sgAbgleich(sgZiel(a), a), tn = v.tn || [], opt = { anzOrte: !!v.anzOrte }, B = a.steuer || [];
   const belegt = new Map(B.filter(x => x && x.id != null).map(x => [String(x.id), x]));
   const neueId = (g, tnk) => { const i = SG.steuerId(tnk, belegt); belegt.set(i, { tnk: tnk.join('\n') }); return i; };
-  const zu = new Map(), neu = [], ign = new Set((a.sgi || []).map(String)); let nZu = 0;
+  const zu = new Map(), neu = [], ign = new Set((a.sgi || []).map(String)), sm = {}, matrix = (id, g) => { const m = SG.importZuordnung(id, g, tn); if (m) sm['sm_' + m.id] = m.z; }; let nZu = 0;   // Auslöser aus der Datei (29.12.2026)
   for (const g of v.gruppen) {
     const z = zuordnung.find(x => x.vid === g.id) || { wahl: 'neu' };
     if (z.wahl === 'ignorieren') { g.mitglieder.forEach(k => ign.add(String(k))); continue; }
-    if (z.wahl === 'zu') { const h = B.find(x => String(x?.id) === z.ziel); if (h) { zu.set(z.ziel, SG.zuordnenAnwenden(zu.get(z.ziel) || h, g, tn, opt)); nZu++; continue; } }
-    const [e] = SG.freigeben([g], tn, neueId).filter(x => x.anz > 0); if (e) neu.push(e);
+    if (z.wahl === 'zu') { const h = B.find(x => String(x?.id) === z.ziel); if (h) { zu.set(z.ziel, SG.zuordnenAnwenden(zu.get(z.ziel) || h, g, tn, opt)); nZu++; if (!h.durch && !SMX.zuordnungenAus(a).some(m => (m.steuer || []).includes(h.id))) matrix(h.id, g); continue; } }
+    const [e] = SG.freigeben([g], tn, neueId).filter(x => x.anz > 0); if (e) { neu.push(e); matrix(e.id, g); }
   }
-  const out = { sgv: null };
+  const out = { sgv: null, ...sm };
   if (zu.size || neu.length) out.steuer = [...B.map(x => zu.get(String(x?.id)) || x), ...neu];
   if (ign.size !== (a.sgi || []).length) out.sgi = [...ign];
   speichere('anlage', sgZiel(a).id, out);
@@ -557,14 +553,14 @@ export function netzPruefen(d, x, alt = {}) {   // alt: bisheriger Eintrag – u
 }
 export async function listenDialog(feld, titel, FELDER, i, vor = {}, dazu = {}) {   // vor: Vorbelegung eines neuen Eintrags · dazu: weitere Felder der Anlage, die mit dem Eintrag gespeichert werden
   const a = hol(AID), L = [...(a[feld] || [])], w = i >= 0 ? L[i] : vor;
-  const pruef = feld === 'netz' ? (x, d) => netzPruefen(d, x, w) : feld === 'steuer' ? x => { const n = parseInt(x.anz, 10) || 1, z = String(x.orte || '').split(/\r?\n/).filter(t => t.trim()).length; if (n > 200) throw new Error('Höchstens 200 Einheiten je Steuergruppe.'); if (z > n) throw new Error(`Es sind ${z} Ortstexte eingetragen, aber nur ${n} Einheit(en). Bitte die Anzahl anpassen.`); } : () => {};
-  const gl = feld === 'geraeteliste';
-  const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}<div class="raster">${felder(FELDER, w)}</div>${feld === 'netz' ? netzRechnungHtml(w) : ''}${gl && F.typInfo(a.typ).steuer ? ueBlockHtml(w) : ''}`, {
+  const pruef = feld === 'netz' ? (x, d) => netzPruefen(d, x, w) : () => {};
+  const gl = feld === 'geraeteliste', st = feld === 'steuer';
+  const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}${st ? SD.steuerHtml(w, steuerRahmen(a, w)) : `<div class="raster">${felder(FELDER, w)}</div>`}${feld === 'netz' ? netzRechnungHtml(w) : ''}${gl && F.typInfo(a.typ).steuer ? ueBlockHtml(w) : ''}`, { breit: st,
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = gl ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x, d); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; const neu = i >= 0 ? { ...w, ...x } : { ...vor, ...x }; if (gl) for (const f of ZF_SCHLUESSEL) if (!(f in x)) delete neu[f];   // geleerte Zusatzfelder (auch „Hauptzentrale“) entfallen
+    beiOk: d => { pflicht(d); const x = st ? SD.steuerLesen(d, w) : gl ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x, d); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; const neu = i >= 0 ? { ...w, ...x } : { ...vor, ...x }; if (gl) for (const f of ZF_SCHLUESSEL) if (!(f in x)) delete neu[f];   // geleerte Zusatzfelder (auch „Hauptzentrale“) entfallen
       if (i >= 0) L[i] = neu; else L.push(neu); const L2 = gl ? hauptzentraleSetzen(L, x.haupt ? x.id : null) : L;
       speichere('anlage', AID, { [feld]: L2, ...dazu, ...wg, ...(gl && x.haupt ? zentraleFelder(a, L2) : {}) }); }
-  }, gl ? geraetSichtbar : feld === 'netz' ? netzRechnungBinden : null);
+  }, gl ? geraetSichtbar : st ? SD.steuerBinden : feld === 'netz' ? netzRechnungBinden : null);
   if (ok === 'weg' && await frage('Löschen', 'Eintrag wirklich löschen?', 'Löschen')) { L.splice(i, 1); speichere('anlage', AID, { [feld]: gl ? hauptzentraleSetzen(L) : L }); }
   if (ok && ok !== 'weg' && gl && F.typInfo(a.typ).steuer) await ueSteuerungAnlage(w);
   if (ok) UI.neuZeichnen();
@@ -574,16 +570,16 @@ async function ueSteuerungAnlage(vorher) {
   const a = hol(AID), g = (a.geraeteliste || []).find(x => x.id === vorher.id) || (a.geraeteliste || []).at(-1); if (!g || (!istUeGeraet(g) && !(vorher.meldungen || []).length)) return;
   const ab = SG.ueAbgleich(istUeGeraet(g) ? g : { ...g, meldungen: [] }, vorher, a.steuer || []), f = {};
   let L = [...(a.steuer || []), ...ab.neu];
-  for (const n of ab.neu) { const z = ueBrandZuordnung(n, F.gruppenVon(a).map(x => x.mg)); if (z) f['sm_' + uid()] = z; }
+  for (const n of ab.neu) { const z = ueZuordnung(n, F.gruppenVon(a).map(x => x.mg)); if (z) f['sm_' + uid()] = z; }
   if (await ueEntfernenFragen(ab, a.steuer || [])) L = L.filter(x => !ab.weg.includes(x.id)).map(x => ab.aendern.find(y => y.id === x.id) || x);
   if (ab.neu.length || L.length !== (a.steuer || []).length || ab.aendern.length) speichere('anlage', AID, { steuer: L, ...f });
 }
 /** 3.4 B4: mehrere ÜE-Steuerungen zu einer Gruppe zusammenführen (z. B. „Störung + Abschaltung“ auf einem Kontakt) – Auswahl im Dialog */
 export async function ueZusammenDialog(gruppen) {
-  const G = gruppen.filter(x => x.art === 'ÜE-Meldung'); if (G.length < 2) { toast('Es gibt keine zwei ÜE-Steuerungen zum Zusammenführen.'); return null; }
-  return dialog('ÜE-Meldungen zusammenführen', `<p class="mut">Welche Steuerungen liegen auf einem gemeinsamen Kontakt? Die Meldungen bleiben in der Gruppe einzeln aufgeführt.</p>
+  const G = gruppen.filter(SA.istUebertragung); if (G.length < 2) { toast('Es gibt keine zwei Übertragungen zum Zusammenführen.'); return null; }
+  return dialog('Übertragungen zusammenführen', `<p class="mut">Welche Übertragungen liegen auf einem gemeinsamen Kontakt? Die Meldungen bleiben in der Gruppe einzeln aufgeführt.</p>
     ${G.map(x => `<label class="check"><input type="checkbox" data-ue-st="${esc(x.id)}" data-ue="${esc(x.ue || '')}"> ${esc(x.gruppe)}</label>`).join('<br>')}`, {
-    okText: 'Zusammenführen', beiOk: d => { const ids = $$('[data-ue-st]:checked', d).map(c => c.dataset.ueSt); if (ids.length < 2) throw new Error('Bitte mindestens zwei Steuerungen wählen.');
+    okText: 'Zusammenführen', beiOk: d => { const ids = $$('[data-ue-st]:checked', d).map(c => c.dataset.ueSt); if (ids.length < 2) throw new Error('Bitte mindestens zwei Übertragungen wählen.');
       if (new Set($$('[data-ue-st]:checked', d).map(c => c.dataset.ue)).size > 1) throw new Error('Nur Meldungen derselben Übertragungseinrichtung zusammenführen.'); return ids; } });
 }
 A.ueZusammenAnlage = async () => {
@@ -592,8 +588,9 @@ A.ueZusammenAnlage = async () => {
   for (const z of SMX.zuordnungenAus(a)) if ((z.steuer || []).some(s => ids.slice(1).includes(s))) { const { id, ...r } = z; f['sm_' + id] = { ...r, steuer: [...new Set(z.steuer.map(s => ids.includes(s) ? Z.id : s))] }; }
   speichere('anlage', AID, f); UI.neuZeichnen();
 };
-A.steuerNeu = () => listenDialog('steuer', 'Steuergruppe anlegen', SFELD, -1);
-A.steuerBearb = el => listenDialog('steuer', 'Steuergruppe bearbeiten', SFELD, +el.dataset.i);
+A.steuerNeu = () => listenDialog('steuer', 'Steuergruppe anlegen', [], -1);
+A.steuerBearb = el => listenDialog('steuer', 'Steuergruppe bearbeiten', [], +el.dataset.i);
+A.steuerKopie = el => { const s = (hol(AID).steuer || [])[+el.dataset.i]; return s && listenDialog('steuer', 'Steuergruppe kopieren', [], -1, SD.steuerKopie(s)); };
 
 // --- Netzteile
 export const NFELD = () => [['ort', 'Standort / Bezeichnung', 'text', { pflicht: true }], ['hersteller', 'Hersteller', 'auswahl', { werte: geraetHersteller }],
@@ -786,14 +783,14 @@ export function geraetSichtbar(d) {
 const ueZeile = m => `<span class="ue-zeile"><input class="ue-m" value="${esc(m)}" maxlength="80" aria-label="Meldung"><button type="button" class="b mini ohnerand" data-a="ueMeldungWeg" aria-label="Meldung entfernen">×</button></span>`;
 export const ueBlockHtml = g => `<fieldset class="feld breit" id="ue-meldungen" ${istUeGeraet(g) ? '' : 'hidden'}><legend>Übertragene Meldungen</legend>
   <div class="knopfreihe">${SG.UE_VORSCHLAEGE.map(m => `<button type="button" class="b klein" data-a="ueVorschlag" data-m="${esc(m)}">${esc(m)}</button>`).join('')}<button type="button" class="b klein" data-a="ueMeldungPlus">＋ Meldung</button></div>
-  <div id="ue-liste">${(g?.meldungen || []).map(ueZeile).join('')}</div><p class="mut klein">Jede Meldung wird eine Steuerung „ÜE … : Meldung“ (Art ÜE-Meldung). „Brand“ bekommt in der Steuermatrix die Zuordnung „alle Meldegruppen, jeder Melder“.</p></fieldset>`;
+  <div id="ue-liste">${(g?.meldungen || []).map(ueZeile).join('')}</div><p class="mut klein">Jede Meldung wird eine Steuergruppe; „Brand“ und „Störung“ bekommen ihren Auslöser in der Steuermatrix.</p></fieldset>`;
 A.ueVorschlag = el => { const d = el.closest('dialog'), m = el.dataset.m; if ($$('.ue-m', d).some(i => i.value.trim() === m)) return; $('#ue-liste', d).insertAdjacentHTML('beforeend', ueZeile(m)); };
 A.ueMeldungPlus = el => { const d = el.closest('dialog'); $('#ue-liste', d).insertAdjacentHTML('beforeend', ueZeile('')); $$('.ue-m', d).at(-1)?.focus(); };
 A.ueMeldungWeg = el => el.closest('.ue-zeile')?.remove();
 /** Meldungen aus dem Dialog an den gelesenen Geräte-Eintrag (nur bei einer ÜE) */
 export const ueLesen = (d, x) => { const { meldungen, ...r } = x; if (!istUeGeraet(r)) return r; const M = [...new Set($$('.ue-m', d).map(i => i.value.trim()).filter(Boolean))]; return M.length ? { ...r, meldungen: M } : r; };
-/** Vorgabe-Zuordnung der Steuermatrix für eine Steuerung „Brand“: alle Meldegruppen, jeder Melder */
-export const ueBrandZuordnung = (g, mgListe) => (g.meldungen || []).some(m => /brand|feuer/i.test(m)) && mgListe.length ? { steuer: [g.id], art: 'mg', mg: [...mgListe].sort((x, y) => x - y), bereiche: [], bedingung: 'jeder' } : null;
+/** Vorgabe-Zuordnung der Steuermatrix für eine Übertragung: „Brand“ = alle Meldegruppen, jeder Melder; „Störung“ = Störung (29.12.2026) */
+export const ueZuordnung = (g, mgListe) => g.art === 'Übertragung Störung' ? { steuer: [g.id], art: 'stoerung', mg: [], bereiche: [], refs: [], frei: [], bedingung: 'jeder' } : (g.meldungen || []).some(m => /brand|feuer/i.test(m)) && mgListe.length ? { steuer: [g.id], art: 'mg', mg: [...mgListe].sort((x, y) => x - y), bereiche: [], bedingung: 'jeder' } : null;
 /** Rückfrage vor dem Löschen bzw. Ändern von ÜE-Steuerungen, deren Meldung entfernt wurde → true, wenn gelöscht werden soll */
 export async function ueEntfernenFragen(ab, steuer) {
   if (!ab.weg.length && !ab.aendern.length) return false;

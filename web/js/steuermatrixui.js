@@ -6,6 +6,7 @@ import { anleitungLink } from './wiki.js';
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as SM from './steuermatrix.js';
+import { artVon } from './steuerarten.js';
 
 let K = null;   // Kontext der aktuellen Ansicht: { aid, pid, ed, steuer }
 const SICHT = { v: 'liste', st: '' };
@@ -41,7 +42,7 @@ export function smAnsicht(el, o) {
   const alle = [...Z, ...alt], mx = SM.matrix(S_, alle, F.gruppenVon(a).map(g => g.mg)), an = new Set(simAus(alle));
   const zText = z => `${z.art === 'mg' ? `MG ${esc(SM.spaltenText(SM.mgAusdehnen(z)))}` : esc(SM.kurzfassung(z.steuer?.[0], [{ ...z, bedingung: 'jeder' }]))} · ${esc(SM.BEDINGUNGEN[z.bedingung] || '')}${z.verz ? ` · ${esc(z.verz)} s` : ''}${z.bem ? ` <small class="mut">${esc(z.bem)}</small>` : ''}`;
   const liste = `<div id="sm-liste">${S_.map(s => { const eig = alle.filter(z => (z.steuer || []).includes(s.id)), kf = SM.kurzfassung(s.id, alle);
-    return `<div class="karte sm-gruppe${an.has(s.id) ? ' sim-an' : ''}" data-s="${esc(s.id)}"><b>${esc(s.gruppe || '')}</b> <small class="mut">${esc(s.art || '')}</small>
+    return `<div class="karte sm-gruppe${an.has(s.id) ? ' sim-an' : ''}" data-s="${esc(s.id)}"><b>${esc(s.gruppe || '')}</b> <small class="mut">${esc(artVon(s))}</small>
       <div>ausgelöst durch ${kf ? esc(kf) : s.durch ? `<span class="mut">${esc(s.durch)} (Text)</span>` : '<span class="mut">–</span>'}</div>
       ${eig.length ? `<ul class="knopfspalte">${eig.map(z => `<li class="${z.alt ? 'sm-alt mut' : ''}"><span>${zText(z)}${z.alt ? ' <span class="marke grau">aus alter Matrix</span>' : ''}</span>${!z.alt && o.ed ? `<span class="knopfreihe"><button class="b mini" data-a="smBearb" data-id="${esc(z.id)}" aria-label="Zuordnung bearbeiten">✎</button><button class="b mini gefahr" data-a="smWeg" data-id="${esc(z.id)}" aria-label="Zuordnung löschen">×</button></span>` : ''}</li>`).join('')}</ul>` : ''}</div>`; }).join('')}</div>`;
   const mgSp = mx.spalten.filter(x => x.art === 'mg');

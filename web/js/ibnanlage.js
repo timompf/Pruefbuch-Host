@@ -8,7 +8,7 @@ import { anleitungA } from './wiki.js';
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as E from './entwurf.js';
-import { gruppePruefen, gruppeFolgt, netzPruefen, netzRechnungHtml, netzRechnungBinden, GFELD, SFELD, NFELD, GLF, GLSP, glZelle, geraetSichtbar, geraetLesen, katName, feldArt, bereichGeraete, bereichFormular, bereichLesen, bereichZeilen, melderWahlHtml, melderWahlLesen, ringeVon, ueBlockHtml, ueLesen, ueBrandZuordnung, ueEntfernenFragen, ueZusammenDialog } from './anlage.js';
+import { gruppePruefen, gruppeFolgt, netzPruefen, netzRechnungHtml, netzRechnungBinden, GFELD, NFELD, GLF, GLSP, glZelle, geraetSichtbar, geraetLesen, katName, feldArt, bereichGeraete, bereichFormular, bereichLesen, bereichZeilen, melderWahlHtml, melderWahlLesen, ringeVon, ueBlockHtml, ueLesen, ueZuordnung, ueEntfernenFragen, ueZusammenDialog } from './anlage.js';
 import { ringlisteBlock } from './bsbeditor.js';
 import { modulRef, modulAdresse } from './blockschaltbild.js';
 import { steuerAusGeraet, istUeGeraet, hauptzentraleSetzen, zentraleFelder } from './geraete.js';
@@ -18,6 +18,10 @@ import { zelleInhalt, raster } from './meldermatrix.js';
 import * as MP from './melderpruefung.js';
 import * as SG from './steuergruppen.js';
 import * as SK from './sgkarte.js';
+import * as SA from './steuerarten.js';
+import * as SD from './steuerdialog.js';
+import * as SL from './steuerliste.js';
+import * as SMX from './steuermatrix.js';
 import { importZentraleAnsicht } from './importzentrale.js';
 
 let PID = '';
@@ -26,7 +30,7 @@ const MOD = { reiter: '' };
 export function entwurfListen(a) {
   const t = F.typInfo(a.typ), L = [];
   if (t.netz) L.push(['netz', 'Netzteile', NFELD(), 'ort']);
-  if (t.steuer) L.push(['steuer', 'Steuergruppen', SFELD, 'gruppe']);
+  if (t.steuer) L.push(['steuer', 'Steuergruppen', [], 'gruppe']);
   L.push(['bereiche', 'Bereiche', [['name', 'Bezeichnung', 'text', { pflicht: true, max: 80 }], ['notiz', 'Notizen', 'textlang']], 'name']);
   for (const s of t.seiten || []) if (s.art === 'liste') { const fl = t.felder.filter(f => f.bereich === s.id); L.push(['s' + s.id, s.titel, fl.map(feldArt), (fl.find(f => f.haupt) || fl[0])?.id]); }
   L.push(['geraeteliste', 'Geräte', GLF, 'bez']);   // Liste vom 14.12.2026: Geräte mit Kategorie und Typ (vorher „Zusätzliche Komponenten“)
@@ -86,11 +90,23 @@ export function ibnAnlageAnsicht(el, pid) {
       ${L.length ? `<div class="tabelle-rahmen"><table class="liste eng k-bereiche" data-liste="bereiche"><thead><tr><th>Bereich</th>${t.melder ? '<th>Meldegruppen</th>' : ''}<th>Geräte</th><th>Notizen</th><th>Stand</th><th></th></tr></thead><tbody>${bereichZeilen(L, geraeteImEntwurf(p, a), t.melder, x => `<td>${x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="bereiche" data-id="${esc(x.id)}">Bearbeiten</button>`}<button class="b mini" data-a="iaListeNeu" data-l="bereiche" data-eltern="${esc(x.id)}" title="Unterbereich von „${esc(x.name)}“ anlegen">＋ Unterbereich</button></td>`)}</tbody></table></div>` : '<p class="leer">Noch keine Bereiche.</p>'}`;
   } else {
     const [k, titel, FL, haupt] = LI.find(x => x[0] === akt), L = listeEntwurf(p, k, a);
-    c.innerHTML = `${k === 'steuer' ? vorschlagKarte(p, true) : ''}<div class="titelzeile"><h3>${esc(titel)}</h3><div class="knopfreihe">${k === 'steuer' && L.filter(x => x.art === 'ÜE-Meldung' && !x.entfernen).length > 1 ? '<button class="b" data-a="ueZusammen">ÜE-Meldungen zusammenführen</button>' : ''}<button class="b" data-a="iaListeNeu" data-l="${k}">＋ Neu im Entwurf</button></div></div>
+    c.innerHTML = `${k === 'steuer' ? vorschlagKarte(p, true) : ''}<div class="titelzeile"><h3>${esc(titel)}</h3><div class="knopfreihe">${k === 'steuer' && L.filter(x => SA.istUebertragung(x) && !x.entfernen).length > 1 ? '<button class="b" data-a="ueZusammen">Übertragungen zusammenführen</button>' : ''}<button class="b" data-a="iaListeNeu" data-l="${k}">＋ Neu im Entwurf</button></div></div>
       ${L.length && k === 'geraeteliste' ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr>${GLSP.map(f => `<th>${f[1]}</th>`).join('')}<th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}">${GLSP.map(([f]) => `<td>${glZelle(x, f)}</td>`).join('')}<td>${x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table></div>`   // Geräte: Spalten wie Anlagentechnik › Geräteaufstellung (Kategorie, Typ …)
-      : L.length ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr><th>${esc((FL.find(f => f[0] === haupt) || FL[0])[1])}</th><th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}"><td>${esc(x[haupt] || x.bez || x.name || '–')}${x.modul ? ` <small class="mut">an Modul ${esc(modulAdresse(x.modul))}</small>` : ''}</td><td>${x.ergaenzt ? '<span class="marke blau" title="Bestand, durch den Import um Teilnehmer ergänzt – geht beim Abschluss in die Anlage">Bestand · ergänzt</span>' : x.entfernen ? '<span class="marke rot">Bestand · wird entfernt</span>' : x.geaendert ? '<span class="marke gelb">Bestand · geändert</span>' : x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.ergaenzt ? '' : x.bestand && x.id != null ? `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}" data-bestand="1">${x.entfernen ? 'Zurückholen' : 'Ändern'}</button>` : x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="leer">Noch keine Einträge.</p>'}`;
+      : L.length && k === 'steuer' ? steuerUebersicht(p, a, L)
+      : L.length ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr><th>${esc((FL.find(f => f[0] === haupt) || FL[0])[1])}</th><th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}"><td>${esc(x[haupt] || x.bez || x.name || '–')}${x.modul ? ` <small class="mut">an Modul ${esc(modulAdresse(x.modul))}</small>` : ''}</td><td>${standMarke(x)}</td><td class="aktionen">${standKnopf(k, x)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="leer">Noch keine Einträge.</p>'}`;
   }
 }
+/** Stand eines Eintrags im Vorgang und der passende Knopf */
+const standMarke = x => x.ergaenzt ? '<span class="marke blau" title="Bestand, durch den Import um Teilnehmer ergänzt – geht beim Abschluss in die Anlage">Bestand · ergänzt</span>' : x.entfernen ? '<span class="marke rot">Bestand · wird entfernt</span>' : x.geaendert ? '<span class="marke gelb">Bestand · geändert</span>' : x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>';
+const standKnopf = (k, x) => x.ergaenzt ? '' : x.bestand && x.id != null ? `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}" data-bestand="1">${x.entfernen ? 'Zurückholen' : 'Ändern'}</button>` : x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`;
+const ueImEntwurf = (p, a) => listeEntwurf(p, 'geraeteliste', a).filter(x => istUeGeraet(x) && !x.entfernen);
+/** Steuergruppen im Vorgang: dieselbe Übersicht wie in der Anlagentechnik, statt der letzten Prüfung der Stand (29.12.2026) */
+function steuerUebersicht(p, a, L) {
+  const ZM = SMU.zuordnungenVon(a, p), Z = ZM.length ? ZM : SMX.ausAlterMatrix(a.matrix || {}, L);
+  return SL.steuerListeHtml(L, { key: p.id, kf: s => SMX.kurzfassung(s.id, Z), marke: standMarke, ue: ueImEntwurf(p, a), mehrere: SD.znrFragen({}, listeEntwurf(p, 'geraeteliste', a), L),
+    knoepfe: s => `${standKnopf('steuer', s).replace('b mini', 'b klein')}${s.entfernen ? '' : `<button class="b klein" data-a="iaSteuerKopie" data-id="${esc(s.id)}">Kopieren</button>`}<button class="b klein" data-a="iaReiter" data-r="steuermatrix">Steuermatrix</button>` });
+}
+A.iaSteuerKopie = el => { const p = hol(PID), s = listeEntwurf(p, 'steuer', hol(p.anlage)).find(x => String(x.id) === el.dataset.id); return s && listeDialog('steuer', '', null, SD.steuerKopie(s)); };
 /** Geräte für die Zuordnung zu Bereichen: Bestand der Anlage plus Einträge im Entwurf */
 const geraeteImEntwurf = (p, a) => bereichGeraete(a, Object.fromEntries(entwurfListen(a).filter(x => x[0] !== 'bereiche').map(x => [x[0], listeEntwurf(p, x[0], a).filter(e => e.entwurf)])));
 /** Unterreiter von außen wählen (z. B. „Ringliste / Import …“ im Blockschaltbild Ringe) */
@@ -198,9 +214,10 @@ export async function listeDialog(liste, id, el = null, vor = {}) {   // vor: Vo
   const bes = id && !p[feld] ? bestandVon(a, liste).find(x => String(x?.id) === String(id)) : null;   // 1.0: Bestandseintrag im Vorgang ändern
   const alt = id ? p[feld] || (bes ? { ...bes, ersetzt: true } : {}) : vor;
   if (id && p[feld]?.ersetzt && p[feld]?.weg) { speichere('pruefung', PID, { [feld]: null }); UI.neuZeichnen(); return; }   // „Zurückholen“: Vormerkung aufheben
-  const ok = await dialog(`${def[1]} – ${id ? 'Eintrag im Entwurf bearbeiten' : 'neu im Entwurf'}`, `${liste === 'netz' && alt.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(alt.modul))}</p>` : ''}<div class="raster">${felder(def[2], alt)}</div>${liste === 'netz' ? netzRechnungHtml(alt) : ''}${liste === 'geraeteliste' && entwurfListen(a).some(l => l[0] === 'steuer') ? ueBlockHtml(alt) : ''}`, {
+  const st0 = liste === 'steuer';
+  const ok = await dialog(`${def[1]} – ${id ? 'Eintrag im Entwurf bearbeiten' : 'neu im Entwurf'}`, `${liste === 'netz' && alt.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(alt.modul))}</p>` : ''}${st0 ? SD.steuerHtml(alt, { ue: ueImEntwurf(p, a), kf: id ? SMX.kurzfassung(id, SMU.zuordnungenVon(a, p)) : '', znr: SD.znrFragen(alt, listeEntwurf(p, 'geraeteliste', a), listeEntwurf(p, 'steuer', a)) }) : `<div class="raster">${felder(def[2], alt)}</div>`}${liste === 'netz' ? netzRechnungHtml(alt) : ''}${liste === 'geraeteliste' && entwurfListen(a).some(l => l[0] === 'steuer') ? ueBlockHtml(alt) : ''}`, { breit: st0,
     knoepfe: `${id ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = liste === 'geraeteliste' ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)), nid = id || (liste[0] + Date.now().toString(36)); if (liste === 'netz') netzPruefen(d, x, alt);
+    beiOk: d => { pflicht(d); const x = st0 ? SD.steuerLesen(d, alt) : liste === 'geraeteliste' ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)), nid = id || (liste[0] + Date.now().toString(36)); if (liste === 'netz') netzPruefen(d, x, alt);
       // Liste vom 14.12.2026 (D4): Gerät mit Haken „als Steuergruppe anlegen“ → sofort Steuergruppe im Entwurf, sofern es den Namen nicht schon gibt.
       // Liste vom 15.12.2026 (P1.5, D4): das Gerät merkt die Id (steuerId). Umbenennen ändert die Entwurfsgruppe (Bestand bleibt gesperrt);
       // eine gelöschte (weg) kommt erst bei erneutem Setzen des Hakens wieder.
@@ -209,7 +226,7 @@ export async function listeDialog(liste, id, el = null, vor = {}) {   // vor: Vo
       if (st?.id && !p[`el_steuer_${st.id}`]) st = null;   // gemerkte Gruppe aus dem Bestand: im Entwurf nicht umbenennen
       const sid = st?.id || 's' + Date.now().toString(36) + 'g', neu = { ...alt, ...x, id: nid, ...(st ? { steuerId: sid } : {}) };
       speichere('pruefung', PID, { [`el_${liste}_${nid}`]: neu, ...(st ? { [`el_steuer_${sid}`]: { ...st, id: sid } } : {}) }); gespeichert = neu; }
-  }, liste === 'geraeteliste' ? geraetSichtbar : liste === 'netz' ? netzRechnungBinden : null);
+  }, liste === 'geraeteliste' ? geraetSichtbar : st0 ? SD.steuerBinden : liste === 'netz' ? netzRechnungBinden : null);
   if (ok === 'weg') speichere('pruefung', PID, { [feld]: { ...alt, weg: true } });
   if (gespeichert && liste === 'geraeteliste') await ueSteuerungEntwurf(gespeichert, alt);
   if (ok) UI.neuZeichnen();
@@ -219,7 +236,7 @@ const ohneMarken = ({ bestand, entwurf, geaendert, ergaenzt, entfernen, ...x }) 
 async function ueSteuerungEntwurf(g, vorher) {
   const p = hol(PID), a = hol(p.anlage); if (!entwurfListen(a).some(l => l[0] === 'steuer') || (!istUeGeraet(g) && !(vorher.meldungen || []).length)) return;
   const S_ = listeEntwurf(p, 'steuer', a).filter(x => !x.entfernen), ab = SG.ueAbgleich(istUeGeraet(g) ? g : { ...g, meldungen: [] }, vorher, S_), f = {};
-  for (const n of ab.neu) { f[`el_steuer_${n.id}`] = n; const z = ueBrandZuordnung(n, entwurfGruppen(p, a).map(x => x.mg)); if (z) f['el_sm_' + uid()] = z; }
+  for (const n of ab.neu) { f[`el_steuer_${n.id}`] = n; const z = ueZuordnung(n, entwurfGruppen(p, a).map(x => x.mg)); if (z) f['el_sm_' + uid()] = z; }
   if (await ueEntfernenFragen(ab, S_)) {
     for (const id of ab.weg) { const x = S_.find(y => y.id === id); f[`el_steuer_${id}`] = { ...ohneMarken(x), ...(x.bestand ? { ersetzt: true } : {}), weg: true }; }
     for (const y of ab.aendern) { const x = S_.find(z => z.id === y.id); f[`el_steuer_${y.id}`] = { ...ohneMarken(y), ...(x?.bestand ? { ersetzt: true } : {}) }; }
@@ -244,14 +261,13 @@ A.iaListeBearb = el => listeDialog(el.dataset.l, el.dataset.id);
 // („neu anlegen“, „zu bestehender Gruppe <X>“, „ignorieren“). Erst „Übernehmen“ setzt alle Zuordnungen um: neu → el_steuer_<steuerId>, zu Entwurfsgruppe → el_steuer_<id>,
 // zu Bestandsgruppe → ez_steuer_<id> (nur die Ergänzung), ignorieren → sgi. Ein Import ändert keine vorhandene Steuergruppe.
 // „Übernehmen“ an einem Gerät legt ein Gerät (el_geraeteliste_<id>) bzw. Netzteil (el_netz_<id>) an.
-const SGARTEN = SFELD.find(f => f[0] === 'art')[3].werte;
 // P2.4: Karte und Aktionen gemeinsam mit Anlagentechnik in sgkarte.js; hier das Ziel „Prüfung“ (Bestand gesperrt, Entwurfsfelder) und die Geräte-Vorschläge
-const ZIEL = () => ({ art: 'pruefung', id: PID, vorhandene: p => listeEntwurf(p, 'steuer', hol(p.anlage)), uebernehmen: ibnUebernehmen, ueGeraete: p => listeEntwurf(p, 'geraeteliste', hol(p.anlage)).filter(x => istUeGeraet(x) && !x.entfernen) });
+const ZIEL = () => ({ art: 'pruefung', id: PID, vorhandene: p => listeEntwurf(p, 'steuer', hol(p.anlage)), uebernehmen: ibnUebernehmen, ueGeraete: p => ueImEntwurf(p, hol(p.anlage)) });
 function vorschlagKarte(p, mitGruppen) {
   const v = p.sgv; if (SK.sgLeer(v)) return '';
   const ger = (v.geraete || []).length ? `<div id="sg-geraete"><div class="titelzeile"><h4>Geräte aus dem Import</h4><button class="b mini" data-a="sgGeraeteWeg" title="alle Geräte-Vorschläge verwerfen">alle verwerfen</button></div><ul class="knopfspalte">${v.geraete.map(g => `<li><span>${esc(g.bez || '–')} <small class="mut">${esc(g.ziel === 'netz' ? 'Netzteile und Akkus' : katName(g) + (g.unterart ? ' · ' + g.unterart : ''))}${g.typ ? ' · ' + esc(g.typ) : ''}${g.akkutyp ? ' · Akku ' + esc(g.akkutyp) : ''}${g.bem ? ' · ' + esc(g.bem) : ''}</small></span>
       <span class="knopfreihe"><button class="b mini" data-a="sgGeraet" data-id="${esc(g.id)}">Übernehmen</button><button class="b mini" data-a="sgGeraetWeg" data-id="${esc(g.id)}" aria-label="Vorschlag ${esc(g.bez)} verwerfen" title="Vorschlag verwerfen">×</button></span></li>`).join('')}</ul></div>` : '';
-  return SK.sgKarte(ZIEL(), p, { arten: SGARTEN, mitGruppen, geraeteHtml: ger });
+  return SK.sgKarte(ZIEL(), p, { arten: SD.artWahl(), mitGruppen, geraeteHtml: ger });
 }
 const sgSpeichern = SK.sgSpeichern;
 function ibnUebernehmen(p) {
@@ -261,12 +277,12 @@ function ibnUebernehmen(p) {
   // belegt: Bestand und alle Entwurfsfelder (auch entfernte); bei Kollision mit anderen Mitgliedern _2, _3 (R1). Gruppen von Hand bzw. aus Geräten behalten ihre Id.
   const belegt = new Map([...(a?.steuer || []), ...Object.entries(p).filter(([k, x]) => k.startsWith('el_steuer_') && x).map(([k, x]) => ({ ...x, id: k.slice(10) }))].filter(x => x && x.id != null).map(x => [String(x.id), x]));
   const neueId = (g, tnk) => { const i = SG.steuerId(tnk, belegt); belegt.set(i, { tnk: tnk.join('\n') }); return i; };
-  const out = {}, zu = new Map(), ign = new Set((p.sgi || []).map(String)); let nNeu = 0, nZu = 0;
+  const out = {}, zu = new Map(), ign = new Set((p.sgi || []).map(String)), matrix = (id, g) => { const m = SG.importZuordnung(id, g, tn); if (m) out['el_sm_' + m.id] = m.z; }; let nNeu = 0, nZu = 0;   // Auslöser aus der Datei (29.12.2026)
   for (const g of v.gruppen) {
     const z = zuordnung.find(x => x.vid === g.id) || { wahl: 'neu' };
     if (z.wahl === 'ignorieren') { g.mitglieder.forEach(k => ign.add(String(k))); continue; }
-    if (z.wahl === 'zu') { const h = H.find(x => String(x.id) === z.ziel); if (h) { zu.set(z.ziel, SG.zuordnenAnwenden(zu.get(z.ziel) || h, g, tn, opt)); nZu++; continue; } }
-    const [e] = SG.freigeben([g], tn, neueId).filter(x => x.anz > 0); if (e) { out[`el_steuer_${e.id}`] = e; nNeu++; }
+    if (z.wahl === 'zu') { const h = H.find(x => String(x.id) === z.ziel); if (h) { zu.set(z.ziel, SG.zuordnenAnwenden(zu.get(z.ziel) || h, g, tn, opt)); nZu++; if (!h.durch && !SMU.zuordnungenVon(a, p).some(m => (m.steuer || []).includes(h.id))) matrix(h.id, g); continue; } }
+    const [e] = SG.freigeben([g], tn, neueId).filter(x => x.anz > 0); if (e) { out[`el_steuer_${e.id}`] = e; nNeu++; matrix(e.id, g); }
   }
   for (const [id, e] of zu) {
     const ent = p[`el_steuer_${id}`];
