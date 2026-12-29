@@ -18,8 +18,8 @@ export const DARSTELLUNG = { symbol: 'Symbol des Meldertyps', ring: 'Nummer im K
 const in01 = v => typeof v === 'number' && isFinite(v) && v >= 0 && v <= 1;
 // 1.9.0 (Spec B8): Ebenen frei je Plan als Feld eb_<id> = { id, name, farbe, art, vorgang? } (gelöscht: { weg: true }). Die drei bisherigen
 // festen Ebenen (melder, messpunkt, notiz) gelten ohne Umstellung als Ebenen ihrer Art; vorhandene Marker behalten Ebene und Lage.
-export const EBENENARTEN = { melder: 'Melder', messpunkt: 'Messpunkte', notiz: 'Notizen', aufgabe: 'Aufgaben', mangel: 'Mängel', datei: 'Fotos/Dokumente', frei: 'Freie Markierung' };
-export const FARBE = { melder: '#c62828', messpunkt: '#1565c0', notiz: '#6d4c41', aufgabe: '#2e7d32', mangel: '#ef6c00', datei: '#6a1b9a', frei: '#37474f' };
+export const EBENENARTEN = { melder: 'Melder', messpunkt: 'Messpunkte', notiz: 'Notizen', aufgabe: 'Aufgaben', mangel: 'Mängel', datei: 'Fotos/Dokumente', frei: 'Freie Markierung', lautsprecher: 'Lautsprecher' };
+export const FARBE = { melder: '#c62828', messpunkt: '#1565c0', notiz: '#6d4c41', aufgabe: '#2e7d32', mangel: '#ef6c00', datei: '#6a1b9a', frei: '#37474f', lautsprecher: '#00796b' };
 export const FORMEN = ['punkt', 'linie', 'flaeche'];   // Linien und Flächen vorgesehen, in 1.9.0 nicht gezeichnet
 export function ebenenVon(plan, vorgang = null) {
   const eig = Object.entries(plan || {}).filter(([k, v]) => /^eb_/.test(k) && v).map(([k, v]) => ({ ...v, id: k.slice(3) }));
@@ -42,6 +42,7 @@ export function markerBilden(m, art = '') {
   if (!EBENENARTEN[art] || !m.ebene) throw new Error('Unbekannte Ebene: ' + m.ebene);
   if (!in01(m.x) || !in01(m.y)) throw new Error('Die Position muss auf dem Plan liegen (0…1).');
   if (art === 'melder' && !m.typ) throw new Error('Bitte den vorgesehenen Meldertyp wählen.');
+  if (art === 'lautsprecher' && !/^\S+\/\d+$/.test(m.ref || '')) throw new Error('Bitte Linie und Nummer des Lautsprechers angeben.');
   if (BEZUG[art] && !m.ref) throw new Error(BEZUG[art]);
   if (art === 'frei' && !String(m.notiz || '').trim()) throw new Error('Bitte einen Text für die Markierung eingeben.');
   if (!m.plan) throw new Error('Plan fehlt.');
@@ -49,7 +50,7 @@ export function markerBilden(m, art = '') {
   const form = FORMEN.includes(m.form) ? m.form : 'punkt';
   if (form !== 'punkt' && !(Array.isArray(m.pkt) && m.pkt.length >= 2 && m.pkt.every(q => Array.isArray(q) && in01(q[0]) && in01(q[1])))) throw new Error('Linien und Flächen brauchen mindestens zwei Punkte auf dem Plan.');
   const o = { plan: m.plan, seite: +m.seite || 1, x: Math.round(m.x * 1e5) / 1e5, y: Math.round(m.y * 1e5) / 1e5, ebene: m.ebene, art, form, darstellung: DARSTELLUNG[m.darstellung] ? m.darstellung : 'symbol', ...(form !== 'punkt' ? { pkt: m.pkt } : {}) };
-  for (const k of ['ref', 'typ', 'zusatz', 'notiz', 'farbe', 'von', 'nr', 'anlage', 'symbol']) if (m[k] != null && m[k] !== '') o[k] = m[k];
+  for (const k of ['ref', 'typ', 'zusatz', 'notiz', 'farbe', 'von', 'nr', 'anlage', 'symbol', 'zu']) if (m[k] != null && m[k] !== '') o[k] = m[k];
   if (adr) o.adr = adr;
   return o;
 }
@@ -113,7 +114,7 @@ export function beschriftung(m, modus = 'nr', max = 24, o = {}) {
   const z = typeof modus === 'object' && modus ? modus : { nr: modus !== 'aus', typ: false, notiz: modus === 'alles', adr: !!o.adr, alt: true, aus: modus === 'aus' };
   const art = m.art || m.ebene, adr = z.adr && hatAdresse(m) && String(m.adr || '').trim() ? { adr: String(m.adr).trim() } : {}, Z = [];
   if (z.aus) return { zeilen: [], gekuerzt: false, ...adr };
-  const kopf = [z.nr && art === 'melder' && m.ref ? String(m.ref) : '', z.typ && art === 'melder' && m.typ ? String(m.typ) : ''].filter(Boolean).join(' · ');
+  const kopf = [z.nr && ['melder', 'lautsprecher'].includes(art) && m.ref ? String(m.ref) : '', z.typ && art === 'melder' && m.typ ? String(m.typ) : ''].filter(Boolean).join(' · ');
   if (kopf) Z.push(kopf);
   const n = String(m.notiz || '').trim().replace(/\s+/g, ' ');
   let gekuerzt = false;
@@ -203,6 +204,7 @@ const BHE_WEITERE = {
   'AWC': ['Ausweisleser mit Codeeingabe', 'schalt', '<rect x="1" y="1" width="22" height="22" fill="#fff" opacity=".85"/><path d="M5 6h14c4.5 4 4.5 8 0 12H5c-4.5-4-4.5-8 0-12z" fill="#fff" stroke="currentColor" stroke-width="1.3"/><path d="M3.5 12h9" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/><text x="16.5" y="15.2" font-size="9" font-weight="400" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" fill="currentColor">?</text>'],
   'SG': ['Schalteinrichtung, geistig (Code)', 'schalt', '<rect x="2" y="2" width="20" height="20" fill="#fff" stroke="currentColor" stroke-width="1.3"/><text x="12" y="17.5" font-size="15" font-weight="400" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" fill="currentColor">?</text>'],
   'SE': ['Schalteinrichtung mit Schlüssel, Karte oder Transponder', 'schalt', '<rect x="2" y="2" width="20" height="20" fill="#fff" stroke="currentColor" stroke-width="1.3"/><path d="M10.3 11.5a3.6 3.6 0 1 1 3.4 0l2.3 7.5H8z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>'],
+  'LSP': ['Lautsprecher (Sprachalarm)', 'signal', '<rect x="2" y="2" width="20" height="20" fill="#fff" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 9.5h3.5l5-4v13l-5-4H5.5z" fill="currentColor" stroke="none"/><path d="M16.3 9.2a4 4 0 0 1 0 5.6M18.4 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>'],
   'WAM': ['Wassermelder (GWA)', 'gefahr', '<rect x="2" y="2" width="20" height="20" fill="#fff" stroke="currentColor" stroke-width="1.3"/><path d="M6.5 4.5h11v1.5h-1.5v6h-2.6V6h-2.8v6H8V6H6.5z" fill="currentColor" stroke="none"/><path d="M4.5 15.5c2.5-1.8 5 1.8 7.5 0s5 1.8 7.5 0M4.5 18.8c2.5-1.8 5 1.8 7.5 0s5 1.8 7.5 0" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>'],
   'GWG': ['Gasmelder für brennbare Gase (GWA)', 'gefahr', '<rect x="2" y="2" width="20" height="20" fill="#fff" stroke="currentColor" stroke-width="1.3"/><path d="M6 4.5h10v10H6zM16 7h3v5h-3M8 14.5a3 3 0 0 0 6 0" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/><text x="11" y="12.4" font-size="7.5" font-weight="400" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" fill="currentColor">G</text>'],
   'COM': ['Gasmelder für Kohlenmonoxid (GWA)', 'gefahr', '<rect x="2" y="2" width="20" height="20" fill="#fff" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 4.5h12.5v10H4.5zM17 7h2.5v5H17M8 14.5a3 3 0 0 0 6 0" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/><text x="10.8" y="12" font-size="6.5" font-weight="400" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" fill="currentColor">CO</text>'],
