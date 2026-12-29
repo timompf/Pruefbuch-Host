@@ -124,8 +124,11 @@ def zurueck(ordner, neu=None):
     s = stand(ordner)
     if s.get("version") != (neu or version()) or not s.get("vorher"):
         return False
-    db, sich = os.path.join(datenordner(ordner), "servicebuch.db"), s.get("sicherung")
-    if sich and os.path.exists(sich):
+    # Läuft unter Windows als SYSTEM: Der Name kommt vom Dienst, deshalb nur eine echte Datei aus „vor-update“ und nur in den echten Datenordner
+    db = os.path.join(datenordner(ordner), "servicebuch.db")
+    sich = os.path.join(ordner, "vor-update", re.split(r"[\\/:]", str(s.get("sicherung") or ""))[-1])
+    echt = os.path.normcase(os.path.realpath(ordner))
+    if os.path.isfile(sich) and all(os.path.normcase(os.path.realpath(x)) == os.path.join(echt, os.path.normcase(os.path.relpath(x, ordner))) for x in (sich, db)):
         for e in ("-wal", "-shm"):
             if os.path.exists(db + e):
                 os.remove(db + e)
@@ -246,6 +249,10 @@ def server_modul(ordner):
         einrichten(ordner)
     import server
     server.EINST = os.path.join(ordner, "einstellungen.json")
+    if os.path.exists(os.path.join(PROGRAMM, "einspielen.py")):
+        import einspielen
+        if os.path.normcase(ordner) == os.path.normcase(einspielen.ORDNER) and os.path.isdir(einspielen.ABLAGE):       # die Aufgabe mit Rechten ist eingerichtet
+            server.UPDATE.update(art="msi" if einspielen.WINDOWS else "run", ordner=ordner, stand=os.path.join(einspielen.ABLAGE, "stand.json"))
     return server
 
 

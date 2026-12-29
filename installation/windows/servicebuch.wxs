@@ -39,9 +39,10 @@
       </Files>
     </ComponentGroup>
 
-    <!-- Server: Dienst mit eigenem, eingeschränktem Konto (NT SERVICE\BMAServicebuch). Nur dieses Konto und Administratoren kommen an die Daten. -->
+    <!-- Server: Dienst mit eigenem, eingeschränktem Konto (NT SERVICE\BMAServicebuch). Nur dieses Konto und Administratoren kommen an die Daten.
+         Den Ordner selbst darf der Dienst nicht löschen oder umbenennen: Sonst könnte er ihn durch eine Umleitung ersetzen, in die das Setup als SYSTEM schreibt. -->
     <Component Id="Daten" Directory="DATENORDNER" Guid="0B8E0B0D-6A57-4A0E-8B4C-2C3E5F1A9D10" Condition="ALLUSERS=1" Permanent="yes">
-      <CreateFolder><PermissionEx Sddl="D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;$(DienstSid))" /></CreateFolder>
+      <CreateFolder><PermissionEx Sddl="D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICIIO;FA;;;$(DienstSid))(A;;0x1201ff;;;$(DienstSid))" /></CreateFolder>
       <RegistryValue Root="HKLM" Key="SOFTWARE\BMA Servicebuch" Name="Datenordner" Type="string" Value="[DATENORDNER]" KeyPath="yes" />
     </Component>
     <Component Id="Dienst" Directory="INSTALLFOLDER" Guid="B2A4E8C1-7F0D-4D35-9B1C-6E8F2A7D3C22" Condition="ALLUSERS=1">
@@ -80,7 +81,17 @@
       ExeCommand="&quot;[INSTALLFOLDER]BMA-Servicebuch-Dienst.exe&quot; -I &quot;[INSTALLFOLDER]programm\installiert.py&quot; zurueck --fenster 0 --ordner &quot;[DATENORDNER].&quot;" />
     <CustomAction Id="EinrichtenLaptop" Directory="INSTALLFOLDER" Execute="deferred" Impersonate="yes" Return="check"
       ExeCommand="&quot;[INSTALLFOLDER]BMA-Servicebuch.exe&quot; -I &quot;[INSTALLFOLDER]programm\installiert.py&quot; einrichten --fenster [UILevel] --art laptop --von &quot;[UEBERNAHME] &quot;" />
+    <!-- Automatische Updates des Servers: geplante Aufgabe als SYSTEM (einspielen.py). Beim Update bleibt sie stehen und wird nur erneuert. -->
+    <CustomAction Id="AufgabeAn" Directory="INSTALLFOLDER" Execute="deferred" Impersonate="no" Return="ignore"
+      ExeCommand="&quot;[INSTALLFOLDER]BMA-Servicebuch-Dienst.exe&quot; -I &quot;[INSTALLFOLDER]programm\einspielen.py&quot; aufgabe-an" />
+    <CustomAction Id="AufgabeZurueck" Directory="INSTALLFOLDER" Execute="rollback" Impersonate="no" Return="ignore"
+      ExeCommand="&quot;[INSTALLFOLDER]BMA-Servicebuch-Dienst.exe&quot; -I &quot;[INSTALLFOLDER]programm\einspielen.py&quot; aufgabe-weg" />
+    <CustomAction Id="AufgabeWeg" Directory="INSTALLFOLDER" Execute="deferred" Impersonate="no" Return="ignore"
+      ExeCommand="&quot;[INSTALLFOLDER]BMA-Servicebuch-Dienst.exe&quot; -I &quot;[INSTALLFOLDER]programm\einspielen.py&quot; aufgabe-weg" />
     <InstallExecuteSequence>
+      <Custom Action="AufgabeZurueck" Before="AufgabeAn" Condition="ALLUSERS=1 AND NOT REMOVE AND NOT WIX_UPGRADE_DETECTED" />
+      <Custom Action="AufgabeAn" After="EinrichtenServer" Condition="ALLUSERS=1 AND NOT REMOVE" />
+      <Custom Action="AufgabeWeg" Before="RemoveFiles" Condition="ALLUSERS=1 AND REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="PortVorgabe" After="AppSearch" Condition="NOT SERVERPORT AND NOT ALTPORT" />
       <Custom Action="ZurueckServer" Before="EinrichtenServer" Condition="ALLUSERS=1 AND NOT REMOVE" />
       <Custom Action="EinrichtenServer" Before="InstallServices" Condition="ALLUSERS=1 AND NOT REMOVE" />

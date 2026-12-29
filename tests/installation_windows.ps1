@@ -1,6 +1,6 @@
 # Prüft das MSI auf einem Windows-Rechner (als Administrator): Server und Laptop installieren, Update, gescheitertes Update, Deinstallation.
-# Aufruf: pwsh tests/installation_windows.ps1 -Msi A.msi -MsiNeu B.msi -MsiKaputt C.msi   – NUR in GitHub Actions
-param([string]$Msi, [string]$MsiNeu, [string]$MsiKaputt)
+# Aufruf: pwsh tests/installation_windows.ps1 -Msi A.msi -MsiNeu B.msi -MsiKaputt C.msi -MsiAuto D.msi   – NUR in GitHub Actions
+param([string]$Msi, [string]$MsiNeu, [string]$MsiKaputt, [string]$MsiAuto)
 $ErrorActionPreference = 'Stop'
 if (-not $env:CI) { throw 'nur in GitHub Actions' }
 $O = "$env:ProgramData\BMA Servicebuch"; $PF = "$env:ProgramFiles\BMA Servicebuch"
@@ -34,7 +34,31 @@ Pruefe ((Msi (@('/i', "`"$MsiKaputt`"") + $server)) -ne 0) 'kaputtes Update sche
 Start-Sleep 5
 Pruefe ((Antwort 8080) -and (Db $db "SELECT v FROM meta WHERE k='probe'") -eq 'eins' -and (Select-String 'VERSION = "99.0.0"' "$PF\programm\server.py" -Quiet)) 'danach läuft die alte Version samt Daten'
 Pruefe ((Msi (@('/i', "`"$Msi`"") + $server)) -ne 0) 'ältere Version abgelehnt'
-Pruefe ((Msi @('/x', "`"$MsiNeu`"")) -eq 0) 'Server: Deinstallation'
+# Automatische Updates: GitHub ist durch einen Ordner ersetzt, unterschrieben mit einem Wegwerf-Schlüssel (installation_update.py)
+$U = "$env:ProgramFiles\BMA Servicebuch Update"; $N = "$env:RUNNER_TEMP\netz"; $H = "$PSScriptRoot/installation_update.py"; $TN = 'BMA Servicebuch Update'
+$t = Get-ScheduledTask -TaskName $TN -ErrorAction Ignore
+Pruefe ($t -and $t.Principal.UserId -match 'SYSTEM') 'Update-Aufgabe läuft als SYSTEM'
+$acl = (icacls $U | Out-String); Pruefe ($acl -notmatch 'Users:.*\((F|M|W)\)') "Ablage der Updates: Benutzer lesen nur ($acl)"
+$acl = (icacls $O | Out-String); Pruefe ($acl -match 'BMAServicebuch:\((?!F\))') "Datenordner selbst: Dienst darf ihn nicht ersetzen ($acl)"
+function Stand { try { Get-Content "$U\stand.json" -Raw -Encoding utf8 | ConvertFrom-Json } catch { $null } }
+function Update($msi, $v) {
+  python $H msi "$PF\programm" $v $N $msi; if ($LASTEXITCODE) { throw 'anbieten' }
+  python $H wunsch $O; if ($LASTEXITCODE) { throw 'wunsch' }
+  Start-ScheduledTask -TaskName $TN
+  foreach ($i in 1..60) {     # die Aufgabe selbst käme erst nach fünf Minuten wieder
+    Start-Sleep 5; $s = Stand; if ($s.version -eq $v -and $s.ergebnis -in 'ok', 'fehler') { break }
+    if ((Get-ScheduledTask -TaskName $TN).State -eq 'Ready') { Start-ScheduledTask -TaskName $TN -ErrorAction Ignore }
+  }
+  $s | Out-Host; $s }
+$s = Update $MsiKaputt '99.1.0'
+if ($s.ergebnis -ne 'fehler') { Get-Content "$U\msi.log" -Tail 60 -ErrorAction Ignore | Out-Host }
+Pruefe ($s.ergebnis -eq 'fehler' -and $s.gescheitert -eq '99.1.0' -and (Antwort 8080) -and (Select-String 'VERSION = "99.0.0"' "$PF\programm\server.py" -Quiet)) 'kaputte Version von selbst zurückgenommen'
+$s = Update $MsiAuto '99.2.0'
+if ($s.ergebnis -ne 'ok') { Get-Content "$U\msi.log" -Tail 60 -ErrorAction Ignore | Out-Host }
+Pruefe ($s.ergebnis -eq 'ok' -and (Antwort 8080) -and (Db $db "SELECT v FROM meta WHERE k='probe'") -eq 'eins' -and (Select-String 'VERSION = "99.2.0"' "$PF\programm\server.py" -Quiet)) 'freigegebene Version selbst eingespielt, Daten bleiben'
+Pruefe (Get-ScheduledTask -TaskName $TN -ErrorAction Ignore) 'Update-Aufgabe bleibt nach dem Update'
+Pruefe ((Msi @('/x', "`"$MsiAuto`"")) -eq 0) 'Server: Deinstallation'
+Pruefe (-not (Get-ScheduledTask -TaskName $TN -ErrorAction Ignore) -and -not (Test-Path $U)) 'Update-Aufgabe und Ablage entfernt'
 Pruefe (-not (Get-Service BMAServicebuch -ErrorAction Ignore) -and -not (Test-Path $PF)) 'Dienst und Programmordner entfernt'
 Pruefe ((Db $db "SELECT v FROM meta WHERE k='probe'") -eq 'eins') 'Daten bleiben'
 

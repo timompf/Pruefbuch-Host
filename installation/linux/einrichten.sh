@@ -7,6 +7,8 @@ ORDNER=/var/lib/bma-servicebuch
 NUTZER=bma-servicebuch
 DIENST=bma-servicebuch.service
 UNIT=/etc/systemd/system/$DIENST
+ABLAGE=/var/lib/bma-servicebuch-update    # nur root schreibt: geladene Updates und ihr Ergebnis (einspielen.py)
+UPD=bma-servicebuch-update
 PORT="" VON="" FIREWALL="" JA=0 TUN=installieren
 
 hilfe() {
@@ -44,8 +46,9 @@ case "$PORT" in *[!0-9]*) ende "Der Port muss eine Zahl sein.";; esac
 
 if [ "$TUN" = deinstallieren ]; then
   systemctl disable --now "$DIENST" 2>/dev/null || true
-  rm -f "$UNIT"; systemctl daemon-reload
-  rm -rf "$PROG" "$PROG.alt" "$PROG.neu"
+  systemctl disable --now "$UPD.timer" 2>/dev/null || true
+  rm -f "$UNIT" "/etc/systemd/system/$UPD.service" "/etc/systemd/system/$UPD.timer"; systemctl daemon-reload
+  rm -rf "$PROG" "$PROG.alt" "$PROG.neu" "$ABLAGE"
   echo "Das Programm ist entfernt. Die Daten liegen weiter unter $ORDNER."
   exit 0
 fi
@@ -58,6 +61,15 @@ done
 [ -n "$PY" ] || ende "Python ab 3.11 fehlt. Bitte über die Paketverwaltung installieren (Paket python3 bzw. python)."
 HIER=$(cd "$(dirname "$0")" && pwd)
 inst() { "$PY" -I "$HIER/programm/installiert.py" "$@"; }
+# Schreibzugriffe im Datenordner als Dienstkonto: Der Ordner gehört dem Dienst, root dürfte dort in untergeschobene Verweise schreiben (automatische Updates).
+# als_dienst PROGRAMMORDNER …
+als_dienst() {   # Kontowechsel mit Python: runuser fehlt auf sehr kleinen Systemen (z. B. Fedora ohne util-linux)
+  d=$1; shift
+  "$PY" -I -c 'import os, pwd, sys
+k = pwd.getpwnam(sys.argv[1]); os.initgroups(k.pw_name, k.pw_gid); os.setgid(k.pw_gid); os.setuid(k.pw_uid)
+os.environ["HOME"] = k.pw_dir; os.execv(sys.executable, [sys.executable, "-I"] + sys.argv[2:])' "$NUTZER" "$d/installiert.py" "$@"
+}
+einrichten() { if [ -n "$VON" ]; then inst einrichten "$@"; else als_dienst "$PROG.neu" einrichten "$@"; fi; }
 
 inst darf --ordner "$ORDNER" || ende "Es ist schon eine neuere Version installiert."
 NEU=1; [ -f "$ORDNER/einstellungen.json" ] && NEU=0
@@ -76,6 +88,7 @@ fi
 
 getent passwd "$NUTZER" >/dev/null || useradd --system --user-group --home-dir "$ORDNER" --no-create-home --shell "$(command -v nologin || echo /bin/false)" "$NUTZER"
 install -d -m 700 -o "$NUTZER" -g "$NUTZER" "$ORDNER"
+install -d -m 755 -o root -g root "$ABLAGE"
 
 rm -rf "$PROG.neu"
 mkdir -p "$PROG.neu"
@@ -88,7 +101,7 @@ exec runuser -u $NUTZER -- "$PY" -I $PROG/installiert.py admin --ordner $ORDNER
 EOT
 chmod 755 "$PROG.neu/admin-passwort"
 
-if ! ( umask 077; inst einrichten --ordner "$ORDNER" ${PORT:+--port "$PORT"} ${VON:+--von "$VON"} ); then
+if ! ( umask 077; einrichten --ordner "$ORDNER" ${PORT:+--port "$PORT"} ${VON:+--von "$VON"} ); then
   rm -rf "$PROG.neu"; ende "Die Einrichtung wurde abgebrochen."
 fi
 chown -R "$NUTZER:$NUTZER" "$ORDNER"; chmod -R go= "$ORDNER"
@@ -109,7 +122,7 @@ if ! { systemctl enable "$DIENST" >/dev/null 2>&1 && systemctl restart "$DIENST"
   journalctl -u "$DIENST" -n 20 --no-pager >&2 || true
   systemctl stop "$DIENST" 2>/dev/null || true
   if [ "$HATTE" = 1 ]; then
-    inst zurueck --ordner "$ORDNER" || true
+    ( umask 077; als_dienst "$PROG" zurueck --ordner "$ORDNER" ) || true
     chown -R "$NUTZER:$NUTZER" "$ORDNER"
     cp "$PROG/dienst.vorher" "$UNIT"
     rm -rf "$PROG"; mv "$PROG.alt" "$PROG"
@@ -119,6 +132,13 @@ if ! { systemctl enable "$DIENST" >/dev/null 2>&1 && systemctl restart "$DIENST"
   ende "Der Server startet nicht. Einzelheiten: journalctl -u $DIENST"
 fi
 rm -rf "$PROG.alt" "$PROG/dienst.vorher"
+
+# Automatische Updates: eigene Aufgabe als root, der Dienst selbst bekommt keine Rechte. Den laufenden Durchlauf (dieses Update) nicht neu starten.
+sed "s|@PYTHON@|$PY|" "$HIER/$UPD.service" > "/etc/systemd/system/$UPD.service"; cp "$HIER/$UPD.timer" "/etc/systemd/system/$UPD.timer"
+chmod 644 "/etc/systemd/system/$UPD.service" "/etc/systemd/system/$UPD.timer"
+command -v restorecon >/dev/null 2>&1 && restorecon -R "$ABLAGE" "/etc/systemd/system/$UPD.service" "/etc/systemd/system/$UPD.timer" >/dev/null 2>&1 || true
+systemctl daemon-reload
+systemctl enable --now "$UPD.timer" >/dev/null 2>&1 || echo "Hinweis: Automatische Updates ließen sich nicht einschalten (systemctl status $UPD.timer)." >&2
 
 HPORT=$("$PY" -c 'import json,sys; print(int(json.load(open(sys.argv[1], encoding="utf-8")).get("https_port", 8443) or 0))' "$ORDNER/einstellungen.json")
 FW=""

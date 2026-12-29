@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Automatische Updates am Server (28.12.2026)
+- **Windows-Server (MSI), Linux-Server (`.run`) und Server aus dem ZIP-Ordner** spielen eine freigegebene Version selbst ein, Vorgabe 02:00 bis 04:00 Uhr. Unter Einstellungen › Server & Sicherung › Updates: automatisch oder nur melden, Zeitfenster, letztes Ergebnis.
+- **„Jetzt aktualisieren“** dort und in „Mein Bereich“. Der Server startet dabei kurz neu.
+- **Geht etwas schief, läuft die bisherige Version weiter.** Im ZIP-Ordner startet die neue Version vorher zur Probe mit einer Kopie der Datenbank; der installierte Server kehrt nach einem Fehlstart samt Daten zurück. Eine gescheiterte Version wird nachts nicht wieder versucht.
+- **Sicherheit:** Der Serverdienst bekommt keine zusätzlichen Rechte, er hinterlegt nur den Wunsch. Eine eigene Aufgabe (Linux `bma-servicebuch-update.timer`, Windows „BMA Servicebuch Update“) lädt und prüft selbst. Das Einrichten schreibt im Datenordner unter Linux jetzt als Dienstkonto statt als root; unter Windows darf der Dienst den Datenordner nicht mehr ersetzen.
+- **Einmal nötig:** Diese Version noch von Hand installieren. Unter Windows wirkt es im ZIP-Ordner nur mit der neuen `Server starten.cmd`; Docker und Laptop folgen.
+- Dateien: `installation/einspielen.py`, `lib/zipupdate.py`, `installation/linux/bma-servicebuch-update.service`, `bma-servicebuch-update.timer` (neu), `lib/aktualisierung.py`, `server.py`, `installation/installiert.py`, `installation/paket.py`, `installation/linux/einrichten.sh`, `installation/linux/bauen.sh`, `installation/windows/servicebuch.wxs`, `Server starten.cmd`, `web/js/updates.js`, `web/wiki.json`. Tests: `einspielen_test`, `server_test_zipupdate`, `installation_update.py` (neu), `installation_linux.sh`, `installation_windows.ps1`, `browser_update`.
+
 ## Version 1.30.0 – https ist Pflicht, Hinweis auf neue Versionen, Terminarten (28.12.2026)
 
 **Reihenfolge beim Aktualisieren: zuerst der Server, danach App und Laptops.** Eine neue App sendet an einen alten Server ohne https keine Daten; Änderungen bleiben so lange auf dem Gerät.
