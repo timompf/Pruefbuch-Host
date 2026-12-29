@@ -35,7 +35,7 @@ try:
         b, pg = browser(U, p)
         # ---------------- Einsatz: Knopf im Kopf, beide Arten, Haken
         E1 = U.host + "/#/auftrag/auE/phase-e1"
-        for ab in ("bericht", "dokumente", "maengel", "notizen", "bemerkungen"):
+        for ab in ("bericht", "dokumente", "maengel"):
             pg.goto(E1 + "/" + ab); expect(pg.locator(".phasenkopf .nz-knopf")).to_be_visible()
         L.gut("Knopf „Notizen“ im Kopf jedes Abschnitts")
         pg.goto(E1 + "/bericht"); pg.wait_for_selector("#esf"); expect(pg.locator("#nz-abschluss")).to_contain_text("Noch keine Bemerkungen")
@@ -51,13 +51,20 @@ try:
         pg.uncheck("#nz-abschluss li:has-text('%s') input" % PROT); L.pruefe(PROT not in protokoll(pg, "einsatzHtml", "e1"), "Haken entfernt: nicht mehr im Protokoll"); pg.check("#nz-abschluss li:has-text('%s') input" % PROT)
         pg.click(".phasenkopf .nz-knopf"); L.pruefe(pg.input_value("dialog[open] .nz-text") == "angefangen", "angefangener Text bleibt nach dem Schließen"); pg.fill("dialog[open] .nz-text", ""); pg.click("dialog[open] footer [data-zu]")
         # ---------------- Abschnitte, Bearbeiten, Löschen
-        pg.goto(E1 + "/notizen"); pg.wait_for_selector("#ph-notizen"); t = pg.inner_text("#ph-notizen")
-        L.pruefe(GEHEIM in t and FREI not in t, "Abschnitt Notizen: nur eigene", t); bild(pg, "pc-notizen")
-        pg.click('#ph-notizen [data-a="nzBearb"]'); pg.fill("dialog[open] #nz-text", GEHEIM + "!"); ok(pg); expect(pg.locator("#ph-notizen")).to_contain_text(GEHEIM + "!"); L.gut("eigene Notiz bearbeitet")
-        pg.goto(E1 + "/bemerkungen"); pg.wait_for_selector("#ph-bemerkungen"); t = pg.inner_text("#ph-bemerkungen")
-        L.pruefe(FREI in t and PROT in t and GEHEIM not in t, "Abschnitt Bemerkungen: nur gemeinsame", t); bild(pg, "pc-bemerkungen")
-        pg.click("#ph-bemerkungen li:has-text('%s') [data-a=\"nzWeg\"]" % FREI); ok(pg); expect(pg.locator("#ph-bemerkungen")).not_to_contain_text(FREI); L.gut("Bemerkung gelöscht")
-        pg.goto(U.host + "/#/auftrag/auE/phase-e2/bemerkungen"); expect(pg.locator("#ph-bemerkungen")).to_contain_text("Notiz von früher"); L.gut("frühere Notiz bleibt gemeinsam sichtbar")
+        # 29.12.2026 (Vorgabe): Notizen liegen beim Auftrag, nicht in den Schritten; alte Adressen führen dorthin, „Gehört zu“ steht auf dem Schritt
+        L.pruefe(not any("Notizen" in x or "Bemerkungen" in x for x in pg.locator("#ph-abschnitte a").all_text_contents()), "kein Abschnitt „Notizen“ im Schritt")
+        pg.click('#au-ablauf .an-gruppe[data-gruppe="uebersicht"] a.an-name'); pg.click('#au-reiter a[data-reiter="notizen"]'); pg.wait_for_selector("#au-notizen")
+        L.pruefe(pg.evaluate("location.hash") == "#/auftrag/auE/notizen" and pg.input_value("#au-notizen .nz-ziel select") == "auftrag:auE" and "4" in pg.inner_text('#au-reiter a[data-reiter="notizen"]'), "Punkt „Notizen“ beim Auftrag mit Zahl, neue Einträge gelten dem Auftrag", [pg.evaluate("location.hash"), pg.inner_text("#au-reiter")])
+        pg.goto(E1 + "/notizen"); pg.wait_for_selector("#au-notizen"); t = pg.inner_text("#au-notizen")
+        L.pruefe(all(x in t for x in (GEHEIM, FREI, PROT, "Notiz von früher")) and pg.input_value("#au-notizen .nz-ziel select") == "einsatz:e1", "alle Einträge des Auftrags; alte Adresse wählt den Schritt vor", [t, pg.input_value("#au-notizen .nz-ziel select")]); bild(pg, "pc-notizen")
+        pg.click("#au-notizen li:has-text('%s') [data-a=\"nzBearb\"]" % GEHEIM); pg.fill("dialog[open] #nz-text", GEHEIM + "!"); ok(pg); expect(pg.locator("#au-notizen")).to_contain_text(GEHEIM + "!"); L.gut("eigene Notiz bearbeitet")
+        pg.goto(E1 + "/bemerkungen"); pg.wait_for_selector("#au-notizen")
+        pg.check("#au-notizen [name=nz-art][value=bem]"); pg.fill("#au-notizen .nz-text", "Zum Schritt eingetragen"); pg.click('#au-notizen [data-a="nzNeu"]'); expect(pg.locator("#au-notizen .nz-listen")).to_contain_text("Zum Schritt eingetragen")
+        L.pruefe(any(v.get("text") == "Zum Schritt eingetragen" for k, v in hol(pg, "e1").items() if k.startswith("no_")), "„Gehört zu“ speichert am gewählten Schritt")
+        pg.select_option("#au-notizen .nz-ziel select", "auftrag:auE"); pg.fill("#au-notizen .nz-text", "Zum Auftrag eingetragen"); pg.click('#au-notizen [data-a="nzNeu"]'); expect(pg.locator("#au-notizen .nz-listen")).to_contain_text("Zum Auftrag eingetragen")
+        L.pruefe(any(v.get("text") == "Zum Auftrag eingetragen" for k, v in hol(pg, "auE").items() if k.startswith("no_")), "… oder am Auftrag")
+        pg.click("#au-notizen li:has-text('%s') [data-a=\"nzWeg\"]" % FREI); ok(pg); expect(pg.locator("#au-notizen")).not_to_contain_text(FREI); L.gut("Bemerkung gelöscht")
+        pg.goto(U.host + "/#/auftrag/auE/phase-e2/bemerkungen"); expect(pg.locator("#au-notizen")).to_contain_text("Notiz von früher"); L.gut("frühere Notiz bleibt gemeinsam sichtbar")
         # ---------------- Wartung: Ort des Eintrags, Haken im Abschluss, Protokoll
         pg.goto(U.host + "/#/auftrag/auW/phase-w1/netz"); pg.wait_for_selector("#pinhalt"); pg.click(".phasenkopf .nz-knopf"); eintragen(pg, "bem", "Akku rechts schwer zugänglich"); pg.click("dialog[open] footer [data-zu]")
         x = [v for k, v in hol(pg, "w1").items() if k.startswith("no_")]; L.pruefe(x and x[0]["ab"] == "Netzteile und Akkus", "Eintrag nennt den Prüfschritt", x)
@@ -66,11 +73,11 @@ try:
         L.pruefe("Akku rechts" in protokoll(pg, "pruefungHtml", "w1"), "Wartungsprotokoll enthält die angehakte Bemerkung")
         # ---------------- Auftrag: eigener Knopf, eigene Notizen aller Schritte
         pg.goto(U.host + "/#/auftrag/auE/zeiten"); pg.click(".auftragsseite-titel .nz-knopf"); eintragen(pg, "bem", "Rechnung gesammelt")
-        t = pg.inner_text("dialog[open] .nz-listen"); L.pruefe(GEHEIM in t and "Instandsetzung" in t and pg.locator('dialog[open] [data-c="nzProt"]').count() == 0, "Auftrag: eigene Notizen der Schritte mit Herkunft, ohne Haken", t); pg.click("dialog[open] footer [data-zu]")
+        t = pg.inner_text("dialog[open] .nz-listen"); L.pruefe(GEHEIM in t and "Instandsetzung" in t and pg.locator("dialog[open] li:has-text('Rechnung gesammelt') [data-c=nzProt]").count() == 0 and pg.locator("dialog[open] li:has-text('%s') [data-c=nzProt]" % PROT).count() == 1, "Auftrag: Notizen der Schritte mit Herkunft; Haken nur, wo es ein Protokoll gibt", t); pg.click("dialog[open] footer [data-zu]")
         # ---------------- abgeschlossen: Bemerkungen gesperrt, eigene Notizen offen
         pg.evaluate("async () => { const m = await import('./js/speicher.js'); m.speichere('einsatz', 'e1', { status: 'abgeschlossen' }); await m.abgleich(); (await import('./js/kern.js')).UI.neuZeichnen(); }")
-        pg.goto(E1 + "/bemerkungen"); expect(pg.locator("#ph-bemerkungen")).to_contain_text("lassen sich nicht mehr ändern"); L.pruefe(pg.locator("#ph-bemerkungen .nz-text").count() == 0 and pg.locator("#ph-bemerkungen input:not([disabled])").count() == 0, "abgeschlossen: Bemerkungen gesperrt")
-        pg.goto(E1 + "/notizen"); L.pruefe(pg.locator("#ph-notizen .nz-text").count() == 1, "abgeschlossen: eigene Notizen weiter möglich")
+        pg.goto(E1 + "/bemerkungen"); pg.wait_for_selector("#au-notizen"); L.pruefe(pg.locator("#au-notizen [name=nz-art][value=bem]").is_disabled() and pg.locator("#au-notizen li:has-text('%s') :is([data-a=nzBearb], [data-a=nzWeg], input:not([disabled]))" % PROT).count() == 0, "abgeschlossen: Bemerkungen gesperrt")
+        pg.goto(E1 + "/notizen"); L.pruefe(pg.locator("#au-notizen .nz-text").count() == 1 and pg.locator("#au-notizen [name=nz-art][value=eigen]").is_enabled(), "abgeschlossen: eigene Notizen weiter möglich")
         # ---------------- Handy
         h = pg
         h.set_viewport_size({"width": 360, "height": 740}); h.goto(U.host + "/#/auftrag/auE/phase-e2/bericht"); h.wait_for_selector(".phasenkopf.kompakt .nz-knopf")
@@ -87,7 +94,7 @@ try:
         wechsel = "async ([l, p]) => { const m = await import('./js/speicher.js'); m.S.token = ''; const x = await m.api('anmelden', { methode: 'POST', daten: { login: l, passwort: p } }); await m.sitzungSetzen(x, l, p); await m.abgleich(); return { alle: m.liste('eigennotiz').map(n => n.id).sort(), offen: m.S.offen, fehler: m.S.fehler }; }"
         r = pg.evaluate(wechsel, ["tom", PW["tom"]])
         L.pruefe(r["alle"] == ["enOffen", "enTom"] and r["offen"] == 0 and not r["fehler"], "zweites Konto: bekommt seine älteren Notizen, fremde abgeglichene sind weg, nicht gesendete warten", r)
-        pg.goto(U.host + "/#/auftrag/auE/phase-e2/notizen"); pg.reload(); expect(pg.locator("#ph-notizen")).to_contain_text("Toms Notiz"); L.pruefe("nicht gesendet" not in pg.inner_text("#ph-notizen"), "zweites Konto sieht die wartende Notiz nicht")
+        pg.goto(U.host + "/#/auftrag/auE/phase-e2/notizen"); pg.reload(); expect(pg.locator("#au-notizen")).to_contain_text("Toms Notiz"); L.pruefe("nicht gesendet" not in pg.inner_text("#au-notizen"), "zweites Konto sieht die wartende Notiz nicht")
         r = pg.evaluate(wechsel, ["admin", PW["admin"]]); L.pruefe("enOffen" in r["alle"] and "enTom" not in r["alle"] and len(r["alle"]) == 2, "erstes Konto wieder da: alle eigenen Notizen, keine fremde", r)
         L.pruefe(U.hol(U.host, U.A, "enOffen").get("d", {}).get("text") == "nicht gesendet", "wartende Notiz unter ihrem Konto gesendet")
         L.pruefe(not pg.fehler, "keine Fehler auf der Seite", pg.fehler)

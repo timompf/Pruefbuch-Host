@@ -26,10 +26,10 @@ try:
         if TEIL in ("alle", "kopf"):
             pg.goto(U.host + "/#/auftrag/au9/phase-e92"); pg.wait_for_selector(".phasenkopf")
             k = pg.inner_text(".phasenkopf")
-            L.pruefe(pg.locator(".phasenkopf h2").count() == 1 and "offen" in k and "05.12.2026" in k and "Musterbau GmbH › Musterbau Halle" in k, "Kopf: Status, Datum, Kunde › Objekt", k)
+            L.pruefe(pg.locator(".phasenkopf h2").count() == 1 and "geplant" in k and "05.12.2026" in k and "Musterbau GmbH › Musterbau Halle" in (pg.get_attribute(".phasenkopf .pk-info", "title") or "") and hoehe(pg, ".phasenkopf") < 80, "Kopf in einer Zeile: Stand, Datum, Anlage; Kunde › Objekt im Hinweistext", [k, hoehe(pg, ".phasenkopf")])
             # Navigationsleiste links (20.12.2026, gewollte Änderung): Abschnitte untereinander, Nebenabschnitte unter einem Trennstrich statt „Mehr“
             sichtbar = [x for x in pg.locator("#ph-abschnitte > a:not(.neben)").all_inner_texts()]
-            L.pruefe(sichtbar == ["Angaben", "Bericht", "Dokumente", "Notizen"], "Montage (alt): Hauptabschnitte zuerst (Zeiten, Material, Aufgaben am Auftrag)", sichtbar)
+            L.pruefe(sichtbar == ["Angaben", "Bericht", "Dokumente"], "Montage (alt): Hauptabschnitte zuerst (Zeiten, Material, Aufgaben am Auftrag)", sichtbar)
             pg.click('#ph-abschnitte a[data-abschnitt="maengel"]')
             warte(pg, "location.hash.endsWith('/maengel') && !!document.querySelector('#ph-maengel')")
             L.pruefe(pg.locator("#ph-abschnitte a.aktiv").inner_text() == "Mängel" and pg.locator("#ph-abschnitte a.aktiv.neben").count() == 1, "Nebenabschnitt: sichtbar aktiv")
@@ -41,9 +41,9 @@ try:
             L.pruefe(pg.locator("#ph-inhalt .seitenmenue").count() == 0, "IBN-Überblick ohne eigene Seitenleiste")
             L.pruefe(pg.locator("#ph-inhalt h1, #ph-inhalt .vorgangstitel").count() == 0, "keine zweite Überschrift „Inbetriebnahme“")
             L.pruefe(pg.locator('.phasenkopf [data-a="ibVorschau"]').count() == 1 and pg.locator('#ph-inhalt [data-a="ibVorschau"]').count() == 0, "„Protokoll ansehen“ im Kopf")
-            pg.goto(U.host + "/#/auftrag/au9/phase-p96/pruefpunkte"); pg.wait_for_selector("#ph-inhalt .seitenmenue")
-            m = pg.locator("#ph-inhalt .seitenmenue a").all_inner_texts()
-            L.pruefe(not any(x.startswith(("Pläne", "Anlage", "Prüfung", "Übersicht", "Schallmessung", "Bericht", "Dokumentation", "Abnahme")) for x in m) and any(x.startswith("Zentrale") for x in m), "Prüfpunkte: Seitenleiste nur mit Katalogabschnitten", m)
+            pg.goto(U.host + "/#/auftrag/au9/phase-p96/pruefpunkte"); pg.wait_for_selector("#pp-abschnitt")
+            m = [x.split(" ", 1)[1] for x in pg.locator("#pp-abschnitt option").all_inner_texts()]
+            L.pruefe(not any(x.startswith(("Pläne", "Anlage", "Prüfung", "Übersicht", "Schallmessung", "Bericht", "Dokumentation", "Abnahme")) for x in m) and any(x.startswith("Zentrale") for x in m), "Prüfpunkte: Auswahl oben, nur Katalogabschnitte, keine Seitenleiste", m)
             pg.goto(U.host + "/#/ibn/p97/kopf"); pg.wait_for_selector(".seitenmenue")
             m = pg.locator(".seitenmenue a").all_inner_texts()
             L.pruefe(any(x.startswith("Pläne") for x in m) and any(x.startswith("Anlage") for x in m) and pg.locator("h1").count() == 1, "eigenständige IBN-Seite unverändert", m)
@@ -53,7 +53,7 @@ try:
             L.pruefe(pg.locator("#ph-kennzahlen .null").count() >= 1 and "Montage" in pg.inner_text("#ph-naechstes"), "Nullwerte grau, „Als Nächstes“ mit Termin")
             pg.click('#ph-kennzahlen a[href$="/maengel"]'); warte(pg, "location.hash.endsWith('/maengel')")
             pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-kennzahlen")
-            L.pruefe(hoehe(pg, "#au-kennzahlen") < 40, "Auftrag: Kennzahlenzeile", pg.inner_text("#au-kennzahlen"))
+            L.pruefe(pg.locator("#au-kennzahlen a.kz").count() == 6, "Auftrag: sechs Kacheln", pg.inner_text("#au-kennzahlen"))
         if TEIL in ("alle", "leiste"):
             # Auftragskette Stufe 1 (19.12.2026): Stand je Schritt; seit 20.12.2026 in der Leiste links, am Handy als Schublade
             pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-ablauf")

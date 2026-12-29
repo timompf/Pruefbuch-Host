@@ -189,14 +189,29 @@ export function ibnAnsicht(el, id, seite, { eingebettet = false, eigen = null } 
   const knoepfe = eingebettet ? ibnKnoepfe(p) : `${voKnopf('pruefung', p.id)}<button class="b" data-a="ibVorschau">Protokoll ansehen</button>${inRev(p) ? '' : '<button class="b gefahr" data-a="ibVerwerfen">Abbrechen</button>'}`;
   const ids = new Set(katalogVon(p, a).abschnitte.map(s => s.id)), punkte = eingebettet && ids.has(akt);
   const M = eingebettet ? (punkte ? L.filter(x => ids.has(x[0])) : []) : L, ix = M.findIndex(x => x[0] === akt);   // im Auftrag: Seitenleiste nur in den Prüfpunkten (Spec 2026-12-11, B2)
-  const menue = M.length ? `<nav class="seitenmenue">${M.map(([k, n, gr]) => { const o = offen(p, a, k); return `${gr && !eingebettet ? `<span class="menuegruppe">${esc(gr)}</span>` : ''}<a href="#/ibn/${id}/${k}" data-reiter="${k}" class="${k === akt ? 'aktiv' : ''}">${n}<span class="stand">${standText(o)}</span></a>`; }).join('')}</nav>` : '';
+  const menue = M.length && !punkte ? `<nav class="seitenmenue">${M.map(([k, n, gr]) => { const o = offen(p, a, k); return `${gr && !eingebettet ? `<span class="menuegruppe">${esc(gr)}</span>` : ''}<a href="#/ibn/${id}/${k}" data-reiter="${k}" class="${k === akt ? 'aktiv' : ''}">${n}<span class="stand">${standText(o)}</span></a>`; }).join('')}</nav>` : '';
+  // Prüfpunkte im Auftrag (29.12.2026): Abschnitt oben wählen statt in einer dritten Spalte – die Punkte bekommen die ganze Breite
+  const wahl = punkte ? abschnittWahl(p, a, M, ix, id) : '';
   el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a> › ${esc(p.art)}</p>
     <div class="titelzeile"><h1>${esc(p.art)} <small class="mut">${esc(F.anlageTitel(a, true))} · ${de(p.datum)}</small></h1><div class="knopfreihe">${knoepfe}</div></div>`}
-    ${revZeile('pruefung', p)}${menue ? `<div class="seitenlayout">${menue}<section class="inhalt" id="iinhalt"></section></div>` : '<section class="inhalt voll" id="iinhalt"></section>'}
+    ${revZeile('pruefung', p)}${menue ? `<div class="seitenlayout">${menue}<section class="inhalt" id="iinhalt"></section></div>` : wahl + '<section class="inhalt voll" id="iinhalt"></section>'}
     ${M.length && !eigen ? `<div class="weiterleiste">${ix > 0 ? `<a class="b" href="#/ibn/${id}/${M[ix - 1][0]}">← Zurück</a>` : '<span></span>'}${ix < M.length - 1 ? `<a class="b primaer" href="#/ibn/${id}/${M[ix + 1][0]}">Weiter →</a>` : ''}</div>` : ''}`;
   const c = $('#iinhalt'), K = katalogVon(p, a), r = REITER[akt];
   if (eigen) return eigen(c, p, a);   // Plan, Blockschaltbild oder Dokument im Rahmen der Inbetriebnahme (Liste 13.12.2026)
   if (r) r(c, p, a, K); else abschnitt(c, p, a, K.abschnitte.find(s => s.id === akt));
+}
+/** Abschnitt der Prüfpunkte wählen: ‹ Auswahl ›, daneben der Fortschritt über alle Abschnitte */
+function abschnittWahl(p, a, M, ix, id) {
+  const S_ = punkteStand(p, a), fertig = S_.alle - S_.offen, ziel = (i, z, t) => M[i] ? `<a class="b pp-pfeil" href="#/ibn/${id}/${M[i][0]}" aria-label="${t}: ${esc(M[i][1])}">${z}</a>` : `<span class="b pp-pfeil" aria-hidden="true" data-leer>${z}</span>`;
+  return `<div class="pp-wahl">${ziel(ix - 1, '‹', 'Vorheriger Abschnitt')}<select id="pp-abschnitt" data-c="ibAbschnitt" data-id="${esc(id)}" aria-label="Abschnitt der Prüfpunkte">${M.map(([k, n], i) => { const o = offen(p, a, k); return `<option value="${esc(k)}" ${i === ix ? 'selected' : ''}>${i + 1}/${M.length} ${esc(n)}${standText(o)}</option>`; }).join('')}</select>${ziel(ix + 1, '›', 'Nächster Abschnitt')}
+    <div class="pp-stand"><span id="pp-text">${fertig} von ${S_.alle} beantwortet</span><progress max="${S_.alle || 1}" value="${fertig}" aria-labelledby="pp-text"></progress></div></div>`;
+}
+A.ibAbschnitt = el => { location.hash = `#/ibn/${el.dataset.id}/${el.value}`; };
+/** Prüfpunkte aller Abschnitte, die oben zur Wahl stehen: { alle, offen } */
+export function punkteStand(p, a) {
+  const K = katalogVon(p, a), S_ = { alle: 0, offen: 0 }, zahlVon = s => s.p.length * (s.liste ? listenEintraege(a, s.liste, p).length : 1);
+  for (const [k] of reiter(p, a)) { const s = K.abschnitte.find(x => x.id === k), nz = s && netzIn(K, s), o = s ? offen(p, a, k) : null; if (o === null) continue; S_.alle += zahlVon(s) + (nz ? zahlVon(nz) : 0); S_.offen += o; }
+  return S_;
 }
 /** Katalog einer Inbetriebnahme: ohne die Punkte, die im Vorgang „Aufschaltung“ stehen */
 export const katalogVon = (p, a) => { const K = katalog(a); return { ...K, abschnitte: AS.ibnAbschnitte(p, K.abschnitte) }; };
@@ -333,7 +348,8 @@ IBN_ZUSATZ.push((p, a) => {
 export const OFFENE_MELDER = (p, a) => F.typInfo(a.typ).melder ? ENT.offeneMelder(ENT.entwurfMitBestand(p, a.gruppen), melderErg(p), ENT.unsichere(p)) : [];
 
 // ---------------------------------------------------------------- Notizen (Spec 1.6): frei, To-do, fürs Protokoll – je Notiz ein Feld no_<id>
-function notizenBlock(el, p) { el.insertAdjacentHTML('beforeend', NU.karte('pruefung', p.id, 'alle', { eid: 'ib-notizen' })); }
+/** Nur noch in Vorgängen ohne Auftrag; sonst stehen die Notizen beim Auftrag und hinter dem Knopf „Notizen“ im Kopf (29.12.2026) */
+function notizenBlock(el, p) { if (!p.auftrag) el.insertAdjacentHTML('beforeend', NU.karte('pruefung', p.id, 'alle', { eid: 'ib-notizen' })); }
 const ohneAus = id => { const A_ = { ...(hol(PID).ibkAus || {}) }; if (!A_[id]) return {}; delete A_[id]; return { ibkAus: A_ }; };      // geänderte Angabe ist nicht mehr „übernommen“
 A.ibKopf = el => { const W = { ...(hol(PID).ibk || {}) }; W[el.dataset.id] = el.value; speichere('pruefung', PID, { ibk: W, ...ohneAus(el.dataset.id) }); };
 A.ibKopfM = el => { const W = { ...(hol(PID).ibk || {}) }, id = el.dataset.id; W[id] = $$(`[data-c="ibKopfM"][data-id="${id}"]:checked`).map(i => i.value); speichere('pruefung', PID, { ibk: W, ...ohneAus(id) }); };
@@ -397,6 +413,8 @@ function sanft() {
   });
   R0.forEach((r, i) => { if (r.outerHTML !== R1[i].outerHTML) r.replaceWith(R1[i]); });
   for (const l of $$('.seitenmenue a[data-reiter]')) { const st = $('.stand', l); if (st) st.textContent = standText(offen(p, a, l.dataset.reiter)); }
+  const w = $('#pp-abschnitt');      // im Auftrag: Auswahl und Fortschritt oben nachführen
+  if (w) { for (const o of w.options) o.textContent = o.textContent.replace(/( · \d+ offen| ✓)?$/, standText(offen(p, a, o.value))); const S_ = punkteStand(p, a), n = S_.alle - S_.offen; $('#pp-text').textContent = `${n} von ${S_.alle} beantwortet`; $('.pp-stand progress').value = n; }
 }
 // Tastatur an „OK“: N = Nicht OK, O = OK, Pfeile wechseln zwischen den beiden Knöpfen (Leertaste/Enter drücken den Knopf)
 document.addEventListener('keydown', e => {

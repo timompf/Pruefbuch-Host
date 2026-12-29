@@ -5,6 +5,19 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Aufträge übersichtlicher (29.12.2026)
+- **Ein Stand, überall gleich:** geplant, läuft, pausiert, fertig (Auftrag: fertig gemeldet, abgeschlossen) mit einer Farbe je Stand. Rot steht nur für Überfälliges, Dringendes und Mängel. „Arbeiten“ gilt erst als fertig, wenn Nachweise und Aufgaben erledigt sind.
+- **Übersicht des Auftrags neu:** Die Karte „Als Nächstes“ führt mit „Weiterarbeiten“ in den Schritt, der dran ist. Kacheln zeigen Aufgaben, Mängel, Termine, Stunden, Material und Dokumente. Das Material steht nicht mehr in den Kopfdaten. Auftragsdaten sind eingeklappt.
+- **Notizen sind ein eigener Punkt beim Auftrag** und nicht mehr in den einzelnen Schritten. Dort stehen alle Einträge; „Gehört zu“ ordnet neue Einträge dem Auftrag oder einem Schritt zu. Der Knopf „Notizen“ im Kopf jedes Schritts bleibt.
+- **Auftragsliste kompakter:** je Auftrag eine Zeile mit Schritt, nächstem Termin, Frist, Techniker und Stand; „Bearbeiten“, „Laufzettel“ und „Archivieren“ liegen unter „⋯“. Am Handy kurze Karten, Filter hinter einem Knopf.
+- **Mehr Platz in den Schritten:** Der Kopf ist am PC eine Zeile. In den Prüfpunkten im Auftrag steht die Wahl des Abschnitts oben mit Fortschritt; die dritte Spalte entfällt.
+- **„Zeit starten“ und „Zeit pausieren“** statt „Starten“ und „Pausieren“.
+- **Abschluss geordnet:** offene Punkte in zwei Gruppen mit je einem Knopf, Erledigtes eingeklappt. Solange etwas offen ist, ist „Fertig melden“ die Hauptaktion und „Trotzdem abschließen …“ steht daneben.
+- **Zeiten und Material am Handy als Zeilen:** antippen zeigt die Einzelheiten, der Haken „nachgewiesen“ hat Daumengröße.
+- **Tastatur und Vorlesen:** Der Fokus springt nach dem Wechsel zum neuen Inhalt, der Fenstertitel nennt Abschnitt und Auftrag, „Zum Inhalt“ überspringt die Leiste links.
+- **Umbrüche auch in den neuen Eingabetabellen:** Notizen an Geräten und Anlagen und Bemerkungen in der Steuermatrix lassen sich mehrzeilig schreiben (`web/js/mehrere.js`, `web/js/anlagelisten.js`, `web/js/steuerdialog.js`, `web/js/anlage.js`).
+- Dateien: `web/js/kette.js`, `web/js/heute.js`, `web/js/auftrag.js`, `web/js/auftragsblatt.js`, `web/js/auftragsbuch.js`, `web/js/auftragsnav.js`, `web/js/abschlussauftrag.js`, `web/js/phasen.js`, `web/js/phasenteile.js`, `web/js/notizenui.js`, `web/js/vorortui.js`, `web/js/ibn.js`, `web/js/meinbereich.js`, `web/js/app.js`, `web/app.css`, `web/wiki.json`.
+
 ### Steuerungen und Steuergruppen (29.12.2026)
 - **Übersicht der Steuergruppen neu:** je Gruppe eine Zeile mit Nummer, Art, Auslöser, Ausgang und letzter Prüfung, geordnet nach Art. **Ein Klick klappt die Einzelheiten auf** und öffnet nicht mehr das Bearbeiten; „Bearbeiten“ ist ein eigener Knopf in der Zeile. „Angaben fehlen“ zeigt unvollständige Gruppen, ab zehn Gruppen gibt es eine Suche. Gleich in Anlagentechnik und Vorgang.
 - **Neue Steuerungsarten in Gruppen**, darunter eigene Arten für Übertragung Brand, Störung, Abschaltung, Sabotage und Technik. Ältere Einträge „ÜE-Meldung“ zeigt das Programm nach ihrer Meldung an. Eigene Arten: Einstellungen › Kataloge › Auswahllisten.

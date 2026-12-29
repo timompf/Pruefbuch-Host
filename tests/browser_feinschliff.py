@@ -34,10 +34,10 @@ try:
             L.pruefe(len(l) >= 3 and max(l) <= 40, f"{name}: Karten enden mit ihrem Inhalt, keine leeren Flächen", l)
         geh("#/statistik"); L.pruefe(pg.locator("table.liste.karten").count() == 0, "Statistik am PC: Tabellen bleiben Tabellen")
 
-        # Auftragsliste: Knopfspalte so hoch wie die Zeile
+        # Auftragsliste (29.12.2026): eine kompakte Zeile je Auftrag, „⋯“ in Daumengröße
         geh("#/vorgaenge/auftraege")
-        d = pg.evaluate("[...document.querySelectorAll('table.k-auftrag>tbody>tr')].map(tr => Math.round(Math.abs(tr.getBoundingClientRect().bottom - tr.querySelector('td.aktionen').getBoundingClientRect().bottom)))")
-        L.pruefe(d and max(d) <= 1, "Auftragsliste: Knopfspalte füllt die Zeile", d)
+        d = pg.evaluate("[...document.querySelectorAll('table.k-auftrag>tbody>tr')].map(tr => Math.round(tr.getBoundingClientRect().height))")
+        L.pruefe(d and max(d) <= 90 and pg.locator("table.k-auftrag .za-mehr summary").count() == len(d), "Auftragsliste: niedrige Zeilen mit „⋯“", d)
 
         # Vorgang ohne Auftrag: ein Pfad, eine Überschrift, Knöpfe bleiben
         geh("#/einsatz/e1"); pg.wait_for_selector("#au-ohne")

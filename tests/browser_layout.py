@@ -114,7 +114,7 @@ def a_navigation(ctx, ids):
     pruef(pg.locator('#vgtab a[aria-current="page"]').inner_text().strip() == "Aufträge", "Aufträge als aktiv markiert")
     pruef(pg.locator(".kopf nav a.aktiv").inner_text().strip() == "Vorgänge", "Menüpunkt Vorgänge aktiv")
     pruef(pg.evaluate("getComputedStyle(document.querySelector('#vgtab a')).textDecorationLine") == "none", "Unterreiter sehen aus wie Reiter (nicht unterstrichen)")
-    pruef(pg.locator("table.liste", has_text="2026-7777").count() == 1, "Aufträge-Liste zeigt den Testauftrag")
+    pruef(pg.locator("table.k-auftrag", has_text="2026-7777").count() == 1, "Aufträge-Liste zeigt den Testauftrag")
     gehe(pg, "#/vorgaenge/instandsetzung")
     pruef(pg.locator("table.liste tr", has_text="Instandsetzung Test").count() == 1, "Instandsetzung listet den Test-Einsatz")
     gehe(pg, "#/vorgaenge/errichtung")   # Teil F (19.12.2026, gewollte Änderung): Errichtung / Montage entfällt – die alte Adresse führt zu den Aufträgen
@@ -233,7 +233,7 @@ def a_karten(ctx, ids):
         r = pg.evaluate(KARTEN_JS)
         pruef(not r, "Karten am Handy: " + h, r)
     gehe(pg, "#/vorgaenge/auftraege"); pg.fill("#au-suche", "7777"); pg.wait_for_timeout(600)
-    pruef(not pg.evaluate(KARTEN_JS) and pg.locator("table.liste tbody tr").count() >= 1, "nach dem Suchen (Teil-Neuzeichnen) wieder Karten")
+    pruef(not pg.evaluate(KARTEN_JS) and pg.locator("table.k-auftrag tbody tr").count() >= 1, "nach dem Suchen (Teil-Neuzeichnen) wieder Karten")
     pg.evaluate("""() => document.querySelector('#haupt').insertAdjacentHTML('beforeend', '<table class="liste" id="t-test"><thead><tr><th>Alpha</th><th>Beta</th><th></th></tr></thead><tbody><tr><td>1</td><td></td><td><button class="b">x</button></td></tr><tr><td>2</td><td><small></small></td><td></td></tr><tr><td colspan="3">Keine Einträge</td></tr></tbody></table>')""")
     pg.wait_for_timeout(200)
     z = pg.evaluate("""() => { const t = document.querySelector('#t-test'), c = t.tBodies[0].rows[0].cells, v = t.tBodies[0].rows[1].cells[0];
@@ -263,7 +263,7 @@ def a_bilder(ctx, ids):
     pg.close()
 
 
-RASTER_JS = """k => { const t = document.querySelector('#haupt table.liste.' + k); if (!t) return { fehlt: true };
+RASTER_JS = """k => { const t = document.querySelector('#haupt table.' + k); if (!t) return { fehlt: true };
   const pos = {}, abw = [];
   for (const tr of t.tBodies[0].rows) {
     const tops = [...new Set([...tr.cells].filter(c => c.offsetParent).map(c => c.offsetTop))].sort((a, b) => a - b);

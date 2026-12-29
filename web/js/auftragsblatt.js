@@ -27,22 +27,22 @@ function sammeln(au, kette, dateien = []) {
 }
 const ziel = (au, x, ab) => x.vorgang ? `#/auftrag/${esc(au.id)}/phase-${esc(x.vorgang)}/${ab}` : `#/auftrag/${esc(au.id)}/bericht`;
 /** Blatt in el zeichnen. kette = Kette des Auftrags (für die Namen der Schritte) */
-export function blattZeichnen(el, au, kette) {
+export function blattZeichnen(el, au, kette, kunde = null) {
   const a = hol(au.anlage), o = F.objektVon(a), h = heute();
   const T = liste('termin', t => t.auftrag === au.id && !t.erledigt && (t.datum || '') >= h).sort((x, y) => String(x.datum + (x.zeit || '')).localeCompare(String(y.datum + (y.zeit || ''))))[0];
-  const pos = F.posFest(au).map(p => `${esc(p.anz)} ${esc(p.einheit || '')} ${esc(p.artikel)}`), kont = vorOrt(au, o), adr = F.anschrift(o);
+  const kont = vorOrt(au, o), adr = F.anschrift(o);
   const geplant = [T ? `${de(T.datum)}${T.zeit ? ' ' + esc(T.zeit) : ''}${T.techniker ? ' · ' + esc([].concat(T.techniker).join(', ')) : ''}` : '', au.zeit ? 'Aufwand ' + esc(au.zeit) : ''].filter(Boolean).join(' · ');
   const Z = [['Zu tun', au.text ? `<span class="umbruch">${esc(au.text)}</span>` : ''], ['Grund', au.massnahme ? escz(au.massnahme) : ''], ['Achtung', au.besonderheiten ? `<b>${esc(au.besonderheiten)}</b>` : ''],
-    ['Material', pos.join('<br>')], ['Geplant', geplant], ['Vor Ort', kont ? `<ul class="schlicht vo-kontakte">${kont}</ul>` : ''],
-    ['Ort', o ? `<a href="#/objekt/${esc(o.id)}">${esc(o.name || '')}</a>${adr ? `<br>${esc(adr)} ${karteKnopf(adr)}` : ''}${a?.standort ? `<br><span class="mut">Zentrale:</span> ${esc(a.standort)}` : ''}` : ''],
+    ['Geplant', geplant], ['Vor Ort', kont ? `<ul class="schlicht vo-kontakte">${kont}</ul>` : ''],
+    ['Kunde', kunde ? `<a href="#/kunde/${esc(kunde.id)}">${esc(kunde.name || '')}</a>` : ''], ['Ort', o ? `<a href="#/objekt/${esc(o.id)}">${esc(o.name || '')}</a>${adr ? `<br>${esc(adr)} ${karteKnopf(adr)}` : ''}${a?.standort ? `<br><span class="mut">Zentrale:</span> ${esc(a.standort)}` : ''}` : ''],
     ['Notiz', au.notiz ? escz(au.notiz) : '']].filter(([, v]) => v);
   const X = sammeln(au, kette), offen = X.maengel.filter(m => m.offen).length;
   const zr = au.zurueck && !K.istGemeldet(au) ? au.zurueck : null;
   const gruppe = (k, name, n, zusatz, innen) => `<details data-sammlung="${k}"><summary>${name} <b>${n}</b>${zusatz}</summary>${innen}</details>`;
   el.innerHTML = `${zr ? `<p class="hinweis" id="au-zurueck"><b>Vom Büro zurückgegeben</b>${zr.zeit ? ' am ' + de(String(zr.zeit).slice(0, 10)) : ''}${zr.von ? ' von ' + esc(zr.von) : ''}: ${escz(zr.hinweis || '')}</p>` : ''}
-    <section class="karte blatt" id="au-blatt"><h2>Arbeitsauftrag</h2>${Z.length ? `<dl class="daten">${Z.map(([n, v]) => `<dt>${n}</dt><dd>${v}</dd>`).join('')}</dl>` : '<p class="leer">Zu diesem Auftrag ist noch nichts hinterlegt.</p>'}
+    <section class="karte blatt" id="au-blatt"><h3>Einsatz</h3>${Z.length ? `<dl class="daten">${Z.map(([n, v]) => `<dt>${n}</dt><dd>${v}</dd>`).join('')}</dl>` : '<p class="leer">Zu diesem Auftrag ist noch nichts hinterlegt.</p>'}
     <div id="au-sammlung">${X.maengel.length ? gruppe('maengel', 'Mängel', X.maengel.length, offen ? ` <span class="marke rot">${offen} offen</span>` : '', `<ul class="schlicht">${X.maengel.map(m => `<li><a href="${ziel(au, m, 'maengel')}">${escz(m.text)}</a> <small class="mut">${esc(m.schritt)}</small> ${m.offen ? '' : '<span class="marke gruen">behoben</span>'}</li>`).join('')}</ul>`) : ''}
-      ${X.notizen.length ? gruppe('notizen', 'Notizen', X.notizen.length, '', `<ul class="schlicht">${X.notizen.map(n => `<li><a href="${ziel(au, n, n.art === 'protokoll' ? 'bemerkungen' : 'notizen')}">${escz(n.text)}</a> <small class="mut">${esc(n.schritt)}</small></li>`).join('')}</ul>`) : ''}
+      ${X.notizen.length ? gruppe('notizen', 'Notizen', X.notizen.length, '', `<ul class="schlicht">${X.notizen.map(n => `<li><a href="#/auftrag/${esc(au.id)}/notizen">${escz(n.text)}</a> <small class="mut">${esc(n.schritt)}</small></li>`).join('')}</ul>`) : ''}
       ${kette.some(s => s.vorgang && s.stand !== 'fehlt') ? gruppe('fotos', 'Fotos', '', '', '<div class="bl-fotos"><p class="mut">Lade …</p></div>') : ''}</div></section>`;
   const fd = $('[data-sammlung="fotos"]', el);
   if (fd) fd.addEventListener('toggle', () => { if (fd.open) fotosLaden(fd.querySelector('.bl-fotos'), au, kette); });

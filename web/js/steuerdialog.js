@@ -14,7 +14,7 @@ const teile = o => [
   ['aus', 'Ausgang', [['schalt', 'Schaltet', 'wahl', { werte: SA.SCHALT }], ['strom', 'Strom je Ausgang (mA)', 'zahl'], ['kontakt', 'Kontaktart', 'wahl', { werte: SA.KONTAKT }], ['ruhe', 'Ansteuerung', 'wahl', { werte: SA.PRINZIP }],
     ['anschluss', 'Anschluss', 'text', { platz: 'z. B. Ring 2 · Adresse 13' }], ['ueberw', 'Leitung überwacht', 'wahl', { werte: jaNein }], ['rueck', 'Rückmeldung an die Zentrale', 'wahl', { werte: jaNein }]]],
   ['ue', 'Übertragung', [['ue', 'Übertragungseinrichtung', 'wahl', { werte: (o.ue || []).map(u => [u.id, u.bez || u.typ || u.id]) }], ['ziel', 'Meldung geht an', 'auswahl', { werte: SA.ZIELE }]]],
-  ['mehr', 'Weitere Angaben', [['firma', 'Zuständige Fachfirma', 'text'], ['bem', 'Bemerkungen', 'text'], ['orte', 'Ortstexte der Einheiten (eine Zeile je Einheit)', 'textlang', { zeilen: 3, breit: true }]]]];
+  ['mehr', 'Weitere Angaben', [['firma', 'Zuständige Fachfirma', 'text'], ['bem', 'Bemerkungen', 'textlang'], ['orte', 'Ortstexte der Einheiten (eine Zeile je Einheit)', 'textlang', { zeilen: 3, breit: true }]]]];
 
 /** Inhalt des Dialogs (eine alte „ÜE-Meldung“ steht gleich mit ihrer Übertragungsart da); o = { ue: [Übertragungseinrichtungen], kf: Kurzfassung der Steuermatrix, znr: Zentrale abfragen } */
 export const steuerHtml = (w, o = {}) => `<div class="sd">${teile(o).map(([k, titel, FL]) => `<fieldset class="sd-teil" data-teil="${k}"><legend>${esc(titel)}</legend><div class="raster">${felder(FL, { ...w, art: SA.artVon(w), nr: SA.nrVon(w), gruppe: SA.nrVon(w) === String(w.gruppe ?? '').trim() ? '' : w.gruppe })}</div></fieldset>`).join('')}</div>`;

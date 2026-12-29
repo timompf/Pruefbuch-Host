@@ -6,11 +6,12 @@ const flach = W => W.flatMap(x => x && typeof x === 'object' && !Array.isArray(x
 const wertOpt = (x, v) => { const [w, t] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(w)}"${String(w) === String(v ?? '') ? ' selected' : ''}>${esc(t)}</option>`; };
 const feld = ([k, titel, art = 'text', o = {}], v) => art === 'wahl'
   ? `<select data-f="${k}" aria-label="${esc(titel)}"><option value="">–</option>${v && !flach(o.werte).some(x => String(Array.isArray(x) ? x[0] : x) === String(v)) ? wertOpt(v, v) : ''}${o.werte.map(x => x && typeof x === 'object' && !Array.isArray(x) ? `<optgroup label="${esc(x.name)}">${x.werte.map(y => wertOpt(y, v)).join('')}</optgroup>` : wertOpt(x, v)).join('')}</select>`
+  : art === 'textlang' ? `<textarea data-f="${k}" rows="1" aria-label="${esc(titel)}" maxlength="${o.max || 2000}">${esc(v ?? '')}</textarea>`
   : `<input data-f="${k}" value="${esc(v ?? '')}" aria-label="${esc(titel)}" ${art === 'datum' ? 'type="date"' : `maxlength="${o.max || 120}"`}${art === 'zahl' ? ' inputmode="decimal"' : ''}${o.platz ? ` placeholder="${esc(o.platz)}"` : ''}${o.werte ? ` list="mz-${k}"` : ''}>`;
 /** „30.11.2026“ → 2026-11-30; anderes unverändert */
 const datumAus = v => { const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(v); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : v; };
 
-/** o = { titel, spalten: [[Schlüssel, Titel, 'text'|'zahl'|'datum'|'wahl', { werte, breit, max, platz }]], erste: {…}, folge: x → Vorbelegung der nächsten Zeile, start: Schlüssel des ersten Felds einer neuen Zeile, anfang: abweichend für die allererste,
+/** o = { titel, spalten: [[Schlüssel, Titel, 'text'|'textlang'|'zahl'|'datum'|'wahl', { werte, breit, max, platz }]], erste: {…}, folge: x → Vorbelegung der nächsten Zeile, start: Schlüssel des ersten Felds einer neuen Zeile, anfang: abweichend für die allererste,
  *  fertig: (Zeilen, d) → speichern; wirft bei Fehlern (Zeilen tragen zeile = Nummer in der Tabelle), einzahl, mehrzahl } → Zahl der Einträge oder null */
 export async function mehrereDialog(o) {
   const S = o.spalten, zeile = (x = {}) => `<tr>${S.map(s => `<td data-l="${esc(s[1])}"${s[3]?.breit ? ' class="breit"' : ''}>${feld(s, x[s[0]])}</td>`).join('')}<td class="weg"><button type="button" class="b mini" data-mzweg aria-label="Zeile entfernen">×</button></td></tr>`;
@@ -31,12 +32,13 @@ export async function mehrereDialog(o) {
     tb.addEventListener('input', e => { const tr = e.target.closest('tr'); if (tr) { tr.dataset.an = '1'; stand(); } });
     tb.addEventListener('change', e => { const tr = e.target.closest('tr'); if (tr) { tr.dataset.an = '1'; stand(); } });
     tb.addEventListener('keydown', e => {   // Enter bestätigt die Zeile; Strg+Enter legt alles an (bedienung.js)
-      if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.isComposing || e.target.tagName === 'BUTTON') return;
+      if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.isComposing || e.target.tagName === 'BUTTON' || e.shiftKey && e.target.tagName === 'TEXTAREA') return;   // Umschalt+Enter: Umbruch in der Notiz
+     
       e.preventDefault(); const tr = e.target.closest('tr');
       if (!tr.dataset.an && !Object.keys(lesenZ(tr)).some(k => lesenZ(tr)[k])) return;   // ganz leere Zeile
       tr.dataset.an = '1'; stand(); hin(tr.nextElementSibling || neu(tr)); });
     tb.addEventListener('paste', e => {   // Zeilen aus Excel ab dem Feld mit dem Fokus eintragen
-      const t = e.clipboardData?.getData('text') || ''; if (!/[\t\n]/.test(t.trim()) || !e.target.dataset?.f) return;
+      const t = e.clipboardData?.getData('text') || ''; if (!/[\t\n]/.test(t.trim()) || !e.target.dataset?.f || e.target.tagName === 'TEXTAREA' && !t.includes('\t')) return;
       e.preventDefault(); const ab = S.findIndex(s => s[0] === e.target.dataset.f); let tr = e.target.closest('tr');
       const Z = t.replace(/\r/g, '').split('\n').filter(z => z.trim()).slice(0, 300);
       Z.forEach((z, n) => { if (n) tr = tr.nextElementSibling && !tr.nextElementSibling.dataset.an ? tr.nextElementSibling : neu(tr);

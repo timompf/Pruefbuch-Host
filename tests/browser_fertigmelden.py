@@ -71,7 +71,7 @@ try:
         pg.fill("dialog[open] #zr-hinweis", "Bitte Schild noch anbringen"); pg.locator("dialog[open] button[value=ok]").click(); warte(pg, "!document.querySelector('dialog[open]')")
         beide(pg, pt)
         pt.goto(U.host + "/#/auftrag/auF"); pt.wait_for_selector("#au-zurueck")
-        L.pruefe(pt.inner_text("#au-stand") == "in Arbeit" and "Bitte Schild noch anbringen" in pt.inner_text("#au-zurueck"), "Techniker sieht „in Arbeit“ und den Hinweis oben im Blatt", pt.inner_text("#au-zurueck"))
+        L.pruefe(pt.inner_text("#au-stand") == "läuft" and "Bitte Schild noch anbringen" in pt.inner_text("#au-zurueck"), "Techniker sieht „läuft“ und den Hinweis oben im Blatt", pt.inner_text("#au-zurueck"))
         # ---------- Revision der Dokumentation: bleibt wie zur Abnahme
         pt.goto(U.host + "/#/auftrag/auF/dokumente"); pt.wait_for_selector("#doku-revision"); pt.click('[data-a="dokuBleibt"]'); pt.wait_for_timeout(500)
         L.pruefe(hol(pt, "auF").get("dokuRev", {}).get("wahl") == "bleibt" and pt.locator('#au-ablauf a[data-art="doku"]').get_attribute("data-stand") == "fertig" and pt.locator("#doku-revision").count() == 0, "„bleibt wie zur Abnahme“ setzt dokuRev, Stand wieder ✓", hol(pt, "auF").get("dokuRev"))

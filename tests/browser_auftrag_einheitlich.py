@@ -83,7 +83,7 @@ try:
         H = pg.locator("#haupt a.b.mini[href]").evaluate_all("l => l.map(a => a.getAttribute('href'))")
         L.pruefe("#/auftrag/%s/phase-%s" % (au, pid) in H and "#/auftrag/-/phase-w1" in H, "Anlage › Prüfungen verlinkt in die Auftragsansicht (ohne Auftrag: Rahmen)", H)
         pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.select_option('[data-c="auFilter"]', "intern"); ruhe(pg)
-        L.pruefe(pg.locator('#vgtab [data-t="errichtung"]').count() == 0 and pg.locator("details.au-phasen-zeile").count() == 1 and "3 Schritte" in pg.inner_text("details.au-phasen-zeile summary"), "Vorgänge › Aufträge: Phasen aufklappbar, kein Reiter Errichtung")
+        L.pruefe(pg.locator('#vgtab [data-t="errichtung"]').count() == 0 and pg.locator("table.k-auftrag .za-schritt .heute-kette").count() == 1 and pg.locator("table.k-auftrag .za-schritt .heute-kette > span").count() >= 3, "Vorgänge › Aufträge: Schritte als Punkte in der Zeile, kein Reiter Errichtung", pg.inner_text("table.k-auftrag"))
         # ---------- Vorgang ohne Auftrag: Rahmen, keine Schreiboperation
         vor = pg.evaluate(ANZAHL)
         pg.goto(U.host + "/#/pruefung/w1"); warte(pg, "location.hash.startsWith('#/auftrag/-/phase-w1')"); pg.wait_for_selector("#au-ohne"); ruhe(pg)

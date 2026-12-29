@@ -18,12 +18,14 @@ import * as ZW from './zuweisung.js';
 import * as LE from './leiste.js';
 import * as ST from './stamm.js';
 import * as VB from './vorbelegung.js';
-import { anlageAnsicht, posText } from './anlage.js';
+import { anlageAnsicht } from './anlage.js';
 import { pruefungAnsicht, pruefungStarten } from './pruefung.js';
 import { ibnAnsicht } from './ibn.js';
 import { auftragAnsicht } from './auftragsbuch.js';
 import * as PH from './phasen.js';
-import { auftragSeite, phasenVon, ketteVon, standMarke, ablaufstandVon } from './auftrag.js';
+import { auftragSeite, phasenVon, ketteVon, standMarke, ablaufstandVon, fristMarken } from './auftrag.js';
+import { schrittZiel } from './auftragsnav.js';
+import { aktuellerSchritt } from './heute.js';
 import { planAnsicht } from './planeditor.js';
 /** Rahmen der Herkunft (Liste 13.12.2026): zeichnet Kopf und Seitenmenü der Inbetriebnahme bzw. der Anlage und liefert den Bereich für den Inhalt.
  *  h = herkunft(...) aus rahmen.js; reiter = aktiver Reiter der Anlage, wenn die Herkunft kein Reiter der Inbetriebnahme ist. */
@@ -51,7 +53,7 @@ import { mitZertifikat as zertifikatFragen } from './koppeln.js';
 import { listenAnsicht, kalenderAnsicht, statistikAnsicht, eigenerTermin, berichtWaehlen } from './listen.js';
 import { intervallVon } from './kundenplan.js';
 import { vorgangBeenden } from './vorortui.js';
-import { meinBereichAnsicht } from './meinbereich.js';
+import { meinBereichAnsicht, ketteHtml } from './meinbereich.js';
 import { notdienstAnsicht } from './notdienstseite.js';
 import { menueZahl } from './notdiensthinweise.js';
 import { bioBereit, bioAnmelden, bioAnbieten, bioAbgelehnt, bioEinrichten, bioLaeuft } from './biometrie.js';      // Fingerabdruck/Gesicht in der Android-App (25.12.2026)
@@ -360,8 +362,12 @@ const MENUE = [['#/mein', 'Mein Bereich', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4
   ['#/', 'Übersicht', 'M4 20V6l6-3v17M10 9h10v11H4M14 13h2M14 16h2M7 9v.01M7 13v.01M7 17v.01'], ['#/vorgaenge', 'Vorgänge', 'M9 4h6v3H9zM9 5H6v16h12V5h-3M9 12l2 2 4-4M9 17h6'], ['#/wiki', 'Wiki', 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6'],
   ['#/listen', 'Listen', 'M8 6h12M8 12h12M8 18h12M4 6v.01M4 12v.01M4 18v.01'], ['#/statistik', 'Statistik', 'M4 20h16M7 20v-7M12 20V5M17 20v-10'], ['#/einstellungen', 'Einstellungen', 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4']];
 const menueSymbol = d => `<svg class="mi" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+/** Sprunglink (29.12.2026): der Fokus geht hinter die Navigation, im Auftrag hinter die Leiste links – ohne die Adresse zu ändern */
+const inhaltAnfang = () => $('#au-inhalt') || haupt();
+const zumInhalt = opt => { const z = inhaltAnfang(); if (!z) return; z.tabIndex = -1; z.focus(opt); };
+A.zumInhalt = () => zumInhalt();
 function rahmen() {
-  document.body.innerHTML = `<a class="sprung" href="#haupt">Zum Inhalt</a><header class="kopf"><a class="marke" href="#/mein">BMA Servicebuch</a><a id="kopf-zurueck" href="#/" aria-label="Zurück">‹</a><span id="kopf-titel" aria-hidden="true"><b></b><small></small></span>
+  document.body.innerHTML = `<a class="sprung" href="#haupt" data-a="zumInhalt">Zum Inhalt</a><header class="kopf"><a class="marke" href="#/mein">BMA Servicebuch</a><a id="kopf-zurueck" href="#/" aria-label="Zurück">‹</a><span id="kopf-titel" aria-hidden="true"><b></b><small></small></span>
     <button type="button" class="b menueknopf" id="menue-knopf" aria-expanded="false" aria-controls="menue-feld" aria-label="Menü" data-a="menueUmschalten">☰<span class="nurpc"> Menü</span></button>
     <nav aria-label="Hauptmenü" id="hauptmenue">${MENUE.map(([h, t, d]) => `<a href="${h}" data-nav="${h}">${menueSymbol(d)}<span>${t}</span></a>`).join('')}</nav>
     <button class="chip" id="chip" data-a="syncJetzt" title="Abgleich mit dem Server"></button>
@@ -486,6 +492,7 @@ function zeichnen(el, still) {
   const pfad = [seite, id, unter].join('/');
   if (!still && seite === 'anlage' && pfad === letzterPfad && teile[3] !== undefined) still = true;
   const pfadAlt = letzterPfad; letzterPfad = pfad;
+  const fokusInhalt = still && document.activeElement?.id === 'au-inhalt';      // Neuzeichnen nach dem Abgleich: Fokus am Inhalt nicht verlieren
   const pos = still ? scrollY : rollZiel(), zust = still ? zustandSichern(el) : null;   // Lastenheft 16.12. (1.1): Rollpositionen innen und offene Abschnitte halten
   // Höhe festhalten, solange neu gezeichnet wird und Abschnitte nachladen – sonst rutscht die Ansicht an den Seitenanfang (seit 1.5.4)
   clearTimeout(hoeheTimer); if (still) el.style.minHeight = el.offsetHeight + 'px'; else el.style.minHeight = '';
@@ -531,6 +538,9 @@ function zeichnen(el, still) {
   if (zust) zustandHerstellen(el, zust);
   if (still) { scrollTo(0, pos); hoeheTimer = setTimeout(() => { el.style.minHeight = ''; }, 2500); } else { scrollTo(0, pos); if (pos) rollNachfassen(pos); }
   aktuelleAnsicht = seite;
+  // Tastatur und Vorlesen (29.12.2026): Der gewählte Link ist nach dem Wechsel weg – der Fokus beginnt am neuen Inhalt statt oben auf der Seite. Der Fenstertitel nennt die Stelle.
+  if ((fokusInhalt || !still && pfadAlt !== null && pfadAlt !== pfad) && (!document.activeElement || document.activeElement === document.body) && !$('dialog[open]')) zumInhalt({ preventScroll: true });
+  if (seite !== 'auftrag') { const h = $('h1', el), t = (h?.querySelector('.h1-text') || h)?.textContent.trim().replace(/\s+/g, ' ').slice(0, 80); document.title = t ? `${t} – BMA Servicebuch` : 'BMA Servicebuch'; }
   AP.leisteNeu();
   einblenden(el, NB.effekt({ an: !!NB_ART || document.documentElement.dataset.aufbau === 'app', still, alt: pfadAlt ? pfadAlt.split('/') : null, neu: pfad.split('/') }));
 }
@@ -893,14 +903,20 @@ function vorgaengeAnsicht(el, unter, fall = '') {
     .filter(({ x }) => (!AU.stand || ablaufstandVon(x) === AU.stand) && (!AU.tech || ZW.alle(x).includes(AU.tech)))
     .sort((p, q) => sortDe(q.x.datum, p.x.datum) || sortDe(p.x.nummer, q.x.nummer));
   const TECH = [...new Set([...F.techniker(), ...liste('auftrag', x => !x.zusammengefuehrt).flatMap(x => ZW.alle(x))].filter(Boolean))].sort(sortDe);
-  // Lastenheft 16.12.2026 (1.0b): Phasen des Auftrags aufklappbar, jede öffnet in der Auftragsansicht
-  const phasenZelle = x => { const P = phasenVon(x.id); return !P.length ? '' : `<details class="au-phasen-zeile"><summary>${P.length} ${P.length === 1 ? 'Schritt' : 'Schritte'}</summary><ul class="schlicht">${P.map(p => `<li><a href="#/auftrag/${esc(x.id)}/phase-${esc(p.id)}">${esc(PH.reiterName(p))}</a> <small class="mut">${p.datum ? de(p.datum) : ''}</small></li>`).join('')}</ul></details>`; };
-  /** Marken in der Auftragsliste: „dringend“ (Regel wie in „Mein Bereich“, nur offene Aufträge) und die Frist */
-  const auftragMarke = x => { const dr = !F.auftragFertig(x) && istDringend(x, heute());
-    return `${dr ? ' <span class="marke rot">dringend</span>' : ''}${x.frist ? ` <small class="${x.frist < heute() && !F.auftragFertig(x) ? 'fehler' : 'mut'}">Frist ${de(x.frist)}</small>` : ''}`; };
-  const werkzeug = `<div class="werkzeug" id="au-werkzeug"><input type="search" id="au-suche" placeholder="Suchen ab 2 Zeichen: Nummer, Titel, Anlage, Artikel …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen">
+  /** Nächster offener Termin je Auftrag (für alle sichtbaren Zeilen in einem Durchgang) */
+  const TERMIN = new Map(); for (const x of liste('termin', x => x.auftrag && !x.erledigt && (x.datum || '') >= heute())) { const m = TERMIN.get(x.auftrag); if (!m || x.datum + (x.zeit || '') < m.datum + (m.zeit || '')) TERMIN.set(x.auftrag, x); }
+  const terminText = x => { const m = TERMIN.get(x.id); return m ? `${m.datum === heute() ? 'heute' : de(m.datum)}${m.zeit ? ' ' + esc(m.zeit) : ''}` : ''; };
+  const fristText = x => x.frist ? `<span class="${x.frist < heute() && !F.auftragFertig(x) ? 'fehler' : ''}">${de(x.frist)}</span>` : '';
+  const kundeOrt = (x, a) => [...new Set([F.auftragskundeVon(x)?.name, F.objektVon(a)?.name])].filter(Boolean).join(' · ') || (a ? F.anlageTitel(a) : '');
+  /** „Steht bei“: Punkte aller Schritte und der Schritt, an dem gearbeitet wird; er führt gleich dorthin */
+  const stehtBei = x => { const KE = ketteVon(x), s = F.auftragFertig(x) ? null : aktuellerSchritt(KE); return `${ketteHtml(KE)}${s ? ` <a class="ma-schritt" href="#/auftrag/${esc(x.id)}/${esc(schrittZiel(s))}">${esc(s.name)}</a>` : ''}`; };
+  /** „⋯“ je Zeile: Bearbeiten, Laufzettel, Archivieren (früher drei Knöpfe je Zeile) */
+  const mehrMenue = x => !ed || !(x.intern || F.darfTaetig('auftraege')) ? '' : `<details class="mehr punkte"><summary title="Weitere Aktionen" aria-label="Weitere Aktionen zu ${esc(x.nummer || x.titel || 'Auftrag')}">⋯</summary><div class="mehr-liste"><button type="button" data-a="auftragBearb" data-id="${esc(x.id)}">${x.intern ? 'Öffnen' : 'Bearbeiten'}</button>${x.intern ? `<button type="button" data-a="auUmwandeln" data-id="${esc(x.id)}">In Auftrag umwandeln</button>` : `<button type="button" data-a="laufzettelWord" data-id="${esc(x.id)}">Laufzettel</button><button type="button" data-a="auftragArchiv" data-id="${esc(x.id)}">${x.archiv ? 'Zurückholen' : 'Archivieren'}</button>`}</div></details>`;
+  const nFilter = !!AU.stand + !!AU.tech;
+  const werkzeug = `<div class="werkzeug" id="au-werkzeug"${AU.auf ? ' data-auf' : ''}><input type="search" id="au-suche" placeholder="Suchen ab 2 Zeichen: Nummer, Titel, Anlage, Artikel …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen">
     <select data-c="auFilter" aria-label="Filter">${[['offen', 'Offene'], ['fertig', 'Abgeschlossene'], ['archiv', 'Archiv'], ['alle', 'Alle'], ['intern', 'Interne Aufträge']].map(([v, t]) => `<option value="${v}" ${AU.filter === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
-    <select id="au-f-stand" data-c="auStand" aria-label="Stand der Arbeit"><option value="">Stand: alle</option>${[['geplant', 'geplant'], ['arbeit', 'in Arbeit'], ['pausiert', 'pausiert'], ['gemeldet', 'fertig gemeldet'], ['abgeschlossen', 'abgeschlossen']].map(([v, t]) => `<option value="${v}" ${AU.stand === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <button type="button" class="b ue-filterknopf${nFilter ? ' aktiv' : ''}" data-a="auFilterAuf" aria-expanded="${AU.auf ? 'true' : 'false'}" title="Stand und Techniker">Filter${nFilter ? ` · ${nFilter}` : ''}</button>
+    <select id="au-f-stand" data-c="auStand" aria-label="Stand der Arbeit"><option value="">Stand: alle</option>${[['geplant', 'geplant'], ['arbeit', 'läuft'], ['pausiert', 'pausiert'], ['gemeldet', 'fertig gemeldet'], ['abgeschlossen', 'abgeschlossen']].map(([v, t]) => `<option value="${v}" ${AU.stand === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
     <select id="au-f-tech" data-c="auTech" aria-label="Techniker"><option value="">Techniker: alle</option>${TECH.map(t => `<option ${AU.tech === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>${links ? '' : NB.schalter(false)}</div>`;
   const leer = l.length ? '' : `<p class="leer">${AU.filter === 'intern' ? 'Keine internen Aufträge.' : 'Keine Aufträge.'}</p>`;
   if (links || AP.kompakt()) {      // Listenspalte und Handy im Aufbau „Wie die App“: dieselben Aufträge kompakt (Nummer, Stand, Titel, Anlage)
@@ -908,16 +924,15 @@ function vorgaengeAnsicht(el, unter, fall = '') {
       <ul class="nb-eintraege" aria-label="Aufträge">${l.slice(0, AU.max).map(({ x, a }) => `<li><a href="#/auftrag/${esc(x.id)}" data-nb="${esc(x.id)}"${x.id === NB_WAHL ? ' aria-current="true"' : ''}>
         <span class="nb-e1"><span class="nb-name"><b>${esc(x.nummer || 'ohne Nummer')}</b> ${esc(x.titel || '')}</span>${x.intern ? ' <span class="marke grau">intern</span>' : ' ' + standMarke(x)}</span>
         <span class="nb-e2">${a ? esc(F.anlageTitel(a)) : '–'}</span>
-        <span class="nb-e2 mut">${de(x.datum)}${auftragMarke(x)}</span></a></li>`).join('')}</ul>${mehrZeilen(l.length, AU.max, 'auMehr', 'Aufträgen')}${leer}`;
+        <span class="nb-e2 mut">${de(x.datum)}${fristMarken(x)}</span></a></li>`).join('')}</ul>${mehrZeilen(l.length, AU.max, 'auMehr', 'Aufträgen')}${leer}`;
     return;
   }
   el.innerHTML = `${kopf}${OZ.hinweis()}
     ${werkzeug}
-    <table class="liste k-auftrag"><thead><tr><th>Datum</th><th>Nummer</th><th>Anlage</th><th>Titel</th><th>Positionen</th><th>Vorgänge</th><th>Stand</th><th></th></tr></thead><tbody>
-    ${l.slice(0, AU.max).map(({ x, a }) => `<tr data-auftrag="${esc(x.id)}"${ed && (x.intern || F.darfTaetig('auftraege')) ? '' : ' data-zeilenklick="auZeile"'}><td>${de(x.datum)}</td><td><a href="#/auftrag/${x.id}">${esc(x.nummer || '')}</a>${x.intern ? ' <span class="marke grau">intern</span>' : ''}${auftragMarke(x)}${F.auftragAnlagen(x).length > 1 ? ` <span class="marke blau" title="Auftrag mit mehreren Anlagen">${F.auftragAnlagen(x).length} Anlagen</span>` : ''}</td><td>${a ? `<a href="#/anlage/${a.id}/notizen">${esc(F.anlageTitel(a))}</a>` : '<span class="mut">–</span>'}</td>
-      <td>${esc(x.titel || '')}</td><td><small>${posText(x, '<br>')}</small></td><td>${phasenZelle(x)}</td>
-      <td>${x.intern ? '' : standMarke(x) + ' '}<span class="marke ${F.auftragFertig(x) ? 'gruen' : 'gelb'}">${esc(x.status || 'offen')}</span>${x.archiv ? ' <small class="mut">(Archiv)</small>' : ''}${(x.verlauf || []).length ? `<br><small class="mut">seit ${de(x.verlauf.at(-1).zeit.slice(0, 10))}</small>` : ''}</td>
-      <td class="aktionen">${ed && (x.intern || F.darfTaetig('auftraege')) ? `<button class="b klein" data-a="auftragBearb" data-id="${x.id}">${x.intern ? 'Öffnen' : 'Bearbeiten'}</button> ${x.intern ? `<button class="b klein" data-a="auUmwandeln" data-id="${x.id}">In Auftrag umwandeln</button>` : `<button class="b klein" data-a="auftragArchiv" data-id="${x.id}">${x.archiv ? 'Zurückholen' : 'Archivieren'}</button>`}` : ''} ${x.intern || !(ed && F.darfTaetig('auftraege')) ? '' : `<button class="b klein" data-a="laufzettelWord" data-id="${x.id}">Laufzettel</button>`}</td></tr>`).join('')}</tbody></table>${mehrZeilen(l.length, AU.max, 'auMehr', 'Aufträgen')}${leer}`;
+    <table class="zeilen k-auftrag"><thead><tr><th>Auftrag</th><th>Steht bei</th><th>Nächster Termin</th><th>Frist</th><th>Techniker</th><th>Stand</th><th><span class="nur-vorlesen">Aktionen</span></th></tr></thead><tbody>
+    ${l.slice(0, AU.max).map(({ x, a }) => { const tm = terminText(x), fr = fristText(x), te = ZW.alle(x), nA = F.auftragAnlagen(x).length; return `<tr data-auftrag="${esc(x.id)}" data-zeilenklick="auZeile"><td class="za-titel"><a href="#/auftrag/${esc(x.id)}">${x.intern ? '' : `<span class="za-nr">${esc(x.nummer || '')}</span> `}${esc(x.titel || (x.intern ? 'Interner Auftrag' : ''))}</a>${x.intern ? ' <span class="marke grau">intern</span>' : ''}${!F.auftragFertig(x) && istDringend(x, heute()) ? ' <span class="marke rot">dringend</span>' : ''}${nA > 1 ? ` <span class="marke blau" title="Auftrag mit mehreren Anlagen">${nA} Anlagen</span>` : ''}<br><small class="mut">${esc([x.intern ? x.nummer : '', kundeOrt(x, a)].filter(Boolean).join(' · '))}</small></td>
+      <td class="za-schritt">${x.intern && !phasenVon(x.id).length ? '' : stehtBei(x)}</td><td class="za-termin${tm ? '' : ' leerwert'}">${tm || '–'}</td><td class="za-frist${fr ? '' : ' leerwert'}">${fr || '–'}</td><td class="za-tech">${te.length ? `${esc(te[0])}${te.length > 1 ? ` <small class="mut" title="${esc(te.slice(1).join(', '))}">+${te.length - 1}</small>` : ''}` : '<span class="mut">–</span>'}</td>
+      <td class="za-stand">${standMarke(x)}${x.archiv ? ' <small class="mut">(Archiv)</small>' : ''}</td><td class="za-mehr">${mehrMenue(x)}</td></tr>`; }).join('')}</tbody></table>${mehrZeilen(l.length, AU.max, 'auMehr', 'Aufträgen')}${leer}`;
 }
 // Anlegen aus dem Unterreiter (seit 1.5.4): erst die Anlage über das Suchfenster, dann der gewohnte Dialog
 A.vgNeu = async el => { const aid = await waehle('anlage'); if (aid) einsatzNeu(aid, { art: el.dataset.art }); };
@@ -927,6 +942,7 @@ const auNeu = () => { AU.max = ZEILEN; vorgaengeAnsicht(listenOrt(), AU.tab); };
 A.auSuche = el => tippen(AU, el.value, () => { if (!$('#au-suche')) return; auNeu(); insFeld('#au-suche'); });
 A.auMehr = el => { AU.max = neueZahl(el); neuZeichnen(); };
 A.auFilter = el => { AU.filter = el.value; auNeu(); };
+A.auFilterAuf = () => { AU.auf = !AU.auf; auNeu(); };
 A.auZeile = el => { location.hash = '#/auftrag/' + el.dataset.auftrag; };      // Auftragskarte ohne Bearbeiten-Knopf (Techniker): die ganze Zeile öffnet den Auftrag
 A.auStand = el => { AU.stand = el.value; auNeu(); };
 A.auTech = el => { AU.tech = el.value; vorgaengeAnsicht(listenOrt(), AU.tab); };

@@ -1,6 +1,6 @@
 // BMA Servicebuch – Schritt „Abschluss“ eines Auftrags (Auftragskette Stufe 1, Entwurf 18.12.2026, Abschnitt 4):
 // Prüfliste, „Fertig melden“ (Techniker, geführtes Fenster), „Zurückgeben“ und „Auftrag abschließen“ (Büro), Revision der Dokumentation nach der Abnahme.
-import { A, UI, esc, escz, de, jetztIso, dialog, frage, toast } from './kern.js';
+import { A, UI, esc, escz, de, heute, jetztIso, dialog, frage, toast } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
@@ -16,23 +16,29 @@ const gleich = (a, b) => PE.schluessel(a) === PE.schluessel(b);
 const ZURUECK = 'servicebuch-fu-zurueck';
 /** Prüfliste des Auftrags aus den lokalen Daten */
 export function prueflisteVon(au, kette, P) {
-  const B = liste('buchung', x => x.auftrag === au.id && !x.weg), tage = new Map();
+  const B = liste('buchung', x => x.auftrag === au.id && !x.weg), tage = new Map(), O = B.filter(b => b.nachweis !== 'nachgewiesen');
   for (const e of V.eintraege(au)) if (e.bis && V.fehlenStunden(au, B, e.techniker, e.datum, gleich)) tage.set(e.datum + '|' + PE.schluessel(e.techniker), { datum: e.datum, techniker: e.techniker });
   const US = P.filter(p => p.quelle === 'einsatz').map(p => ({ p, e: hol(p.id) })).filter(({ e }) => e && e.us_spaeter_kunde && !e.us_papier_kunde && !e.unterschriften?.kunde && !(e.personen || []).some(hatSig))
     .map(({ p }) => ({ name: `${p.art === 'uebergabe' ? 'Betreiber' : 'Kunde'} (${PH.reiterName(p)})`, vorgang: p.id }));
-  return K.pruefliste({ kette, aufgaben: liste('aufgabe', x => x.auftrag === au.id && !x.erledigt && !x.weg), tageOhneStunden: [...tage.values()], offeneNachweise: B.filter(b => b.nachweis !== 'nachgewiesen').length, offeneUnterschriften: US, termine: VO.termineVon('auftrag', au.id).offen });
+  return K.pruefliste({ kette, aufgaben: liste('aufgabe', x => x.auftrag === au.id && !x.erledigt && !x.weg), tageOhneStunden: [...tage.values()], offeneNachweise: O.length, nachweise: { stunden: O.filter(b => b.typ === 'stunde').length, material: O.filter(b => b.typ !== 'stunde').length }, heute: heute(), offeneUnterschriften: US, termine: VO.termineVon('auftrag', au.id).offen });
 }
 const zielAdresse = (au, z) => z ? `#/auftrag/${au.id}/${z}` : '';
 /** Seite des Schritts „Abschluss“ */
 export function abschlussZeichnen(c, au, P, kette, standMarke) {
   sessionStorage.removeItem(ZURUECK);
   const L = prueflisteVon(au, kette, P), offen = L.filter(x => !x.ok), fertig = F.auftragFertig(au), gem = K.istGemeldet(au), buero = F.darfTaetig('auftraege') && !au.intern;
-  c.innerHTML = `<div class="karte" id="au-schritt"><h2>Abschluss ${standMarke}</h2>${anleitungLink('bedienung-auftrag')}
+  const ok = L.filter(x => x.ok), punkt = x => { const z = zielAdresse(au, x.ziel); return `<li class="offen"><span><b>${esc(x.titel || x.text)}</b>${x.zusatz ? `<small class="${x.dringend ? 'fehler' : 'mut'}">${esc(x.zusatz)}</small>` : ''}</span>${z ? `<a class="b" href="${esc(z)}" data-a="abDorthin" data-au="${esc(au.id)}" data-ziel="${esc(z)}|${esc(x.titel || x.text)}" aria-label="${esc(`${x.titel || x.text}: ${x.knopf || 'Öffnen'}`)}">${esc(x.knopf || 'Öffnen')}</a>` : ''}</li>`; };
+  const gruppe = (name, l) => l.length ? `<h3>${name}</h3><ul class="schlicht ab-liste">${l.map(punkt).join('')}</ul>` : '';
+  // Hauptaktion (29.12.2026): solange Punkte offen sind „Fertig melden“; ist alles erledigt oder schon gemeldet, für das Büro „Auftrag abschließen“. Gesperrt ist nichts.
+  const melden = !gem, schliessen = buero, vorn = melden && (offen.length || !buero) ? 'melden' : 'schliessen';
+  const kMelden = melden ? `<button class="b${vorn === 'melden' ? ' primaer' : ''}" data-a="abMelden" data-au="${esc(au.id)}">Fertig melden</button>` : '', kZu = schliessen ? `<button class="b${vorn === 'schliessen' ? ' primaer' : ''}" data-a="abAbschliessen" data-au="${esc(au.id)}">${offen.length ? 'Trotzdem abschließen …' : 'Auftrag abschließen'}</button>` : '';
+  const zurueck = gem && buero ? `<button class="b" data-a="abZurueck" data-au="${esc(au.id)}">Zurückgeben</button>` : '';
+  c.innerHTML = `<div class="karte" id="au-schritt"><h2>${fertig ? 'Abschluss' : offen.length ? `Noch ${offen.length} ${offen.length === 1 ? 'Punkt' : 'Punkte'} offen` : 'Alles erledigt'} ${standMarke}</h2>${anleitungLink('bedienung-auftrag')}
     ${fertig ? '<p class="hinweis">Der Auftrag ist abgeschlossen.</p>' : gem ? `<p class="hinweis" id="ab-gemeldet"><b>Fertig gemeldet</b>${au.gemeldet.zeit ? ' am ' + de(String(au.gemeldet.zeit).slice(0, 10)) : ''}${au.gemeldet.von ? ' von ' + esc(au.gemeldet.von) : ''}${au.gemeldet.hinweis ? `: ${escz(au.gemeldet.hinweis)}` : '.'}</p>` : ''}
-    <ul class="schlicht ab-liste" id="ab-liste">${L.map(x => `<li class="${x.ok ? 'ok' : 'offen'}"><span aria-hidden="true">${x.ok ? '✓' : '○'}</span> ${!x.ok && x.ziel ? `<a href="${esc(zielAdresse(au, x.ziel))}" data-a="abDorthin" data-au="${esc(au.id)}" title="dorthin springen">${esc(x.text)}</a>` : esc(x.text)}</li>`).join('')}</ul>
-    <div class="knopfreihe" id="ab-aktionen">${fertig || !F.darf(1) ? '' : `${gem ? '' : `<button class="b ${buero ? '' : 'primaer'}" data-a="abMelden" data-au="${esc(au.id)}">Fertig melden</button>`}
-      ${buero ? `${gem ? `<button class="b" data-a="abZurueck" data-au="${esc(au.id)}">Zurückgeben</button>` : ''}<button class="b primaer" data-a="abAbschliessen" data-au="${esc(au.id)}">Auftrag abschließen</button>` : ''}`}</div>
-    ${fertig || buero ? '' : `<p class="mut klein">${offen.length ? 'Offene Punkte kannst du erledigen oder beim Melden dem Büro erklären. ' : ''}Abgeschlossen wird der Auftrag vom Büro.</p>`}</div>`;
+    <div id="ab-liste">${gruppe('Schritte', offen.filter(x => x.gruppe === 'schritte'))}${gruppe('Aufgaben, Nachweise, Termine', offen.filter(x => x.gruppe !== 'schritte'))}
+      ${ok.length ? `<details id="ab-erledigt"${offen.length ? '' : ' open'}><summary>${ok.length} ${ok.length === 1 ? 'Punkt' : 'Punkte'} erledigt</summary><ul class="schlicht ab-liste">${ok.map(x => `<li class="ok"><span><i aria-hidden="true">✓</i> ${esc(x.text)}</span></li>`).join('')}</ul></details>` : ''}</div>
+    <div class="knopfreihe" id="ab-aktionen">${fertig || !F.darf(1) ? '' : vorn === 'melden' ? kZu + kMelden : zurueck + kMelden + kZu}</div>
+    ${fertig || buero ? '' : '<p class="mut klein">Abgeschlossen wird der Auftrag vom Büro.</p>'}</div>`;
 }
 /** Merker „← Zurück zum Abschluss“: nach einem Sprung „dorthin“ zeigt die Zielseite den Rückweg */
 export const zurueckZeile = au => sessionStorage.getItem(ZURUECK) === au.id ? `<p id="fu-zurueckzeile"><a class="b klein" id="fu-zurueck" href="#/auftrag/${esc(au.id)}/schritt-abschluss">← Zurück zum Abschluss</a></p>` : '';
@@ -54,7 +60,7 @@ A.abMelden = async el => {
 };
 A.abZurueck = async el => {
   const id = el.dataset.au, au = hol(id);
-  const ok = await dialog('Auftrag zurückgeben', `<p>Der Auftrag ${esc(au.nummer || '')} geht zurück an den Techniker und steht wieder „in Arbeit“. Es wird nichts gelöscht.</p>
+  const ok = await dialog('Auftrag zurückgeben', `<p>Der Auftrag ${esc(au.nummer || '')} geht zurück an den Techniker und läuft dort weiter. Es wird nichts gelöscht.</p>
     <label class="feld breit"><span>Hinweis an den Techniker *</span><textarea id="zr-hinweis" rows="3" maxlength="2000" required></textarea></label>`, { okText: 'Zurückgeben',
     beiOk: d => { const h = d.querySelector('#zr-hinweis').value.trim(); if (!h) { d.querySelector('#zr-hinweis').focus(); throw new Error('Bitte einen Hinweis an den Techniker eintragen.'); }
       speichere('auftrag', id, { zurueck: { zeit: jetztIso(), von: S.benutzer?.name || '', hinweis: h } }); } });

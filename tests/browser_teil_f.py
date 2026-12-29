@@ -5,7 +5,7 @@ Aufruf: python3 tests/browser_teil_f.py"""
 import sys, os, re
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, warte, ok, ruhe, ibn_zu, vorgang_offen
+from ibn_helfer import Lauf, daten_auf, aufbauen, browser, hol, liste, warte, ok, ruhe, ibn_zu, vorgang_offen
 from sicherheit_test import req
 
 L = Lauf("Bedienbarkeit Teil F")
@@ -44,7 +44,7 @@ try:
         L.pruefe(bx and bx["height"] >= 36 and bx["width"] >= 36, "„＋“ ist groß genug zum Tippen", bx)
 
         # ---------- F10: Stand direkt im Auftrag weiterschalten
-        pg.wait_for_selector('#au-status select[data-c="auStatus"]')
+        daten_auf(pg); pg.wait_for_selector('#au-status select[data-c="auStatus"]')
         L.pruefe(pg.input_value('#au-status select[data-c="auStatus"]') == "Beauftragt", "Übersicht: Auswahl „Status“ zeigt den Stand")
         L.pruefe("Material vorhanden" in pg.inner_text('#au-status [data-a="auStatusWeiter"]'), "Knopf nennt den nächsten Stand", pg.inner_text('#au-status [data-a="auStatusWeiter"]'))
         pg.click('#au-status [data-a="auStatusWeiter"]'); warte(pg, "document.querySelector('#au-status select')?.value === 'Material vorhanden'")
@@ -55,7 +55,7 @@ try:
         L.pruefe(pg.locator("#au-daten dt", has_text="Fahrzone").count() == 1, "Übersicht nennt die Fahrzone nur einmal", pg.locator("#au-daten dt", has_text="Fahrzone").count())
         zeilen = pg.locator("#au-phasen tbody tr").count()
         L.pruefe(re.search(r"Schritte\s*%d\b" % zeilen, pg.inner_text("#au-phasen h3")), "Karte „Schritte“ zählt ihre Zeilen", (pg.inner_text("#au-phasen h3"), zeilen))
-        karte = pg.eval_on_selector_all("#au-phasen tbody tr td:first-child a", TEXTE); leiste = pg.eval_on_selector_all('#au-ablauf a[data-reiter^="phase-"] .al-name', TEXTE)
+        karte = pg.eval_on_selector_all("#au-phasen tbody a[data-vg]", TEXTE); leiste = pg.eval_on_selector_all('#au-ablauf a[data-reiter^="phase-"] .al-name', TEXTE)
         L.pruefe(len(karte) == 3 and karte == leiste and "Unterweisung Unterweisung" not in pg.inner_text("#au-phasen"), "Schritte in der Reihenfolge der Ablaufleiste, Titel nicht doppelt", (karte, leiste))
 
         # ---------- F1: aus Zeiten vor Ort Stunden erstellen (halbe Stunden)
@@ -77,13 +77,13 @@ try:
         pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('tr[data-auftrag="auF"]'); ruhe(pg)
         pg.locator('tr[data-auftrag="auF"]').focus(); pg.keyboard.press("Enter"); warte(pg, "location.hash === '#/auftrag/auF'"); L.gut("Tab auf die Zeile + Enter öffnet den Auftrag ebenso")
         pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('tr[data-auftrag="auF"]'); ruhe(pg)
-        pg.click('tr[data-auftrag="auF"] [data-a="auftragBearb"]'); pg.wait_for_selector("dialog[open] #f-auart")
+        pg.click('tr[data-auftrag="auF"] .za-mehr summary'); pg.click('tr[data-auftrag="auF"] [data-a="auftragBearb"]'); pg.wait_for_selector("dialog[open] #f-auart")
         L.pruefe(pg.evaluate("location.hash") == "#/vorgaenge/auftraege", "der Knopf „Bearbeiten“ öffnet weiter den Dialog"); pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')")
         pg.goto(U.host + "/#/anlage/a1/notizen"); pg.wait_for_selector("table.k-auftrag tbody tr"); ruhe(pg)
         pg.locator("table.k-auftrag tbody tr", has_text="A-2026-700").locator("td").nth(2).click(); warte(pg, "location.hash === '#/auftrag/auF'")
         L.pruefe(pg.locator("dialog[open]").count() == 0, "Anlage › Aufträge: Klick in die Zeile öffnet den Auftrag")
         pg.set_viewport_size({"width": 390, "height": 844}); pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('tr[data-auftrag="auF"]'); ruhe(pg)
-        bx = pg.locator('tr[data-auftrag="auF"]').bounding_box(); pg.mouse.click(bx["x"] + bx["width"] - 12, bx["y"] + 10); warte(pg, "location.hash === '#/auftrag/auF'")
+        bx = pg.locator('tr[data-auftrag="auF"]').bounding_box(); pg.mouse.click(bx["x"] + bx["width"] - 12, bx["y"] + bx["height"] - 8); warte(pg, "location.hash === '#/auftrag/auF'")
         L.pruefe(pg.locator("dialog[open]").count() == 0, "am Handy: Tippen auf die Karte des Auftrags öffnet den Auftrag"); pg.set_viewport_size({"width": 1300, "height": 950})
 
         # ---------- Vorgabe 19.12.2026 (22:20): bei Aufträgen so viel wie möglich selbst ausfüllen
@@ -164,7 +164,7 @@ try:
         R = pg.eval_on_selector_all("#ph-abschnitte a:not(.neben)", TEXTE)
         L.pruefe(R == ["Angaben", "Anlage", "Prüfpunkte", "Melder", "Schallmessung", "Mängel", "Bericht"], "Reiter: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Bericht", R)
         M = pg.eval_on_selector_all("#ph-abschnitte a.neben", TEXTE)
-        L.pruefe(M == ["Pläne", "Dokumentation", "Notizen", "Bemerkungen"] and pg.locator("#ph-abschnitte hr.an-trenner").count() == 1, "unter dem Trennstrich: Pläne · Dokumentation · Notizen · Bemerkungen", M)
+        L.pruefe(M == ["Pläne", "Dokumentation"] and pg.locator("#ph-abschnitte hr.an-trenner").count() == 1, "unter dem Trennstrich: Pläne · Dokumentation (Notizen seit 29.12.2026 beim Auftrag)", M)
 
         # ---------- F5: Checkliste – nichts vorbelegt, Abwählen ohne Begründung
         # 29.12.2026: im Vorgang „Aufschaltung“ zur Feuerwehr
@@ -193,7 +193,7 @@ try:
         pt = b.new_page(viewport={"width": 390, "height": 844}); pt.fehler = []; pt.on("pageerror", lambda e: pt.fehler.append("pageerror: %s" % e)); pt.on("dialog", lambda d: d.accept())
         pt.goto(U.host); pt.fill("#f-login", "tom"); pt.fill("#f-passwort", "tomgeheim1"); pt.click("#anm button.primaer"); pt.wait_for_selector("#haupt")
         pt.goto(U.host + "/#/auftrag/auF"); pt.wait_for_selector("#au-ablauf", state="attached"); ruhe(pt)
-        L.pruefe(pt.locator("#al-neu").count() == 0 and pt.locator('#au-status select').count() == 0 and "Auftrag begonnen" in pt.inner_text("#au-status"), "Techniker: kein „＋“, Stand nur zum Lesen", pt.inner_text("#au-status") if pt.locator("#au-status").count() else None)
+        L.pruefe(pt.locator("#al-neu").count() == 0 and pt.locator('#au-status select').count() == 0 and "Auftrag begonnen" in pt.text_content("#au-status"), "Techniker: kein „＋“, Stand nur zum Lesen", pt.inner_text("#au-status") if pt.locator("#au-status").count() else None)
 
         # ---------- F8: Reihenfolge der Auslösung als Liste unter der Melder-Matrix (Wartung, am Handy)
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("#haupt h1")

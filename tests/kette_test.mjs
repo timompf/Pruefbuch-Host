@@ -13,7 +13,7 @@ t(j(K.vorschlag('erweiterung')) === 'arbeiten+ ibn+ doku+ abnahme- aufschaltung-
 t(j(K.vorschlag('neuanlage')) === 'arbeiten+ ibn+ doku+ abnahme+ aufschaltung- uebergabe+ unterweisung+', 'Neuanlage');
 t(j(K.vorschlag('sonstiges')) === 'arbeiten+' && j(K.vorschlag('gibtsnicht')) === 'arbeiten+', 'Sonstiges und Unbekanntes');
 t(Object.keys(K.AUFTRAGSARTEN).join(' ') === 'stoerung meldertausch erweiterung neuanlage sonstiges' && K.SCHRITTNAMEN.arbeiten === 'Arbeiten' && K.SCHRITTNAMEN.doku === 'Dokumentation' && K.SCHRITTNAMEN.ibn === 'Inbetriebnahme', 'Namen');
-t(K.STAND_NAMEN.laeuft === 'läuft' && K.STAND_NAMEN.fertig === 'abgeschlossen' && K.STAND_ZEICHEN.geplant === '○' && K.STAND_ZEICHEN.revision === '↻' && K.ABLAUF_NAMEN.gemeldet === 'fertig gemeldet', 'Wörter und Zeichen der Stände');
+t(K.STAND_NAMEN.laeuft === 'läuft' && K.STAND_NAMEN.fertig === 'fertig' && K.ABLAUF_NAMEN.arbeit === 'läuft' && K.STAND_ZEICHEN.geplant === '○' && K.STAND_ZEICHEN.revision === '↻' && K.ABLAUF_NAMEN.gemeldet === 'fertig gemeldet', 'Wörter und Zeichen der Stände');
 // Kette aus sch_*: Reihenfolge nach pos, „abschluss“ immer zuletzt, gestrichene Schritte fehlen
 const au = { art: 'neuanlage', sch_a: { art: 'arbeiten', pos: 1 }, sch_b: { art: 'ibn', pos: 2 }, sch_c: { art: 'doku', pos: 3 }, sch_d: { art: 'abnahme', pos: 4, vorgang: 'e5' }, sch_x: { art: 'unterweisung', pos: 5, weg: true } };
 t(arten(K.kette({ auftrag: au, phasen: [P('e5', 'abnahme')] })) === 'arbeiten ibn doku abnahme abschluss', 'Kette nach pos, ohne gestrichene, mit Abschluss', arten(K.kette({ auftrag: au, phasen: [P('e5', 'abnahme')] })));
@@ -101,4 +101,17 @@ t(K.kette({}).length === 2 && K.ablaufstand({}) === 'geplant' && K.schritteVon(n
   t(stand(L, 'meldertausch') === 'fertig' && stand(L, 'stoerung') === 'fertig' && !L.some(s => s.stand === 'laeuft' || s.stand === 'pausiert'), 'abgeschlossener Auftrag: begonnene Schritte gelten als abgeschlossen', L.map(s => [s.art, s.stand]));
   t(stand(L, 'wartung') === 'geplant', 'abgeschlossener Auftrag: nie begonnener Schritt bleibt „geplant“', L.map(s => [s.art, s.stand]));
   t(stand(K.kette({ auftrag: {}, phasen: ph }), 'meldertausch') === 'pausiert', 'offener Auftrag: pausierter Schritt bleibt pausiert'); }
+// 29.12.2026 (Auftragsdarstellung): „Arbeiten“ ist erst fertig, wenn Aufgaben und Nachweise erledigt sind; eine Farbe je Stand
+{
+  const L = (o, au = {}) => stand(K.kette({ auftrag: { be_1: {}, ...au }, phasen: [P('p1', 'ibn', 'laufend')], arbeitOffen: o }), 'arbeiten');
+  t(L(0) === 'fertig' && L(3) === 'laeuft', 'Arbeiten läuft weiter, solange Aufgaben oder Nachweise offen sind');
+  t(L(3, { gemeldet: { zeit: '2026-12-18T15:00' } }) === 'fertig', 'fertig gemeldet: Arbeiten ist fertig');
+  t(stand(K.kette({ auftrag: {}, phasen: [], arbeitOffen: 2 }), 'arbeiten') === 'geplant', 'offene Aufgaben allein beginnen die Arbeit nicht');
+  t(K.STAND_FARBE.geplant === 'grau' && K.STAND_FARBE.laeuft === 'blau' && K.STAND_FARBE.pausiert === 'gelb' && K.STAND_FARBE.fertig === 'gruen' && !Object.values({ ...K.STAND_FARBE, ...K.ABLAUF_FARBE }).includes('rot'), 'Rot steht nie für einen Stand');
+  const PL = K.pruefliste({ kette: K.kette({ auftrag: {}, phasen: [P('p1', 'ibn', 'laufend')] }), aufgaben: [{ id: 'g1', titel: 'Brandschott', frist: '2026-12-01' }], offeneNachweise: 3, nachweise: { stunden: 1, material: 2 }, heute: '2026-12-29' }), O = PL.filter(x => !x.ok);
+  t(O.find(x => x.art === 'schritt').titel === 'Inbetriebnahme' && O.find(x => x.art === 'schritt').zusatz === 'läuft' && O.find(x => x.art === 'schritt').gruppe === 'schritte', 'Prüfliste: Schritt mit Titel, Zusatz und Gruppe', O);
+  const g = O.find(x => x.art === 'aufgabe'), n = O.find(x => x.art === 'nachweis');
+  t(g.titel === 'Brandschott' && g.zusatz === 'überfällig seit 01.12.2026' && g.dringend && g.gruppe === 'arbeit', 'Prüfliste: Aufgabe überfällig', g);
+  t(n.knopf === 'Nachweisen' && n.zusatz === '1 × Stunden, 2 × Material', 'Prüfliste: Nachweise aufgeteilt', n);
+}
 console.log(`Kette: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

@@ -4,7 +4,7 @@ Aufruf: python tests/browser_mein.py [pausieren]   (weitere Teile: beenden, zeit
 import sys, os, time
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, vorgang_offen, unterschrift_spaeter
+from ibn_helfer import Lauf, daten_auf, aufbauen, browser, hol, liste, speichere, warte, ok, vorgang_offen, unterschrift_spaeter
 from sicherheit_test import req
 import datetime
 
@@ -52,12 +52,12 @@ try:
             aid = r.get("auftrag"); au = hol(pg, aid) if aid else {}; E = list(vo(au).values())
             L.pruefe(au.get("intern") and len(E) == 1 and E[0]["datum"] == HEUTE and E[0]["bis"] == "" and E[0]["techniker"] == "Ada Admin" and au.get("pausiert") is False and r["status"] == "laufend", "Wartung starten: interner Auftrag mit vo-Eintrag von heute, pausiert:false, Status laufend", [r, au])
             pg.wait_for_selector('.titelzeile [data-a="voPause"]')
-            L.pruefe("Pausieren" in pg.inner_text('.titelzeile [data-a="voPause"]') and pg.locator('[data-a="voWeiter"]').count() == 0, "Kopf zeigt „⏸ Pausieren“")
+            L.pruefe("Zeit pausieren" in " ".join(pg.inner_text('.titelzeile [data-a="voPause"]').split()) and pg.locator('[data-a="voWeiter"]').count() == 0, "Kopf zeigt „⏸ Zeit pausieren“", pg.inner_text('.titelzeile [data-a="voPause"]'))
             # Pausieren → Stundendialog wie bei jeder Phase, danach bis gesetzt, pausiert, Kopf zeigt Fortsetzen
             pg.click('.titelzeile [data-a="voPause"]'); pg.wait_for_selector("dialog[open] #vs-std"); ok(pg); pg.wait_for_selector('.titelzeile [data-a="voWeiter"]')
             au = hol(pg, aid); E = list(vo(au).values())
             L.pruefe(len(E) == 1 and E[0]["bis"] != "" and au["pausiert"] is True and hol(pg, pid)["status"] == "laufend", "Pausieren: bis gesetzt, pausiert:true, Status bleibt laufend", au)
-            L.pruefe(pg.inner_text('.titelzeile [data-a="voWeiter"]').strip() == "▶ Fortsetzen", "Kopf zeigt „▶ Fortsetzen“", pg.inner_text(".titelzeile"))
+            L.pruefe(pg.inner_text('.titelzeile [data-a="voWeiter"]').split() == ["▶", "Zeit", "fortsetzen"], "Kopf zeigt „▶ Zeit fortsetzen“", pg.inner_text(".titelzeile"))
             # wieder öffnen: weiter „Fortsetzen“; Bearbeiten ohne Fortsetzen schreibt keinen Eintrag
             pg.goto(U.host + "/#/"); pg.wait_for_selector("#ue-suche"); pg.goto(U.host + "/#/pruefung/%s/kopf" % pid); pg.wait_for_selector('.titelzeile [data-a="voWeiter"]')
             speichere(pg, "pruefung", pid, {"tage": ["2026-12-01"]}); pg.wait_for_selector('.titelzeile [data-a="voWeiter"]')
@@ -89,7 +89,7 @@ try:
             # Abschluss-Review C: Fortsetzen am Auftrag trägt heute in meine laufenden Prüfungsphasen des Auftrags ein (pa: IBN, laufend, Ada Admin)
             L.pruefe(HEUTE in hol(pg, "pa")["tage"] and "2026-12-02" in hol(pg, "pa")["tage"], "Fortsetzen am Auftrag: heute in tage der eigenen laufenden Prüfungsphase", hol(pg, "pa"))
             # Fix-Runde 1, Nr. 3: Kopf aus Sicht des Technikers – eigener Eintrag offen → „Pausieren“, auch wenn ein anderer pausiert hat
-            pg.goto(U.host + "/#/auftrag/au3/uebersicht"); pg.wait_for_selector("#au-daten")
+            pg.goto(U.host + "/#/auftrag/au3/uebersicht"); pg.wait_for_selector("#au-auftragsdaten")
             L.pruefe(pg.locator('.titelzeile [data-a="voPause"]').count() == 1 and pg.locator('[data-a="voWeiter"]').count() == 0, "eigener Eintrag offen: Kopf zeigt „⏸ Pausieren“ trotz pausiert:true")
             # „Später“ schließt ohne Buchung
             pg.goto(U.host + "/#/auftrag/au2/uebersicht"); pg.wait_for_selector('.titelzeile [data-a="voPause"]')
@@ -138,7 +138,7 @@ try:
             pg.wait_for_timeout(500)
             r = hol(pg, "au8"); L.pruefe(geschl(r) and len(vo(r)) == 1, "Auftrag fertig: offener Eintrag geschlossen", r)
             # Archivieren in der Auftragsliste
-            pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('[data-a="auftragArchiv"][data-id="au9"]')
+            pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.click('tr[data-auftrag="au9"] .za-mehr summary'); pg.wait_for_selector('[data-a="auftragArchiv"][data-id="au9"]')
             pg.click('[data-a="auftragArchiv"][data-id="au9"]'); pg.wait_for_selector("dialog[open]"); ok(pg); pg.wait_for_timeout(500)   # 27.12.2026: offener Auftrag wird erst nach Rückfrage archiviert
             r = hol(pg, "au9"); L.pruefe(r.get("archiv") is True and geschl(r), "Archiv: offener Eintrag geschlossen", r)
             # Abschluss einer eigenständigen Prüfung schließt auch fremde offene Einträge
@@ -150,7 +150,7 @@ try:
             L.pruefe(r["status"] == "abgeschlossen" and len(vo(r)) == 2 and geschl(r) and vo(r)["vo_fremd"]["techniker"] == "Bert Zwei", "Abschluss: auch der offene Eintrag eines anderen Technikers geschlossen", r)
         if teil("zeiten"):
             speichere(pg, "auftrag", "au1", {"vo_x1": offen, "pausiert": False})   # Stand vor dem Teil: „pausieren“ hat x1 geschlossen
-            pg.goto(U.host + "/#/auftrag/au4/uebersicht"); pg.wait_for_selector("table.vo-zeiten")
+            pg.goto(U.host + "/#/auftrag/au4/zeiten"); pg.wait_for_selector("table.vo-zeiten")
             T = "table.vo-zeiten"; zeile = lambda i: pg.inner_text(f'{T} tr[data-vo="{i}"]')
             L.pruefe([x.strip() for x in pg.locator(T + " thead th").all_inner_texts()][:6] == ["Datum", "Beginn", "Ende", "Dauer", "Stunden erfasst", "Techniker"], "Spalten", pg.inner_text(T + " thead"))
             L.pruefe("läuft" in zeile("za") and "Ende fehlt" in zeile("zd") and "⚠" in zeile("zb") and "⚠" not in zeile("zc") and "1" in zeile("zc"), "läuft / Ende fehlt ⚠ / ⚠ bei fehlenden Stunden", pg.inner_text(T))
@@ -184,7 +184,7 @@ try:
             L.pruefe(zc.get("weg") is True and zc["von"] == "08:00" and zc["techniker"] == "Ada Admin", "gelöscht: {…eintrag, weg: true}", zc)
             # Auftragsliste: Marke „dringend“ (Priorität Hoch) und Frist
             speichere(pg, "auftrag", "au3", {"prioritaet": "Hoch", "frist": "2026-12-20"})
-            pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('[data-a="auftragArchiv"]')
+            pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector("table.k-auftrag .za-mehr")
             zl = pg.locator("table.k-auftrag tbody tr", has_text="A-3").first.inner_text()
             L.pruefe("dringend" in zl and "20.12.2026" in zl, "Auftragsliste: Marke „dringend“ und Frist", zl)
             # Phase: Tabelle des Auftrags
@@ -208,7 +208,7 @@ try:
                 L.pruefe(std in pg.inner_text(T + ' tr[data-vo="%s"]' % eid) and "Summe " + std in pg.inner_text(T + " tfoot") and pg.locator(T + " [data-a=voBearb]").count() == 0, "abgeschlossen (%s): Zeiten vor Ort nur lesen, ohne ✎" % pid_, pg.inner_text(T))
         if teil("prio"):
             # Dialog: vorhandene Priorität (Niedrig · Mittel · Hoch) und neue Frist, beide optional; Speichern ohne Angaben geht
-            pg.goto(U.host + "/#/auftrag/au5/uebersicht"); pg.wait_for_selector("#au-daten")
+            pg.goto(U.host + "/#/auftrag/au5/uebersicht"); pg.wait_for_selector("#au-auftragsdaten"); daten_auf(pg)   # 29.12.2026: Auftragsdaten sind eingeklappt, Dringendes und Frist stehen zusätzlich im Titel
             L.pruefe(pg.locator("#au-daten .marke").count() == 0 and "Frist" not in pg.inner_text("#au-daten"), "ohne Angaben: keine Marke, keine Frist in der Übersicht", pg.inner_text("#au-daten"))
             pg.click('[data-a="auftragBearb"]'); pg.wait_for_selector("dialog[open] #f-prioritaet")
             sel = "dialog[open] #f-prioritaet"; fr = "dialog[open] #au-frist"
@@ -224,7 +224,7 @@ try:
             L.pruefe(au["prioritaet"] == "Hoch" and au["frist"] == "2026-12-18" and "Priorität Hoch" in pg.inner_text("#au-daten .marke.rot") and "Frist 18.12.2026" in t, "Übersicht: Marke „Priorität Hoch“ (rot) und „Frist 18.12.2026“", [t, au])
             pg.goto(U.host + "/#/auftrag/au6/uebersicht"); pg.wait_for_selector("#au-daten .marke.gelb")
             L.pruefe("Priorität Mittel" in pg.inner_text("#au-daten .marke.gelb") and "Frist" not in pg.inner_text("#au-daten"), "Übersicht: Marke „Priorität Mittel“ (gelb), ohne Frist", pg.inner_text("#au-daten"))
-            pg.goto(U.host + "/#/auftrag/au5/uebersicht"); pg.wait_for_selector("#au-daten"); pg.click('[data-a="auftragBearb"]'); pg.wait_for_selector("dialog[open] #f-prioritaet")
+            pg.goto(U.host + "/#/auftrag/au5/uebersicht"); pg.wait_for_selector("#au-auftragsdaten"); pg.click('[data-a="auftragBearb"]'); pg.wait_for_selector("dialog[open] #f-prioritaet")
             pg.select_option("dialog[open] #f-prioritaet", "Niedrig"); pg.fill("dialog[open] #au-frist", ""); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
             pg.wait_for_function("!document.querySelector('#au-daten .marke')")
             L.pruefe(hol(pg, "au5")["prioritaet"] == "Niedrig" and "Frist" not in pg.inner_text("#au-daten"), "Niedrig: keine Marke, Frist leer", hol(pg, "au5"))
@@ -268,7 +268,7 @@ try:
             L.pruefe("A-77" in pt.inner_text('[data-teil="auftraege"]') and "Hoch" in pt.inner_text('[data-teil="auftraege"]'), "Meine Aufträge mit Priorität", pt.inner_text('[data-teil="auftraege"]'))
             # 29.12.2026: je Auftrag eine Zeile, nicht je Vorgang; Stand und Filter wie die Marke am Auftrag
             L.pruefe(pt.locator('[data-mein="au7"]').count() == 1 and pt.locator('[data-mein="p7"]').count() == 0 and pt.locator('#me-au li[data-mein]').count() == 4, "Auftrag mit laufender Wartung: eine Zeile, der Vorgang steht nicht für sich", pt.inner_text("#me-au"))
-            L.pruefe("Wartung" in pt.inner_text('[data-mein="au7"] .ma-schritte') and pt.inner_text('[data-mein="au7"] .au-ablaufstand') == "in Arbeit", "Zeile zeigt den laufenden Schritt und den Ablaufstand", pt.inner_text('[data-mein="au7"]'))
+            L.pruefe("Wartung" in pt.inner_text('[data-mein="au7"] .ma-schritte') and pt.inner_text('[data-mein="au7"] .au-ablaufstand') == "läuft", "Zeile zeigt den laufenden Schritt und den Ablaufstand", pt.inner_text('[data-mein="au7"]'))
             L.pruefe(pt.evaluate("[...document.querySelectorAll('[data-c=meStand] option')].map(o => o.value)") == ["alle", "arbeit", "pausiert", "geplant", "gemeldet"] and pt.input_value('[data-c="meStand"]') == "alle", "Filter Stand wie der Ablaufstand (Vorgabe alle)")
             speichere(pt, "auftrag", "au7g", {"anlage": "a7", "anlagen": ["a7"], "nummer": "A-78", "titel": "Geplant", "datum": HEUTE, "techniker": "T. Tech", "positionen": []}); pt.wait_for_timeout(300)
             da = lambda i: pt.locator('[data-mein="%s"]' % i).count()

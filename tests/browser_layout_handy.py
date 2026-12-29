@@ -66,8 +66,8 @@ try:
         L.pruefe(not pg.fehler, "keine Fehler im Browser", pg.fehler)
         # 6 PC: Marken ungeteilt, Dialoge mit Namen
         pg = seite(b, U, 1366, 900, touch=False)
-        geh(pg, "#/vorgaenge/auftraege", "table.liste .marke")
-        hoch = pg.evaluate("Math.max(...[...document.querySelectorAll('table.liste .marke')].map(m => m.getClientRects().length > 1 ? 99 : m.offsetHeight))")
+        geh(pg, "#/vorgaenge/auftraege", "table.k-auftrag .marke")
+        hoch = pg.evaluate("Math.max(...[...document.querySelectorAll('table.k-auftrag .marke')].map(m => m.getClientRects().length > 1 ? 99 : m.offsetHeight))")
         L.pruefe(hoch < 26, "Marken in Tabellen stehen in einer Zeile", hoch)
         L.pruefe("Phase" not in pg.inner_text("#haupt"), "Auftragsliste sagt „Schritt“")
         geh(pg, "#/auftrag/au1/phase-p1/schritte", "#ph-kunde"); pg.click("#ph-kunde")
