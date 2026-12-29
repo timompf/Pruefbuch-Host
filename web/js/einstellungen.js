@@ -17,7 +17,7 @@ import { fristenAnsicht, firmaVorgabenHtml, wortVorlagenHtml, wortVorlagenLaden,
 import { mailEinstellungen } from './mail.js';
 import { qrSvg } from './qr.js';
 import { REGELN as DATEIREGELN } from './abgleichtakt.js';
-import { anleitungLink, anleitungA, markdown } from './wiki.js';
+import { anleitungLink, anleitungA } from './wiki.js';
 import * as PE from './personen.js';
 import { HANDY as GRENZE } from './breite.js';
 import { handyZeile } from './auftragsnav.js';
@@ -1040,15 +1040,7 @@ A.gtBereinigen = async () => {
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._installEvt = e; });
 A.gtInstall = () => window._installEvt?.prompt();
 
-/** „Was ist neu“: die letzten Versionen aus web/neuerungen.json (erzeugt aus AENDERUNGEN.md: tools/neuerungen.py), auch ohne Verbindung */
-async function neuerungenLaden() {
-  let L = []; try { L = (await (await fetch('neuerungen.json', { cache: 'no-cache' })).json()).versionen; } catch { /* Hinweis unten */ }
-  const z = $('#info-neu'); if (!z) return;
-  z.innerHTML = L.map((v, i) => `<details class="karte" data-auf="neu-${esc(v.version)}" ${i ? '' : 'open'}><summary><b>Version ${esc(v.version)}</b> <small class="mut">${esc(v.datum)}</small>${v.titel ? ` ${esc(v.titel)}` : ''}</summary><div class="wikitext">${markdown(v.text)}</div></details>`).join('') || '<p class="mut">Die Liste ließ sich nicht laden.</p>';
-}
 function info(c) {
   c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.31.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
-    <p class="mut">${esc(F.KAT.stand)}</p>
-    <h3>Was ist neu</h3><div id="info-neu"><p class="mut">Lade …</p></div>`;
-  neuerungenLaden();
+    <p class="mut">${esc(F.KAT.stand)}</p>`;
 }
