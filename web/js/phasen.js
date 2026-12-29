@@ -31,7 +31,7 @@ export const ABSCHNITTE = {
   uebergabe: mitCheck(EINSATZ),
   unterweisung: mitCheck(ohne(EINSATZ, 'maengel')),
   // Teil F (19.12.2026): Reihenfolge wie die Arbeit vor Ort – Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht; der Rest unter „Mehr“
-  ibn: ['ueberblick', 'anlage', 'pruefpunkte', 'pruefung', 'schallmessung', 'maengel', 'checkliste', 'bericht', 'plaene', 'dokumentation', 'notizen', 'bemerkungen'],
+  ibn: ['ueberblick', 'anlage', 'pruefpunkte', 'pruefung', 'schallmessung', 'maengel', 'bericht', 'plaene', 'dokumentation', 'notizen', 'bemerkungen'],
   meldertausch: ['ueberblick', 'anlage', 'pruefung', 'dokumente', 'notizen', 'bemerkungen', 'maengel', 'bericht'],
   wartung: WARTUNG, inspektion: WARTUNG,
   aenderung: ['ueberblick', 'anlage', 'dokumente', 'notizen', 'abschluss'],   // Lastenheft 16.12. (1.0): Anlagenänderung
@@ -40,7 +40,7 @@ export const ABSCHNITTE = {
 const EINSATZ_HAUPT = ['bericht', 'dokumente', 'notizen'];
 export const HAUPT = { errichtung: ['ueberblick', ...EINSATZ_HAUPT], stoerung: EINSATZ_HAUPT, instandsetzung: EINSATZ_HAUPT, abnahme: EINSATZ_HAUPT, sv: EINSATZ_HAUPT,
   unterweisung: ['checkliste', 'bericht', 'dokumente'], uebergabe: ['checkliste', 'bericht', 'dokumente'], aufschaltung: ['checkliste', 'bericht', 'dokumente'],
-  ibn: ['ueberblick', 'anlage', 'pruefpunkte', 'pruefung', 'schallmessung', 'maengel', 'checkliste', 'bericht'], meldertausch: ['ueberblick', 'anlage', 'pruefung', 'bericht'],
+  ibn: ['ueberblick', 'anlage', 'pruefpunkte', 'pruefung', 'schallmessung', 'maengel', 'bericht'], meldertausch: ['ueberblick', 'anlage', 'pruefung', 'bericht'],
   wartung: ['schritte', 'maengel', 'abschluss'], inspektion: ['schritte', 'maengel', 'abschluss'] };
 /** Abschnitte einer Phasenart in Haupt- und Mehr-Abschnitte teilen */
 export function teilen(art) {

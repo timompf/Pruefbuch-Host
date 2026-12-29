@@ -32,6 +32,24 @@ export function hakenAus(ibn) {
   if (ibn?.tab) f.tab = ibn.tab;
   return f;
 }
+/** Hat der Katalog dieser Anlagenart Punkte zur Aufschaltung an die Feuerwehr (BMA)? Dann liegen seine Abschnitte mit Merkmal checkliste im Vorgang „Aufschaltung“, sonst sind es Prüfpunkte der Inbetriebnahme. */
+export const mitAufschaltung = katalog => (katalog?.abschnitte || []).some(s => s.id === 'aufschaltung' && s.checkliste);
+/** Laufende Inbetriebnahme mit früherer Checkliste an einer Anlage ohne Aufschaltungspunkte (29.12.2026): erledigte Punkte → Prüfpunkte i_<abschnitt>, Punkte ohne Prüfpunkt → Bemerkung.
+ *  Vorhandene Ergebnisse bleiben. ckab: false = die Punkte stehen in den Prüfpunkten. */
+export function inPruefpunkte(p, abschnitte, stand) {
+  const f = { ckab: false }, da = new Set();
+  for (const s of (abschnitte || []).filter(x => x.checkliste)) {
+    const W = { ...(p['i_' + s.id] || {}) }; let neu = false;
+    for (const [id, , typ] of s.p || []) {
+      da.add(id); const c = p['ck_' + id]; if (!c || !(c.an || c.wert) || W[id]?.e || W[id]?.wert) continue;
+      W[id] = { ...(W[id] || {}), ...(typ === 'p' ? { e: 'OK' } : c.wert ? { wert: c.wert } : { bem: 'erledigt' }) }; neu = true;
+    }
+    if (neu) f['i_' + s.id] = W;
+  }
+  const rest = (stand || []).flatMap(g => g.punkte).filter(x => x.an && !da.has(x.id)).map(x => x.text + (x.wert ? `: ${x.wert}` : ''));
+  if (rest.length) f.bem = [p.bem, `Aus der bisherigen Checkliste erledigt: ${rest.join('; ')}`].filter(Boolean).join('\n');
+  return f;
+}
 /** Was vor dem Abschließen fehlt */
 export function fehlt(e, heute) {
   const L = [];

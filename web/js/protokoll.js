@@ -172,7 +172,7 @@ export function ibnHtml(p) {
   }
   const asV = mt ? null : F.ckBeiAufschaltung(p);
   if (asV) h += `<h2>Abnahme und Aufschaltung</h2><p>Siehe Aufschaltungsprotokoll${asV.status === 'abgeschlossen' ? ' vom ' + de(asV.asDatum || asV.datum) : ' (Vorgang „Aufschaltung“ im selben Auftrag)'}.</p>`;
-  else if (p.ckab && !mt) { const D = CL.fuerDokument(F.ckStand(p)), tt = F.ckTabText(p);
+  else if (p.ckab && !mt && (p.ckfest || AS.hatHaken(p))) { const D = CL.fuerDokument(F.ckStand(p)), tt = F.ckTabText(p);
     if (D.length || tt) h += `<h2>Abnahme und Aufschaltung</h2>${tt ? `<p><b>Geltende TAB:</b> ${esc(tt)}</p>` : ''}${D.map(g => `<h3>${esc(g.gruppe)}</h3><ul>${g.punkte.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`).join('')}`; }
   const M = (p.neueMaengel || []).map(hol).filter(Boolean).filter(F.mangelSichtbar);   // M4: doppelte Mängel nicht zweimal
   const vermerke = protokollText(notizenAusPruefung(p)), bemerk = [p.bem, vermerke].filter(x => String(x || '').trim()).join('\n');

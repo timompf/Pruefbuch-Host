@@ -159,10 +159,10 @@ A.agTerminNeu = async el => {   // 1.9.0 (B11): Termin aus dem Aufgabendialog an
 };
 
 // ---------------------------------------------------------------- Checkliste Unterweisung / Übergabe (B10), IBN „Abnahme & Aufschaltung“ mit TAB (Spec 2026-12-11)
-export const ckListe = ph => ph.art === 'aufschaltung' ? F.ckListeVon(hol(ph.id)) : ph.art === 'ibn' ? 'ibn' : ph.art === 'unterweisung' ? 'unterweisung' : 'uebergabe';
+export const ckListe = ph => ph.art === 'aufschaltung' ? F.ckListeVon(hol(ph.id)) : ph.art === 'unterweisung' ? 'unterweisung' : 'uebergabe';
 export const ckVorgabe = ph => F.ckVon(hol(ph.id)).vorgabe;
 const CK_TITEL = { unterweisung: 'Unterweisung', uebergabe: 'Übergabe', ibn: 'Abnahme & Aufschaltung', nsl: 'Aufschaltung zur NSL' };
-const CK_DOK = { unterweisung: 'Unterweisungsprotokoll', uebergabe: 'Übergabebericht', ibn: 'Inbetriebnahmeprotokoll', aufschaltung: 'Aufschaltungsprotokoll' };
+const CK_DOK = { unterweisung: 'Unterweisungsprotokoll', uebergabe: 'Übergabebericht', aufschaltung: 'Aufschaltungsprotokoll' };
 const QUELLE = { vorgang: 'nur für diesen Vorgang', objekt: 'aus dem Objekt', plz: 'aus der Postleitzahl vorgeschlagen', ort: 'aus dem Ort vorgeschlagen', keine: 'TAB nicht erkannt – bitte wählen' };
 const objektVon = ph => { const a = hol(ph.anlage); return a?.objekt ? hol(a.objekt) : null; };
 /** Kopf mit Auswahl der geltenden TAB (festgeschrieben: nur Anzeige) */
@@ -175,9 +175,9 @@ function tabKopf(v, ph, c, ed) {
     ${ed && ob && v?.tab && F.darf(1) ? '<button class="b mini" data-a="ckTabObjekt">als Standard für das Objekt</button>' : ''}${ed && v?.tab ? ' <button class="b mini" data-a="ckTabZurueck">wie Objekt/Ort</button>' : ''}</div>
     ${c.tab.hinweis ? `<p class="ck-hinweis hinweis">ℹ ${esc(c.tab.hinweis)}</p>` : ''}${pr.warnung ? `<p class="ck-warnung hinweis gelb">⚠ ${esc(pr.warnung)}</p>` : ''}`;
 }
-/** IBN: Voraussetzungen aus anderen Vorgängen (nur Anzeige) */
+/** Aufschaltung zur Feuerwehr: Voraussetzungen aus anderen Vorgängen (nur Anzeige) */
 function voraussetzungen(ph) {
-  const p = hol(ph.id); if (!['ibn', 'aufschaltung'].includes(ph.art) || ckListe(ph) !== 'ibn') return '';
+  const p = hol(ph.id); if (ph.art !== 'aufschaltung' || ckListe(ph) !== 'ibn') return '';
   if (!p?.auftrag) return `<fieldset class="ck-gruppe" id="ck-voraus"><legend>Voraussetzungen aus anderen Vorgängen</legend><p class="mut klein">Ohne Auftrag – die Einweisung bitte im Betriebsbuch nachweisen.</p></fieldset>`;
   const U = liste('einsatz', e => e.auftrag === p.auftrag && e.art === 'unterweisung' && !e.geloescht);
   const fertig = U.find(e => e.status === 'abgeschlossen'), u = fertig || U[0];
@@ -186,7 +186,7 @@ function voraussetzungen(ph) {
     ${u ? ` <a class="klein" href="#/auftrag/${esc(p.auftrag)}/phase-${esc(u.id)}/checkliste">öffnen</a>` : ` <a class="klein" href="#/auftrag/${esc(p.auftrag)}/uebersicht">im Auftrag anlegen</a>`}</div>
     <p class="mut klein">Einige TABs (z. B. Peine, Gifhorn) verlangen die Einweisung vor der Aufschaltung.</p></fieldset>`;
 }
-// Teil F (19.12.2026): Die Checkliste „Abnahme & Aufschaltung“ gibt es nur noch an einer Stelle – im Reiter „Checkliste“. Auf „Angaben“ steht ein Verweis (ibn.js).
+// 29.12.2026 (Vorgabe): Die Checkliste „Abnahme & Aufschaltung“ steht nur im Vorgang „Aufschaltung“ zur Feuerwehr, nicht in der Inbetriebnahme.
 /** „Liste drucken“: nur auf Wunsch, nicht Teil eines Protokolls */
 A.ckDruck = () => {
   const v = hol(PH_.id), S_ = F.ckStand(v), a = hol(v.anlage), titel = esc(CK_TITEL[ckListe(PH_)]);
@@ -199,9 +199,6 @@ A.ckDruck = () => {
 function checkliste(d, ph) {
   const v = hol(ph.id), ed = darf(), liste_ = ckListe(ph);
   if (ph.art === 'aufschaltung' && !liste_) { d.innerHTML = ASU.ohneZiel(v, ed); return; }
-  const bei = F.ckBeiAufschaltung(v);      // nur eine Stelle: Mit einer Aufschaltung zur Feuerwehr im Auftrag führt die Checkliste dort weiter
-  if (bei) { const z = CL.zaehlung(F.ckStand(bei)); d.innerHTML = `<div class="karte" id="ph-checkliste"><h3>Checkliste Abnahme & Aufschaltung</h3><p id="ck-verweis">Die Checkliste liegt im Vorgang „Aufschaltung“ dieses Auftrags: <b>${z.erledigt} von ${z.gesamt} erledigt</b>.</p><p><a class="b primaer" href="${esc(PH.vorgangLink(bei))}/checkliste">Checkliste öffnen</a></p></div>`; return; }
-  if (ph.art === 'ibn' && !v?.ckab) { d.innerHTML = `<div class="karte" id="ph-checkliste"><h3>Checkliste Abnahme & Aufschaltung</h3><p class="leer">Diese Inbetriebnahme wurde vor der Checkliste angelegt – die Punkte stehen in den Prüfpunkten.</p></div>`; return; }
   const c = F.ckVon(v), S_ = CL.checklisteStand(v, c.vorgabe, { tabAktiv: c.tabAktiv, offen: c.offen }), z = CL.zaehlung(S_), n = z.erledigt;
   d.innerHTML = `<div class="karte" id="ph-checkliste"><div class="titelzeile"><h3>Checkliste ${CK_TITEL[liste_]} <small class="mut" id="ck-zahl">${c.offen ? `${n} von ${z.gesamt} erledigt` : `${n} angehakt`}</small></h3>${c.offen ? '<button type="button" class="b klein" data-a="ckDruck">Liste drucken</button>' : ''}</div>
     ${ph.art === 'aufschaltung' ? anleitungLink('bedienung-aufschaltung') + ASU.zielWahl(v, ed) : ''}${liste_ === 'nsl' ? '' : tabKopf(v, ph, c, ed)}

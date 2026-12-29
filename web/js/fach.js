@@ -50,7 +50,7 @@ export let TAB = { profile: [] };
 export async function tabLaden() { try { TAB = await (await fetch('tab.json', { cache: 'no-cache' })).json(); } catch (e) { /* offline ohne Cache: nur Grundlisten */ } return TAB; }
 /** Geltende TAB eines Vorgangs (Einsatz oder Prüfung): Vorgang → Objekt der Anlage → Ort (Objekt, sonst Vertragskunde) → keine */
 export function tabVon(v) { const a = hol(v?.anlage), o = a?.objekt ? hol(a.objekt) : null; const k = vertragskundeVon(a); return TB.geltendeTab(v, o, TAB, k ? { plz: k.plz, ort: k.ort } : null, hol('tabzuordnung')); }
-/** Liste der Checkliste eines Vorgangs: 'unterweisung' | 'uebergabe' | 'ibn' (Abnahme & Aufschaltung: Inbetriebnahme und Aufschaltung zur Feuerwehr) | 'nsl' | '' */
+/** Liste der Checkliste eines Vorgangs: 'unterweisung' | 'uebergabe' | 'ibn' (Abnahme & Aufschaltung: Aufschaltung zur Feuerwehr; Inbetriebnahme nur für Haken aus der Zeit davor) | 'nsl' | '' */
 export const ckListeVon = v => v?.art === 'unterweisung' || v?.art === 'uebergabe' ? v.art : v?.art === 'Inbetriebnahme' ? 'ibn' : v?.art === 'aufschaltung' ? ({ feuerwehr: 'ibn', nsl: 'nsl' })[v.asZiel] || '' : '';
 /** Checkliste eines Vorgangs: Grundliste (eigene oder mitgelieferte) + TAB; { liste, vorgabe, tab: { profil, quelle }, tabAktiv } */
 export function ckVon(v) {
@@ -64,7 +64,7 @@ export const ckStand = v => { const c = ckVon(v); return CL.checklisteStand(v, c
 /** Inbetriebnahme mit Checkliste „Abnahme & Aufschaltung“ im selben Auftrag (jüngste) */
 export const ibnMitCheckliste = (auftrag, anlage) => !auftrag ? null : listeVon('pruefung', 'auftrag', auftrag).filter(p => p.anlage === anlage && p.art === 'Inbetriebnahme' && p.ckab && p.status !== 'abgebrochen')
   .sort((x, y) => sortDe(y.datum, x.datum))[0] || null;
-/** Die Checkliste gibt es nur an einer Stelle: Hat der Auftrag eine Aufschaltung zur Feuerwehr, führt sie dort weiter → dieser Einsatz, sonst null.
+/** Aufschaltung zur Feuerwehr im Auftrag dieser Inbetriebnahme oder null: Sie führt die Checkliste, das Protokoll der Inbetriebnahme verweist darauf.
  *  Eine schon abgeschlossene (festgeschriebene) Inbetriebnahme behält ihre Liste als Nachweis. */
 export const ckBeiAufschaltung = p => p?.art !== 'Inbetriebnahme' || !p.ckab || p.ckfest || !p.auftrag ? null
   : listeVon('einsatz', 'auftrag', p.auftrag).find(e => e.anlage === p.anlage && e.art === 'aufschaltung' && e.asZiel === 'feuerwehr') || null;
