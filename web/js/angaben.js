@@ -70,6 +70,12 @@ export function netzZahlen(n) {
   zahlAngabe(n?.temp, 'Temperatur', { min: -40, max: 100 });
   const a = zahlAngabe(n?.anz, 'Anzahl Akkus', { min: 0, max: 100 }); if (a !== null && !Number.isInteger(a)) throw new Error('Anzahl Akkus: bitte eine ganze Zahl eintragen.');
 }
+/** Angaben, die für die Überbrückungszeit noch fehlen (in der Reihenfolge des Dialogs) */
+export function netzFehlt(n) {
+  const da = k => num(n?.[k]) > 0, L = [];
+  if (!da('anz')) L.push('Anzahl Akkus'); if (!da('ah')) L.push('Kapazität'); if (!da('ir')) L.push('Ruhestrom');
+  if (!isFinite(num(n?.ia)) && !n?.richtwert) L.push('Alarmstrom'); return L;
+}
 export function netzFragen(n, heute) {
   const L = [], a = num(n?.anz);
   if (num(n?.ub) === 24 && a > 0 && a % 2) L.push(`${a} ${a === 1 ? 'Akku' : 'Akkus'} bei 24 V: Akkus mit 12 V sind paarweise in Reihe geschaltet, die Anzahl ist sonst gerade.`);

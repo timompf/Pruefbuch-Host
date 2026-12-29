@@ -56,11 +56,11 @@ export function kopf(G) {
   return { gruppe: g.name, abschnitt: g.abschnitte.find(a => a.aktiv)?.name || '', zeichen: g.zeichen || '', stand: g.stand || '' };
 }
 /** Handy: Zeile „wo bin ich – Abschnitte ›“, öffnet die Navigation (nav = Kennung) als Schublade; auch für die Einstellungen (21.12.2026) */
-export const handyZeile = ({ klein = '', gross = '', zeichen = '', stand = '', wort = 'Abschnitte', nav = 'au-ablauf', ziel = '' }) =>
-  `<div class="an-handy" id="an-handy"><button type="button" class="an-auf" data-a="navAuf" aria-controls="${esc(nav)}" aria-expanded="false" aria-label="${esc(wort)} öffnen: ${esc(ziel || `${klein} › ${gross}`)}">`
+export const handyZeile = ({ klein = '', gross = '', zeichen = '', stand = '', wort = 'Abschnitte', nav = 'au-ablauf' }) =>
+  `<div class="an-handy" id="an-handy"><button type="button" class="an-auf" data-a="navAuf" aria-controls="${esc(nav)}" aria-expanded="false">`
     + `<span class="an-symbol" aria-hidden="true">${SYMBOL}</span>`
-    + `<span class="an-wo"><small${stand ? ` data-stand="${esc(stand)}"` : ''}>${zeichen ? `<span class="al-z">${esc(zeichen)}</span> ` : ''}${esc(klein)}</small><b>${esc(gross)}</b></span>`
-    + `<span class="an-mehr" aria-hidden="true">${esc(wort)} ${PFEIL}</span></button></div>`
+    + `<span class="an-wo"><small${stand ? ` data-stand="${esc(stand)}"` : ''}>${zeichen ? `<span class="al-z" aria-hidden="true">${esc(zeichen)}</span> ` : ''}${esc(klein)}</small> <b>${esc(gross)}</b></span> `
+    + `<span class="an-mehr">${esc(wort)} ${PFEIL}</span></button></div>`
     + `<div class="an-schleier" data-a="navZu" hidden></div>`;
 /** HTML der Leiste. merk: gemerkter Klappzustand; neu: „＋ Schritt anlegen“ */
 export function html({ gruppen: G = [], merk = {}, neu = false, auId = '' } = {}) {
@@ -79,8 +79,7 @@ export function html({ gruppen: G = [], merk = {}, neu = false, auId = '' } = {}
     return `<div class="an-gruppe${g.aktiv ? ' hier' : ''}" data-gruppe="${esc(g.key)}"><div class="an-kopf">${pf}${kopfLink}</div>${ab}</div>`;
   }).join('');
   // Handy (Rückmeldung 20.12.2026): die ganze Zeile ist der Knopf – Symbol „Seitenleiste“ (kein zweites ☰ neben dem Hauptmenü), wo man ist, Pfeil
-  const wo = k.abschnitt ? `${k.gruppe} › ${k.abschnitt}` : k.gruppe;
-  return handyZeile({ klein: k.abschnitt ? k.gruppe : 'Auftrag', gross: k.abschnitt || k.gruppe, zeichen: k.zeichen, stand: k.stand, ziel: wo })
+  return handyZeile({ klein: k.abschnitt ? k.gruppe : 'Auftrag', gross: k.abschnitt || k.gruppe, zeichen: k.zeichen, stand: k.stand })
     + `<nav class="auftragsnav" id="au-ablauf" aria-label="Navigation im Auftrag" data-au="${esc(auId)}">${teile}`
     + `${neu ? `<button type="button" class="an-neu" id="al-neu" data-a="auVorgang" data-au="${esc(auId)}" aria-label="Schritt anlegen" title="Schritt anlegen (Inbetriebnahme, Sachverständigenabnahme, Unterweisung …)">＋ Schritt anlegen</button>` : ''}</nav>`;
 }
