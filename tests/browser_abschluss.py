@@ -153,6 +153,7 @@ try:
         # ---- Einstellungen › Konflikte (Projektleiterin): abweichender Melder; „Verworfenen übernehmen“ → Revision R03 mit eingemischtem Teilwert
         pb.goto(U.host + "/#/einstellungen/konflikte"); pb.wait_for_selector("#ab-konflikte table")
         zeile = pb.locator("#ab-konflikte tr", has=pb.locator("td", has_text="Meldegruppe 1"))
+        zeile.first.wait_for()   # die Liste kann direkt nach dem Öffnen noch einmal neu gezeichnet werden (Marken der Konflikte)
         L.pruefe(zeile.count() >= 1, "Konflikte: Eintrag zum Melderfeld, Spalte „Feld“ lesbar (Meldegruppe 1)", pb.inner_text("#ab-konflikte"))
         zeile.first.locator('[data-a="kfUebernehmen"]').click()
         d = pb.locator("dialog[open]")

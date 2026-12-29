@@ -5,6 +5,7 @@ import os, sys, json, time, re
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sicherheit_test import Umgebung, req, PW
+from vorgang_hilfe import waehle
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "helfer"))
 from browser import starten, TEST_ZEIT   # gemeinsamer Browser-Helfer (Chrome-Schalter, Wartezeit aus TEST_ZEIT)
 
@@ -122,6 +123,18 @@ def ibn_starten(pg, aid="a1", url=None):
     ok(pg)
     warte(pg, "location.hash.startsWith('#/ibn/') || location.hash.includes('/phase-')")   # 1.9.0: IBN mit Auftrag öffnet als Phasenreiter
     return pg.evaluate("location.hash.includes('/phase-') ? location.hash.split('phase-')[1].split('/')[0] : location.hash.split('/')[2]")
+
+
+def eigene_liste(pg, gruppe, punkte):
+    """Checklisten-Editor (Einstellungen): alle Gruppen entfernen und eine neue mit punkte = [(Kennzeichen, Text, Normbezug)] anlegen"""
+    while pg.locator('[data-a="ceGWeg"]').count():
+        n = pg.locator('[data-a="ceGWeg"]').count(); pg.locator('[data-a="ceGWeg"]').first.click(); pg.locator("dialog[open] button[value=ok]").click()
+        pg.wait_for_function("n => document.querySelectorAll('[data-a=ceGWeg]').length < n", arg=n)
+    pg.click('[data-a="ceGNeu"]'); pg.wait_for_selector(".ketitel"); pg.wait_for_timeout(100); pg.fill(".ketitel", gruppe)
+    for i, (kat, text, norm) in enumerate(punkte):
+        if i: pg.click('[data-a="ceNeu"]'); pg.wait_for_selector('.ck-block textarea[data-p="%d"]' % i); pg.wait_for_timeout(100)
+        z = '[data-p="%d"][data-f="%%s"]' % i
+        pg.fill(z % "text", text); pg.select_option(z % "kat", kat); pg.fill(z % "norm", norm)
 
 
 def warte(pg, ausdruck, timeout=None):

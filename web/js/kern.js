@@ -178,6 +178,31 @@ export function neuZeichnen(c, html) {
   if (!c) return;
   const z = zustandSichern(c); c.innerHTML = html; zustandHerstellen(c, z);
 }
+/** Textfelder, die mit ihrem Inhalt wachsen (<textarea class="wachs" rows="1">, einzeiliger Wert ohne Umbruch): nach dem Zeichnen aufrufen */
+const FELD_WAECHST = typeof CSS !== 'undefined' && !!CSS.supports?.('field-sizing', 'content');
+const hoehe = t => { if (FELD_WAECHST) return; t.style.height = 'auto'; if (t.scrollHeight) t.style.height = t.scrollHeight + t.offsetHeight - t.clientHeight + 'px'; };
+export const wachsen = c => c.querySelectorAll('textarea.wachs').forEach(hoehe);
+/** Liste zum Antippen statt <select size> (29.12.2026): Android zeigt mehrzeilige Auswahlfelder nur als Aufklappfeld.
+ *  eintraege: [wert, text] oder { gruppe }; gewaehlt(wert) → true; attr: Attribute je Eintrag (z. B. data-c); mehrfach: Haken statt Auswahlpunkt, ab 13 Einträgen mit Suche */
+export function wahlliste(id, name, eintraege, gewaehlt, { attr = '', mehrfach = false } = {}) {
+  let n = 0;
+  return `${mehrfach && eintraege.length > 12 ? `<input type="search" class="wl-suche" data-wl="${id}" placeholder="Suchen" aria-label="${esc(name)} suchen">` : ''}<div class="wahlliste" id="${id}" role="${mehrfach ? 'group' : 'radiogroup'}" aria-label="${esc(name)}">${eintraege.map(e => e.gruppe ? `<b>${esc(e.gruppe)}</b>`
+    : `<label><input type="${mehrfach ? 'checkbox' : 'radio'}" id="${id}-${n++}" name="${id}" value="${esc(e[0])}" ${gewaehlt(e[0]) ? 'checked' : ''} ${attr}><span>${esc(e[1])}</span></label>`).join('') || '<span class="mut">Keine Einträge.</span>'}</div>`;
+}
+export const wahllisteWerte = (id, c = document) => [...c.querySelectorAll(`#${id} input:checked`)].map(i => i.value);
+/** gewählten Eintrag jeder Liste in ihren sichtbaren Bereich rollen (die Seite bleibt stehen) */
+export const wahllisteZeigen = c => c.querySelectorAll('.wahlliste').forEach(w => { const l = w.querySelector('input[type=radio]:checked')?.parentElement; if (!l) return;
+  const o = l.offsetTop, u = o + l.offsetHeight; if (o < w.scrollTop) w.scrollTop = o; else if (u > w.scrollTop + w.clientHeight) w.scrollTop = u - w.clientHeight; });
+if (typeof document !== 'undefined') {
+  document.addEventListener('input', e => {
+    const el = e.target; if (el.matches?.('textarea.wachs')) { hoehe(el); return; }
+    if (el.dataset?.wl) { const s = klein(el.value.trim()); document.getElementById(el.dataset.wl)?.querySelectorAll('label').forEach(l => { l.hidden = !!s && !klein(l.textContent).includes(s); }); }
+  });
+  // einzeiliger Wert: Zeilenumbrüche (auch eingefügte) werden zu Leerzeichen, bevor die Aktion des Felds läuft
+  document.addEventListener('input', e => { const el = e.target; if (el.matches?.('textarea.wachs') && /[\r\n]/.test(el.value)) { const p = el.selectionStart; el.value = el.value.replace(/\r\n|[\r\n]/g, ' '); el.setSelectionRange(p, p); } }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.ctrlKey && e.target.matches?.('textarea.wachs')) e.preventDefault(); });
+  let breite = 0; addEventListener('resize', () => { if (breite !== innerWidth) { breite = innerWidth; wachsen(document); } });
+}
 /** Ja/Nein-Frage. Lösch-Fragen („Daten löschen“, „Löschen lassen“ …) gelten als Gefahr, auch wenn das Wort nicht vorn steht (Lastenheft 16.12., 1.2) */
 export const frage = (titel, text, ja = 'Ja', nein = 'Abbrechen') => dialog(titel, `<p>${esc(text)}</p>`, { okText: ja, abbrechen: nein, gefahr: gefahrErkannt(ja) || /lösch|entfern|verwerf|stornier|leeren/i.test(ja) }).then(Boolean);
 export const hinweis = (titel, html) => dialog(titel, html, { knoepfe: '<button class="b primaer" value="ok">OK</button>' });
@@ -284,7 +309,7 @@ export function felder(liste, werte = {}, praefix = 'f-') {
       const GR = opt.gruppen || null, alle = GR ? GR.flatMap(g => g.werte) : w;   // opt.gruppen = [{ name, werte }]: Liste mit Gruppenüberschriften
       const hat = alle.some(x => (Array.isArray(x) ? x[0] : x) === v);
       const o1 = x => { const [wv, wt] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(wv)}" ${String(wv) === String(v) ? 'selected' : ''}>${esc(wt)}</option>`; };
-      feld = `<select id="${id}" data-k="${k}"${pf}${ro}><option value="">– bitte wählen –</option>${!hat && v ? `<option selected>${esc(v)}</option>` : ''}${GR ? GR.map(g => `<optgroup label="${esc(g.name)}">${g.werte.map(o1).join('')}</optgroup>`).join('') : w.map(o1).join('')}</select>${opt.symbolwahl ? `<button type="button" class="b klein symwahl" data-symwahl="${id}">Symbol wählen …</button>` : ''}`;
+      feld = `<select id="${id}" data-k="${k}"${pf}${ro}><option value="">${esc(opt.leer || '– bitte wählen –')}</option>${!hat && v ? `<option selected>${esc(v)}</option>` : ''}${GR ? GR.map(g => `<optgroup label="${esc(g.name)}">${g.werte.map(o1).join('')}</optgroup>`).join('') : w.map(o1).join('')}</select>${opt.symbolwahl ? `<button type="button" class="b klein symwahl" data-symwahl="${id}">Symbol wählen …</button>` : ''}`;
     } else if (art === 'auswahl') {
       // nach = { feld, gruppen, form } (eine Oberliste) oder { feld: [felder], optionen: werte => Einträge } (mehrere Oberfelder, Gruppen möglich)
       const nach = opt.nach; let W = typeof opt.werte === 'function' ? opt.werte() : opt.werte || [];
@@ -305,6 +330,11 @@ export function felder(liste, werte = {}, praefix = 'f-') {
 }
 /** Bemerkungsfeld in einer Zeile oder Tabelle: eine Zeile hoch, Enter macht einen Umbruch, wächst mit dem Text (taWachs; attr: fertige Attribute, wert: Text) */
 export const zeilenFeld = (attr, wert) => `<textarea rows="1" data-waechst ${attr}>${esc(wert)}</textarea>`;
+/** Feld im Dialog nur zeigen, solange die Auswahl einen der Werte hat (Felder nur, wo sie gelten) */
+export function nurBei(d, feld, wahl, ...werte) {
+  const f = $(feld, d).closest('label'), s = $(wahl, d), stand = () => { f.hidden = !werte.includes(s.value); };
+  stand(); s.addEventListener('change', stand);
+}
 /** liest Felder mit data-k aus einem Bereich */
 export function lesen(bereich) {
   const o = {};

@@ -133,6 +133,20 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Aus dem Dienst eines Kollegen heraus zeigt der Tausch zuerst dessen Dienste. Bei einzelnen Tagen steht der Tag der Übergabe dabei, der Plan danach steht in Spalten (`web/js/notdienstwechsel.js`, `web/js/notdienstseite.js`, `web/app.css`).
 - **Statistik mit Filtern, Sortierung und Sprung in die Übersicht:** Filter nach Jahr, Quartal, Techniker, Anlagentyp und Kunde gelten für die ganze Seite. Die neue Tabelle „Auswertung“ fasst nach Techniker, Kunde, Ort oder Anlagentyp zusammen und lässt sich nach jeder Spalte sortieren. Ein Klick auf eine Zahl öffnet die Übersicht mit genau diesen Anlagen; über der Liste steht die Auswahl mit „Zur Statistik“ und „Auswahl aufheben“ (`web/js/statistikseite.js`, `web/js/statistik.js`, `web/js/listen.js`).
 - **Übersicht:** neues Auswahlfeld „Anlagentyp“ und Filter „Mit offenen Mängeln“ und „Mit offenen Aufträgen“ (`web/js/app.js`). Neue Anleitung „Statistik“ im Wiki.
+### Einstellungen und Popups überarbeitet (29.12.2026)
+- **Nicht gespeicherte Änderungen gehen nicht mehr verloren:** Beim Verlassen einer Seite der Einstellungen, beim Wechsel der Checkliste und beim Abmelden fragt das Programm nach („Verwerfen“ oder „Hier bleiben“). Neben „Liste speichern“ steht „Noch nicht gespeichert.“
+- **Prüfregeln und Vorgaben für Geräte:** Eine ungültige Zahl wird gemeldet statt still durch die Vorgabe ersetzt.
+- **Fragen nennen Gerät und Person:** Abmelden, Daten löschen, Kopplung aufheben, Konto umstellen, Registrierung ablehnen. Neue Rückfrage beim Entfernen eines freien Tags und beim Wiederherstellen der Checklisten-Vorgabe.
+- **Handy:** „×“, Haken und Auswahlpunkte in Popups sind 44 px groß; das Rechte-Popup passt in die Breite, Benutzer und Anlagentyp auch bei 130 % Schrift.
+- **App › Abgleich:** ein Block statt zwei, ein Knopf „Jetzt abgleichen“. Vor dem Löschen der Gerätedaten steht, wie viel noch nicht am Server ist.
+- **Konflikte** zeigen Feldnamen und Werte in Worten. **Meine Geräte** beginnt mit den eigenen Geräten.
+- Popups zeigen Felder nur, wo sie gelten (Unterart, Auswahlwerte, Bezeichnung eines Eintrags).
+- **Checklisten** werden als Liste bearbeitet statt als Text mit Kürzeln: Text, Kennzeichen, Normbezug, Reihenfolge. „＋ Mehrere …“ nimmt eine eingefügte Aufzählung an. Umformulierte und verschobene Punkte behalten in offenen Schritten ihre Haken (bisher gingen sie verloren).
+- **Hersteller, Auswahllisten, Symbole und Rechte:** Listen zum Antippen statt mehrzeiliger Auswahlfelder. Im Rechte-Popup wählt man Kunden und Anlagen mit Haken, lange Listen haben eine Suche.
+- **Anlagentypen:** Prüfpunkt und Hinweis stehen ganz da, das Feld wächst mit dem Text.
+- **Tablet hochkant:** Das Hauptmenü zeigt alle Einträge.
+- Bericht: `docs/befunde/2026-12-29-einstellungen.md`
+- Dateien: `web/js/ungespeichert.js`, `web/js/checklisteneditor.js` (neu), `web/js/checklisten.js`, `web/wiki.json`, `web/js/einstellungen.js`, `web/js/vorgaben.js`, `web/js/katalogeditor.js`, `web/js/konfliktui.js`, `web/js/abschluss.js`, `web/js/kern.js`, `web/js/app.js`, `web/js/mail.js`, `web/js/notdienstplan.js`, `web/app.css`, `web/sw.js`. Test: `tests/browser_einstellungen_popups.py` (neu)
 
 ## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
 

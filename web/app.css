@@ -49,7 +49,7 @@ input,select,textarea{font:inherit;color:var(--text);background:var(--flaeche);b
 textarea{resize:vertical;width:100%}textarea[data-waechst]{field-sizing:content;min-height:2.3em;max-height:16em;min-width:9em}input[type=checkbox],input[type=radio]{width:auto;accent-color:var(--akzent)}
 .raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 14px;align-items:start}
 .feld{display:flex;flex-direction:column;gap:3px}.feld>span,.feld legend{font-size:.86rem;color:var(--mut);font-weight:600}.feld input,.feld select,.feld textarea{width:100%}
-.feld.breit,fieldset.breit{grid-column:1/-1}fieldset{border:1px solid var(--linie);border-radius:6px;padding:8px}
+.feld.breit,fieldset.breit{grid-column:1/-1}fieldset{border:1px solid var(--linie);border-radius:6px;padding:8px;min-width:0}
 .check,.radio{display:inline-flex;gap:6px;align-items:center;margin-right:10px}
 .fehler{color:var(--rot);font-weight:600;min-height:1em}
 .tag{display:inline-flex;gap:3px;margin:0 6px 4px 0}
@@ -187,7 +187,7 @@ td.zahl{text-align:right;font-variant-numeric:tabular-nums}
 .wikitext{line-height:1.55;max-width:60rem}.wikitext table{margin:8px 0}.wikitext code{background:var(--grau-h);padding:0 3px;border-radius:3px}.wikitext blockquote{border-left:3px solid var(--linie);margin:6px 0;padding-left:10px;color:var(--mut)}
 .wikibild{max-width:100%;height:auto;border:1px solid var(--linie);border-radius:4px;margin:6px 0}.wikitext a.fehlt{color:var(--rot)}
 .wkpunkte{max-height:260px;overflow:auto;display:grid;grid-template-columns:1fr;gap:2px;margin-top:4px}.wikiknopf{padding:0 4px;font-size:.85rem}
-.keblock .ketitel{font-weight:600;font-size:1rem;min-width:18rem}.keblock td input{width:100%}
+.keblock .ketitel{font-weight:600;font-size:1rem;min-width:min(18rem,100%)}.keblock table.liste:not(.karten) td.aktionen{white-space:nowrap}.keblock td input{width:100%}
 @media print{.kopf,.seitenmenue,.knopfreihe,.wikinav{display:none!important}}
 .qrbild svg{width:45mm;height:auto;display:block;margin:6px auto}
 .mxkopf{background:none;border:0;padding:0;font:inherit;cursor:pointer;color:inherit;writing-mode:inherit}.mxkopf b{display:block;writing-mode:horizontal-tb;font-size:.8rem}
@@ -331,6 +331,7 @@ input.kurz{width:4.5em}
   table.liste.karten.k-benutzer>tbody>tr>td[data-l="Name"]{order:1;font-weight:600}
   table.liste.karten.k-benutzer>tbody>tr>td[data-l="Name"]::before{display:none!important}
   table.liste.karten.k-benutzer>tbody>tr>td{order:2;grid-column:1/-1!important}
+  table.liste.karten.pe-wahl>tbody>tr>td[data-l="Schreibweise"]{order:-1;grid-column:1/-1;font-weight:600}
   table.liste.karten.k-ue>tbody>tr{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"ku ku ku ku" "ob ob an an" "wa wa wa wa" "iv iv te te" "mg mg au au" "ak ak ak ak"}
   table.liste.karten.k-ue>tbody>tr>td.qzelle{grid-area:wa}table.liste.karten.k-ue>tbody>tr>td.qzelle::before{display:none!important}
   table.liste.karten.k-ue>tbody>tr>td[data-l="Kunde"]{grid-area:ku}
@@ -410,7 +411,7 @@ ul.fehlend li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;alig
    Datum-mit-Uhrzeit-Felder über die volle Kartenbreite (z. B. Ab- und Anmeldung der ÜE), einzelner Entfernen-Knopf klein und rechts */
 fieldset.feld .check,fieldset.feld .radio{justify-content:flex-start}
 fieldset.feld .check input,fieldset.feld .radio input,.check input[type=checkbox],.radio input[type=radio]{width:auto;flex:0 0 auto}
-@media (max-width:700px),(max-width:960px) and (max-height:480px){fieldset.feld{display:grid;gap:6px;justify-items:start}fieldset.feld .check,fieldset.feld .radio{display:flex;margin:0}}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){fieldset.feld{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;justify-items:start}fieldset.feld .check,fieldset.feld .radio{display:flex;margin:0}}
 table.liste.karten>tbody>tr>td:first-child:has(input,select,textarea):not(.aktion):not([data-l=""])::before{content:attr(data-l);display:block;font-size:.8rem;font-weight:600;color:var(--mut);margin-bottom:1px}
 table.liste.karten>tbody>tr>td:first-child:has(input,select,textarea){font-weight:400}
 table.liste.karten>tbody>tr>td:has(input[type=datetime-local]){grid-column:1/-1}
@@ -1292,7 +1293,7 @@ ul.knopfspalte li{display:grid;grid-template-columns:minmax(0,1fr) max-content;g
 ul.knopfspalte li:last-child{border-bottom:0}
 ul.knopfspalte li>.knopfreihe{justify-content:flex-end;flex-wrap:nowrap}
 ul.knopfspalte li>.knopfreihe{width:auto}ul.knopfspalte li>.knopfreihe>.b,ul.knopfspalte li>.b{flex:none;white-space:nowrap}
-@media (max-width:600px){.pe-vorschlaege ul.knopfspalte li{grid-template-columns:minmax(0,1fr)}.pe-vorschlaege ul.knopfspalte li>.knopfreihe{justify-content:flex-start}}   /* Techniker-Vorschläge: lange Namenslisten am Handy über den Knöpfen */
+@media (max-width:600px){.pe-vorschlaege ul.knopfspalte li{grid-template-columns:minmax(0,1fr)}.pe-vorschlaege ul.knopfspalte li>.knopfreihe{justify-content:flex-start;flex-wrap:wrap}}   /* Techniker-Vorschläge: lange Namenslisten am Handy über den Knöpfen */
 @media (max-width:700px),(max-width:960px) and (max-height:480px){.ki-raster{grid-template-columns:minmax(0,1fr) max-content}.ki-raster>.ki-namen{grid-column:1/-1}.ki-raster>.ki-ziel,.ki-raster>.ki-knopf{border-top:0;padding-top:0}.ki-raster>.ki-kopf{display:none}}
 /* Import & Zentrale (20.12.2026): Bereichskarten im festen Raster, Knöpfe unten an fester Stelle */
 .iz-karten{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:stretch}
@@ -1400,6 +1401,10 @@ table.liste:not(.karten) .marke{white-space:nowrap;overflow-wrap:normal}
   .mehr-liste>*{min-height:44px;display:flex!important;align-items:center}.seitenmenue:not(.wikinav) a,.unterreiter>a{gap:.3em}
   .kopf .chip{min-width:44px}
   .karte>label.check{min-height:44px;margin-right:0}
+  /* Einstellungen und Popups (29.12.2026): „×“, Haken und Auswahlpunkte */
+  dialog.dlg header .x{min-width:44px;min-height:44px;margin:-8px -12px -8px 0}dialog.dlg .check,dialog.dlg .radio,#einh .check,#einh .radio,.anmelden .radio{min-height:44px;min-width:44px;box-sizing:border-box}
+  dialog.dlg .check input,dialog.dlg .radio input,#einh .check input,#einh .radio input{width:20px;height:20px}
+  dialog.dlg .check+br,dialog.dlg .radio+br{display:none}.nur-maus{display:none}
   .mx .b,.mx select,.mx input,.planflaeche .b{min-height:0;min-width:0}
   body.mit-wechsel main#haupt{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 }
@@ -1584,7 +1589,7 @@ table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}tab
 .mehr-liste>.mehr-gruppe{padding:8px 14px 2px;min-height:0;font-size:.8rem;font-weight:600;color:var(--mut);cursor:default;background:none}.mehr-liste>.mehr-gruppe:not(:first-child){border-top:1px solid var(--linie);margin-top:4px}
 .mehr-liste>button:disabled{color:var(--mut);cursor:not-allowed;background:none}
 .an-stand{margin:-4px 0 12px}
-.rv-start{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr));gap:6px 24px;margin:6px 0 10px}.rv-start>label{display:flex;align-items:center;justify-content:space-between;gap:10px}.rv-start span{min-width:0}#rollenvorgaben td select{width:auto;max-width:100%}.rv-start select{flex:none;width:10.5rem}
+.rv-start{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr));gap:6px 24px;margin:6px 0 10px}.rv-start>label{display:flex;align-items:center;justify-content:space-between;gap:10px}.rv-start span{min-width:0}#rollenvorgaben td select{width:auto;max-width:100%}.rv-start select{flex:0 1 10.5rem;width:10.5rem;min-width:7rem}fieldset>.rv-start{width:100%}
 @media (max-width:700px),(max-width:960px) and (max-height:480px){
   .titelzeile>.an-start>#an-haupt{flex:1 1 0;width:auto;min-width:0}.titelzeile>.an-start>#an-vorgang{flex:none;order:9}.an-start>#an-vorgang>summary{width:64px;padding:7px 4px}
 }
@@ -1768,3 +1773,17 @@ table.k-auftrag.zeilen{border:1px solid var(--linie);border-radius:var(--radius)
 @media (max-width:700px),(max-width:960px) and (max-height:480px){.pp-wahl{flex-flow:row wrap}.pp-wahl>select{flex:1 1 0;width:0}.pp-wahl>.pp-stand{flex:1 1 100%}.pp-wahl>.pp-pfeil{order:0}.phasenkopf.kompakt .pk-info{display:none}}
 /* Prüfung der Oberfläche 29.12.2026: Schließen im Dialog und Marken mit Verweis am Handy gut antippbar */
 @media (max-width:700px),(max-width:960px) and (max-height:480px){dialog.dlg header{padding-block:6px}dialog.dlg header .x{min-width:44px;min-height:44px;margin-right:-10px}a.marke:not(.kopf a){display:inline-block;padding-top:5px;padding-bottom:5px}}
+/* 29.12.2026: Listen zum Antippen (wahlliste in kern.js) statt mehrzeiliger Auswahlfelder, mitwachsende Textfelder, Checklisten-Editor, Menü am Tablet */
+.wahlliste{position:relative;max-height:22rem;overflow-y:auto;border:1px solid var(--linie);border-radius:8px;background:var(--flaeche);padding:3px}
+.wahlliste>label{display:flex;align-items:center;gap:8px;margin:0;padding:5px 8px;border-radius:6px;font-weight:400;cursor:pointer}.wahlliste>label[hidden]{display:none}
+.wahlliste>label>span{min-width:0;overflow-wrap:anywhere}.wahlliste input{flex:none;margin:0;width:auto}
+.wahlliste>label:has(input[type=radio]:checked){background:var(--akzent-h);font-weight:600}.wahlliste>label:has(:focus-visible){outline:2px solid var(--blau);outline-offset:-2px}
+.wahlliste>b,.wahlliste>.mut{display:block;padding:8px 8px 3px;font-size:.85rem;color:var(--mut)}
+.raster:has(>.feld>.wahlliste){align-items:start}.wl-suche{width:100%;box-sizing:border-box;margin-bottom:4px}.hed>div{min-width:0}.hed>div>b{display:block;margin-bottom:3px}.knopfpaar{display:inline-flex;gap:6px;flex:none}
+textarea.wachs{display:block;width:100%;box-sizing:border-box;min-height:0;resize:none;overflow:hidden;field-sizing:content;overflow-wrap:anywhere}
+.keblock table.liste:not(.karten) td{vertical-align:top}.ck-block{padding:12px 0;border-top:1px solid var(--linie)}
+.ck-block table.liste:not(.karten){table-layout:fixed;width:100%}.ck-block table.liste:not(.karten) :is(th,td):nth-child(2){width:11rem}.ck-block table.liste:not(.karten) :is(th,td):nth-child(3){width:12rem}.ck-block table.liste:not(.karten) :is(th,td):nth-child(4){width:8.5rem}.ck-block select{width:100%}
+@media (max-width:700px),(max-width:960px) and (max-height:480px),(pointer:coarse){.wahlliste>label{min-height:44px;box-sizing:border-box}}
+@media (max-width:1180px),(pointer:coarse){.ck-block table.liste:not(.karten) :is(th,td):nth-child(2){width:10rem}.ck-block table.liste:not(.karten) :is(th,td):nth-child(3){width:10rem}.ck-block table.liste:not(.karten) :is(th,td):nth-child(4){width:11.5rem}}
+table.karten td:has(>textarea.wachs){grid-column:1/-1}
+@media (min-width:701px) and (max-width:820px) and (min-height:481px){.kopf nav{flex-wrap:wrap;overflow:visible}.kopf nav a{padding:8px 6px}}
