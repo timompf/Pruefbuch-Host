@@ -5,6 +5,15 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Lautsprecherverzeichnis und Nummern aus Planbildern (29.12.2026)
+- **Pläne als JPEG, PNG, Foto oder Scan:** „Melder erkennen“ liest die Nummern jetzt auch aus Bildern und aus PDFs ohne lesbaren Text. Das geschieht auf dem Gerät, ohne Zusatzprogramm und ohne Verbindung. Nicht sicher gelesene Nummern stehen mit Bildausschnitt zum Berichtigen. Rote Schilder zwischen andersfarbigen gelten als Handfeuermelder.
+- **Lautsprecher erkennen:** Im Plan einer Sprachalarmanlage liest das Programm Linie und Nummer (z. B. K 3A/2) und macht daraus den Entwurf des Lautsprecherverzeichnisses. Marker kommen auf die Ebene „Lautsprecher“.
+- **Lautsprecherverzeichnis** (Anlagentechnik › Lautsprecherlinien, auch im Vorgang): je Linie Anzahl, Typ, A/B, Etage, Ort und Verstärker, dazu einzelne Lautsprecher. „Verzeichnis einlesen“ nimmt Word, Excel, CSV oder kopierte Zellen; „Als Word“ gibt es wie das Meldegruppenverzeichnis aus.
+- **Blockschaltbild aus den Linien:** je Linie ein Stich mit ihren Lautsprechern, anpassbar wie bei der Brandmeldeanlage. „Linien neu einlesen“ behält von Hand Geändertes.
+- **Hochladen:** „Nummern im Plan danach erkennen“ lässt sich abwählen. PDFs ohne Text werden feiner gespeichert, damit kleine Schrift lesbar bleibt.
+- Hilfe: „Lautsprecherverzeichnis“ (neu), „Pläne und Marker“, „Blockschaltbild und Ringliste“.
+- Dateien: `web/js/planlesen.js`, `web/js/planleser.js`, `web/js/planschrift.js`, `web/js/planbild.js`, `web/js/lautsprecher.js`, `web/js/lautsprecherui.js`, `web/js/lautsprecherplan.js`, `web/vorlagen/lautsprecherverzeichnis.docx`, `tools/planschrift/` (neu), `web/js/planerkennung.js`, `web/js/planerkennungui.js`, `web/js/planeditor.js`, `web/js/plaene.js`, `web/js/blockschaltbild.js`, `web/js/bsbeditor.js`, `web/js/dokumenteditor.js`, `web/js/word.js`, `web/js/mehrere.js`, `web/js/anlage.js`, `web/js/ibnanlage.js`, `lib/pdfwandler.py`, `server.py`, `web/app.css`, `web/sw.js`, `web/katalog.json`, `web/wiki.json`
+
 ### Steuerungen und Steuergruppen (29.12.2026)
 - **Übersicht der Steuergruppen neu:** je Gruppe eine Zeile mit Nummer, Art, Auslöser, Ausgang und letzter Prüfung, geordnet nach Art. **Ein Klick klappt die Einzelheiten auf** und öffnet nicht mehr das Bearbeiten; „Bearbeiten“ ist ein eigener Knopf in der Zeile. „Angaben fehlen“ zeigt unvollständige Gruppen, ab zehn Gruppen gibt es eine Suche. Gleich in Anlagentechnik und Vorgang.
 - **Neue Steuerungsarten in Gruppen**, darunter eigene Arten für Übertragung Brand, Störung, Abschaltung, Sabotage und Technik. Ältere Einträge „ÜE-Meldung“ zeigt das Programm nach ihrer Meldung an. Eigene Arten: Einstellungen › Kataloge › Auswahllisten.

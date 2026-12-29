@@ -31,6 +31,12 @@ const U2 = L.uebernehmenLs(U.linien, E, id); assert.deepEqual(U2.linien, U.linie
 assert.equal(L.geraeteZahl(U.linien), 14);   // 3A/1 und 3B/1 sind ein Gerät: 2 + 1 − 1 + 12
 
 // Tabelle: eine Zeile je Linie
+assert.ok(L.geraeteZahl([{ 'saa-lnr': '3A', ls: [{ nr: 1, zu: '3B/1' }] }, { 'saa-lnr': '3B', ls: [{ nr: 1 }, { nr: 2 }] }]) === 2, 'Paar nur an einer Seite eingetragen zählt einmal');
+assert.ok(L.anzahlNach({ 'saa-lanz': '3', ls: [1, 2, 3] }, { 'saa-lanz': '3', ls: [1, 2] }) === '2' && L.anzahlNach({ 'saa-lanz': '9', ls: [1] }, { 'saa-lanz': '9', ls: [1, 2] }) === '9' && L.anzahlNach({}, { 'saa-lanz': '', ls: [1, 2] }) === '2' && L.anzahlNach({}, { 'saa-lanz': '7' }) === '7', 'Anzahl folgt der Liste, bewusst Größeres bleibt');
+assert.ok(JSON.stringify(L.lsPruefen([{ nr: '2', ort: ' Flur ' }, { nr: '' }, { nr: '01', zu: '3b.1' }], '3A')) === '[{"nr":1,"zu":"3B/1"},{"nr":2,"ort":"Flur"}]', 'Zeilen geprüft und sortiert');
+for (const Z of [[{ nr: '1' }, { nr: '01' }], [{ nr: '', ort: 'Flur' }], [{ nr: '0' }], [{ nr: '1', zu: 'x' }]]) { let f = ''; try { L.lsPruefen(Z, '3A'); } catch (e) { f = e.message; } assert.ok(f, 'Fehler gemeldet: ' + f); }
+const EF = L.entwurfsFelder([{ id: 'a', 'saa-lnr': '1A', bestand: true }, { id: 'b', 'saa-lnr': '2A', entwurf: true }, { id: 'c', 'saa-lnr': '3A', bestand: true }], [{ id: 'a', 'saa-lnr': '1A', 'saa-lanz': '2', bestand: true }, { id: 'b', 'saa-lnr': '2A', entwurf: true, ls: [{ nr: 1 }] }, { id: 'c', 'saa-lnr': '3A', bestand: true }, { id: 'n', 'saa-lnr': '4A' }]);
+assert.deepEqual(EF, { el_sssaalinien_a: { id: 'a', 'saa-lnr': '1A', 'saa-lanz': '2', ersetzt: true }, el_sssaalinien_b: { id: 'b', 'saa-lnr': '2A', ls: [{ nr: 1 }] }, el_sssaalinien_n: { id: 'n', 'saa-lnr': '4A' } });
 let R = L.tabelleLs([['Linien-nummer', 'Lautsprecher-Anzahl', 'A/B', 'Lautsprecher-Typ', 'Etage', 'Lautsprecher-Ort', 'Verstärker'], ['3A', '12', 'A', 'Deckenlautsprecher', 'EG', 'Verkauf', 'V1.1'], ['3B', '12', 'B', 'Decke', 'EG', 'Verkauf', 'V1.2'], ['', '', '', '', '', '', '']]);
 assert.deepEqual(R.L[0], { kreis: '3A', anz: 12, ab: 'A', typ: 'Decke', etage: 'EG', bereich: 'Verkauf', ver: 'V1.1' }); assert.equal(R.L.length, 2); assert.equal(R.einzeln, false);
 // je Lautsprecher, zusammen oder in zwei Spalten, auch als Bereich
