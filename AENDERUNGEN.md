@@ -31,6 +31,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Eine Hekatron-Revisionsliste im Melder-Import nennt jetzt den richtigen Ort zum Einlesen.
 - Dateien: `web/js/integralxml.js`, `web/js/importe.js`, `web/js/steuergruppen.js`, `web/js/steuerarten.js`, `lib/importe.py`; Tests `tests/integralxml_test.mjs`, `tests/steuergruppen_test.mjs`, `tests/steuerarten_test.mjs`.
 
+### Netzteil-Dialog neu aufgebaut, Oberfläche geprüft (29.12.2026)
+- **Netzteil anlegen und bearbeiten:** Drei Abschnitte in Arbeitsfolge – Netzteil, Akku, Überbrückung. Messwerte, Sicherung und Bemerkung sind eingeklappt und öffnen sich, wenn etwas eingetragen ist. Am PC passt alles ohne Rollen auf den Schirm.
+- **Überbrückungszeit immer im Blick:** Das Ergebnis steht fest über den Knöpfen, mit Balken gegen die geforderte Zeit. Fehlt etwas, nennt die Zeile die fehlenden Angaben.
+- **Weniger Eingaben:** „Gehört zu“, Betriebsspannung und Bemessungsfaktor sind mit einem Klick gewählt; 24 V und Faktor 1,25 sind vorgewählt.
+- **Behoben:** Enter auf einer Auswahl oder einem Kästchen konnte im Dialog „Löschen“ auslösen; es gilt jetzt immer der Hauptknopf.
+- **Ganze Oberfläche (PC, Handy, hell, dunkel):** Erledigte und stornierte Einträge sind besser lesbar, das × zum Schließen und kleine Kästchen besser zu treffen, fehlende Feldnamen für Vorlesehilfen ergänzt. Bericht: `docs/befunde/2026-12-29-oberflaeche.md`.
+- Dateien: `web/js/netzdialog.js` (neu), `web/js/angaben.js`, `web/js/anlage.js`, `web/js/anlagelisten.js`, `web/js/ibnanlage.js`, `web/js/kern.js`, `web/js/auftragsnav.js`, `web/js/planeditor.js`, `web/js/klaerungsansicht.js`, `web/js/notdienstseite.js`, `web/js/kunde.js`, `web/js/app.js`, `web/app.css`, `web/sw.js`.
+
 ### Netzteil mit Zentrale verknüpfen (29.12.2026)
 - **„Gehört zu Zentrale“** im Netzteil: Das Netzteil einer Zentrale braucht weder Hersteller noch Typ. Zu jeder Zentrale gehört höchstens ein Netzteil; belegte Zentralen sind gesperrt und nennen ihr Netzteil. Die Übersichten der Netzteile und Geräte zeigen die Verknüpfung.
 - Eingelesene Netzgeräte werden gleich mit ihrer Zentrale verknüpft. Im Geräteverzeichnis zählt das Netzteil einer Zentrale nicht extra.

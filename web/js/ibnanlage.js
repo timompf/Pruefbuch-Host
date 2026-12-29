@@ -9,9 +9,10 @@ import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as E from './entwurf.js';
 import * as NZ from './netzzentrale.js';
-import { GKAT, geraetHersteller, gruppePruefen, gruppeFolgt, netzPruefen, netzRechnungHtml, netzRechnungBinden, GFELD, NFELD, GLF, glListe, AL_START, gruppenSchnellDialog, geraetSichtbar, geraetLesen, katName, feldArt, bereichGeraete, bereichFormular, bereichLesen, melderWahlHtml, melderWahlLesen, ringeVon, ueBlockHtml, ueLesen, ueZuordnung, ueEntfernenFragen, ueZusammenDialog } from './anlage.js';
+import * as ND from './netzdialog.js';
+import { GKAT, geraetHersteller, gruppePruefen, gruppeFolgt, netzPruefen, GFELD, NFELD, GLF, glListe, AL_START, gruppenSchnellDialog, geraetSichtbar, geraetLesen, katName, feldArt, bereichGeraete, bereichFormular, bereichLesen, melderWahlHtml, melderWahlLesen, ringeVon, ueBlockHtml, ueLesen, ueZuordnung, ueEntfernenFragen, ueZusammenDialog } from './anlage.js';
 import { ringlisteBlock } from './bsbeditor.js';
-import { modulRef, modulAdresse } from './blockschaltbild.js';
+import { modulRef } from './blockschaltbild.js';
 import { steuerAusGeraet, istUeGeraet, hauptzentraleSetzen, zentraleFelder } from './geraete.js';
 import { gruppenWahlHtml, gruppenWahlLesen } from './gruppenwahl.js';
 import { reihe } from './bereiche.js';
@@ -201,8 +202,8 @@ A.iaMelderBearb = async el => {
   const p = hol(PID), w = entwurfVon(p), mg = +el.dataset.mg, g = w.gruppen[String(mg)];
   const M = Object.values(g.melder).sort((x, y) => x.nr - y.nr), LAGE = MP.LAGE;   // „Doppelboden“ = ZB (Antwort vom 13.12.2026)
   const ok = await dialog(`Melder der Meldegruppe ${mg} (Entwurf)`, `<p class="mut">Bestandsmelder sind gesperrt; hole sie für Änderungen zuerst in die Inbetriebnahme.</p><div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>Nr.</th><th>Stand</th><th>Meldertyp</th><th>Einbauort</th><th>Lage</th><th></th></tr></thead><tbody>
-    ${M.map(m => { const ro = m.status === 'bestand' || m.status === 'entfaellt' ? 'disabled' : ''; return `<tr><td>${m.nr}</td><td>${esc(E.STATUS_TEXT[m.status])}</td><td><select data-nr="${m.nr}" data-f="art" ${ro}><option value="">wie Gruppe</option>${F.MELDERTYPEN.map(([t]) => `<option ${m.art === t ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
-      <td><input data-nr="${m.nr}" data-f="ort" value="${esc(m.ort || '')}" maxlength="80" ${ro}></td><td><select data-nr="${m.nr}" data-f="lage" ${ro}>${LAGE.map(([v, t]) => `<option value="${v}" ${MP.lageWert(m.lage) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+    ${M.map(m => { const ro = m.status === 'bestand' || m.status === 'entfaellt' ? 'disabled' : ''; return `<tr><td>${m.nr}</td><td>${esc(E.STATUS_TEXT[m.status])}</td><td><select data-nr="${m.nr}" data-f="art" aria-label="Meldertyp Melder ${m.nr}" ${ro}><option value="">wie Gruppe</option>${F.MELDERTYPEN.map(([t]) => `<option ${m.art === t ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+      <td><input data-nr="${m.nr}" data-f="ort" aria-label="Einbauort Melder ${m.nr}" value="${esc(m.ort || '')}" maxlength="80" ${ro}></td><td><select data-nr="${m.nr}" data-f="lage" aria-label="Lage Melder ${m.nr}" ${ro}>${LAGE.map(([v, t]) => `<option value="${v}" ${MP.lageWert(m.lage) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
       <td>${m.status === 'neu' ? `<label class="check"><input type="checkbox" data-weg="${m.nr}"> entfernen</label>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`, {
     breit: true, beiOk: d => {
       const n = JSON.parse(JSON.stringify(w)), ng = n.gruppen[String(mg)];
@@ -234,12 +235,12 @@ export async function listeDialog(liste, id, el = null, vor = {}) {   // vor: Vo
   if (liste === 'bereiche') return bereichDialog(id, el?.dataset?.eltern || '');
   const p = hol(PID), a = hol(p.anlage), def = entwurfListen(a).find(x => x[0] === liste), feld = `el_${liste}_${id || ''}`;
   const bes = id && !p[feld] ? bestandVon(a, liste).find(x => String(x?.id) === String(id)) : null;   // 1.0: Bestandseintrag im Vorgang ändern
-  const GR = listeEntwurf(p, 'geraeteliste', a), NL = liste === 'netz' ? listeEntwurf(p, 'netz', a) : [], alt0 = id ? p[feld] || (bes ? { ...bes, ersetzt: true } : {}) : vor, alt = liste === 'netz' ? AL.netzWerte(alt0, GR) : alt0;
+  const GR = listeEntwurf(p, 'geraeteliste', a), NL = liste === 'netz' ? listeEntwurf(p, 'netz', a) : [], alt0 = id ? p[feld] || (bes ? { ...bes, ersetzt: true } : {}) : vor, alt = liste === 'netz' ? ND.netzWerte(id ? alt0 : ND.netzVorgabe(alt0, a.typ), GR) : alt0;
   if (id && p[feld]?.ersetzt && p[feld]?.weg) { speichere('pruefung', PID, { [feld]: null }); UI.neuZeichnen(); return; }   // „Zurückholen“: Vormerkung aufheben
   const st0 = liste === 'steuer', ls = LU.istLinien(liste);
-  const ok = await dialog(`${einzeln(liste, a)} ${id ? 'bearbeiten' : 'anlegen'}`, `${liste === 'netz' && alt.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(alt.modul))}</p>` : ''}${st0 ? SD.steuerHtml(alt, { ue: ueImEntwurf(p, a), kf: id ? SMX.kurzfassung(id, SMU.zuordnungenVon(a, p)) : '', znr: SD.znrFragen(alt, listeEntwurf(p, 'geraeteliste', a), listeEntwurf(p, 'steuer', a)) }) : liste === 'netz' ? AL.gegliedert(AL.netzFelder(def[2], GR), AL.NETZTEILE, alt, felder) : `<div class="raster">${felder(def[2], alt)}</div>`}${liste === 'netz' ? netzRechnungHtml(alt) : ''}${ls ? LU.dialogHtml(alt) : ''}${liste === 'geraeteliste' && entwurfListen(a).some(l => l[0] === 'steuer') ? ueBlockHtml(alt) : ''}`, { breit: st0 || ls || liste === 'netz', start: id ? '' : liste === 'steuer' && !alt.nr ? '#f-nr' : AL_START[liste],
+  const ok = await dialog(`${einzeln(liste, a)} ${id ? 'bearbeiten' : 'anlegen'}`, `${st0 ? SD.steuerHtml(alt, { ue: ueImEntwurf(p, a), kf: id ? SMX.kurzfassung(id, SMU.zuordnungenVon(a, p)) : '', znr: SD.znrFragen(alt, listeEntwurf(p, 'geraeteliste', a), listeEntwurf(p, 'steuer', a)) }) : liste === 'netz' ? ND.netzHtml(def[2], { ...alt, id }, GR, NL) : `<div class="raster">${felder(def[2], alt)}</div>`}${ls ? LU.dialogHtml(alt) : ''}${liste === 'geraeteliste' && entwurfListen(a).some(l => l[0] === 'steuer') ? ueBlockHtml(alt) : ''}`, { breit: st0 || ls || liste === 'netz', start: id ? '' : liste === 'steuer' && !alt.nr ? '#f-nr' : AL_START[liste],
     knoepfe: `${id ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button>${!id && AL_START[liste] && !alt.modul ? AL.SPEICHERN_NEU : ''}<button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); let x = st0 ? SD.steuerLesen(d, alt) : liste === 'geraeteliste' ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)); if (ls) x = LU.dialogLesen(d, x, alt); const nid = id || (liste[0] + Date.now().toString(36)); if (liste === 'netz') { netzPruefen(d, x, alt); x = AL.netzZentralePruefen(x, { ...alt, id }, GR, NL); }
+    beiOk: d => { pflicht(d); let x = st0 ? SD.steuerLesen(d, alt) : liste === 'geraeteliste' ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)); if (ls) x = LU.dialogLesen(d, x, alt); const nid = id || (liste[0] + Date.now().toString(36)); if (liste === 'netz') { netzPruefen(d, x, alt); x = ND.netzZentralePruefen(x, { ...alt, id }, GR, NL); }
       // Liste vom 14.12.2026 (D4): Gerät mit Haken „als Steuergruppe anlegen“ → sofort Steuergruppe im Entwurf, sofern es den Namen nicht schon gibt.
       // Liste vom 15.12.2026 (P1.5, D4): das Gerät merkt die Id (steuerId). Umbenennen ändert die Entwurfsgruppe (Bestand bleibt gesperrt);
       // eine gelöschte (weg) kommt erst bei erneutem Setzen des Hakens wieder.
@@ -248,7 +249,7 @@ export async function listeDialog(liste, id, el = null, vor = {}) {   // vor: Vo
       if (st?.id && !p[`el_steuer_${st.id}`]) st = null;   // gemerkte Gruppe aus dem Bestand: im Entwurf nicht umbenennen
       const sid = st?.id || 's' + Date.now().toString(36) + 'g', neu = { ...alt, ...x, id: nid, ...(st ? { steuerId: sid } : {}) };
       speichere('pruefung', PID, { [`el_${liste}_${nid}`]: neu, ...(st ? { [`el_steuer_${sid}`]: { ...st, id: sid } } : {}) }); gespeichert = neu; }
-  }, liste === 'geraeteliste' ? geraetSichtbar : st0 ? SD.steuerBinden : liste === 'netz' ? d => { netzRechnungBinden(d); AL.netzZentraleBinden(d, { ...alt, id }, GR, NL); } : ls ? LU.dialogBinden : null);
+  }, liste === 'geraeteliste' ? geraetSichtbar : st0 ? SD.steuerBinden : liste === 'netz' ? d => ND.netzBinden(d, GR) : ls ? LU.dialogBinden : null);
   if (ok === 'weg') speichere('pruefung', PID, { [feld]: { ...alt, weg: true } });
   if (gespeichert && liste === 'geraeteliste') await ueSteuerungEntwurf(gespeichert, alt);
   if (ok) UI.neuZeichnen();
