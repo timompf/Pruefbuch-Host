@@ -12,7 +12,7 @@ const norm = s => String(s ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö
 const ttext = el => alle(el, 't').map(t => t.textContent).join('');
 const zelleText = tc => kinder(tc, 'p').map(ttext).join('\n').trim();
 const zeileText = tr => kinder(tr, 'tc').map(zelleText).join(' ');
-export const VORLAGEN = { mgverz: { name: 'Meldegruppenverzeichnis', datei: 'vorlagen/meldegruppenverzeichnis.docx' }, geraete: { name: 'Geräteaufstellung', datei: 'vorlagen/geraeteverzeichnis.docx' }, laufzettel: { name: 'Laufzettel', datei: 'vorlagen/laufzettel.docx' } };
+export const VORLAGEN = { mgverz: { name: 'Meldegruppenverzeichnis', datei: 'vorlagen/meldegruppenverzeichnis.docx' }, geraete: { name: 'Geräteaufstellung', datei: 'vorlagen/geraeteverzeichnis.docx' }, lsverz: { name: 'Lautsprecherverzeichnis', datei: 'vorlagen/lautsprecherverzeichnis.docx' }, laufzettel: { name: 'Laufzettel', datei: 'vorlagen/laufzettel.docx' } };
 
 async function oeffnen(buf) { const z = await zipLesen(buf), x = z.get('word/document.xml'); if (!x) throw new Error('Das ist kein Word-Dokument (.docx).'); return { z, doc: new DOMParser().parseFromString(dec.decode(x), 'application/xml') }; }
 async function speichern(z, doc) { z.set('word/document.xml', new XMLSerializer().serializeToString(doc)); return zipSchreiben([...z.entries()], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); }
@@ -77,6 +77,13 @@ export async function mgVerzeichnisErzeugen(a, o, k, gruppen, typName) {
   tabelleFuellen(doc, 'Gruppen-nummer', gruppen.map(g => [g.mg, (g.melder || []).length, art(g), g.art || '', g.etage || '', g.text || '', g.ring || '']));
   return speichern(z, doc);
 }
+/** Lautsprecherverzeichnis (29.12.2026): zeilen = lautsprecher.js › zeilenLs, erste Zeile ist die Überschrift */
+export async function lsVerzeichnisErzeugen(a, o, k, zeilen, typName) {
+  const { z, doc } = await oeffnen(await vorlageLaden('lsverz'));
+  kopfBlock(doc, a, o, k, typName);
+  tabelleFuellen(doc, zeilen[0][0], zeilen.slice(1));
+  return speichern(z, doc);
+}
 export async function geraeteErzeugen(a, o, k, liste_, typName) {
   const { z, doc } = await oeffnen(await vorlageLaden('geraete'));
   kopfBlock(doc, a, o, k, typName);
@@ -121,7 +128,7 @@ export async function docxInhalt(buf) {
   }
   return { absaetze, tabellen: tabellen_, folge };
 }
-/** Word-Dokument erkennen und lesen → {art:'mgverz'|'geraete'|'laufzettel'|'tabelle', …} */
+/** Word-Dokument erkennen und lesen → {art:'mgverz'|'lsverz'|'geraete'|'laufzettel'|'tabelle', …} */
 export async function wordLesen(buf) {
   const { doc } = await oeffnen(buf), T = tabellen(doc), alles = norm(T.flat(2).join(' ') + alle(doc, 'p').map(ttext).join(' '));
   const kopf = { kunde: blockLesen(T, 'Kunde:'), objekt: blockLesen(T, 'Objekt:'), knr: wertNeben(T, 'Kundennummer:')?.wert || wertNeben(T, 'Kunden-Nr.:')?.wert || '', anr: wertNeben(T, 'Anlagennummer:')?.wert || '', auftragsnr: wertNeben(T, 'Auftragsnummer:')?.wert || '', typ: wertNeben(T, 'Anlagentyp:')?.wert || '' };
@@ -134,13 +141,13 @@ export async function wordLesen(buf) {
       grund: ['Inspektion/Wartung', 'Störungsbeseitigung', 'Weitere'].filter(g => kreuzGesetzt(doc, g)), prioritaet: ['Niedrig', 'Mittel', 'Hoch'].find(g => kreuzGesetzt(doc, g)) || '',
       massnahme: n ? zelleText(alle(n, 'tc')[0] || n) : '', text: zelle('Leistung:'), zeit: zelle('Aufwand:'), material: zelle('Material:'), besonderheiten: zelle('Besonderheiten:') };
   }
-  for (const t of T) {   // Meldegruppenverzeichnis: zweizeilige Kopfzeile (Meldebereich: Etage, Melder-Ort, Ring)
-    const r = t.findIndex(z => z.some(c => /^gruppen-?nummer$|^mg$|^meldegruppe$/i.test(c.replace(/\s/g, ''))));
+  for (const [art, re] of [['mgverz', /^gruppen-?nummer$|^mg$|^meldegruppe$/i], ['lsverz', /^(linien|kreis)-?(nummer|nr\.?)$|^linie$|^lautsprecher(kreis|linie)$/i]]) for (const t of T) {   // Meldegruppen- und Lautsprecherverzeichnis: zweizeilige Kopfzeile (Meldebereich: Etage, Melder-Ort, Ring)
+    const r = t.findIndex(z => z.some(c => re.test(c.replace(/\s/g, ''))));
     if (r < 0) continue;
     let k = t[r].slice(); let d = r + 1;
     if (t[d] && t[d].some(c => /etage|ort|ring/i.test(c)) && t[d].length > k.length) { k = t[d].map((c, i) => c || t[r][i] || ''); d++; }
     const zeilen = t.slice(d).filter(z => z.some(Boolean));
-    return { art: 'mgverz', kopf, rows: [k, ...zeilen] };
+    return { art, kopf, rows: [k, ...zeilen] };
   }
   for (const t of T) {
     const r = t.findIndex(z => ['anzahl', 'bezeichnung'].every(h => z.some(c => norm(c) === h)));

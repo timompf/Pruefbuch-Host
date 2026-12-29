@@ -36,7 +36,7 @@
 - [ ] Umsetzen, Test grün, Commit.
 ### Task 3: Melder und Lautsprecher am Plan erkennen
 **Files:** Create `web/js/planbild.js`, `web/js/planleser.js`, `web/js/lautsprecherplan.js`; Modify `web/js/planerkennung.js`, `planerkennungui.js`, `planeditor.js`, `plaene.js`, `server.py`, `web/sw.js`; Test `tests/planerkennung_test.mjs`, `tests/server_test_planseite.py`, `tests/browser_planbild.py`
-**Interfaces:** Consumes Task 1, 2. Produces `bildLesen(planId, melden) → texte`, Endpunkt `POST plan/leseseite?anlage=&seite=`.
+**Interfaces:** Consumes Task 1, 2. Produces `bildLesen(planId, melden) → texte`, feinere Seitenbilder in `plan_seiten` (statt eines eigenen Endpunkts).
 - [ ] Tests: Farbe → Meldertyp; Bildplan hochladen → Dialog schlägt Melder vor; SAA-Plan → Linien und Marker; unsichere nicht angehakt.
 - [ ] Umsetzen, Tests grün, Commit.
 ### Task 4: Verzeichnis bearbeiten, einlesen, ausgeben

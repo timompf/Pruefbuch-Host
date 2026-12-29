@@ -1,5 +1,6 @@
 // BMA Servicebuch – Melder aus der Beschriftung eines Plans erkennen (23.12.2026): reine Logik ohne Imports.
 // Eingabe sind die Texte der Planseiten (lib/pdfwandler.py pdf_texte): [{ r: Höhe/Breite, t: [[Text, x, y, h], …] }], x/y relativ zur Seite, h = Schriftgröße/Breite.
+// Aus einem Bild gelesene Texte (planlesen.js, 29.12.2026) haben zusätzlich die Farbe des Schilds und die Sicherheit 0…1.
 /** Schreibweisen „Meldegruppe/Meldernummer“, die auf Plänen vorkommen */
 export const STILE = { beide: '3/12 und 3 - 12', schraeg: '3/12', strich: '3 - 12', punkt: '3.12', unter: '3 über 12' };
 const TRENNER = { beide: '[/\\-–—−]', schraeg: '\\/', strich: '[-–—−]', punkt: '\\.' };
@@ -25,31 +26,37 @@ const abstand = (a, b, r) => Math.hypot(a.x - b.x, (a.y - b.y) * r);
 export function treffer(texte, stil, typen) {
   const alle = [];
   (texte || []).forEach((s, i) => {
-    const T = (s.t || []).map(([t, x, y, h]) => ({ t, x, y, h })), r = s.r || 1, F = [];
+    const T = (s.t || []).map(([t, x, y, h, farbe = '', sicher = 1]) => ({ t, x, y, h, farbe, sicher })), r = s.r || 1, F = [];
     if (stil === 'unter') {   // Gruppe über Nummer, z. B. im geteilten Kreis: gleiche Schriftgröße, mittig, unmittelbar darunter
       const Z = T.filter(e => /^\d{1,4}$/.test(e.t) && +e.t), belegt = new Set();
       for (const o of Z) {
         if (belegt.has(o)) continue;
         const u = Z.filter(e => e !== o && !belegt.has(e) && Math.abs(e.x - o.x) <= o.h * 0.6 && (e.y - o.y) * r > o.h * 0.7 && (e.y - o.y) * r <= o.h * 1.8 && Math.abs(e.h - o.h) <= o.h * 0.1 && +e.t <= MAX_NR).sort((a, b) => a.y - b.y)[0];
-        if (u) { belegt.add(o); belegt.add(u); F.push({ mg: +o.t, nr: +u.t, typ: '', x: (o.x + u.x) / 2, y: (o.y + u.y) / 2, h: o.h }); }
+        if (u) { belegt.add(o); belegt.add(u); F.push({ mg: +o.t, nr: +u.t, typ: '', x: (o.x + u.x) / 2, y: (o.y + u.y) / 2, h: o.h, farbe: o.farbe, sicher: Math.min(o.sicher, u.sicher) }); }
       }
-    } else for (const e of T) { const l = lesen(e.t, stil, typen); if (l) F.push({ ...l, x: e.x, y: e.y, h: e.h }); }
+    } else for (const e of T) { const l = lesen(e.t, stil, typen); if (l) F.push({ ...l, x: e.x, y: e.y, h: e.h, farbe: e.farbe, sicher: e.sicher }); }
     // Meldertyp aus einem eigenen Text daneben („ORM“ unter „3/12“): jedes Kürzel gehört zur nächstgelegenen Beschriftung
     for (const k of T) {
       const typ = typAus(k.t, typen); if (!typ) continue;
       let best = null, d = Infinity; for (const f of F) { const a = abstand(f, k, r); if (a < d) { d = a; best = f; } }
       if (best && d <= best.h * 5 && !best.typ && d < (best.dTyp ?? Infinity)) { best.dTyp = d; best.typNah = typ; }
     }
-    for (const f of F) alle.push({ ref: `${f.mg}/${f.nr}`, mg: f.mg, nr: f.nr, typ: f.typ || f.typNah || '', x: f.x, y: f.y, h: f.h, r, seite: i + 1 });
+    for (const f of F) alle.push({ ref: `${f.mg}/${f.nr}`, mg: f.mg, nr: f.nr, typ: f.typ || f.typNah || '', x: f.x, y: f.y, h: f.h, r, seite: i + 1, farbe: f.farbe, sicher: f.sicher });
   });
   const J = new Map();
   for (const f of alle) {
     const v = J.get(f.ref);
     if (!v) J.set(f.ref, { f, stellen: [f] });
     else if (!v.stellen.some(q => q.seite === f.seite && abstand(q, f, f.r) <= f.h)) v.stellen.push(f);   // doppelt gezeichneter Text (fett) zählt einmal
+    if (v && f.sicher > v.f.sicher + 0.2) v.f = { ...f, typ: f.typ || v.f.typ };   // die deutlich besser gelesene Stelle zählt
     if (v && !v.f.typ && f.typ) v.f = { ...v.f, typ: f.typ };
   }
-  return [...J.values()].map(({ f, stellen }) => ({ ref: f.ref, mg: f.mg, nr: f.nr, typ: f.typ, x: f.x, y: f.y, seite: f.seite, mehrfach: stellen.length })).sort((a, b) => a.mg - b.mg || a.nr - b.nr);
+  return nachFarbe([...J.values()].map(({ f, stellen }) => ({ ref: f.ref, mg: f.mg, nr: f.nr, typ: f.typ, x: f.x, y: f.y, seite: f.seite, mehrfach: stellen.length, ...(f.farbe ? { farbe: f.farbe } : {}), ...(f.sicher < 1 ? { sicher: f.sicher, h: f.h } : {}) })), typen).sort((a, b) => a.mg - b.mg || a.nr - b.nr);
+}
+/** Rote Schilder neben andersfarbigen sind Handfeuermelder (übliche Farbgebung). Sind die meisten Schilder rot, sagt die Farbe nichts. */
+export function nachFarbe(T, typen) {
+  const B = T.filter(t => t.farbe), rot = B.filter(t => t.farbe === 'rot'); if (!rot.length || rot.length > B.length / 2 || !typen.includes('DKM')) return T;
+  return T.map(t => t.farbe === 'rot' && !t.typ ? { ...t, typ: 'DKM' } : t);
 }
 /** Schreibweisen mit Treffern und die Vorauswahl → { stile: [{ stil, n, bekannt }], wahl }. Vorn steht, was am besten zu den angelegten Meldern passt, sonst „3/12“ und „3 - 12“ (gemischt: beide), sonst die häufigste. */
 export function stileFinden(texte, typen, bekannt = new Set()) {

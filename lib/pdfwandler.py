@@ -219,6 +219,31 @@ def texte_ordnen(seite, breite, hoehe):
     return aus[:MAX_TEXTE]
 
 
+def nummern_im_text(texte):
+    """Steht im Text der PDF mindestens eine Beschriftung wie „3/12“?"""
+    return any(_FERTIG.search(t[0]) for s in texte or [] for t in s.get("t") or [])
+
+
+FEIN_DPI, FEIN_KANTE, FEIN_SEITEN = 300, 7000, 20   # höchste Auflösung, längste Seite in Bildpunkten, mehr Seiten bleiben grob
+
+
+def pdf_seiten_fein(daten, groessen, timeout=240):
+    """Seiten als JPEG in der Auflösung, die zum Lesen kleiner Beschriftungen nötig ist; längste Seite höchstens FEIN_KANTE Bildpunkte. groessen in Punkt [(b, h), …]."""
+    gs = gs_pfad()
+    if gs is None or not groessen or len(groessen) > FEIN_SEITEN:
+        return []
+    dpi = min(FEIN_DPI, int(FEIN_KANTE * 72 / max(max(g) for g in groessen)))
+    if dpi <= 110:
+        return []
+    with tempfile.TemporaryDirectory(prefix="sb_gs_") as d:
+        quelle = Path(d) / "ein.pdf"
+        quelle.write_bytes(daten)
+        r = subprocess.run([gs, "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-sDEVICE=jpeg", "-dJPEGQ=88", "-r%d" % dpi, "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4",
+                            "-dFirstPage=1", "-dLastPage=%d" % len(groessen), "-sOutputFile=%s" % (Path(d) / "s%03d.jpg"), str(quelle)], capture_output=True, timeout=timeout,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform.startswith("win") else 0)
+        return [x.read_bytes() for x in sorted(Path(d).glob("s*.jpg"))] if r.returncode == 0 else []
+
+
 def pdf_texte(daten, groessen, timeout=120):
     """Beschriftungen je Seite: [{"r": Höhe/Breite, "t": [[Text, x, y, h], …]}]. groessen = Seitengrößen in Punkt [(b, h), …] wie die Seitenbilder.
     Ohne Text (Scan, als Linien gezeichnete Schrift) bleiben die Listen leer. Fehler → [] – der Plan selbst ist davon unabhängig."""

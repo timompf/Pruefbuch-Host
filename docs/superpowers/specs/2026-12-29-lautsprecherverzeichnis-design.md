@@ -13,7 +13,7 @@ Auftrag Timon, 29.12.2026: Planerkennung an Beispielplänen (2 × BMA, 4 × SAA)
 ## Entscheidungen
 1. **Eigene kleine Schrifterkennung im Programm** (`web/js/planlesen.js`, Gewichte `web/js/planschrift.js`), reines JavaScript: läuft auf Laptop, Handy und in der App ohne Verbindung, keine neue Abhängigkeit, kein fremder Dienst. Tesseract fand auf dem SAA-Beispielplan keine einzige Nummer. Trainiert nur mit erfundenen Beschriftungen (`tools/planschrift/`).
 2. **Ergebnis im Format des PDF-Texts** (`plan.texte`), ergänzt um Farbe des Schilds und Sicherheit: `[Text, x, y, h, Farbe, Sicherheit]`. Die Auswertung ist für PDF und Bild dieselbe.
-3. **PDF ohne lesbaren Text** wird vom Server mit 300 dpi gezeichnet (`plan/leseseite`) und als Bild gelesen. Ein neuer Plan speichert, dass so gelesen wurde, nicht die große Seite.
+3. **PDF ohne lesbaren Text** zeichnet der Server beim Hochladen feiner (bis 300 dpi, längste Seite 7000 Bildpunkte, JPEG; `pdf_seiten_fein` in `lib/pdfwandler.py`). Gelesen wird das gespeicherte Seitenbild, ein eigener Endpunkt entfällt.
 4. **Unsicher Gelesenes** wird nie still übernommen: nicht angehakt, mit Bildausschnitt gezeigt, korrigierbar.
 5. **Meldertyp je Farbe:** der Dialog zeigt die Farben der Schilder mit Anzahl; je Farbe ein Meldertyp. Rot ist mit DKM vorbelegt.
 6. **Lautsprecherverzeichnis = vorhandene Liste „Lautsprecherlinien“**, ergänzt um Etage, Verstärker und die einzelnen Lautsprecher `ls: [{ nr, ort, typ, zu }]`. `zu` = Gegenstück auf dem anderen Kreis („3B/1“), wenn A und B denselben Lautsprecher speisen; er zählt als ein Gerät. Vorhandene Einträge bleiben gültig; Anzahl ohne einzelne Lautsprecher bleibt erlaubt.
@@ -29,3 +29,10 @@ Auftrag Timon, 29.12.2026: Planerkennung an Beispielplänen (2 × BMA, 4 × SAA)
 ## Grenzen
 - Handschrift und Beschriftungen, die ein Mensch auf dem Bild nicht lesen kann, werden nicht erkannt.
 - Der Verlauf der Leitung steht nicht im Plan; das Blockschaltbild nimmt die Nummernfolge an und kennzeichnet sie wie bei Herstellern ohne Topologie.
+
+## Bei der Umsetzung entschieden
+- **Lesen nach Vorlage:** Auf einem Plan sehen alle Nummern gleich aus. Das Programm bestimmt die Schreibweise der Mehrheit („K 3A/2“) und nimmt je Schild den wahrscheinlichsten Text dieser Form. A und B desselben Lautsprechers stützen einander, jede Nummer kommt nur einmal vor. Sicher ist, was sich deutlich von allen anderen Möglichkeiten abhebt; alles andere steht mit Bildausschnitt zum Berichtigen.
+- **Nach dem Hochladen** wird gleich gelesen (Haken, Vorgabe an). Am Objekt mit Sprachalarmanlage zuerst Lautsprecher, dann Melder.
+- **Rot = Handfeuermelder** nur, wenn die Schilder des Plans verschiedene Farben haben.
+- **Reihenfolge auf der Linie** folgt den Nummern; der Leitungsweg steht nicht im Plan.
+- **Neu trainieren:** `tools/planschrift/LIESMICH.md`. Trainiert wird nur mit erfundenen Beschriftungen, nie mit echten Plänen.

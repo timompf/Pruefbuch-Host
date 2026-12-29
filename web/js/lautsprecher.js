@@ -61,16 +61,39 @@ export function uebernehmenLs(linien, E, id) {
   z.linienNeu = neueLinien.size; z.linienErgaenzt = [...geaendert].filter(l => !neueLinien.has(l)).length;
   return { linien: neueLinien.size ? L.sort((a, b) => ordnung(kreisAus(a[F.kreis]), kreisAus(b[F.kreis]))) : L, ...z };
 }
+/** Geänderte Linien als Felder des Vorgangs (el_<liste>_<id>); Bestand der Anlage mit ersetzt: true. alt: Linien mit den Marken aus ibnanlage.js › listeEntwurf */
+export function entwurfsFelder(alt, neu) {
+  const ohne = ({ bestand, entwurf, geaendert, entfernen, ...x }) => x, A = new Map(alt.map(x => [String(x.id), x])), f = {};
+  for (const n of neu) { const v = A.get(String(n.id)), x = ohne(n); if (v && JSON.stringify(ohne(v)) === JSON.stringify(x)) continue; f[`el_s${LISTE}_${n.id}`] = { ...x, ...(v && (v.bestand || v.geaendert) ? { ersetzt: true } : {}) }; }
+  return f;
+}
 /** Zahl der Geräte: ein Lautsprecher auf A und B zählt einmal; Linien ohne einzelne Lautsprecher mit ihrer Anzahl */
 export function geraeteZahl(linien) {
   const da = new Set((linien || []).flatMap(l => lsVon(l).map(x => `${kreisAus(l[F.kreis])}/${x.nr}`)));
-  return (linien || []).reduce((s, l) => { const k = kreisAus(l[F.kreis]), L = lsVon(l); return s + Math.max(+l[F.anz] || 0, L.length) - (abVon(k) === 'B' ? L.filter(x => x.zu && da.has(x.zu)).length : 0); }, 0);
+  const auchB = new Set((linien || []).flatMap(l => lsVon(l).map(x => x.zu)).filter(Boolean));   // das Paar gilt auch, wenn es nur an einer Seite eingetragen ist
+  return (linien || []).reduce((s, l) => { const k = kreisAus(l[F.kreis]), L = lsVon(l); return s + Math.max(+l[F.anz] || 0, L.length) - (abVon(k) === 'B' ? L.filter(x => (x.zu && da.has(x.zu)) || auchB.has(`${k}/${x.nr}`)).length : 0); }, 0);
+}
+/** Anzahl nach dem Bearbeiten der einzelnen Lautsprecher: folgt der Liste, solange nicht bewusst mehr eingetragen ist */
+export function anzahlNach(vorher, neu) { const alt = lsVon(vorher).length, n = lsVon(neu).length, a = +neu[F.anz] || 0; return n && (a < n || (a === alt && a === (+vorher?.[F.anz] || 0))) ? String(n) : neu[F.anz] || ''; }
+/** Zeilen der Bearbeitungstabelle [{ nr, ort, etage, typ, zu }] prüfen → sortierte Liste; leere Zeilen entfallen */
+export function lsPruefen(Z, kreis) {
+  const da = new Set(), L = [];
+  for (const z of Z) {
+    const nr = String(z.nr || '').trim(), rest = ['ort', 'etage', 'typ', 'zu'].filter(k => String(z[k] || '').trim());
+    if (!nr) { if (rest.length) throw new Error('Bitte bei jedem Lautsprecher eine Nummer eintragen.'); continue; }
+    if (!/^\d{1,3}$/.test(nr) || !(+nr >= 1 && +nr <= MAX_NR)) throw new Error(`Die Nummer „${nr}“ ist nicht zulässig (1 bis ${MAX_NR}).`);
+    if (da.has(+nr)) throw new Error(`Lautsprecher ${kreis}/${+nr} ist doppelt eingetragen.`); da.add(+nr);
+    const x = { nr: +nr }; for (const k of rest) x[k] = String(z[k]).trim();
+    if (x.zu) { const l = lesenLs(x.zu, true); if (!l) throw new Error(`„${x.zu}“ ist kein Lautsprecher wie 3B/1.`); x.zu = `${l.kreis}/${l.nr}`; }
+    L.push(x);
+  }
+  return L.sort((a, b) => a.nr - b.nr);
 }
 /** Kreise, deren Lautsprecher ganz oder teilweise auch auf dem anderen Kreis liegen, für die Anzeige: „3B“ */
 export const gegenKreise = l => [...new Set(lsVon(l).map(x => String(x.zu || '').split('/')[0]).filter(Boolean))];
 
 // ---------------------------------------------------------------- Tabelle ein- und ausgeben
-export const SPALTEN = ['Linien-nummer', 'Lautsprecher-Anzahl', 'A/B', 'Lautsprecher-Typ', 'Etage', 'Lautsprecher-Ort', 'Verstärker'];
+export const SPALTEN = ['Linien-nummer', 'Anzahl', 'A/B', 'Typ', 'Etage', 'Lautsprecher-Ort', 'Verstärker'];
 const wort = c => String(c ?? '').toLowerCase().replace(/[^a-zäöüß/]/g, '');
 const KOPF = { kreis: ['linie', 'liniennummer', 'liniennr', 'lautsprecherlinie', 'lautsprecherkreis', 'kreis', 'kreisnummer', 'kreisnr', 'strang', 'gruppe', 'gruppennummer', 'zone', 'lautsprechergruppe'],
   nr: ['lautsprechernummer', 'lautsprechernr', 'lspnr', 'nr', 'nummer', 'lautsprecher', 'lsp'], anz: ['lautsprecheranzahl', 'anzahl', 'anz', 'anzahllautsprecher', 'stück', 'stk', 'menge'], ab: ['a/b', 'ab', 'verkabelung', 'kreisa/b'],
@@ -107,4 +130,4 @@ export function teilnehmerLs(linien, zentrale = '1') {
   return L.flatMap(l => { const k = kreisAus(l[F.kreis]), ls = lsVon(l).length ? lsVon(l) : Array.from({ length: Math.min(MAX_NR, +l[F.anz] || 0) }, (_, i) => ({ nr: i + 1 }));
     return ls.map((x, i) => ({ zentrale, ring: k, pos: i + 1, rolle: 'lautsprecher', typ: 'LSP', adresse: `${k}/${x.nr}`, ort: x.ort || '', topologieSicher: false, offen: true, ...infoVon(x, l) })); });
 }
-const infoVon = (x, l) => { const t = [x.zu ? `Auch auf: ${x.zu}` : '', x.typ || l[F.typ] ? `Bauform: ${x.typ || l[F.typ]}` : '', x.etage || l[F.etage] ? `Etage: ${x.etage || l[F.etage]}` : ''].filter(Boolean).join('\n'); return t ? { info: t } : {}; };
+const infoVon = (x, l) => { const t = [x.zu ? `Auch auf: ${x.zu}` : '', x.typ || l[F.typ] ? `Typ: ${x.typ || l[F.typ]}` : '', x.etage || l[F.etage] ? `Etage: ${x.etage || l[F.etage]}` : ''].filter(Boolean).join('\n'); return t ? { info: t } : {}; };

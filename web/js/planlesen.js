@@ -39,23 +39,89 @@ function rechnen(netz, x, h, w) {
   });
   return { x, w, c };
 }
-/** Ausschnitt (Eingabe aus eingabe()) → { text, sicher 0…1 }: Sicherheit = schwächste Stelle */
+/** Ausschnitt (Eingabe aus eingabe()) → { text, sicher 0…1, l, n }: Sicherheit = schwächste Stelle; l = Logarithmen der Wahrscheinlichkeit je Spalte, n Spalten */
 export function ausschnittLesen(netz, { x, w }) {
-  const r = rechnen(netz, x, H, w); let text = '', vor = 0, sicher = 1;
-  for (let j = 0; j < r.w; j++) { let m = 0; const o = j * r.c; for (let k = 1; k < r.c; k++) if (r.x[o + k] > r.x[o + m]) m = k;
-    let s = 0; for (let k = 0; k < r.c; k++) s += Math.exp(r.x[o + k] - r.x[o + m]); sicher = Math.min(sicher, 1 / s);
+  const r = rechnen(netz, x, H, w), l = r.x; let text = '', vor = 0, sicher = 1;
+  for (let j = 0; j < r.w; j++) { let m = 0; const o = j * r.c; for (let k = 1; k < r.c; k++) if (l[o + k] > l[o + m]) m = k;
+    let s = 0; for (let k = 0; k < r.c; k++) s += Math.exp(l[o + k] - l[o + m]); sicher = Math.min(sicher, 1 / s); const z = l[o + m] + Math.log(s); for (let k = 0; k < r.c; k++) l[o + k] -= z;
     if (m && m !== vor) text += ZEICHEN[m - 1]; vor = m; }
-  return { text, sicher: Math.round(sicher * 100) / 100 };
+  return { text, sicher: rund2(sicher), l, n: r.w };
+}
+
+// ---------------------------------------------------------------- Lesen nach Vorlage: Auf einem Plan sehen alle Nummern gleich aus („K 3A/2“, „12/7“).
+// Statt des wahrscheinlichsten Texts zählt der wahrscheinlichste, der so aufgebaut ist; seine Sicherheit ist der Abstand zu den anderen Möglichkeiten.
+const NICHTS = -1e9, plus = (a, b) => a < b ? b + Math.log1p(Math.exp(a - b)) : a + Math.log1p(Math.exp(b - a)), nrVon = c => ZEICHEN.indexOf(c) + 1;
+const ZIFFERN = [...'0123456789'].map(nrVon), KREISE = [...'AB'].map(nrVon), NULL = nrVon('0');
+/** Aufbau: { vor, art: 'ls' | 'mg', tz } → welche Zeichen auf einen Anfang folgen dürfen und ob er vollständig ist */
+export function vorlage({ vor = '', art, tz }) {
+  const V = [...vor].map(nrVon), T = nrVon(tz), M = art === 'ls' ? 2 : 3;
+  return P => { const n = P.length - V.length; if (n < 0) return { ende: false, S: [V[P.length]] };
+    const R = P.slice(V.length), t = R.indexOf(T); if (t < 0) { const ab = art === 'ls' && R.length && KREISE.includes(R[R.length - 1]); return { ende: false, S: ab ? [T] : [...(R.length < M ? ZIFFERN : []), ...(R.some(c => c !== NULL) ? (art === 'ls' ? KREISE : [T]) : [])] }; }
+    const N = R.slice(t + 1), k = N.length; return { ende: N.some(c => c !== NULL), S: k < M ? ZIFFERN : [] }; };
+}
+/** beste Texte nach der Vorlage: Suche über Anfänge, je Spalte bleiben die besten → [[Zeichennummern]] */
+function kandidaten({ l, n }, folge, breite = 24) {
+  const c = ZEICHEN.length + 1; let S = new Map([['', { P: [], b: 0, z: NICHTS }]]); const F = new Map(), nach = (k, P) => F.get(k) || (F.set(k, folge(P)), F.get(k));
+  for (let j = 0; j < n; j++) { const o = j * c, N = new Map(), hol = (k, P) => { let e = N.get(k); if (!e) N.set(k, e = { P, b: NICHTS, z: NICHTS }); return e; };
+    for (const [k, e] of S) { const g = plus(e.b, e.z), q = e.P[e.P.length - 1], x = hol(k, e.P); x.b = plus(x.b, g + l[o]); if (q) x.z = plus(x.z, e.z + l[o + q]);
+      for (const m of nach(k, e.P).S) { const w = (m === q ? e.b : g) + l[o + m]; if (w < NICHTS / 2) continue; const y = hol(k + '.' + m, [...e.P, m]); y.z = plus(y.z, w); } }
+    S = new Map([...N].sort((p, q) => plus(q[1].b, q[1].z) - plus(p[1].b, p[1].z)).slice(0, breite)); }
+  return [...S].filter(([k, e]) => nach(k, e.P).ende).map(x => x[1].P);
+}
+/** Logarithmus der Wahrscheinlichkeit, dass der Ausschnitt genau diese Zeichen zeigt */
+function wahrscheinlich({ l, n }, P) {
+  const c = ZEICHEN.length + 1, m = 2 * P.length + 1; let v = new Float64Array(m).fill(NICHTS); v[0] = l[0]; v[1] = l[P[0]];
+  for (let j = 1; j < n; j++) { const o = j * c, w = new Float64Array(m); for (let i = 0; i < m; i++) { let s = v[i]; if (i) s = plus(s, v[i - 1]); if (i > 1 && i % 2 && P[(i - 1) / 2] !== P[(i - 3) / 2]) s = plus(s, v[i - 2]); w[i] = s + l[o + (i % 2 ? P[(i - 1) / 2] : 0)]; } v = w; }
+  return plus(v[m - 1], v[m - 2]);
+}
+const alsText = P => P.map(k => ZEICHEN[k - 1]).join('');
+const HALB = { ls: /^([A-Z]{0,3})(\d{1,2})([AB])([/.\-]?)(\d{1,2})$/, mg: /^([A-Z]{0,2})(\d{1,3})()([/.\-])(\d{1,3})$/ };
+/** Vorlage aus den schon gelesenen Texten: Welche Schreibweise haben die meisten Schilder? null = keine */
+export function vorlageFinden(T) {
+  const N = { ls: 0, mg: 0 }, V = {}, D = {}; for (const { text, sicher } of T) { const art = HALB.ls.test(text) ? 'ls' : HALB.mg.test(text) ? 'mg' : ''; if (!art) continue; const m = text.match(HALB[art]); N[art] += sicher; const v = art + m[1]; V[v] = (V[v] || 0) + sicher; if (m[4]) D[art + m[4]] = (D[art + m[4]] || 0) + sicher; }
+  const art = N.ls >= N.mg ? 'ls' : 'mg', erst = O => Object.entries(O).filter(([k]) => k.startsWith(art)).sort((a, b) => b[1] - a[1])[0]?.[0].slice(2) ?? '';
+  return N[art] < 3 ? null : { art, vor: erst(V), tz: erst(D) || '/' };
+}
+const DOPPELT = 5, FREI = 12;   // so viel unwahrscheinlicher (e-Potenz) als der frei gelesene Text darf der Text nach Vorlage sein; darüber ist es etwas anderes („FES“, Symbol)
+/** Schilder nach der Vorlage lesen. T: [{ x, y, h, r, text, sicher, L: [Lesungen] }] → ändert text und sicher. A und B desselben Lautsprechers stützen einander */
+export function nachVorlage(T, V) {
+  const folge = vorlage(V);
+  for (const t of T) { const K = new Map(); for (const L of t.L) for (const P of kandidaten(L, folge)) K.set(alsText(P), P);
+    t.K = new Map([...K].map(([s, P]) => [s, t.L.reduce((q, L) => q + wahrscheinlich(L, P), 0) / t.L.length])); const b = Math.max(NICHTS, ...t.K.values());
+    const frei = [...t.text].map(nrVon); t.passt = b > NICHTS / 2 && b >= (frei.length ? t.L.reduce((q, L) => q + wahrscheinlich(L, frei), 0) / t.L.length : 0) - FREI; }
+  const setzen = (t, s, p) => { if (s === t.text) t.sicher = Math.max(t.sicher, rund2(p)); else { t.text = s; t.sicher = rund2(p); } }, anteil = (W, b) => { let s = 0; for (const v of W) s += Math.exp(v - b); return 1 / s; };
+  const G = T.filter(t => t.passt), paar = new Map(); let andere = null;
+  if (V.art === 'ls') { const ANDERS = -3, tz = (s, k) => s.replace(new RegExp(`${k}(?=\\${V.tz}\\d+$)`), k === 'A' ? 'B' : 'A'), P = [];   // Paare: gleiche Nummer, einmal A, einmal B
+    for (const a of G) for (const b of G) { if (a === b) continue; const d = Math.hypot(a.x - b.x, (a.y - b.y) * a.r); if (d > 5 * a.h) continue; let best = null, sum = NICHTS;
+      for (const [s, v] of a.K) if (/A\W\d+$/.test(s)) { const w = b.K.get(tz(s, 'A')); if (w == null) continue; sum = plus(sum, v + w); if (!best || v + w > best.w) best = { s, w: v + w }; }
+      if (!best) continue; let ma = NICHTS, mb = NICHTS; for (const v of a.K.values()) ma = plus(ma, v); for (const v of b.K.values()) mb = plus(mb, v); const einzeln = ma + mb + ANDERS;
+      if (best.w > einzeln) P.push({ a, b, s: best.s, p: Math.exp(best.w - plus(sum, einzeln)), d, w: best.w }); }
+    P.sort((p, q) => q.p - p.p || p.d - q.d); for (const { a, b, s, p } of P) if (!paar.has(a) && !paar.has(b)) { paar.set(a, b); paar.set(b, a); setzen(a, s, p); setzen(b, tz(s, 'A'), p); } andere = s => tz(s, 'A'); }
+  for (const t of G) if (!paar.has(t)) { let b = null; for (const e of t.K) if (!b || e[1] > b[1]) b = e; setzen(t, b[0], anteil(t.K.values(), b[1])); }
+  // Jede Nummer gibt es einmal: Bei zwei Schildern mit demselben Text bekommt das unsichere die nächstbeste freie Nummer und gilt als nicht sicher gelesen.
+  // Nur wenn alles andere viel unwahrscheinlicher ist, steht die Nummer wirklich zweimal im Plan.
+  const weg = new Set(); for (const t of [...G].sort((p, q) => q.sicher - p.sicher)) { if (!weg.has(t.text)) { weg.add(t.text); continue; }
+    const b = paar.get(t), a = b && /A\W\d+$/.test(t.text) ? t : b || t, zu = b ? (a === t ? b : t) : null; let best = null;
+    for (const [s, v] of a.K) { if (weg.has(s) || (zu && !/A\W\d+$/.test(s))) continue; const w = zu ? zu.K.get(andere(s)) : 0; if (w == null || (zu && weg.has(andere(s)))) continue; if (!best || v + w > best.w) best = { s, w: v + w }; }
+    const jetzt = (a.K.get(a.text) ?? NICHTS) + (zu ? zu.K.get(zu.text) ?? NICHTS : 0); if (!best || best.w < jetzt - DOPPELT) continue;
+    a.text = best.s; a.sicher = Math.min(a.sicher, 0.5); weg.add(a.text); if (zu) { zu.text = andere(best.s); zu.sicher = a.sicher; weg.add(zu.text); } }
+  for (const t of G) t.sicher = Math.max(t.sicher, MINDEST);   // ein Schild der üblichen Art fällt nicht weg, sondern steht zum Berichtigen
+  return T;
 }
 
 // ---------------------------------------------------------------- Bild
-const helligkeit = (px, i) => px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+const GRAU = [0.299, 0.587, 0.114], helligkeit = (px, i, G = GRAU) => px[i] * G[0] + px[i + 1] * G[1] + px[i + 2] * G[2];
 /** Ausschnitt x0…x1, y0…y1 (einschließlich) um quart × 90° gedreht als Graustufen { g, w, h }; quart = wie oft die Seite im Uhrzeigersinn gedreht werden muss, damit die Schrift aufrecht steht */
-export function ausschnitt(B, x0, y0, x1, y1, quart = 0) {
+export function ausschnitt(B, x0, y0, x1, y1, quart = 0, G = GRAU) {
   x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0)); x1 = Math.min(B.b - 1, Math.round(x1)); y1 = Math.min(B.h - 1, Math.round(y1));
   const b = Math.max(1, x1 - x0 + 1), h = Math.max(1, y1 - y0 + 1), quer = quart % 2 === 1, w2 = quer ? h : b, h2 = quer ? b : h, g = new Float32Array(w2 * h2);
-  for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) { const [sx, sy] = quart === 0 ? [x, y] : quart === 1 ? [y, h - 1 - x] : quart === 2 ? [b - 1 - x, h - 1 - y] : [b - 1 - y, x]; g[y * w2 + x] = helligkeit(B.px, ((y0 + sy) * B.b + x0 + sx) * 4); }
+  for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) { const [sx, sy] = quart === 0 ? [x, y] : quart === 1 ? [y, h - 1 - x] : quart === 2 ? [b - 1 - x, h - 1 - y] : [b - 1 - y, x]; g[y * w2 + x] = helligkeit(B.px, ((y0 + sy) * B.b + x0 + sx) * 4, G); }
   return { g, w: w2, h: h2 };
+}
+/** Gewichte der Farben für ein farbiges Schild: Schwarze Schrift hebt sich in der Farbe des Schilds am deutlichsten ab, die übrigen Farben bringen fast nur Rauschen */
+function gewicht(B, k, f) {
+  const s = [0, 0, 0]; for (let y = 1; y < 8; y++) for (let x = 1; x < 24; x++) { const i = (Math.min(B.h - 1, Math.round((k.y0 + (k.y1 - k.y0) * y / 8) * f)) * B.b + Math.min(B.b - 1, Math.round((k.x0 + (k.x1 - k.x0) * x / 24) * f))) * 4; for (let c = 0; c < 3; c++) s[c] += B.px[i + c]; }
+  const n = s[0] + s[1] + s[2] || 1; return s.map(v => v / n);
 }
 function stufen(n, m) {   // Anteile der Quellzeilen je Zielzeile: verkleinern = Flächenmittel, vergrößern = linear
   const f = n / m, L = [];
@@ -168,6 +234,7 @@ export function zeilen(M, b, h, stehend = false) {
 // ---------------------------------------------------------------- Seite
 /** Sieht der Text nach der Nummer eines Melders oder Lautsprechers aus? (Reihenfolge der Ausschnitte und Drehung) */
 export const NUMMER = /^(?:MG|K|L|LK|LS|LSP|Z|[A-Z/]{2,3})?\d{1,4}[AB]?[/.\-]\d{1,3}(?:[A-Z/]{2,3})?$/;
+const ENG = 0.16;   // dritte Lesung: Schild oben und unten um ein Sechstel beschnitten, die Schrift ist dann größer
 const MINDEST = 0.2;   // darunter ist es keine Schrift
 /** Seite lesen. B = { px: RGBA, b, h }, melden(Anteil 0…1) → [[Text, x, y, h, Farbe, Sicherheit], …] */
 export function seiteLesen(B, netz, melden = () => {}) {
@@ -175,15 +242,18 @@ export function seiteLesen(B, netz, melden = () => {}) {
   const S = teilen(schilder(K)).map(s => ({ ...s, schild: true, a: (s.x1 - s.x0 + 1) / (s.y1 - s.y0 + 1) })).filter(s => (s.a > 1.25 && s.a < 9) || (s.a < 1 / 1.25 && s.a > 1 / 9)); melden(0.15);
   const g = new Uint8Array(K.b * K.h); for (let i = 0; i < g.length; i++) g[i] = helligkeit(K.px, i * 4);
   const M = dunkler(g, K.b, K.h, 14, 0.12), frei = z => !S.some(s => schnitt(s, z) > 0.5 * flaeche(z)), T = [...zeilen(M, K.b, K.h), ...zeilen(M, K.b, K.h, true).map(z => ({ ...z, stehend: true }))].filter(frei).map(z => ({ ...z, a: z.stehend ? 0.3 : 3 })); melden(0.2);
-  const lies = (k, quart) => { const r = k.schild ? 1.5 : 0; return ausschnittLesen(netz, eingabe(ausschnitt(B, (k.x0 - r) * f, (k.y0 - r) * f, (k.x1 + 1 + r) * f, (k.y1 + 1 + r) * f, quart))); };
+  const lesenMit = (k, quart, r, eng = 0) => { const ex = k.a > 1 ? 0 : eng * (k.x1 - k.x0), ey = k.a > 1 ? eng * (k.y1 - k.y0) : 0; return ausschnittLesen(netz, eingabe(ausschnitt(B, (k.x0 - r + ex) * f, (k.y0 - r + ey) * f, (k.x1 + 1 + r - ex) * f, (k.y1 + 1 + r - ey) * f, quart, k.schild ? k.grau ||= gewicht(B, k, f) : GRAU))); };
+  // Schilder zweimal lesen, ohne Rand und etwas enger: der Rahmen liest sich sonst als „1“ oder „L“. Zweimal dasselbe ist sicherer, Verschiedenes unsicher.
+  const lies = (k, quart) => { if (!k.schild) return lesenMit(k, quart, 0); const p = lesenMit(k, quart, -0.7), q = lesenMit(k, quart, 0), L = [p, q, lesenMit(k, quart, -0.7, ENG)]; if (p.text === q.text) return { text: p.text, sicher: rund2(1 - (1 - p.sicher) * (1 - q.sicher)), L };
+    const [v, n] = p.sicher >= q.sicher ? [p, q] : [q, p]; return { text: v.text, sicher: rund2(v.sicher * (1 - n.sicher / 2)), L }; };
   // Drehung der Seite: Stichprobe in allen vier Lagen, es zählt, wo die meisten Nummern herauskommen
   const probe = L => { const n = Math.max(1, Math.floor(L.length / 40)); return L.filter((_, i) => i % n === 0).slice(0, 40); }, P = [...probe(S), ...probe(T)], punkte = [0, 0, 0, 0];
   for (const k of P) for (const q of k.a > 1 ? [0, 2] : [1, 3]) { const e = lies(k, q); if (NUMMER.test(e.text)) punkte[q] += e.sicher; }
   const quart = punkte.indexOf(Math.max(...punkte)), quer = quart % 2 === 0; melden(0.3);
-  const L = [...S, ...T], aus = [];
+  const L = [...S, ...T], aus = [], nachher = [];
   L.forEach((k, i) => { const liegt = (k.a > 1) === quer, q = liegt ? quart : (quart + 1) % 4, e = lies(k, q); if (i % 25 === 0) melden(0.3 + 0.7 * i / L.length);   // quer dazu stehende Schrift läuft auf Plänen von unten nach oben
-    if (!e.text || e.sicher < MINDEST) return; const kurz = Math.min(k.x1 - k.x0, k.y1 - k.y0) + 1;
-    aus.push([e.text, rund((k.x0 + k.x1 + 1) / 2 / K.b), rund((k.y0 + k.y1 + 1) / 2 / K.h), rund((k.schild ? kurz * 0.6 : k.z) / K.b), k.farbe || '', e.sicher]); });
-  melden(1); return aus;
+    const kurz = Math.min(k.x1 - k.x0, k.y1 - k.y0) + 1, o = { ...e, x: rund((k.x0 + k.x1 + 1) / 2 / K.b), y: rund((k.y0 + k.y1 + 1) / 2 / K.h), h: rund((k.schild ? kurz * 0.6 : k.z) / K.b), r: K.h / K.b, farbe: k.farbe || '' }; aus.push(o); if (k.schild) nachher.push(o); });
+  const V = vorlageFinden(nachher); if (V) nachVorlage(nachher, V);
+  melden(1); return aus.filter(o => o.text && o.sicher >= MINDEST).map(o => [o.text, o.x, o.y, o.h, o.farbe, o.sicher]);
 }
-const rund = v => Math.round(v * 1e5) / 1e5;
+const rund2 = v => Math.round(v * 100) / 100, rund = v => Math.round(v * 1e5) / 1e5;

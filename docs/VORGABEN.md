@@ -143,6 +143,11 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Übertragungen haben eine eigene Art je Meldung** (Brand, Störung, Abschaltung, Sabotage, Technik), nicht die Sammelart „ÜE-Meldung“. Was gesteuert wird (Art) und wie geschaltet wird (Ausgang) sind getrennte Felder. Umsetzung: `web/js/steuerarten.js`, `web/js/steuerliste.js`, `web/js/steuerdialog.js`.
 - **Netzteil einer Zentrale:** Es braucht keinen eigenen Typ. Ein Netzteil lässt sich mit einer Zentrale verknüpfen, mit jeder Zentrale einer Anlage höchstens eines. Umsetzung: `web/js/netzzentrale.js`.
 
+### 29.12.2026 – Pläne und Lautsprecher
+- **Pläne kommen gewöhnlich als JPEG oder PDF.** Beides muss gleich gut gehen; Kameraformate sind die Ausnahme.
+- **Aus Plänen Gelesenes ist ein Entwurf:** Es wird erst mit „Übernehmen“ gespeichert, bleibt änderbar, und nicht sicher Gelesenes zeigt das Programm mit Bildausschnitt. Umsetzung: `web/js/planbild.js`, `web/js/planlesen.js`.
+- **Lautsprecherverzeichnis wie Meldegruppenverzeichnis:** einlesen, ausgeben, daraus ein anpassbares Blockschaltbild. Umsetzung: `web/js/lautsprecher.js`, `web/js/lautsprecherui.js`.
+
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.
