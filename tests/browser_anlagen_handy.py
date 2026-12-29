@@ -62,9 +62,9 @@ try:
         L.pruefe(pg.evaluate(SICHTBAR, ".werkzeug select") == 0 and pg.evaluate(SICHTBAR, '[data-a="ueFilterAuf"]') == 1, "Handy: Jahr, Techniker, Filter, Sortierung sind eingeklappt, Knopf „Filter“ ist da")
         L.pruefe(pg.inner_text('[data-a="ueFilterAuf"]').strip() == "Filter", "Knopf heißt „Filter“, solange nichts gewählt ist", pg.inner_text('[data-a="ueFilterAuf"]'))
         pg.click('[data-a="ueFilterAuf"]'); pg.wait_for_timeout(300)
-        L.pruefe(pg.evaluate(SICHTBAR, ".werkzeug select") == 4 and pg.get_attribute('[data-a="ueFilterAuf"]', "aria-expanded") == "true", "Tipp auf „Filter“ zeigt die vier Auswahlfelder")
+        L.pruefe(pg.evaluate(SICHTBAR, ".werkzeug select") == 5 and pg.get_attribute('[data-a="ueFilterAuf"]', "aria-expanded") == "true", "Tipp auf „Filter“ zeigt die fünf Auswahlfelder")
         pg.select_option('select[data-c="ueTech"]', "Bernd Beispiel"); pg.wait_for_timeout(400)
-        L.pruefe(pg.evaluate("document.querySelectorAll('table.ue tbody tr').length") == 1 and pg.evaluate(SICHTBAR, ".werkzeug select") == 4, "Filter wirkt, die Auswahl bleibt offen")
+        L.pruefe(pg.evaluate("document.querySelectorAll('table.ue tbody tr').length") == 1 and pg.evaluate(SICHTBAR, ".werkzeug select") == 5, "Filter wirkt, die Auswahl bleibt offen")
         pg.click('[data-a="ueFilterAuf"]'); pg.wait_for_timeout(300)
         L.pruefe(pg.evaluate(SICHTBAR, ".werkzeug select") == 0 and "1" in pg.inner_text('[data-a="ueFilterAuf"]') and pg.locator('[data-a="ueFilterAuf"].aktiv').count() == 1,
                  "eingeklappt zeigt der Knopf, dass ein Filter gesetzt ist", pg.inner_text('[data-a="ueFilterAuf"]'))
@@ -105,7 +105,7 @@ try:
 
         # ---------- PC: Tabelle wie bisher
         pg.set_viewport_size({"width": 1300, "height": 900}); pg.goto(U.host + "/#/"); pg.wait_for_selector("#ue-suche"); pg.wait_for_timeout(500)
-        L.pruefe(pg.evaluate("!document.querySelector('table.ue').classList.contains('karten')") and pg.evaluate(SICHTBAR, ".werkzeug select") == 4 and pg.evaluate(SICHTBAR, '[data-a="ueFilterAuf"]') == 0
+        L.pruefe(pg.evaluate("!document.querySelector('table.ue').classList.contains('karten')") and pg.evaluate(SICHTBAR, ".werkzeug select") == 5 and pg.evaluate(SICHTBAR, '[data-a="ueFilterAuf"]') == 0
                  and pg.evaluate(SICHTBAR, '[data-a="ueLegende"]') == 0, "PC: Tabelle, Auswahlfelder offen, kein „Filter“- und kein „?“-Knopf")
         tp = pg.locator('table.ue tr[data-anlage="a1"]').inner_text()
         L.pruefe("Termin planen" in tp and "durchgeführt" in pg.inner_text("p.legende") and "Mängel" not in tp, "PC: „Termin planen“ und Legende wie bisher, Marken ohne Zusatzwort", tp)
