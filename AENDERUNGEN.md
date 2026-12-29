@@ -17,6 +17,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 ### Kunden nachträglich zusammenführen (29.12.2026)
 - **Kundenseite › ⋯ › „Mit anderem Kunden zusammenführen …“:** Zwei beliebige Kunden lassen sich zusammenführen, auch mit ganz verschiedenen Namen. Bisher ging das nur in der Klärungsliste bei Kunden, die das Programm selbst als mögliches Doppel fand. Vermutlich gleiche Kunden stehen in der Auswahl oben.
 - **Ein Dialog:** welcher Kunde bleibt, welche Angaben gelten, und „Das passiert“ als Vorschau. Objekte, Anlagen, Verträge, Aufträge, Ansprechpartner und Adressen gehen über; der andere Kunde wird ausgeblendet, nicht gelöscht.
+- **Nichts wird überschrieben:** Gewählt werden nur die Haupt-Angaben. Die andere Anschrift bleibt als weitere Adresse, die andere Nummer als weitere Kunden-Nummer, anderer Name und anderes Kürzel in der Notiz. Das steht an jeder Angabe und in der Vorschau; es gilt auch in der Klärungsliste für zwei vorhandene Kunden.
 - Derselbe Weg steht unter Vorgänge › Klärung als „Kunden zusammenführen …“.
 - **Behoben:** Telefon, E-Mail und Fahrzone des anderen Kunden gingen beim Zusammenführen bisher nicht mit über. Leere Angaben werden jetzt ergänzt, abweichende stehen in der Notiz.
 - Rechte wie bei der Klärungsliste, dazu das Ändern von Kunden-, Objekt- und Anlagendaten.

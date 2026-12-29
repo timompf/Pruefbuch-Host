@@ -268,10 +268,23 @@ function kundenZusammenOps(B, ziel, quelle, ergKunde, ctx, fallId) {
     if (!txt(kq[k]) || txt(kq[k]) === txt(kz[k])) continue;
     if (!txt(kz[k])) { f[k] = kq[k]; t.push(['plus', `${label} ${txt(kq[k])}`]); } else abweichend.push(`${label} ${txt(kq[k])}`);
   }
-  if (abweichend.length) { f.notiz = [f.notiz ?? kz.notiz, `Aus ${kname(kq)}: ${abweichend.join(', ')}`].filter(Boolean).join('\n\n'); t.push(['plus', `in der Notiz: ${abweichend.join(', ')}`]); }
-  if (Object.keys(f).length) { B.op('kunde', ziel, f, 'Kunden zusammengeführt'); B.angaben('', t); }
+  // 29.12.2026: Die Feldwahl bestimmt nur die Haupt-Angaben. Was nicht gewählt ist, bleibt beim Ziel aufgeführt: Anschrift als weitere Adresse, Name und Kürzel in der Notiz (Nummern: „Weitere Kunden-Nrn.“)
+  const bleibt = [], merken = (woher, L) => { if (L.length) f.notiz = [f.notiz ?? kz.notiz, `${woher}: ${L.join(', ')}`].filter(Boolean).join('\n\n'); };
+  const nichtGewaehlt = k => { const L = [];
+    for (const [feld, label] of [['name', 'Name'], ['kz', 'Kürzel']]) if (txt(k[feld]) && !gleich(k[feld], ergKunde[feld])) L.push(`${label} „${txt(k[feld])}“`);
+    if (['strasse', 'plz', 'ort'].some(x => txt(k[x]) && !gleich(k[x], ergKunde[x]))) { const da = f.adressen ?? kz.adressen ?? [];
+      if (!da.some(a => ['strasse', 'plz', 'ort'].every(x => gleich(a[x] || '', k[x] || '')))) f.adressen = [...da, { art: 'Sonstige', name: txt(k.name) || '–', strasse: txt(k.strasse), plz: txt(k.plz), ort: txt(k.ort) }];
+      bleibt.push([`Anschrift ${adrText(k)}`, 'als weitere Adresse']); }
+    return L; };
+  const alt = nichtGewaehlt(kz), neu = [...nichtGewaehlt(kq), ...abweichend];
+  merken('Vor dem Zusammenführen', alt); merken(`Aus ${kname(kq)}`, neu);
+  for (const x of [...alt, ...neu]) bleibt.push([x, 'in der Notiz']);
+  const nrn = (f.nrs || []).filter(x => !kz.nrs?.includes(x)); if (nrn.length) bleibt.push([`Kunden-Nr. ${nrn.join(', ')}`, 'als weitere Nummer']);
+  if (Object.keys(f).length) B.op('kunde', ziel, f, 'Kunden zusammengeführt');
+  B.angaben('', t.filter(x => x[0] === 'plus' && !x[1].startsWith('weitere Kunden-Nr.')));
+  for (const [k, label] of FELDER.kunde) if (k in f && k !== 'nrs' && txt(kz[k])) B.zeile('anders', 'Neue Haupt-Angabe', `${label} „${wertText(f[k]) || '–'}“`);
+  for (const [was, wo] of bleibt) B.zeile('bleibt', 'Bleibt zusätzlich', was, wo);
   B.satz = `Aus zwei Kunden wird einer. Es bleibt ${kname(kz)}.`;
-  const ab = adrBleibt(kundeWerte(kz), ergKunde, kundeWerte(kq)); if (ab) B.zeile('bleibt', 'Bleibt gleich', ab);
   const verschoben = { objekt: [], anlage: [], andere: [], klaerung: [] };
   for (const o of ctx.alle('objekt')) {   // Verbindungen kr_ (1.8.0): beide verbunden → Ziel behält seine Rolle; nur die Quelle → Rolle geht auf das Ziel über
     const vq = ST.kundenDesObjekts(o).find(v => v.kunde === quelle);
