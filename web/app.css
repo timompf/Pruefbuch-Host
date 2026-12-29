@@ -637,6 +637,14 @@ table.k-klaer th,table.k-imp th,table.kl-feld th{white-space:normal;overflow-wra
 .eingepasst.kuerzen>a.aktiv,.eingepasst.kuerzen>button.aktiv,.eingepasst.kuerzen>[aria-current]{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Kennzahlen der Statistik: mehrere je Zeile, auch am Handy */
 .zahlkacheln{grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))}
+a.kachel{color:var(--text);text-decoration:none}a.kachel:hover{border-color:var(--mut)}a.kachel>b{color:var(--blau)}
+.sortkopf{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}.sortkopf:hover{text-decoration:underline}
+#ue-werkzeug>select[data-c=ueTyp]{max-width:9rem}
+#se-auswertung th.zahl,.se-quartale th.zahl{text-align:right}
+/* Statistik am Handy: Sprünge mit 44 px Tippfläche, Quartale ohne Balken als Tabelle */
+@media (max-width:700px),(max-width:960px) and (max-height:480px){#haupt .zahlkacheln{grid-template-columns:repeat(auto-fit,minmax(6.4rem,1fr))}.se-sprung{display:inline-block;padding:12px 14px 12px 0;margin:-12px 0}td.zahl>.se-sprung{min-width:30px}.liste.kompakt:not(.karten) td:has(>.se-sprung){height:44px}.liste.kompakt:not(.karten) tr:has(.se-sprung)>td{vertical-align:middle}.liste.kompakt:not(.karten) td.zahl>.se-sprung{padding:12px 0 12px 14px}.se-quartale .balken{display:none}#ue-werkzeug>select[data-c=ueTyp]{max-width:none}}
+th[aria-sort=descending]>.sortkopf::after{content:" ↓"}th[aria-sort=ascending]>.sortkopf::after{content:" ↑"}
+#ue-wahl{display:flex;flex-wrap:wrap;gap:var(--a2);align-items:center;justify-content:space-between}#ue-wahl>span:first-child{flex:1 1 14rem;min-width:0}
 /* Geltende TAB am Objekt, automatisch abmelden: Hinweis unter der Auswahl statt angehängt */
 .ob-tab label{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%}.ob-tab select{max-width:100%;min-width:0}.ob-tab small{display:block;margin-top:4px}
 /* Wiki: Kategorien als Baum über dem Artikel; am Handy beim Lesen eines Artikels eingeklappt */
