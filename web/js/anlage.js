@@ -36,6 +36,7 @@ import * as SA from './steuerarten.js';
 import * as SD from './steuerdialog.js';
 import * as SL from './steuerliste.js';
 import * as AL from './anlagelisten.js';
+import * as ND from './netzdialog.js';
 const PLAUS_AUF = new Set();
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.plaus) d.open ? PLAUS_AUF.add(d.dataset.plaus) : PLAUS_AUF.delete(d.dataset.plaus); }, true);
 
@@ -560,15 +561,15 @@ export function netzPruefen(d, x, alt = {}) {   // alt: bisheriger Eintrag – u
 /** erstes Feld beim Neuanlegen (Fokus am PC) – Listen mit „Speichern und neu“ */
 export const AL_START = { netz: '#f-ort', steuer: '#f-gruppe', geraeteliste: '#f-kat', bereiche: '#f-name' };
 export async function listenDialog(feld, titel, FELDER, i, vor = {}, dazu = {}) {   // vor: Vorbelegung eines neuen Eintrags · dazu: weitere Felder der Anlage, die mit dem Eintrag gespeichert werden
-  const a = hol(AID), L = [...(a[feld] || [])], GR = a.geraeteliste || [], w0 = i >= 0 ? L[i] : vor, w = feld === 'netz' ? AL.netzWerte(w0, GR) : w0;
+  const a = hol(AID), L = [...(a[feld] || [])], GR = a.geraeteliste || [], w0 = i >= 0 ? L[i] : vor, w = feld === 'netz' ? ND.netzWerte(i >= 0 ? w0 : ND.netzVorgabe(w0, a.typ), GR) : w0;
   const pruef = feld === 'netz' ? (x, d) => netzPruefen(d, x, w) : () => {};
   const gl = feld === 'geraeteliste', st = feld === 'steuer';
-  const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}${st ? SD.steuerHtml(w, steuerRahmen(a, w)) : feld === 'netz' ? AL.gegliedert(AL.netzFelder(FELDER, GR), AL.NETZTEILE, w, felder) : `<div class="raster">${felder(FELDER, w)}</div>`}${feld === 'netz' ? netzRechnungHtml(w) : ''}${gl && F.typInfo(a.typ).steuer ? ueBlockHtml(w) : ''}`, { breit: st || feld === 'netz', start: i >= 0 ? '' : feld === 'steuer' && !w.nr ? '#f-nr' : AL_START[feld],
+  const ok = await dialog(titel, `${st ? SD.steuerHtml(w, steuerRahmen(a, w)) : feld === 'netz' ? ND.netzHtml(FELDER, w, GR, L) : `<div class="raster">${felder(FELDER, w)}</div>`}${gl && F.typInfo(a.typ).steuer ? ueBlockHtml(w) : ''}`, { breit: st || feld === 'netz', start: i >= 0 ? '' : feld === 'steuer' && !w.nr ? '#f-nr' : AL_START[feld],
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button>${i < 0 && AL_START[feld] && !vor.marker ? AL.SPEICHERN_NEU : ''}<button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); let x = st ? SD.steuerLesen(d, w) : gl ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x, d); if (feld === 'netz') x = AL.netzZentralePruefen(x, w, GR, L); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; const neu = i >= 0 ? { ...w, ...x } : { ...vor, ...x }; if (gl) for (const f of ZF_SCHLUESSEL) if (!(f in x)) delete neu[f];   // geleerte Zusatzfelder (auch „Hauptzentrale“) entfallen
+    beiOk: d => { pflicht(d); let x = st ? SD.steuerLesen(d, w) : gl ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x, d); if (feld === 'netz') x = ND.netzZentralePruefen(x, w, GR, L); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; const neu = i >= 0 ? { ...w, ...x } : { ...vor, ...x }; if (gl) for (const f of ZF_SCHLUESSEL) if (!(f in x)) delete neu[f];   // geleerte Zusatzfelder (auch „Hauptzentrale“) entfallen
       if (i >= 0) L[i] = neu; else L.push(neu); const L2 = gl ? hauptzentraleSetzen(L, x.haupt ? x.id : null) : L;
       speichere('anlage', AID, { [feld]: L2, ...dazu, ...wg, ...(gl && x.haupt ? zentraleFelder(a, L2) : {}) }); }
-  }, gl ? geraetSichtbar : st ? SD.steuerBinden : feld === 'netz' ? d => { netzRechnungBinden(d); AL.netzZentraleBinden(d, w, GR, L); } : null);
+  }, gl ? geraetSichtbar : st ? SD.steuerBinden : feld === 'netz' ? d => ND.netzBinden(d, GR) : null);
   if (ok === 'weg' && await frage('Löschen', 'Eintrag wirklich löschen?', 'Löschen')) { L.splice(i, 1); speichere('anlage', AID, { [feld]: gl ? hauptzentraleSetzen(L) : L }); }
   if (ok && ok !== 'weg' && gl && F.typInfo(a.typ).steuer) await ueSteuerungAnlage(w);
   if (ok) UI.neuZeichnen();
@@ -608,20 +609,6 @@ export const NFELD = () => [['ort', 'Standort / Bezeichnung', 'text', { pflicht:
   ['anz', 'Anzahl Akkus', 'zahl'], ['ub', 'Betriebsspannung (V)', 'wahl', { werte: ['12', '24'] }], ['bf', 'Bemessungsfaktor', 'wahl', { werte: ['1', '1,25'] }],
   ['din', 'Geforderte Überbrückungszeit (h)', 'wahl', { werte: hol(AID)?.typ === 'EMA' ? F.listen().emaDin : F.listen().din }], ['ulv', 'Ladespannung laut Hersteller (V)', 'text', { max: 20, platz: 'z. B. 14,4–14,6', hilfe: 'Nur bei abweichenden Netzteilen. Leer = 13,4 bis 13,9 V je 12 V.' }], ['ul', 'Ladespannung (V)', 'zahl'], ['ua', 'Akkuspannung (V)', 'zahl'], ['ir', 'Ruhestrom (mA)', 'zahl'], ['ia', 'Alarmstrom (mA)', 'zahl'],
   ['temp', 'Temperatur (°C)', 'zahl'], ['sich', 'Sicherungsbezeichnung', 'text'], ['bem', 'Bemerkung', 'textlang', { zeilen: 2 }]];
-/** Lastenheft 16.12.2026 (A2): im Netzteil-Dialog unter den Messwerten live die Überbrückungszeit; ohne Alarmstrom der Schalter
- *  „Alarmstrom fehlt: 2 × Ruhestrom ansetzen“ (Feld richtwert, Vorgabe aus). Gleich in der Anlage und im Entwurf der Inbetriebnahme. */
-export const netzRechnungHtml = w => `<input type="hidden" data-k="richtwert" id="nt-rw" value="${w?.richtwert ? 'true' : ''}"><div class="netzrechnung-zeile"><p class="netzrechnung" id="nt-ueb" aria-live="polite"></p>
-  <button type="button" class="b klein schalter" id="nt-rwknopf" aria-checked="false" role="switch">Alarmstrom fehlt: 2 × Ruhestrom ansetzen</button></div>`;
-export function netzRechnungBinden(d) {
-  const rw = d.querySelector('#nt-rw'), k = d.querySelector('#nt-rwknopf'), aus = d.querySelector('#nt-ueb'); if (!rw || !k || !aus) return;
-  const zeigen = () => {
-    const x = lesen(d), iaDa = String(x.ia || '').trim() !== '', an = !!rw.value;
-    k.hidden = iaDa; k.setAttribute('aria-checked', an ? 'true' : 'false');
-    aus.textContent = 'Überbrückungszeit: ' + F.ueberbrueckungText({ ...x, richtwert: an });
-  };
-  k.addEventListener('click', () => { rw.value = rw.value ? '' : 'true'; zeigen(); });
-  d.addEventListener('input', zeigen); d.addEventListener('change', zeigen); zeigen();
-}
 /** Ringdaten der Anlage für Verweise Netzteil → Modul (wie das Blockschaltbild ohne IBN: Import an der Anlage, frühere Inbetriebnahme, Meldegruppen) */
 function ringeAnlage(a) {
   const frueher = liste('pruefung', x => x.anlage === a.id && F.ibnArt(x.art) && x.status !== 'abgebrochen').sort((x, y) => String(y.datum || '').localeCompare(String(x.datum || ''))).map(tnAusPruefung).find(L => L.length) || [];
@@ -997,7 +984,7 @@ A.notizWeg = async el => { if (await frage('Notiz entfernen', 'Diese Notiz entfe
 // Aufträge (Status, Positionen mit Einheit, Stand mit Zeitpunkten, eindeutige Nummer)
 const EINHEITEN = ['Stk.', 'm', 'h', 'Psch.', 'Set', 'Pkg.'];
 const posZeile = (p = {}, i) => `<tr data-pid="${esc(p.pid || '')}"><td><input data-pos="${i}" data-f="anz" inputmode="decimal" size="6" value="${esc(p.anz ?? '')}" aria-label="Anzahl"></td>
-  <td><select data-pos="${i}" data-f="einheit">${EINHEITEN.map(e => `<option ${(p.einheit || 'Stk.') === e ? 'selected' : ''}>${e}</option>`).join('')}</select></td>
+  <td><select data-pos="${i}" data-f="einheit" aria-label="Einheit, Position ${i + 1}">${EINHEITEN.map(e => `<option ${(p.einheit || 'Stk.') === e ? 'selected' : ''}>${e}</option>`).join('')}</select></td>
   <td><input data-pos="${i}" data-f="artikel" value="${esc(p.artikel || '')}" maxlength="150" aria-label="Artikel"></td>
   <td><select data-pos="${i}" data-f="ep" class="pep" aria-label="Art der Position" title="EP = Eventualposition: zählt erst, wenn sie beauftragt ist"><option value="">fest</option><option value="ep" ${p.ep && !p.ep_ok ? 'selected' : ''}>EP</option><option value="ok" ${p.ep && p.ep_ok ? 'selected' : ''}>EP beauftragt</option></select></td>
   <td><button type="button" class="b mini" data-posweg aria-label="Position entfernen">×</button></td></tr>`;
