@@ -140,6 +140,12 @@ const nWeg = s => [...s.recs.values()].filter(r => r.weg).length;
   pruefe(r.ok && s.hol('k2').zusammengefuehrt?.in === 'k1' && !!s.hol('o2').kr_k1, 'verschiedene Namen: trotzdem zusammengeführt', r);
   pruefe(k.telefon === '0511 1' && k.email === 'info@sued.example' && k.fz === '3', 'Telefon des Ziels bleibt, leere Felder (E-Mail, Fahrzone) werden ergänzt', k);
   pruefe(/Telefon 0511 2/.test(k.notiz || ''), 'abweichendes Telefon steht in der Notiz', k.notiz);
+  // 29.12.2026: gewählt werden nur die Haupt-Angaben, alles andere steht weiter beim bleibenden Kunden
+  pruefe(k.name === 'Nordwerk GmbH' && /Hallenbau Süd/.test(k.notiz) && (k.adressen || []).some(a => a.name === 'Hallenbau Süd' && a.strasse === 'Ring 9' && a.plz === '30161' && a.art === 'Sonstige') && k.nrs.includes('2'), 'nicht gewählter Name (Notiz), Anschrift (weitere Adresse) und Nummer bleiben aufgeführt', k);
+  const bl = P.zeilen.filter(z => z[1] === 'Bleibt zusätzlich').map(z => [z[2], z[3]].flat().join(' ')).join(' | ');
+  pruefe(['Hallenbau Süd', 'Kunden-Nr. 2', 'Ring 9', '0511 2'].every(x => bl.includes(x)), 'Vorschau nennt, was zusätzlich erhalten bleibt', P.zeilen);
+  { const s2 = speicherNeu(start); KL.zusammenfuehrenKunden('k1', 'k2', { 'kunde.name': 'rechts', 'kunde.nr': 'rechts', 'kunde.strasse': 'rechts', 'kunde.plz': 'rechts', 'kunde.ort': 'rechts' }, s2, ctxFuer(s2)); const x = s2.hol('k1');
+    pruefe(x.name === 'Hallenbau Süd' && x.strasse === 'Ring 9' && /Nordwerk GmbH/.test(x.notiz) && x.adressen.length === 1 && x.adressen[0].strasse === 'Weg 1' && x.nrs.includes('1'), 'Angaben des anderen gewählt: die bisherigen bleiben ebenfalls aufgeführt', x); }
   const f = s.hol('klP'), d = s.hol('klD');
   pruefe(f.status === 'erledigt' && f.entscheidung?.aktion === 'zusammen' && f.entscheidung.ziel === 'k1' && f.verlauf.length === 1, 'offener Fall zum selben Paar ist erledigt', f);
   pruefe(d.status === 'offen' && JSON.stringify(d.kandidaten) === '["k1","k3"]', 'anderer offener Fall verweist auf den bleibenden Kunden', d);

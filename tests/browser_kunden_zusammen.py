@@ -48,13 +48,13 @@ try:
         # Feldwahl: Name vom anderen; Zielwechsel setzt die Feldwahl zurück
         oeffnen(pg, "k1", "k3")
         pg.click('dialog[open] [data-kz="name"][data-s="q"]')
-        L.pruefe(pg.get_attribute('dialog[open] [data-kz="name"][data-s="q"]', "aria-checked") == "true" and "→ „Hallenservice Beispielstadt“" in pg.inner_text("#kz-passiert"), "Feldwahl wirkt sofort in der Vorschau", pg.inner_text("#kz-passiert"))
+        L.pruefe(pg.get_attribute('dialog[open] [data-kz="name"][data-s="q"]', "aria-checked") == "true" and "Name „Hallenservice Beispielstadt“" in pg.inner_text("#kz-passiert") and "Haupt-Angabe" in pg.inner_text('dialog[open] [data-kz="name"][data-s="q"]') and "bleibt in der Notiz" in pg.inner_text('dialog[open] [data-kz="name"][data-s="z"]'), "Feldwahl wirkt sofort in der Vorschau; die andere Angabe nennt, wo sie bleibt", pg.inner_text("#kz-passiert"))
         pg.check('dialog[open] input[value="k3"]')
         L.pruefe(pg.locator('dialog[open] [data-s="q"][aria-checked="true"]').count() == 0 and "Musterbau Halle" in pg.inner_text("#kz-passiert"), "anderer Kunde bleibt: Vorschau neu, Feldwahl zurückgesetzt")
         pg.check('dialog[open] input[value="k1"]'); pg.click('dialog[open] [data-kz="name"][data-s="q"]')
         pg.click("dialog[open] footer button[value=ok]"); pg.wait_for_selector("dialog[open]", state="detached"); pg.wait_for_timeout(500)
         k1, k3 = hol(pg, "k1"), hol(pg, "k3")
-        L.pruefe(k1["name"] == "Hallenservice Beispielstadt" and k1["strasse"] == "Hauptstr. 1" and k1["nr"] == "1001" and "3003" in k1["nrs"], "Name übernommen, Anschrift und Nummer bleiben, zweite Nummer als weitere", k1)
+        L.pruefe(k1["name"] == "Hallenservice Beispielstadt" and k1["strasse"] == "Hauptstr. 1" and k1["nr"] == "1001" and "3003" in k1["nrs"] and "Musterbau GmbH" in k1["notiz"] and any(a["strasse"] == "Ring 9" for a in k1["adressen"]), "Name übernommen, Anschrift und Nummer bleiben; bisheriger Name, zweite Nummer und Anschrift stehen weiter beim Kunden", k1)
         L.pruefe(k3["zusammengefuehrt"]["in"] == "k1" and hol(pg, "a3")["kunde"] == "k1" and hol(pg, "au3")["kunde"] == "k1" and hol(pg, "o3").get("kr_k1") and not hol(pg, "o3").get("kr_k3"), "Objekt, Anlage und Auftrag hängen am bleibenden Kunden")
         L.pruefe("Lager Ring" in pg.inner_text("#kd-objekte") and pg.url.endswith("#/kunde/k1"), "Kundenseite zeigt das übernommene Objekt")
         # beim Server angekommen: frische Anmeldung in neuem Browser
