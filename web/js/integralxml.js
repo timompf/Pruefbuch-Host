@@ -1,7 +1,8 @@
 // BMA Servicebuch – Hekatron Integral Analysis „Teilnehmerdaten“ / „Subscriberdata“ (XML) (Lastenheft 16.12.2026, 4.2 F1). Rein, ohne Imports.
 // Je SlaveeepromData (SCU = Zentrale, LoopNumber = Zentrale × 100 + Ring) ein Gerät mit TopAddress, ArticleNumber, SerialNumber, SWRelease;
-// darunter die Elemente: Melder/Cmd533Melder (ElementNumber = MG, IndicatorNumber = Melder-Nr.), Ausgang (Steuerung), Eingang/BxEingang.
+// darunter die Elemente: Melder/Cmd533Melder (ElementNumber + 1 = MG, IndicatorNumber = Melder-Nr.), Ausgang (Steuerung), Eingang/BxEingang.
 // Kleiner eigener Tag-Leser (Node kennt keinen DOMParser); 65535 = Element ohne Nummer.
+// 29.12.2026: ElementNumber zählt ab 0 – Zentrale, CSV-Export und DataCenter zählen ab 1 (gleiche Regel wie lib/importe.py › Revisionsliste).
 
 const KOPF_E = ['MG', 'Melder-Nr.', 'Meldertyp', 'Text', 'Primärleitung', 'Melderalter'];
 const FREI = 65535;
@@ -16,6 +17,8 @@ function tags(xml) {
   }
   return out;
 }
+/** Nummer des Elements, wie sie die Zentrale anzeigt */
+const elNr = k => { const n = zahl(k.a.ElementNumber); return n === null || n === FREI ? null : n + 1; };
 const MELDER = /^(Melder|Cmd533Melder)$/, AUSGANG = /^(Ausgang|BxAusgang|BxIomAusgang)$/, EINGANG = /^(Eingang|BxEingang)$/;
 
 const sauber = v => String(v ?? '').replace(/&#x?[0-9a-f]+;/gi, ' ').replace(/\s+/g, ' ').trim();
@@ -51,13 +54,15 @@ export function integralLesen(xml) {
     const sn = String(geraet.a.DecodedSerialNumber || geraet.a.SerialNumber || '').trim(), sw = String(geraet.a.SWRelease || '').trim(), art = String(geraet.a.ArticleNumber || '').trim();
     const info = [sn ? `Seriennummer: ${sn}` : '', sw ? `SW: ${sw}` : '', `Loop: ${loop}`].filter(Boolean).join('\n');
     const x = { zentrale: scu, ring, pos: top, top, adresse: String(top), rolle, typ, ort: '', topologieSicher: true, ...(art ? { artnr: art } : {}), ...(sn ? { seriennr: sn } : {}), ...(sw ? { sw } : {}), info };
-    if (melder.length) { x.mg = zahl(melder[0].a.ElementNumber); x.nr = zahl(melder[0].a.IndicatorNumber) ?? 1; }
-    else if (aus.length) x.nr = zahl(aus[0].a.ElementNumber);
-    else if (ein.length) x.nr = zahl(ein[0].a.ElementNumber);
+    if (melder.length) { x.mg = elNr(melder[0]); x.nr = zahl(melder[0].a.IndicatorNumber) ?? 1; }
+    else if (aus.length) x.nr = elNr(aus[0]);
+    else if (ein.length) x.nr = elNr(ein[0]);
     P.teilnehmer.push(x);
     // 29.12.2026: jeder benutzte Ausgang ist eine Steuerung (BX-REL4 hat vier; Module mit Ein- und Ausgängen)
-    aus.forEach(k => { const p = zahl(k.a.relPos); P.steuerungen.push({ zentrale: scu, nr: String(zahl(k.a.ElementNumber) ?? ''), text: '', ring, pos: top, adresse: String(top), typ, rolle: 'steuerung', anschluss: [`Ring ${ring} · Adresse ${top} · ${typ}`, p !== null ? `Ausgang ${p + 1}` : ''].filter(Boolean).join(' · ') }); });
-    for (const k of melder) { const mg = zahl(k.a.ElementNumber), nr = zahl(k.a.IndicatorNumber) ?? 1; P.rows.push([String(mg), String(nr), '', '', ring, '']); }
+    // relPos zählt die Eingänge mit (BX-IOM: Ausgang auf 1, BX-O2I4: auf 4 und 5) – angezeigt wird der wievielte Ausgang des Moduls es ist
+    const plaetze = kinder.filter(k => AUSGANG.test(k.tag)).map(k => zahl(k.a.relPos)).filter(n => n !== null).sort((a, b) => a - b);
+    aus.forEach(k => { const p = zahl(k.a.relPos) === null ? null : plaetze.indexOf(zahl(k.a.relPos)); P.steuerungen.push({ zentrale: scu, nr: String(elNr(k) ?? ''), text: '', ring, pos: top, adresse: String(top), typ, rolle: 'steuerung', anschluss: [`Ring ${ring} · Adresse ${top} · ${typ}`, p !== null ? `Ausgang ${p + 1}` : ''].filter(Boolean).join(' · ') }); });
+    for (const k of melder) { const mg = elNr(k), nr = zahl(k.a.IndicatorNumber) ?? 1; P.rows.push([String(mg), String(nr), '', '', ring, '']); }
   }
   if (!P.teilnehmer.length) return null;
   P.zentralen.sort((a, b) => a.nr.localeCompare(b.nr, 'de', { numeric: true }));

@@ -24,9 +24,11 @@ class ImportFehler(Exception):
 
 
 def text_aus(b: bytes) -> str:
-    """Text einer Datei: UTF-16 (mit BOM), UTF-8 (auch mit BOM) oder sonst Windows-1252."""
+    """Text einer Datei: UTF-16 (mit oder ohne BOM), UTF-8 (auch mit BOM) oder sonst Windows-1252."""
     if b[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return b.decode("utf-16", "replace")
+    if len(b) > 3 and b[0] and not b[1] and b[2] and not b[3]:   # UTF-16 ohne Kennung am Anfang (DataCenter)
+        return b.decode("utf-16-le", "replace")
     try:
         return b.decode("utf-8-sig")
     except UnicodeDecodeError:
