@@ -1490,6 +1490,9 @@ def stamm_holen(timeout=20):
         if e.code != 401 or not T.offen():
             raise
         x = anfrage("GET", "/api/hub/stamm", timeout=timeout, token=m_hol("hub_token"))      # Daten-Kennwort verfallen (z. B. umgebunden): mit dem Status-Kennwort
+    if not isinstance(x, dict) or not x.get("gebunden") or x["gebunden"] not in [b.get("id") for b in x.get("benutzer") or []]:
+        # Antwort ohne das gebundene Konto (fremder oder alter Dienst unter dieser Adresse): nichts übernehmen, sonst gingen Konten, Anmeldung und Schlüssel verloren
+        raise HostFehler(502, "Der Server hat unvollständige Stammdaten geliefert. Auf dem Gerät bleibt alles unverändert.")
     if m_hol("hub_gebunden") and x.get("gebunden") and x["gebunden"] != m_hol("hub_gebunden"):
         # am Server an ein anderes Konto gebunden: nichts vom bisherigen Konto bleibt auf dem Gerät (Daten, Schlüssel, Mail, Postausgang)
         S.log.warning("Gerät an ein anderes Konto gebunden: lokale Daten werden verworfen")
