@@ -229,9 +229,9 @@ A.esAbschluss = async () => {
   if (revSigFehlt(e)) { toast('Die Revision braucht eine neue Unterschrift des Technikers.', 'fehler'); return; }
   const offenA = liste('aufgabe', x => x.vorgang === e.id && !x.erledigt && !x.weg);   // 1.9.0: Erinnerung an offene Aufgaben der Phase
   const widerspruch = ergebnisHinweis(e);
-  if (!await frage('Einsatz abschließen', [['ok', 'Protokoll steht fest', 'danach nur noch als Revision änderbar'],
-    e.geplantAm && e.datum === e.geplantAm && e.datum < heute() && !inRev(e) && ['achtung', 'Datum prüfen', de(e.datum), 'noch der Tag, an dem der Schritt angelegt wurde'],
-    widerspruch && ['achtung', 'Ergebnis prüfen', widerspruch], termineZeile(e.id), offenA.length && ['achtung', offenA.length === 1 ? 'Offene Aufgabe' : 'Offene Aufgaben', namen(offenA.map(x => x.titel))]], 'Abschließen')) return;
+  if (!await frage('Einsatz abschließen', [['ok', 'Wird gesperrt', 'Protokoll', 'danach nur noch als neue Fassung (Revision) änderbar'],
+    e.geplantAm && e.datum === e.geplantAm && e.datum < heute() && !inRev(e) && ['vorher', 'Datum prüfen', `Eingetragen ist der ${de(e.datum)}`, 'das ist noch der Tag, an dem der Schritt angelegt wurde'],
+    widerspruch && ['vorher', 'Ergebnis prüfen', widerspruch], termineZeile(e.id), offenA.length && ['vorher', 'Noch nicht erledigt', `${offenA.length === 1 ? 'Aufgabe' : 'Aufgaben'} ${namen(offenA.map(x => `„${x.titel}“`))}`]], 'Abschließen')) return;
   for (const mid of e.behoben || []) if (hol(mid)) speichere('mangel', mid, { status: 'behoben', behoben: { datum: [e.datum, hol(mid).datum].filter(Boolean).sort().at(-1), von: e.techniker, bem: `${EARTEN[e.art]}: ${e.titel || ''}`, einsatz: e.id } });
   const schon = new Set((e.neueMaengelIds || []).map(i => hol(i)?.text).filter(Boolean));     // Revision: beim ersten Abschluss angelegte Mängel nicht doppelt
   const neu = String(e.neueMaengel || '').split(/\r?\n/).filter(z => z.trim() && !F.NICHTS.test(z.trim()) && !schon.has(z.trim())).map(z => speichere('mangel', null, { anlage: e.anlage, datum: e.datum, von: e.techniker, text: z.trim(), art: 'Defekt', bezug: { typ: 'frei' }, status: 'offen', quelle: e.art === 'sv' || e.art === 'abnahme' ? 'Sachverständigenprüfung' : EARTEN[e.art], fotos: [] }));

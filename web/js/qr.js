@@ -69,7 +69,7 @@ export function kennungVon(a, anlegen = false) { if (istKennung(a.qr)) return a.
 A.qrSchild = async el => {
   const a = hol(el.dataset.id), k = kennungVon(a, true), firma = F.vorgaben().firma;
   const svg = qrSvg(qrInhalt(k), firma);
-  await dialog('Anlagenkennung (QR)', `<p class="mut">Enthält nur eine zufällige Kennung, keine Kundendaten. Nur berechtigte Benutzer öffnen damit die Anlage.</p>
+  await dialog('Anlagenkennung (QR)', `<p class="mut">Zum Öffnen der Anlage im Servicebuch „QR scannen“ antippen. Der Code enthält keine Kundendaten; die Anlage sehen nur berechtigte Benutzer.</p>
     <div class="qrbild">${svg}</div><p>Kennung: <code>${k}</code></p>`, { knoepfe: `<button type="button" class="b" data-a="qrSvgLaden" data-k="${k}">Als SVG speichern (Gravurschild)</button><button type="button" class="b" data-a="qrDruck" data-k="${k}">Drucken</button><button type="button" class="b primaer" data-zu>Schließen</button>` });
 };
 A.qrSvgLaden = async el => { const { herunterladen } = await import('./kern.js'); herunterladen(`anlagenschild-${el.dataset.k.slice(0, 6)}.svg`, qrSvg(qrInhalt(el.dataset.k), F.vorgaben().firma), 'image/svg+xml'); };

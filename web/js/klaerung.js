@@ -197,7 +197,7 @@ function sammler(ctx) {
   const ops = new Map(), stand = {}, zeilen = [];   // zeilen = „Das passiert“ in Kurzform (folgen.js): [art, stichwort, angabe, zusatz]
   const zeile = (...z) => { zeilen.push(z); };
   // erhält-Angaben eines Datensatzes: ergänzt (vorher leer) und geändert getrennt; wem = '' wenn klar ist, um wen es geht
-  const angaben = (wem, t) => { for (const art of ['plus', 'anders']) { const L = t.filter(x => x[0] === art).map(x => x[1]); if (L.length) zeile(art, art === 'plus' ? 'Ergänzt' : 'Geändert', L.join(' · '), wem); } };
+  const angaben = (wem, t) => { for (const art of ['plus', 'anders']) { const L = t.filter(x => x[0] === art).map(x => x[1]); if (L.length) zeile(art, art === 'plus' ? 'Kommt dazu' : 'Wird geändert', (wem ? wem + ': ' : '') + L.join(', ')); } };
   const braucht = id => { if (id && !(id in stand)) stand[id] = ctx.hol(id)?._v ?? 0; };
   const op = (art, id, felder, grund = '', neu = false) => {
     let o = ops.get(id);
@@ -215,7 +215,7 @@ function feldDiff(alt, erg, felder) {
   const f = {}, t = [];
   for (const [k, label] of felder) {
     if (!(k in erg) || gleich(alt[k], erg[k])) continue;
-    f[k] = erg[k]; t.push(wertText(alt[k]) ? ['anders', `${label} „${wertText(alt[k])}“ → „${wertText(erg[k]) || '–'}“`] : ['plus', `${label} ${wertText(erg[k])}`]);
+    f[k] = erg[k]; t.push(wertText(alt[k]) ? ['anders', `${label} „${wertText(alt[k])}“ → „${wertText(erg[k]) || '–'}“`] : ['plus', k === 'nrs' ? `weitere Kunden-Nr. ${wertText(erg[k])}` : `${label} ${wertText(erg[k])}`]);
   }
   return { f, t };
 }
@@ -227,16 +227,16 @@ const anlagenVonKunde = (kid, ctx) => ST.anlagenDesKunden(kid, ctx.alle('anlage'
 
 /** Kündigung einer Anlage (gleiche Regel wie im Import: vertrag.js) */
 function kuendigen(B, a, ctx, warum) {
-  if (!mitVertrag(a)) { B.zeile('bleibt', 'Bleibt', `Anlage ${aname(a)}`, 'schon ohne Wartungsvertrag'); return; }
+  if (!mitVertrag(a)) { B.zeile('bleibt', 'Bleibt gleich', `Anlage ${aname(a)}`, 'hat schon keinen Wartungsvertrag mehr'); return; }
   B.op('anlage', a.id, kuendigung(a, { datum: ctx.datum, datei: 'Klärungsliste', von: ctx.von }), `Anlage gekündigt (${warum})`);
-  B.zeile('weg', 'Vertrag gekündigt', `Anlage ${aname(a)}`, `bisher: ${a.vertrag || 'leer'}`);
+  B.zeile('weg', 'Wird gekündigt', `Wartungsvertrag der Anlage ${aname(a)}`, `bisher ${a.vertrag ? `„${a.vertrag}“` : 'ohne Angabe'}, Wartungsquartale entfallen`);
 }
 /** Kunde ausblenden (nur einen von zwei behalten): Anlagen mit Vertrag gekündigt, Vermerk ausgeblendet { datum, von, behalten, fall } – nichts gelöscht */
 function ausblenden(B, kid, behalten, ctx, fallId) {
   const k = ctx.hol(kid); if (!k) return;
   for (const a of anlagenVonKunde(kid, ctx)) kuendigen(B, a, ctx, `Kunde ${k.name} ausgeblendet`);
   B.op('kunde', kid, { ausgeblendet: { datum: ctx.datum, von: ctx.von, behalten: behalten || '', fall: fallId || '' } }, 'Kunde ausgeblendet');
-  B.zeile('weg', 'Ausgeblendet', `Kunde ${kname(k)}`, 'nicht gelöscht, behält Objekte, Anlagen und Historie');
+  B.zeile('weg', 'Wird ausgeblendet', `Kunde ${kname(k)}`, 'wird nicht gelöscht und behält Objekte, Anlagen und Historie');
 }
 /** offene Klärungsfälle, die auf `alt` verweisen, auf `neu` umstellen */
 function klaerungenUmhaengen(B, alt, neu, ctx, ohne) {
@@ -250,7 +250,7 @@ function klaerungenUmhaengen(B, alt, neu, ctx, ohne) {
     if (db === alt) f.import = { ...k.import, kunde: { ...k.import.kunde, dbId: neu } };
     B.op('klaerung', k.id, f, 'Verweis umgestellt'); out.push(k.id);
   }
-  if (out.length) B.zeile('geht', 'Geht über', out.length === 1 ? '1 offener Klärungsfall' : `${out.length} offene Klärungsfälle`);
+  if (out.length) B.zeile('geht', 'Wird übertragen', out.length === 1 ? '1 anderer offener Klärungsfall' : `${out.length} andere offene Klärungsfälle`);
   return out;
 }
 
@@ -270,7 +270,8 @@ function kundenZusammenOps(B, ziel, quelle, ergKunde, ctx, fallId) {
   }
   if (abweichend.length) { f.notiz = [f.notiz ?? kz.notiz, `Aus ${kname(kq)}: ${abweichend.join(', ')}`].filter(Boolean).join('\n\n'); t.push(['plus', `in der Notiz: ${abweichend.join(', ')}`]); }
   if (Object.keys(f).length) { B.op('kunde', ziel, f, 'Kunden zusammengeführt'); B.angaben('', t); }
-  const ab = adrBleibt(kundeWerte(kz), ergKunde, kundeWerte(kq)); if (ab) B.zeile('bleibt', 'Bleibt', ab);
+  B.satz = `Aus zwei Kunden wird einer. Es bleibt ${kname(kz)}.`;
+  const ab = adrBleibt(kundeWerte(kz), ergKunde, kundeWerte(kq)); if (ab) B.zeile('bleibt', 'Bleibt gleich', ab);
   const verschoben = { objekt: [], anlage: [], andere: [], klaerung: [] };
   for (const o of ctx.alle('objekt')) {   // Verbindungen kr_ (1.8.0): beide verbunden → Ziel behält seine Rolle; nur die Quelle → Rolle geht auf das Ziel über
     const vq = ST.kundenDesObjekts(o).find(v => v.kunde === quelle);
@@ -288,13 +289,13 @@ function kundenZusammenOps(B, ziel, quelle, ergKunde, ctx, fallId) {
   const on = ctx.alle('objekt').filter(o => verschoben.objekt.includes(o.id)).map(o => `„${o.name || '–'}“`);
   const n = (L, ein, mehr) => L.length ? `${L.length} ${L.length === 1 ? ein : mehr}` : '';
   const rest = verschoben.andere.filter(id => !auftraege.includes(id));
-  B.zeilen.unshift(['geht', 'Geht über', [n(on, 'Objekt', 'Objekte'), n(verschoben.anlage, 'Anlage', 'Anlagen'), n(auftraege, 'Auftrag', 'Aufträge'), n(rest, 'weiterer Eintrag', 'weitere Einträge')].filter(Boolean).join(' · '), namen(on)]);
+  B.zeilen.unshift(['geht', 'Wird übertragen', [n(on, 'Objekt', 'Objekte'), n(verschoben.anlage, 'Anlage', 'Anlagen'), n(auftraege, 'Auftrag', 'Aufträge'), n(rest, 'weiterer Eintrag', 'weitere Einträge')].filter(Boolean).join(', '), on.length ? `${on.length === 1 ? 'Objekt' : 'Objekte'} ${namen(on)}, mit Prüfungen und Mängeln` : '']);
   B.op('kunde', quelle, { zusammengefuehrt: { in: ziel, datum: ctx.datum, von: ctx.von } }, `zusammengeführt in ${kz.name}`);
-  B.zeile('weg', 'Ausgeblendet', kname(kq), 'nicht gelöscht');
+  B.zeile('weg', 'Wird ausgeblendet', `Kunde ${kname(kq)}`, 'wird nicht gelöscht');
   verschoben.klaerung = klaerungenUmhaengen(B, quelle, ziel, ctx, fallId);
   const nv = ctx.alle('stammvorschlag').filter(v => v.status === 'offen' && v.ziel === quelle).length;
-  if (nv) B.zeile('achtung', 'Vorher prüfen', nv === 1 ? '1 offener Änderungsvorschlag geht nicht über' : `${nv} offene Änderungsvorschläge gehen nicht über`, 'Vorgänge › Änderungsvorschläge');
-  B.zeile('achtung', 'Danach prüfen', `Benutzer-Freigaben für ${kname(kq)}`, 'Einstellungen › Benutzer & Rechte');
+  if (nv) B.zeile('vorher', 'Vorher entscheiden', `${nv === 1 ? '1 offener Änderungsvorschlag' : `${nv} offene Änderungsvorschläge`} zu ${kname(kq)}`, `${nv === 1 ? 'wird' : 'werden'} sonst nicht übernommen (Vorgänge › Änderungsvorschläge)`);
+  B.zeile('achtung', 'Danach prüfen', `Benutzer, die nur ${kname(kq)} sehen dürfen, brauchen eine Freigabe für ${kname(kz)}`, 'Einstellungen › Benutzer & Rechte');
   return verschoben;
 }
 /** Ergebnis in eine vorhandene Anlage (und ihr Objekt/ihren Kunden) schreiben – nur Felder, die sich ändern */
@@ -313,19 +314,19 @@ function anlageZielOps(B, aid, erg, gruppen, ctx, { importiert = null, andere = 
     }
     if (importiert) fa.importiert = { ...(a.importiert && typeof a.importiert === 'object' ? a.importiert : {}), zuletzt: importiert };
     if (Object.keys(fa).length) B.op('anlage', aid, fa, 'Klärung: Anlage zusammengeführt');
-    if (t.length) B.angaben(`Anlage ${aname(a)}`, t); else B.zeile('bleibt', 'Bleibt', `Anlage ${aname(a)}`);
-    if ('vertrag' in fa && fa.vertrag === OHNE_VERTRAG) B.zeile('weg', 'Vertrag gekündigt', `Anlage ${aname(a)}`);
+    if (t.length) B.angaben(`Anlage ${aname(a)}`, t); else B.zeile('bleibt', 'Bleibt gleich', `Anlage ${aname(a)}`);
+    if ('vertrag' in fa && fa.vertrag === OHNE_VERTRAG) B.zeile('weg', 'Wird gekündigt', `Wartungsvertrag der Anlage ${aname(a)}`);
   }
   if (gruppen.includes('objekt') && erg.objekt && o) {
     const { f, t } = feldDiff(objektWerte(o), erg.objekt, FELDER.objekt);
     if (o.adresseVomKunden && ['strasse', 'plz', 'ort'].some(k => k in f)) f.adresseVomKunden = false;   // ausdrücklich gewählte Anschrift ist nicht mehr abgeleitet
     if (Object.keys(f).length) { B.op('objekt', o.id, f, 'Klärung: Objekt'); B.angaben(`Objekt „${o.name || '–'}“`, t); }
-    const ab = adrBleibt(objektWerte(o), erg.objekt, andere?.objekt); if (ab) B.zeile('bleibt', 'Bleibt', ab, 'Objekt');
+    const ab = adrBleibt(objektWerte(o), erg.objekt, andere?.objekt); if (ab) B.zeile('bleibt', 'Bleibt gleich', `Objekt: ${ab}`);
   }
   if (gruppen.includes('kunde') && erg.kunde && k) {
     const { f, t } = feldDiff(kundeWerte(k), erg.kunde, FELDER.kunde);
     if (Object.keys(f).length) { B.op('kunde', k.id, f, 'Klärung: Kunde'); B.angaben(`Kunde ${kname(k)}`, t); }
-    const ab = adrBleibt(kundeWerte(k), erg.kunde, andere?.kunde); if (ab) B.zeile('bleibt', 'Bleibt', ab, 'Kunde');
+    const ab = adrBleibt(kundeWerte(k), erg.kunde, andere?.kunde); if (ab) B.zeile('bleibt', 'Bleibt gleich', `Kunde: ${ab}`);
   }
 }
 /** Runde 5 (I-1): eine Kunden-Nr., die die Datei mehrfach vergibt (import.kunde.nrsMehrfach) oder die im Bestand einem anderen Kunden gehört, übernimmt die
@@ -337,7 +338,7 @@ function nrSchutz(werte, alt, kid, fall, ctx, B) {
   const weg = [];
   if (fremd(werte.nr)) { weg.push(werte.nr); werte.nr = txt(alt?.nr); }
   const nrs = Array.isArray(werte.nrs) ? werte.nrs : nrListe(werte.nrs || ''); werte.nrs = nrs.filter(n => { if (fremd(n)) { weg.push(n); return false; } return true; });
-  if (weg.length) B.zeile('achtung', 'Nicht übernommen', `Kunden-Nr. ${[...new Set(weg)].join(', ')}`, 'mehrfach vergeben oder bei einem anderen Kunden');
+  if (weg.length) B.zeile('achtung', 'Nicht übernommen', `Kunden-Nr. ${[...new Set(weg)].join(', ')}`, 'gehört schon einem anderen Kunden oder steht mehrfach in der Datei');
 }
 /** Zeilen eines Import-Falls übernehmen (Änderungsliste wie beim Import, Kunde/Anlage fest entschieden) → Schreibvorgänge in B; Kunden- und
  *  Objektanschriften/-namen des Bestands werden dabei nie geändert (nur über die Feldwahl). → { neuKunde, anlagenNeu, fehler } */
@@ -358,12 +359,12 @@ function zeilenUebernehmen(B, fall, ctx, opt, neuerKunde = null) {
     B.op(o.art, o.id, felder, o.grund, o.op === 'neu');
     if (o.art === 'kunde' && o.op === 'neu' && neuerKunde) continue;   // steht schon als „Neuer Kunde … aus der Datei“ in der Zusammenfassung
     const alt = o.op === 'neu' ? {} : ctx.hol(o.id) || {};
-    if (o.art === 'klaerung') { B.zeile('achtung', 'Neuer Klärungsfall', o.felder.grund || 'aus den Zeilen dieses Falls'); continue; }
-    if (o.op === 'neu') { B.zeile('plus', 'Neu', o.grund.replace(/^neue[rs]? /i, '')); continue; }
-    B.zeile('anders', 'Geändert', Object.keys(o.felder).filter(k => k !== 'importiert' && k !== 'gekuendigt' && k !== 'start').map(k => `${LABEL[k] || k} „${feldText(k, alt[k]) || '–'}“ → „${feldText(k, o.felder[k]) || '–'}“`).join(' · '), o.grund);
+    if (o.art === 'klaerung') { B.zeile('achtung', 'Noch zu klären', o.felder.grund || 'Zeilen dieses Falls', 'kommt als neuer Fall in die Klärungsliste'); continue; }
+    if (o.op === 'neu') { B.zeile('plus', 'Wird angelegt', o.grund.replace(/^neue[rs]? /i, '')); continue; }
+    B.zeile('anders', 'Wird geändert', `${o.grund}: ` + Object.keys(o.felder).filter(k => k !== 'importiert' && k !== 'gekuendigt' && k !== 'start').map(k => `${LABEL[k] || k} „${feldText(k, alt[k]) || '–'}“ → „${feldText(k, o.felder[k]) || '–'}“`).join(', '));
   }
   for (const [id, v] of Object.entries(L.stand)) if (!(id in B.stand)) B.stand[id] = v;
-  if (!L.ops.length) B.zeile('bleibt', 'Bleibt', 'alles schon vorhanden');
+  if (!L.ops.length) B.zeile('bleibt', 'Bleibt gleich', 'Alle Angaben aus der Datei sind schon vorhanden');
   return { neuKunde, anlagenNeu };
 }
 
@@ -379,7 +380,7 @@ export function planen(fall, aktion, { wahl = {}, links = '', richtung = 'links'
   const S = seiten(fall, ctx, { links }), B = sammler(ctx), hol = ctx.hol;
   let ziel = '', was = '', fehler = '';
   const L = S.ids.links, R = S.ids.rechts;
-  if (aktion === 'spaeter') { was = 'Später entscheiden (Fall bleibt offen)'; B.zeile('bleibt', 'Bleibt offen', 'keine Änderung an den Daten'); }
+  if (aktion === 'spaeter') { was = 'Später entscheiden (Fall bleibt offen)'; B.zeile('bleibt', 'Bleibt offen', 'Der Fall steht weiter in der Klärungsliste', 'an den Daten ändert sich nichts'); }
   else if (S.bestand) {
     const lId = S.art === 'kunde' ? L.kunde : L.anlage, rId = S.art === 'kunde' ? R.kunde : R.anlage;
     if (!lId || !rId) return { ok: false, fehler: 'Einer der beiden Datensätze ist nicht mehr vorhanden.' };
@@ -399,7 +400,7 @@ export function planen(fall, aktion, { wahl = {}, links = '', richtung = 'links'
       ziel = behalten;
       if (S.art === 'kunde') { ausblenden(B, weg, behalten, ctx, fall.id); was = `Nur ${aktion} behalten: ${kname(hol(behalten))}; ${kname(hol(weg))} ausgeblendet`; }
       else { kuendigen(B, hol(weg), ctx, 'Klärungsliste: nur die andere behalten'); was = `Nur ${aktion} behalten: Anlage ${aname(hol(behalten))}; ${aname(hol(weg))} gekündigt`; }
-    } else { was = 'Beide behalten (verschiedene Datensätze)'; B.zeile('bleibt', 'Bleibt', 'beide unverändert', 'wird nicht wieder vorgeschlagen'); }
+    } else { was = 'Beide behalten (verschiedene Datensätze)'; B.zeile('bleibt', 'Bleibt gleich', 'Beide Einträge bestehen weiter', 'werden nicht wieder als Doppel vorgeschlagen'); }
   } else if (S.art === 'kunde') {
     const kid = L.kunde, ik = S.rechts.kunde;
     if (aktion === 'zusammen') {
@@ -407,11 +408,11 @@ export function planen(fall, aktion, { wahl = {}, links = '', richtung = 'links'
       const erg = ergebnis(S, wahl); nrSchutz(erg.kunde, S.links.kunde, kid, fall, ctx, B);
       const { f, t } = feldDiff(S.links.kunde, erg.kunde, FELDER.kunde);
       if (Object.keys(f).length) { B.op('kunde', kid, f, 'Klärung: Kunde zusammengeführt'); B.angaben(`Kunde ${kname(hol(kid))}`, t); }
-      else B.zeile('bleibt', 'Bleibt', `Kunde ${kname(hol(kid))}`);
-      const ab = adrBleibt(S.links.kunde, erg.kunde, ik); if (ab) B.zeile('bleibt', 'Bleibt', ab);
+      else B.zeile('bleibt', 'Bleibt gleich', `Kunde ${kname(hol(kid))}`);
+      const ab = adrBleibt(S.links.kunde, erg.kunde, ik); if (ab) B.zeile('bleibt', 'Bleibt gleich', ab);
       const r = zeilenUebernehmen(B, fall, ctx, { kundeFest: kid }); if (r.fehler) fehler = r.fehler;
       ziel = kid; was = `Zusammengeführt mit ${kname(hol(kid))}`;
-    } else if (aktion === 'links') { was = 'Nur vorhanden behalten – importierte Daten verworfen'; B.zeile('weg', 'Verworfen', 'importierte Daten', 'Bestand bleibt unverändert'); ziel = kid || ''; }
+    } else if (aktion === 'links') { was = 'Nur vorhanden behalten – importierte Daten verworfen'; B.zeile('weg', 'Wird verworfen', 'Angaben aus der Datei', 'die vorhandenen Daten bleiben unverändert'); ziel = kid || ''; }
     else {
       // („Nur Import übernehmen“ ersetzt den vorhandenen Kunden – dessen Nr. darf der neue tragen; „Beide behalten“: nie eine Nr. eines anderen Kunden)
       // Abschluss 1.6.0 (Punkt 1c): bei einer früheren Entscheidung dieses Falls („Beide behalten“/„Nur Import übernehmen“) angelegter Kunde – die Zeilen gehen an ihn, kein weiterer Kunde
@@ -419,7 +420,7 @@ export function planen(fall, aktion, { wahl = {}, links = '', richtung = 'links'
       if (rz) {
         const r = zeilenUebernehmen(B, fall, ctx, { kundeFest: rz }); if (r.fehler) fehler = r.fehler;
         ziel = rz;
-        B.zeilen.unshift(['geht', 'Geht an', `Kunde ${kname(hol(rz))}`, 'bei der früheren Entscheidung angelegt']);
+        B.zeilen.unshift(['geht', 'Wird zugeordnet', `Angaben aus der Datei zu Kunde ${kname(hol(rz))}`, 'er wurde bei einer früheren Entscheidung schon angelegt']);
         if (aktion === 'rechts' && kid && kid !== rz && !hol(kid).ausgeblendet && !fehler) ausblenden(B, kid, rz, ctx, fall.id);
         was = aktion === 'rechts' ? `Nur Import übernommen: Kunde ${kname(hol(rz))} (früher angelegt)${kid && kid !== rz ? `; ${kname(hol(kid))} ausgeblendet` : ''}` : `Beide behalten: Kunde ${kname(hol(rz))} (früher angelegt)`;
       } else {
@@ -427,7 +428,7 @@ export function planen(fall, aktion, { wahl = {}, links = '', richtung = 'links'
       const r = zeilenUebernehmen(B, fall, ctx, { kundeFest: 'neu', name: ik.name }, ikS);
       if (r.fehler) fehler = r.fehler; else if (!r.neuKunde) fehler = 'Aus den Zeilen entsteht kein neuer Kunde (keine Anlage zum Anlegen).';
       ziel = r.neuKunde || '';
-      B.zeilen.unshift(['plus', 'Neu', `Kunde ${kname(ik)}`, adrText(ik) || 'ohne Anschrift']);
+      B.zeilen.unshift(['plus', 'Wird angelegt', `Kunde ${kname(ik)}`, adrText(ik) || 'ohne Anschrift']);
       if (aktion === 'rechts' && kid && !fehler) ausblenden(B, kid, r.neuKunde, ctx, fall.id);
       was = aktion === 'rechts' ? `Nur Import übernommen: neuer Kunde ${kname(ik)}${kid ? `; ${kname(hol(kid))} ausgeblendet` : ''}` : `Beide behalten: neuer Kunde ${kname(ik)}`;
       }
@@ -439,10 +440,10 @@ export function planen(fall, aktion, { wahl = {}, links = '', richtung = 'links'
       const erg = ergebnis(S, wahl), an = fall.import?.anlage || {};
       anlageZielOps(B, aid, erg, S.gruppen, ctx, { importiert: { datei: fall.quelle?.datei || '', datum: ctx.datum, zeile: an.zeile ?? fall.zeilen?.[0] ?? null }, andere: S.rechts });
       ziel = aid; was = `Zusammengeführt mit Anlage ${aname(hol(aid))}`;
-    } else if (aktion === 'links') { was = 'Nur vorhanden behalten – importierte Anlage verworfen'; B.zeile('weg', 'Verworfen', 'importierte Anlage', 'Bestand bleibt unverändert'); ziel = aid || ''; }
+    } else if (aktion === 'links') { was = 'Nur vorhanden behalten – importierte Anlage verworfen'; B.zeile('weg', 'Wird verworfen', 'Anlage aus der Datei', 'die vorhandenen Daten bleiben unverändert'); ziel = aid || ''; }
     else {
       const kf = S.kid || 'neu';
-      if (!S.kid) B.zeile('plus', 'Neu', `Kunde ${kname(S.rechts.kunde)}`);
+      if (!S.kid) B.zeile('plus', 'Wird angelegt', `Kunde ${kname(S.rechts.kunde)}`);
       const r = zeilenUebernehmen(B, fall, ctx, { kundeFest: kf, nurAnlage: true });
       if (r.fehler) fehler = r.fehler; else if (!r.anlagenNeu) fehler = 'Die Anlage aus der Datei lässt sich nicht anlegen (Anlagentyp unbekannt oder ausgelassen).';
       const neu = B.liste().find(o => o.art === 'anlage' && o.op === 'neu');
@@ -458,13 +459,13 @@ export function planen(fall, aktion, { wahl = {}, links = '', richtung = 'links'
   B.op('klaerung', fall.id, aktion === 'spaeter' ? { verlauf: [...(fall.verlauf || []), eintrag] }
     : { status: 'erledigt', entscheidung: { aktion, datum: ctx.zeit || ctx.datum, von: ctx.von || '', ziel, text: was }, verlauf: [...(fall.verlauf || []), eintrag],
       ...(!S.bestand && S.art === 'kunde' && (aktion === 'beide' || aktion === 'rechts') && ziel ? { realisiert: ziel } : {}) }, `Klärungsfall: ${was}`);   // Punkt 1c: angelegter Kunde gemerkt
-  return { ok: true, ops: B.liste(), stand: B.stand, zeilen: B.zeilen, texte: B.texte, ziel, was };
+  return { ok: true, ops: B.liste(), stand: B.stand, satz: B.satz || '', zeilen: B.zeilen, texte: B.texte, ziel, was };
 }
 /** zusammengeführte (historienlose) Anlage bleibt erhalten: ehemalig + zusammengefuehrt { in, datum, von } */
 function quelleAnlage(B, quellId, zielId, ctx, fallId) {
   const q = ctx.hol(quellId), z = ctx.hol(zielId);
   B.op('anlage', quellId, { ehemalig: true, zusammengefuehrt: { in: zielId, datum: ctx.datum, von: ctx.von } }, `zusammengeführt in ${z.bez || zielId}`);
-  B.zeile('weg', 'Ausgeblendet', `Anlage ${aname(q)}`, 'als ehemalig, nicht gelöscht');
+  B.zeile('weg', 'Wird ausgeblendet', `Anlage ${aname(q)}`, 'gilt als ehemalig, wird nicht gelöscht');
   return klaerungenUmhaengen(B, quellId, zielId, ctx, fallId);
 }
 /** Entscheidung ausführen: planen und ganz oder gar nicht schreiben → { ok, texte, zahlen, ziel } | { ok: false, fehler } */
@@ -489,9 +490,9 @@ export function planenKunden(zielId, quellId, felderWahl, ctx = {}) {
   if (paar) {
     const was = `Zusammengeführt: ${kname(kq)} in ${kname(kz)}`, datum = ctx.zeit || ctx.datum, von = ctx.von || '';
     B.op('klaerung', paar.id, { status: 'erledigt', entscheidung: { aktion: 'zusammen', datum, von, ziel: zielId, text: was }, verlauf: [...(paar.verlauf || []), { datum, von, was, aktion: 'zusammen' }] }, `Klärungsfall: ${was}`);
-    B.zeile('ok', 'Klärungsfall', 'damit entschieden');
+    B.zeile('ok', 'Wird erledigt', 'Klärungsfall zu diesen beiden Kunden');
   }
-  return { ok: true, ops: B.liste(), stand: B.stand, zeilen: B.zeilen, texte: B.texte, verschoben };
+  return { ok: true, ops: B.liste(), stand: B.stand, satz: B.satz || '', zeilen: B.zeilen, texte: B.texte, verschoben };
 }
 /** Zwei vorhandene Kunden zusammenführen und schreiben → { ok, verschoben: {objekt, anlage, andere, klaerung}, texte } | { ok: false, fehler } */
 export function zusammenfuehrenKunden(zielId, quellId, felderWahl, speicher, ctx = {}) {

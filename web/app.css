@@ -558,10 +558,11 @@ ul.kl-verlauf li{padding:var(--a1) 0;border-bottom:1px solid var(--linie)}ul.kl-
 @media (max-width:700px),(max-width:960px) and (max-height:480px){.kz-karten{grid-template-columns:minmax(0,1fr)}.kz-feld{grid-template-columns:repeat(2,minmax(0,1fr))}.kz-feld>b{grid-column:1/-1}}
 /* Folgen einer Aktion (folgen.js): Zeichen · Stichwort · kurze Angabe */
 ul.folgen{list-style:none;margin:0 0 var(--a3);padding:0;border:1px solid var(--linie);border-radius:7px}
-ul.folgen>li{display:grid;grid-template-columns:1.5rem 9.5rem minmax(0,1fr);gap:0 var(--a2);align-items:start;padding:var(--a1) var(--a3);margin:0}ul.folgen>li+li{border-top:1px solid var(--linie)}
+ul.folgen>li{display:grid;grid-template-columns:1.5rem 11rem minmax(0,1fr);gap:0 var(--a2);align-items:start;padding:var(--a1) var(--a3);margin:0}ul.folgen>li+li{border-top:1px solid var(--linie)}
 .fo-z{display:inline-flex;align-items:center;justify-content:center;width:1.4rem;height:1.4rem;border-radius:50%;font-weight:700;line-height:1;background:var(--grau-h);color:var(--mut)}
-.fo-geht .fo-z,.fo-anders .fo-z{background:var(--blau-h);color:var(--blau)}.fo-plus .fo-z,.fo-ok .fo-z{background:var(--gruen-h);color:var(--gruen)}.fo-achtung .fo-z{background:var(--gelb-h);color:var(--gelb)}
-.fo-w,.fo-w>span{display:block;min-width:0;overflow-wrap:anywhere}.fo-w>span+span{margin-top:var(--a1)}.fo-w small{color:var(--mut)}.fo-w small::before{content:'· '}
+.fo-geht .fo-z,.fo-anders .fo-z,.fo-schritt .fo-z{background:var(--blau-h);color:var(--blau)}.fo-plus .fo-z,.fo-ok .fo-z{background:var(--gruen-h);color:var(--gruen)}.fo-achtung .fo-z,.fo-vorher .fo-z{background:var(--gelb);color:var(--flaeche)}ul.folgen>.fo-achtung,ul.folgen>.fo-vorher{background:var(--gelb-h)}
+ul.folgen>li:first-child{border-radius:6px 6px 0 0}ul.folgen>li:last-child{border-radius:0 0 6px 6px}ul.folgen>li:only-child{border-radius:6px}
+.fo-w,.fo-w>span{display:block;min-width:0;overflow-wrap:anywhere}.fo-w>span+span{margin-top:var(--a1)}.fo-w small{color:var(--mut);font-size:.92em}
 @media (max-width:700px),(max-width:960px) and (max-height:480px){ul.folgen>li{grid-template-columns:1.5rem minmax(0,1fr)}.fo-w{grid-column:2}}
 #kl-naechster{margin-left:auto}
 table.liste.karten.kl-feld{table-layout:auto}
