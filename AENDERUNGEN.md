@@ -13,6 +13,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Ergänzt an anderer Stelle:** Eine Zentrale bringt ihr internes Netzteil mit, eine weitere bekommt die nächste Nummer, eine ÜE schaltet die Übertragung der Anlage ein.
 - **Behoben:** „Nicht vorhanden“ gesetzte Punkte fehlten im Protokoll einer abgeschlossenen Prüfung.
 - **Barrierefreiheit:** Techniker-Auswahl der Termine und Zeile „Abschnitte“ am Handy haben passende Namen für Vorlesehilfen.
+- **Wartungsfelder Q1 bis Q4:** Die kleine Beschriftung ist hell und dunkel besser lesbar.
 - Dateien: `web/js/geraetetabelle.js`, `web/js/geraetewahl.js`, `web/js/punktgeraete.js` (neu), `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/anlagelisten.js`, `web/js/fach.js`, `web/js/pruefung.js`, `web/js/ibn.js`, `web/js/dokument.js`, `web/js/listen.js`, `web/js/auftragsnav.js`, `web/js/app.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`; Tests `tests/geraetewahl_test.mjs`, `tests/punktgeraete_test.mjs`, `tests/browser_geraetetabelle.py`.
 
 ### Steuerungen und Steuergruppen (29.12.2026)
