@@ -5,6 +5,15 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Steuerungen und Steuergruppen (29.12.2026)
+- **Übersicht der Steuergruppen neu:** je Gruppe eine Zeile mit Nummer, Art, Auslöser, Ausgang und letzter Prüfung, geordnet nach Art. **Ein Klick klappt die Einzelheiten auf** und öffnet nicht mehr das Bearbeiten; „Bearbeiten“ und „Kopieren“ sind Knöpfe darin. „Angaben fehlen“ zeigt unvollständige Gruppen, ab zehn Gruppen gibt es eine Suche. Gleich in Anlagentechnik und Vorgang.
+- **Neue Steuerungsarten in Gruppen**, darunter eigene Arten für Übertragung Brand, Störung, Abschaltung, Sabotage und Technik. Ältere Einträge „ÜE-Meldung“ zeigt das Programm nach ihrer Meldung an. Eigene Arten: Einstellungen › Kataloge › Auswahllisten.
+- **Ausgang:** potentialfrei, 24 V, 12 V, 230 V schaltend oder Bus/Schnittstelle, dazu Strom, Kontaktart, Arbeits- oder Ruhestrom, Leitungsüberwachung, Rückmeldung, Nummer an der Zentrale und Ziel der Meldung. Der Dialog zeigt nur passende Felder.
+- **Import:** Esser, Hekatron, Hertek, Notifier NF und INSPIRE liefern je nach Datei Nummer, Art, Auslöser, Ausgang und Anschluss. Bekannte Auslöser kommen in die Steuermatrix. An vorhandenen Gruppen füllt der Import nur leere Felder.
+- **Übertragungsgeräte:** Die Meldung „Störung“ bekommt beim Anlegen gleich ihre Zuordnung in der Steuermatrix.
+- Wartung, Protokoll und Dokumente zeigen Nummer, Auslöser und Ausgang der Steuergruppe.
+- Dateien: `web/js/steuerarten.js`, `web/js/steuerdialog.js`, `web/js/steuerliste.js` (neu), `web/js/steuergruppen.js`, `web/js/sgkarte.js`, `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/importe.js`, `web/js/importzusammen.js`, `web/js/esserbericht.js`, `web/js/datacenter.js`, `web/js/integralxml.js`, `lib/importe.py`, `web/js/pruefung.js`, `web/js/protokoll.js`, `web/js/dokument.js`, `web/js/steuermatrixui.js`, `web/js/einstellungen.js`, `web/sw.js`, `web/app.css`, `web/wiki.json`
+
 ## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
 
 **Diese Version noch einmal von Hand installieren: zuerst der Server, danach App und Laptops.** Ab dann aktualisieren sich alle selbst, sobald eine Version freigegeben ist.

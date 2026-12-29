@@ -1069,12 +1069,32 @@ tr.zeilenklick,[data-zeilenklick]{cursor:pointer}tr.zeilenklick:focus-visible,[d
 .sm-steuer{max-height:14em;overflow:auto;display:flex;flex-direction:column}
 .sm-feld{display:inline-flex;align-items:center;gap:2px;margin:2px 6px 2px 0}.sm-feld .kurz{width:5.5em}
 input.unbekannt{outline:2px dashed #c77700}
-/* Lastenheft 16.12.2026 (3.1 B1): Steuergruppen als Karten */
-.sg-karten{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-@media (max-width:1100px){.sg-karten{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:700px),(max-width:960px) and (max-height:480px){.sg-karten{grid-template-columns:minmax(0,1fr)}}
-.sg-karte{display:flex;flex-direction:column;gap:4px;margin:0}.sg-karte .sg-kopf[role=button]{cursor:pointer}
-.sg-karte .sg-fuss{margin-top:auto;padding-top:6px;border-top:1px solid var(--linie)}
+/* Steuergruppen als Liste (Vorgabe Timon 29.12.2026): je Gruppe eine Zeile, Klick klappt die Einzelheiten auf; schmal (Handy, „Nebeneinander“) untereinander */
+.sl{container-type:inline-size;--sl-spalten:minmax(0,2.3fr) minmax(0,1.5fr) minmax(0,1.6fr) minmax(0,1.2fr) 1rem}
+.sl-kopfzeile,.sl-kopf{display:grid;grid-template-columns:var(--sl-spalten);gap:4px 14px;align-items:start;padding:9px 12px}
+.sl-kopfzeile{font-size:.86rem;font-weight:600;color:var(--mut);padding-block:4px}
+.sl-gruppe>h3{margin:12px 0 4px}.sl-gruppe>h3 small{font-weight:400}
+.sl-kopfzeile+.sl-gruppe>h3{margin-top:2px}
+.sl-liste{list-style:none;margin:0;padding:0;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius)}
+.sl-zeile+.sl-zeile{border-top:1px solid var(--linie)}
+.sl-kopf{width:100%;min-height:44px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:var(--radius)}
+.sl-kopf:focus-visible{outline-offset:-2px}
+@media (hover:hover){.sl-kopf:hover{background:color-mix(in srgb,var(--text) 6%,var(--flaeche))}}
+.sl-kopf>span{min-width:0;overflow-wrap:anywhere}.sl-name small{display:block;font-size:.86rem}
+.sl-nr{color:var(--mut);font-variant-numeric:tabular-nums;margin-right:2px}
+.sl-zelle{font-size:.93rem;position:relative}.sl-titel{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.sl-zelle small{white-space:nowrap}
+.sl-offen{color:var(--gelb)}
+.sl-pfeil{width:9px;height:9px;margin:5px 3px 0;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.sl-kopf[aria-expanded=true] .sl-pfeil{transform:rotate(-135deg);margin-top:10px}
+.sl-mehr{padding:2px 12px 12px}.sl-daten{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:8px 14px;margin:6px 0}.sl-daten dt{color:var(--mut);font-size:.86rem}.sl-daten dd{margin:0;overflow-wrap:anywhere}.sl-orte{margin:8px 0}.sl-orte .schlicht{columns:16rem;column-gap:14px}.sl-mehr .sl-orte ul.schlicht:not(.kd-liste)>li{break-inside:avoid;border:0;padding:3px 0}.sl-knoepfe{margin-top:10px}.sl-knoepfe .gefahr{margin-left:auto}.sl-liste:last-child{margin-bottom:10px}
+.sl-weg .sl-name b{text-decoration:line-through}
+.sl .b.schalter[aria-pressed=true]{background:var(--akzent);border-color:var(--akzent);color:var(--akzent-t)}
+@container (max-width:680px){.sl-kopfzeile{display:none}.sl-kopf{grid-template-columns:minmax(0,1fr) 1rem}.sl-name{grid-column:1}.sl-zelle{grid-column:1;display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:0 8px}.sl-titel{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;color:var(--mut)}.sl-pfeil{grid-column:2;grid-row:1}.sl-knoepfe .b{min-height:44px;margin-left:0}.sl-werkzeug .b{min-height:44px}}
+/* Dialog „Steuergruppe“: gegliedert, Felder je nach Art und Ausgang */
+.sd{display:grid;gap:14px}.sd-teil{border:0;padding:0;margin:0;min-width:0}.sd-teil[hidden],.sd .feld[hidden]{display:none}.sd-teil>legend{font-weight:700;padding:0;margin-bottom:6px}
+.sd-teil+.sd-teil{border-top:1px solid var(--linie);border-radius:0;padding-top:4px}.sd-teil+.sd-teil>legend{float:left;width:100%;padding-top:8px}.sd-teil+.sd-teil>.raster{clear:both}
+#sg-vorschlag .sg-angaben{margin:4px 0 0 1.6em;color:var(--mut);overflow-wrap:anywhere}
+.sg-zeile .sg-info{display:block;font-weight:400}
 
 /* ===== Befunde Teil E vom 18.12.2026, Paket 2 (E1): Übersicht am Handy – kompakte Karte, Filter hinter einem Knopf, Legende hinter „?“ ===== */
 .nur-karte,#ue-werkzeug>.ue-filterknopf,#ue-werkzeug>.ue-legknopf{display:none}

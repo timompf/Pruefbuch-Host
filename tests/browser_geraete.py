@@ -172,8 +172,8 @@ try:
             L.pruefe(sorted(x["gruppe"] for x in es) == ["Klappe Nord", "Steuerung Aufzug <i>"], "Haken: je Bezeichnung eine Steuergruppe im Entwurf, keine Dublette zu Bestand („Lüftung“) oder Entwurf", es)
             sa = [x for x in es if x["gruppe"] == "Steuerung Aufzug <i>"][0]; kn = [x for x in es if x["gruppe"] == "Klappe Nord"][0]
             L.pruefe(sa["art"] == "Sonstiges" and str(sa.get("anz")) == "2" and "anz" not in kn and sa.get("id"), "Steuergruppe im Entwurf: Art Sonstiges, Anzahl übernommen, ohne Anzahl kein Feld anz", es)
-            reiter_klicken(pg, '#ia-reiter [data-r="steuer"]'); pg.wait_for_selector('table[data-liste="steuer"]')
-            L.pruefe("Steuerung Aufzug <i>" in pg.inner_text('table[data-liste="steuer"]') and "Klappe Nord" in pg.inner_text('table[data-liste="steuer"]'), "Steuergruppe steht sofort in der Liste Steuergruppen der IBN (maskiert)")
+            reiter_klicken(pg, '#ia-reiter [data-r="steuer"]'); pg.wait_for_selector('#sg-uebersicht')
+            L.pruefe("Steuerung Aufzug <i>" in pg.inner_text('#sg-uebersicht') and "Klappe Nord" in pg.inner_text('#sg-uebersicht'), "Steuergruppe steht sofort in der Liste Steuergruppen der IBN (maskiert)")
             pg.goto(U.host + "/#/ibn/" + pid); ibn_zu(pg, "dokumentation"); pg.click('#dk-bsb [data-art="zentrale"]'); pg.wait_for_selector("dialog[open] #bo-cat7"); ok(pg)
             warte(pg, "location.hash.startsWith('#/dokument/') && !location.hash.includes('%s')" % d1); d2 = pg.evaluate("location.hash.split('/')[2].split('?')[0]"); pg.wait_for_selector("#bsb-editor")
             n2 = hol(pg, d2)
@@ -189,8 +189,8 @@ try:
             L.pruefe(len(neu) == 1 and neu[0]["art"] == "Sonstiges" and str(neu[0].get("anz")) == "2" and neu[0].get("id"), "Modul mit Haken: Steuergruppe (Bezeichnung, Sonstiges, Anzahl)", st)
             L.pruefe(len([x for x in st if x["gruppe"].strip().lower() == "lüftung"]) == 1 and not any(x["gruppe"] == "Koppler ohne Haken" for x in st) and len(st) == 3, "Abschluss übernimmt die Entwurfs-Steuergruppen: vorhandene nicht doppelt, Modul ohne Haken keine Steuergruppe", st)
             L.pruefe(hol(pg, alt_id)["bild"] == alt_json[0] and hol(pg, alt_id)["bloecke"] == alt_json[1], "gespeichertes Blockschaltbild nach allem unverändert")
-            pg.goto(U.host + "/#/anlage/a2/technik/steuer"); pg.wait_for_selector("#sg-karten")   # 16.12.2026 (3.1 B1): Karten
-            L.pruefe("Steuerung Aufzug <i>" in pg.inner_text("#sg-karten"), "Steuergruppe in der Anlagentechnik, maskiert")
+            pg.goto(U.host + "/#/anlage/a2/technik/steuer"); pg.wait_for_selector("#sg-uebersicht")   # 29.12.2026: Übersicht statt Karten
+            L.pruefe("Steuerung Aufzug <i>" in pg.inner_text("#sg-uebersicht"), "Steuergruppe in der Anlagentechnik, maskiert")
         if teil("technik"):
             # Anlagentechnik › Geräteaufstellung (ohne IBN): ÜE-Gerät setzt ue, Haken legt eine Steuergruppe der Anlage an
             def geraet(kat, bez, unterart="", anz="", haken=False):
@@ -266,7 +266,7 @@ try:
             pg.wait_for_selector("#mi-ibn"); L.pruefe("Inspire" in pg.inner_text("#mi-vorschau"), "Inspire-Zip über den Server gelesen", pg.inner_text("#mi-vorschau")[:200])
             ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
             pr = hol(pg, pid)
-            L.pruefe(pr.get("sgv") and len(pr["sgv"]["gruppen"]) == 2, "Vorschlag an der Prüfung gemerkt (sgv, zwei Gruppen)", pr.get("sgv"))
+            L.pruefe(pr.get("sgv") and [g["art"] for g in pr["sgv"]["gruppen"]] == ["Sirene/Akustik", "Brandschutzklappe", "Übertragung Brand", "Übertragung Störung", "Feuerwehr-Schlüsseldepot"], "Vorschlag an der Prüfung gemerkt (sgv; seit 29.12.2026 auch die Ausgänge der Übertragungskarte)", pr.get("sgv"))
             L.pruefe(not eintraege(pg, pid, "steuer"), "bis zum „Übernehmen“ keine neue Steuergruppe im Entwurf")
             warte_tn(pg, pid, 2)
             tn = {k: v for k, v in hol(pg, pid).items() if k.startswith("tn_")}
@@ -279,7 +279,7 @@ try:
             for i in gid(): pg.check('#sg-vorschlag [data-sgwahl="%s"]' % i)
             pg.click('#sg-vorschlag [data-a="sgZusammen"]'); warte(pg, "document.querySelectorAll('#sg-vorschlag [data-sgwahl]').length === 1")
             v = hol(pg, pid)["sgv"]["gruppen"]
-            L.pruefe(len(v) == 1 and len(v[0]["mitglieder"]) == 3, "zwei Gruppen zusammengelegt", v)
+            L.pruefe(len(v) == 1 and len(v[0]["mitglieder"]) == 6, "alle Gruppen zusammengelegt", v)
             # Signalgeber „Sirene OG“ herausnehmen (Aufteilen) → eigene Gruppe
             k_og = pg.evaluate("() => [...document.querySelectorAll('#sg-vorschlag [data-sgm]')].find(c => c.closest('li').textContent.includes('Sirene OG')).dataset.sgm")
             pg.check('#sg-vorschlag [data-sgm="%s"]' % k_og); pg.click('#sg-vorschlag [data-a="sgAufteilen"]')
@@ -293,7 +293,7 @@ try:
             pg.select_option('#sg-vorschlag select[data-sgk="%s"]' % k_eg, v[1]["id"])
             warte(pg, "(() => { const t = document.querySelector('#sg-vorschlag'); return t && t.querySelectorAll('[data-sgwahl]').length === 2; })()")
             v = hol(pg, pid)["sgv"]["gruppen"]
-            L.pruefe(len(v) == 2 and sorted(len(g["mitglieder"]) for g in v) == [1, 2] and k_eg in v[1]["mitglieder"], "Signalgeber verschoben", v)
+            L.pruefe(len(v) == 2 and sorted(len(g["mitglieder"]) for g in v) == [2, 4] and k_eg in v[1]["mitglieder"], "Signalgeber verschoben", v)
             # Gruppe der Klappe umbenennen, Art ändern
             pg.fill('#sg-vorschlag input[data-f="gruppe"][data-id="%s"]' % v[0]["id"], "Klappen <b>OG</b>"); pg.press('#sg-vorschlag input[data-f="gruppe"][data-id="%s"]' % v[0]["id"], "Tab")
             warte(pg, "true"); pg.select_option('#sg-vorschlag select[data-f="art"][data-id="%s"]' % v[0]["id"], "Brandschutzklappe")
@@ -353,13 +353,13 @@ try:
             L.pruefe(len(felder_pg) == 2 and all(k.startswith("el_steuer_sg") for k in felder_pg), "zweimal „Übernehmen“ auf zwei Sitzungen: genau ein Feld el_steuer_sg… je Gruppe", felder_pg)
             L.pruefe(felder_db == felder_pg, "am Server dieselben zwei Felder", felder_db)
             st = sorted(eintraege(pg, pid, "steuer"), key=lambda x: x["anz"])
-            L.pruefe(len(st) == 2 and [x["anz"] for x in st] == [1, 2] and st[0]["orte"] == "Klappe Lüftung OG" and st[0]["art"] == "Brandschutzklappe" and st[0]["gruppe"] == "Klappen <b>OG</b>"
-                     and st[1]["orte"] == "Sirene OG\nSirene EG" and st[1]["art"] == "Sirene/Akustik", "Übernehmen → Steuergruppen im Entwurf mit Anzahl und Ortstexten", st)
+            L.pruefe(len(st) == 2 and [x["anz"] for x in st] == [2, 4] and st[1]["orte"].startswith("Klappe Lüftung OG\nÜE: Brand") and st[1]["art"] == "Brandschutzklappe" and st[1]["gruppe"] == "Klappen <b>OG</b>"
+                     and st[0]["orte"] == "Sirene OG\nSirene EG" and st[0]["art"] == "Sirene/Akustik", "Übernehmen → Steuergruppen im Entwurf mit Anzahl und Ortstexten", st)
             ids = [x["id"] for x in st]
             L.pruefe(len(set(ids)) == 2 and "sg1" not in ids and all(("el_steuer_" + i) in hol(pg, pid) for i in ids), "neue Ids ohne Kollision mit dem Bestand (sg1)", ids)
             sgv = hol(pg, pid).get("sgv")
             L.pruefe(not sgv or not sgv.get("gruppen"), "Vorschlag nach „Übernehmen“ erledigt", sgv)
-            t = pg.inner_text('table[data-liste="steuer"]')
+            t = pg.inner_text('#sg-uebersicht')
             L.pruefe("Alt" in t and "Klappen <b>OG</b>" in t, "Steuergruppen-Liste zeigt Bestand und freigegebene Gruppen", t)
             ZIP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten", "inspire_export.zip")
             def importieren():
@@ -382,7 +382,7 @@ try:
             pr = hol(pg, pid); speichere(pg, "pruefung", pid, {"el_steuer_" + i: {**pr["el_steuer_" + i], "weg": True} for i in ids})
             importieren(); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
             v = hol(pg, pid)["sgv"]["gruppen"]
-            L.pruefe(len(v) == 2, "nach dem Entfernen der Steuergruppen wieder zwei Gruppen vorgeschlagen", v)
+            L.pruefe(len(v) == 5, "nach dem Entfernen der Steuergruppen wieder fünf Gruppen vorgeschlagen", v)
             reiter("steuer"); pg.wait_for_selector("#sg-vorschlag")
             pg.fill('#sg-vorschlag input[data-f="gruppe"][data-id="%s"]' % v[0]["id"], "Von Hand"); pg.press('#sg-vorschlag input[data-f="gruppe"][data-id="%s"]' % v[0]["id"], "Tab")
             warte(pg, "true"); L.pruefe(hol(pg, pid)["sgv"]["gruppen"][0]["gruppe"] == "Von Hand", "Vorschlag von Hand bearbeitet")

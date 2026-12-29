@@ -51,6 +51,12 @@ export function matrixAusImport(ts) {
   return T.length && T.every(t => t.sg?.ausl === 'stoerung') ? { ...basis, art: 'stoerung', mg: [] } : null;
 }
 
+/** Zuordnung der Steuermatrix zu einer übernommenen Gruppe: { id, z } – die Id folgt der Steuergruppe, damit zwei Geräte dasselbe Feld schreiben; null ohne Angabe in der Datei */
+export function importZuordnung(steuerId, g, tn) {
+  const alle = nurObjekte(tn), keys = schluessel(alle), M = new Set((g?.mitglieder || []).map(String)), z = matrixAusImport(alle.filter((t, i) => M.has(keys[i])));
+  return z ? { id: `imp_${steuerId}`, z: { ...z, steuer: [steuerId] } } : null;
+}
+
 export function vorschlag(teilnehmer) {
   const alle = nurObjekte(teilnehmer), keys = schluessel(alle);
   // Schritt 1: gleiche MG (sonst gleiche Zone, nie vermischt) und gleiche Rolle; eine Steuergruppe der Zentrale (sg.fest, Esser) bleibt für sich
@@ -103,7 +109,7 @@ export function verschieben(v, schl, zielId) {
   return ohneLeere(w);
 }
 
-// Format SFELD (web/js/anlage.js): { id, gruppe, art, anz, orte }, orte = Texte zeilenweise. idGen(gruppe, tnk) → neue Id (Vorgabe: Id des Vorschlags);
+// Format der Steuergruppen (web/js/steuerdialog.js): { id, gruppe, art, anz, orte }, orte = Texte zeilenweise. idGen(gruppe, tnk) → neue Id (Vorgabe: Id des Vorschlags);
 // tnk: Schlüssel der Mitglieder, die es im Import gibt (P1.11: daraus bildet sgUebernehmen die Id über steuerId).
 export function freigeben(v, teilnehmer, idGen) {
   const alle = nurObjekte(teilnehmer), keys = schluessel(alle), nach = new Map(keys.map((k, i) => [k, alle[i]]));
@@ -191,8 +197,9 @@ export function importVorschlag(P, o = {}) {
   const tnk = new Set(), orte = new Set();
   for (const x of nurObjekte(o.steuer)) { if (s(x.tnk)) s(x.tnk).split('\n').forEach(k => tnk.add(k)); else s(x.orte).split(/\r?\n/).map(z => z.trim().toLowerCase()).filter(Boolean).forEach(z => orte.add(z)); }
   const ort = new Map(keys.map((k, i) => [k, (s(tn[i].ort) || s(tn[i].adresse)).toLowerCase()]));
-  // 29.12.2026: eine schon übernommene Gruppe erscheint wieder, wenn der Import eine Angabe kennt, die an ihr noch leer ist (Nummer, Ausgang, Anschluss …)
-  const nach = new Map(keys.map((k, i) => [k, tn[i]])), ergaenzbar = g => { const h = nurObjekte(o.steuer).find(x => { const H = new Set(tnkListe(x)); return g.mitglieder.every(k => H.has(k)); });
+  // 29.12.2026: eine schon übernommene Gruppe erscheint wieder, wenn der Import eine Angabe kennt, die an ihr noch leer ist (Nummer, Ausgang, Anschluss …) –
+  // nur bei gleichen Mitgliedern: eine von Hand zusammengelegte oder aufgeteilte Gruppe käme sonst bei jedem Import wieder
+  const nach = new Map(keys.map((k, i) => [k, tn[i]])), ergaenzbar = g => { const h = nurObjekte(o.steuer).find(x => { const H = new Set(tnkListe(x)); return g.mitglieder.every(k => H.has(k)) && [...H].filter(k => nach.has(k)).length === g.mitglieder.length; });
     return !!h && !!ergaenzungAus(h, ergaenzungAnwenden(h, { felder: importFelder(g, g.mitglieder.map(k => nach.get(k))) })); };
   const gruppen = vorschlag(tn).map(g => ({ ...g, alle: g.mitglieder, mitglieder: g.mitglieder.filter(k => !tnk.has(k) && !orte.has(ort.get(k))) }))
     .map(({ alle, ...g }) => g.mitglieder.length ? g : ergaenzbar({ ...g, mitglieder: alle }) ? { ...g, mitglieder: alle } : null).filter(Boolean);
