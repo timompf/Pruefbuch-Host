@@ -268,7 +268,7 @@ function kundenZusammenOps(B, ziel, quelle, ergKunde, ctx, fallId) {
     if (!txt(kq[k]) || txt(kq[k]) === txt(kz[k])) continue;
     if (!txt(kz[k])) { f[k] = kq[k]; t.push(['plus', `${label} ${txt(kq[k])}`]); } else abweichend.push(`${label} ${txt(kq[k])}`);
   }
-  // 29.12.2026: Die Feldwahl bestimmt nur die Haupt-Angaben. Was nicht gewählt ist, bleibt beim Ziel aufgeführt: Anschrift als weitere Adresse, Name und Kürzel in der Notiz (Nummern: „Weitere Kunden-Nrn.“)
+  // 29.12.2026: Die Feldwahl bestimmt nur, wie der Kunde geführt wird. Was nicht gewählt ist, bleibt beim Ziel aufgeführt: Anschrift als weitere Adresse, Name und Kürzel in der Notiz (Nummern: „Weitere Kunden-Nrn.“)
   const bleibt = [], merken = (woher, L) => { if (L.length) f.notiz = [f.notiz ?? kz.notiz, `${woher}: ${L.join(', ')}`].filter(Boolean).join('\n\n'); };
   const nichtGewaehlt = k => { const L = [];
     for (const [feld, label] of [['name', 'Name'], ['kz', 'Kürzel']]) if (txt(k[feld]) && !gleich(k[feld], ergKunde[feld])) L.push(`${label} „${txt(k[feld])}“`);
@@ -282,7 +282,7 @@ function kundenZusammenOps(B, ziel, quelle, ergKunde, ctx, fallId) {
   const nrn = (f.nrs || []).filter(x => !kz.nrs?.includes(x)); if (nrn.length) bleibt.push([`Kunden-Nr. ${nrn.join(', ')}`, 'als weitere Nummer']);
   if (Object.keys(f).length) B.op('kunde', ziel, f, 'Kunden zusammengeführt');
   B.angaben('', t.filter(x => x[0] === 'plus' && !x[1].startsWith('weitere Kunden-Nr.')));
-  for (const [k, label] of FELDER.kunde) if (k in f && k !== 'nrs' && txt(kz[k])) B.zeile('anders', 'Neue Haupt-Angabe', `${label} „${wertText(f[k]) || '–'}“`);
+  for (const [k, label] of FELDER.kunde) if (k in f && k !== 'nrs' && txt(kz[k])) B.zeile('anders', 'Gilt künftig', `${label} „${wertText(f[k]) || '–'}“`);
   for (const [was, wo] of bleibt) B.zeile('bleibt', 'Bleibt zusätzlich', was, wo);
   B.satz = `Aus zwei Kunden wird einer. Es bleibt ${kname(kz)}.`;
   const verschoben = { objekt: [], anlage: [], andere: [], klaerung: [] };

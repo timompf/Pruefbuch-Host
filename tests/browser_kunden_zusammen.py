@@ -48,7 +48,7 @@ try:
         # Feldwahl: Name vom anderen; Zielwechsel setzt die Feldwahl zurück
         oeffnen(pg, "k1", "k3")
         pg.click('dialog[open] [data-kz="name"][data-s="q"]')
-        L.pruefe(pg.get_attribute('dialog[open] [data-kz="name"][data-s="q"]', "aria-checked") == "true" and "Name „Hallenservice Beispielstadt“" in pg.inner_text("#kz-passiert") and "Haupt-Angabe" in pg.inner_text('dialog[open] [data-kz="name"][data-s="q"]') and "bleibt in der Notiz" in pg.inner_text('dialog[open] [data-kz="name"][data-s="z"]'), "Feldwahl wirkt sofort in der Vorschau; die andere Angabe nennt, wo sie bleibt", pg.inner_text("#kz-passiert"))
+        L.pruefe(pg.get_attribute('dialog[open] [data-kz="name"][data-s="q"]', "aria-checked") == "true" and "Name „Hallenservice Beispielstadt“" in pg.inner_text("#kz-passiert") and "gilt künftig" in pg.inner_text('dialog[open] [data-kz="name"][data-s="q"]') and "bleibt in der Notiz" in pg.inner_text('dialog[open] [data-kz="name"][data-s="z"]'), "Feldwahl wirkt sofort in der Vorschau; die andere Angabe nennt, wo sie bleibt", pg.inner_text("#kz-passiert"))
         pg.check('dialog[open] input[value="k3"]')
         L.pruefe(pg.locator('dialog[open] [data-s="q"][aria-checked="true"]').count() == 0 and "Musterbau Halle" in pg.inner_text("#kz-passiert"), "anderer Kunde bleibt: Vorschau neu, Feldwahl zurückgesetzt")
         pg.check('dialog[open] input[value="k1"]'); pg.click('dialog[open] [data-kz="name"][data-s="q"]')
