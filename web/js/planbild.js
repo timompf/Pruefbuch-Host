@@ -40,7 +40,7 @@ export async function bildLesen(planId) {
 export const SICHER = 0.6;
 const ZEIGEN = 80;
 /** Unsicher gelesene Nummern zum Vergleichen und Berichtigen */
-export const unsicherHtml = L => !L.length ? '' : `<details class="pe-unsicher" ${L.length <= 12 ? 'open' : ''}><summary>Unsicher gelesen – bitte vergleichen <small class="mut">${L.length}</small></summary><p class="mut klein">Nummer mit dem Bild vergleichen, bei Bedarf berichtigen und anhaken.</p>
+export const unsicherHtml = L => !L.length ? '' : `<details class="pe-unsicher" ${L.length <= 12 ? 'open' : ''}><summary>Unsicher gelesen – bitte vergleichen <small class="mut">${L.length}</small></summary><p class="mut klein">Stimmt die Nummer mit dem Bild überein: anhaken. Sonst berichtigen.</p>
   <ul class="pe-bilder">${L.slice(0, ZEIGEN).map((t, i) => `<li><canvas data-i="${i}" width="200" height="80" role="img" aria-label="Ausschnitt des Plans zu ${esc(t.ref)}"></canvas><span><input type="checkbox" data-un="${i}" aria-label="${esc(t.ref)} übernehmen"><input type="text" data-unref="${i}" value="${esc(t.ref)}" maxlength="12" aria-label="Nummer laut Plan"></span></li>`).join('')}</ul>${L.length > ZEIGEN ? `<p class="mut klein">Gezeigt werden die ersten ${ZEIGEN}. Der Rest folgt beim nächsten Erkennen.</p>` : ''}</details>`;
 export function unsicherBinden(d, planId, L) { const C = [...d.querySelectorAll('.pe-bilder canvas')]; if (C.length) ausschnitteZeichnen(planId, C.map(c => ({ ...L[+c.dataset.i], c })));
   for (const i of d.querySelectorAll('[data-unref]')) i.addEventListener('input', () => { d.querySelector(`[data-un="${i.dataset.unref}"]`).checked = !!i.value.trim(); }); }

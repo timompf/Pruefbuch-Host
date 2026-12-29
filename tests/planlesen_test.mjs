@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pngLesen } from './helfer/png.mjs';
-import { seiteLesen, netzLaden } from '../web/js/planlesen.js';
+import { seiteLesen, netzLaden, vorlageFinden, vorlage, ZEICHEN } from '../web/js/planlesen.js';
 import { NETZ } from '../web/js/planschrift.js';
 import { treffer } from '../web/js/planerkennung.js';
 import { trefferLs } from '../web/js/lautsprecher.js';
@@ -21,4 +21,11 @@ for (const [name, bild] of [['aufrecht', B], ['gedreht', gedreht(B)]]) {
   const m = M.find(x => x.ref === '3/1'), [x, y] = name === 'aufrecht' ? [0.09, 0.115] : [0.885, 0.09];
   assert.ok(Math.abs(m.x - x) < 0.015 && Math.abs(m.y - y) < 0.015, `${name}: Lage ${m.x}/${m.y}`);
 }
+// Schreibweise der Mehrheit: einzelne Lesefehler und andere Schilder („FES“) ändern sie nicht
+const T = (...L) => L.map(text => ({ text, sicher: 0.8 }));
+assert.deepEqual(vorlageFinden(T('K3A/1', 'K3A/2', 'K3B2', 'FES', 'K4A/1', '3A/7')), { art: 'ls', stellen: 2, vor: 'K', tz: '/' });
+assert.deepEqual(vorlageFinden(T('01/01', '01/02', '12-7', '35/031', '12/3')), { art: 'mg', stellen: 2, vor: '', tz: '/' }, 'eine dreistellige Nummer ist ein Lesefehler');
+assert.equal(vorlageFinden(T('FES', 'SAA', '1/2')), null, 'zu wenige Nummern: keine Vorlage');
+const folge = vorlage({ vor: 'K', art: 'ls', tz: '/', stellen: 2 }), P = s => [...s].map(c => ZEICHEN.indexOf(c) + 1);
+assert.ok(folge(P('K3A/2')).ende && !folge(P('K3A/')).ende && !folge(P('K3A/0')).ende && !folge(P('K0')).S.includes(P('A')[0]), 'Linie und Nummer 0 gibt es nicht');
 console.log('planlesen_test: ok');

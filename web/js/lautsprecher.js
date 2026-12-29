@@ -32,7 +32,7 @@ export function trefferLs(texte, ohneAB = false) {
   for (const f of alle) { const v = J.get(f.ref); if (!v) { J.set(f.ref, { ...f, mehrfach: 1 }); continue; }
     if (v.seite === f.seite && Math.hypot(v.x - f.x, (v.y - f.y) * f.r) <= f.h) { if (f.sicher > v.sicher) Object.assign(v, f); continue; }   // dieselbe Stelle zweimal gelesen
     const n = v.mehrfach + 1; if (f.sicher > v.sicher + 0.2) Object.assign(v, f); v.mehrfach = n; }
-  return [...J.values()].map(({ h, r, ...f }) => f).sort((a, b) => ordnung(a.kreis, b.kreis) || a.nr - b.nr);
+  return [...J.values()].map(({ r, ...f }) => f).sort((a, b) => ordnung(a.kreis, b.kreis) || a.nr - b.nr);
 }
 export const luecken = N => { const S = new Set(N), m = Math.max(0, ...N); return Array.from({ length: m }, (_, i) => i + 1).filter(n => !S.has(n)); };
 const lsVon = l => Array.isArray(l?.ls) ? l.ls : [];

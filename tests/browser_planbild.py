@@ -60,6 +60,13 @@ try:
             pl = [x for x in liste(pg, "plan") if x["name"] == "Scan OG"][0]
             g = pg.evaluate("async id => { const i = new Image(); i.src = await (await import('./js/speicher.js')).dateiUrl(id); await i.decode(); return i.naturalWidth; }", pl["seiten"][0])
             L.pruefe(g > 3000, "Seitenbild der gescannten PDF in feiner Auflösung", g)
+        # nicht sicher Gelesenes: Bildausschnitt, Berichtigen hakt an, nur Angehaktes kommt ins Verzeichnis
+        pid = liste(pg, "plan")[0]["id"]; r = {"r": 0.67, "t": [["K 8A/1", 0.09, 0.115, 0.0096, "gruen", 0.95], ["K 8A/7", 0.225, 0.74, 0.0096, "gruen", 0.4], ["K 8A/9", 0.75833, 0.613, 0.0096, "gruen", 0.3]]}
+        pg.goto(U.host + "/#/plan/" + pid); pg.wait_for_selector('[data-a="lpErkennen"]'); speichere(pg, "plan", pid, {"texte": [r]}); pg.click('[data-a="lpErkennen"]')
+        warte(pg, "[...document.querySelectorAll('dialog[open] .pe-bilder canvas')].length === 2 && [...document.querySelectorAll('dialog[open] .pe-bilder canvas')].every(c => c.getContext('2d').getImageData(0, 0, 200, 80).data.some((v, i) => i % 4 === 0 && v < 200))")
+        L.gut("unsichere Nummern stehen mit Bildausschnitt"); foto(pg, "unsicher"); un = pg.locator(D + "[data-un]"); L.pruefe(not un.nth(0).is_checked() and not un.nth(1).is_checked(), "Unsicheres ist nicht vorausgewählt")
+        pg.locator(D + "[data-unref]").nth(0).fill("8A/2"); L.pruefe(un.nth(0).is_checked(), "Berichtigen hakt an"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
+        L.pruefe([x["nr"] for x in linien(pg)["8A"]["ls"]] == [1, 2], "Sicheres und Berichtigtes übernommen, der Rest nicht", linien(pg).get("8A"))
         # ohne Haken wird nicht gelesen
         pg.goto(U.host + "/#/anlage/s1/plaene"); pg.click('[data-a="plNeu"]'); pg.fill(D + "#pl-name", "Nur ablegen"); pg.set_input_files(D + "#pl-datei", {"name": "x.png", "mimeType": "image/png", "buffer": PNG}); pg.uncheck(D + "#pl-lesen"); ok(pg)
         pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "document.querySelectorAll('.planliste a').length >= 2"); L.gut("ohne Haken nur hochgeladen")
