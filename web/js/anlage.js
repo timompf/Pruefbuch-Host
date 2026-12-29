@@ -443,7 +443,7 @@ export async function gruppenSchnellDialog(holG, sichern) {
     <fieldset class="feld breit gs-reihe" id="gs-reihe"><legend>Reihe eintragen</legend><label>MG von <input id="gr-von" inputmode="numeric" size="5" maxlength="4"></label><label>bis <input id="gr-bis" inputmode="numeric" size="5" maxlength="4"></label><label>Melder je Gruppe <input id="gr-anz" inputmode="numeric" size="4" maxlength="3"></label>
       <label>Meldertyp <select id="gr-art">${typen('ORM')}</select></label><label>Primärleitung <input id="gr-ring" maxlength="60" list="gs-ringe" size="10"></label><button type="button" class="b klein" data-gsreihe>Zeilen eintragen</button></fieldset>
     <div class="tabelle-rahmen hoch"><table class="liste eng gs-tabelle"><thead><tr><th>MG</th><th>Melder</th><th>Meldertyp</th><th>Text / Bereich</th><th>Primärleitung</th><th></th></tr></thead><tbody id="gs-zeilen">${zeile({ mg: naechste })}</tbody></table></div>
-    <p class="knopfreihe links"><button type="button" class="b klein" data-gsplus>＋ Zeile</button> <small class="mut">Die Melder einer Gruppe werden von 1 an durchnummeriert. Handfeuermelder (DKM) und Freischaltelemente (FSE) werden „nicht automatisch“, technische Melder (TM) „technisch“. Vorhandene Gruppen bleiben unverändert.</small></p>`, {
+    <p class="knopfreihe links"><button type="button" class="b klein" data-gsplus>＋ Zeile</button> <small class="mut">Melder werden je Gruppe ab 1 nummeriert. Vorhandene Gruppen bleiben unverändert.</small></p>`, {
     breit: true, okText: 'Anlegen', start: '#gr-von', beiOk: d => {
       const G = [...holG()], neu = [];
       for (const [i, tr] of $$('#gs-zeilen tr', d).entries()) {
@@ -711,7 +711,7 @@ export const bereichLesen = d => { const x = lesen(d); return { name: x.name, el
 function bereicheSeite(z, a, t) {
   const L = a.bereiche || [], ed = technikEd(a), wahl = bereichGeraete(a);
   z.innerHTML = `<div class="titelzeile"><h2>Bereiche</h2>${ed ? AL.kopfKnoepfe('data-a="berNeu"', 'Bereich', 'data-a="anMehrere" data-l="bereiche"') : ''}</div>
-    <p class="mut">Z. B. Gebäude, Geschosse oder Nutzungseinheiten – beliebig tief verschachtelt. Jedem Bereich lassen sich Notizen, Meldegruppen und Geräte zuordnen. Gibt es Bereiche, wird in der Wartung je Bereich nach baulichen Änderungen gefragt.</p>
+    <p class="mut">Z. B. Gebäude, Geschosse oder Nutzungseinheiten. Die Wartung fragt je Bereich nach baulichen Änderungen.</p>
     ${L.length ? AL.bereichListe(L, wahl, t.melder, { key: a.id, bearb: b => ed ? `<button class="b mini" data-a="berBearb" data-id="${esc(b.id)}" aria-label="Bearbeiten: ${esc(b.name)}">Bearbeiten</button>` : '',
       knoepfe: b => ed ? `<button class="b klein" data-a="berNeu" data-eltern="${esc(b.id)}" title="Unterbereich von „${esc(b.name)}“ anlegen">＋ Unterbereich</button>` : '' }) : '<p class="leer">Keine Bereiche.</p>'}`;
 }
@@ -721,7 +721,7 @@ async function berDialog(id, eltern = '') {
     knoepfe: `${alt ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button>${alt ? '' : AL.SPEICHERN_NEU}<button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => { pflicht(d); const n = { id: alt?.id || 'b' + Date.now().toString(36), ...bereichLesen(d) }; if (alt) L[L.indexOf(alt)] = n; else L.push(n); speichere('anlage', AID, { bereiche: L }); }
   });
-  if (ok === 'weg' && await frage('Bereich löschen', BER.nachfahren(L, id).size ? 'Diesen Bereich löschen? Seine Unterbereiche rücken eine Ebene auf.' : 'Diesen Bereich löschen?', 'Löschen')) speichere('anlage', AID, { bereiche: BER.ohne(L, id) });
+  if (ok === 'weg' && await frage('Bereich löschen', BER.nachfahren(L, id).size ? ['Diesen Bereich löschen?', ['bleibt', 'Bleibt erhalten', 'Unterbereiche', 'rücken eine Ebene auf']] : 'Diesen Bereich löschen?', 'Löschen')) speichere('anlage', AID, { bereiche: BER.ohne(L, id) });
   if (ok) UI.neuZeichnen();
   if (ok === 'weiter') return berDialog('', L.at(-1).eltern || '');
 }
@@ -1027,7 +1027,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
   const an0 = hol(aid || w.anlage), anl = !aid ? `<div class="feld breit"><span>Anlage *</span>${SW.wahlFeld('au-anlage', 'anlage', '')}</div>` : '';
   const fuehrung = id ? '' : [anl && 'Zuerst die Anlage wählen: Techniker, Fahrzone, Ansprechpartner und Rechnungsadresse kommen daraus.', SC && 'Die Auftragsart schlägt Titel, Grund des Besuches und Schritte vor.'].filter(Boolean).join(' ');
   const kopf = anl || SC ? `${stufe(anl && SC ? 'Anlage und Auftragsart' : anl ? 'Anlage' : 'Auftragsart')}${fuehrung ? `<p class="mut klein" id="au-fuehrung">${fuehrung} Alles Vorgeschlagene bleibt änderbar.</p>` : ''}<div class="raster">${anl}${SC ? SC.artFeld(w) : ''}</div>` : '';
-  const ok = await dialog(id ? (w.intern ? 'Interner Auftrag' : 'Auftrag bearbeiten') : 'Auftrag anlegen', `${anleitungLink('bedienung-auftrag')}${w.intern ? `<p class="hinweis" id="auintern">Interner Auftrag: gehört zu einem Vorgang ohne Auftrag und steht nicht im Reiter „Aufträge“. <button type="button" class="b klein" data-a="auUmwandeln" data-id="${id}">In Auftrag umwandeln</button> <button type="button" class="b klein" data-a="auZuordnen" data-id="${id}">Einem Auftrag zuordnen</button></p>` : ''}${kopf}
+  const ok = await dialog(id ? (w.intern ? 'Interner Auftrag' : 'Auftrag bearbeiten') : 'Auftrag anlegen', `${anleitungLink('bedienung-auftrag')}${w.intern ? `<p class="hinweis" id="auintern">Interner Auftrag: steht nicht im Reiter „Aufträge“. <button type="button" class="b klein" data-a="auUmwandeln" data-id="${id}">In Auftrag umwandeln</button> <button type="button" class="b klein" data-a="auZuordnen" data-id="${id}">Einem Auftrag zuordnen</button></p>` : ''}${kopf}
     ${stufe('Auftrag')}<div class="raster">${felder([['nummer', w.intern ? 'Interne Nummer' : 'Auftragsnummer', 'text', { pflicht: true, max: 32, nurLesen: !!w.intern }], ['datum', 'Datum', 'datum', { pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, max: 150 }], ['status', 'Stand', 'wahl', { werte: F.listen().auftragstatus }]], w)}
     <fieldset class="feld breit"><legend>Grund des Besuches</legend>${['Inspektion/Wartung', 'Störungsbeseitigung', 'Weitere'].map(g => `<label class="check"><input type="checkbox" data-augrund="${g}" ${(w.grund || []).includes(g) ? 'checked' : ''}> ${g}</label>`).join(' ')}</fieldset>
     ${felder([['massnahme', 'Grund der Maßnahme', 'textlang', { zeilen: 2 }], ['text', 'Beschreibung / Leistung', 'textlang', { zeilen: 3 }], ['besonderheiten', 'Besonderheiten', 'text']], w)}</div>

@@ -168,7 +168,7 @@ A.iaHolen = async () => {   // Rückmeldung 13.12.2026: Gruppen antippen, Melder
   const p = hol(PID), a = hol(p.anlage), w0 = entwurfVon(p), B = (a.bereiche || []).filter(b => (b.mg || []).length);
   const G = Object.values(w0.gruppen).filter(g => g.bestand).map(g => ({ mg: g.mg, text: g.text }));
   if (!G.length) { toast('Die Anlage hat noch keine Meldegruppen im Bestand.'); return; }
-  const ok = await dialog('In Inbetriebnahme holen', `<p class="mut">Bestandsmelder, die umgebaut oder versetzt werden, hier zum Bearbeiten und Prüfen in den Entwurf holen. Einen Tausch kennzeichnest du gesondert.</p>
+  const ok = await dialog('In Inbetriebnahme holen', `<p class="mut">Für Bestandsmelder, die umgebaut oder versetzt werden. Einen Tausch kennzeichnest du gesondert.</p>
     <div class="raster">${B.length ? felder([['bereich', 'Gruppen eines Bereichs wählen', 'wahl', { werte: B.map(b => [b.id, b.name]), breit: true }]]) : ''}
     ${gruppenWahlHtml(G, [], { bereiche: Object.fromEntries(B.map(b => [b.id, b.mg])) })}
     <fieldset class="feld breit ih-melder"><legend>Melder</legend>
@@ -351,7 +351,7 @@ A.sgGeraet = el => {
   speichere('pruefung', PID, { [`el_${netz ? 'netz' : 'geraeteliste'}_${id}`]: e2, sgv: SK.sgLeer(rest) ? null : rest });
   toast(`„${g.bez}“ ${netz ? 'unter Netzteile und Akkus' : 'in die Geräteliste'} übernommen.`); UI.neuZeichnen();
 };
-A.sgGeraeteWeg = async () => { const v = hol(PID).sgv; if (!v?.geraete?.length || !await frage('Geräte-Vorschläge verwerfen', `Alle ${mehrzahl(v.geraete.length, 'Geräte-Vorschlag', 'Geräte-Vorschläge')} aus dem Import verwerfen? Es wird kein Gerät angelegt.`, 'Verwerfen')) return; sgSpeichern({ ...hol(PID).sgv, geraete: [] }); };
+A.sgGeraeteWeg = async () => { const v = hol(PID).sgv; if (!v?.geraete?.length || !await frage('Geräte-Vorschläge verwerfen', [['weg', 'Wird verworfen', mehrzahl(v.geraete.length, 'Geräte-Vorschlag', 'Geräte-Vorschläge'), 'es wird kein Gerät angelegt']], 'Verwerfen')) return; sgSpeichern({ ...hol(PID).sgv, geraete: [] }); };
 A.sgGeraetWeg = el => { const v = hol(PID).sgv; if (v) sgSpeichern({ ...v, geraete: (v.geraete || []).filter(x => x.id !== el.dataset.id) }); };
 
 /** Review P2.3: Ergänzungen ez_steuer_<id>, deren Steuergruppe es an der Anlage nicht mehr gibt (gelöscht) – sie entfallen beim Abschluss; → Namen (bzw. Kennung) */

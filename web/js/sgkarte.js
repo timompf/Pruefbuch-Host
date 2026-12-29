@@ -56,7 +56,7 @@ export function sgKarte(ziel, r, { arten = [], mitGruppen = true, geraeteHtml = 
     <label class="check"><input type="checkbox" id="sg-anzorte" data-c="sgAnzOrte" ${v.anzOrte ? 'checked' : ''}> Anzahl und Orte ergänzen (bei „zu bestehender Gruppe“)</label>
     <div class="knopfreihe"><button class="b" data-a="sgZusammen" title="angehakte Gruppen zu einer zusammenlegen">Zusammenlegen</button><button class="b" data-a="sgAufteilen" title="angehakte Teilnehmer einer Gruppe in eine neue Gruppe">Aufteilen</button><button class="b primaer" data-a="sgUebernehmen">Übernehmen</button><button class="b gefahr" data-a="sgVerwerfen">Verwerfen</button></div>` : '';
   return `<div class="karte" id="sg-vorschlag"><h3>${G.length ? 'Steuergruppen: Import und Anlage' : 'Vorschlag aus dem Import'} <small class="mut">${esc(v.fmt || 'Import')}</small></h3>
-    ${G.length ? `<p class="mut klein">Je Gruppe „neu anlegen“, „zu bestehender Gruppe“ oder „ignorieren“ wählen; erst „Übernehmen“ setzt alles um. ${anleitungA('bedienung-import')}</p>` : ''}${gruppen}${geraeteHtml}</div>`;
+    ${G.length ? `<p class="mut klein">Je Gruppe wählen, was geschehen soll. Erst „Übernehmen“ setzt es um. ${anleitungA('bedienung-import')}</p>` : ''}${gruppen}${geraeteHtml}</div>`;
 }
 /** Vorschlag des Ziels speichern (leer → null) und neu zeichnen */
 export const sgSpeichern = v => { if (!ZIEL) return; speichere(ZIEL.art, ZIEL.id, { sgv: sgLeer(v) ? null : v }); UI.neuZeichnen(); };

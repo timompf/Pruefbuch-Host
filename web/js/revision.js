@@ -37,7 +37,7 @@ export const revKnopf = (art, x) => revErlaubt(x) ? `<button class="b" data-a="r
 export function revZeile(art, x) {
   if (!inRev(x)) return '';
   return `<div class="karte hinweis revbar" id="revbar"><b>Protokoll in Bearbeitung – Revision ${revName(revNr(x))}</b>${x.rev.grund ? ' · ' + esc(x.rev.grund) : ''}${x.rev.bem ? ' · ' + escz(x.rev.bem) : ''}
-    <br><span class="mut">Begonnen ${de(x.rev.seit)} von ${esc(x.rev.von || '')}. Bis zum erneuten Abschließen gilt die bisherige Fassung ${revName(revNr(x) - 1)}. Zum Abschließen muss der Techniker neu unterschreiben.</span>
+    <br><span class="mut">Begonnen ${de(x.rev.seit)} von ${esc(x.rev.von || '')}. Bis zum Abschließen gilt ${revName(revNr(x) - 1)}. Der Techniker muss neu unterschreiben.</span>
     <div class="knopfreihe"><button class="b klein" data-a="revAlt" data-art="${art}" data-id="${x.id}" data-nr="${revNr(x) - 1}">Bisherige Fassung ansehen</button>
     <button class="b klein gefahr" data-a="revVerwerfen" data-art="${art}" data-id="${x.id}">Bearbeitung verwerfen</button></div></div>`;
 }

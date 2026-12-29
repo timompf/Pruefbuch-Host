@@ -73,7 +73,7 @@ export function einstellungenAnsicht(el, tab, ab = '') {
 
 // ---------- Checklisten (1.9.0, Spec B10): Vorgabelisten für Unterweisung und Übergabe je Anlagenart (Administrator)
 function checklistenAnsicht(c) {
-  c.innerHTML = `<h2>Checklisten &amp; TAB</h2><p class="mut">Die Punkte, die in Unterweisung, Übergabe, bei „Abnahme &amp; Aufschaltung“ und bei der Aufschaltung zur NSL abgehakt werden. Im Dokument erscheinen nur abgehakte Punkte.</p>${anleitungLink('bedienung-checklisten')}
+  c.innerHTML = `<h2>Checklisten &amp; TAB</h2><p class="mut">Punkte zum Abhaken in den Vorgängen. Im Dokument erscheinen nur abgehakte Punkte.</p>${anleitungLink('bedienung-checklisten')}
     ${checklistenKarte()}${tabZuordnung()}`;
   wachsen(c);
 }
@@ -298,7 +298,7 @@ async function benutzer(c) {
     <p class="mut">Je Person eine Zeile: Konto, Geräte und unter welchen Namen sie als Techniker in den Daten steht.</p>${anleitungLink('bedienung-benutzer')}${off}${offene}${vorschlaege}
     ${mitK.length ? `<h3>Mit Konto (${mitK.length})</h3>${tabelle(mitK, true)}` : ''}
     ${ohneK.length || off ? `<h3>Techniker ohne Konto (${ohneK.length})</h3>${tabelle(ohneK, false)}` : ''}
-    ${admin ? `<h3>Selbst registrieren</h3><p><label class="check"><input type="checkbox" id="vg-reg" data-c="bnRegistrierung" ${F.vorgaben().registrierung ? 'checked' : ''}> Neue Kolleginnen und Kollegen dürfen sich auf der Anmeldeseite selbst registrieren</label> <small class="mut">(der Zugang gilt erst nach Freigabe durch einen Administrator)</small></p>` : ''}`;
+    ${admin ? `<h3>Selbst registrieren</h3><p><label class="check"><input type="checkbox" id="vg-reg" data-c="bnRegistrierung" ${F.vorgaben().registrierung ? 'checked' : ''}> Neue Kolleginnen und Kollegen dürfen sich selbst registrieren</label> <small class="mut">(gilt erst nach Freigabe durch einen Administrator)</small></p>` : ''}`;
 }
 async function peDialog(e) {
   const p = e?.person, werte = { name: p?.name || e?.name || '', kuerzel: p?.kuerzel || e?.konto?.kuerzel || '', konto: p?.konto || e?.konto?.id || '', aktiv: p ? p.aktiv !== false : true, aliase: p?.aliase || [] };
@@ -501,7 +501,7 @@ document.addEventListener('click', e => {
 /** Gerät koppeln: Einmal-Code für ein Konto erzeugen und als QR-Code (Adresse des Servers + Code) anzeigen. Der Code gilt einmal und 15 Minuten. */
 A.bnZugang = async el => {
   let z, B; try { z = await zugang(); B = (await api('benutzer')).liste.filter(b => b.aktiv && !b.antrag && kopplungsZiel(b)); } catch (e) { toast(e.message, 'fehler'); return; }
-  await dialog('Gerät koppeln', `<p>Für die Android-App oder das Servicebuch auf einem Laptop. Der Code gilt <b>einmal</b> und <b>15 Minuten</b>; am Gerät kann sich danach nur das gewählte Konto anmelden. ${anleitungA('bedienung-koppeln')}</p>
+  await dialog('Gerät koppeln', `<p>Der Code gilt <b>einmal</b> und <b>15 Minuten</b>. Am Gerät kann sich danach nur das gewählte Konto anmelden. ${anleitungA('bedienung-koppeln')}</p>
     <div class="raster"><label class="feld"><span>Konto für das Gerät</span><select id="kp-b">${B.map(b => `<option value="${esc(b.id)}" ${b.id === el?.dataset.id ? 'selected' : ''}>${esc(b.name)} (${esc(b.rolle)})</option>`).join('')}</select></label>
     <div class="feld"><span>&nbsp;</span><button type="button" class="b primaer" id="kp-los">Code erzeugen</button></div></div><div id="kp-aus" aria-live="polite"></div>`,
   { breit: true, knoepfe: '<button class="b" value="ok">Schließen</button>' }, d => {
@@ -544,8 +544,8 @@ A.bnRechte = async el => {
     ${Object.entries(NUR_HAKEN).map(([k, t]) => `<label class="check"><input type="checkbox" data-rct="${k}" ${taetigListe(r, b.rolle).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}</fieldset>
     <fieldset class="feld breit" id="rc-stamm"><legend>Stammdaten</legend><label class="check"><input type="checkbox" id="rc-stammalle" ${Array.isArray(r.stamm) ? '' : 'checked'}> Vorgabe der Rolle</label><br>
     ${Object.entries({ ...F.STAMM_RECHTE, ...F.STAMM_ZUSATZ }).map(([k, t]) => `<label class="check"><input type="checkbox" data-rcs="${k}" ${(Array.isArray(r.stamm) ? r.stamm : F.rollenVorgabe(b.rolle).stamm).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}
-    <p class="mut klein">Betrifft Anlegen, Bearbeiten und Löschen. Ohne das Recht, aber mit „vorschlagen“ wird eine Änderung zum Vorschlag, den jemand mit dem Recht übernimmt (Vorgänge › Änderungsvorschläge). Technische Daten der Anlage (Meldegruppen, Netzteile, Steuergruppen …) pflegen Prüfung, Inbetriebnahme und Einsätze weiter mit.</p></fieldset>
-    <fieldset class="feld breit"><legend>Abweichende Tätigkeiten je Hersteller und Fabrikat</legend><p class="mut klein">Für Anlagen dieses Herstellers (und Fabrikats, wenn angegeben) gilt statt der Liste oben nur, was hier angekreuzt ist. Das genauere Fabrikat geht vor dem Hersteller.</p>
+    <p class="mut klein">Mit „vorschlagen“ wird eine Änderung zum Vorschlag (Vorgänge › Änderungsvorschläge). Technische Daten lassen sich in Vorgängen weiter pflegen.</p></fieldset>
+    <fieldset class="feld breit"><legend>Abweichende Tätigkeiten je Hersteller und Fabrikat</legend><p class="mut klein">Hier gilt nur, was angekreuzt ist, statt der Liste oben. Das Fabrikat geht vor dem Hersteller.</p>
     <table class="liste eng" id="rc-her"><thead><tr><th>Hersteller</th><th>Fabrikat</th><th>Erlaubte Tätigkeiten</th><th></th></tr></thead><tbody>${Object.entries(r.taetigHer || {}).map(([k, tl]) => herZeile(k, F.taetigHerListe(tl, r.taetigV), H)).join('')}</tbody></table>
     <datalist id="rc-herl">${[...new Set([...H, ...F.herstellerListe()])].map(h => `<option value="${esc(h)}">`).join('')}</datalist><button type="button" class="b klein" id="rc-herneu">＋ Regel</button></fieldset>
     <fieldset class="feld breit" id="rc-dok"><legend>Dokumente</legend><label class="check"><input type="checkbox" id="rc-dokalle" ${Array.isArray(r.dok) ? '' : 'checked'}> Vorgabe der Rolle</label><br>
@@ -622,7 +622,7 @@ function listen(c, teil = LE?.teil || 'listen') {
         <p class="knopfreihe links">${knopf('leA', 'neu', 'Neu')}${knopf('leA', 'um', 'Umbenennen', !!y)}${knopf('leA', 'weg', 'Entfernen', !!y)}</p></div>
       <div><b>Typen${y ? ' von ' + esc(y.n) : ''}</b>${wahl('le-at', 'Akku-Typen', (y ? y.t : []).map((t, i) => [i, t.t + (t.kap ? ` – ${String(t.kap).replace('.', ',')} Ah` : '')]))}
         <p class="knopfreihe links">${knopf('leA', 'tneu', 'Neu', !!y)}${knopf('leA', 'tum', 'Ändern', !!(y && y.t.length))}${knopf('leA', 'tweg', 'Entfernen', !!(y && y.t.length))}</p></div></div>${fuss('a')}</div>`,
-    l: `<div class="karte" id="le-l"><h3>Listen nach Thema</h3><p class="mut klein">Liste wählen und ihre Einträge bearbeiten. „Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ legen Mängel an und sollten erhalten bleiben. Terminarten, die mit „Wartung“ oder „Inspektion“ beginnen, zählen als Prüfungstermin (Quartal, Zuweisung). ${anleitungA('bedienung-listen')}</p>
+    l: `<div class="karte" id="le-l"><h3>Listen nach Thema</h3><p class="mut klein">„Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ bitte behalten: Sie legen Mängel an. ${anleitungA('bedienung-listen')}</p>
       <div class="hed"><div><b>Liste</b>${wahl('le-ll', 'Liste', LISTEN_GRUPPEN.flatMap(([g, K]) => [{ gruppe: g }, ...K.map(k => [k, `${LISTEN_NAMEN[k]} (${LE.l[k].length})`])]), LE.ls, 'ls')}</div>
       <div><b>Einträge</b>${wahl('le-le', 'Einträge', E.map((t, i) => [i, t]))}
         <p class="knopfreihe links">${knopf('leL', 'neu', 'Neu')}${knopf('leL', 'um', 'Umbenennen', !!E.length)}${knopf('leL', 'weg', 'Entfernen', !!E.length)}${auf('leL', 'auf', 'ab', E.length > 1)}</p></div></div>${fuss('l')}</div>`,
@@ -644,7 +644,7 @@ function leGtKarte() {
   const L = F.eigeneGeraetetypen(), KT = F.GERAETETYPEN.kategorien || {};
   const z = (t, i) => `<tr><td>${esc(KT[t.kat] || t.kat || '')}</td><td>${esc(t.unterart || '')}</td><td>${esc(t.marke || '')}</td><td>${esc(t.bez || '')}</td><td><b>${esc(t.typ)}</b></td><td>${esc(t.artnr || '')}</td><td>${esc(t.vds || '')}</td>
     <td class="knopfreihe"><button type="button" class="b mini" data-a="leGT" data-w="um" data-i="${i}">Ändern</button><button type="button" class="b mini" data-a="leGT" data-w="weg" data-i="${i}">Entfernen</button></td></tr>`;
-  return `<div class="karte" id="le-gt"><h3>Gerätetypen: eigene Einträge</h3><p class="mut klein">Die mitgelieferte Typliste (${F.GERAETETYPEN.typen?.length || 0} Typen aus den Herstellerkatalogen) bleibt unverändert. Eigene Typen erscheinen in der Auswahl nach den mitgelieferten Typen desselben Herstellers.</p>
+  return `<div class="karte" id="le-gt"><h3>Gerätetypen: eigene Einträge</h3><p class="mut klein">Ergänzen die ${F.GERAETETYPEN.typen?.length || 0} mitgelieferten Typen und stehen in der Auswahl danach.</p>
     ${L.length ? `<div class="tabelle-rahmen"><table class="liste eng" id="le-gt-t"><thead><tr><th>Kategorie</th><th>Unterart</th><th>Hersteller</th><th>Bezeichnung</th><th>Typ</th><th>Art.-Nr.</th><th>VdS-Nr.</th><th></th></tr></thead><tbody>${L.map(z).join('')}</tbody></table></div>` : '<p class="mut">Noch keine eigenen Gerätetypen.</p>'}
     <p class="knopfreihe links"><button type="button" class="b" data-a="leGT" data-w="neu">＋ Gerätetyp</button> <span class="mut" id="le-m-gt">${esc(LE.m.gt || '')}</span></p></div>`;
 }
@@ -712,7 +712,7 @@ A.leH = async el => {
   const H = LE.h[LE.gruppe], x = H[LE.hs], w = el.dataset.w, i = leIdx('le-ht');
   if (w === 'neu') { const n = await leName('Hersteller hinzufügen', '', H.map(h => h.n)); if (!n) return; H.push({ n, t: [] }); LE.hs = H.length - 1; }
   else if (w === 'um') { const u = leBenutzt(x.n), n = await leName('Hersteller umbenennen', x.n, H.map(h => h.n)); if (!n) return; if (u && n !== x.n) toast(`${mehrzahl(u, 'Anlage behält', 'Anlagen behalten')} den bisherigen Eintrag „${x.n}“.`); x.n = n; }
-  else if (w === 'weg') { const u = leBenutzt(x.n); if (!await frage('Hersteller entfernen', `„${x.n}“ mit ${mehrzahl(x.t.length, 'Typ', 'Typen')} aus der Liste entfernen?${u ? ` ${mehrzahl(u, 'Anlage behält', 'Anlagen behalten')} den Eintrag.` : ''}`, 'Entfernen')) return; H.splice(LE.hs, 1); }
+  else if (w === 'weg') { const u = leBenutzt(x.n); if (!await frage('Hersteller entfernen', [['weg', 'Wird entfernt', `„${x.n}“`, `mit ${mehrzahl(x.t.length, 'Typ', 'Typen')}`], u && ['bleibt', 'Bleibt gleich', mehrzahl(u, 'Anlage', 'Anlagen'), 'mit diesem Eintrag']], 'Entfernen')) return; H.splice(LE.hs, 1); }
   else if (w === 'tneu') { const n = await leName('Typ hinzufügen', '', x.t); if (!n) return; x.t.push(n); }
   else { if (i < 0) { toast('Bitte zuerst einen Typ in der Liste anklicken.', 'fehler'); return; } if (w === 'tum') { const n = await leName('Typ umbenennen', x.t[i], x.t); if (!n) return; x.t[i] = n; } else x.t.splice(i, 1); }
   leAnders('h');
@@ -782,7 +782,7 @@ const werGeraet = (geraet, person) => `„${geraet || 'Gerät'}“${person ? ` v
 const geraeteTabelle = (L, admin) => `<table class="liste eng"><thead><tr>${admin ? '<th>Benutzer</th>' : ''}<th>Gerät</th><th>Angemeldet seit</th><th>Zuletzt</th><th></th></tr></thead><tbody>${L.map(g => `<tr><td>${admin ? esc(g.name) + '</td><td>' : ''}${esc(g.geraet || 'Gerät')}${g.dieses ? ' <span class="marke blau">dieses Gerät</span>' : ''}</td><td>${de(g.angelegt)}</td><td>${de(g.zuletzt)}</td>
   <td class="aktionen">${g.loeschen ? '<span class="marke rot">wird gelöscht</span>' : `${g.dieses ? '' : `<button class="b mini" data-a="gtAbmelden" data-k="${esc(g.k)}" data-wer="${esc(werGeraet(g.geraet, admin && g.name))}">Abmelden</button>`}${admin && !g.dieses ? ` <button class="b mini gefahr" data-a="gtFernLoeschen" data-k="${esc(g.k)}" data-wer="${esc(werGeraet(g.geraet, g.name))}">Daten löschen</button>` : ''}`}</td></tr>`).join('')}</tbody></table>`;
 A.gtAbmelden = async el => { if (!await frage('Gerät abmelden', `Die Anmeldung auf ${el.dataset.wer} beenden?`, 'Abmelden')) return; try { await api('geraete/' + el.dataset.k, { methode: 'POST', daten: { aktion: 'abmelden' } }); toast('Gerät abgemeldet.'); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
-A.gtFernLoeschen = async el => { if (!await frage('Daten auf dem Gerät löschen', `${el.dataset.wer} wird beim nächsten Kontakt mit dem Server abgemeldet und alle Daten darauf werden gelöscht. Noch nicht abgeglichene Änderungen dieses Geräts gehen verloren.`, 'Daten löschen')) return; try { await api('geraete/' + el.dataset.k, { methode: 'POST', daten: { aktion: 'loeschen' } }); toast('Fernlöschung angeordnet.'); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
+A.gtFernLoeschen = async el => { if (!await frage('Daten auf dem Gerät löschen', [`${el.dataset.wer}, beim nächsten Kontakt mit dem Server:`, ['weg', 'Wird gelöscht', 'Alle Daten auf dem Gerät', 'das Gerät wird abgemeldet'], ['achtung', 'Geht verloren', 'Änderungen, die noch nicht abgeglichen sind']], 'Daten löschen')) return; try { await api('geraete/' + el.dataset.k, { methode: 'POST', daten: { aktion: 'loeschen' } }); toast('Fernlöschung angeordnet.'); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
 function titelVon(z) { const r = hol(z.datensatz); if (!r) return ''; if (z.art === 'anlage') return F.anlageTitel(r, true); return r.name || r.titel || r.text?.slice(0, 40) || ''; }
 A.svSichern = async () => { try { const r = await api('sicherung', { methode: 'POST' }); toast('Sicherung erstellt: ' + r.datei); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
 A.svExport = async () => { try { const r = await api('export'); herunterladen(`servicebuch-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(r)); } catch (e) { toast(e.message, 'fehler'); } };
@@ -796,7 +796,7 @@ A.kfWiederherstellen = async el => {
   const { felder } = F.wiederherstellFelder(L);
   // ohne aufgehobenes Feld (nur der Löschvermerk) gäbe es nichts zu senden: der Eintrag wäre nur hier sichtbar und käme am Server nie zurück
   if (!Object.keys(felder).length) { toast('Zu diesem Eintrag ist kein Feld aufgehoben – er lässt sich hier nicht wiederherstellen.', 'fehler'); return; }
-  if (!await frage('Eintrag wiederherstellen', `Den gelöschten Eintrag (${artLesbar(L[0].art)}) mit ${mehrzahl(Object.keys(felder).length, 'aufgehobenem Feld', 'aufgehobenen Feldern')} wiederherstellen?`, 'Wiederherstellen')) return;
+  if (!await frage('Eintrag wiederherstellen', [['plus', 'Kommt zurück', artLesbar(L[0].art), `mit ${mehrzahl(Object.keys(felder).length, 'gespeicherten Feld', 'gespeicherten Feldern')}`]], 'Wiederherstellen')) return;
   SP.wiederherstellen(L[0].art, ds, felder);
   for (const z of L) await api('konflikte/' + z.id, { methode: 'POST' });
   toast('Wiederhergestellt.'); UI.neuZeichnen();
@@ -851,7 +851,7 @@ async function geraetTeile() {
   const w = await SP.warteschlange(), gd = await SP.geraetStatus();
   const T = {
     app: `${gd ? '' : `<h3>Meine gekoppelten Geräte</h3><div id="meinehub"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div>`}`,
-    koppeln: `${gd ? '' : `<h3>Smartphone koppeln</h3><div id="sm-koppeln"><p class="mut">Die App arbeitet mit einer eigenen, verschlüsselten Kopie der Daten – auch ohne Verbindung. Zum Koppeln brauchst du einen Einmal-Code.</p><p class="mut">${S.online ? 'Lade Adressen des Servers …' : 'Adressen nur mit Verbindung zum Server sichtbar.'}</p></div>
+    koppeln: `${gd ? '' : `<h3>Smartphone koppeln</h3><div id="sm-koppeln"><p class="mut">Die App arbeitet auch ohne Verbindung. Zum Koppeln brauchst du einen Einmal-Code.</p><p class="mut">${S.online ? 'Lade Adressen des Servers …' : 'Adressen nur mit Verbindung zum Server sichtbar.'}</p></div>
     <div id="hubanfragen"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div>`}`,
     angemeldet: `<h3>Meine angemeldeten Geräte</h3><div id="meinegeraete"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div>`,
     stand: `<h3>Stand auf diesem Gerät</h3><dl class="daten"><dt>Verbindung</dt><dd>${S.online ? 'online' : 'offline'}</dd><dt>Letzter Abgleich</dt><dd>${esc(S.zuletzt || 'noch keiner')}</dd><dt>Ausstehende Änderungen</dt><dd>${S.offen}</dd>
@@ -898,7 +898,7 @@ function geraetNach(gd) {
 async function geraet(c) {
   const { T, gd } = await geraetTeile();
   if (!c.isConnected) return;
-  c.innerHTML = `<h2>Meine Geräte</h2>${anleitungLink('bedienung-koppeln')}${gd ? `<p class="mut">Dieses Gerät arbeitet mit eigener Datenbank. Verbindung zum Server, Abgleich und Sperrfrist stehen unter <a href="#/einstellungen/abgleich">Einstellungen › Geräte & Abgleich › Abgleich</a>.</p><p><button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}${T.app}${T.angemeldet}${T.koppeln}${T.weitergeben}`;
+  c.innerHTML = `<h2>Meine Geräte</h2>${anleitungLink('bedienung-koppeln')}${gd ? `<p class="mut">Verbindung zum Server, Abgleich und Sperrfrist: <a href="#/einstellungen/abgleich">Einstellungen › Geräte & Abgleich › Abgleich</a>.</p><p><button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}${T.app}${T.angemeldet}${T.koppeln}${T.weitergeben}`;
   geraetNach(gd);
 }
 async function darstellung(c) {
@@ -981,8 +981,12 @@ const hubFrage = async (pfad, daten, titel) => {      // 409 mit „offen“: ni
 };
 A.gtLeeren = async () => {
   const gd = await SP.geraetStatus();
-  const n = (gd?.offen || 0) + S.offen + S.warte, achtung = !n ? '' : gd?.gekoppelt ? `Achtung: ${mehrzahl(n, 'Änderung bzw. Datei ist', 'Änderungen bzw. Dateien sind')} noch nicht am Server. Vor dem Löschen wird ein Abgleich versucht. ` : `Achtung: ${mehrzahl(n, 'Änderung bzw. Datei ist', 'Änderungen bzw. Dateien sind')} noch nicht abgeglichen und ${n === 1 ? 'geht' : 'gehen'} verloren. `;
-  if (!await frage('Daten auf diesem Gerät löschen', gd ? `${achtung}Alle Daten, Dokumente und Konten auf diesem Gerät löschen${gd.gekoppelt ? ' und die Kopplung mit dem Server aufheben? Das Gerät muss danach neu gekoppelt werden.' : '?'}` : `${achtung}Alle Daten dieses Geräts löschen und abmelden?`, 'Löschen')) return;
+  const n = (gd?.offen || 0) + S.offen + S.warte, wieviel = mehrzahl(n, 'Änderung oder Datei', 'Änderungen oder Dateien');
+  if (!await frage('Daten auf diesem Gerät löschen', [
+    n && gd?.gekoppelt && ['vorher', 'Noch nicht am Server', wieviel, 'vor dem Löschen wird ein Abgleich versucht'],
+    ['weg', 'Wird gelöscht', gd ? 'Alle Daten, Dokumente und Konten auf diesem Gerät' : 'Alle Daten auf diesem Gerät', gd ? '' : 'du wirst abgemeldet'],
+    gd?.gekoppelt && ['weg', 'Wird aufgehoben', 'Kopplung mit dem Server', 'das Gerät muss danach neu gekoppelt werden'],
+    n && !gd?.gekoppelt && ['achtung', 'Geht verloren', wieviel, 'noch nicht abgeglichen']], 'Löschen')) return;
   if (gd) { try { await SP.abgleich(); if (!await hubFrage('geraet/leeren', {}, 'Gerät leeren')) return; } catch (e) { toast(e.message, 'fehler'); return; } await SP.geraetLeeren(true); }
   else await SP.geraetLeeren();
   location.hash = ''; location.reload();

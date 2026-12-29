@@ -27,7 +27,7 @@ export function checklistenKarte() {
   return `<div class="karte" id="ck-karte"><h3>Checkliste bearbeiten</h3><div class="werkzeug"><select data-c="ckListe" id="ck-liste" aria-label="Checkliste">${optionen(LISTEN, CK.liste)}</select>
       <select data-c="ckArt" id="ck-art" aria-label="Anlagenart">${optionen(CK.liste === 'ibn' ? { bma: ARTEN.bma } : ARTEN, CK.art)}</select>
       <span class="marke ${eigene ? 'blau' : 'grau'}">${eigene ? 'eigene Liste' : 'mitgelieferte Vorgabe (Recherche, bis zur eigenen Liste)'}</span></div>
-    <p class="mut klein">Wirkt auf offene Schritte. Haken bleiben erhalten, wenn du einen Punkt umformulierst; für einen inhaltlich anderen Punkt lege einen neuen an.</p>
+    <p class="mut klein">Wirkt auf offene Schritte. Umformulierte Punkte behalten ihre Haken, für andere Inhalte einen neuen Punkt anlegen.</p>
     ${L.map((g, gi) => `<div class="keblock ck-block"><div class="titelzeile"><input class="ketitel" value="${esc(g.gruppe)}" data-c="ceGruppe" data-i="ceGruppe" data-g="${gi}" aria-label="Name der Gruppe" maxlength="120">
       <div class="knopfreihe">${knopf('ceGAuf', gi, null, '↑', 'Gruppe nach oben', gi > 0)}${knopf('ceGAb', gi, null, '↓', 'Gruppe nach unten', gi < letzte)}<button type="button" class="b mini gefahr" data-a="ceGWeg" data-g="${gi}">Gruppe entfernen</button></div></div>
       ${g.punkte.length ? `<table class="liste eng"><thead><tr><th>Punkt</th><th>Kennzeichen</th><th>Normbezug</th><th></th></tr></thead><tbody>${g.punkte.map((p, pi) => zeile(p, gi, pi, g.punkte.length)).join('')}</tbody></table>` : '<p class="leer">Noch keine Punkte.</p>'}

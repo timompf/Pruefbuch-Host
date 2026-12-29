@@ -158,7 +158,7 @@ A.voStundenAus = async el => {
   const VS = V.stundenVorschlaege(au, liste('buchung', b => b.auftrag === id && !b.weg), gleich), AN = F.auftragAnlagen(au);
   const anlageZu = z => (z.vorgang && hol(z.vorgang)?.anlage) || ZW.meineAnlage(au, [PE.schluessel(z.techniker)], PE.schluessel) || GANZ;
   if (!VS.length) { toast('Für alle Tage mit Zeit vor Ort sind schon Stunden erfasst.'); return; }
-  const n = await dialog('Stunden aus Zeiten vor Ort', `<p class="mut">Für diese Tage gibt es Zeit vor Ort, aber noch keine Stunden. Vorschlag: die Zeit vor Ort, gerundet auf halbe Stunden – je Zeile änderbar.</p>
+  const n = await dialog('Stunden aus Zeiten vor Ort', `<p class="mut">Tage mit Zeit vor Ort, aber ohne Stunden. Vorschlag auf halbe Stunden gerundet, je Zeile änderbar.</p>
     <table class="liste eng" id="vs-liste"><thead><tr><th aria-label="übernehmen"></th><th>Datum</th><th>Techniker</th><th>vor Ort</th><th>Stunden</th>${AN.length > 1 ? '<th>Anlage</th>' : ''}</tr></thead><tbody>${VS.map((z, i) => `<tr data-zeile="${i}" data-datum="${esc(z.datum)}">
       <td><input type="checkbox" data-an checked aria-label="${esc(de(z.datum))} übernehmen"></td><td>${de(z.datum)}</td><td>${esc(z.techniker)}</td><td>${hm(z.minuten)} h</td>
       <td><input data-std inputmode="decimal" size="5" maxlength="6" value="${komma(z.std, 2)}" aria-label="Stunden am ${esc(de(z.datum))}"></td>${AN.length > 1 ? `<td><select data-anl aria-label="Anlage am ${esc(de(z.datum))}">${anlagenWahl(AN).map(([a, t]) => `<option value="${esc(a)}" ${a === anlageZu(z) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></td>` : ''}</tr>`).join('')}</tbody></table>`, {
