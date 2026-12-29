@@ -5,6 +5,7 @@ import os, sys, json, time, re
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sicherheit_test import Umgebung, req, PW
+from vorgang_hilfe import waehle
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "helfer"))
 from browser import starten, TEST_ZEIT   # gemeinsamer Browser-Helfer (Chrome-Schalter, Wartezeit aus TEST_ZEIT)
 
@@ -115,15 +116,6 @@ def ibn_starten(pg, aid="a1", url=None):
     ok(pg)
     warte(pg, "location.hash.startsWith('#/ibn/') || location.hash.includes('/phase-')")   # 1.9.0: IBN mit Auftrag öffnet als Phasenreiter
     return pg.evaluate("location.hash.includes('/phase-') ? location.hash.split('phase-')[1].split('/')[0] : location.hash.split('/')[2]")
-
-
-def waehle(pg, liste, wert=None, *, label=None, index=None):
-    """Eintrag einer Liste zum Antippen (wahlliste in kern.js, seit 29.12.2026 statt <select size>) wählen: Wert, Text oder Stelle"""
-    L = pg.locator(liste + " label")
-    if index is not None: z = L.nth(index)
-    elif label is not None: z = L.filter(has_text=label).first
-    else: z = pg.locator('%s label:has(input[value="%s"])' % (liste, wert))
-    z.click()
 
 
 def eigene_liste(pg, gruppe, punkte):

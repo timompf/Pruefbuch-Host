@@ -55,3 +55,12 @@ def beispielbestand(pg, pfad):
       await SP.abgleich(true); return r.bericht.anzahl; }""", [x, foto])
     assert r.get("anlage") == 2, r
     return r
+
+
+def waehle(pg, liste, wert=None, *, label=None, index=None):
+    """Eintrag einer Liste zum Antippen (wahlliste in kern.js, seit 29.12.2026 statt <select size>) wählen: Wert, Text oder Stelle"""
+    L = pg.locator(liste + " label")
+    if index is not None: z = L.nth(index)
+    elif label is not None: z = L.filter(has_text=label).first
+    else: z = pg.locator('%s label:has(input[value="%s"])' % (liste, wert))
+    z.click()
