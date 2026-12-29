@@ -1,5 +1,11 @@
 # Notizen und Bemerkungen in den Vorgangsschritten – Entwurf (29.12.2026)
 
+## Nachtrag 29.12.2026: „Intern“ statt „nur für mich“
+Timon: „statt ‚nur für mich‘ ‚intern‘ daraus machen und für alle Kollegen sichtbar machen, die in den Auftrag schauen“. **Dieser Abschnitt geht den Angaben zu „nur für mich“ weiter unten vor.**
+- **Sieht und ändert:** alle Kollegen, die den Auftrag sehen (`sicht()`), auch bei nur einer freigegebenen Anlage des Auftrags. Verfasser und letzte Änderung stehen dabei. **Protokoll:** nie. **Nach dem Abschluss:** weiter änderbar.
+- **Daten:** Feld `no_<id>` am Auftrag = `{id, art: 'intern', text, ts, von, schritt?, ab?, bearb?, bearbVon?}`; `schritt` = Vorgang, zu dem sie gehört. Am Auftrag statt am Vorgang, weil abgeschlossene Vorgänge gesperrt sind. Vorgänge ohne Auftrag tragen sie selbst und sind nach dem Abschluss gesperrt.
+- **Entfallen:** Datensatzart `eigennotiz` samt Sonderregeln für Abgleich, Konflikte, Import, Kopplung und Kontowechsel. Sie war nie veröffentlicht. In Testständen privat geschriebene Notizen macht der Server niemandem sichtbar (`nicht_ausgeben`).
+
 ## Auftrag
 Timon, 29.12.2026: In den einzelnen Schritten der Vorgänge Notizen oder Bemerkungen hinzufügen: „die einen sind nur für mich, die anderen sollen später wahlweise für die Protokolle übernommen werden“.
 

@@ -59,13 +59,12 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Dateien: `web/js/eintragsliste.js`, `web/js/mehrere.js`, `web/js/anlagelisten.js` (neu), `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/steuerliste.js`, `web/js/steuerdialog.js`, `web/js/steuerarten.js`, `web/js/steuergruppen.js`, `web/js/kern.js`, `web/js/leiste.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`
 ### Notizen und Bemerkungen in jedem Schritt (29.12.2026)
 - **Knopf „Notizen“ im Kopf jedes Schritts**, in jedem Abschnitt, mit der Zahl der Einträge (am Handy neben „⋯“). Auf den Seiten des Auftrags gilt er dem Auftrag.
-- **„Nur für mich“:** Notizen, die nur das eigene Konto sieht, auf allen eigenen Geräten. Sie kommen nie in ein Protokoll und bleiben nach dem Abschluss änderbar.
+- **„Intern“:** Notizen für alle Kollegen, die den Auftrag sehen. Sie kommen nie in ein Protokoll und bleiben nach dem Abschluss des Schritts änderbar.
 - **„Bemerkung“:** für alle Kollegen, mit Haken „ins Protokoll“. Vor dem Abschließen zeigt die Karte „Bemerkungen fürs Protokoll“ alle Bemerkungen zum Anhaken. Neue Bemerkungen sind zunächst ohne Haken.
 - Einträge lassen sich bearbeiten und nennen die Stelle, an der sie entstanden.
-- **Geändert:** Der Abschnitt „Notizen“ zeigt nur noch eigene Notizen. Bisherige gemeinsame Notizen und To-dos stehen unter „Bemerkungen“, nichts wird nachträglich privat.
+- **Geändert:** Bisherige Notizen und To-dos stehen unter „Bemerkungen“.
 - **Behoben:** Bemerkungen fehlten im Protokoll von Wartung und Inspektion.
-- **Reihenfolge:** zuerst den Server aktualisieren, dann App und Laptops; ein älterer Server nimmt Notizen „nur für mich“ nicht an.
-- Dateien: `web/js/notizenui.js` (neu), `web/js/notizen.js`, `web/js/phasenteile.js`, `web/js/phasen.js`, `web/js/auftrag.js`, `web/js/ibn.js`, `web/js/einsatz.js`, `web/js/pruefung.js`, `web/js/protokoll.js`, `web/js/speicher.js`, `web/app.css`, `web/wiki.json`, `server.py`, `lib/kopplung.py`. Tests: `server_test_eigennotiz`, `browser_notizen_schritte` (neu), `notizen_test`
+- Dateien: `web/js/notizenui.js` (neu), `web/js/notizen.js`, `web/js/phasenteile.js`, `web/js/phasen.js`, `web/js/auftrag.js`, `web/js/ibn.js`, `web/js/einsatz.js`, `web/js/pruefung.js`, `web/js/protokoll.js`, `web/js/auftragsblatt.js`, `web/app.css`, `web/wiki.json`. Tests: `server_test_notiz_intern`, `browser_notizen_schritte` (neu), `notizen_test`
 
 ### Zeilenumbrüche in allen Notizen und Bemerkungen (29.12.2026)
 - **Enter macht einen Umbruch** in jedem Notiz-, Bemerkungs- und Kommentarfeld. Die kurzen Felder in Listen und Tabellen (z. B. Bemerkung am Prüfpunkt) bleiben eine Zeile hoch und wachsen mit dem Text.

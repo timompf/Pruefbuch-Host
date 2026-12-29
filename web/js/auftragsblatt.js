@@ -21,7 +21,7 @@ function vorOrt(au, o) {
 function sammeln(au, kette, dateien = []) {
   const I = kette.filter(s => s.vorgang && s.stand !== 'fehlt').map(s => s.vorgang), S = new Set(I);
   const M = liste('mangel', m => (S.has(m.vorgang) || S.has(m.pruefung)) && F.mangelSichtbar(m)).map(m => ({ id: m.id, text: m.text || '', offen: F.istOffen(m), vorgang: S.has(m.vorgang) ? m.vorgang : m.pruefung }));
-  const no = (r, vorgang) => Object.entries(r || {}).filter(([k, v]) => k.startsWith('no_') && v && !v.weg && String(v.text || '').trim()).map(([, v]) => ({ id: v.id, text: v.text, art: v.art || '', ts: v.ts || '', vorgang }));
+  const no = (r, vorgang) => Object.entries(r || {}).filter(([k, v]) => k.startsWith('no_') && v && !v.weg && String(v.text || '').trim()).map(([, v]) => ({ id: v.id, text: v.text, art: v.art || '', ts: v.ts || '', vorgang: vorgang || (S.has(v.schritt) ? v.schritt : '') }));
   const N = [...I.flatMap(v => no(hol(v), v)), ...no(au, '')].sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
   return K.sammlung({ kette, maengel: M, notizen: N, dateien });
 }

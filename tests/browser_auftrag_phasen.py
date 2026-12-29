@@ -83,7 +83,7 @@ try:
             L.pruefe(len(nb) == 1 and nb[0].get("vorgang") == "e91" and nb[0].get("auftrag") == "au9", "Stunden aus der Phase tragen die Phase", nb)
             pg.goto(B + "/material"); pg.wait_for_selector("#au-inhalt #au-material")
             L.pruefe(pg.locator("#au-inhalt #au-aufmass").count() == 1, "Material mit Aufmaß der Phase")
-            # 29.12.2026 (gewollte Änderung): Notizen = nur für mich; Bemerkungen gemeinsam, ins Protokoll nur mit Haken
+            # 29.12.2026 (gewollte Änderung): Notizen „Intern“ nie im Protokoll, Bemerkungen nur mit Haken
             pg.goto(B + "/notizen"); pg.wait_for_selector("#au-notizen")
             pg.fill("#au-notizen .nz-text", "Schlüssel beim Hausmeister"); pg.click('#au-notizen [data-a="nzNeu"]'); warte(pg, "document.querySelector('#au-notizen .nz-listen').innerText.includes('Hausmeister')")
             pg.check("#au-notizen [name=nz-art][value=bem]")

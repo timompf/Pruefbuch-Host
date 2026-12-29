@@ -17,7 +17,7 @@ t(N.protokollText(n) === 'Melder 3/4 neu beschriftet', 'protokollText', N.protok
 t(N.protokollText([...n, { id: 'b', art: 'protokoll', text: 'Zweiter Vermerk', ts: '2026-12-08 09:00:00' }]) === 'Melder 3/4 neu beschriftet\nZweiter Vermerk', 'mehrere Vermerke je Zeile');
 t(N.notizenAusPruefung({ no_x: null, no_y: { id: 'y', art: 'frei', text: 'a', ts: '1', weg: true } }).length === 0, 'gelöschte Notizen ausgeblendet');
 let w = false; try { N.notizFelder('quatsch', 'x', '1', 'z'); } catch (e) { w = true; } t(w, 'unbekannte Art wirft');
-// 29.12.2026: Bemerkungen mit Haken „ins Protokoll“, Notizen „nur für mich“
+// 29.12.2026: Bemerkungen mit Haken „ins Protokoll“, Notizen „Intern“
 { const b = n[0], an = N.mitProtokoll(b, true);
   t(an.art === 'protokoll' && an.id === b.id && N.mitProtokoll(an, false).art === 'frei' && b.art === 'frei', 'Haken setzt und entfernt „ins Protokoll“', an);
   t(N.mitProtokoll(n[1], true).art === 'todo', 'To-do kommt nicht ins Protokoll');
@@ -25,6 +25,7 @@ let w = false; try { N.notizFelder('quatsch', 'x', '1', 'z'); } catch (e) { w = 
   const m = N.mitText({ ...an, von: 'Tom' }, ' neu ', '2026-12-29 10:00:00', 'Eva'); t(m.text === 'neu' && m.von === 'Tom' && m.bearbVon === 'Eva' && m.ts === b.ts, 'bearbeitet von anderem', m);
   t(!('bearbVon' in N.mitText({ ...an, von: 'Tom' }, 'x', '1', 'Tom')), 'eigene Bearbeitung ohne Namen');
   t(N.hatProtokoll('einsatz', {}) && N.hatProtokoll('pruefung', { art: 'Wartung' }) && !N.hatProtokoll('pruefung', { art: 'Anlagenänderung' }) && !N.hatProtokoll('auftrag', {}), 'Haken nur, wo es ein Protokoll gibt');
-  const E = [['u1', 'e1', 'b', '2'], ['u2', 'e1', 'fremd', '1'], ['u1', 'e2', 'anderer Vorgang', '1'], ['u1', 'e1', 'a', '1']].map(([konto, bezug, text, ts]) => N.eigenFelder({ konto, bezug, bezugArt: 'einsatz', text, ts }));
-  t(N.eigeneVon(E, 'u1', ['e1']).map(x => x.text).join() === 'a,b', 'nur eigene Notizen dieses Vorgangs', N.eigeneVon(E, 'u1', ['e1'])); t(!N.eigeneVon([{ ...E[0], konto: undefined }], undefined, ['e1']).length, 'ohne Konto keine'); }
+  const I = { ...N.notizFelder('intern', 'b', '2', 'b'), ...N.notizFelder('intern', 'a', '1', 'a'), ...N.notizFelder('frei', 'Bemerkung', '0', 'c') }; I.no_a.schritt = 'e1';
+  t(N.interneVon(I).map(x => x.text).join() === 'a,b' && N.interneVon(I, 'e1').map(x => x.text).join() === 'a', 'interne Notizen, auch je Schritt', N.interneVon(I));
+  t(N.mitProtokoll(I.no_a, true).art === 'intern' && N.protokollText(N.notizenAusPruefung(I)) === '', 'interne Notiz kommt nie ins Protokoll'); }
 console.log(`Notizen: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

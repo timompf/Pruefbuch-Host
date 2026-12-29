@@ -231,8 +231,7 @@ export function verwerfeNeu(id) {
 export const beobachte = f => { hoerer.add(f); return () => hoerer.delete(f); };
 function geaendert(ids, quelle = 'lokal') { for (const f of hoerer) try { f(ids, quelle); } catch (e) { console.error(e); } }
 function melden() { geaendert(['_status'], 'status'); }
-const fremd = r => r.art === 'eigennotiz' && r.d.konto !== S.benutzer?.id;      // Notiz „nur für mich“ eines anderen Kontos in diesem Browser
-function zaehlen() { let n = 0; for (const r of alle.values()) if ((Object.keys(r.dirty).length || r.wegDirty) && !fremd(r)) n++; S.offen = n; }
+function zaehlen() { let n = 0; for (const r of alle.values()) if (Object.keys(r.dirty).length || r.wegDirty) n++; S.offen = n; }
 
 // ---------- Server
 export async function api(pfad, { methode = 'GET', daten, roh, kopf = {}, antwort = 'json' } = {}) {
@@ -260,18 +259,8 @@ let abmeldeHoerer = () => {};
 export const beiAbmeldung = f => { abmeldeHoerer = f; };
 function ausgeloggt() { abmeldeHoerer(); }
 
-/** Anderes Konto im selben Browser (29.12.2026): Notizen „nur für mich“ des vorigen Kontos entfernen und einmal alles neu holen – der Stand (seq) zählt je
- *  Browser, ältere Notizen dieses Kontos kämen sonst nie an. Nicht gesendete bleiben liegen, bis sich ihr Konto wieder anmeldet (ausstehend). */
-async function kontoWechsel(id) {
-  if (!id || await metaHol('konto') === id) return;
-  await ruhe();
-  const weg = [...(nachArt.get('eigennotiz') || [])].map(i => alle.get(i)).filter(r => r.d.konto !== id && !Object.keys(r.dirty).length && !r.wegDirty);
-  weg.forEach(entfernen); await persist([], weg.map(r => r.id));
-  S.seq = 0; await metaSetz('seq', 0); await metaSetz('konto', id);
-}
 export async function sitzungSetzen(x, login, passwort) {
   if (S.kennung && x.kennung && S.kennung !== x.kennung) await allesLeeren();   // anderer Server: lokale Daten verwerfen
-  await kontoWechsel(x.benutzer?.id);
   Object.assign(S, { token: x.token, benutzer: x.benutzer, kennung: x.kennung || S.kennung });
   await metaSetz('sitzung', { token: S.token, benutzer: S.benutzer, kennung: S.kennung });
   if (login && passwort && !S.geraet) {           // Offline-Anmeldung im Browser vorbereiten (Prüfsumme, nie das Passwort); auf einem Gerät prüft dessen Servicebuch selbst
@@ -289,7 +278,6 @@ export async function offlineAnmelden(login, passwort) {
   if (h !== e.h) throw new Error('Anmeldename oder Passwort ist falsch.');
   const tage = +(e.tage ?? 14);
   if (tage > 0 && e.kontakt && Date.now() - e.kontakt > tage * 86400000) throw new Error(`Ohne Verbindung ist eine Anmeldung nur bis ${tage} Tage nach dem letzten Kontakt mit dem Server möglich (zuletzt am ${new Date(e.kontakt).toLocaleDateString('de-DE')}). Bitte mit Verbindung zum Server anmelden.`);
-  await kontoWechsel(e.benutzer?.id);
   Object.assign(S, { token: e.token, benutzer: e.benutzer, nurLokal: true });
   await metaSetz('sitzung', { token: S.token, benutzer: S.benutzer, kennung: S.kennung });
 }
@@ -391,7 +379,7 @@ export async function abgleich(voll = false) {
 async function geraetStand() { if (!S.geraet) return; const g = await geraetStatus(); if (g) S.geraetSt = g; }
 /** Abgleich ohne Netz: alle noch nicht abgeglichenen Änderungen und wartenden Dateien als Datei */
 export async function abgleichsdatei() {
-  const aenderungen = ausstehend().filter(x => x.art !== 'eigennotiz');      // die Datei liest ein anderes Konto ein: Notizen „nur für mich“ bleiben hier
+  const aenderungen = ausstehend();
   abschluesseMerken(aenderungen);
   const w = idb ? await req(tx('warteschlange').getAll()) : [], dateien = [];
   for (const f of w) { const u = new Uint8Array(await f.blob.arrayBuffer()); let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode(...u.subarray(i, i + 0x8000)); dateien.push({ id: f.id, anlage: f.anlage, name: f.name, kat: f.kat, bezug: f.bezug, meta: f.meta || null, inhalt: btoa(b) }); }
@@ -415,7 +403,7 @@ export function ausstehend(max = Infinity) {
   for (const r of alle.values()) {
     if (out.length >= max) break;
     const f = Object.keys(r.dirty);
-    if ((!f.length && !r.wegDirty) || fremd(r)) continue;
+    if (!f.length && !r.wegDirty) continue;
     const felder = {}; for (const k of f) felder[k] = r.d[k];
     const lb = Object.entries(r.listenBasis || {}).filter(([k]) => k in felder);      // nur zu gesendeten Listenfeldern (P2.2)
     out.push({ id: r.id, art: r.art, basis: r.v, felder, ...(r.wegDirty ? { weg: true } : {}), ...(r.wiederDirty ? { wiederherstellen: true } : {}),
