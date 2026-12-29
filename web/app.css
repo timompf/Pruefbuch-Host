@@ -1099,7 +1099,7 @@ input.unbekannt{outline:2px dashed #c77700}
 @media (prefers-reduced-motion:reduce){.gt .sl-zeile[data-neu]{animation:none;background:color-mix(in srgb,var(--gruen) 16%,var(--flaeche))}}
 .gt-handy{display:none}
 .gt-neu{border:1px solid var(--linie);border-radius:var(--radius);background:var(--flaeche);margin-bottom:6px}
-.gt-neu .gt-felder{display:grid;grid-template-columns:var(--sl-spalten) 7.6rem;gap:4px 8px;padding:8px 4px 8px 6px;align-items:center}
+.gt-neu .gt-felder{display:grid;grid-template-columns:var(--sl-spalten) minmax(7.6rem,max-content);gap:4px 8px;padding:8px 4px 8px 6px;align-items:center}
 .gt-neu .gt-feld{position:relative;min-width:0}
 .gt-neu input{width:100%;min-width:0;min-height:38px;text-overflow:ellipsis}.gt-aktion{grid-column:7/-1;display:flex;gap:6px;justify-content:flex-end;padding-right:8px}
 .gt-stand{margin:0;padding:0 12px 8px}.gt-stand:empty{display:none}
