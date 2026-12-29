@@ -74,7 +74,7 @@ try:
         with abschnitt(pg, "Meldegruppe im Vorgang"):
             pid = pg.evaluate("async h => { const S = await import('./js/speicher.js'); return S.speichere('pruefung', null, { anlage: 'aG', art: 'Anlagenänderung', jahr: +h.slice(0, 4), tage: [h], datum: h, techniker: ['Ada Admin'], status: 'laufend' }); }", T(0))
             pg.goto(U.host + "/#/ibn/%s/anlage" % pid); pg.wait_for_selector("#iinhalt, #haupt h2"); auf(pg, ["A.iaGruppeNeu", {}]); fuell(pg, art="DKM"); fuell(pg, typ="auto"); pg.fill("#mw-bis", "12"); f = fehler(pg); L.pruefe("DKM" in f, "Entwurf: Meldertyp passt nicht zur Art", f); fuell(pg, typ="hand"); f = fehler(pg); L.pruefe("Normgrenze" in f and "10" in f, "Entwurf: Normgrenze", f); zu(pg)
-            auf(pg, ["ibnanlage.js:listeDialog", ["netz", None]]); fuell(pg, ort="Nebenraum", ub="24", anz="3"); f = fehler(pg); L.pruefe("3 Akkus" in f, "Entwurf: ungerade Akkuzahl bei 24 V nachgefragt", f); fuell(pg, anz="2", ir="viel"); f = fehler(pg); L.pruefe("Ruhestrom" in f, "Entwurf: Ruhestrom keine Zahl", f); zu(pg)
+            auf(pg, ["ibnanlage.js:listeDialog", ["netz", None]]); fuell(pg, ort="Nebenraum", anz="3"); f = fehler(pg); L.pruefe("3 Akkus" in f, "Entwurf: ungerade Akkuzahl bei 24 V nachgefragt", f); fuell(pg, anz="2", ir="viel"); f = fehler(pg); L.pruefe("Ruhestrom" in f, "Entwurf: Ruhestrom keine Zahl", f); zu(pg)
             speichere(pg, "pruefung", pid, {"status": "abgebrochen"})
         with abschnitt(pg, "Netzteile und Geräte"):
             pg.goto(U.host + "/#/anlage/aG/technik/netz"); pg.wait_for_selector('[data-a="netzNeu"]'); t = pg.inner_text("#haupt")
