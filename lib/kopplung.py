@@ -1523,6 +1523,7 @@ def stamm_holen(timeout=20):
             m_setz("hub_cfg", json.dumps(x.get("cfg") or {}))
             m_setz("hub_gebunden", x.get("gebunden") or "")
             m_setz("hub_name", x.get("geraet") or m_hol("hub_name"))
+            m_setz("hub_version", str(x.get("version") or "")[:20])       # so neu darf dieses Gerät werden (geraetupdate.py)
             d.execute("COMMIT")
         except Exception:
             d.execute("ROLLBACK")
@@ -2051,6 +2052,8 @@ def geraet_api(h, m, t, q, ich):
     a = t[0] if t else ""
     if a == "status" and m == "GET":
         return h.antwort(200, status())
+    if a == "update":            # Updates dieses Geräts (geraetupdate.py)
+        return h.antwort(200, S.geraet_update(h.json_body(1024) if m == "POST" else None))
     if a == "partner":           # Abgleich App ↔ Laptop (lib/partner.py)
         return P.geraet_api(h, m, t[1:], q, ich)
     if m != "POST":

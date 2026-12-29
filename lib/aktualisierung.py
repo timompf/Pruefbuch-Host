@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -176,10 +177,12 @@ def oeffnen(url):
     return urllib.request.build_opener(_Weiter).open(urllib.request.Request(url, headers={"User-Agent": "Servicebuch-Update"}), timeout=30)
 
 
-def suchen():
-    """Neueste freigegebene Version (geprüft)."""
+def holen(version=None):
+    """update.json der neuesten bzw. einer bestimmten Version, ungeprüft."""
+    if version is not None:
+        zahlen(version)
     try:
-        with oeffnen(QUELLE) as r:
+        with oeffnen(QUELLE if version is None else "%s/releases/download/v%s/update.json" % (HOST, version)) as r:
             roh = r.read(MAX_INFO + 1)
     except urllib.error.HTTPError as e:
         if e.code == 404:
@@ -189,7 +192,12 @@ def suchen():
         raise UpdateFehler("GitHub ist nicht erreichbar.")
     if len(roh) > MAX_INFO:
         raise UpdateFehler("Die Update-Angaben sind zu groß.")
-    return lesen(roh)
+    return roh
+
+
+def suchen():
+    """Neueste freigegebene Version (geprüft)."""
+    return lesen(holen())
 
 
 def datei_adresse(art, version):
@@ -229,6 +237,24 @@ def laden(info, art, ordner, installiert):
     finally:
         if os.path.lexists(teil):
             os.remove(teil)
+
+
+def fremd_lesen(datei, grenze=8192):
+    """JSON aus einer fremden Hand: keine Verweise, keine Geräte oder Pipes, begrenzte Größe."""
+    try:
+        f = os.open(datei, os.O_RDONLY | sum(getattr(os, k, 0) for k in ("O_NOFOLLOW", "O_NONBLOCK", "O_CLOEXEC", "O_BINARY")))
+    except OSError:
+        return {}
+    try:
+        s = os.fstat(f)
+        if not stat.S_ISREG(s.st_mode) or s.st_size > grenze:
+            return {}
+        d = json.loads(os.read(f, grenze))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError, RecursionError):
+        return {}
+    finally:
+        os.close(f)
 
 
 # ---------------------------------------------------------------- Wann einspielen? (gemeinsam für ZIP und installation/einspielen.py)

@@ -86,6 +86,22 @@ foreach ($i in 1..40) { if (Antwort 48715) { break }; Start-Sleep 1 }
 Pruefe (Antwort 48715) 'startet nach dem Update'
 Start-Process "$LP\BMA-Servicebuch.exe" -ArgumentList '-I', "`"$LP\programm\installiert.py`"", 'beenden' -Wait
 Pruefe (-not (Antwort 48715)) 'Beenden'
+# Automatisches Update: lädt im laufenden Programm, das Setup läuft nach dem Beenden; „danach“ = „Jetzt neu starten“
+python $H msi "$LP\programm" '99.2.0' $N $MsiAuto; if ($LASTEXITCODE) { throw 'anbieten' }
+function LStand { try { Get-Content "$LD\update\stand.json" -Raw -Encoding utf8 | ConvertFrom-Json } catch { $null } }
+Start-Process "$LP\BMA-Servicebuch.exe" -ArgumentList '-I', "`"$LP\programm\installiert.py`"", 'laptop', '--ohne-fenster'
+foreach ($i in 1..180) { if ((LStand).lage -eq 'bereit') { break }; Start-Sleep 1 }
+LStand | Out-Host
+Pruefe ((LStand).lage -eq 'bereit' -and (LStand).version -eq '99.2.0' -and (Antwort 48715 '/geraet/status').version -eq '99.0.0') 'Laptop: neue Version im Hintergrund geladen'
+New-Item "$LD\update\danach" -ItemType File | Out-Null
+Start-Process "$LP\BMA-Servicebuch.exe" -ArgumentList '-I', "`"$LP\programm\installiert.py`"", 'beenden'
+foreach ($i in 1..180) { if ((Antwort 48715 '/geraet/status').version -eq '99.2.0') { break }; Start-Sleep 1 }
+LStand | Out-Host
+if ((LStand).ergebnis -ne 'ok') { Get-Content "$LD\update\msi.log" -Tail 60 -ErrorAction Ignore | Out-Host }
+Pruefe ((Antwort 48715 '/geraet/status').version -eq '99.2.0' -and (LStand).ergebnis -eq 'ok') 'Laptop: nach dem Beenden installiert und von selbst wieder geöffnet'
+Pruefe (-not (Test-Path "$LD\update\neu.msi") -and (Test-Path "$LD\daten\servicebuch.db")) 'Laptop: aufgeräumt, Daten bleiben'
+Start-Process "$LP\BMA-Servicebuch.exe" -ArgumentList '-I', "`"$LP\programm\installiert.py`"", 'beenden' -Wait
+foreach ($i in 1..20) { if (-not (Get-Process BMA-Servicebuch -ErrorAction Ignore)) { break }; Start-Sleep 1 }
 # Eigenes Programmfenster (WebView2): erscheint, zweiter Aufruf öffnet kein zweites, Schließen beendet das Servicebuch
 function Fenster { @(Get-Process BMA-Servicebuch -ErrorAction Ignore | Where-Object { $_.MainWindowTitle -eq 'BMA Servicebuch' }) }
 $start = @('-I', "`"$LP\programm\installiert.py`"", 'laptop')
@@ -108,5 +124,5 @@ Start-Process "$LP\BMA-Servicebuch.exe" -ArgumentList '-I', "`"$LP\programm\inst
 foreach ($i in 1..20) { if (-not (Get-Process BMA-Servicebuch -ErrorAction Ignore)) { break }; Start-Sleep 1 }
 Pruefe (-not (Antwort 48715) -and -not (Get-Process BMA-Servicebuch -ErrorAction Ignore)) '„beenden“ schließt auch das Fenster'
 Pruefe (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\BMA Servicebuch\BMA Servicebuch beenden.lnk")) 'kein Eintrag „beenden“ mehr im Startmenü'
-Pruefe ((Msi @('/x', "`"$MsiNeu`"")) -eq 0 -and -not (Test-Path "$LP\programm") -and (Test-Path "$LD\daten\servicebuch.db")) 'Deinstallation lässt die Daten stehen'
+Pruefe ((Msi @('/x', "`"$MsiAuto`"")) -eq 0 -and -not (Test-Path "$LP\programm") -and (Test-Path "$LD\daten\servicebuch.db")) 'Deinstallation lässt die Daten stehen'
 Write-Host 'Windows-Installation: alles bestanden'; exit 0

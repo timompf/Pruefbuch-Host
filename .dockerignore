@@ -6,5 +6,6 @@
 !lib
 !web
 !docker/start.py
+!docker/aktualisieren.py
 **/__pycache__
 **/*.pyc

@@ -31,6 +31,23 @@ wmctrl -c "BMA Servicebuch"                     # schließen wie mit dem Kreuz i
 wait $P && ! curl -fsS --max-time 2 $U/geraet/status >/dev/null 2>&1 && ja "Fenster schließen beendet das Servicebuch" || nein "Fenster schließen beendet das Servicebuch"
 flatpak run $ID & P=$!
 bis 1 && timeout 40 flatpak run $ID beenden && wait $P && ja "„beenden“ (Update) schließt auch das Fenster" || nein "„beenden“ (Update) schließt auch das Fenster"
+# Automatische Updates: GitHub ist durch einen Ordner ersetzt, unterschrieben mit einem Wegwerf-Schlüssel; das Gerät ist nicht gekoppelt und nimmt die neueste Version
+F=$(flatpak info --user --show-location $ID)/files/servicebuch; H="$(dirname "$0")/docker_update.py"
+export SB_NETZ="$D/netz" SB_NETZ_INNEN="$D/netz"
+version() { curl -fsS --max-time 2 $U/geraet/status 2>/dev/null | sed -n 's/.*"version": *"\([^"]*\)".*/\1/p'; }
+wird() { for _ in $(seq 120); do [ "$(version)" = "$1" ] && return 0; sleep 0.5; done; cat "$D/update/stand.json"; return 1; }
+bereit() { for _ in $(seq 240); do grep -q '"lage": "bereit"' "$D/update/stand.json" 2>/dev/null && grep -q "\"version\": \"$1\"" "$D/update/stand.json" && return 0; sleep 0.5; done; cat "$D/update/stand.json"; return 1; }
+python3 "$H" vorbereiten "$F"; python3 "$H" anbieten "$F" 98.0.0
+flatpak run $ID laptop --ohne-fenster & P=$!
+auf && bereit 98.0.0 && ja "neue Version im Hintergrund geladen" || nein "neue Version im Hintergrund geladen"
+timeout 40 flatpak run $ID beenden && wait $P
+flatpak run $ID & P=$!
+wird 98.0.0 && bis 1 && grep -q '"ergebnis": "ok"' "$D/update/stand.json" && ja "nächster Start mit der neuen Version, im eigenen Fenster" || nein "nächster Start mit der neuen Version, im eigenen Fenster"
+python3 "$H" anbieten "$F" 99.0.0 kaputt
+bereit 99.0.0 || { timeout 40 flatpak run $ID beenden; wait $P; flatpak run $ID & P=$!; bereit 99.0.0; } || nein "zweite Version geladen"
+touch "$D/update/danach"; timeout 40 flatpak run $ID beenden || true      # wie „Jetzt neu starten“
+wird 98.0.0 && grep -q '"gescheitert": "99.0.0"' "$D/update/stand.json" && kill -0 $P && ja "kaputte Version: öffnet sich wieder mit der vorigen" || nein "kaputte Version: öffnet sich wieder mit der vorigen"
+timeout 40 flatpak run $ID beenden && wait $P || nein "Beenden nach dem Update"
 flatpak uninstall --user --noninteractive $ID && [ -f "$D/daten/servicebuch.db" ] && ja "Entfernen lässt die Daten stehen" || nein "Entfernen lässt die Daten stehen"
 # Übernahme aus einem ZIP-Ordner (geraet-daten) mit einmaligem Lesezugriff
 Z=$HOME/alt; mkdir -p "$Z"; mv "$D/daten" "$Z/geraet-daten"; rm -rf "$D"

@@ -4,7 +4,7 @@ import { kabelListe } from './blockschaltbild.js';
 import { feldLesbar } from './abschluss.js';
 import * as SP from './speicher.js';
 import { S, hol, liste, speichere, api } from './speicher.js';
-import { updatesHtml } from './updates.js';
+import { updatesHtml, geraetUpdateHtml, geraetUpdateHolen } from './updates.js';
 import * as F from './fach.js';
 import * as PL from './plaene.js';
 import * as TB from './tab.js';
@@ -915,8 +915,9 @@ async function darstellung(c) {
 async function abgleich(c) {
   const { T, gd } = await geraetTeile();
   if (!c.isConnected) return;
-  c.innerHTML = `<h2>Abgleich</h2><p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darfVerw('geraete') && !gd ? ' Vorgaben für alle Geräte stehen unter <a href="#/einstellungen/abgleich/geraete">Geräte</a>.' : ''}</p>${anleitungLink('bedienung-abgleich')}${T.stand}${T.hub}${T.dateien}${T.partner}${T.umfang}${T.ohnenetz}`;
+  c.innerHTML = `<h2>Abgleich</h2><p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darfVerw('geraete') && !gd ? ' Vorgaben für alle Geräte stehen unter <a href="#/einstellungen/abgleich/geraete">Geräte</a>.' : ''}</p>${anleitungLink('bedienung-abgleich')}${T.stand}${T.hub}${gd && (!gd.app || window.SBAndroid?.updateStand) ? geraetUpdateHtml() : ''}${T.dateien}${T.partner}${T.umfang}${T.ohnenetz}`;
   geraetNach(gd);
+  geraetUpdateHolen();
 }
 /** Abgleich App ↔ eigener Laptop per Bluetooth, ohne Server (21.12.2026). App = Android (Liste der Bluetooth-Geräte vorhanden), sonst Laptop. */
 function partnerHtml(gd) {
@@ -1043,7 +1044,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._insta
 A.gtInstall = () => window._installEvt?.prompt();
 
 function info(c) {
-  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.30.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
+  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.31.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
     <p class="mut">Was sich in welcher Version geändert hat, steht in <b>AENDERUNGEN.md</b> im Programmordner.</p>
     <p class="mut">${esc(F.KAT.stand)}</p>`;
 }

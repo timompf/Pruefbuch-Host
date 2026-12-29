@@ -36,7 +36,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-VERSION = "1.30.0"
+VERSION = "1.31.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
@@ -104,6 +104,7 @@ import kopplung as K      # noqa: E402  Kopplung von Ger채ten (Einmal-Code, Ger�
 import tresor as T        # noqa: E402  Verschl체sselung der Daten auf Ger채ten
 import aktualisierung as UPD  # noqa: E402  neue Versionen: Unterschrift pr체fen, laden (28.12.2026)
 import zipupdate as ZU      # noqa: E402  Update im ZIP-Ordner (28.12.2026)
+import geraetupdate as GU   # noqa: E402  Updates auf Laptops (29.12.2026)
 import btbruecke           # noqa: E402  Bluetooth-Br체cke (Kennzeichnung der Anfragen 체ber Bluetooth)
 
 cfg = {}
@@ -2039,6 +2040,11 @@ def update_wunsch_hinterlegen():
 
 
 def update_art():
+    if UPDATE.get("takt"):          # Docker: nur, solange der Zeitplan auf dem Docker-Rechner l채uft
+        try:
+            return UPDATE["art"] if time.time() - os.path.getmtime(UPDATE["takt"]) < 3 * 3600 else None
+        except OSError:
+            return None
     return UPDATE.get("art") or ("zip" if ZU.moeglich(BASIS, cfg) else None)
 
 
@@ -2084,7 +2090,7 @@ def update_stand():
         neu = None
     w, e = update_wunsch(), update_ergebnis()
     return {"version": VERSION, "bereit": bool(UPD.SCHLUESSEL), "suchen": meta("update_suchen", "1") == "1", "geprueft": s.get("geprueft"),
-            "fehler": s.get("fehler"), "neu": neu, "einspielen": update_art(), "wunsch": {k: w[k] for k in ("modus", "von", "bis")},
+            "fehler": s.get("fehler"), "neu": neu, "einspielen": update_art(), "docker": UPDATE.get("art") == "docker", "wunsch": {k: w[k] for k in ("modus", "von", "bis")},
             "wartet": bool(w["jetzt"]) and w["jetzt"] != e.get("wunsch"), "ergebnis": {k: str(e.get(k) or "") for k in ("ergebnis", "version", "zeit", "text", "gescheitert")},
             "seite": "%s/releases/tag/v%s" % (UPD.HOST, neu["version"]) if neu else None}
 
@@ -2105,9 +2111,37 @@ def update_suchen():
         meta_setzen("update_stand", json.dumps(s, ensure_ascii=False))
 
 
+GERAET_UPDATE = GU.Lauf(VERSION, lambda: K.m_hol("hub_version") or "" if K.gekoppelt() else None, lambda: K.gemessen())
+
+
+def geraet_update(x=None):
+    """Updates auf dem Laptop: Stand, dazu auf Wunsch modus auto/melden, suchen, laden, neustart."""
+    L = GERAET_UPDATE
+    if x is not None:
+        a = x.get("aktion")
+        if x.get("modus") in ("auto", "melden") and GU.EIN:
+            L.modus(x["modus"])
+        elif a in ("suchen", "laden") and UPD.SCHLUESSEL and (a == "suchen" or GU.EIN):
+            t = threading.Thread(target=L.durchlauf, args=(True, a == "laden"), daemon=True)
+            t.start()
+            t.join(8)                   # suchen geht schnell; das Laden l채uft im Hintergrund weiter
+        elif a == "neustart" and GU.EIN and L.stand()["lage"] == "bereit":
+            if GU.EIN["art"] == "apk":
+                raise Fehler(400, "In der App installiert Android die neue Version.")
+            L.neustart()
+        else:
+            raise Fehler(400, "Unbekannte Aktion.")
+    s = L.stand()
+    neu = s["version"] if s["lage"] != "aktuell" else ""
+    return {"version": VERSION, "bereit": bool(UPD.SCHLUESSEL), "art": GU.EIN.get("art"), "gekoppelt": K.gekoppelt(), "modus": s["modus"], "lage": s["lage"], "text": s["text"],
+            "neu": {"version": neu, "datum": s.get("datum") or "", "neuerungen": s.get("neuerungen") or []} if neu else None, "geprueft": s.get("geprueft"),
+            "gescheitert": s["gescheitert"], "seite": "%s/releases/tag/v%s" % (UPD.HOST, neu) if neu else None}
+
+
 def hintergrund():
     zuletzt = ""
     mail_zuletzt = time.time()
+    geraet_ab = time.time() + 60           # erst abgleichen lassen: Der Server nennt dabei seine Version
     update_naechste = time.time() + 300 + secrets.randbelow(3300)      # nicht alle Server zur selben Minute
     while True:
         time.sleep(30)
@@ -2133,6 +2167,11 @@ def hintergrund():
                     update_suchen()
         except Exception:
             log.exception("Fehler bei der Update-Suche")
+        try:
+            if UPD.SCHLUESSEL and cfg.get("geraet") and (GU.EIN or not cfg.get("app")) and time.time() >= geraet_ab:
+                GERAET_UPDATE.durchlauf()
+        except Exception:
+            log.exception("Fehler beim Update des Ger채ts")
         try:
             if UPD.SCHLUESSEL and not UPDATE and not cfg.get("geraet") and update_art() == "zip":
                 update_zip_durchlauf()

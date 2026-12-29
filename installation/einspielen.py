@@ -12,7 +12,6 @@ import datetime
 import json
 import os
 import shutil
-import stat
 import subprocess
 import sys
 
@@ -27,24 +26,7 @@ if WINDOWS:     # Ablage unter „Programme“: Dort schreiben nur Administrator
 else:
     ORDNER, ABLAGE = "/var/lib/bma-servicebuch", "/var/lib/bma-servicebuch-update"
 AUFGABE = "BMA Servicebuch Update"
-
-
-def lesen(datei, grenze=8192):
-    """JSON aus einer fremden Hand: keine Verweise, keine Geräte oder Pipes, begrenzte Größe."""
-    try:
-        f = os.open(datei, os.O_RDONLY | sum(getattr(os, k, 0) for k in ("O_NOFOLLOW", "O_NONBLOCK", "O_CLOEXEC", "O_BINARY")))
-    except OSError:
-        return {}
-    try:
-        s = os.fstat(f)
-        if not stat.S_ISREG(s.st_mode) or s.st_size > grenze:
-            return {}
-        d = json.loads(os.read(f, grenze))
-        return d if isinstance(d, dict) else {}
-    except (OSError, ValueError, RecursionError):
-        return {}
-    finally:
-        os.close(f)
+lesen = U.fremd_lesen
 
 
 def version():

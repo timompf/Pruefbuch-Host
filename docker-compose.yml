@@ -18,6 +18,7 @@ services:
       - "${SB_HTTPS_PORT:-8443}:8443"       # zusätzlicher https-Port für früher gekoppelte Geräte
     volumes:
       - "${SB_DATEN:-./daten}:/daten"       # alles Bleibende – diesen Ordner in die Datensicherung aufnehmen
+      - "./.update:/update:ro"              # Stand der automatischen Updates (docker/aktualisieren.sh)
     environment:
       TZ: "${TZ:-Europe/Berlin}"
       SB_ADRESSE: "${SB_ADRESSE:-}"         # IP-Adresse oder Name dieses Rechners im Netz, für den Kopplungs-QR
