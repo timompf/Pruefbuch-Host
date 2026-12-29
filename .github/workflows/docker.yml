@@ -3,7 +3,7 @@ name: Docker
 on:
   pull_request:
     branches: [main]
-    paths: ["Dockerfile", ".dockerignore", "docker-compose.yml", "docker/**", "tests/docker_*", ".github/workflows/docker.yml", "lib/pdfwandler.py"]
+    paths: ["Dockerfile", ".dockerignore", "docker-compose.yml", "docker/**", "tests/docker_*", ".github/workflows/docker.yml", "lib/pdfwandler.py", "lib/aktualisierung.py", "lib/zipupdate.py"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,4 +20,5 @@ jobs:
       - name: Quelltext holen
         env: { GH_TOKEN: "${{ github.token }}", ZWEIG: "${{ github.head_ref || github.ref_name }}" }
         run: git clone --depth 1 --branch "$ZWEIG" "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" .
+      - run: python3 -c 'import cryptography' || pip install --break-system-packages cryptography
       - run: bash tests/docker_test.sh

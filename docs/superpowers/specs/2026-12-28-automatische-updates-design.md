@@ -53,8 +53,8 @@ Der Server prüft täglich bei GitHub und aktualisiert sich zuerst. Gekoppelte G
 | Linux-Server (`.run`) | Eigener systemd-Timer mit root-Rechten lädt, prüft und startet die neue `.run --ja` | keine |
 | Windows-Server (MSI) | Geplante Aufgabe im Systemkonto: `msiexec /qn` | keine |
 | Windows-Laptop (MSI) | Laden im Hintergrund, Installation beim Schließen des Fensters | keine |
-| Linux-Laptop (Flatpak) | Eigene Flatpak-Quelle auf GitHub Pages; Update über das Flatpak-Portal, wirksam beim nächsten Start | keine; Flatpak kann einmal nachfragen |
-| Docker | Fertiges Image auf ghcr.io, `latest` erst nach der Freigabe. Der Container kann sich nicht selbst ersetzen: Das Programm zeigt Hinweis und Befehl; ein mitgelieferter Zeitplan (Cron) auf dem Rechner holt es automatisch | Zeitplan einmal einrichten |
+| Linux-Laptop (Flatpak) | *Geändert 29.12.2026, siehe „Teil 3“.* Das unterschriebene ZIP liegt im Datenordner, das Paket startet daraus; wirksam beim nächsten Start | keine |
+| Docker | *Geändert 29.12.2026, siehe „Teil 3“.* Der Container kann sich nicht selbst ersetzen: Ein mitgeliefertes Skript lädt das unterschriebene ZIP und baut das Image wie bisher auf dem Rechner | Zeitplan einmal einrichten |
 | ZIP | Laden und prüfen, beim Neustart Programmdateien tauschen (alte bleiben als Kopie); Daten und `einstellungen.json` unberührt | keine, sonst Hinweis bei schreibgeschütztem Ordner |
 | Android-App | Laden im WLAN, Installation über Android (`PackageInstaller`) | erstes Mal Erlaubnis und Bestätigung; danach ab Android 12 meist ohne, sonst je Update ein Tipp |
 
@@ -91,6 +91,12 @@ Teil 2 ist umgesetzt:
 ## Prüfung
 Automatisch: Unterschrift falsch, Datei verändert, ältere Version, Abbruch beim Laden, kein Internet, kaputte neue Version (Rückkehr zur alten), Gerät nie neuer als Server. Installationen auf GitHub gegen eine nachgestellte Update-Quelle. Von Hand (Timon): Android-Bestätigung am echten Handy, Flatpak-Nachfrage, NAS.
 
+## Teil 3: Umsetzung und Abweichungen (29.12.2026)
+- **Flatpak ohne eigene Quelle auf GitHub Pages.** Eine Flatpak-Quelle bräuchte einen zweiten Schlüssel (GPG), das Einschalten von Pages und könnte ein Gerät an der Version seines Servers vorbei aktualisieren. Stattdessen: ZIP mit derselben Unterschrift wie überall, vor jedem Start neu geprüft und frisch entpackt. Startet eine neue Version nicht, läuft im selben Aufruf wieder die vorige samt Datenbank.
+  Grenze: Fensterprogramm und Pakete (`cryptography`) kommen weiter aus dem Flatpak. Braucht eine Version sie neuer, wird `HUELLE_NOETIG` (`lib/geraetupdate.py`) und `HUELLE` (`installation/installiert.py`) erhöht; das Gerät bittet dann um das neue Paket.
+- **Docker ohne ghcr.io.** Ein fertiges Image wäre durch unsere Unterschrift nicht gedeckt und müsste erst öffentlich gestellt werden. Stattdessen `docker/aktualisieren.sh` (Zeitplan): prüft und lädt in einem Hilfscontainer, baut, wartet auf „healthy“, sonst kommen Programm, Image und Datenbank von vorher zurück. Eine selbst geänderte `docker-compose.yml` wird nie überschrieben.
+- **Windows-Laptop** wie entworfen: Setup je Benutzer nach dem Schließen, „Jetzt neu starten“ öffnet das Servicebuch danach wieder.
+- **Laptop aus dem ZIP-Ordner** (`geraet.py`): nur Hinweis.
+
 ## Noch zu belegen, vor Teil 3 und 4
-- Flatpak: ob eine vorhandene Installation aus der Datei auf die neue Quelle umgestellt werden kann oder neu installiert werden muss (Daten bleiben).
 - Android: genaue Bedingungen für Updates ohne Tipp; am echten Gerät prüfen.

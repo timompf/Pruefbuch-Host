@@ -8,7 +8,7 @@ WORKDIR /app
 COPY server.py geraet.py einstellungen.json ./
 COPY lib ./lib
 COPY web ./web
-COPY docker/start.py ./docker/start.py
+COPY docker/start.py docker/aktualisieren.py ./docker/
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 TZ=Europe/Berlin
 # Datenbank, Dateien, Sicherungen, Zertifikat und einstellungen.json
 VOLUME /daten
