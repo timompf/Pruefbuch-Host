@@ -7,6 +7,7 @@ import { internNummer } from './vorgangauftrag.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import { mehrZeilen } from './suche.js';
 import * as F from './fach.js';
+import * as NU from './notizenui.js';
 import * as PH from './phasen.js';
 import { sigHtml, hatSig, sigBinden, ohneUnterschrift } from './signatur.js';
 import { einsatzHtml, drucken } from './protokoll.js';
@@ -111,6 +112,7 @@ export function einsatzAnsicht(el, id, { eingebettet = false } = {}) {
     <h2>Mängel</h2><p class="mut">Offene Mängel der Anlage, die bei diesem Einsatz behoben wurden, ankreuzen; sie werden beim Abschließen als abgestellt gekennzeichnet.</p>
     <div class="karte">${om.map(m => `<label class="check"><input type="checkbox" data-c="esMangel" data-id="${m.id}" ${(e.behoben || []).includes(m.id) ? 'checked' : ''}> ${esc(F.mangelOrt(m))}: ${esc(m.text)}</label>`).join('<br>') || '<span class="mut">keine offenen Mängel</span>'}</div>
     ${bisher(e)}
+    ${NU.abschlussKarte('einsatz', e.id)}
     <h2>Unterschriften${inRev(e) ? ' zur Revision (Techniker ist Pflicht)' : ''}</h2><div class="sigs">${[['techniker', 'Techniker'], ['kunde', 'Betreiber / Kunde']].map(([r, t]) => `<div class="sig">${e.unterschriften?.[r] && !sigAlt(e, e.unterschriften[r]) ? `${sigHtml(e.unterschriften[r])}<small>${esc(e.unterschriften[r].name)} · ${esc(e.unterschriften[r].ts)}</small>` : '<div class="sigleer"></div>'}
       <button class="b klein" data-a="esSign" data-r="${r}">${t} unterschreibt</button>
       ${inRev(e) ? '' : `<label class="check es-papier"><input type="checkbox" data-c="esPapier" data-f="us_papier_${r}" ${papier(e, r) ? 'checked' : ''}> auf Papier unterschrieben</label>${r === 'kunde' ? `<label class="check es-papier"><input type="checkbox" data-c="esPapier" data-f="us_spaeter_kunde" ${e.us_spaeter_kunde ? 'checked' : ''}> unterschreibt später</label>` : ''}`}</div>`).join('')}</div>

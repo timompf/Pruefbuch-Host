@@ -35,10 +35,12 @@ try:
         # ---------------- A4: Notizen
         ibn_zu(pg, "kopf"); pg.wait_for_selector("#ib-notizen")
         # 16.12.2026 (1.0a): die IBN hat einen (internen) Auftrag – To-dos stehen dort unter „Aufgaben“, die Notiz-Art „To-do“ entfällt hier
-        L.pruefe(pg.locator('#no-art option[value="todo"]').count() == 0, "IBN mit Auftrag: keine Notiz-Art To-do (Aufgaben im Auftrag)")
+        L.pruefe(pg.locator('#ib-notizen [name=nz-art][value="todo"]').count() == 0, "IBN mit Auftrag: keine Notiz-Art To-do (Aufgaben im Auftrag)")
         for art, text in (("frei", "Schlüssel beim Hausmeister"), ("protokoll", "Melder 3/4 neu beschriftet")):
-            pg.select_option("#no-art", art); pg.fill("#no-text", text); pg.click('[data-a="noNeu"]')
-            expect(pg.locator("#ib-notizen")).to_contain_text(text)
+            pg.check('#ib-notizen [name=nz-art][value="bem"]'); pg.fill("#ib-notizen .nz-text", text); pg.click('#ib-notizen [data-a="nzNeu"]')
+            expect(pg.locator("#ib-notizen .nz-listen")).to_contain_text(text)
+            if art == "protokoll":      # 29.12.2026 (gewollte Änderung): Bemerkung mit Haken „ins Protokoll“ statt eigener Notizart
+                pg.check("#ib-notizen li:has-text('%s') [data-c=\"nzProt\"]" % text)
         L.gut("zwei Notizen angelegt")
         pr = hol(pg, pid); no = [v for k, v in pr.items() if k.startswith("no_")]
         L.pruefe(len(no) == 2 and {n.get("art") for n in no} == {"frei", "protokoll"}, "Notizen als eigene Felder no_<id>", no)

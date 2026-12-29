@@ -566,7 +566,14 @@ table.liste.karten.k-klzeilen>tbody>tr{grid-template-columns:repeat(3,minmax(0,1
 .mz.ent-umbau{background:var(--akzent-h);color:var(--akzent);border-color:var(--akzent)}.mz.ent-getauscht{background:var(--akzent);color:var(--akzent-t);border-color:var(--akzent)}
 .mz.ent-entfaellt{background:var(--flaeche);color:var(--rot);border-color:var(--rot);text-decoration:line-through}
 tr.gesperrt td{color:var(--mut)}
-.notizliste{list-style:none;padding:0;margin:.4rem 0}.notizliste li{padding:4px 0;border-bottom:1px solid var(--linie)}.notizneu{display:flex;gap:6px;flex-wrap:wrap}.notizneu input{flex:1;min-width:180px}
+.notizliste{list-style:none;padding:0;margin:.4rem 0}.notizliste li{padding:4px 0;border-bottom:1px solid var(--linie)}
+/* Notizen und Bemerkungen in jedem Schritt (29.12.2026, notizenui.js) */
+.nz h3{margin-top:0}.nz h4{margin:var(--a3) 0 0}.nz-neu{display:grid;gap:var(--a2);margin-bottom:var(--a3)}.nz-neu textarea{width:100%;box-sizing:border-box}
+.nz-wahl{display:flex;flex-wrap:wrap;gap:var(--a1) var(--a3)}.nz-wahl label{display:inline-flex;align-items:center;gap:6px;min-height:32px;cursor:pointer}
+.nz-fuss{display:flex;align-items:center;justify-content:space-between;gap:var(--a3)}.nz-fuss .b{flex:none}
+.nz-liste{list-style:none;padding:0;margin:0}.nz-liste>li{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:var(--a2);align-items:start;padding:var(--a2) 0;border-bottom:1px solid var(--linie)}.nz-liste>li:last-child{border-bottom:0}
+.nz-liste p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.nz-liste .check{display:flex;align-items:center;gap:6px;width:max-content;margin:2px 0 0}.nz-liste .knopfreihe{flex-wrap:nowrap;width:auto}.nz-liste .knopfreihe>.b{flex:none;width:auto}
+.nz-zahl{display:inline-block;min-width:1.3em;padding:0 .35em;margin-left:4px;border-radius:1em;background:var(--akzent-h);color:var(--akzent);font-size:.82em;line-height:1.5;text-align:center;box-sizing:border-box}
 .mz.unsicher{outline:3px solid var(--gelb,#e0a800);outline-offset:-3px}
 /* Pläne (1.7.0) */
 .planliste{list-style:none;padding:0}.planliste li{padding:6px 0;border-bottom:1px solid var(--linie)}
@@ -1290,7 +1297,8 @@ table.liste:not(.karten) .marke{white-space:nowrap;overflow-wrap:normal}
   .phasenkopf.kompakt{position:relative;padding:4px 6px 4px 12px;margin:0 0 6px}.phasenkopf.kompakt .pk-kopf{flex-wrap:nowrap;min-height:44px;padding-right:50px}
   .phasenkopf.kompakt h2{flex:0 1 auto;min-width:0;font-size:1rem}.phasenkopf.kompakt h2,.phasenkopf.kompakt .pk-kopf>.mut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.phasenkopf.kompakt .pk-kopf>.mut{flex:1 1 0;min-width:0;font-size:.85rem}
   .phasenkopf.kompakt .pk-kopf>.marke{flex:none}.phasenkopf.kompakt .pk-tab,.phasenkopf.kompakt .pk-wer{display:none}
-  .phasenkopf.kompakt .pk-kopf>details.mehr{position:absolute;right:4px;top:4px}
+  .phasenkopf.kompakt .pk-kopf>details.mehr{position:absolute;right:4px;top:4px}.phasenkopf.kompakt .pk-kopf>.nz-knopf{flex:none;margin-left:auto;min-height:44px;padding:6px 10px}
+  .nz-wahl label,.nz-liste .check{min-height:44px}.nz-liste>li{grid-template-columns:minmax(0,1fr)}
   .phasenkopf.kompakt .pk-kopf>details.mehr>summary{display:grid;place-items:center;width:44px;height:44px;padding:0;font-size:1.2rem;box-sizing:border-box}
   .phasenkopf.kompakt .pk-knoepfe{margin:4px 0;padding-top:8px}.phasenkopf.kompakt .pk-neben{display:none}
   .phasenkopf .kennzahlen .kz.null,.phasenkopf .kennzahlen:not(:has(.kz:not(.null))){display:none}.phasenkopf.kompakt #ph-kennzahlen{margin:0 0 4px}

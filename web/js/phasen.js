@@ -33,7 +33,7 @@ export const ABSCHNITTE = {
   ibn: ['ueberblick', 'anlage', 'pruefpunkte', 'pruefung', 'schallmessung', 'maengel', 'checkliste', 'bericht', 'plaene', 'dokumentation', 'notizen', 'bemerkungen'],
   meldertausch: ['ueberblick', 'anlage', 'pruefung', 'dokumente', 'notizen', 'bemerkungen', 'maengel', 'bericht'],
   wartung: WARTUNG, inspektion: WARTUNG,
-  aenderung: ['ueberblick', 'anlage', 'dokumente', 'notizen', 'abschluss'],   // Lastenheft 16.12. (1.0): Anlagenänderung
+  aenderung: ['ueberblick', 'anlage', 'dokumente', 'notizen', 'bemerkungen', 'abschluss'],   // Lastenheft 16.12. (1.0): Anlagenänderung
 };
 /** Hauptabschnitte je Phasenart (Spec 2026-12-11, B2); der Rest steht unter „Mehr“ */
 const EINSATZ_HAUPT = ['bericht', 'dokumente', 'notizen'];
