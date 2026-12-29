@@ -30,6 +30,8 @@ import urllib.request
 sys.dont_write_bytecode = True      # der Programmordner ist schreibgeschützt bzw. soll bei der Deinstallation leer werden
 HIER = os.path.dirname(os.path.abspath(__file__))
 PROGRAMM = HIER if os.path.exists(os.path.join(HIER, "server.py")) else os.path.dirname(HIER)
+PAKET = PROGRAMM                    # hier liegen die mitgelieferten Pakete; PROGRAMM zeigt nach einem Update im Flatpak auf die geladene Version
+HUELLE = 1                          # erhöhen, wenn eine Programmversion diese Datei, fenster.py oder die Pakete in neuer Fassung braucht (HUELLE_NOETIG in lib/geraetupdate.py)
 LAPTOP_PORT = 48715                 # wie geraet.py: Der Browserspeicher hängt am Port
 SICHERUNGEN = 3                     # so viele Datenbanken „vor dem Update“ bleiben liegen
 
@@ -40,7 +42,7 @@ class Meldung(Exception):
 
 def pakete_einbinden():
     """Mitgelieferte Pakete: gemeinsam/ für jede Python-Version, cp3xx/ nur für die passende (cffi)."""
-    p = os.path.join(PROGRAMM, "pakete")
+    p = os.path.join(PAKET, "pakete")
     for u in ("cp%d%d" % sys.version_info[:2], "gemeinsam"):
         d = os.path.join(p, u)
         if os.path.isdir(d) and d not in sys.path:
@@ -277,7 +279,43 @@ def oeffnen(url):
         webbrowser.open(url)
 
 
-def laptop(ordner, fenster=True, port=LAPTOP_PORT, F=None):
+def paket_art():
+    """Kann sich diese Installation selbst aktualisieren?"""
+    if sys.platform.startswith("win"):
+        return "msi" if os.path.exists(os.path.join(os.path.dirname(PAKET), "BMA-Servicebuch.exe")) else None
+    return "flatpak" if os.path.exists("/.flatpak-info") or os.environ.get("SB_PAKET") == "flatpak" else None      # SB_PAKET: nur für Tests
+
+
+def updates_vorbereiten(ordner, nach_update=False):
+    """Vor dem Start: Ergebnis des letzten Setups (Windows) bzw. die geladene Version wählen (Flatpak). False = nicht starten, ein Setup läuft gerade.
+    → Modul geraetupdate; None, wenn sich diese Installation nicht selbst aktualisiert."""
+    global PROGRAMM
+    art = paket_art()
+    if not art:
+        return None
+    lib = os.path.join(PAKET, "lib")
+    sys.path.insert(0, lib)
+    import geraetupdate as G
+    if art == "msi":
+        ok = G.beim_start(ordner, version(), nach_update)
+    else:
+        v = G.stand_lesen(ordner)["versuch"]
+        if v:
+            zurueck(ordner, v)          # Fehlstart: Datenbank von vorher, dann wählt programm() die vorige Version
+        neu, ok = G.programm(ordner, version()), True
+        if neu:
+            PROGRAMM = neu              # ab hier alles aus der geladenen Version; nur die Pakete bleiben
+            for n, m in list(sys.modules.items()):
+                if str(getattr(m, "__file__", None) or "").startswith(lib + os.sep):
+                    del sys.modules[n]
+            sys.path[:] = [p for p in sys.path if p not in (lib, PAKET)]
+            sys.path[:0] = [PROGRAMM, os.path.join(PROGRAMM, "lib")]
+    import geraetupdate as G            # evtl. die Fassung der geladenen Version
+    G.EIN.update(art=art, ordner=ordner, huelle=HUELLE)
+    return G if ok else False
+
+
+def laptop(ordner, fenster=True, port=LAPTOP_PORT, F=None, nach_update=False):
     """Servicebuch auf diesem Gerät im eigenen Programmfenster (fenster.py). Fenster schließen beendet es. Ist hier kein Fenster möglich,
     öffnet sich wie früher der Browser und das Servicebuch läuft bis „beenden“."""
     url = "http://127.0.0.1:%d" % port
@@ -294,11 +332,24 @@ def laptop(ordner, fenster=True, port=LAPTOP_PORT, F=None):
     halt = os.path.join(ordner, "beenden")
     if os.path.exists(halt):
         os.remove(halt)
-    update_vorbereiten(ordner)
-    import geraet
+    G = updates_vorbereiten(ordner, nach_update)
+    if G is False:
+        return
+    versuch = G and G.stand_lesen(ordner)["versuch"]
     try:
+        update_vorbereiten(ordner)
+        import geraet
         geraet.start(daten=datenordner(ordner), port=port)
-    except OSError as e:
+        if versuch:
+            if (antwortet(port, "/geraet/status") or {}).get("version") != versuch:
+                raise RuntimeError("Version %s antwortet nicht." % versuch)
+            G.gelungen(ordner)
+    except BaseException as e:
+        if versuch and not isinstance(e, KeyboardInterrupt) and not (isinstance(e, OSError) and antwortet(port) is not None):
+            print("Version %s startet nicht (%s). Zurück zur vorigen." % (versuch, e), file=sys.stderr, flush=True)
+            neu_oeffnen()
+        if not isinstance(e, OSError):
+            raise
         raise Meldung("Port %d ist durch ein anderes Programm belegt. Bitte dieses beenden und das Servicebuch erneut starten. (%s)" % (port, e))
     if not (fenster and F.zeigen(url, ordner, lambda: os.path.exists(halt))):
         if fenster:
@@ -309,6 +360,13 @@ def laptop(ordner, fenster=True, port=LAPTOP_PORT, F=None):
         os.remove(halt)
     import server
     server.schreib_sperre.acquire(timeout=10)      # laufende Speicherung abwarten
+    if G and G.beim_ende(ordner, version()):
+        neu_oeffnen()
+
+
+def neu_oeffnen():
+    """Denselben Aufruf noch einmal, im selben Prozess (Flatpak: gleiche Sandbox)."""
+    os.execv(sys.executable, [sys.executable, "-I", os.path.abspath(__file__)] + sys.argv[1:])
 
 
 def beenden(ordner, port=LAPTOP_PORT):
@@ -357,7 +415,7 @@ def main(a, F=None):
         if was == "server":
             server_starten(ordner)
         elif was == "laptop":
-            laptop(ordner, "--ohne-fenster" not in a and "--ohne-browser" not in a, int(wert("--port") or LAPTOP_PORT), F)
+            laptop(ordner, "--ohne-fenster" not in a and "--ohne-browser" not in a, int(wert("--port") or LAPTOP_PORT), F, "--nach-update" in a)
         elif was == "beenden":
             return 0 if beenden(ordner, int(wert("--port") or LAPTOP_PORT)) else 1
         elif was == "einrichten":

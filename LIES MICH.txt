@@ -123,6 +123,7 @@ Neu in Version 1.30.0 (28.12.2026)
 - https ist Pflicht für App, Laptop und Browser. Gekoppelte Geräte wechseln von selbst. Der Browser warnt beim ersten
   Aufruf vor dem eigenen Zertifikat, danach einmal neu anmelden. Am Server-PC geht weiter http://localhost:8080.
 - Updates: Der Server meldet neue, freigegebene Versionen und spielt sie nachts selbst ein (Einstellungen › Server & Sicherung);
+  Laptops laden die Version ihres Servers und spielen sie beim Schließen ein (Einstellungen › Geräte & Abgleich);
   unter Windows nur, wenn er mit „Server starten.cmd“ läuft. Vorherige Programmdateien: Ordner „vorherige-version“.
 - Termine: eine einstellbare Liste der Terminarten, eigene Termine über mehrere Tage (z. B. Urlaub).
 - Rückfrage ab 10 h Arbeitszeit am Tag und beim Anlegen eines schon abgeschlossenen Auftrags.

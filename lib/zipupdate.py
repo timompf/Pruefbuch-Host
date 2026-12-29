@@ -22,7 +22,7 @@ import aktualisierung as U
 
 WURZEL = "BMA-Servicebuch/"
 NEU, ALT = ".update-neu", "vorherige-version"
-BLEIBT = {"einstellungen.json", "daten", "geraet-daten", NEU, ALT}
+BLEIBT = {"einstellungen.json", "daten", "geraet-daten", ".env", ".update", NEU, ALT}
 NEUSTART = 75                   # Rückgabe an „Server starten.cmd“: noch einmal starten
 MAX_AUSGEPACKT, MAX_EINTRAEGE = 1 << 30, 20000
 
