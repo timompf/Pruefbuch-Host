@@ -131,7 +131,7 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   t(S.textAehnlich({ gruppe: 'a x', art: 'Sonstiges' }, { gruppe: 'ab y', art: 'Sonstiges' }) < S.textAehnlich({ gruppe: 'ab x', art: 'Sonstiges' }, { gruppe: 'ab y', art: 'Sonstiges' }), 'textAehnlich: Präfix braucht mindestens 2 Zeichen');
   t(S.textAehnlich({ gruppe: '', art: 'x' }, sirB) === 0, 'textAehnlich: leerer Text ohne Treffer');
   const T = [sg(1, 'SIR. OG Flur 1'), sg(2, 'SIR. OG Flur 2'), sg(3, 'SIR. OG Flur 3'), sg(4, 'BL OG Halle 4', { typ: 'Blitzleuchte' })];
-  const vs = S.vorschlag(T), sirenOG = vs.find(g => g.gruppe === 'SIR. OG'), blOG = vs.find(g => g.gruppe === 'BL OG');
+  const vs = S.vorschlag(T), sirenOG = vs.find(g => g.gruppe === 'SIR. OG'), blOG = vs.find(g => g.gruppe === 'BL OG Halle 4');
   const vorh = [{ id: 'h1', gruppe: 'Sirenen OG', art: 'Sirene/Akustik', anz: 2, orte: 'Flur OG links\nFlur OG rechts' }, { id: 'h2', gruppe: 'Steuerung Zentrale', art: 'Sonstiges', anz: 1, orte: 'Zentrale' }];
   let G = S.gegenueberstellung(vs, vorh, T);
   const zu = id => G.zuordnung.find(z => z.vid === id);
@@ -190,7 +190,7 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   t(v2z.tnk === 'Z1|1|1\nZ1|1|2', 'zwei Vorschläge in dieselbe Gruppe: Mitglieder vereinigt', v2z); }
 // P2.3: Ergänzung einer Bestandsgruppe (ez_steuer_<id>) und wirksame Zuordnung der Karte
 { const T = [sg(1, 'SIR. OG Flur 1'), sg(2, 'SIR. OG Flur 2'), sg(3, 'SIR. OG <b>x</b>'), sg(4, 'BL OG Halle 4', { typ: 'Blitzleuchte' })];
-  const vs = S.vorschlag(T), sir = vs.find(g => g.gruppe === 'SIR. OG'), bl = vs.find(g => g.gruppe === 'BL OG');
+  const vs = S.vorschlag(T), sir = vs.find(g => g.gruppe === 'SIR. OG'), bl = vs.find(g => g.gruppe === 'BL OG Halle 4');
   const hand = { id: 'h1', gruppe: 'Sirenen OG', art: 'Sirene/Akustik', bem: 'Handanlage', anz: 2, orte: 'Flur OG links\nFlur OG rechts' };
   for (const anzOrte of [false, true]) {
     const z = S.zuordnenAnwenden(hand, sir, T, { anzOrte }), ez = S.ergaenzungAus(hand, z);
@@ -309,4 +309,10 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   t(F.find(x => x.nr === '13').tnk === '1|1|9' && F.find(x => x.nr === '13').ruhe === 'Ruhestrom', 'einzelne Steuergruppe behält den Schlüssel', F);
   t(JSON.stringify(S.matrixAusImport(V.tn.filter(x => x.sg?.nr === '11')).mg) === '[3,4]' && S.matrixAusImport(V.tn.filter(x => x.sg?.nr === '12')) === null && S.matrixAusImport([{ sg: { ausl: 'stoerung' } }]).art === 'stoerung', 'Auslöser aus dem Import'); }
 
+// 29.12.2026: Fälle, die an echten Exporten auffielen (Werte erfunden)
+{ const st = (nr, ort, x = {}) => ({ zentrale: '1', ring: '1', adresse: String(nr), rolle: 'steuerung', ort, sg: { nr: String(nr) }, ...x }), namen = T => S.importVorschlag({ teilnehmer: T }, { mitGruppen: true }).gruppen.map(g => g.gruppe);
+  t(namen([st(12, 'Steuerung 12'), st(3, 'Steuerung 3'), st(7, 'Steuerung 7')]).join() === 'Steuerung 3,Steuerung 7,Steuerung 12', 'Ausgänge ohne Text bleiben einzeln, geordnet nach Nummer', namen([st(12, 'Steuerung 12'), st(3, 'Steuerung 3'), st(7, 'Steuerung 7')]));
+  t(namen([st(1, 'Aufzug Anbau TH9'), st(2, 'kein Zusatztext')]).join() === 'Aufzug Anbau TH9,Steuerung 2', 'ein Ausgang: Name nicht abgeschnitten; „kein Zusatztext“ ist kein Name');
+  t(namen([st(1, 'Reserve REL1'), st(2, 'Reserve REL2')]).join() === 'Reserve', 'Reserven in einer Gruppe');
+  t(S.importVorschlag({ teilnehmer: [{ zentrale: '1', adresse: 'D4', rolle: 'signalgeber', mg: 101, nr: 1, ort: 'steu. 101 SIR. OG R1' }] }, { mitGruppen: true }).tn[0].sg?.nr === '101', 'Nummer aus „steu. 101“ auch am Signalgeber'); }
 console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }

@@ -5,14 +5,14 @@ const s = v => (v == null ? '' : String(v)).trim();
 export const UE_ALLGEMEIN = 'ÜE-Meldung';   // Altbestand und zusammengeführte Meldungen
 /** Gruppen der Auswahl „Steuerungsart“; Reihenfolge = Reihenfolge der Übersicht */
 export const GRUPPEN = [
-  { name: 'Übertragung und Meldungen', werte: ['Übertragung Brand', 'Übertragung Störung', 'Übertragung Abschaltung', 'Übertragung Sabotage', 'Übertragung Technik', UE_ALLGEMEIN, 'Sammelalarm', 'Sammelstörung', 'Gebäudeleittechnik (GLT)'] },
+  { name: 'Übertragung und Meldungen', werte: ['Übertragung Brand', 'Übertragung Störung', 'Übertragung Abschaltung', 'Übertragung Sabotage', 'Übertragung Technik', UE_ALLGEMEIN, 'Sammelalarm', 'Sammelstörung', 'Anzeige/Tableau', 'Gebäudeleittechnik (GLT)'] },
   { name: 'Feuerwehr', werte: ['Feuerwehr-Schlüsseldepot', 'Feuerwehr-Blitzleuchte'] },
-  { name: 'Alarmierung', werte: ['Sirene/Akustik', 'Blitzleuchte', 'SAA/ELA', 'Personenruf'] },
+  { name: 'Alarmierung', werte: ['Sirene/Akustik', 'Blitzleuchte', 'SAA/ELA', 'Personenruf', 'Musikabschaltung'] },
   { name: 'Rauch und Lüftung', werte: ['Brandschutzklappe', 'Entrauchungsklappe', 'Lüftung', 'RWA', 'Rauchschutz-Druckanlage', 'Rauchschürze/Vorhang'] },
-  { name: 'Türen und Tore', werte: ['Feststellanlage', 'Fluchttür', 'Tor/Schranke', 'Zutrittskontrolle'] },
+  { name: 'Türen und Tore', werte: ['Feststellanlage', 'Fluchttür', 'Türsteuerung', 'Tor/Schranke', 'Zutrittskontrolle'] },
   { name: 'Aufzüge', werte: ['Aufzug', 'Feuerwehraufzug'] },
   { name: 'Löschen', werte: ['Löschanlage', 'Löschwasser/Pumpe'] },
-  { name: 'Technik', werte: ['Gaszufuhr', 'Maschinen/Energie', 'Beleuchtung', 'Sonstiges'] }];
+  { name: 'Technik', werte: ['Gaszufuhr', 'Maschinen/Energie', 'Beleuchtung', 'Jalousie/Sonnenschutz', 'Sonstiges', 'Reserve'] }];
 /** Auswahl mit eigenen Arten (Einstellungen › Kataloge › Auswahllisten) */
 export const artenListe = (eigene = []) => { const da = new Set(GRUPPEN.flatMap(g => g.werte).map(x => x.toLowerCase())), E = (Array.isArray(eigene) ? eigene : []).map(s).filter(x => x && !da.has(x.toLowerCase())); return E.length ? [...GRUPPEN, { name: 'Eigene Arten', werte: E }] : GRUPPEN; };
 
@@ -23,7 +23,7 @@ export function artAusMeldung(text) {
   const t = s(text);
   if (/störung|stoerung|fault/i.test(t)) return 'Übertragung Störung';
   if (/abschalt|revision/i.test(t)) return 'Übertragung Abschaltung';
-  if (/sabotage|einbruch|überfall/i.test(t)) return 'Übertragung Sabotage';
+  if (/sabo|einbruch|überfall/i.test(t)) return 'Übertragung Sabotage';
   if (/techni|(^|\W)TAL(\W|$)/i.test(t)) return 'Übertragung Technik';
   if (/brand(?!fall|schutz)|feuer(?!wehr)|hauptmelder|(^|\W)alarm/i.test(t)) return 'Übertragung Brand';
   return UE_ALLGEMEIN;
@@ -54,9 +54,11 @@ export const mitSpannung = x => /^(12|24|230) V/.test(s(x?.schalt));
 /** Kurzfassung des Ausgangs: „24 V schaltend · Schließer · Ruhestrom · überwacht“ */
 export const ausgangText = x => [s(x?.schalt), s(x?.kontakt), s(x?.ruhe), x?.ueberw === 'Ja' ? 'überwacht' : x?.ueberw === 'Nein' ? 'nicht überwacht' : ''].filter(Boolean).join(' · ');
 /** „Am FBF abschaltbar“ nur bei Brandfallsteuerungen – nicht bei Übertragung, Schlüsseldepot und Feuerwehr-Blitzleuchte */
-export const fbfFrage = x => !istUebertragung(x) && !['Feuerwehr-Schlüsseldepot', 'Feuerwehr-Blitzleuchte', 'Sammelalarm', 'Sammelstörung', 'Gebäudeleittechnik (GLT)'].includes(s(x?.art));
+export const fbfFrage = x => !istUebertragung(x) && !['Feuerwehr-Schlüsseldepot', 'Feuerwehr-Blitzleuchte', 'Sammelalarm', 'Sammelstörung', 'Anzeige/Tableau', 'Gebäudeleittechnik (GLT)', 'Reserve'].includes(s(x?.art));
+/** nicht belegter Ausgang */
+export const istReserve = x => s(x?.art) === 'Reserve';
 /** Welche Angaben fehlen? (ausgeloest: Auslöser aus der Steuermatrix bekannt) → ['Auslöser', 'Ausgang'] */
-export const fehlt = (x, ausgeloest) => [!ausgeloest && !s(x?.durch) ? 'Auslöser' : '', !s(x?.schalt) ? 'Ausgang' : ''].filter(Boolean);
+export const fehlt = (x, ausgeloest) => istReserve(x) ? [] : [!ausgeloest && !s(x?.durch) ? 'Auslöser' : '', !s(x?.schalt) ? 'Ausgang' : ''].filter(Boolean);
 
 // ---------- Erkennung aus Importen
 const W = r => new RegExp(`(^|[^\\wÄÖÜäöüß])(?:${r})`, 'i'), WE = r => new RegExp(`(^|[^\\wÄÖÜäöüß])(?:${r})(?=$|[^\\wÄÖÜäöüß])`, 'i');
@@ -72,17 +74,21 @@ const REGELN = [
   ['Löschwasser/Pumpe', /löschwasser|druckerhöh|hydrant/i, W('pumpe')],
   ['Feststellanlage', WE('FSA|BST|RST'), /feststell|türhalt|haftmagnet|brandschutztür|rauchschutztür|door_?hold/i],
   ['Fluchttür', WE('FTS|EVTS'), /fluchttür|fluchtweg|notausgang|türverriegel|türentriegel/i],
+  ['Türsteuerung', /türsteuer|türansteuer|türöffner|automatiktür|schiebetür/i, WE('türen?')],
   ['Zutrittskontrolle', WE('ZKA?|ZUKO'), /zutritt|access_?control/i],
-  ['Tor/Schranke', WE('tore?|rolltore?|schiebetore?'), /schranke/i],
+  ['Tor/Schranke', WE('tore?|rolltore?|schiebetore?'), /schranke|(?:brand|schutz?|sektional|schnelllauf|garagen)-?tor(?![a-zäöüß]{3})/i],
   ['Feuerwehraufzug', /feuerwehraufz/i],
   ['Aufzug', /aufz(?:ug|üg)/i, /elevator/i, W('lift')],
   ['SAA/ELA', WE('SAA|ELA|ENS'), /sprachalarm|durchsage|voice/i],
-  ['Personenruf', WE('DECT|DAKS|pager'), /personenruf|schwesternruf|lichtruf/i],
+  ['Personenruf', WE('DECT|DAKS|pager'), /personenruf|schwesternruf|lichtruf|hausruf/i],
   ['Blitzleuchte', /blitz|beacon|strobe|flash/i],
   ['Sirene/Akustik', /sirene|akusti|sounder|hupe|signalgeber|horn\b/i, W('SIR\\.')],
   ['Lüftung', WE('RLT|KLA'), /lüftung|lueftung|klimaanl|klimager|ventilat|zuluft|abluft/i],
   ['Gaszufuhr', W('gas(?!lösch)')],
   ['Beleuchtung', /beleuchtung|(?:^|\W)licht(?!ruf)/i],
+  ['Jalousie/Sonnenschutz', /jalousie|sonnenschutz|raffstore|rollladen|rolladen|markise/i],
+  ['Musikabschaltung', /musik|beschallung|tonanlage/i],
+  ['Anzeige/Tableau', WE('FAT|LMF'), /tableau|anzeigefeld/i],
   ['Gebäudeleittechnik (GLT)', WE('GLT|GA|ZLT|DDC'), /leittechnik|gebäudeautom/i],
   ['Maschinen/Energie', /maschine|stromabschalt|spannungsfrei|not-?aus|energie/i]];
 /** Steuerungsart aus einem Text: das zuerst genannte Stichwort zählt („Lüftung Aufzugsraum“ → Lüftung); '' wenn nichts passt */
@@ -92,18 +98,26 @@ export function artAusText(text) {
   return best?.art || '';
 }
 /** Übertragung in einem Import: BMZ-Subtyp „Hauptmelder“, Text mit ÜE/TUE/Hauptmelder, „Störung/Abschaltung … zu …“, Leitstelle oder FARE/FRE (INSPIRE) */
-export const ueErkennen = x => /^hauptmelder$/i.test(s(x?.subtyp)) || /^(FARE|FRE)$/.test(s(x?.zweck)) || WE('ÜE|TUE|AWUG|Hauptmelder').test(s(x?.text)) || /übertragungseinricht|leitstelle/i.test(s(x?.text)) || /^(Störung|Abschaltung)\b.*\bzu\b/i.test(s(x?.text));
+export const ueErkennen = x => /^hauptmelder$/i.test(s(x?.subtyp)) || /^(FARE|FRE)$/.test(s(x?.zweck)) || WE('ÜE|TUE|AWUG|AWAG|TNWG|Übert\\.|Hauptmelder').test(s(x?.text)) || /übertragungseinricht|leitstelle/i.test(s(x?.text)) || /^(Störung|Abschaltung)\b.*\bzu\b/i.test(s(x?.text));
+/** nicht belegter Ausgang: „Reserve …“, „Frei“, „nicht belegt“ */
+export const reserveErkennen = text => { const t = s(text).replace(/^steu\.?\s*\d+\s*/i, ''); return /^reserve(?![a-zäöüß])/i.test(t) || /^(frei|unbenutzt|unbelegt|nicht (belegt|benutzt|verwendet))$/i.test(t); };
 /** Art eines Teilnehmers { rolle, ort, typ, subtyp, zweck, konfig, ausl }; '' = nicht erkannt */
 export function artAusImport(t) {
   const x = { subtyp: t?.subtyp, zweck: t?.zweck, text: t?.ort };
+  if (reserveErkennen(x.text)) return 'Reserve';
   if (ueErkennen(x)) return s(x.zweck) === 'FRE' ? 'Übertragung Störung' : s(x.zweck) === 'FARE' ? 'Übertragung Brand' : artAusMeldung(artAusMeldung(x.text) === UE_ALLGEMEIN ? s(x.subtyp) : x.text);
   if (t?.rolle === 'signalgeber') { const a = artAusText([t.ort, t.typ, t.zweck].map(s).join(' ')), roh = [t.ort, t.typ, t.zweck].map(s).join(' ');
+    // Alarmierungskoppler mit einer Ansteuerung im Text („Freigabe FSD“, „Koppler Türen“, „Tableau“) sind keine Sirene
+    const ziel = /freigabe|ansteuer|abschalt|steuerung|koppler|tableau/i.test(s(t.ort)) ? artAusText(t.ort) : ''; if (ziel) return ziel;
     return ['Feuerwehr-Blitzleuchte', 'SAA/ELA'].includes(a) ? a : /blitz|beacon|strobe|flash/i.test(roh) && !/sirene|sounder/i.test(roh) ? 'Blitzleuchte' : 'Sirene/Akustik'; }
   const a = artAusText(t?.ort) || artAusText(s(t?.zweck).replace(/_/g, ' ')) || artAusText(s(t?.zweck));
   if (a) return a;
   if (/sammel.{0,3}störung/i.test(s(t?.ort))) return 'Sammelstörung';
   if (/sammel.{0,3}(alarm|feuer|brand)/i.test(s(t?.ort))) return 'Sammelalarm';
+  const g = artAusGeraet(t?.typ); if (g) return g;
   return /alarmierung|hauptsirene/i.test(`${s(t?.konfig)} ${s(t?.subtyp)}`) ? 'Sirene/Akustik' : '';
 }
+/** Signalgeber am Ringbus, die der Hekatron-Export als „Steuerung“ ohne Text führt: BX-SOL und Melder mit Signalgeber (Endung -S) → Sirene, BX-FOL → Blitzleuchte */
+const artAusGeraet = typ => { const t = s(typ); return /^(BX-?)?SOL\b/i.test(t) || /^(MTD|CMD)\s?533X?-S(CT)?\b/i.test(t) ? 'Sirene/Akustik' : /^(BX-?)?(FOL|FLES)\b/i.test(t) ? 'Blitzleuchte' : ''; };
 /** Ausgang, der sicher aus dem Gerätetyp folgt: Relaismodule schalten potentialfrei. Sonst '' – es wird nicht geraten. */
 export const schaltAusTyp = typ => /REL4|relais|FCT\b|\d\s*Rel\b|relay/i.test(s(typ)) ? 'potentialfrei' : '';

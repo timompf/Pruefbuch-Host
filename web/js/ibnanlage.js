@@ -8,6 +8,7 @@ import { anleitungA } from './wiki.js';
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as E from './entwurf.js';
+import * as NZ from './netzzentrale.js';
 import { GKAT, geraetHersteller, gruppePruefen, gruppeFolgt, netzPruefen, netzRechnungHtml, netzRechnungBinden, GFELD, NFELD, GLF, glListe, AL_START, gruppenSchnellDialog, geraetSichtbar, geraetLesen, katName, feldArt, bereichGeraete, bereichFormular, bereichLesen, melderWahlHtml, melderWahlLesen, ringeVon, ueBlockHtml, ueLesen, ueZuordnung, ueEntfernenFragen, ueZusammenDialog } from './anlage.js';
 import { ringlisteBlock } from './bsbeditor.js';
 import { modulRef, modulAdresse } from './blockschaltbild.js';
@@ -94,7 +95,7 @@ export function ibnAnlageAnsicht(el, pid) {
   } else {
     const [k, titel, FL] = LI.find(x => x[0] === akt), L = listeEntwurf(p, k, a), o = { key: p.id, stand: standMarke, bearb: x => standKnopf(k, x), klasse: x => x.entfernen ? 'sl-weg' : '', knoepfe: x => AL.MIT_MEHREREN.includes(k) && !x.entfernen ? `<button class="b klein" data-a="iaKopie" data-l="${k}" data-id="${esc(x.id)}">Kopieren</button>` : '' };
     c.innerHTML = `${k === 'steuer' ? vorschlagKarte(p, true) : ''}<div class="titelzeile"><h3>${esc(titel)}</h3>${kopfKnoepfe(k, k === 'steuer' && L.filter(x => SA.istUebertragung(x) && !x.entfernen).length > 1 ? '<button class="b" data-a="ueZusammen">Übertragungen zusammenführen</button>' : '')}</div>
-      ${!L.length ? '<p class="leer">Noch keine Einträge.</p>' : k === 'steuer' ? steuerUebersicht(p, a, L) : k === 'geraeteliste' ? glListe(L, o) : k === 'netz' ? AL.netzListe(L, o) : AL.seitenListe(L, F.typInfo(a.typ).felder.filter(f => f.bereich === k.slice(1)), k, o)}`;
+      ${!L.length ? '<p class="leer">Noch keine Einträge.</p>' : k === 'steuer' ? steuerUebersicht(p, a, L) : k === 'geraeteliste' ? glListe(L, { ...o, netz: listeEntwurf(p, 'netz', a) }) : k === 'netz' ? AL.netzListe(L, { ...o, geraete: listeEntwurf(p, 'geraeteliste', a) }) : AL.seitenListe(L, F.typInfo(a.typ).felder.filter(f => f.bereich === k.slice(1)), k, o)}`;
   }
 }
 /** Name eines einzelnen Eintrags je Liste (Knöpfe, Dialogtitel) */
@@ -103,7 +104,7 @@ const einzeln = (k, a) => EINZELN[k] || (F.typInfo(a.typ).seiten || []).find(s =
 const kopfKnoepfe = (k, daneben = '') => AL.kopfKnoepfe(`data-a="iaListeNeu" data-l="${k}"`, einzeln(k, hol(hol(PID).anlage)), AL.MIT_MEHREREN.includes(k) ? `data-a="iaMehrere" data-l="${k}"` : '', daneben);
 /** 29.12.2026: mehrere Einträge auf einmal in den Entwurf */
 A.iaMehrere = async el => { const l = el.dataset.l, p = hol(PID), a = hol(p.anlage);
-  const n = await AL.mehrereAnlegen({ liste: l, da: listeEntwurf(p, l, a), kategorien: GKAT(), hersteller: geraetHersteller(), speichern: E_ => { const f = {}; for (const x of E_) { const id = uid(l[0]); f[`el_${l}_${id}`] = { ...x, id }; } speichere('pruefung', PID, f); } });
+  const n = await AL.mehrereAnlegen({ liste: l, da: listeEntwurf(p, l, a), geraete: listeEntwurf(p, 'geraeteliste', a), kategorien: GKAT(), hersteller: geraetHersteller(), speichern: E_ => { const f = {}; for (const x of E_) { const id = uid(l[0]); f[`el_${l}_${id}`] = { ...x, id }; } speichere('pruefung', PID, f); } });
   if (n) { toast(mehrzahl(n, 'Eintrag im Entwurf angelegt', 'Einträge im Entwurf angelegt')); UI.neuZeichnen(); } };
 A.iaKopie = el => { const p = hol(PID), x = listeEntwurf(p, el.dataset.l, hol(p.anlage)).find(y => String(y.id) === el.dataset.id); return x && listeDialog(el.dataset.l, '', null, AL.kopie(el.dataset.l, x)); };
 A.iaGruppenSchnell = async () => {
@@ -231,12 +232,12 @@ export async function listeDialog(liste, id, el = null, vor = {}) {   // vor: Vo
   if (liste === 'bereiche') return bereichDialog(id, el?.dataset?.eltern || '');
   const p = hol(PID), a = hol(p.anlage), def = entwurfListen(a).find(x => x[0] === liste), feld = `el_${liste}_${id || ''}`;
   const bes = id && !p[feld] ? bestandVon(a, liste).find(x => String(x?.id) === String(id)) : null;   // 1.0: Bestandseintrag im Vorgang ändern
-  const alt = id ? p[feld] || (bes ? { ...bes, ersetzt: true } : {}) : vor;
+  const GR = listeEntwurf(p, 'geraeteliste', a), NL = liste === 'netz' ? listeEntwurf(p, 'netz', a) : [], alt0 = id ? p[feld] || (bes ? { ...bes, ersetzt: true } : {}) : vor, alt = liste === 'netz' ? AL.netzWerte(alt0, GR) : alt0;
   if (id && p[feld]?.ersetzt && p[feld]?.weg) { speichere('pruefung', PID, { [feld]: null }); UI.neuZeichnen(); return; }   // „Zurückholen“: Vormerkung aufheben
   const st0 = liste === 'steuer';
-  const ok = await dialog(`${einzeln(liste, a)} ${id ? 'bearbeiten' : 'anlegen'}`, `${liste === 'netz' && alt.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(alt.modul))}</p>` : ''}${st0 ? SD.steuerHtml(alt, { ue: ueImEntwurf(p, a), kf: id ? SMX.kurzfassung(id, SMU.zuordnungenVon(a, p)) : '', znr: SD.znrFragen(alt, listeEntwurf(p, 'geraeteliste', a), listeEntwurf(p, 'steuer', a)) }) : liste === 'netz' ? AL.gegliedert(def[2], AL.NETZTEILE, alt, felder) : `<div class="raster">${felder(def[2], alt)}</div>`}${liste === 'netz' ? netzRechnungHtml(alt) : ''}${liste === 'geraeteliste' && entwurfListen(a).some(l => l[0] === 'steuer') ? ueBlockHtml(alt) : ''}`, { breit: st0 || liste === 'netz', start: id ? '' : liste === 'steuer' && !alt.nr ? '#f-nr' : AL_START[liste],
+  const ok = await dialog(`${einzeln(liste, a)} ${id ? 'bearbeiten' : 'anlegen'}`, `${liste === 'netz' && alt.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(alt.modul))}</p>` : ''}${st0 ? SD.steuerHtml(alt, { ue: ueImEntwurf(p, a), kf: id ? SMX.kurzfassung(id, SMU.zuordnungenVon(a, p)) : '', znr: SD.znrFragen(alt, listeEntwurf(p, 'geraeteliste', a), listeEntwurf(p, 'steuer', a)) }) : liste === 'netz' ? AL.gegliedert(AL.netzFelder(def[2], GR), AL.NETZTEILE, alt, felder) : `<div class="raster">${felder(def[2], alt)}</div>`}${liste === 'netz' ? netzRechnungHtml(alt) : ''}${liste === 'geraeteliste' && entwurfListen(a).some(l => l[0] === 'steuer') ? ueBlockHtml(alt) : ''}`, { breit: st0 || liste === 'netz', start: id ? '' : liste === 'steuer' && !alt.nr ? '#f-nr' : AL_START[liste],
     knoepfe: `${id ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button>${!id && AL_START[liste] && !alt.modul ? AL.SPEICHERN_NEU : ''}<button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = st0 ? SD.steuerLesen(d, alt) : liste === 'geraeteliste' ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)), nid = id || (liste[0] + Date.now().toString(36)); if (liste === 'netz') netzPruefen(d, x, alt);
+    beiOk: d => { pflicht(d); let x = st0 ? SD.steuerLesen(d, alt) : liste === 'geraeteliste' ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)); const nid = id || (liste[0] + Date.now().toString(36)); if (liste === 'netz') { netzPruefen(d, x, alt); x = AL.netzZentralePruefen(x, { ...alt, id }, GR, NL); }
       // Liste vom 14.12.2026 (D4): Gerät mit Haken „als Steuergruppe anlegen“ → sofort Steuergruppe im Entwurf, sofern es den Namen nicht schon gibt.
       // Liste vom 15.12.2026 (P1.5, D4): das Gerät merkt die Id (steuerId). Umbenennen ändert die Entwurfsgruppe (Bestand bleibt gesperrt);
       // eine gelöschte (weg) kommt erst bei erneutem Setzen des Hakens wieder.
@@ -245,7 +246,7 @@ export async function listeDialog(liste, id, el = null, vor = {}) {   // vor: Vo
       if (st?.id && !p[`el_steuer_${st.id}`]) st = null;   // gemerkte Gruppe aus dem Bestand: im Entwurf nicht umbenennen
       const sid = st?.id || 's' + Date.now().toString(36) + 'g', neu = { ...alt, ...x, id: nid, ...(st ? { steuerId: sid } : {}) };
       speichere('pruefung', PID, { [`el_${liste}_${nid}`]: neu, ...(st ? { [`el_steuer_${sid}`]: { ...st, id: sid } } : {}) }); gespeichert = neu; }
-  }, liste === 'geraeteliste' ? geraetSichtbar : st0 ? SD.steuerBinden : liste === 'netz' ? netzRechnungBinden : null);
+  }, liste === 'geraeteliste' ? geraetSichtbar : st0 ? SD.steuerBinden : liste === 'netz' ? d => { netzRechnungBinden(d); AL.netzZentraleBinden(d, { ...alt, id }, GR, NL); } : null);
   if (ok === 'weg') speichere('pruefung', PID, { [feld]: { ...alt, weg: true } });
   if (gespeichert && liste === 'geraeteliste') await ueSteuerungEntwurf(gespeichert, alt);
   if (ok) UI.neuZeichnen();
@@ -329,7 +330,8 @@ A.sgGeraet = el => {
     : (() => { const z = g.typ ? F.artikelZuordnen({ marke: her, typ: g.typ }).treffer : null;   // 4.4 F4: Katalog-Treffer setzt Hersteller, Typ und VdS-Nr.; sonst „nicht im Katalog“
       return { ...geraetLesen({ kat: g.kat, unterart: g.unterart, hersteller: z?.marke || her, typ: z?.typ || g.typ, bez: g.bez || 'Gerät', anz: '1', vds: z?.vds || '', bem: [g.bem, g.typ && !z ? 'nicht im Katalog' : ''].filter(Boolean).join(' · ') }), id }; })();
   const rest = { ...v, geraete: v.geraete.filter(x => x !== g) };
-  speichere('pruefung', PID, { [`el_${netz ? 'netz' : 'geraeteliste'}_${id}`]: e, sgv: SK.sgLeer(rest) ? null : rest });
+  const NL = netz ? listeEntwurf(p, 'netz', a) : [], e2 = netz ? NZ.ausImport([...NL, e], listeEntwurf(p, 'geraeteliste', a)).at(-1) : e;   // Netzgerät gleich mit seiner Zentrale verknüpfen
+  speichere('pruefung', PID, { [`el_${netz ? 'netz' : 'geraeteliste'}_${id}`]: e2, sgv: SK.sgLeer(rest) ? null : rest });
   toast(`„${g.bez}“ ${netz ? 'unter Netzteile und Akkus' : 'in die Geräteliste'} übernommen.`); UI.neuZeichnen();
 };
 A.sgGeraeteWeg = async () => { const v = hol(PID).sgv; if (!v?.geraete?.length || !await frage('Geräte-Vorschläge verwerfen', `Alle ${mehrzahl(v.geraete.length, 'Geräte-Vorschlag', 'Geräte-Vorschläge')} aus dem Import verwerfen? Es wird kein Gerät angelegt.`, 'Verwerfen')) return; sgSpeichern({ ...hol(PID).sgv, geraete: [] }); };
@@ -360,6 +362,7 @@ export function listenUebernahme(p, a) {
   if (a.typ === 'BMA' && a.ue !== true && listeEntwurf(p, 'geraeteliste', a).some(istUeGeraet)) out.ue = true;
   // Import & Zentrale (20.12.2026): genau eine Hauptzentrale (die bestehende bleibt); sie setzt Hersteller/Modell der Anlage
   if (out.geraeteliste) { out.geraeteliste = hauptzentraleSetzen(out.geraeteliste); Object.assign(out, zentraleFelder(a, out.geraeteliste)); }
+  { const G = out.geraeteliste || a.geraeteliste || [], N = out.netz || a.netz || [], B = NZ.bereinigen(N, G); if (B !== N) out.netz = B; }   // 29.12.2026: höchstens ein Netzteil je Zentrale
   Object.assign(out, SMU.smUebernahme(p));   // 16.12.2026 (3.3): Zuordnungen der Steuermatrix el_sm_<id> → sm_<id>
   return out;
 }

@@ -351,6 +351,7 @@ async function textVon(buf) {
   const u = new Uint8Array(buf);
   if (u[0] === 0xFF && u[1] === 0xFE) return new TextDecoder('utf-16le').decode(buf);
   if (u[0] === 0xFE && u[1] === 0xFF) return new TextDecoder('utf-16be').decode(buf);
+  if (u.length > 3 && u[0] && !u[1] && u[2] && !u[3]) return new TextDecoder('utf-16le').decode(buf);   // DataCenter speichert „Text“ als UTF-16 ohne Kennung am Anfang
   try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { return new TextDecoder('windows-1252').decode(buf); }
 }
 async function serverLesen(pfad, datei) {
@@ -584,6 +585,7 @@ async function pAusDatei(f, d) {
     else if (u[0] === 0xD0 && u[1] === 0xCF) throw new Error('Alte Excel-Datei (.xls): bitte in Excel als .xlsx speichern.');
     else {
       const t = await textVon(buf);
+      if (/<RevisionEntry\b/.test(t.slice(0, 4000))) throw new Error('Das ist eine Hekatron-Revisionsliste – sie nennt geprüfte Melder, keine Anlagendaten. Bitte unter „Ereignisse“ einlesen.');
       if (/^"?Adresse:"?\t[^\n]*"?Gruppennummer:"?/m.test(t.slice(0, 4000))) P = await serverLesen('melderquelle', f);
       else if (!(P = melderAusText(t, wr))) throw new Error(importHinweis(t, f.name));   // P3.2: Meldung nennt den erwarteten Export
     }

@@ -18,9 +18,13 @@ export function schluessel(liste) {
   });
 }
 
+const ohneNr = ort => s(ort).replace(/^steu\.?\s*\d+\s*/i, ''), LEER = /^kein (?:zusatz)?text$/i;
+/** Ortstext ohne Aussage: leer, „kein Zusatztext“ (Esser) oder nur eine Nummer („Steuerung 104“) */
+const ohneText = ort => { const t = s(ort); return !t || LEER.test(t) || PLATZHALTER.test(t); };
+
 // Textanfang bis zur Ortsangabe: ohne führendes „steu. <nr>“, bis zum Etagen-Kürzel (eingeschlossen) bzw. vor dem ersten Wort mit Ziffer.
 export function textanfang(ort) {
-  let w = s(ort).replace(/^steu\.?\s*\d+\s*/i, '').split(/\s+/).filter(Boolean); const aus = [];
+  let w = ohneNr(ort).split(/\s+/).filter(Boolean); const aus = [];
   for (const x of w) { if (EBENE.test(x)) { aus.push(x); break; } if (/\d/.test(x)) break; aus.push(x); }
   return aus.join(' ');
 }
@@ -71,7 +75,7 @@ export function vorschlag(teilnehmer) {
   // Schritt 2: Schritt-1-Gruppen mit gleichem Textanfang (und gleicher Rolle, Art und gleichem Ausgang) zusammenführen
   const g2 = new Map();
   for (const g of g1.values()) {
-    const pre = new Set(g.ms.map(m => textanfang(m.t.ort).toLowerCase())), p = !g.fest && pre.size === 1 ? [...pre][0] : '', ts = g.ms.map(m => m.t), an = angabenVon(ts);
+    const pre = new Set(g.ms.map(m => ohneText(m.t.ort) ? '' : textanfang(m.t.ort).toLowerCase())), p = !g.fest && pre.size === 1 ? [...pre][0] : '', ts = g.ms.map(m => m.t), an = angabenVon(ts);
     const key = p ? `${g.rolle}|t:${p}|${art(g.rolle, ts)}|${['schalt', 'kontakt', 'ruhe', 'ueberw'].map(k => an[k] || '').join('|')}` : `${g.rolle}|g:${g2.size}`;
     if (!g2.has(key)) g2.set(key, { rolle: g.rolle, prefix: p ? textanfang(g.ms[0].t.ort) : '', name: g.name, ms: [] });
     g2.get(key).ms.push(...g.ms);
@@ -79,7 +83,8 @@ export function vorschlag(teilnehmer) {
   let n = 0, ohne = 0;   // Liste vom 15.12.2026 (P1.5, E3): Gruppen ohne Namen werden durchnummeriert („Steuergruppe 1“, „Steuergruppe 2“)
   return [...g2.values()].map(g => {
     const ts = g.ms.map(m => m.t), nr = nrText(ts.map(t => t.sg?.nr));
-    const gruppe = g.prefix || g.name || (g.ms.length === 1 && s(ts[0].ort)) || (nr ? `Steuerung ${nr}` : `Steuergruppe ${++ohne}`);
+    const orte = [...new Set(ts.map(t => ohneNr(t.ort).replace(/\s+/g, ' ')))];   // ein Ausgang oder überall derselbe Text: nichts abschneiden („Aufzug Anbau TH9“)
+    const gruppe = (g.prefix && orte.length === 1 ? orte[0] : g.prefix) || g.name || (g.ms.length === 1 && !ohneText(ts[0].ort) && s(ts[0].ort)) || (nr ? `Steuerung ${nr}` : `Steuergruppe ${++ohne}`);
     return { id: `sg${++n}`, gruppe, art: art(g.rolle, ts), text: g.prefix, mitglieder: g.ms.map(m => m.k) };
   });
 }
@@ -188,7 +193,7 @@ export function steuerTeilnehmer(P) {
   const X = nurObjekte(P?.steuerungen), rest = steuerungenOhneRing(P), viele = x => x.fest && X.filter(y => y.fest && y.ring === x.ring && s(y.pos) === s(x.pos)).length > 1;
   const T = nurObjekte(P?.teilnehmer).filter(t => ROLLEN.includes(t.rolle)).flatMap(t => {
     const x = X.find(y => s(y.ring) && gehoert(y, t)); if (x && viele(x)) return [];   // mehrere Steuergruppen an einem Koppler: jede steht für sich
-    const eigen = s(t.sg?.nr) || (t.rolle !== 'steuerung' ? '' : t.mg != null ? s(t.mg) : t.nr != null ? s(t.nr) : (s(t.ort).match(/^Steuerung\s+0*(\d+)$/i) || s(t.zone).match(/^Steuerzone (\d+)$/) || [])[1] || ''), sg = { ...(eigen ? { nr: eigen } : {}), ...(t.sg || {}), ...(x ? sgAus(x) : {}) };
+    const eigen = s(t.sg?.nr) || ((s(t.ort).match(/^steu\.?\s*0*(\d+)/i) || [])[1] || (t.rolle !== 'steuerung' ? '' : t.mg != null ? s(t.mg) : t.nr != null ? s(t.nr) : (s(t.ort).match(/^Steuerung\s+0*(\d+)$/i) || s(t.zone).match(/^Steuerzone (\d+)$/) || [])[1] || '')), sg = { ...(eigen ? { nr: eigen } : {}), ...(t.sg || {}), ...(x ? sgAus(x) : {}) };
     return [{ ...t, ...(x?.fest && s(x.text) ? { ort: s(x.text) } : {}), ...(x?.fest && s(x.konfig) ? { konfig: s(x.konfig) } : {}), ...(Object.keys(sg).length ? { sg } : {}) }]; });
   return [...T, ...rest];
 }
@@ -203,6 +208,9 @@ export function importVorschlag(P, o = {}) {
     return !!h && !!ergaenzungAus(h, ergaenzungAnwenden(h, { felder: importFelder(g, g.mitglieder.map(k => nach.get(k))) })); };
   const gruppen = vorschlag(tn).map(g => ({ ...g, alle: g.mitglieder, mitglieder: g.mitglieder.filter(k => !tnk.has(k) && !orte.has(ort.get(k))) }))
     .map(({ alle, ...g }) => g.mitglieder.length ? g : ergaenzbar({ ...g, mitglieder: alle }) ? { ...g, mitglieder: alle } : null).filter(Boolean);
+  // tragen alle Gruppen eine Nummer, stehen sie danach geordnet – sonst in der Reihenfolge der Datei
+  { const ord = new Map(gruppen.map(g => { const t = nach.get(g.mitglieder[0]), n = parseInt(t?.sg?.nr, 10); return [g, [+t?.zentrale || 0, n]]; }));
+    if ([...ord.values()].every(x => Number.isFinite(x[1]))) gruppen.sort((a, b) => ord.get(a)[0] - ord.get(b)[0] || ord.get(a)[1] - ord.get(b)[1]); }
   const da = o.geraeteDa || new Set(), geraete = geraeteVorschlag(P?.geraete, P?.akkus, { netzgeraete: o.netzgeraete, akkuStd: o.akkuStd }).filter(g => !da.has(`${g.ziel}|${g.bez.toLowerCase()}`));
   return gruppen.length || geraete.length ? { gruppen, tn, geraete, fmt: s(P?.fmt) } : null;
 }

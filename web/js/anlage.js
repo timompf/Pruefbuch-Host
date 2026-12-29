@@ -557,15 +557,15 @@ export function netzPruefen(d, x, alt = {}) {   // alt: bisheriger Eintrag – u
 /** erstes Feld beim Neuanlegen (Fokus am PC) – Listen mit „Speichern und neu“ */
 export const AL_START = { netz: '#f-ort', steuer: '#f-gruppe', geraeteliste: '#f-kat', bereiche: '#f-name' };
 export async function listenDialog(feld, titel, FELDER, i, vor = {}, dazu = {}) {   // vor: Vorbelegung eines neuen Eintrags · dazu: weitere Felder der Anlage, die mit dem Eintrag gespeichert werden
-  const a = hol(AID), L = [...(a[feld] || [])], w = i >= 0 ? L[i] : vor;
+  const a = hol(AID), L = [...(a[feld] || [])], GR = a.geraeteliste || [], w0 = i >= 0 ? L[i] : vor, w = feld === 'netz' ? AL.netzWerte(w0, GR) : w0;
   const pruef = feld === 'netz' ? (x, d) => netzPruefen(d, x, w) : () => {};
   const gl = feld === 'geraeteliste', st = feld === 'steuer';
-  const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}${st ? SD.steuerHtml(w, steuerRahmen(a, w)) : feld === 'netz' ? AL.gegliedert(FELDER, AL.NETZTEILE, w, felder) : `<div class="raster">${felder(FELDER, w)}</div>`}${feld === 'netz' ? netzRechnungHtml(w) : ''}${gl && F.typInfo(a.typ).steuer ? ueBlockHtml(w) : ''}`, { breit: st || feld === 'netz', start: i >= 0 ? '' : feld === 'steuer' && !w.nr ? '#f-nr' : AL_START[feld],
+  const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}${st ? SD.steuerHtml(w, steuerRahmen(a, w)) : feld === 'netz' ? AL.gegliedert(AL.netzFelder(FELDER, GR), AL.NETZTEILE, w, felder) : `<div class="raster">${felder(FELDER, w)}</div>`}${feld === 'netz' ? netzRechnungHtml(w) : ''}${gl && F.typInfo(a.typ).steuer ? ueBlockHtml(w) : ''}`, { breit: st || feld === 'netz', start: i >= 0 ? '' : feld === 'steuer' && !w.nr ? '#f-nr' : AL_START[feld],
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button>${i < 0 && AL_START[feld] && !vor.marker ? AL.SPEICHERN_NEU : ''}<button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = st ? SD.steuerLesen(d, w) : gl ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x, d); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; const neu = i >= 0 ? { ...w, ...x } : { ...vor, ...x }; if (gl) for (const f of ZF_SCHLUESSEL) if (!(f in x)) delete neu[f];   // geleerte Zusatzfelder (auch „Hauptzentrale“) entfallen
+    beiOk: d => { pflicht(d); let x = st ? SD.steuerLesen(d, w) : gl ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x, d); if (feld === 'netz') x = AL.netzZentralePruefen(x, w, GR, L); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; const neu = i >= 0 ? { ...w, ...x } : { ...vor, ...x }; if (gl) for (const f of ZF_SCHLUESSEL) if (!(f in x)) delete neu[f];   // geleerte Zusatzfelder (auch „Hauptzentrale“) entfallen
       if (i >= 0) L[i] = neu; else L.push(neu); const L2 = gl ? hauptzentraleSetzen(L, x.haupt ? x.id : null) : L;
       speichere('anlage', AID, { [feld]: L2, ...dazu, ...wg, ...(gl && x.haupt ? zentraleFelder(a, L2) : {}) }); }
-  }, gl ? geraetSichtbar : st ? SD.steuerBinden : feld === 'netz' ? netzRechnungBinden : null);
+  }, gl ? geraetSichtbar : st ? SD.steuerBinden : feld === 'netz' ? d => { netzRechnungBinden(d); AL.netzZentraleBinden(d, w, GR, L); } : null);
   if (ok === 'weg' && await frage('Löschen', 'Eintrag wirklich löschen?', 'Löschen')) { L.splice(i, 1); speichere('anlage', AID, { [feld]: gl ? hauptzentraleSetzen(L) : L }); }
   if (ok && ok !== 'weg' && gl && F.typInfo(a.typ).steuer) await ueSteuerungAnlage(w);
   if (ok) UI.neuZeichnen();
@@ -638,7 +638,7 @@ function netz(z, a) {
   const L = a.netz || [], ed = technikEd(a), RT = L.some(n => n?.modul) ? ringeAnlage(a) : [], RF = tnFelder(RT), offen = n => plausNetz(n, a, null), verweis = n => netzVerweis(n, RT, RF, ed);
   z.innerHTML = `<div class="titelzeile"><h2>Netzteile und Akkus</h2>${ed ? AL.kopfKnoepfe('data-a="netzNeu"', 'Netzteil', 'data-a="anMehrere" data-l="netz"') : ''}</div>
     ${!F.notstromDa(a) ? '<p class="hinweis">Laut Anlagendaten keine Notstromversorgung – Akkupunkte entfallen in der Prüfung.</p>' : ''}
-    ${L.length ? AL.netzListe(L, { key: a.id, zusatz: n => { const h = offen(n).length + F.messHinweise(n).length; return `${verweis(n) ? ' <span class="marke gelb">Modul nicht gefunden</span>' : ''}${h ? ` <span class="marke gelb">${mehrzahl(h, 'Hinweis', 'Hinweise')}</span>` : ''}`; },
+    ${L.length ? AL.netzListe(L, { key: a.id, geraete: a.geraeteliste, zusatz: n => { const h = offen(n).length + F.messHinweise(n).length; return `${verweis(n) ? ' <span class="marke gelb">Modul nicht gefunden</span>' : ''}${h ? ` <span class="marke gelb">${mehrzahl(h, 'Hinweis', 'Hinweise')}</span>` : ''}`; },
       fuss: n => { const pl = offen(n), v = verweis(n); return `${v ? `<div class="sl-hinweis">${v.replace(/^<br>/, '')}</div>` : ''}${pl.length ? plausHtml(pl, n.abw, `n:${a.id}:${n.id}`, !ed) : ''}`; },
       bearb: (n, i) => bearbKnopf(ed, 'netzBearb', i, n.ort), knoepfe: (n, i) => ed ? `<button class="b klein" data-a="anKopie" data-l="netz" data-i="${i}">Kopieren</button>` : '' }) : '<p class="leer">Keine Netzteile erfasst.</p>'}<p class="mut klein">Überbrückungszeit = (Kapazität ÷ Bemessungsfaktor − Alarmstrom × 0,5 h) ÷ Ruhestrom. Akkutausch nach ${mehrzahl(+F.vorgaben().akkuJahre || 4, 'Jahr', 'Jahren')}.</p>`;
 }
@@ -646,7 +646,7 @@ function netz(z, a) {
 const bearbKnopf = (ed, a, i, name, dazu = '') => ed ? `<button class="b mini" data-a="${a}" data-i="${i}"${dazu} aria-label="Bearbeiten: ${esc(name || 'Eintrag')}">Bearbeiten</button>` : '';
 /** 29.12.2026: mehrere Einträge auf einmal anlegen bzw. einen Eintrag kopieren */
 A.anMehrere = async el => { const l = el.dataset.l, a = hol(AID);
-  const n = await AL.mehrereAnlegen({ liste: l, da: a[l] || [], kategorien: GKAT(), hersteller: geraetHersteller(), speichern: E => { const L = [...(hol(AID)[l] || []), ...E.map(x => ({ ...x, id: uid(l[0]) }))]; speichere('anlage', AID, { [l]: L }); } });
+  const n = await AL.mehrereAnlegen({ liste: l, da: a[l] || [], geraete: a.geraeteliste, kategorien: GKAT(), hersteller: geraetHersteller(), speichern: E => { const L = [...(hol(AID)[l] || []), ...E.map(x => ({ ...x, id: uid(l[0]) }))]; speichere('anlage', AID, { [l]: L }); } });
   if (n) { toast(mehrzahl(n, 'Eintrag angelegt', 'Einträge angelegt')); UI.neuZeichnen(); } };
 A.anKopie = el => { const l = el.dataset.l, x = (hol(AID)[l] || [])[+el.dataset.i]; return x && listenDialog(l, l === 'netz' ? 'Netzteil kopieren' : 'Gerät kopieren', l === 'netz' ? NFELD() : GLF, -1, AL.kopie(l, x)); };
 A.netzNeu = () => listenDialog('netz', 'Netzteil anlegen', NFELD(), -1);
@@ -852,7 +852,7 @@ export function glReihe(L) {
 function geraeteliste(z, a) {
   const L = a.geraeteliste || [], ed = technikEd(a), V = Object.entries(a).filter(([k, v]) => k.startsWith('gv_') && v);
   z.innerHTML = `<div class="titelzeile"><h2>Geräteaufstellung</h2><div class="knopfreihe">${L.length ? '<button class="b" data-a="glWord">Geräteaufstellung (Word)</button>' : ''}${ed ? '<button class="b" data-a="glEinlesen">Aus Word/Excel einlesen</button><button class="b" data-a="anMehrere" data-l="geraeteliste">Mehrere anlegen</button><button class="b primaer" data-a="glNeu">＋ Gerät</button>' : ''}</div></div>
-    ${L.length ? glListe(glReihe(L).map(([g]) => g), { key: a.id, bearb: g => bearbKnopf(ed, 'glBearb', L.indexOf(g), g.bez), knoepfe: g => ed ? `<button class="b klein" data-a="anKopie" data-l="geraeteliste" data-i="${L.indexOf(g)}">Kopieren</button>` : '' }) : '<p class="leer">Noch keine Geräte erfasst (z. B. Zentrale, Bedienfelder, Koppler, Signalgeber mit VdS-Nummer).</p>'}
+    ${L.length ? glListe(glReihe(L).map(([g]) => g), { key: a.id, netz: a.netz, bearb: g => bearbKnopf(ed, 'glBearb', L.indexOf(g), g.bez), knoepfe: g => ed ? `<button class="b klein" data-a="anKopie" data-l="geraeteliste" data-i="${L.indexOf(g)}">Kopieren</button>` : '' }) : '<p class="leer">Noch keine Geräte erfasst (z. B. Zentrale, Bedienfelder, Koppler, Signalgeber mit VdS-Nummer).</p>'}
     ${V.length ? `<div class="karte" id="gl-vorgemerkt"><h3>Aus dem Plan vorgemerkt <small class="mut">${V.length}</small></h3><p class="mut klein">Symbole ohne MG/Nr., die im Planeditor „übernommen“ wurden. Sie stehen erst nach „Übernehmen …“ in der Geräteaufstellung.</p>
       <table class="liste eng"><thead><tr><th>Bezeichnung</th><th>Typ</th><th>Adresse/SN</th><th>Plan</th><th></th></tr></thead><tbody>${V.map(([k, v]) => `<tr><td>${esc(v.name || '')}</td><td>${esc(v.typ || '')}</td><td>${esc(v.adr || '')}</td><td>${esc(hol(v.plan)?.name || '')}</td><td class="aktion">${ed ? `<button class="b mini" data-a="glVorUeber" data-k="${esc(k)}">Übernehmen …</button><button class="b mini gefahr" data-a="glVorWeg" data-k="${esc(k)}">Verwerfen</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }

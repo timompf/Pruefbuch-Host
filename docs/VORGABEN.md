@@ -141,6 +141,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Beides gilt für alle Übersichten** (Netzteile, Geräte, Bereiche, weitere Listen), an der Anlage wie im Vorgang. Umsetzung: `web/js/eintragsliste.js`, `web/js/anlagelisten.js`.
 - **Anlegen muss schnell und intuitiv gehen:** Neue Listen bieten „Mehrere anlegen“ (`web/js/mehrere.js`) und „Speichern und neu“; was sich wiederholt, wird übernommen, Nummern zählen hoch.
 - **Übertragungen haben eine eigene Art je Meldung** (Brand, Störung, Abschaltung, Sabotage, Technik), nicht die Sammelart „ÜE-Meldung“. Was gesteuert wird (Art) und wie geschaltet wird (Ausgang) sind getrennte Felder. Umsetzung: `web/js/steuerarten.js`, `web/js/steuerliste.js`, `web/js/steuerdialog.js`.
+- **Netzteil einer Zentrale:** Es braucht keinen eigenen Typ. Ein Netzteil lässt sich mit einer Zentrale verknüpfen, mit jeder Zentrale einer Anlage höchstens eines. Umsetzung: `web/js/netzzentrale.js`.
 
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.

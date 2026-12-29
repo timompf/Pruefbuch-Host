@@ -14,6 +14,19 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Wartung, Protokoll und Dokumente zeigen Nummer, Auslöser und Ausgang der Steuergruppe.
 - Dateien: `web/js/steuerarten.js`, `web/js/steuerdialog.js`, `web/js/steuerliste.js` (neu), `web/js/steuergruppen.js`, `web/js/sgkarte.js`, `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/importe.js`, `web/js/importzusammen.js`, `web/js/esserbericht.js`, `web/js/datacenter.js`, `web/js/integralxml.js`, `lib/importe.py`, `web/js/pruefung.js`, `web/js/protokoll.js`, `web/js/dokument.js`, `web/js/steuermatrixui.js`, `web/js/einstellungen.js`, `web/sw.js`, `web/app.css`, `web/wiki.json`
 
+### Import mit echten Herstellerdateien geprüft (29.12.2026)
+- **Behoben – Hekatron Integral, Teilnehmerdaten als XML:** Meldergruppen, Steuerungen und Eingänge kamen mit einer um 1 zu niedrigen Nummer an. **Anlagen, deren Melder aus dieser XML-Datei stammen, bitte prüfen;** CSV und DataCenter waren richtig.
+- **Behoben – DataCenter „Text“ (.txt):** Die Datei wird jetzt gelesen.
+- **Steuerungen ohne Text** („Steuerung 104“) bleiben einzelne Gruppen und stehen nach Nummer geordnet. Namen werden nicht mehr abgeschnitten, „kein Zusatztext“ ist kein Name mehr.
+- **Neue Arten:** Türsteuerung, Anzeige/Tableau, Musikabschaltung, Jalousie/Sonnenschutz und Reserve für nicht belegte Ausgänge. Der Import erkennt sie, dazu Brandschutztore, Hausruf, Wählgeräte und Signalgeber am Ringbus.
+- Eine Hekatron-Revisionsliste im Melder-Import nennt jetzt den richtigen Ort zum Einlesen.
+- Dateien: `web/js/integralxml.js`, `web/js/importe.js`, `web/js/steuergruppen.js`, `web/js/steuerarten.js`, `lib/importe.py`; Tests `tests/integralxml_test.mjs`, `tests/steuergruppen_test.mjs`, `tests/steuerarten_test.mjs`.
+
+### Netzteil mit Zentrale verknüpfen (29.12.2026)
+- **„Gehört zu Zentrale“** im Netzteil: Das Netzteil einer Zentrale braucht weder Hersteller noch Typ. Zu jeder Zentrale gehört höchstens ein Netzteil; belegte Zentralen sind gesperrt und nennen ihr Netzteil. Die Übersichten der Netzteile und Geräte zeigen die Verknüpfung.
+- Eingelesene Netzgeräte werden gleich mit ihrer Zentrale verknüpft. Im Geräteverzeichnis zählt das Netzteil einer Zentrale nicht extra.
+- Dateien: `web/js/netzzentrale.js` (neu), `web/js/anlagelisten.js`, `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/importzentrale.js`, `web/js/geraete.js`, `web/sw.js`, `web/wiki.json`; Tests `tests/netzzentrale_test.mjs`, `tests/browser_netz_zentrale.py`.
+
 ### Anlage schneller anlegen (29.12.2026)
 - **Alle Übersichten zeigen das Wichtigste in der Zeile:** Netzteile (Akku, Überbrückung, Akkutausch), Geräte, Bereiche und weitere Listen, an der Anlage und im Vorgang. Ein Klick klappt die Einzelheiten auf, „Bearbeiten“ ist ein eigener Knopf.
 - **„Mehrere anlegen“** für Netzteile, Steuergruppen, Bereiche und Geräte; für Meldegruppen jetzt auch im Vorgang. Enter führt zur nächsten Zeile, Nummer und gleichbleibende Angaben kommen mit, Zeilen aus Excel lassen sich einfügen.
