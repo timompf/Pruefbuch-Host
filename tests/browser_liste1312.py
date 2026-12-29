@@ -533,8 +533,8 @@ try:
             pg.goto(U.host + "/#/einstellungen/symbole"); pg.wait_for_selector("#le-s #le-sg"); waehle(pg, "#le-sg", index=3); ruhe(pg)
             S2 = pg.locator("#le-ss"); n = S2.locator("label").count(); lagen = []
             for i in range(n):
-                pg.locator("#le-s .hed select").nth(1).select_option(index=i); ruhe(pg)
-                lagen.append(pg.evaluate("() => [...document.querySelectorAll('#le-s .hed select')].map(s => { const r = s.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }).concat([[Math.round(document.querySelector('#le-symbild').getBoundingClientRect().left), Math.round(document.querySelector('#le-symbild').getBoundingClientRect().width)]])"))
+                waehle(pg, "#le-ss", index=i); ruhe(pg)
+                lagen.append(pg.evaluate("() => [...document.querySelectorAll('#le-s .hed .wahlliste')].map(s => { const r = s.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }).concat([[Math.round(document.querySelector('#le-symbild').getBoundingClientRect().left), Math.round(document.querySelector('#le-symbild').getBoundingClientRect().width)]])"))
             L.pruefe(n >= 5 and all(x == lagen[0] for x in lagen), "Symbol-Einstellungen: Listen und Vorschau stehen bei jedem Symbol an derselben Stelle (festes Raster)", [x for x in lagen if x != lagen[0]][:2] + lagen[:1])
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
