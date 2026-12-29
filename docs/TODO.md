@@ -6,6 +6,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 ## In Arbeit
 - Auftragsdarstellung: Übersicht, Liste, Notizen, Abschluss, Handy (29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-auftragsdarstellung-design.md`, Branch `claude/project-thread-gucnih`, enthält 143, 144, 148, 149, 150): umgesetzt – **Claude**, Durchsicht – **Timon**. Möglicher Ausbau: Dialog „Auftrag bearbeiten“ (44 Felder) gliedern.
 - Geräte wie im Geräteverzeichnis erfassen, Prüfpunkte nach Geräten (29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-geraetetabelle-design.md`, Branch `claude/project-thread-6qh5z5`): umgesetzt – **Claude**, Durchsicht – **Timon**.
+- Lautsprecherverzeichnis und Nummern aus Planbildern (29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-lautsprecherverzeichnis-design.md`, Branch `claude/project-thread-s1pw1g`): umgesetzt – **Claude**. Mit eigenen Plänen als JPEG und PDF am Gerät ausprobieren – **Timon**.
 - Steuerungen und Steuergruppen ausbauen (29.12.2026, Entwürfe `docs/superpowers/specs/2026-12-29-steuergruppen-design.md` und `2026-12-29-anlage-anlegen-design.md`, Branch `claude/project-thread-148cch`): umgesetzt – **Claude**. Importe mit echten Exporten aller vier Hersteller geprüft. Offen: Anlagen prüfen, deren Melder aus Hekatron-Teilnehmerdaten (XML) stammen (Nummern waren um 1 zu niedrig) – **Timon**.
 - Vorgang „Aufschaltung“ (Feuerwehr oder NSL, 29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-aufschaltung-design.md`): umgesetzt, Branch `claude/project-thread-i9h0m4`, Durchsicht – **Timon**. Zu prüfen: Punkte der NSL-Checkliste.
 - Notizen „Intern“ und Bemerkungen in jedem Vorgangsschritt (29.12.2026, Branch `claude/project-thread-mbjwf3`, Entwurf `docs/superpowers/specs/2026-12-29-notizen-schritte-design.md`): umgesetzt, Durchsicht – **Timon**.
@@ -24,8 +25,6 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Installation für Windows und Linux (MSI, Flatpak, Linux-Server): umgesetzt mit Version 1.25.0. Von Hand zu prüfen – **Timon**: Fenster des Windows-Setups, Bluetooth aus dem Flatpak, Start nach einem Neustart.
 
 ## Geplant
-- Melder aus Plänen erkennen (Version 1.26.0) ist bisher nur mit erfundenen Plänen geprüft: mit echten Plänen ausprobieren – **Timon**.
-- Melder aus Plänen erkennen, möglicher Ausbau: Texterkennung (OCR) für Scans und Fotos – braucht ein Zusatzprogramm am Server (z. B. Tesseract), mit dem Auftraggeber klären.
 - Ansicht „Nebeneinander“ und Aufbau „Wie die App“ (22.12.2026, Entwurf `docs/superpowers/specs/2026-12-22-nebeneinander-app-darstellung-design.md`), offen (der Ausbau für Handy und Tablet, Teil 4, ist mit Version 1.25.0 umgesetzt): „Nebeneinander“ für weitere Listen (Kunden, Termine, Instandsetzung); im Aufbau „Wie die App“ die Zahlenkacheln über der Übersicht und die Aktionen der Seite in der oberen Leiste – mit dem Auftraggeber klären.
 - Reiterleisten außerhalb des Auftrags (Anlage, Einstellungen u. a.): bei genug Platz alle Reiter in der Zeile, „Mehr“ nur bei zu schmaler Zeile (Vorgabe 20.12.2026). Ein Ansatz in `web/js/leiste.js` steht im geschlossenen Pull Request #80.
 - Leiste links (wie im Auftrag) auch für die Einstellungen? – mit dem Auftraggeber klären. (Anlage: entschieden am 25.12.2026, Reiterzeile oben.)

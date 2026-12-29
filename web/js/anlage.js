@@ -39,6 +39,7 @@ import * as AL from './anlagelisten.js';
 import * as PG from './punktgeraete.js';
 import * as GT from './geraetetabelle.js';
 import * as NZ from './netzzentrale.js';
+import * as LU from './lautsprecherui.js';
 import * as ND from './netzdialog.js';
 const PLAUS_AUF = new Set();
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.plaus) d.open ? PLAUS_AUF.add(d.dataset.plaus) : PLAUS_AUF.delete(d.dataset.plaus); }, true);
@@ -670,18 +671,18 @@ function seite(z, a, s, t) {
     if (!ed) $$('#seitef [data-k]').forEach(i => { i.disabled = true; });
     return;
   }
-  const L = (a.geraete || {})[s.id] || [];
-  z.innerHTML = `<div class="titelzeile"><h2>${esc(s.titel)}</h2>${ed ? `<button class="b primaer" data-a="geraetNeu" data-s="${s.id}">＋ ${esc(s.eintrag || 'Eintrag')}</button>` : ''}</div>
-    ${L.length ? AL.seitenListe(L, fl, 's' + s.id, { key: a.id, bearb: (r, i) => bearbKnopf(ed, 'geraetBearb', i, r[(fl.find(f => f.haupt) || fl[0])?.id], ` data-s="${esc(s.id)}"`) }) : '<p class="leer">Noch keine Einträge.</p>'}${s.pruefen ? '<p class="mut klein">Diese Liste wird in der Wartung Zeile für Zeile geprüft.</p>' : ''}`;
+  const L = (a.geraete || {})[s.id] || [], ls = LU.istLinien(s.id);
+  z.innerHTML = `<div class="titelzeile"><h2>${esc(s.titel)}</h2><div class="knopfreihe">${ls ? LU.knoepfe('anlage:' + a.id, L, ed) : ''}${ed ? `<button class="b primaer" data-a="geraetNeu" data-s="${s.id}">＋ ${esc(s.eintrag || 'Eintrag')}</button>` : ''}</div></div>${ls ? LU.summe(L) : ''}
+    ${L.length ? AL.seitenListe(L, fl, 's' + s.id, { ...(ls ? LU.optionen() : {}), key: a.id, bearb: (r, i) => bearbKnopf(ed, 'geraetBearb', i, r[(fl.find(f => f.haupt) || fl[0])?.id], ` data-s="${esc(s.id)}"`) }) : '<p class="leer">Noch keine Einträge.</p>'}${s.pruefen ? '<p class="mut klein">Diese Liste wird in der Wartung Zeile für Zeile geprüft.</p>' : ''}`;
 }
 A.seiteSpeichern = () => { const a = hol(AID), x = lesen($('#seitef')); speichere('anlage', AID, { seiten: { ...(a.seiten || {}), ...x } }); toast('Gespeichert.'); UI.neuZeichnen(); };
 async function geraetDialog(sid, i) {
   const a = hol(AID), t = F.typInfo(a.typ), s = t.seiten.find(x => x.id === sid), fl = t.felder.filter(f => f.bereich === sid);
-  const G = { ...(a.geraete || {}) }, L = [...(G[sid] || [])], w = i >= 0 ? L[i] : {};
-  const ok = await dialog(`${s.eintrag || 'Eintrag'} ${i >= 0 ? 'bearbeiten' : 'anlegen'}`, `<div class="raster">${felder(fl.map(feldArt), w)}</div>`, {
+  const G = { ...(a.geraete || {}) }, L = [...(G[sid] || [])], w = i >= 0 ? L[i] : {}, ls = LU.istLinien(sid);
+  const ok = await dialog(`${s.eintrag || 'Eintrag'} ${i >= 0 ? 'bearbeiten' : 'anlegen'}`, `<div class="raster">${felder(fl.map(feldArt), w)}</div>${ls ? LU.dialogHtml(w) : ''}`, { breit: ls,
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = { ...w, ...lesen(d), id: w.id || 'r' + Date.now().toString(36) }; if (i >= 0) L[i] = x; else L.push(x); G[sid] = L; speichere('anlage', AID, { geraete: G }); }
-  });
+    beiOk: d => { pflicht(d); let x = { ...w, ...lesen(d), id: w.id || 'r' + Date.now().toString(36) }; if (ls) x = LU.dialogLesen(d, x, w); if (i >= 0) L[i] = x; else L.push(x); G[sid] = L; speichere('anlage', AID, { geraete: G }); }
+  }, ls ? LU.dialogBinden : null);
   if (ok === 'weg' && await frage('Löschen', 'Eintrag wirklich löschen?', 'Löschen')) { L.splice(i, 1); G[sid] = L; speichere('anlage', AID, { geraete: G }); }
   if (ok) UI.neuZeichnen();
 }
