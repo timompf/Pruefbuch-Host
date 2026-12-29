@@ -24,7 +24,7 @@ Auftrag Timon, 29.12.2026: „Dasselbe gilt für die anderen Übersichten ebenfa
 6. **Netzteil-Dialog gegliedert:** Netzteil · Akku · Überbrückung; Messwerte sowie Sicherung und Bemerkung eingeklappt (offen, wenn gefüllt). Das Ergebnis steht fest über den Knöpfen. Umsetzung für Anlage und Vorgang: `web/js/netzdialog.js`.
 7. **Reiter mit Anzahl** und am Ende „Weiter: <nächster Reiter>“.
 
-8. **Netzteil einer Zentrale** (Nachtrag, Vorgabe Timon): Feld `zentrale` am Netzteil (Id des Geräts, `web/js/netzzentrale.js`). Verknüpft entfallen Hersteller und Typ. Höchstens ein Netzteil je Zentrale: belegte sind gesperrt, das Speichern prüft erneut, der Abschluss eines Vorgangs löst eine doppelte Verknüpfung. Ein Verweis auf eine gelöschte Zentrale gilt als keine.
+8. **Netzteil einer Zentrale** (Nachtrag, Vorgabe Timon): Feld `zentrale` am Netzteil (Id des Geräts, `web/js/netzzentrale.js`). Im Dialog zuerst das Kästchen „Internes Netzteil einer Zentrale“, danach die Zentrale (Pflicht). Dann entfallen Hersteller und Typ. Höchstens ein Netzteil je Zentrale: belegte sind gesperrt, das Speichern prüft erneut, der Abschluss eines Vorgangs löst eine doppelte Verknüpfung. Ein Verweis auf eine gelöschte Zentrale gilt als keine.
 
 ## Verworfen
 - **Geführter Assistent über alle Reiter:** Angaben kommen vor Ort nicht in fester Reihenfolge; Reiter mit Anzahl und „Weiter“ leisten dasselbe ohne Zwang.
