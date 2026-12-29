@@ -12,6 +12,9 @@ U = aufbauen(weitere=(
     {"id": "au1", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-1", "titel": "Neubau", "datum": "2026-12-01", "status": "offen"}},
     {"id": "p1", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au1", "art": "Inbetriebnahme", "ckab": True, "jahr": 2026, "tage": ["2026-12-02"], "datum": "2026-12-02", "techniker": ["Ada Admin"],
                                                           "status": "laufend", "ck_ab_antrag": {"an": True}, "ck_w6": {"an": True, "wert": "HM 4711"}}},
+    {"id": "p2", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Inbetriebnahme", "ckab": True, "jahr": 2025, "tage": ["2025-12-02"], "datum": "2025-12-02", "techniker": ["Ada Admin"], "status": "abgebrochen"}},
+    {"id": "p3", "art": "pruefung", "basis": 0, "felder": {"anlage": "e1", "art": "Inbetriebnahme", "ckab": True, "jahr": 2026, "tage": ["2026-12-03"], "datum": "2026-12-03", "techniker": ["Ada Admin"], "status": "laufend",
+                                                          "ck_d01": {"an": True}, "ck_f1": {"an": True, "frei": True, "text": "Eigener Punkt", "gruppe": "Abnahme"}}},
 ))
 
 
@@ -24,6 +27,14 @@ def protokoll(pg, rid):
     return pg.evaluate("async id => { const m = await import('./js/protokoll.js'), s = await import('./js/speicher.js'); return m.einsatzHtml(s.hol(id)); }", rid)
 
 
+def ibnprotokoll(pg, rid):
+    return pg.evaluate("async id => { const m = await import('./js/protokoll.js'), s = await import('./js/speicher.js'); return m.ibnHtml(s.hol(id)); }", rid)
+
+
+def KEINE(pg, pid):
+    return pg.locator("#ph-checkliste, #ib-cklink, [data-punkt]").count() == 0 and pg.locator('a[href*="phase-%s/checkliste"]' % pid).count() == 0
+
+
 def starten(pg, anlage):
     pg.goto(U.host + "/#/anlage/%s" % anlage); pg.click("#an-vorgang > summary"); pg.click('#an-vorgang [data-art="aufschaltung"]'); pg.wait_for_selector("dialog[open] #es-ziel")
 
@@ -31,6 +42,13 @@ def starten(pg, anlage):
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
+        # --- Inbetriebnahme ohne Aufschaltung: keine Checkliste, frühere Haken bleiben erhalten
+        pg.goto(U.host + "/#/auftrag/au1/phase-p1/checkliste"); pg.wait_for_selector("#ib-ckalt")
+        L.pruefe(KEINE(pg, "p1") and "gespeichert" in pg.inner_text("#ib-ckalt"), "keine Checkliste in der Inbetriebnahme; Hinweis auf frühere Haken")
+        L.pruefe("HM 4711" in ibnprotokoll(pg, "p1"), "frühere Haken ohne Aufschaltung: im Protokoll der Inbetriebnahme")
+        L.pruefe("Abnahme und Aufschaltung" not in ibnprotokoll(pg, "p2"), "Inbetriebnahme ohne Haken: Protokoll ohne Checkliste")
+        pg.goto(U.host + "/#/ibn/p3/kopf"); pg.wait_for_selector(".seitenmenue"); warte(pg, "[...document.querySelectorAll('.seitenmenue a')].some(a => a.textContent.includes('Übergabe und Abnahme'))")
+        q = hol(pg, "p3"); L.pruefe(q["ckab"] is False and q["i_doku"]["d01"]["e"] == "OK" and "Eigener Punkt" in q["bem"], "EMA: Punkte wieder in den Prüfpunkten, Haken übernommen", q)
         # --- Feuerwehr, laufende Inbetriebnahme im Auftrag
         starten(pg, "a1")
         L.pruefe(pg.locator("#es-ziel").is_visible() and pg.input_value("#es-ziel") == "" and "A-1" in pg.inner_text("#es-aufest"), "Dialog fragt das Ziel; Auftrag der laufenden Inbetriebnahme steht fest")
@@ -48,10 +66,10 @@ try:
         bild(pg, "2-feuerwehr")
         L.pruefe(pg.locator("#ph-checkliste [data-punkt] input[type=checkbox]:checked").count() == 2, "sonst nichts vorbelegt")
         # Checkliste nur an einer Stelle
-        pg.goto(U.host + "/#/auftrag/au1/phase-p1/checkliste"); pg.wait_for_selector("#ck-verweis")
-        L.pruefe("2 von" in pg.inner_text("#ck-verweis") and pg.locator("[data-punkt]").count() == 0, "Inbetriebnahme verweist auf die Aufschaltung"); bild(pg, "3-verweis")
-        pg.goto(U.host + "/#/auftrag/au1/phase-p1/ueberblick"); pg.wait_for_selector("#ib-cklink")
-        L.pruefe("phase-" + eid in pg.get_attribute("#ib-cklink a", "href"), "Übersicht der Inbetriebnahme führt zur Aufschaltung")
+        pg.goto(U.host + "/#/auftrag/au1/phase-p1/ueberblick"); pg.wait_for_selector("#ib-zusatz", state="attached")
+        L.pruefe(KEINE(pg, "p1") and pg.locator("#ib-ckalt").count() == 0, "Inbetriebnahme ohne Checkliste und ohne Verweis"); bild(pg, "3-inbetriebnahme")
+        L.pruefe(pg.locator('#ph-abschnitte a[href*="phase-%s/checkliste"]' % eid).count() == 1 or pg.locator('#au-ablauf a[href*="phase-%s"]' % eid).count() > 0, "Checkliste steht im Auftrag unter „Aufschaltung“")
+        h = ibnprotokoll(pg, "p1"); L.pruefe("Siehe Aufschaltungsprotokoll" in h and "HM 4711" not in h, "Protokoll der Inbetriebnahme verweist auf das Aufschaltungsprotokoll")
         # Abschluss
         pg.goto(U.host + "/#/auftrag/au1/phase-%s/bericht" % eid); pg.wait_for_selector("#es-aufschaltung"); bild(pg, "4-bericht")
         pg.click('[data-a="esAbschluss"]'); pg.wait_for_selector("#es-fehlt"); f = pg.inner_text("#es-fehlt")

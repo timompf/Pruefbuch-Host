@@ -19,7 +19,10 @@ Nicht Ziel: Meldung an Konzessionär oder NSL aus dem Programm; Abmelden einer b
 - **Datensatz:** `einsatz` mit `art: 'aufschaltung'`, `asZiel` = `feuerwehr` | `nsl`. Feuerwehr: `asKonz`, `asLeitstelle`. NSL: `asNsl`, `asNummer`. Beide: `asDatum`, `asZeit`, `asPerson`.
 - **Feuerwehr:** ganze Liste „Abnahme & Aufschaltung“ mit den Punkten der geltenden TAB. Nichts ist vorangekreuzt.
 - **NSL:** kurze eigene Liste ohne TAB (Vertrag und Daten, Übertragung, Test); bei Einbruchmeldeanlagen zusätzlich Sabotage und Scharf/Unscharf. Änderbar unter Einstellungen › Kataloge › Checklisten & TAB.
-- **Mit Inbetriebnahme im selben Auftrag:** Die Haken, Werte, eigenen Punkte und die TAB der Inbetriebnahme gehen in die Aufschaltung über; die Inbetriebnahme verweist dorthin. Abgeschlossene Inbetriebnahmen behalten ihre Liste. Ohne Aufschaltung bleibt alles wie bisher.
+- **Inbetriebnahme ohne Checkliste** (Vorgabe Auftraggeber, 29.12.2026): Die Liste „Abnahme & Aufschaltung“ erscheint erst im Auftrag, wenn eine Aufschaltung zur Feuerwehr angelegt ist.
+  - Haken, Werte, eigene Punkte und TAB einer Inbetriebnahme aus der Zeit davor gehen in die Aufschaltung desselben Auftrags über; ohne Aufschaltung schreibt der Abschluss sie ins Protokoll der Inbetriebnahme. Abgeschlossene behalten ihr Protokoll.
+  - Brandmeldeanlage ohne Aufschaltung zur Feuerwehr: Betriebsbuch, Pläne, Zugangsmittel, Vertrag und Abweichungen stehen in der Checkliste „Übergabe“, das Konzept in den Angaben der Inbetriebnahme. Keine andere Stelle haben: Ausführungsunterlagen aktuell, Montage mängelfrei abgeschlossen, Errichterbescheinigung erstellt.
+  - Anlagen ohne Feuerwehr-Punkte im Katalog (`ckab: false`): Die Abschnitte „Dokumentation“ und „Übergabe und Abnahme“ sind wieder Prüfpunkte; bei laufenden Inbetriebnahmen werden erledigte Punkte übernommen (`inPruefpunkte`).
 - **Vorbelegung:** letzte Aufschaltung der Anlage; Einbruchmeldeanlage → NSL; sonst muss das Ziel gewählt werden.
 - **Abschließen** verlangt Ziel, Konzessionär bzw. NSL, Datum (nicht in der Zukunft) und Unterschrift. Offene Punkte sind ein Hinweis, keine Sperre.
 - **Startrechte (Vorgabe):** Projektleiter und Admin selbst, Techniker nur zugewiesen, Monteur nicht. Gespeicherte Rechte: wie bei der Sachverständigenabnahme.

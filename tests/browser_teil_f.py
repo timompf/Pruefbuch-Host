@@ -156,19 +156,20 @@ try:
 
         # ---------- F6: Checkliste nur einmal – auf „Angaben“ steht nur noch eine Zeile mit Verweis
         L.pruefe(pg.locator("#ph-ckkarte").count() == 0 and pg.locator('#iinhalt input[data-c="ckAn"], #ph-inhalt input[data-c="ckAn"]').count() == 0, "Angaben: keine aufgeklappte Checkliste mehr")
-        ck = pg.locator("#ib-cklink")
-        L.pruefe(ck.count() == 1 and re.search(r"0 von \d+ erledigt", ck.inner_text()) and (ck.locator("a").get_attribute("href") or "").endswith("/checkliste"), "eine Zeile „Abnahme & Aufschaltung – 0 von n erledigt“ mit Verweis", ck.inner_text() if ck.count() else None)
+        L.pruefe(pg.locator("#ib-cklink").count() == 0, "29.12.2026: kein Verweis auf die Checkliste – sie steht im Vorgang „Aufschaltung“")
         hoehe = pg.evaluate("document.documentElement.scrollHeight")
 
         # ---------- F7: Reihenfolge der Reiter
         # Navigationsleiste links (20.12.2026, gewollte Änderung): kein „Mehr“ – die Nebenabschnitte stehen grau unter einem Trennstrich
         R = pg.eval_on_selector_all("#ph-abschnitte a:not(.neben)", TEXTE)
-        L.pruefe(R == ["Angaben", "Anlage", "Prüfpunkte", "Melder", "Schallmessung", "Mängel", "Checkliste", "Bericht"], "Reiter: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht", R)
+        L.pruefe(R == ["Angaben", "Anlage", "Prüfpunkte", "Melder", "Schallmessung", "Mängel", "Bericht"], "Reiter: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Bericht", R)
         M = pg.eval_on_selector_all("#ph-abschnitte a.neben", TEXTE)
         L.pruefe(M == ["Pläne", "Dokumentation", "Notizen", "Bemerkungen"] and pg.locator("#ph-abschnitte hr.an-trenner").count() == 1, "unter dem Trennstrich: Pläne · Dokumentation · Notizen · Bemerkungen", M)
 
         # ---------- F5: Checkliste – nichts vorbelegt, Abwählen ohne Begründung
-        ck.locator("a").click(); pg.wait_for_selector("#ph-checkliste"); ruhe(pg)
+        # 29.12.2026: im Vorgang „Aufschaltung“ zur Feuerwehr
+        ibn = pid; ibn_url = pg.url; pid = pg.evaluate("async a => { const s = await import('./js/speicher.js'); return s.speichere('einsatz', null, { anlage: a.anlage, auftrag: a.auftrag, art: 'aufschaltung', asZiel: 'feuerwehr', titel: 'Aufschaltung', datum: a.datum, techniker: 'Ada', status: 'offen' }); }", hol(pg, ibn))
+        pg.goto(U.host + "/#/auftrag/%s/phase-%s/checkliste" % (hol(pg, ibn)["auftrag"], pid)); pg.wait_for_selector("#ph-checkliste"); ruhe(pg)
         n_an = pg.locator('#ph-checkliste input[data-c="ckAn"]:checked').count(); n_alle = pg.locator('#ph-checkliste input[data-c="ckAn"]').count()
         L.pruefe(n_an == 0 and n_alle > 10 and "0 von %d erledigt" % n_alle in pg.inner_text("#ph-checkliste h3"), "Checkliste beginnt bei 0 – kein Punkt vorbelegt", (n_an, n_alle, pg.inner_text("#ph-checkliste h3")))
         L.pruefe("vorangekreuzt" not in pg.inner_text("#ph-checkliste"), "Erklärtext spricht nicht mehr von „vorangekreuzt“")
@@ -178,11 +179,13 @@ try:
         L.pruefe(pg.locator("dialog[open]").count() == 0 and pg.locator('#ph-checkliste input[data-c="ckAn"]:checked').count() == 0 and hol(pg, pid).get("ck_" + pkt, {}).get("an") is False,
                  "Pflichtpunkt lässt sich ohne Begründung wieder öffnen", hol(pg, pid).get("ck_" + pkt))
 
+        pid = ibn; pg.goto(ibn_url); pg.wait_for_selector(".phasenkopf"); ruhe(pg)
+
         # ---------- F9: Bericht – ein Kasten mit kurzen Zeilen statt Aufzählungen
         ibn_zu(pg, "abschluss"); pg.wait_for_selector("#ibab")
         V = pg.eval_on_selector_all("#ib-vorab li", "els => els.map(e => [e.dataset.h, e.textContent.trim().replace(/\\s+/g, ' '), e.querySelector('a')?.getAttribute('href') || ''])")
         t = {v[0]: v for v in V}
-        L.pruefe("checkliste" in t and re.search(r"Checkliste „Abnahme & Aufschaltung“: %d von %d Punkten offen" % (n_alle, n_alle), t["checkliste"][1]) and t["checkliste"][2].endswith("/checkliste"), "Bericht: Checkliste als eine Zeile mit Verweis", V)
+        L.pruefe("checkliste" not in t, "Bericht der Inbetriebnahme nennt keine Checkliste", V)
         L.pruefe("punkte" in t and re.search(r"\d+ Prüfpunkte in \d+ Abschnitten sind unbeantwortet", t["punkte"][1]) and t["punkte"][2], "unbeantwortete Prüfpunkte: Anzahl statt Liste der Abschnitte", t.get("punkte"))
         L.pruefe(pg.locator("#ph-inhalt .hinweis").count() <= 1 and all(len(v[1]) <= 110 for v in V), "ein Hinweiskasten, jede Zeile kurz", [len(v[1]) for v in V])
 
