@@ -36,6 +36,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Wo Kunde, Objekt, Anlage oder anderes zugeordnet wird, lässt es sich direkt neu anlegen.
 - Auswahllisten sind durchsuchbar und hängen voneinander ab (z. B. Hersteller → passende Typen).
 - **Suche in langen Listen** (22.12.2026): Suchfelder über Kunden, Anlagen und Vorgänge suchen ab 2 Zeichen, nicht bei jedem einzelnen Zeichen; die Eingabe darf auch bei großen Kundenlisten nicht stocken. Lange Listen zeigen zuerst 100 Zeilen mit Knopf für weitere (Bausteine in `web/js/suche.js`).
+- **Angefangene Eingaben bleiben stehen** (29.12.2026): Wer neben ein Feld tippt, verliert keinen Text; ein Neuzeichnen im Hintergrund stellt ungespeicherte Eingaben wieder her.
 - **Zeilenumbrüche** (29.12.2026): Alle Notiz- und Bemerkungsfelder sind mehrzeilig (Enter = Umbruch); Anzeige, Protokoll und Dokument behalten die Umbrüche (`zeilenFeld()`/`textlang` bzw. `escz()`).
 - Keine Komma- oder Semikolon-Listen in Eingabefeldern, sondern klar getrennte Felder.
 - Schalter sehen aus wie Schaltflächen und sind aktiv in der Akzentfarbe hinterlegt.
