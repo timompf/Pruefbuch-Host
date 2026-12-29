@@ -1109,19 +1109,19 @@ input.unbekannt{outline:2px dashed #c77700}
 /* Dialog „Netzteil“ (29.12.2026): sechs Spalten, je Zeile drei Felder (Handy zwei); das Ergebnis steht fest über den Knöpfen */
 dialog.dlg.nt-dlg{width:min(860px,97vw)}
 .nt-raster{clear:both;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px;align-items:start}.nt-raster>*{min-width:0}.nt-raster>[hidden]{display:none}
-.nt-voll{grid-column:1/-1}.nt .feld:has(>#f-ort){grid-column:1/-1}.nt .feld:has(>#f-bem){grid-column:span 2}
+.nt-voll{grid-column:1/-1}.nt-intern{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer}.nt-intern input{flex:none;width:18px;height:18px;margin:0}.nt-intern small{display:block;font-weight:400;color:var(--mut)}.nt-wahl [hidden]{display:none}.nt .feld:has(>#f-ort){grid-column:1/-1}.nt .feld:has(>#f-bem){grid-column:span 2}
 .nt-wahl{border:0;padding:0;margin:0;min-width:0}.nt-wahl>legend{padding:0;margin-bottom:3px;font-size:.86rem;font-weight:600;color:var(--mut)}
 .nt-wahl>div{display:flex;flex-wrap:wrap;gap:6px}.nt-wahl label{flex:1 1 0;display:flex;align-items:center;gap:7px;min-width:0;min-height:2.3rem;padding:4px 10px;border:1px solid var(--linie);border-radius:6px;cursor:pointer}
 .nt-wahl input{flex:none;margin:0}.nt-wahl span{min-width:0;overflow-wrap:anywhere;line-height:1.25}.nt-wahl small{display:block;color:var(--mut)}
 .nt-wahl label:hover{border-color:var(--mut)}.nt-wahl label:has(:checked){border-color:var(--akzent);background:var(--akzent-h)}.nt-wahl label:has(:focus-visible){outline:2px solid var(--blau);outline-offset:2px}.nt-wahl input:focus-visible{outline:none}
-.nt-wahl label.aus{cursor:not-allowed;background:var(--grau-h);color:var(--mut)}.nt-wahl.nt-voll label{flex:1 1 12rem}
+.nt-wahl label.aus{cursor:not-allowed;background:var(--grau-h);color:var(--mut)}.nt-voll .nt-wahl label{flex:1 1 12rem}
 .nt-richtwert{padding-top:1.4rem}.nt-richtwert .b{width:100%;justify-content:center;min-height:2.3rem;white-space:normal}.nt-richtwert:has([hidden]){visibility:hidden}
 .nt-mehr{border-top:1px solid var(--linie);padding-top:10px}.nt-mehr>summary{cursor:pointer;font-weight:700}.nt-mehr[open]>summary{margin-bottom:8px}
 .nt-ergebnis{padding:10px 16px;border-top:1px solid var(--linie);background:var(--grau-h)}.nt-ergebnis p{margin:0}.nt-ergebnis b{margin-right:6px;font-variant-numeric:tabular-nums}
 .nt-ergebnis[data-art=gut]{background:var(--gruen-h)}.nt-ergebnis[data-art=gut] :is(b,span){color:var(--gruen)}.nt-ergebnis[data-art=kurz]{background:var(--rot-h)}.nt-ergebnis[data-art=kurz] :is(b,span){color:var(--rot)}
 .nt-balken{position:relative;height:6px;margin-top:8px;border-radius:3px;background:color-mix(in srgb,var(--text) 14%,transparent)}.nt-ergebnis:not([data-art=gut],[data-art=kurz]) .nt-balken{display:none}
 .nt-balken i{display:block;height:100%;border-radius:3px;background:var(--gruen)}[data-art=kurz] .nt-balken i{background:var(--rot)}.nt-balken u{position:absolute;top:-4px;width:2px;height:14px;margin-left:-1px;background:var(--text)}
-@media (max-width:700px){.nt-raster{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.nt .feld:is(:has(>#f-hersteller),:has(>#f-typsuche),:has(>#f-typ),:has(>#f-einbau),:has(>#f-ulv),:has(>#f-sich),:has(>#f-bem)),.nt-wahl,.nt-richtwert{grid-column:1/-1}
+@media (max-width:700px){.nt .nt-intern{min-height:44px}.nt-raster{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.nt .feld:is(:has(>#f-hersteller),:has(>#f-typsuche),:has(>#f-typ),:has(>#f-einbau),:has(>#f-ulv),:has(>#f-sich),:has(>#f-bem)),.nt-wahl,.nt-richtwert{grid-column:1/-1}
   .nt-richtwert{padding-top:0}.nt-richtwert:has([hidden]){display:none}.nt-wahl label,.nt-richtwert .b,.nt-mehr>summary{min-height:44px}.nt-mehr>summary{align-content:center}.nt-mehr{padding-top:0}}
 .sd-teil+.sd-teil{border-top:1px solid var(--linie);border-radius:0;padding-top:4px}.sd-teil+.sd-teil>legend{float:left;width:100%;padding-top:8px}.sd-teil+.sd-teil>.raster{clear:both}
 #sg-vorschlag .sg-angaben{margin:4px 0 0 1.6em;color:var(--mut);overflow-wrap:anywhere}
