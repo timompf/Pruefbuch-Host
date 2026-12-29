@@ -254,7 +254,7 @@ def zustaende(pg, extra):
         laden(pg, "#/anlage/%s/technik/netz" % aid)
         if da('#tinhalt [data-a="netzBearb"]', "Netzteile"):
             pg.locator('#tinhalt [data-a="netzBearb"]').first.click(); pg.wait_for_selector("dialog[open]")
-            p(zustandswechsel(pg, "#tinhalt .titelzeile, .unterreiter, #tinhalt table.liste td:last-child", zu), "Netzteile: Zeile bearbeiten und schließen verschiebt keine Schaltfläche" + n)
+            p(zustandswechsel(pg, "#tinhalt .titelzeile, .unterreiter, #tinhalt .sl-bearb", zu), "Netzteile: Zeile bearbeiten und schließen verschiebt keine Schaltfläche" + n)
         ibn = next((x for x in extra if x.startswith("#/ibn/")), None)
         if ibn:
             laden(pg, "#/ibn/%s/kopf" % ibn.split("/")[2])

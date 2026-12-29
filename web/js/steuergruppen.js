@@ -288,7 +288,7 @@ export function gegenueberstellung(vorschlag, vorhandene, tn) {
 
 /** 29.12.2026: Felder, die ein Import an einer Gruppe füllen darf – nur, solange sie leer sind. Ein Platzhalter („Steuerung 1101“, „Steuergruppe 3“) gilt als leerer Name,
  *  seine Art „Sonstiges“ als leere Art. */
-const PLATZHALTER = /^Steuer(ung|gruppe) [\d–, ]+$/;
+const PLATZHALTER = /^(Steuer(ung|gruppe) )?[\d–, ]+$/;
 const feldLeer = (g, k) => k === 'gruppe' ? !s(g?.gruppe) || PLATZHALTER.test(s(g.gruppe)) : k === 'art' ? !s(g?.art) || (g.art === 'Sonstiges' && PLATZHALTER.test(s(g.gruppe))) : !s(g?.[k]);
 const FUELLBAR = ['art', 'gruppe', ...Object.keys(ANGABEN)];   // Art vor Name: ob sie leer ist, hängt am Platzhalternamen
 export const importFelder = (g, ts) => ({ ...angabenVon(ts), ...(s(g?.art) && g.art !== 'Sonstiges' ? { art: g.art } : {}), ...(s(g?.gruppe) && !PLATZHALTER.test(s(g.gruppe)) ? { gruppe: s(g.gruppe) } : {}) });

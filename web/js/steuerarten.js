@@ -33,6 +33,15 @@ export const artAusMeldungen = M => { const A = [...new Set((M || []).map(artAus
 export const istUebertragung = x => { const a = s(x && typeof x === 'object' ? x.art : x); return a === UE_ALLGEMEIN || Object.hasOwn(MELDUNG, a); };
 /** Anzeige der Art: Altbestand „ÜE-Meldung“ zeigt die Übertragung, die sich aus seiner Meldung ergibt (gespeichert bleibt der Wert) */
 export const artVon = x => { const a = s(x?.art); return a === UE_ALLGEMEIN && (x.meldungen || []).length ? artAusMeldungen(x.meldungen) : a; };
+/** Altbestand: Steht im Namen nur eine Zahl („101“), ist das die Nummer an der Zentrale (29.12.2026); gespeichert bleibt der Eintrag, wie er ist */
+const nurZahl = x => /^\d{1,5}$/.test(s(x?.gruppe));
+export const nrVon = x => s(x?.nr) || (nurZahl(x) ? s(x.gruppe) : '');
+/** Name in der Übersicht: Bezeichnung, sonst die Art */
+export const nameVon = x => (nurZahl(x) && nrVon(x) === s(x.gruppe) ? '' : s(x?.gruppe)) || artVon(x) || 'ohne Bezeichnung';
+/** Name einer Steuergruppe ohne Bezeichnung: ihre Art, bei „Sonstiges“ oder ohne Art die Nummer */
+export const nameOhne = x => s(x?.art) && x.art !== 'Sonstiges' ? s(x.art) : s(x?.nr) ? `Steuerung ${s(x.nr)}` : 'Steuerung';
+/** höchste Nummer + 1; leer, wenn es keine Nummern gibt („101–103“ zählt als 103) */
+export const naechsteNr = N => { const Z = N.flatMap(n => (s(n).match(/\d+/g) || []).map(Number)); return Z.length ? String(Math.max(...Z) + 1) : ''; };
 /** Überschrift, unter der eine Steuergruppe in der Übersicht steht */
 export const gruppeVon = x => { const a = artVon(x); return GRUPPEN.find(g => g.werte.includes(a))?.name || (a ? 'Eigene Arten' : 'Technik'); };
 

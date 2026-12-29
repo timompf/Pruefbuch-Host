@@ -138,6 +138,8 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### 29.12.2026 – Listen und Steuergruppen
 - **Ein einfacher Klick zeigt, er bearbeitet nicht:** Ein Klick auf einen Eintrag der Übersicht klappt die Einzelheiten auf; „Bearbeiten“ ist ein eigener Knopf.
 - **Das Wichtigste auf den ersten Blick:** Die Zeile zeigt, was man zum Arbeiten braucht (bei Steuergruppen Nummer, Art, Auslöser, Ausgang, letzte Prüfung). Die Einzelheiten wiederholen das nicht.
+- **Beides gilt für alle Übersichten** (Netzteile, Geräte, Bereiche, weitere Listen), an der Anlage wie im Vorgang. Umsetzung: `web/js/eintragsliste.js`, `web/js/anlagelisten.js`.
+- **Anlegen muss schnell und intuitiv gehen:** Neue Listen bieten „Mehrere anlegen“ (`web/js/mehrere.js`) und „Speichern und neu“; was sich wiederholt, wird übernommen, Nummern zählen hoch.
 - **Übertragungen haben eine eigene Art je Meldung** (Brand, Störung, Abschaltung, Sabotage, Technik), nicht die Sammelart „ÜE-Meldung“. Was gesteuert wird (Art) und wie geschaltet wird (Ausgang) sind getrennte Felder. Umsetzung: `web/js/steuerarten.js`, `web/js/steuerliste.js`, `web/js/steuerdialog.js`.
 
 ## Arbeitsweise

@@ -44,7 +44,7 @@ JS = r"""
     // abgeschnittener Text
     if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA' && el.tagName !== 'SELECT' && el.tagName !== 'svg' && (el.innerText || '').trim()) {
       const s = st(el); const zuBreit = el.scrollWidth > el.clientWidth + 2 && ['hidden', 'clip'].includes(s.overflowX), zuHoch = el.scrollHeight > el.clientHeight + 2 && ['hidden', 'clip'].includes(s.overflowY) && el.clientHeight > 0;
-      if ((zuBreit || zuHoch) && !el.closest('.nur-vorlesen')) { /* nur für Vorlesehilfen: absichtlich 1 px groß */ if (s.textOverflow === 'ellipsis' || parseInt(s.webkitLineClamp) > 0) gekuerzt.push(name(el)); else abgeschnitten.push(name(el) + (zuBreit ? ' (Breite ' + el.scrollWidth + '>' + el.clientWidth + ')' : ' (Höhe ' + el.scrollHeight + '>' + el.clientHeight + ')')); }
+      if ((zuBreit || zuHoch) && !el.closest('.nur-vorlesen') && !(el.matches('.sl-titel') && el.clientWidth <= 1)) { /* nur für Vorlesehilfen: absichtlich 1 px groß */ if (s.textOverflow === 'ellipsis' || parseInt(s.webkitLineClamp) > 0) gekuerzt.push(name(el)); else abgeschnitten.push(name(el) + (zuBreit ? ' (Breite ' + el.scrollWidth + '>' + el.clientWidth + ')' : ' (Höhe ' + el.scrollHeight + '>' + el.clientHeight + ')')); }
     }
   }
   // Überlappungen (Sweep über x)
