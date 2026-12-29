@@ -5,6 +5,16 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Vorgang „Aufschaltung“ (29.12.2026)
+- **Neuer Vorgang „Aufschaltung“** an der Anlage, als Schritt im Auftrag und als Terminart. Beim Anlegen wählt man **Feuerwehr (über Konzessionär)** oder **Notruf- und Serviceleitstelle (NSL)**; das Ziel lässt sich später ändern.
+- **Feuerwehr:** Es gilt die ganze Checkliste „Abnahme & Aufschaltung“ mit den Punkten der geltenden TAB. Nichts ist vorangekreuzt.
+- **NSL:** kurze eigene Checkliste ohne TAB, bei Einbruchmeldeanlagen mit Sabotage und Scharf/Unscharf. Änderbar unter Einstellungen › Kataloge › Checklisten & TAB.
+- **Checkliste nur an einer Stelle:** Gibt es im Auftrag eine Aufschaltung zur Feuerwehr, übernimmt sie die Haken der Inbetriebnahme, und die Inbetriebnahme verweist dorthin. Ohne Aufschaltung bleibt die Inbetriebnahme wie bisher.
+- **Abschluss** mit Konzessionär bzw. NSL, Datum und Unterschrift; danach Aufschaltungsprotokoll. Die Anlage zeigt „Feuerwehr (…) seit …“.
+- **Starten:** Projektleiter und Admin selbst, Techniker nach Zuweisung, Monteur nicht; einstellbar in der Rechteverwaltung.
+- Im Kopf eines Vorgangs steht der Titel nicht mehr doppelt, wenn er so heißt wie der Vorgang.
+- Dateien: `web/js/aufschaltung.js`, `web/js/aufschaltungui.js` (neu), `web/js/phasen.js`, `kette.js`, `startknopf.js`, `vorbelegung.js`, `terminarten.js`, `auftragsbuch.js`, `app.js`, `anlage.js`, `fach.js`, `rollenrechte.js`, `einstellungen.js`, `einsatz.js`, `protokoll.js`, `phasenteile.js`, `auftrag.js`, `ibn.js`, `checklisten.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `server.py`. Tests: `aufschaltung_test`, `browser_aufschaltung` (neu)
+
 ## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
 
 **Diese Version noch einmal von Hand installieren: zuerst der Server, danach App und Laptops.** Ab dann aktualisieren sich alle selbst, sobald eine Version freigegeben ist.

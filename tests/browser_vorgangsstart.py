@@ -111,7 +111,7 @@ try:
         pruefe(not pg.is_checked("#rc-alle"), "Konto: eigene Auswahl hebt „Vorgabe der Rolle“ auf")
         pg.click('dialog[open] button.primaer'); pg.wait_for_timeout(800)
         R = next(x for x in req(U.host, "/api/benutzer", None, U.A)[1]["liste"] if x["login"] == "bob")["rechte"]
-        pruefe("inbetriebnahme" in R["selbst"] and "meldertausch" not in R["taetig"] and R["taetigV"] == 3, "Konto: Startrechte gespeichert", R)
+        pruefe("inbetriebnahme" in R["selbst"] and "meldertausch" not in R["taetig"] and R["taetigV"] == 4, "Konto: Startrechte gespeichert", R)
         pg.click('tr:has-text("Bob Bau") [data-a="bnRechte"]'); pg.wait_for_selector("#rc-start")
         pruefe(pg.input_value('[data-rcw="inbetriebnahme"]') == "selbst" and pg.input_value('[data-rcw="meldertausch"]') == "" and not pg.is_checked("#rc-alle"), "Konto: Auswahl steht beim nächsten Öffnen"); pg.keyboard.press("Escape")
 
