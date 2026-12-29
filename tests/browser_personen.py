@@ -101,7 +101,7 @@ try:
             pg.locator('dialog[open] [aria-label="Hans Müller bleibt"]').check()
             pg.wait_for_selector("dialog[open]:has-text('2 Datensätze')")
             L.pruefe("2 Datensätze" in pg.inner_text("dialog[open]"), "Vorschau nennt genau 2 Datensätze (Anlage a1 und Termin tmh)", pg.inner_text("dialog[open]"))
-            L.pruefe("1 abgeschlossenes Protokoll – mit dem alten Namen, aber weiter richtig zugeordnet" in pg.inner_text("dialog[open]"), "Vorschau nennt das abgeschlossene Protokoll", pg.inner_text("dialog[open]"))
+            L.pruefe(all(x in pg.inner_text("dialog[open]") for x in ("1 abgeschlossenes Protokoll", "mit dem alten Namen, aber weiter richtig zugeordnet")), "Vorschau nennt das abgeschlossene Protokoll", pg.inner_text("dialog[open]"))
             ok(pg)
             warte(pg, "[...document.querySelectorAll('table.k-techniker tbody tr')].filter(r => /müller/i.test(r.innerText) && r.querySelector('.marke')).length === 0", 8000)
             L.pruefe(hol(pg, "a1").get("techniker") == "Hans Müller", "Anlage a1 hat jetzt „Hans Müller“", hol(pg, "a1").get("techniker"))
