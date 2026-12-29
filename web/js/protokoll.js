@@ -12,6 +12,7 @@ import { revText } from './revision.js';
 import { ketteText } from './abschluss.js';
 import { plausText } from './plausstand.js';
 import * as CL from './checklisten.js';
+import * as AS from './aufschaltung.js';
 
 const CSS = `@page{size:A4;margin:14mm 12mm 16mm}body{font:10pt/1.35 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#111;margin:0;padding:12px}
 h1{font-size:15pt;margin:0 0 2px}h2{font-size:11.5pt;margin:14px 0 4px;border-bottom:1.5px solid #333;padding-bottom:2px;break-after:avoid}h3{font-size:10.5pt;margin:8px 0 3px}
@@ -169,7 +170,9 @@ export function ibnHtml(p) {
       h += E.length ? E.map(e => `<h3>${esc(e.name)}</h3>${tab(s.p, S2[e.key])}`).join('') : '<p class="mut">keine Einträge</p>';
     } else h += tab(s.p, S2);
   }
-  if (p.ckab && !mt) { const D = CL.fuerDokument(F.ckStand(p)), tt = F.ckTabText(p);
+  const asV = mt ? null : F.ckBeiAufschaltung(p);
+  if (asV) h += `<h2>Abnahme und Aufschaltung</h2><p>Siehe Aufschaltungsprotokoll${asV.status === 'abgeschlossen' ? ' vom ' + de(asV.asDatum || asV.datum) : ' (Vorgang „Aufschaltung“ im selben Auftrag)'}.</p>`;
+  else if (p.ckab && !mt) { const D = CL.fuerDokument(F.ckStand(p)), tt = F.ckTabText(p);
     if (D.length || tt) h += `<h2>Abnahme und Aufschaltung</h2>${tt ? `<p><b>Geltende TAB:</b> ${esc(tt)}</p>` : ''}${D.map(g => `<h3>${esc(g.gruppe)}</h3><ul>${g.punkte.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`).join('')}`; }
   const M = (p.neueMaengel || []).map(hol).filter(Boolean).filter(F.mangelSichtbar);   // M4: doppelte Mängel nicht zweimal
   const vermerke = protokollText(notizenAusPruefung(p)), bemerk = [p.bem, vermerke].filter(x => String(x || '').trim()).join('\n');
@@ -184,10 +187,11 @@ export function ibnHtml(p) {
 // ---------------------------------------------------------------- Einsatz
 export function einsatzHtml(e) {
   const a = hol(e.anlage) || {};
-  const AR = { instandsetzung: 'Instandsetzungsprotokoll', stoerung: 'Störungseinsatz', errichtung: 'Errichtung / Montage', abnahme: 'Abnahmeprotokoll', uebergabe: 'Übergabeprotokoll', unterweisung: 'Unterweisungsprotokoll', sv: 'Abnahmeprotokoll' };
+  const AR = { instandsetzung: 'Instandsetzungsprotokoll', stoerung: 'Störungseinsatz', errichtung: 'Errichtung / Montage', abnahme: 'Abnahmeprotokoll', aufschaltung: 'Aufschaltungsprotokoll', uebergabe: 'Übergabeprotokoll', unterweisung: 'Unterweisungsprotokoll', sv: 'Abnahmeprotokoll' };
   const au = e.auftrag && hol(e.auftrag);
   let h = kopfBlock(AR[e.art] || 'Einsatz', a, e, [['Auftrag', au ? au.nummer : ''], ['Ansprechpartner', ST.auftragKontakteText(au)], ['Rechnungsadresse', au?.rechnung || ''], ['Datum', de(e.datum)], ['Techniker', e.techniker], ['Titel', e.titel], ['Arbeitszeit (bisherige Angabe)', e.zeit ? e.zeit + ' h' : '']]);
   if (e.art === 'sv' || e.art === 'abnahme') h += `<h2>Sachverständigenabnahme</h2><div class="grid">${[['Sachverständiger', e.svName], ['Datum des Berichts', de(e.svDatum)], ['Ergebnis laut Bericht', e.svErgebnis]].filter(x => x[1]).map(([t, v]) => `<div><b>${t}:</b> ${esc(v)}</div>`).join('')}</div>`;
+  if (e.art === 'aufschaltung') h += `<h2>${esc(AS.name(e))}</h2><div class="grid">${[['Aufschaltung zu', AS.ZIELE[e.asZiel]], ...[...(AS.FELDER[e.asZiel] || []), ...AS.FELDER_TERMIN].map(([k, t]) => [t, k === 'asDatum' ? de(e[k]) : e[k]])].filter(x => x[1]).map(([t, v]) => `<div><b>${esc(t)}:</b> ${esc(v)}</div>`).join('')}</div>`;
   for (const [k, t] of [['grund', 'Auftrag / Grund'], ['arbeiten', 'Durchgeführte Arbeiten'], ['material', 'Material (bisherige Angabe)'], ['ergebnis', 'Ergebnis'], ['thema', 'Inhalte der Unterweisung']]) if (e[k]) h += `<h2>${t}</h2><p>${esc(e[k]).replace(/\n/g, '<br>')}</p>`;
   if ((e.anforderungen || []).length) h += `<h2>Montage: Anforderungen und Zeitplan</h2><table><tr><th>Anforderung</th><th>Art</th><th>Termin</th><th>Beteiligte</th><th>Status</th></tr>${e.anforderungen.map(x => `<tr><td>${esc(x.t)}</td><td>${esc(x.art)}</td><td>${de(x.termin)} ${esc(x.zeit || '')}</td><td>${esc(x.beteiligte || '')}</td><td>${esc(x.status)}</td></tr>`).join('')}</table>`;
   const altCk = (e.checks || []).some(Boolean) && !Object.keys(e).some(k => k.startsWith('ck_'));
@@ -199,6 +203,9 @@ export function einsatzHtml(e) {
       if (tt) h += `<p><b>Geltende TAB:</b> ${esc(tt)}</p>`;
       if (D.length) h += `<h2>${e.art === 'unterweisung' ? 'Inhalte der Unterweisung' : 'Punkte der Übergabe'}</h2>${D.map(g => `<h3>${esc(g.gruppe)}</h3><ul>${g.punkte.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`).join('')}`; }
   }
+  if (e.art === 'aufschaltung' && e.asZiel in AS.ZIELE) { const D = CL.fuerDokument(F.ckStand(e)), tt = F.ckTabText(e);
+    if (tt) h += `<p><b>Geltende TAB:</b> ${esc(tt)}</p>`;
+    if (D.length) h += `<h2>Erledigte Punkte der Checkliste</h2>${D.map(g => `<h3>${esc(g.gruppe)}</h3><ul>${g.punkte.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`).join('')}`; }
   const beh = (e.behoben || []).map(hol).filter(Boolean);
   if (beh.length) h += `<h2>Behobene Mängel</h2><ul>${beh.map(m => `<li>${esc(F.mangelOrt(m))}: ${esc(m.text)}</li>`).join('')}</ul>`;
   if (e.neueMaengel?.trim()) h += `<h2>${e.art === 'sv' || e.art === 'abnahme' ? 'Mängel aus dem SV-Bericht' : 'Neue Mängel'} (bisherige Angabe)</h2><p>${esc(e.neueMaengel).replace(/\n/g, '<br>')}</p>`;

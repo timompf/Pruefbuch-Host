@@ -101,7 +101,7 @@ def a_kopplung(ctx, ids):
 
 
 MENUE = ["Mein Bereich", "Kalender", "Termine", "Notdienst", "Übersicht", "Vorgänge", "Wiki", "Listen", "Statistik", "Einstellungen"]
-VGTAB = ["Aufträge", "Instandsetzung", "Inbetriebnahme", "Sachverständigenabnahme", "Übergabe / Unterweisung", "Klärung", "Änderungsvorschläge"]   # 21.12.2026: „Änderungsvorschläge“; 1.6.0: Unterreiter „Klärung“ (Spec 4.5/6, ab Projektleiter); 16.12.2026: ohne „Errichtung“
+VGTAB = ["Aufträge", "Instandsetzung", "Inbetriebnahme", "Sachverständigenabnahme", "Aufschaltung", "Übergabe / Unterweisung", "Klärung", "Änderungsvorschläge"]   # 21.12.2026: „Änderungsvorschläge“; 1.6.0: Unterreiter „Klärung“ (Spec 4.5/6, ab Projektleiter); 16.12.2026: ohne „Errichtung“
 
 
 def a_navigation(ctx, ids):
@@ -110,7 +110,7 @@ def a_navigation(ctx, ids):
     pruef(t == MENUE, "Hauptmenü in neuer Reihenfolge, ohne Mängel", t)
     gehe(pg, "#/vorgaenge")
     pruef(pg.evaluate("location.hash").startswith("#/vorgaenge/auftraege"), "Vorgänge öffnet den Unterreiter Aufträge", pg.evaluate("location.hash"))
-    pruef([re.sub(r"\s*\d+$", "", x.strip()) for x in pg.locator("#vgtab a").all_inner_texts()] == VGTAB, "Unterreiter (fünf Vorgangsarten + Klärung mit Zähler)", pg.locator("#vgtab a").all_inner_texts())
+    pruef([re.sub(r"\s*\d+$", "", x.strip()) for x in pg.locator("#vgtab a").all_inner_texts()] == VGTAB, "Unterreiter (sechs Vorgangsarten + Klärung mit Zähler)", pg.locator("#vgtab a").all_inner_texts())
     pruef(pg.locator('#vgtab a[aria-current="page"]').inner_text().strip() == "Aufträge", "Aufträge als aktiv markiert")
     pruef(pg.locator(".kopf nav a.aktiv").inner_text().strip() == "Vorgänge", "Menüpunkt Vorgänge aktiv")
     pruef(pg.evaluate("getComputedStyle(document.querySelector('#vgtab a')).textDecorationLine") == "none", "Unterreiter sehen aus wie Reiter (nicht unterstrichen)")

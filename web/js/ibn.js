@@ -23,6 +23,7 @@ import { reihenfolgeKarte } from './reihenfolgeliste.js';
 import * as MX from './meldermatrix.js';
 import * as NO from './notizen.js';
 import * as CL from './checklisten.js';
+import * as PH from './phasen.js';
 import * as DST from './dokstand.js';
 import { zuordnungenVon } from './steuermatrixui.js';
 import * as KA from './katalogauto.js';
@@ -233,8 +234,8 @@ function kopf(c, p, a, K) {
   const W = p.ibk || {};
   const vor = { zentrale: [a.hersteller, a.modell].filter(Boolean).join(' '), gruppen: (() => { const G = entwurfGruppen(p, a); return G.length ? `${G.filter(g => g.typ !== 'hand').length} automatisch / ${G.filter(g => g.typ === 'hand').length} Handfeuermelder` : ''; })() };
   if (p.art === 'Meldertausch' || p.art === F.AENDERUNG) { c.innerHTML = `<h2>Übersicht</h2><p class="mut">${p.art === F.AENDERUNG ? `Anlagenänderung${p.titel ? ': ' + esc(p.titel) : ''}` : 'Meldertausch'} an ${esc(F.anlageTitel(a))}${p.auftrag && hol(p.auftrag) ? ` · Auftrag <a href="#/auftrag/${p.auftrag}">${esc(hol(p.auftrag).nummer || '')}</a>` : ''}</p><div id="ib-zusatz"></div>`; UEBERSICHT.forEach(f => f($('#ib-zusatz'), p, a)); return; }
-  const aus = p.ibkAus || {}, nAus = K.kopf.filter(x => aus[x[0]]).length, ck = p.ckab ? CL.zaehlung(F.ckStand(p)) : null;
-  c.innerHTML = `<h2>Übersicht</h2>${anleitungLink('bedienung-inbetriebnahme')}${ck ? `<p id="ib-cklink">Checkliste „Abnahme & Aufschaltung“ – <b>${ck.erledigt} von ${ck.gesamt} erledigt</b> · <a href="#/ibn/${esc(p.id)}/checkliste">öffnen</a></p>` : ''}${p.auftrag && hol(p.auftrag) ? `<p>Auftrag: <a href="#/auftrag/${p.auftrag}">${esc(hol(p.auftrag).nummer || '')} ${esc(hol(p.auftrag).titel || '')}</a></p>` : ''}<div id="ib-zusatz"></div><h3>Angaben zur Anlage</h3><p class="mut">${esc(K.form)}</p>
+  const aus = p.ibkAus || {}, nAus = K.kopf.filter(x => aus[x[0]]).length, ckBei = F.ckBeiAufschaltung(p), ck = p.ckab ? CL.zaehlung(F.ckStand(ckBei || p)) : null;
+  c.innerHTML = `<h2>Übersicht</h2>${anleitungLink('bedienung-inbetriebnahme')}${ck ? `<p id="ib-cklink">Checkliste „Abnahme & Aufschaltung“ – <b>${ck.erledigt} von ${ck.gesamt} erledigt</b> · <a href="${ckBei ? `${esc(PH.vorgangLink(ckBei))}/checkliste` : `#/ibn/${esc(p.id)}/checkliste`}">öffnen</a>${ckBei ? ' (im Vorgang „Aufschaltung“)' : ''}</p>` : ''}${p.auftrag && hol(p.auftrag) ? `<p>Auftrag: <a href="#/auftrag/${p.auftrag}">${esc(hol(p.auftrag).nummer || '')} ${esc(hol(p.auftrag).titel || '')}</a></p>` : ''}<div id="ib-zusatz"></div><h3>Angaben zur Anlage</h3><p class="mut">${esc(K.form)}</p>
     ${nAus ? `<p class="mut klein" id="ib-vorbelegt">${mehrzahl(nAus, 'Angabe ist', 'Angaben sind')} aus ${Object.values(aus).includes('letzte') ? `der Anlage und der letzten Inbetriebnahme${p.ibkVon ? ' vom ' + de(p.ibkVon) : ''}` : 'den vorliegenden Daten'} übernommen (↺) – bitte prüfen, änderbar.</p>` : ''}<div class="karte">${K.kopf.map(x => {
     const [id, t, art, o = {}] = x, v = W[id] ?? (o.aus ? vor[o.aus] || '' : '');
     let f;
@@ -285,9 +286,10 @@ function dokKontext(p0, m) {
   const punkte = e => CL.fuerDokument(F.ckStand(e));
   const eu = ph('unterweisung'), eue = ph('uebergabe'), bem = e => NO.protokollText(NO.notizenAusPruefung(e));
   const ud = eu && liste('dokument', d => d.anlage === a.id && d.art === 'unterweisung' && d.fertig).sort((x, y) => (+y.rev || 0) - (+x.rev || 0))[0];
-  return { ...(p.ckab ? { checkliste: { tab: F.ckTabText(p), gruppen: CL.fuerDokument(F.ckStand(p)) } } : {}), entwurf: ENT.entwurfMitBestand(p, a.gruppen), kopf: m.kopfVon(a, au), unterwiesen: unterw, messpunkte: MU.messpunkte(p.id), katalog: katalog(a), typName: F.typInfo(a.typ).name, schallpunkte: schallErgebnisse(p, a), offeneMelder: OFFENE_MELDER(p, a), melderGesamt: F.typInfo(a.typ).melder ? melderListe(p, a).length : 0, zuordnungen: zuordnungenVon(a, p),
+  return { ...(p.ckab ? (() => { const v = F.ckBeiAufschaltung(p) || p; return { checkliste: { tab: F.ckTabText(v), gruppen: CL.fuerDokument(F.ckStand(v)) } }; })() : {}), entwurf: ENT.entwurfMitBestand(p, a.gruppen), kopf: m.kopfVon(a, au), unterwiesen: unterw, messpunkte: MU.messpunkte(p.id), katalog: katalog(a), typName: F.typInfo(a.typ).name, schallpunkte: schallErgebnisse(p, a), offeneMelder: OFFENE_MELDER(p, a), melderGesamt: F.typInfo(a.typ).melder ? melderListe(p, a).length : 0, zuordnungen: zuordnungenVon(a, p),
     ...(eu ? { unterweisung: { datum: eu.datum, dauer: eu.dauer, unterweisender: eu.unterweisender || eu.techniker, qualifikation: eu.qualifikation, personen: eu.personen || [], punkte: punkte(eu), bemerkungen: bem(eu) } } : {}),
     ...(eue ? { uebergabePhase: { datum: eue.datum, uebergebender: eue.uebergebender || eue.techniker, uebernehmender: eue.uebernehmender, punkte: punkte(eue) } } : {}),
+    ...(F.aufschaltungStand(a.id) ? { aufgeschaltet: true } : {}),
     ...(ud ? { unterweisungDok: { datum: ud.fertig, rev: ud.rev } } : {}),
     ...(() => { const eab = ph('abnahme') || ph('sv'), mz = m => ({ ort: F.mangelOrt(m), text: m.text, art: m.art, datum: m.datum, quelle: m.quelle || '', status: m.status }), lebend = F.mangelSichtbar;   // P4.4: ohne doppelte Mängel   // 1.9.0 (B7)
       return { ibnMaengel: liste('mangel', m => (m.vorgang === p.id || m.pruefung === p.id) && lebend(m)).map(mz), maengel: liste('mangel', m => m.anlage === a.id && F.istOffen(m)).map(mz),
@@ -490,7 +492,7 @@ function abschluss(c, p, a, K) {
   // Teil F (19.12.2026): ein Kasten „Vor dem Abschließen“ – je Punkt eine kurze Zeile mit Anzahl und Verweis statt Aufzählungen (kurzhinweis.js)
   const T = [...NO.offeneTodos(NO.notizenAusPruefung(p)), ...liste('aufgabe', x => x.vorgang === p.id && !x.erledigt && !x.weg)];
   const GL = listeEntwurf(p, 'geraeteliste', a), zDa = GL.some(g => g.kat === 'zentrale' && !g.bestandteil), bDa = GL.some(g => g.kat === 'zentrale' && g.bestandteil), akDa = listeEntwurf(p, 'netz', a).length > 0;
-  const ck = p.ckab && p.art !== 'Meldertausch' ? CL.zaehlung(F.ckStand(p)) : null, ziel = z => p.auftrag ? `#/auftrag/${esc(p.auftrag)}/phase-${esc(p.id)}/${z}` : `#/ibn/${esc(p.id)}/${z}`;
+  const ck = p.ckab && p.art !== 'Meldertausch' && !F.ckBeiAufschaltung(p) ? CL.zaehlung(F.ckStand(p)) : null, ziel = z => p.auftrag ? `#/auftrag/${esc(p.auftrag)}/phase-${esc(p.id)}/${z}` : `#/ibn/${esc(p.id)}/${z}`;
   const VZ = KH.vorAbschluss({ offeneMelder: OM.length, melderGesamt: OM.length ? melderListe(p, a).length : 0, neupruefung: NP.length, todos: T.length, punkte: off.reduce((n, x) => n + x[1], 0), abschnitte: off.length,
     checkOffen: ck ? ck.offen : 0, checkGesamt: ck ? ck.gesamt : 0,
     zentrale: !zDa || (bDa && akDa) ? '' : !bDa && !akDa ? 'Bestandteile und Akku der Zentrale sind nicht eingetragen' : !bDa ? 'Bestandteile der Zentrale sind nicht eingetragen' : 'Netzteil/Akku der Zentrale ist nicht eingetragen' });
@@ -553,7 +555,7 @@ A.ibAbschliessen = async () => {
   const revF = revAbschlussFelder(p);
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }
   if (p.art === 'Inbetriebnahme' && !rev) { const PE = await import('./planeditor.js'); if (PE.planeVon(a.id).length) speichere('pruefung', p.id, { planstand: PE.planstandKopieren(a.id, `Inbetriebnahme ${de(p.datum)}`) }); }   // Planstand als nicht bearbeitbare Kopie für die Dokumentation
-  const ck = p.ckab ? (() => { const c = F.ckVon(p); return CL.festschreiben(p, c.vorgabe, c.tabAktiv ? c.tab.profil : null, { offen: c.offen }); })() : {};   // Checkliste Abnahme & Aufschaltung festschreiben
+  const ck = p.ckab && !F.ckBeiAufschaltung(p) ? (() => { const c = F.ckVon(p); return CL.festschreiben(p, c.vorgabe, c.tabAktiv ? c.tab.profil : null, { offen: c.offen }); })() : {};   // Checkliste Abnahme & Aufschaltung festschreiben
   speichere('pruefung', p.id, { ...revF, ...ck, status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu] });
   termineErledigen('vorgang', p.id);
   vorgangBeenden('pruefung', p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C)

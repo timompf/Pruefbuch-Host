@@ -2,7 +2,7 @@
 // Phase = ein Vorgang des Auftrags (Einsatz oder Prüfung). Je Phasenart passende Abschnitte; Überblick immer zuerst.
 export const PHASENARTEN = {
   errichtung: 'Errichtung (alt)', stoerung: 'Störungseinsatz', instandsetzung: 'Instandsetzung', unterweisung: 'Unterweisung',
-  uebergabe: 'Übergabe an den Betreiber', abnahme: 'Begleitung Sachverständigenabnahme', sv: 'Begleitung Sachverständigenabnahme',   // Teil F (19.12.2026): ein Schritt; „sv“ nur noch für frühere Einsätze
+  uebergabe: 'Übergabe an den Betreiber', abnahme: 'Begleitung Sachverständigenabnahme', sv: 'Begleitung Sachverständigenabnahme', aufschaltung: 'Aufschaltung',   // Teil F (19.12.2026): ein Schritt; „sv“ nur noch für frühere Einsätze
   ibn: 'Inbetriebnahme', meldertausch: 'Meldertausch', wartung: 'Wartung', inspektion: 'Inspektion', aenderung: 'Anlagenänderung',
 };
 /** Lastenheft 16.12.2026 (1.0b): neu anlegbare Phasen – die Errichtung entfällt, ihr Inhalt (Bericht, Zeiten, Material, Aufgaben) gehört dem Auftrag */
@@ -27,6 +27,7 @@ const WARTUNG = ['schritte', 'dokumente', 'notizen', 'bemerkungen', 'maengel', '
 export const ABSCHNITTE = {
   errichtung: ['ueberblick', ...EINSATZ], stoerung: EINSATZ, instandsetzung: EINSATZ,
   abnahme: EINSATZ, sv: EINSATZ,
+  aufschaltung: mitCheck(EINSATZ),      // 29.12.2026: zur Feuerwehr (Checkliste mit TAB) oder zur NSL
   uebergabe: mitCheck(EINSATZ),
   unterweisung: mitCheck(ohne(EINSATZ, 'maengel')),
   // Teil F (19.12.2026): Reihenfolge wie die Arbeit vor Ort – Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht; der Rest unter „Mehr“
@@ -38,7 +39,7 @@ export const ABSCHNITTE = {
 /** Hauptabschnitte je Phasenart (Spec 2026-12-11, B2); der Rest steht unter „Mehr“ */
 const EINSATZ_HAUPT = ['bericht', 'dokumente', 'notizen'];
 export const HAUPT = { errichtung: ['ueberblick', ...EINSATZ_HAUPT], stoerung: EINSATZ_HAUPT, instandsetzung: EINSATZ_HAUPT, abnahme: EINSATZ_HAUPT, sv: EINSATZ_HAUPT,
-  unterweisung: ['checkliste', 'bericht', 'dokumente'], uebergabe: ['checkliste', 'bericht', 'dokumente'],
+  unterweisung: ['checkliste', 'bericht', 'dokumente'], uebergabe: ['checkliste', 'bericht', 'dokumente'], aufschaltung: ['checkliste', 'bericht', 'dokumente'],
   ibn: ['ueberblick', 'anlage', 'pruefpunkte', 'pruefung', 'schallmessung', 'maengel', 'checkliste', 'bericht'], meldertausch: ['ueberblick', 'anlage', 'pruefung', 'bericht'],
   wartung: ['schritte', 'maengel', 'abschluss'], inspektion: ['schritte', 'maengel', 'abschluss'] };
 /** Abschnitte einer Phasenart in Haupt- und Mehr-Abschnitte teilen */

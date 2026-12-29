@@ -279,12 +279,12 @@ def benutzer_info(r):
 # Vorgänge mit Startrecht (23.12.2026): je Rolle und Konto „selbst“, „nur zugewiesen“ oder „nein“ (start_stand). Gleiche Werte in web/js/rollenrechte.js.
 VORGAENGE = {"wartung": "Wartung", "inspektion": "Inspektion", "meldertausch": "Meldertausch", "inbetriebnahme": "Inbetriebnahme", "stoerung": "Störungseinsatz",
              "instandsetzung": "Instandsetzung", "aenderung": "Anlagenänderung (technische Daten)", "abnahme": "Begleitung Sachverständigenabnahme",
-             "uebergabe": "Übergabe und Unterweisung"}
+             "aufschaltung": "Aufschaltung (Feuerwehr, NSL)", "uebergabe": "Übergabe und Unterweisung"}
 TAETIGKEITEN = dict(VORGAENGE, revision="Protokolle nachträglich bearbeiten (Revision)", maengel="Mängel abstellen",
                     auftraege="Aufträge anlegen und ändern", mail="Dokumente per E-Mail versenden")
 # Teil F (19.12.2026): die Tätigkeit „Errichtung / Montage“ entfällt; frühere Errichtungen zählen zur Instandsetzung
 EINSATZ_TAET = {"instandsetzung": "instandsetzung", "stoerung": "stoerung", "errichtung": "instandsetzung", "abnahme": "abnahme", "sv": "abnahme",
-                "uebergabe": "uebergabe", "unterweisung": "uebergabe"}
+                "aufschaltung": "aufschaltung", "uebergabe": "uebergabe", "unterweisung": "uebergabe"}
 # Vorgaben je Rolle (20.12.2026): Tätigkeiten und Stammdaten-Rechte, die gelten, solange für ein Konto keine eigene Liste eingetragen ist.
 # Der Administrator ändert sie unter Benutzer & Rechte (Einstellung „rollenrechte“, je Rolle ein Feld {taetig, stamm}); Administratoren dürfen immer alles.
 # Gleiche Werte in web/js/rollenrechte.js.
@@ -948,6 +948,16 @@ def taetig_ergaenzen(tl):
     return out
 
 
+TAETIG_V = 4      # Stand der Listen mit Startrechten: 4 = kennt „Aufschaltung“ (29.12.2026); Rolle: Feld tv, Konto: taetigV
+
+
+def mit_aufschaltung(tl, v=None):
+    """Listen vor Stand 4 kennen die Aufschaltung nicht: sie folgt der Sachverständigenabnahme. Wie mitAufschaltung in web/js/rollenrechte.js."""
+    if (isinstance(v, int) and v >= TAETIG_V) or "abnahme" not in tl or "aufschaltung" in tl:
+        return tl
+    return list(tl) + ["aufschaltung"]
+
+
 def rollen_vorgabe(rolle):
     """Vorgabe der Rolle {taetig, selbst, stamm, dok, abmelden}: eingestellt (Einstellung „rollenrechte“), sonst ROLLEN_VORGABE (abmelden: 0 = keine Vorgabe)."""
     adm = STUFE.get(rolle, 0) >= 3
@@ -959,8 +969,8 @@ def rollen_vorgabe(rolle):
     e = _json(r["d"], {}).get(rolle) if r else None
     if isinstance(e, dict):
         if isinstance(e.get("taetig"), list):
-            out["taetig"] = [t for t in (e["taetig"] if isinstance(e.get("selbst"), list) else taetig_ergaenzen(e["taetig"])) if t in TAETIGKEITEN]
-        out["selbst"] = [t for t in (e["selbst"] if isinstance(e.get("selbst"), list) else out["selbst"]) if t in VORGAENGE and t in out["taetig"]]
+            out["taetig"] = [t for t in mit_aufschaltung(e["taetig"] if isinstance(e.get("selbst"), list) else taetig_ergaenzen(e["taetig"]), e.get("tv")) if t in TAETIGKEITEN]
+        out["selbst"] = [t for t in (mit_aufschaltung(e["selbst"], e.get("tv")) if isinstance(e.get("selbst"), list) else out["selbst"]) if t in VORGAENGE and t in out["taetig"]]
         if isinstance(e.get("stamm"), list):
             out["stamm"] = [t for t in e["stamm"] if t in STAMM_RECHTE or t in STAMM_ZUSATZ]
         if isinstance(e.get("dok"), list):
@@ -1256,7 +1266,7 @@ def start_stand(ich, v, anlage=None):
     if st < 1 or not darf_taetig(ich, v, anlage):
         return ""
     rc = _json(ich.get("rechte"), {})
-    return "selbst" if v in (rc["selbst"] if isinstance(rc.get("selbst"), list) else rollen_vorgabe(ich["rolle"])["selbst"]) else "zugewiesen"
+    return "selbst" if v in (mit_aufschaltung(rc["selbst"], rc.get("taetigV")) if isinstance(rc.get("selbst"), list) else rollen_vorgabe(ich["rolle"])["selbst"]) else "zugewiesen"
 
 
 def wartungstermin(art):
@@ -1302,7 +1312,7 @@ def darf_taetig(ich, t, anlage=None):
     if tl is None:   # nichts eingetragen: Vorgabe der Rolle (Techniker: alles außer „Aufträge anlegen und ändern“, Entwurf 18.12.2026; Monteur: 20.12.2026)
         return t in rollen_vorgabe(ich["rolle"])["taetig"]
     v = rc.get("taetigV")
-    if t in (tl if isinstance(v, int) and v >= 3 else taetig_ergaenzen(tl)):
+    if t in mit_aufschaltung(tl if isinstance(v, int) and v >= 3 else taetig_ergaenzen(tl), v):
         return True
     if v:
         return False
@@ -3019,8 +3029,8 @@ class Handler(BaseHTTPRequestHandler):
                 if isinstance(rc.get("taetig"), list):
                     sauber["taetig"] = [t for t in rc["taetig"] if t in TAETIGKEITEN or t == "einsaetze"]
                     if rc.get("taetigV"):
-                        # 2: Einsatzarten einzeln (seit 1.4); 3: auch Störung, Meldertausch und Anlagenänderung (23.12.2026)
-                        sauber["taetigV"] = 3 if isinstance(rc["taetigV"], int) and rc["taetigV"] >= 3 else 2
+                        # 2: Einsatzarten einzeln (seit 1.4); 3: auch Störung, Meldertausch und Anlagenänderung (23.12.2026); 4: auch Aufschaltung (29.12.2026)
+                        sauber["taetigV"] = min(rc["taetigV"], TAETIG_V) if isinstance(rc["taetigV"], int) and rc["taetigV"] >= 3 else 2
                 if isinstance(rc.get("selbst"), list):  # ohne Zuweisung beginnen (23.12.2026); fehlt die Liste, gilt die Vorgabe der Rolle
                     sauber["selbst"] = [t for t in rc["selbst"] if t in VORGAENGE]
                 if isinstance(rc.get("taetigHer"), dict):   # abweichende Tätigkeiten je Hersteller („Hekatron“) oder Fabrikat („Hekatron|Integral IP“)
@@ -3028,7 +3038,7 @@ class Handler(BaseHTTPRequestHandler):
                     if her:
                         sauber["taetigHer"] = her
                         if isinstance(rc.get("taetigV"), int) and rc["taetigV"] >= 3:
-                            sauber["taetigV"] = 3
+                            sauber["taetigV"] = min(rc["taetigV"], TAETIG_V)
                 if isinstance(rc.get("stamm"), list):   # Stammdaten-Rechte (20.12.2026); fehlt die Liste, gilt die Vorgabe der Rolle
                     sauber["stamm"] = [t for t in rc["stamm"] if t in STAMM_RECHTE or t in STAMM_ZUSATZ]
                 if isinstance(rc.get("dok"), list):   # Dokument-Rechte (Lastenheft 16.12.2026, 2.6 E); fehlt die Liste, gilt die Vorgabe der Rolle
