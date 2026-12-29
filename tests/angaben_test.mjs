@@ -52,6 +52,8 @@ t('Ladespannung: eine Grenze je 12 V, abweichende Angabe am Netzteil', () => {
 });
 t('Netzteil: Rückfragen und Fehler', () => {
   assert.deepEqual(G.netzFragen({ ub: '24', anz: '2', einbau: '2024-01-01' }, H), []); assert.deepEqual(G.netzFragen({}, H), []);
+  assert.deepEqual(G.netzFehlt({}), ['Anzahl Akkus', 'Kapazität', 'Ruhestrom', 'Alarmstrom']); assert.deepEqual(G.netzFehlt({ anz: '2', ah: '7,2', ir: '100', ia: '0' }), []);
+  assert.deepEqual(G.netzFehlt({ anz: '2', ah: '7', ir: '100', richtwert: true }), []); assert.deepEqual(G.netzFehlt({ anz: '0', ah: '7', ir: 'x', ia: '1' }), ['Anzahl Akkus', 'Ruhestrom']);
   assert.match(G.netzFragen({ ub: '24', anz: '3' }, H)[0], /24 V/); assert.match(G.netzFragen({ einbau: '2027-01-01' }, H)[0], /Zukunft/);
   assert.throws(() => G.netzZahlen({ ir: '12mA' }), /Ruhestrom.*Zahl/); assert.throws(() => G.netzZahlen({ anz: '1,5' }), /Anzahl Akkus.*ganze/); assert.throws(() => G.netzZahlen({ ia: '-3' }), /Alarmstrom/); G.netzZahlen({ temp: '-5', ul: '27,3', anz: '2' });
 });
