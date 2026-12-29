@@ -13,6 +13,7 @@ import { teilnehmerQuelle } from './ringquelle.js';
 import { tnMitFeld } from './blockschaltbild.js';
 import { listeEntwurf } from './ibnanlage.js';
 import * as ZA from './zentralenart.js';
+import { folgenHtml } from './folgen.js';
 
 let DID = '';
 /** Dokument erzeugen; ergänzt für das Geräteverzeichnis (Liste vom 14.12.2026, D2) Typliste, Teilnehmer (Ringliste, sonst leer), Netzteile, Meldertyp-Namen */
@@ -336,7 +337,7 @@ export async function pdfErneuern(id, ok = 'PDF erneuert.') {
 }
 A.dkFertig = async () => {
   const d = hol(DID), prot = istProtokoll(d);
-  if (!await frage('Dokument fertigstellen', `Das Dokument wird mit dem heutigen Datum fertiggestellt (versiegelt) und als PDF in der Dokumentation der Anlage abgelegt.${prot ? ' Danach kann jede vorgesehene Rolle unterschreiben, auch später.' : ''}`, 'Fertigstellen')) return;
+  if (!await frage('Dokument fertigstellen', [['ok', 'Wird versiegelt', 'Inhalt und Datum', 'danach nur noch über eine neue Fassung (Revision) oder „Ändern“ änderbar'], ['plus', 'Wird abgelegt', 'PDF in der Dokumentation der Anlage'], prot && ['geht', 'Danach möglich', 'Unterschriften aller vorgesehenen Personen', 'auch später']], 'Fertigstellen')) return;
   const r = await dokFertigstellen(DID); toast(r.meldung, r.ok ? undefined : 'fehler');
   if (prot) await unterschreiben(DID);
   UI.neuZeichnen();
@@ -367,7 +368,7 @@ A.dkStamm = async () => {
 A.dkAendern = async () => {
   const d = hol(DID), recht = F.darfDok('dok_siegel', d);
   const r = await dialog('Fertiggestelltes Dokument ändern', `<p>Das Dokument ist fertiggestellt${usListe(d).length ? ' und unterschrieben' : ''}. Wie soll geändert werden?</p>
-    <p class="mut klein">„Revision anlegen“: neuer Stand als Entwurf, die bisherige Fassung bleibt mit ihren Unterschriften unter „Frühere Fassungen“.<br>„Ändern“: Siegel und Unterschriften werden entfernt (im Verlauf vermerkt).</p>`, {
+    ${folgenHtml([['plus', 'Revision anlegen', 'Neuer Entwurf', 'die bisherige Fassung bleibt mit ihren Unterschriften unter „Frühere Fassungen“'], ['weg', 'Ändern', 'Siegel und Unterschriften werden entfernt', 'steht im Verlauf']])}`, {
     gefahr: true, knoepfe: `<button type="button" class="b" data-zu>Abbrechen</button>${recht ? '<button class="b gefahr" value="aendern">Ändern, Unterschriften werden ungültig</button>' : ''}<button class="b primaer" value="ok">Revision anlegen</button>` });
   if (r === true || r === 'ok') return A.dkStand();
   if (r !== 'aendern') return;
@@ -386,7 +387,7 @@ A.dkStand = async () => {
   let neuErzeugt = null;
   if (x.quelle === 'daten') { const I = await import('./ibn.js'), c = I.dokKontextVon(d.pruefung, { kopfVon }); neuErzeugt = dokAus(d.art, hol(d.anlage), c.entwurf, hol(d.pruefung), c); }
   let hand = false;   // 16.12.2026 (2.5 D3/D4): von Hand sortierte/verschobene Zeilen auf Wunsch behalten
-  if (neuErzeugt && d.handfolge && await frage('Reihenfolge der Zeilen', 'Die Zeilen dieses Dokuments wurden von Hand sortiert oder verschoben. Soll diese Reihenfolge beim Neueinlesen erhalten bleiben? Neue Zeilen kommen ans Ende.', 'Beibehalten')) { neuErzeugt = { ...neuErzeugt, bloecke: D.handfolgeUebernehmen(d.bloecke, neuErzeugt.bloecke) }; hand = true; }
+  if (neuErzeugt && d.handfolge && await frage('Reihenfolge der Zeilen', 'Deine von Hand sortierte Reihenfolge beibehalten? Neue Zeilen kommen dann ans Ende.', 'Beibehalten')) { neuErzeugt = { ...neuErzeugt, bloecke: D.handfolgeUebernehmen(d.bloecke, neuErzeugt.bloecke) }; hand = true; }
   const id = speichere('dokument', null, { ...DS.neuerStand(d, { neuErzeugt, notiz: x.notiz, von: S.benutzer.name, datum: heute() }), ...(hand || (!neuErzeugt && d.handfolge) ? { handfolge: true } : {}), zeit: jetztIso(), von: S.benutzer.name });
   toast(`Neuer Stand ${DS.revText((+d.rev || 0) + 1)} angelegt.`); location.hash = dokLink(id);
 };

@@ -86,7 +86,7 @@ function uebernehmen(planId, verk, neu, darstellung) {
 /** Plan ohne gespeicherten Text (vor dieser Funktion hochgeladen, oder als Bild): dieselbe PDF noch einmal lesen */
 async function textLesen(planId) {
   const p = hol(planId), n = (p.seiten || []).length;
-  return !!await dialog('Melder erkennen', `<p>Zu diesem Plan ist kein lesbarer Text gespeichert. Bitte die PDF des Plans noch einmal wählen – sie wird nur gelesen; Plan und Marker bleiben unverändert.</p>
+  return !!await dialog('Melder erkennen', `<p>Zu diesem Plan ist kein lesbarer Text gespeichert. Bitte die PDF noch einmal wählen, der Plan bleibt unverändert.</p>
     <label class="feld"><span>PDF des Plans</span><input type="file" id="pe-datei" accept=".pdf,application/pdf"></label><p class="mut klein">Fotos, Scans und als Linien gezeichnete Schrift enthalten keinen lesbaren Text. ${anleitungLink('bedienung-plaene')}</p>`, {
     okText: 'Lesen', beiOk: async d => {
       const f = $('#pe-datei', d).files[0]; if (!f) throw new Error('Bitte eine PDF-Datei wählen.');

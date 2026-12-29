@@ -387,7 +387,7 @@ try:
             pg.fill('#sg-vorschlag input[data-f="gruppe"][data-id="%s"]' % v[0]["id"], "Von Hand"); pg.press('#sg-vorschlag input[data-f="gruppe"][data-id="%s"]' % v[0]["id"], "Tab")
             warte(pg, "true"); L.pruefe(hol(pg, pid)["sgv"]["gruppen"][0]["gruppe"] == "Von Hand", "Vorschlag von Hand bearbeitet")
             importieren(); pg.wait_for_selector("dialog[open] h2:has-text('Steuergruppen-Vorschlag')")
-            L.pruefe("Offener Steuergruppen-Vorschlag wird ersetzt" in pg.inner_text("dialog[open]"), "wiederholter Import fragt vor dem Ersetzen", pg.inner_text("dialog[open]"))
+            L.pruefe("schon einen offenen Vorschlag für Steuergruppen" in pg.inner_text("dialog[open]"), "wiederholter Import fragt vor dem Ersetzen", pg.inner_text("dialog[open]"))
             pg.click("dialog[open] [data-zu]:has-text('Behalten')"); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
             sgv = hol(pg, pid)["sgv"]
             L.pruefe(sgv["gruppen"][0]["gruppe"] == "Von Hand" and "Feuerwehr-Schlüsseldepot (Keysafe-Anschluss)" in [g["bez"] for g in sgv["geraete"]], "„Behalten“: bearbeiteter Vorschlag bleibt, Geräte aus dem Import kommen dazu", sgv)

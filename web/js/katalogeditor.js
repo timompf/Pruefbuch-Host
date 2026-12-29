@@ -112,7 +112,7 @@ async function seiteDialog(i) {
   });
   if (ok) { if (!t.geraeteTitel && t.seiten.some(x => x.pruefen)) t.geraeteTitel = 'Geräteprüfung'; geaendert(); neu(); }
 }
-A.keSeiteWeg = async el => { const t = ED.typ, s = t.seiten[+el.dataset.s]; if (!await frage('Seite entfernen', `Seite „${s.titel}“ mit ihren Feldern entfernen? Bereits erfasste Angaben bleiben in den Anlagen gespeichert, werden aber nicht mehr angezeigt.`, 'Entfernen')) return; t.felder = t.felder.filter(f => f.bereich !== s.id); t.seiten.splice(+el.dataset.s, 1); geaendert(); neu(); };
+A.keSeiteWeg = async el => { const t = ED.typ, s = t.seiten[+el.dataset.s]; if (!await frage('Seite entfernen', [['weg', 'Wird entfernt', `Seite „${s.titel}“ mit ihren Feldern`], ['bleibt', 'Bleibt gespeichert', 'Schon erfasste Angaben in den Anlagen', 'werden nicht mehr angezeigt']], 'Entfernen')) return; t.felder = t.felder.filter(f => f.bereich !== s.id); t.seiten.splice(+el.dataset.s, 1); geaendert(); neu(); };
 A.keFeldNeu = el => feldDialog(null, el.dataset.bereich);
 A.keFeld = el => feldDialog(ED.typ.felder.find(f => f.id === el.dataset.id));
 async function feldDialog(f, bereich) {

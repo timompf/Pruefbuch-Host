@@ -134,7 +134,7 @@ export async function abschlussNachAbgleich() {
 NACH_ABGLEICH.push(abschlussNachAbgleich);
 A.revVerwerfen = async el => {
   const art = el.dataset.art, x = hol(el.dataset.id); if (!inRev(x)) return;
-  if (!await frage('Bearbeitung verwerfen', `Alle Änderungen seit dem ${de(x.rev.seit)} gehen verloren; es gilt wieder die Fassung ${revName(revNr(x) - 1)}.`, 'Verwerfen')) return;
+  if (!await frage('Bearbeitung verwerfen', [['weg', 'Geht verloren', `Alle Änderungen seit dem ${de(x.rev.seit)}`], ['bleibt', 'Gilt wieder', `Fassung ${revName(revNr(x) - 1)}`]], 'Verwerfen')) return;
   const basis = x.rev.basis || {}, f = {};
   for (const k of Object.keys(x)) if (k !== 'id' && k !== '_v' && !(k in basis)) f[k] = null;
   speichere(art, x.id, { ...f, ...basis, rev: { verwerfen: true } });

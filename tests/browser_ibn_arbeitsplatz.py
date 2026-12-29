@@ -49,7 +49,7 @@ try:
         n = pg.locator("#ip-matrix .mz").count()
         L.pruefe(n == 6, "Prüfliste zeigt nur den Prüfumfang (4 neu + 1 Umbau + 1 getauscht)", n)
         pg.click('#ip-matrix [data-a="ibGruppeAlle"][data-mg="2"]')
-        expect(pg.locator("dialog[open]")).to_contain_text("Reihenfolge entspricht der Nummernfolge"); ok(pg)
+        expect(pg.locator("dialog[open]")).to_contain_text("Erfasst wird die Nummernfolge"); ok(pg)
         pr = hol(pg, pid); m2 = pr.get("m_2", {})
         L.pruefe([m2[str(i)]["pos"] for i in range(1, 5)] == sorted(m2[str(i)]["pos"] for i in range(1, 5)) and len(m2) == 4, "Sammelhaken setzt pos aufsteigend in m_2", m2)
         pg.click('#ip-matrix [data-k="1/2"]')

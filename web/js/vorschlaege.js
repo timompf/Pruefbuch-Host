@@ -47,7 +47,7 @@ export function ansicht(el, kopf) {
       <span class="knopfreihe">${darf ? `<button class="b mini primaer" data-a="svAnnehmen" data-id="${esc(v.id)}">Übernehmen</button><button class="b mini" data-a="svAblehnen" data-id="${esc(v.id)}">Ablehnen</button>` : ''}${eigen ? `<button class="b mini" data-a="svZurueck" data-id="${esc(v.id)}">Zurückziehen</button>` : ''}</span></li>`;
   };
   el.innerHTML = `${kopf}<div class="werkzeug"><select data-c="svFilter" aria-label="Filter">${[['offen', 'Offene'], ['alle', 'Alle']].map(([k, t]) => `<option value="${k}" ${SVF.filter === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-    <p class="mut klein">Wer Kunden-, Objekt- oder Anlagendaten nicht selbst ändern darf, schlägt die Änderung vor; übernommen wird sie von jemandem mit dem Recht dazu.</p>
+    <p class="mut klein">Vorschläge von Benutzern, die diese Daten nicht selbst ändern dürfen.</p>
     ${L.length ? `<ul class="knopfspalte" id="sv-liste">${L.map(zeile).join('')}</ul>` : `<p class="leer">${SVF.filter === 'offen' ? 'Keine offenen Änderungsvorschläge.' : 'Keine Änderungsvorschläge.'}</p>`}`;
 }
 A.svFilter = el => { SVF.filter = el.value; UI.neuZeichnen(); };

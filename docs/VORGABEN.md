@@ -137,6 +137,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 
 ### 29.12.2026 – Folgen und Rückfragen
 - **Knapp, aber ohne Vorwissen verständlich:** Was eine Aktion bewirkt, steht als Liste statt in Sätzen. Das Stichwort sagt, was geschieht („Wird übertragen“), die Angabe nennt die Sache. Umsetzung: `web/js/folgen.js`, Rückfragen über `frage()` in `web/js/kern.js`.
+- **Übersicht geht vor Fensterhöhe:** Ein Fenster darf etwas höher werden, wenn sich die Punkte dafür schneller überfliegen lassen. Jeder Punkt hat eine eigene Zeile, der Zusatz steht gedämpft darunter.
 - **Reihenfolge nach der Zeit:** zuerst, was vorher zu erledigen ist, dann, was geschieht, zuletzt, was danach zu beachten ist.
 
 ## Arbeitsweise

@@ -82,7 +82,7 @@ A.obRolle = async el => {
 };
 A.obLoesen = async el => {
   const k = hol(el.dataset.id);
-  if (await frage('Verbindung lösen', `${k?.name || 'Kunde'} vom Objekt „${hol(OID)?.name || ''}“ lösen? Anlagen, Verträge und Aufträge bleiben unverändert.`, 'Lösen')) { speichere('objekt', OID, ST.loesen(el.dataset.id)); UI.neuZeichnen(); }
+  if (await frage('Verbindung lösen', [['weg', 'Wird gelöst', `Kunde ${k?.name || ''}`.trim(), `vom Objekt „${hol(OID)?.name || ''}“`], ['bleibt', 'Bleibt gleich', 'Anlagen, Verträge und Aufträge']], 'Lösen')) { speichere('objekt', OID, ST.loesen(el.dataset.id)); UI.neuZeichnen(); }
 };
 A.obAnlageZuordnen = async () => {
   const r = await dialog('Anlage zuordnen', `<div class="feld breit"><span>Anlage</span>${wahlFeld('ob-anlage', 'anlage', '')}</div><p class="mut klein">Die Anlage wechselt in dieses Objekt (eine Anlage gehört zu genau einem Objekt).</p>`, {

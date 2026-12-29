@@ -9,6 +9,7 @@ import * as V from './vorort.js';
 import * as PE from './personen.js';
 import * as PH from './phasen.js';
 import { fuehrung } from './fuehrung.js';
+import { zeilenListe } from './folgen.js';
 
 import { hatSig } from './signatur.js';
 import * as VO from './vorortui.js';
@@ -74,7 +75,7 @@ A.auStatus = async el => { await statusSetzen(el.dataset.id, el.value); UI.neuZe
 A.auStatusWeiter = async el => { const L = F.listen().auftragstatus, i = L.indexOf(hol(el.dataset.id)?.status); if (i >= 0 && i < L.length - 1) await statusSetzen(el.dataset.id, L[i + 1]); UI.neuZeichnen(); };
 A.abAbschliessen = async el => {
   const id = el.dataset.au, { au, L } = await daten(id), offen = L.filter(x => !x.ok), letzter = F.listen().auftragstatus.at(-1);
-  if (!await frage('Auftrag abschließen', `${offen.length ? `Es ${offen.length === 1 ? 'ist noch 1 Punkt' : `sind noch ${offen.length} Punkte`} offen: ${offen.map(x => x.text).join('; ')}. ` : ''}Der Auftrag ${au.nummer || ''} bekommt den Stand „${letzter}“.`, 'Abschließen')) return;
+  if (!await frage('Auftrag abschließen', [['vorher', 'Noch offen', zeilenListe(offen.map(x => x.text), 8)], ['ok', 'Neuer Stand', `„${letzter}“`, au.nummer && `Auftrag ${au.nummer}`]], 'Abschließen')) return;
   speichere('auftrag', id, { status: letzter, verlauf: [...(au.verlauf || []), { stand: letzter, zeit: jetztIso(), von: S.benutzer?.name || '' }], ...V.offeneSchliessen(hol(id), new Date().toTimeString().slice(0, 5)), pausiert: false });
   VO.termineErledigen('auftrag', id);
   UI.neuZeichnen();

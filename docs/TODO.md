@@ -4,6 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
+- Knappe Texte im ganzen Programm (29.12.2026, Branch `claude/project-thread-7si8un`): umgesetzt, Durchsicht – **Timon**. Offen: Texte in Bereichen, die andere Pull Requests gerade ändern (#143, #144, #146, #148, #150, Auftragsansichten, Geräteliste), nach deren Zusammenführen kürzen.
 - Kunden nachträglich zusammenführen (29.12.2026, Branch `claude/project-thread-7si8un`): umgesetzt, Durchsicht – **Timon**. Möglicher Ausbau: gleiche Objekte zusammenlegen, die nach dem Zusammenführen doppelt beim Kunden stehen.
 - Terminarten, mehrtägige Termine und Rückfragen (28.12.2026): umgesetzt mit Version 1.30.0, Durchsicht – **Timon**.
 - https ist Pflicht (28.12.2026): umgesetzt mit Version 1.30.0. Am echten Server zu prüfen – **Timon**: gekoppeltes Handy wechselt von selbst, Browser am Büro-PC.
