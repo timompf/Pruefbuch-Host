@@ -167,6 +167,10 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Geräte erfassen wie im Geräteverzeichnis:** eine Tabelle, in jede Spalte lässt sich tippen, die anderen Spalten bieten dann nur Passendes an. Am Handy eine Auswahl über die ganze Höhe mit Name, Hersteller und Beschreibung. Umsetzung: `web/js/geraetetabelle.js`, `web/js/geraetewahl.js`.
 - **„Geräte“ ist der erste Reiter** der Anlagentechnik und der Anlage im Vorgang: Dort wird die Anlage so zusammengestellt, wie sie vor Ort steht.
 - **Prüfpunkte folgen den Geräten:** Was nicht in der Liste steht, ist in der Prüfung ausgeblendet, dort einzeln einblendbar und steht sonst im Protokoll als „Nicht vorhanden“. Umsetzung: `web/js/punktgeraete.js`.
+### 29.12.2026 – Pläne und Lautsprecher
+- **Pläne kommen gewöhnlich als JPEG oder PDF.** Beides muss gleich gut gehen; Kameraformate sind die Ausnahme.
+- **Aus Plänen Gelesenes ist ein Entwurf:** Es wird erst mit „Übernehmen“ gespeichert, bleibt änderbar, und nicht sicher Gelesenes zeigt das Programm mit Bildausschnitt. Umsetzung: `web/js/planbild.js`, `web/js/planlesen.js`.
+- **Lautsprecherverzeichnis wie Meldegruppenverzeichnis:** einlesen, ausgeben, daraus ein anpassbares Blockschaltbild. Umsetzung: `web/js/lautsprecher.js`, `web/js/lautsprecherui.js`.
 
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.

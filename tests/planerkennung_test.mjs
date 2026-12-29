@@ -5,6 +5,10 @@ const E = await import(pathToFileURL(BASIS + '/web/js/planerkennung.js').href);
 let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x).slice(0, 500)); } };
 const TYPEN = ['ORM', 'O/T', 'ION', 'T', 'TDM', 'TMM', 'RAS', 'LRM', 'LWM', 'FM', 'DKM', 'TM'], h = 0.01, S = (...t) => [{ r: 0.7, t }];
 const l = (s, stil = 'schraeg') => { const x = E.lesen(s, stil, TYPEN); return x ? `${x.mg}/${x.nr}${x.typ ? ' ' + x.typ : ''}` : null; };
+// Text der PDF und aus dem Bild Gelesenes zusammen: an derselben Stelle gilt die PDF, Übriges ergänzt
+{ const p = { texte: [{ r: 0.7, t: [['3/1', 0.2, 0.2, 0.01], ['Flur', 0.5, 0.5, 0.01]] }], texteBild: [{ r: 0.7, t: [['3/7', 0.201, 0.2, 0.01, 'rot', 0.9], ['3/2', 0.5, 0.505, 0.01, 'rot', 0.9]] }] };
+  t(JSON.stringify(E.texteVon(p)[0].t.map(x => x[0])) === '["3/1","Flur","3/2"]', 'PDF und Bild zusammengeführt', E.texteVon(p));
+  t(E.texteVon({ texte: p.texte }) === p.texte && E.texteVon(null).length === 0 && E.texteVon({ texteBild: p.texteBild })[0].t.length === 2, 'nur eine Quelle'); }
 for (const [s, soll] of [['3/12', '3/12'], ['003/012', '3/12'], ['3 / 12', '3/12'], ['MG 3/12', '3/12'], ['MG: 3/12', '3/12'], ['ORM 3/12', '3/12 ORM'], ['3/12 O/T', '3/12 O/T'], ['3/12 NAM', '3/12 DKM'], ['O/T 3/12', '3/12 O/T']]) t(l(s) === soll, `gelesen: ${s}`, l(s));
 for (const s of ['Blatt 1/2', 'M 1/100', '1/100', '0/3', '3/0', '12/2026', '12/24 V', '1/2/3', '3/1-5', 'ORM', '3', '3,5/2']) t(l(s) === null, `nicht als Melder gelesen: ${s}`, l(s));
 t(l('3-12', 'strich') === '3/12' && l('3.12', 'punkt') === '3/12' && l('23.12.2026', 'punkt') === null && l('2.75 m', 'punkt') === null, 'Strich und Punkt; Datum und Maß nicht');

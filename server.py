@@ -3236,7 +3236,15 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:      # Zeitlimit, Fehler von Ghostscript
                 raise Fehler(422, "Die PDF konnte nicht gewandelt werden (%s)." % e)
             seiten = [(b, "png") for b in bilder]
-            texte = pdfwandler.pdf_texte(inhalt, [(b * 72 / 110, h * 72 / 110) for b, h in map(pdfwandler.png_groesse, bilder)])   # 110 dpi wie pdf_seiten
+            groessen = [(b * 72 / 110, h * 72 / 110) for b, h in map(pdfwandler.png_groesse, bilder)]   # 110 dpi wie pdf_seiten
+            texte = pdfwandler.pdf_texte(inhalt, groessen)
+            if not pdfwandler.nummern_im_text(texte):   # Scan oder als Linien gezeichnete Schrift (29.12.2026): feiner zeichnen, damit sie sich aus dem Bild lesen lässt (planlesen.js)
+                try:
+                    fein = pdfwandler.pdf_seiten_fein(inhalt, groessen)
+                    if len(fein) == len(seiten):
+                        seiten = [(b, "jpg") for b in fein]
+                except Exception:   # der Plan ist auch mit den einfachen Seitenbildern brauchbar
+                    pass
         elif inhalt[:8] == b"\x89PNG\r\n\x1a\n":
             seiten = [(inhalt, "png")]
         elif inhalt[:3] == b"\xff\xd8\xff":
