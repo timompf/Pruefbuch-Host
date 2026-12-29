@@ -29,7 +29,7 @@ const anzeige = (z, sp) => sp === 'art' ? W.artName(z.art, kat()) : z[sp] || '';
 const PLATZ = { art: 'z. B. FSD', hersteller: 'z. B. Hekatron', typ: 'Typ oder Art.-Nr.', bez: 'Bezeichnung', anz: '1', vds: 'G …' };
 
 // ---------- Eingabezeile
-const feldHtml = (sp, z, id) => `<label class="gt-feld gt-${sp}"><span>${esc(NAME[sp])}</span><input id="${id}-${sp}" data-gt="${sp}" value="${esc(anzeige(z, sp))}" placeholder="${esc(PLATZ[sp])}" maxlength="${sp === 'anz' ? 4 : 200}" autocomplete="off" spellcheck="false"${sp === 'anz' ? ' inputmode="numeric"' : ' role="combobox" aria-expanded="false" aria-autocomplete="list" aria-haspopup="listbox"'}></label>`;
+const feldHtml = (sp, z, id) => `<label class="gt-feld gt-${sp}"><span${id === 'gt' ? ' class="sl-titel"' : ''}>${esc(NAME[sp])}</span><input id="${id}-${sp}" data-gt="${sp}" value="${esc(anzeige(z, sp))}" placeholder="${esc(PLATZ[sp])}" maxlength="${sp === 'anz' ? 4 : 200}" autocomplete="off" spellcheck="false"${sp === 'anz' ? ' inputmode="numeric"' : ' role="combobox" aria-expanded="false" aria-autocomplete="list" aria-haspopup="listbox"'}></label>`;
 /** Eingabezeile am Kopf der Tabelle; anlegen(z) speichert und liefert die Kennung des neuen Geräts (wirft bei Fehlern) */
 function eingabeHtml(key, anlegen) {
   const x = ZEILEN.get(key) || { z: LEER() }; ZEILEN.set(key, { ...x, anlegen });
