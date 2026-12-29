@@ -247,7 +247,7 @@ try:
     pruefe(hdb.execute("SELECT weg FROM daten WHERE id='m5'").fetchone()[0] == 1, "Server: m5 bleibt gelöscht")
     pruefe(hdb.execute("SELECT COUNT(*) FROM konflikte WHERE datensatz='m5' AND feld='text' AND verworfen=?", (json.dumps("ohne Netz geändert", ensure_ascii=False),)).fetchone()[0] == 1, "Server: Fassung des Geräts als Konflikt aufgehoben")
     hdb.close()
-    pruefe(hol(GER, T, "m5").get("weg") is True, "Gerät: m5 ist danach auch dort gelöscht", hol(GER, T, "m5"))
+    warte(lambda: hol(GER, T, "m5").get("weg") is True, "Gerät: m5 ist danach auch dort gelöscht")      # erst senden (abgelehnt), dann holen: „gelöscht“ kommt einen Moment nach der Ablehnung
     pruefe(con.execute("SELECT COUNT(*) FROM g_hub_aus WHERE id='m5'").fetchone()[0] == 0, "Gerät: nichts mehr vorgemerkt")
     s, x = req(GER, "/api/sync", {"aenderungen": [{"id": "m5", "art": "mangel", "basis": 0, "felder": {"text": "zurück"}, "wiederherstellen": True}]}, T)
     pruefe(s == 200 and x["fehler"] and x["fehler"][0]["code"] == 403, "Gerät: Techniker darf nicht wiederherstellen (schon am Gerät abgelehnt)", x)
