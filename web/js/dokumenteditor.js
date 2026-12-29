@@ -329,8 +329,14 @@ export async function dokFertigstellen(id, { ohnePdf = false } = {}) {
   if (ohnePdf) return { ok: true, meldung: 'Fertiggestellt.' };
   return pdfErneuern(id, 'Fertiggestellt und als PDF abgelegt.');
 }
-/** PDF neu erzeugen und das vorige desselben Dokuments ersetzen (nach jeder nachgeholten Unterschrift) */
-export async function pdfErneuern(id, ok = 'PDF erneuert.') {
+/** PDF neu erzeugen und das vorige desselben Dokuments ersetzen (nach jeder nachgeholten Unterschrift). Je Dokument nacheinander (29.12.2026):
+ *  sonst überschreibt ein langsamer früherer Auftrag das neuere PDF, und die letzte Unterschrift fehlt darin. */
+const PDF_LAUF = new Map();
+export function pdfErneuern(id, ok = 'PDF erneuert.') {
+  const p = (PDF_LAUF.get(id) || Promise.resolve()).catch(() => {}).then(() => pdfErzeugen(id, ok)); PDF_LAUF.set(id, p);
+  return p;
+}
+async function pdfErzeugen(id, ok) {
   const d = hol(id);   // die vorige PDF desselben Dokuments ersetzt der Server
   try {
     const html = await dokHtml(d);

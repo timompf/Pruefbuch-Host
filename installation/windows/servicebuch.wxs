@@ -88,7 +88,15 @@
       ExeCommand="&quot;[INSTALLFOLDER]BMA-Servicebuch-Dienst.exe&quot; -I &quot;[INSTALLFOLDER]programm\einspielen.py&quot; aufgabe-weg" />
     <CustomAction Id="AufgabeWeg" Directory="INSTALLFOLDER" Execute="deferred" Impersonate="no" Return="ignore"
       ExeCommand="&quot;[INSTALLFOLDER]BMA-Servicebuch-Dienst.exe&quot; -I &quot;[INSTALLFOLDER]programm\einspielen.py&quot; aufgabe-weg" />
+    <!-- Deinstallation: Hält ein anderes Programm (z. B. der Virenscanner) kurz einen Ordner offen, lässt Windows ihn leer zurück. Zum Schluss nachräumen;
+         rd ohne /s entfernt nur leere Ordner. Ist nichts übrig, endet der Befehl sofort. -->
+    <CustomAction Id="OrdnerWegServer" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="commit" Impersonate="no" Return="ignore" />
+    <CustomAction Id="OrdnerWegLaptop" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="commit" Impersonate="yes" Return="ignore" />
+    <SetProperty Id="OrdnerWegServer" Value="&quot;[System64Folder]cmd.exe&quot; /d /c for /l %i in (1,1,10) do @if exist &quot;[INSTALLFOLDER]&quot; (for %o in (DLLs Lib programm) do @for /f &quot;delims=&quot; %d in ('dir /s /b /ad &quot;[INSTALLFOLDER]%o&quot; 2^&gt;nul ^| sort /r') do @rd &quot;%d&quot; 2&gt;nul) &amp; (for %o in (DLLs Lib programm .) do @rd &quot;[INSTALLFOLDER]%o&quot; 2&gt;nul) &amp; if exist &quot;[INSTALLFOLDER]&quot; ping -n 2 127.0.0.1 &gt;nul" Before="OrdnerWegServer" Sequence="execute" Condition="ALLUSERS=1 AND REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    <SetProperty Id="OrdnerWegLaptop" Value="&quot;[System64Folder]cmd.exe&quot; /d /c for /l %i in (1,1,10) do @if exist &quot;[INSTALLFOLDER]&quot; (for %o in (DLLs Lib programm) do @for /f &quot;delims=&quot; %d in ('dir /s /b /ad &quot;[INSTALLFOLDER]%o&quot; 2^&gt;nul ^| sort /r') do @rd &quot;%d&quot; 2&gt;nul) &amp; (for %o in (DLLs Lib programm .) do @rd &quot;[INSTALLFOLDER]%o&quot; 2&gt;nul) &amp; if exist &quot;[INSTALLFOLDER]&quot; ping -n 2 127.0.0.1 &gt;nul" Before="OrdnerWegLaptop" Sequence="execute" Condition="NOT ALLUSERS=1 AND REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     <InstallExecuteSequence>
+      <Custom Action="OrdnerWegServer" Before="InstallFinalize" Condition="ALLUSERS=1 AND REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="OrdnerWegLaptop" Before="InstallFinalize" Condition="NOT ALLUSERS=1 AND REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="AufgabeZurueck" Before="AufgabeAn" Condition="ALLUSERS=1 AND NOT REMOVE AND NOT WIX_UPGRADE_DETECTED" />
       <Custom Action="AufgabeAn" After="EinrichtenServer" Condition="ALLUSERS=1 AND NOT REMOVE" />
       <Custom Action="AufgabeWeg" Before="RemoveFiles" Condition="ALLUSERS=1 AND REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
