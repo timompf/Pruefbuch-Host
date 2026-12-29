@@ -427,7 +427,7 @@ summary{min-height:24px}label.check{min-height:24px}
 td.qzelle{min-width:13rem;padding-top:6px;padding-bottom:6px}
 .qfelder{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:4px}
 .qfelder .q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:2.6rem;padding:3px 2px;border-radius:6px;font-weight:600;line-height:1.15}
-.qfelder .q small{font-size:.8rem;font-weight:600;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.qfelder .q small{font-size:.8rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .qfelder .q b{font-size:.8rem}
 table.k-ue tbody tr[data-anlage]{cursor:pointer}/* 25.12.2026: Markierung der Zeile durchgehend über alle Zellen, neutral getönt (die rötliche Tönung glich den Feldern „überfällig“, deshalb war die Zelle der Wartungsfelder ausgenommen und die Markierung unterbrochen); roter Strich links als Kennzeichen */
 @media (hover:hover){table.k-ue:not(.karten) tbody tr[data-anlage]:hover>td{background:color-mix(in srgb,var(--text) 6%,var(--flaeche))}table.k-ue:not(.karten) tbody tr[data-anlage]:hover>td:first-child{box-shadow:inset 3px 0 0 var(--akzent)}}
