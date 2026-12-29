@@ -91,7 +91,7 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
       const t = e.target; if (t.tagName === 'TEXTAREA' || t.isContentEditable) return;
       if (istGefahr && (t.tagName !== 'BUTTON' || t.value === 'ok')) e.preventDefault();
       // ohne Gefahr bestätigt Enter im Eingabefeld immer „OK“ – nicht den ersten Absende-Knopf des Formulars (das wäre z. B. „Löschen“ im Netzteil-Dialog)
-      else if (!istGefahr && okKnopf && t.tagName === 'INPUT' && !/^(button|submit|reset|checkbox|radio|file)$/.test(t.type)) { e.preventDefault(); d.querySelector('form').requestSubmit(okKnopf); }
+      else if (!istGefahr && okKnopf && t.tagName === 'INPUT' && !/^(button|submit|reset|file)$/.test(t.type)) { e.preventDefault(); d.querySelector('form').requestSubmit(okKnopf); }
     });
     d.setAttribute('tabindex', '-1');
     d.showModal();
@@ -100,6 +100,10 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
     (start || d).focus({ preventScroll: true });      // nicht ins erste Textfeld springen (am Handy ginge sofort die Tastatur auf); Tab bzw. Antippen führt hinein
     d._fertig = fertig;
     if (nachOeffnen) nachOeffnen(d);
+    // Inhalt ohne bedienbares Feld (nur Text oder gesperrte Felder): mit der Tastatur erreichbar, sonst ließe er sich nicht rollen
+    // (erst nach dem Zeichnen messen: Tabellen werden am Handy noch zu Karten)
+    requestAnimationFrame(() => setTimeout(() => { const feld = d.querySelector('.dlg-inhalt');
+      if (feld && feld.scrollHeight > feld.clientHeight + 1 && !feld.querySelector('a[href],button:enabled,input:enabled:not([type=hidden]),select:enabled,textarea:enabled,summary,[tabindex="0"]')) feld.tabIndex = 0; }));
   });
 }
 /** Ungewöhnliche, aber mögliche Angabe im Dialog: der Text erscheint als Rückfrage, ein weiterer Klick auf „Speichern“ bestätigt ihn.

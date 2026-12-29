@@ -43,7 +43,7 @@ with sync_playwright() as p:
     # Lastenheft 16.12.2026 (1.0): Anlagentechnik nur über einen Vorgang – hier als Administrator „ohne Vorgang ändern“
     pg.evaluate("async () => { (await import('./js/anlage.js')).ohneVorgangFreigeben('a1'); (await import('./js/kern.js')).UI.neuZeichnen(); }")
     pg.click("text=＋ Netzteil"); d = pg.locator("dialog[open]")
-    d.locator("#f-ort").fill("Unterverteiler"); d.locator("#f-ah").select_option("7"); d.locator("#f-anz").fill("2"); d.locator("#f-ub").select_option("24")
+    d.locator("#f-ort").fill("Unterverteiler"); d.locator("#f-ah").select_option("7"); d.locator("#f-anz").fill("2"); d.locator('[name="nt-ub"][value="24"]').check()
     d.locator("#f-din").select_option("72"); d.locator("#f-ir").fill("100"); d.locator("#f-ia").fill("400"); d.locator("#f-einbau").fill("2020-01-15"); ok(pg)
     expect(pg.locator(".sl-zeile", has_text="Unterverteiler").get_by_text("fällig seit 15.01.2024").first).to_be_visible()
 
