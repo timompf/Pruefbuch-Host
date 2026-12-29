@@ -170,7 +170,7 @@ def a_meinegeraete(ctx, ids):
     k = kopf("dokumente"); pruef(k == ["Logo", "Firmenlogo", "Firma"], "Dokumente › Logo: Firmenlogo und Firma", k)
     k = kopf("dokumente/vorlagen"); pruef(k == ["Vorlagen", "Word-Vorlagen"], "Dokumente › Vorlagen", k)
     k = kopf("hersteller"); pruef(pg.locator("#le-h, #le-a, #le-gt").count() == 3 and pg.locator("#le-l, #le-s").count() == 0, "Hersteller & Typen: Anlagen, Akkus, Gerätetypen", k)
-    k = kopf("listen"); pruef(pg.locator("#le-ll optgroup").count() >= 5 and pg.locator("#le-h, #le-s").count() == 0, "Auswahllisten nach Thema gruppiert", k)
+    k = kopf("listen"); pruef(pg.locator("#le-ll > b").count() >= 5 and pg.locator("#le-h, #le-s").count() == 0, "Auswahllisten nach Thema gruppiert", k)
     # Import-Begriffe (20.12.2026, gewollt): je Bedeutung eine Zeile mit „erkennt schon“ und eigenem Feld statt Textfeldern „Schlüssel = Begriffe“
     k = kopf("importvorlagen"); pruef(k == ["Import", "Spalten der Kundenliste", "Anlagentypen", "Verträge", "Meldertypen"] and pg.locator("#iv-wort, #iv-kopf").count() == 0, "Import-Begriffe in vier Bereichen, ohne Word-Vorlagen", k)
     z = pg.locator('tr[data-ibz="kopf"]', has=pg.locator('input[data-k="nr"]'))

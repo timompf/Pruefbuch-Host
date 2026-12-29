@@ -4,7 +4,7 @@ Aufruf: python tests/browser_terminarten.py"""
 import sys, os, datetime
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok
+from ibn_helfer import waehle, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok
 from plausi_helfer import abschnitt_fuer, auf, fehler, zu, fuell
 
 L = Lauf("Terminarten, mehrtägige Termine, Rückfragen")
@@ -37,9 +37,9 @@ try:
             auf(pg, ["A.kaTermin", {"id": "tAlt"}]); L.pruefe(pg.input_value(D + "#f-art") == "Angebot / Begehung", "ältere Terminart bleibt stehen"); zu(pg)
 
         with abschnitt(pg, "Terminarten in den Einstellungen"):
-            gehe("/einstellungen/kataloge/listen", "#le-ll"); pg.select_option("#le-ll", "terminart")
-            L.pruefe("Urlaub / Abwesenheit" in pg.locator("#le-le option").all_text_contents(), "Auswahlliste „Terminarten“ mit allen Einträgen", pg.locator("#le-le option").all_text_contents())
-            pg.select_option("#le-le", label="Werkstatt"); pg.click('[data-a="leL"][data-w="weg"]'); pg.wait_for_timeout(200)
+            gehe("/einstellungen/kataloge/listen", "#le-ll"); waehle(pg, "#le-ll", "terminart")
+            L.pruefe("Urlaub / Abwesenheit" in pg.locator("#le-le label").all_text_contents(), "Auswahlliste „Terminarten“ mit allen Einträgen", pg.locator("#le-le label").all_text_contents())
+            waehle(pg, "#le-le", label="Werkstatt"); pg.click('[data-a="leL"][data-w="weg"]'); pg.wait_for_timeout(200)
             if pg.locator("dialog[open]").count(): ok(pg)
             pg.click('[data-a="leSpeichern"][data-k="l"]'); pg.wait_for_timeout(300)
             auf(pg, ["listen.js:eigenerTermin", []]); L.pruefe("Werkstatt" not in werte(pg, "art") and "Schulung" in werte(pg, "art"), "entfernte Terminart ist weg und kommt nicht zurück", werte(pg, "art")); zu(pg)

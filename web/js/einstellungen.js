@@ -1,6 +1,6 @@
 // BMA Servicebuch – Einstellungen: Mein Konto, Dokumente, Benutzer & Rechte, Kataloge, Geräte & Abgleich, Server & Sicherung
-import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, designSetzen, designGilt, DESIGN_TEILE, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest, nurBei } from './kern.js';
-import { arbeitskopie, gespeichert, verlassenFragen } from './ungespeichert.js';
+import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, designSetzen, designGilt, DESIGN_TEILE, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest, nurBei, wachsen, wahlliste, wahllisteWerte, wahllisteZeigen, zustandSichern, zustandHerstellen } from './kern.js';
+import { arbeitskopie, gespeichert } from './ungespeichert.js';
 import { artLesbar, wertLesbar } from './konfliktui.js';
 import { kabelListe } from './blockschaltbild.js';
 import { feldLesbar } from './abschluss.js';
@@ -11,12 +11,13 @@ import * as F from './fach.js';
 import * as PL from './plaene.js';
 import * as TB from './tab.js';
 import { anlagentypenAnsicht } from './katalogeditor.js';
+import { checklistenKarte } from './checklisteneditor.js';
 import { notdienstEinstellungen } from './notdienstplan.js';
 import { fristenAnsicht, firmaVorgabenHtml, wortVorlagenHtml, wortVorlagenLaden, importvorlagenAnsicht } from './vorgaben.js';
 import { mailEinstellungen } from './mail.js';
 import { qrSvg } from './qr.js';
 import { REGELN as DATEIREGELN } from './abgleichtakt.js';
-import { anleitungLink, anleitungA } from './wiki.js';
+import { anleitungLink, anleitungA, markdown } from './wiki.js';
 import * as PE from './personen.js';
 import { HANDY as GRENZE } from './breite.js';
 import { handyZeile } from './auftragsnav.js';
@@ -70,23 +71,11 @@ export function einstellungenAnsicht(el, tab, ab = '') {
 }
 
 // ---------- Checklisten (1.9.0, Spec B10): Vorgabelisten für Unterweisung und Übergabe je Anlagenart (Administrator)
-let CK = { liste: 'unterweisung', art: 'bma', text: null };   // text: ungespeicherte Fassung
-arbeitskopie(() => CK.text === null ? '' : 'Checklisten & TAB', () => { CK.text = null; });
-const CK_ARTEN = { bma: 'Brandmeldeanlage', saa: 'Sprachalarmierung / ELA', ema: 'Einbruchmeldeanlage', rwa: 'RWA', sibe: 'Sicherheitsbeleuchtung', fsa: 'Feststellanlage', sonst: 'Sonstige' };
-async function checklistenAnsicht(c) {
-  const CL = await import('./checklisten.js'), eigen = hol('checklisten') || {}, eigene = !!eigen?.[CK.liste]?.[CK.art]?.length;
+function checklistenAnsicht(c) {
   c.innerHTML = `<h2>Checklisten &amp; TAB</h2><p class="mut">Die Punkte, die in Unterweisung, Übergabe und bei „Abnahme &amp; Aufschaltung“ abgehakt werden. Im Dokument erscheinen nur abgehakte Punkte.</p>${anleitungLink('bedienung-checklisten')}
-    <div class="karte"><h3>Checkliste bearbeiten</h3><div class="werkzeug"><select data-c="ckListe" id="ck-liste" aria-label="Checkliste"><option value="unterweisung" ${CK.liste === 'unterweisung' ? 'selected' : ''}>Unterweisung</option><option value="uebergabe" ${CK.liste === 'uebergabe' ? 'selected' : ''}>Übergabe</option><option value="ibn" ${CK.liste === 'ibn' ? 'selected' : ''}>Abnahme & Aufschaltung (IBN)</option></select>
-      <select data-c="ckArt" id="ck-art" aria-label="Anlagenart">${Object.entries(CK_ARTEN).map(([k, n]) => `<option value="${k}" ${CK.art === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
-      <span class="marke ${eigene ? 'blau' : 'grau'}">${eigene ? 'eigene Liste' : 'mitgelieferte Vorgabe (Recherche, bis zur eigenen Liste)'}</span></div>
-    <textarea id="ck-text" data-i="ckText" aria-label="Punkte der Checkliste" rows="24" class="breit mono" spellcheck="false">${esc(CK.text ?? CL.alsText(CL.vorgabeFuer(CK.liste, CK.art, eigen, ckKatalog())))}</textarea>
-    <p class="mut klein">„# Gruppe“, darunter je Zeile „P: …“ (Norm-Pflicht), „P-TAB: …“ (Pflicht laut TAB) oder „E: …“ (Empfehlung), Normbezug in [ ]. Wirkt auf offene Schritte.</p>
-    <div class="knopfreihe"><button class="b primaer" data-a="ckSpeichern">Speichern</button>${eigene ? '<button class="b" data-a="ckVorgabe">Mitgelieferte Vorgabe wiederherstellen</button>' : ''}</div>
-    <p class="mut klein">TAB-Datei: Stand ${esc(F.TAB?.stand || '–')}.</p></div>
-    ${tabZuordnung()}`;
+    ${checklistenKarte()}${tabZuordnung()}`;
+  wachsen(c);
 }
-/** Katalog der IBN zur gewählten Anlagenart (für die mitgelieferte Liste „Abnahme & Aufschaltung“) */
-const ckKatalog = () => F.KAT?.ibn?.[{ bma: 'BMA', saa: 'SAA', ema: 'EMA', rwa: 'RWA', sibe: 'SIBE', fsa: 'FSA' }[CK.art] || 'ALLG'];
 /** Eigene Zuordnung der Orte zur TAB (Spec 2026-12-11, A1): geht der mitgelieferten vor; „Keine TAB“ schaltet einen Vorschlag ab */
 function tabZuordnung() {
   const E = Object.entries(hol('tabzuordnung') || {}).filter(([k, v]) => /^[op]_/.test(k) && v && typeof v === 'object').sort((x, y) => String(x[1].plz || x[1].ort).localeCompare(String(y[1].plz || y[1].ort), 'de'));
@@ -100,17 +89,6 @@ A.tzNeu = () => { const ort = $('#tz-ort')?.value.trim(), tab = $('#tz-tab')?.va
   speichere('einstellung', 'tabzuordnung', { [TB.ortFeld(ort)]: /^\d{5}$/.test(ort) ? { plz: ort, tab } : { ort, tab } }); UI.neuZeichnen(); };
 A.tzTab = el => { const alt = (hol('tabzuordnung') || {})[el.dataset.feld]; if (alt) speichere('einstellung', 'tabzuordnung', { [el.dataset.feld]: { ...alt, tab: el.value } }); };
 A.tzWeg = async el => { if (await frage('Zuordnung entfernen', 'Diesen eigenen Eintrag entfernen? Danach gilt wieder die mitgelieferte Zuordnung.', 'Entfernen')) { speichere('einstellung', 'tabzuordnung', { [el.dataset.feld]: null }); UI.neuZeichnen(); } };
-A.ckText = el => { CK.text = el.value; };
-const ckWechsel = async (el, k) => { if (await verlassenFragen()) CK[k] = el.value; UI.neuZeichnen(); };
-A.ckListe = el => ckWechsel(el, 'liste');
-A.ckArt = el => ckWechsel(el, 'art');
-A.ckSpeichern = async () => {
-  const CL = await import('./checklisten.js'); let G;
-  try { G = CL.ausText($('#ck-text').value, CL.vorgabeFuer(CK.liste, CK.art, hol('checklisten') || {}, ckKatalog())); } catch (e) { toast(e.message, 'fehler'); return; }
-  if (!G.length) { toast('Die Liste ist leer.', 'fehler'); return; }
-  const e = hol('checklisten') || {}; speichere('einstellung', 'checklisten', { [CK.liste]: { ...(e[CK.liste] || {}), [CK.art]: G } }); CK.text = null; toast('Checkliste gespeichert.'); UI.neuZeichnen();
-};
-A.ckVorgabe = async () => { if (!await frage('Vorgabe wiederherstellen', 'Die eigene Liste durch die mitgelieferte Vorgabe ersetzen?', 'Ersetzen')) return; CK.text = null; const e = hol('checklisten') || {}, L = { ...(e[CK.liste] || {}) }; delete L[CK.art]; speichere('einstellung', 'checklisten', { [CK.liste]: L }); UI.neuZeichnen(); };
 
 // ---------- Dokumente: Firmenlogo (1.7.0, PNG/SVG, höchstens 512 KB) mit Firmenname und Nachweisen; Word-Vorlagen (Administrator)
 function vorlagenAnsicht(c) {
@@ -556,11 +534,11 @@ A.bnRechte = async el => {
     return;
   }
   const K = liste('kunde', F.kundeAktiv).sort((x, y) => x.name.localeCompare(y.name, 'de')), An = F.anlagen(), H = [...new Set(F.anlagen().map(a => a.hersteller).filter(Boolean))].sort();
-  const mehr = (id, werte, gew) => `<select multiple size="6" id="${id}" class="voll">${werte.map(([v, t]) => `<option value="${esc(v)}" ${(gew || []).includes(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-  const ok = await dialog(`Rechte: ${b.name}`, `<p class="mut">Leere Auswahl = keine Einschränkung. <span class="nur-maus">Mehrere wählen mit Strg oder Umschalt.</span> Nicht freigegebene Daten kommen nicht auf das Gerät.</p>${anleitungLink('bedienung-benutzer')}
+  const mehr = (name, id, werte, gew = []) => { const G = new Set(gew); return `<div class="feld"><span>${name}</span>${wahlliste(id, name, [...werte.filter(w => G.has(w[0])), ...werte.filter(w => !G.has(w[0]))], v => G.has(v), { mehrfach: true })}</div>`; };   // Gewählte zuerst
+  const ok = await dialog(`Rechte: ${b.name}`, `<p class="mut">Leere Auswahl = keine Einschränkung. Nicht freigegebene Daten kommen nicht auf das Gerät.</p>${anleitungLink('bedienung-benutzer')}
     <label class="check"><input type="checkbox" id="rc-zug" ${r.zugewiesen ? 'checked' : ''}> Nur Anlagen, bei denen ${esc(b.name)} zuständiger Techniker ist (dazu Anlagen mit eigenem Termin in den nächsten Tagen)</label>
-    <div class="raster"><label class="feld"><span>Kunden</span>${mehr('rc-k', K.map(k => [k.id, `${k.name} (${k.nr || ''})`]), r.kunden)}</label><label class="feld"><span>Einzelne Anlagen</span>${mehr('rc-a', An.map(a => [a.id, F.anlageTitel(a)]), r.anlagen)}</label>
-    <label class="feld"><span>Anlagentypen</span>${mehr('rc-t', Object.entries(F.KAT.typen).map(([k, t]) => [k, t.name]), r.typen)}</label><label class="feld"><span>Hersteller</span>${mehr('rc-h', H.map(h => [h, h]), r.hersteller)}</label></div>
+    <div class="raster">${mehr('Kunden', 'rc-k', K.map(k => [k.id, `${k.name} (${k.nr || ''})`]), r.kunden)}${mehr('Einzelne Anlagen', 'rc-a', An.map(a => [a.id, F.anlageTitel(a)]), r.anlagen)}
+    ${mehr('Anlagentypen', 'rc-t', Object.entries(F.KAT.typen).map(([k, t]) => [k, t.name]), r.typen)}${mehr('Hersteller', 'rc-h', H.map(h => [h, h]), r.hersteller)}</div>
     <fieldset class="feld breit"><legend>Vorgänge starten und Tätigkeiten</legend><label class="check"><input type="checkbox" id="rc-alle" ${Array.isArray(r.taetig) || Array.isArray(r.selbst) ? '' : 'checked'}> Vorgabe der Rolle</label>
     <p class="mut klein">${START_HILFE}</p><div class="rv-start" id="rc-start">${Object.entries(F.VORGAENGE).map(([v, t]) => `<label><span>${esc(t)}</span>${startWahl(startStandVon(v, taetigListe(r, b.rolle), F.selbstListe({ rolle: b.rolle, rechte: r })), `data-rcw="${v}"`)}</label>`).join('')}</div>
     ${Object.entries(NUR_HAKEN).map(([k, t]) => `<label class="check"><input type="checkbox" data-rct="${k}" ${taetigListe(r, b.rolle).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}</fieldset>
@@ -580,7 +558,7 @@ A.bnRechte = async el => {
     <label class="feld"><span>Eigene Fotos löschen</span><select id="rc-fotofrist"><option value="">Vorgabe der Rolle (${F.rollenVorgabe(b.rolle).fotofrist ? 'bis ' + F.fotofristText(F.rollenVorgabe(b.rolle).fotofrist) : 'nie'})</option>${F.FOTOFRIST_STD.map(h => `<option value="${h}" ${r.fotofrist === h ? 'selected' : ''}>${h ? 'bis ' + F.fotofristText(h) + ' nach dem Hochladen' : 'nie'}</option>`).join('')}</select></label></div>
     <p class="mut klein">Eigene Termine: als Techniker eingetragen oder zu einem Auftrag, für den das Konto zuständig ist (Projektleiter oder Techniker des Auftrags bzw. eines Schritts).</p></fieldset>${rcAbmelden(b, r)}`, {
     breit: true, beiOk: async d => {
-      const sel = id => [...$('#' + id, d).selectedOptions].map(o => o.value);
+      const sel = id => wahllisteWerte(id, d);
       const rechte = { kunden: sel('rc-k'), anlagen: sel('rc-a'), typen: sel('rc-t'), hersteller: sel('rc-h'), zugewiesen: $('#rc-zug', d).checked, ...($('#rc-alle', d).checked ? {} : { taetig: [...[...d.querySelectorAll('[data-rcw]')].filter(s => s.value).map(s => s.dataset.rcw), ...[...d.querySelectorAll('[data-rct]:checked')].map(c => c.dataset.rct)],
         selbst: [...d.querySelectorAll('[data-rcw]')].filter(s => s.value === 'selbst').map(s => s.dataset.rcw), taetigV: 3 }) };
       const her = {};
@@ -628,33 +606,37 @@ function listen(c, teil = LE?.teil || 'listen') {
   LE.as = Math.max(0, Math.min(LE.as, LE.ak.length - 1)); const y = LE.ak[LE.as], E = LE.l[LE.ls];
   LE.sg = Math.max(0, Math.min(LE.sg, LE.sy.length - 1)); const SG = LE.sy[LE.sg], SW = SG ? SG.werte : []; LE.ss = Math.max(0, Math.min(LE.ss, SW.length - 1)); const sym = SW[LE.ss];
   const knopf = (akt, w, text, an = true) => `<button type="button" class="b mini" data-a="${akt}" data-w="${w}" ${an ? '' : 'disabled'}>${text}</button>`;
+  const auf = (akt, a, b, an) => `<span class="knopfpaar"><button type="button" class="b mini" data-a="${akt}" data-w="${a}" ${an ? '' : 'disabled'} aria-label="nach oben">▲</button><button type="button" class="b mini" data-a="${akt}" data-w="${b}" ${an ? '' : 'disabled'} aria-label="nach unten">▼</button></span>`;
+  // Liste mit eigener Aktion (w: Feld in LE) oder nur zum Merken (LE.pos), bis ein Knopf darunter gedrückt wird
+  const wahl = (id, name, L, jetzt, w) => wahlliste(id, name, L, v => w ? v === jetzt : v === LE.pos?.[id], { attr: w ? `data-c="leWahl" data-w="${w}"` : 'data-c="leMerk"' });
   const fuss = k => `<p class="knopfreihe links"><button class="b primaer" data-a="leSpeichern" data-k="${k}">Liste speichern</button> <span class="mut" id="le-m-${k}">${esc(LE.m[k] || '')}</span></p>`;
   const K = {
     h: `<div class="karte" id="le-h"><h3>Anlagen: Hersteller und Typen</h3><p class="mut klein">Auswahl „Hersteller“ und „Typ“ bei den Anlagen. (n) = Anzahl Anlagen. Vorhandene Anlagen bleiben unverändert.
       <select data-c="leGruppe" aria-label="Art der Anlagen">${Object.entries(HGRUPPEN).map(([k, n]) => `<option value="${k}" ${k === LE.gruppe ? 'selected' : ''}>${n}</option>`).join('')}</select></p>
-      <div class="hed"><div><label for="le-hh">Hersteller</label><select id="le-hh" size="8" data-c="leWahl" data-w="hs">${H.map((h, i) => `<option value="${i}" ${i === LE.hs ? 'selected' : ''}>${esc(h.n)}${leBenutzt(h.n) ? ` (${leBenutzt(h.n)})` : ''}</option>`).join('')}</select>
+      <div class="hed"><div><b>Hersteller</b>${wahl('le-hh', 'Hersteller', H.map((h, i) => [i, h.n + (leBenutzt(h.n) ? ` (${leBenutzt(h.n)})` : '')]), LE.hs, 'hs')}
         <p class="knopfreihe links">${knopf('leH', 'neu', 'Neu')}${knopf('leH', 'um', 'Umbenennen', !!x)}${knopf('leH', 'weg', 'Entfernen', !!x)}</p></div>
-      <div><label for="le-ht">Typen${x ? ' von ' + esc(x.n) : ''}</label><select id="le-ht" size="8">${(x ? x.t : []).map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select>
+      <div><b>Typen${x ? ' von ' + esc(x.n) : ''}</b>${wahl('le-ht', 'Typen', (x ? x.t : []).map((t, i) => [i, t]))}
         <p class="knopfreihe links">${knopf('leH', 'tneu', 'Neu', !!x)}${knopf('leH', 'tum', 'Umbenennen', !!(x && x.t.length))}${knopf('leH', 'tweg', 'Entfernen', !!(x && x.t.length))}</p></div></div>${fuss('h')}</div>`,
     a: `<div class="karte" id="le-a"><h3>Akkus: Hersteller und Typen</h3><p class="mut klein">Auswahl bei den Akkus eines Netzteils. Kapazität je Akku in Ah – der gewählte Typ trägt sie beim Netzteil ein.</p>
-      <div class="hed"><div><label for="le-ah">Hersteller</label><select id="le-ah" size="7" data-c="leWahl" data-w="as">${LE.ak.map((h, i) => `<option value="${i}" ${i === LE.as ? 'selected' : ''}>${esc(h.n)}</option>`).join('')}</select>
+      <div class="hed"><div><b>Hersteller</b>${wahl('le-ah', 'Akku-Hersteller', LE.ak.map((h, i) => [i, h.n]), LE.as, 'as')}
         <p class="knopfreihe links">${knopf('leA', 'neu', 'Neu')}${knopf('leA', 'um', 'Umbenennen', !!y)}${knopf('leA', 'weg', 'Entfernen', !!y)}</p></div>
-      <div><label for="le-at">Typen${y ? ' von ' + esc(y.n) : ''}</label><select id="le-at" size="7">${(y ? y.t : []).map((t, i) => `<option value="${i}">${esc(t.t)}${t.kap ? ' – ' + esc(String(t.kap).replace('.', ',')) + ' Ah' : ''}</option>`).join('')}</select>
+      <div><b>Typen${y ? ' von ' + esc(y.n) : ''}</b>${wahl('le-at', 'Akku-Typen', (y ? y.t : []).map((t, i) => [i, t.t + (t.kap ? ` – ${String(t.kap).replace('.', ',')} Ah` : '')]))}
         <p class="knopfreihe links">${knopf('leA', 'tneu', 'Neu', !!y)}${knopf('leA', 'tum', 'Ändern', !!(y && y.t.length))}${knopf('leA', 'tweg', 'Entfernen', !!(y && y.t.length))}</p></div></div>${fuss('a')}</div>`,
-    l: `<div class="karte" id="le-l"><h3>Listen nach Thema</h3><p class="mut klein">Links die Liste wählen, rechts ihre Einträge bearbeiten. „Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ legen Mängel an und sollten erhalten bleiben. Terminarten, die mit „Wartung“ oder „Inspektion“ beginnen, zählen als Prüfungstermin (Quartal, Zuweisung). ${anleitungA('bedienung-listen')}</p>
-      <div class="hed"><div><label for="le-ll">Liste</label><select id="le-ll" size="12" data-c="leWahl" data-w="ls">${LISTEN_GRUPPEN.map(([g, K]) => `<optgroup label="${esc(g)}">${K.map(k => `<option value="${k}" ${k === LE.ls ? 'selected' : ''}>${esc(LISTEN_NAMEN[k])} (${LE.l[k].length})</option>`).join('')}</optgroup>`).join('')}</select></div>
-      <div><label for="le-le">Einträge</label><select id="le-le" size="8">${E.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select>
-        <p class="knopfreihe links">${knopf('leL', 'neu', 'Neu')}${knopf('leL', 'um', 'Umbenennen', !!E.length)}${knopf('leL', 'weg', 'Entfernen', !!E.length)}${knopf('leL', 'auf', '▲', E.length > 1)}${knopf('leL', 'ab', '▼', E.length > 1)}</p></div></div>${fuss('l')}</div>`,
+    l: `<div class="karte" id="le-l"><h3>Listen nach Thema</h3><p class="mut klein">Liste wählen und ihre Einträge bearbeiten. „Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ legen Mängel an und sollten erhalten bleiben. Terminarten, die mit „Wartung“ oder „Inspektion“ beginnen, zählen als Prüfungstermin (Quartal, Zuweisung). ${anleitungA('bedienung-listen')}</p>
+      <div class="hed"><div><b>Liste</b>${wahl('le-ll', 'Liste', LISTEN_GRUPPEN.flatMap(([g, K]) => [{ gruppe: g }, ...K.map(k => [k, `${LISTEN_NAMEN[k]} (${LE.l[k].length})`])]), LE.ls, 'ls')}</div>
+      <div><b>Einträge</b>${wahl('le-le', 'Einträge', E.map((t, i) => [i, t]))}
+        <p class="knopfreihe links">${knopf('leL', 'neu', 'Neu')}${knopf('leL', 'um', 'Umbenennen', !!E.length)}${knopf('leL', 'weg', 'Entfernen', !!E.length)}${auf('leL', 'auf', 'ab', E.length > 1)}</p></div></div>${fuss('l')}</div>`,
     s: `<div class="karte" id="le-s"><h3>Symbole in Plänen und Blockschaltbild</h3><p class="mut klein">Gruppen, Reihenfolge und ausgeblendete Symbole in „Symbol wählen“. ${anleitungA('bedienung-listen')}</p>
-      <div class="hed"><div><label for="le-sg">Gruppen</label><select id="le-sg" size="9" data-c="leWahl" data-w="sg">${LE.sy.map((g, i) => `<option value="${i}" ${i === LE.sg ? 'selected' : ''}>${esc(g.name)} (${g.werte.filter(w => !w[2]).length}${g.werte.some(w => w[2]) ? ' + ' + g.werte.filter(w => w[2]).length + ' ausgeblendet' : ''})</option>`).join('')}</select>
-        <p class="knopfreihe links">${knopf('leS', 'gneu', 'Neu')}${knopf('leS', 'gum', 'Umbenennen', !!SG)}${knopf('leS', 'gweg', 'Entfernen', !!SG && !SW.length)}${knopf('leS', 'gauf', '▲', LE.sy.length > 1)}${knopf('leS', 'gab', '▼', LE.sy.length > 1)}</p></div>
-      <div><label for="le-ss">Symbole${SG ? ' in „' + esc(SG.name) + '“' : ''}</label><select id="le-ss" size="9" data-c="leWahl" data-w="ss">${SW.map(([k, t, aus], i) => `<option value="${i}" ${i === LE.ss ? 'selected' : ''}>${esc(k)} – ${esc(t)}${aus ? ' (ausgeblendet)' : ''}</option>`).join('')}</select>
-        <p class="knopfreihe links">${knopf('leS', 'auf', '▲', SW.length > 1)}${knopf('leS', 'ab', '▼', SW.length > 1)}${knopf('leS', 'nach', 'In andere Gruppe …', !!sym && LE.sy.length > 1)}${knopf('leS', 'aus', sym?.[2] ? 'Einblenden' : 'Ausblenden', !!sym)}</p></div>
+      <div class="hed"><div><b>Gruppen</b>${wahl('le-sg', 'Gruppen', LE.sy.map((g, i) => [i, `${g.name} (${g.werte.filter(w => !w[2]).length}${g.werte.some(w => w[2]) ? ' + ' + g.werte.filter(w => w[2]).length + ' ausgeblendet' : ''})`]), LE.sg, 'sg')}
+        <p class="knopfreihe links">${knopf('leS', 'gneu', 'Neu')}${knopf('leS', 'gum', 'Umbenennen', !!SG)}${knopf('leS', 'gweg', 'Entfernen', !!SG && !SW.length)}${auf('leS', 'gauf', 'gab', LE.sy.length > 1)}</p></div>
+      <div><b>Symbole${SG ? ' in „' + esc(SG.name) + '“' : ''}</b>${wahl('le-ss', 'Symbole', SW.map(([k, t, aus], i) => [i, `${k} – ${t}${aus ? ' (ausgeblendet)' : ''}`]), LE.ss, 'ss')}
+        <p class="knopfreihe links">${auf('leS', 'auf', 'ab', SW.length > 1)}${knopf('leS', 'nach', 'In andere Gruppe …', !!sym && LE.sy.length > 1)}${knopf('leS', 'aus', sym?.[2] ? 'Einblenden' : 'Ausblenden', !!sym)}</p></div>
       <div class="le-symbild" id="le-symbild">${sym ? `<svg viewBox="0 0 24 24" width="72" height="72" aria-hidden="true">${PL.symbolFuer(sym[0])}</svg><b>${esc(sym[0])}</b><small>${esc(sym[1])}</small>` : ''}</div></div>
       <p class="knopfreihe links"><button class="b primaer" data-a="leSymSpeichern">Symbole speichern</button><button class="b" data-a="leSymVorgabe">Vorgabe wiederherstellen</button> <span class="mut" id="le-m-s">${esc(LE.m.s || '')}</span></p></div>` };
   c.innerHTML = { hersteller: `<h2>Hersteller &amp; Typen</h2><p class="mut">Was in den Feldern „Hersteller“ und „Typ“ zur Auswahl steht – bei Anlagen, Akkus und Geräten.</p>${K.h}${K.a}${leGtKarte()}`,
     listen: `<h2>Auswahllisten</h2><p class="mut">Vorschläge in den Auswahlfeldern des Programms, nach Thema geordnet.</p>${K.l}`,
     symbole: `<h2>Symbole</h2><p class="mut">Welche Symbole in Plänen und im Blockschaltbild zur Auswahl stehen, in welchen Gruppen und in welcher Reihenfolge.</p>${K.s}` }[LE.teil];
+  wahllisteZeigen(c);
 }
 /** Eigene Gerätetypen (Liste vom 14.12.2026, Paket D): Ergänzung der eingebauten Typliste web/geraetetypen.json; die eingebaute Liste
  *  bleibt unverändert. Gespeichert in der Einstellung „listen“, Feld geraetetypen; jede Änderung wird sofort gespeichert. */
@@ -694,9 +676,11 @@ A.leGT = async el => {
   speichere('einstellung', 'listen', { geraetetypen: L }); toast('Gerätetypen gespeichert.'); leNeu({ gt: 'Gespeichert.' });
 };
 /** neu zeichnen; m: Meldung je Karte, sonst „Noch nicht gespeichert.“ bei geänderten Karten (LE.neu) */
-const leNeu = (m = {}) => { LE.m = { ...Object.fromEntries(Object.keys(LE.neu).map(k => [k, 'Noch nicht gespeichert.'])), ...m }; const c = $('#einh'); if (c) listen(c, LE.teil); };
-const leAnders = k => { LE.neu[k] = true; leNeu(); };
-const leIdx = id => { const s = $('#' + id); return s && s.value !== '' ? +s.value : -1; };
+const leNeu = (m = {}) => { LE.m = { ...Object.fromEntries(Object.keys(LE.neu).map(k => [k, 'Noch nicht gespeichert.'])), ...m }; const c = $('#einh'); if (c) { const z = zustandSichern(c); listen(c, LE.teil); zustandHerstellen(c, z); wahllisteZeigen(c); } };
+const leAnders = (k, pos = {}) => { LE.neu[k] = true; LE.pos = pos; leNeu(); };
+const leIdx = id => +(wahllisteWerte(id)[0] ?? -1);
+/** Gewählten Eintrag einer Liste ohne eigene Aktion merken: er bleibt gewählt, wenn die Seite neu gezeichnet wird */
+A.leMerk = el => { LE.pos = { ...LE.pos, [el.name]: +el.value }; };
 /** Name erfragen: nicht leer, höchstens 60 Zeichen, noch nicht in der Liste */
 async function leName(titel, alt, liste, feld = 'Name') {
   return dialog(titel, felder([['n', feld, 'text', { pflicht: true, std: alt || '' }]]), { okText: 'Übernehmen', beiOk: d => {
@@ -722,8 +706,8 @@ A.leS = async el => {
 };
 A.leSymSpeichern = () => { speichere('einstellung', 'listen', { symbole: PL.symbolEinstellung(LE.sy) }); delete LE.neu.s; toast('Symbole gespeichert.'); leNeu({ s: 'Gespeichert.' }); };
 A.leSymVorgabe = async () => { if (!await frage('Vorgabe wiederherstellen', 'Gruppen, Reihenfolge und ausgeblendete Symbole auf die Vorgabe zurücksetzen?', 'Zurücksetzen')) return; speichere('einstellung', 'listen', { symbole: null }); LE.sy = PL.symbolOrdnung(F.MELDERTYPEN, null); LE.sg = 0; LE.ss = 0; delete LE.neu.s; toast('Vorgabe wiederhergestellt.'); leNeu({ s: 'Vorgabe wiederhergestellt.' }); };
-A.leGruppe = el => { LE.gruppe = el.value; LE.hs = 0; leNeu(); };
-A.leWahl = el => { LE[el.dataset.w] = el.dataset.w === 'ls' ? el.value : +el.value; if (el.dataset.w === 'sg') LE.ss = 0; leNeu(); };
+A.leGruppe = el => { LE.gruppe = el.value; LE.hs = 0; LE.pos = {}; leNeu(); };
+A.leWahl = el => { LE[el.dataset.w] = el.dataset.w === 'ls' ? el.value : +el.value; if (el.dataset.w === 'sg') LE.ss = 0; LE.pos = {}; leNeu(); };
 A.leH = async el => {
   const H = LE.h[LE.gruppe], x = H[LE.hs], w = el.dataset.w, i = leIdx('le-ht');
   if (w === 'neu') { const n = await leName('Hersteller hinzufügen', '', H.map(h => h.n)); if (!n) return; H.push({ n, t: [] }); LE.hs = H.length - 1; }
@@ -759,7 +743,7 @@ A.leL = async el => {
     if (i < 0) { toast('Bitte zuerst einen Eintrag in der Liste anklicken.', 'fehler'); return; }
     if (w === 'um') { const n = await leName('Eintrag umbenennen', E[i], E, 'Eintrag'); if (!n) return; E[i] = n; }
     else if (w === 'weg') E.splice(i, 1);
-    else { const j = i + (w === 'auf' ? -1 : 1); if (j < 0 || j >= E.length) return; [E[i], E[j]] = [E[j], E[i]]; leAnders('l'); const s = $('#le-le'); if (s) s.value = String(j); return; }
+    else { const j = i + (w === 'auf' ? -1 : 1); if (j < 0 || j >= E.length) return; [E[i], E[j]] = [E[j], E[i]]; leAnders('l', { 'le-le': j }); return; }
   }
   leAnders('l');
 };
@@ -1056,8 +1040,15 @@ A.gtBereinigen = async () => {
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._installEvt = e; });
 A.gtInstall = () => window._installEvt?.prompt();
 
+/** „Was ist neu“: die letzten Versionen aus web/neuerungen.json (erzeugt aus AENDERUNGEN.md: tools/neuerungen.py), auch ohne Verbindung */
+async function neuerungenLaden() {
+  let L = []; try { L = (await (await fetch('neuerungen.json', { cache: 'no-cache' })).json()).versionen; } catch { /* Hinweis unten */ }
+  const z = $('#info-neu'); if (!z) return;
+  z.innerHTML = L.map((v, i) => `<details class="karte" data-auf="neu-${esc(v.version)}" ${i ? '' : 'open'}><summary><b>Version ${esc(v.version)}</b> <small class="mut">${esc(v.datum)}</small>${v.titel ? ` ${esc(v.titel)}` : ''}</summary><div class="wikitext">${markdown(v.text)}</div></details>`).join('') || '<p class="mut">Die Liste ließ sich nicht laden.</p>';
+}
 function info(c) {
   c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.31.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
-    <p class="mut">Was sich in welcher Version geändert hat, steht in <b>AENDERUNGEN.md</b> im Programmordner.</p>
-    <p class="mut">${esc(F.KAT.stand)}</p>`;
+    <p class="mut">${esc(F.KAT.stand)}</p>
+    <h3>Was ist neu</h3><div id="info-neu"><p class="mut">Lade …</p></div>`;
+  neuerungenLaden();
 }

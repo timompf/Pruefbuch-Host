@@ -1,6 +1,6 @@
 // BMA Servicebuch – Anlagentypen und Prüfpunkte bearbeiten:
 // eigene Anlagentypen, Merkmale, Seiten mit Feldern, Felder in Kopf/Abschluss, Prüfpunkt-Blöcke und Prüfpunkte. Gespeichert als Einstellung „katalog“.
-import { A, UI, $, $$, esc, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, nurBei } from './kern.js';
+import { A, UI, $, $$, esc, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, nurBei, wachsen } from './kern.js';
 import { arbeitskopie } from './ungespeichert.js';
 import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
@@ -41,10 +41,10 @@ export function anlagentypenAnsicht(c) {
     ${t.bloecke.map((b, bi) => `<div class="karte keblock"><div class="titelzeile"><input class="ketitel" value="${esc(b.titel)}" data-c="keBlock" data-b="${bi}" aria-label="Titel des Blocks" maxlength="80">
       <div class="knopfreihe"><button class="b mini" data-a="keBlockAuf" data-b="${bi}" ${bi ? '' : 'disabled'} aria-label="Block nach oben">↑</button><button class="b mini" data-a="keBlockAb" data-b="${bi}" ${bi < t.bloecke.length - 1 ? '' : 'disabled'} aria-label="Block nach unten">↓</button><button class="b mini gefahr" data-a="keBlockWeg" data-b="${bi}">Block entfernen</button></div></div>
       <table class="liste eng"><thead><tr><th>Prüfpunkt</th><th>Herkunft</th><th>Gilt</th><th>Hinweis</th><th></th></tr></thead><tbody>
-      ${b.punkte.map((p, pi) => `<tr><td><input value="${esc(p.n)}" data-c="kePunkt" data-b="${bi}" data-p="${pi}" data-f="n" maxlength="200" aria-label="Prüfpunkt"></td>
+      ${b.punkte.map((p, pi) => `<tr><td><textarea class="wachs" rows="1" data-c="kePunkt" data-b="${bi}" data-p="${pi}" data-f="n" maxlength="200" aria-label="Prüfpunkt">${esc(p.n)}</textarea></td>
         <td><select data-c="kePunkt" data-b="${bi}" data-p="${pi}" data-f="h" aria-label="Herkunft">${Object.entries(H).map(([k, v]) => `<option value="${k}" ${p.h === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></td>
         <td><select data-c="kePunkt" data-b="${bi}" data-p="${pi}" data-f="nur" aria-label="Gilt">${NUR.map(([k, v]) => `<option value="${k}" ${(p.nur || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
-        <td><input value="${esc(p.hin || '')}" data-c="kePunkt" data-b="${bi}" data-p="${pi}" data-f="hin" maxlength="400" aria-label="Hinweis"></td>
+        <td><textarea class="wachs" rows="1" data-c="kePunkt" data-b="${bi}" data-p="${pi}" data-f="hin" maxlength="400" aria-label="Hinweis">${esc(p.hin || '')}</textarea></td>
         <td class="aktionen"><button class="b mini" data-a="kePAuf" data-b="${bi}" data-p="${pi}" ${pi ? '' : 'disabled'} aria-label="nach oben">↑</button><button class="b mini" data-a="kePAb" data-b="${bi}" data-p="${pi}" ${pi < b.punkte.length - 1 ? '' : 'disabled'} aria-label="nach unten">↓</button><button class="b mini gefahr" data-a="kePWeg" data-b="${bi}" data-p="${pi}" aria-label="entfernen">×</button></td></tr>`).join('')}</tbody></table>
       <button class="b klein" data-a="kePNeu" data-b="${bi}">＋ Prüfpunkt</button></div>`).join('')}
     <button class="b" data-a="keBlockNeu">＋ Block</button>
@@ -58,6 +58,7 @@ export function anlagentypenAnsicht(c) {
     <button class="b mini" data-a="keFeldNeu" data-bereich="kopf">＋ Feld</button>`;
   $$('[id^="ke-"]', c).forEach(i => i.addEventListener('change', () => { const x = lesen($('.karte.raster', c));
     Object.assign(t, { name: x.name || t.name, kurz: x.kurz, melder: x.melder === 'ja' ? true : x.melder || false, steuer: x.steuer === 'Ja', netz: x.netz === 'Ja', notstrom: x.notstrom || 'feld', ue: x.ue === 'Ja' }); geaendert(); }));
+  wachsen(c);
 }
 const neu = () => UI.neuZeichnen();
 function geaendert() { ED.geaendert = true; const h = $('[data-a="keSpeichern"]'); if (h) h.disabled = false; }
