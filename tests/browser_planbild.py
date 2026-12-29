@@ -67,6 +67,13 @@ try:
         L.gut("unsichere Nummern stehen mit Bildausschnitt"); foto(pg, "unsicher"); un = pg.locator(D + "[data-un]"); L.pruefe(not un.nth(0).is_checked() and not un.nth(1).is_checked(), "Unsicheres ist nicht vorausgewählt")
         pg.locator(D + "[data-unref]").nth(0).fill("8A/2"); L.pruefe(un.nth(0).is_checked(), "Berichtigen hakt an"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
         L.pruefe([x["nr"] for x in linien(pg)["8A"]["ls"]] == [1, 2], "Sicheres und Berichtigtes übernommen, der Rest nicht", linien(pg).get("8A"))
+        # Seite während des Lesens gewechselt (Zurück-Taste): Fenster zu, nichts läuft im Hintergrund weiter
+        pg.goto(U.host + "/#/anlage/a1/plaene"); pg.evaluate("() => { window._W = window.Worker; window.Worker = class { postMessage() {} terminate() { window._beendet = true; } }; }")   # liest nie zu Ende
+        hochladen(pg, "Wird verlassen", "image/png", PNG); pg.wait_for_selector(D + "#pb-balken"); pg.evaluate("location.hash = '#/anlage/a1'")
+        try: pg.wait_for_selector("dialog[open]", state="detached", timeout=5000); zu = True
+        except Exception: zu = False; pg.click(D + "footer [data-zu]")
+        L.pruefe(zu and pg.evaluate("location.hash") == "#/anlage/a1", "Seitenwechsel schließt „Plan wird gelesen“ und bricht das Lesen ab")
+        pg.evaluate("() => { window.Worker = window._W; }")
         # ohne Haken wird nicht gelesen
         pg.goto(U.host + "/#/anlage/s1/plaene"); pg.click('[data-a="plNeu"]'); pg.fill(D + "#pl-name", "Nur ablegen"); pg.set_input_files(D + "#pl-datei", {"name": "x.png", "mimeType": "image/png", "buffer": PNG}); pg.uncheck(D + "#pl-lesen"); ok(pg)
         pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "document.querySelectorAll('.planliste a').length >= 2"); L.gut("ohne Haken nur hochgeladen")

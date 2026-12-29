@@ -16,9 +16,11 @@ async function bildPunkte(sid) {
 /** Fenster „Plan wird gelesen“; Ergebnis am Plan speichern → true, abgebrochen oder Fehler → false */
 export async function bildLesen(planId) {
   const p = hol(planId), S = p.seiten || []; let w = null, zu = false;
-  const weg = () => { zu = true; w?.terminate(); };
+  let fenster = null; const verlassen = () => fenster?._fertig(null);   // Seite gewechselt (Zurück-Taste): Lesen abbrechen, sonst stünde das Fenster über der neuen Seite
+  const weg = () => { zu = true; w?.terminate(); removeEventListener('hashchange', verlassen); };
   const ok = await dialog('Plan wird gelesen', `<p>Beschriftungen werden im Bild gesucht. Je nach Größe dauert das bis zu einer Minute je Seite.</p>
     <p class="pb-stand"><progress id="pb-balken" max="1" value="0" aria-label="Fortschritt"></progress> <span id="pb-text" role="status">Seite 1 von ${S.length}</span></p>`, { knoepfe: '<button type="button" class="b" data-zu>Abbrechen</button>' }, async d => {
+    fenster = d; addEventListener('hashchange', verlassen);
     try {
       const texte = [];
       for (let i = 0; i < S.length; i++) {
