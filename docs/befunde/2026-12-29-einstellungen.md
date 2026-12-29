@@ -38,9 +38,9 @@ Keine.
 | Benutzer, Logo am Handy | Knöpfe ohne Abstand | S | ✅ |
 | Koppeln | „geraet.py“ und lange Erklärungen im Popup | S | ✅ kurz, Rest in der Hilfe |
 | Meine Geräte | Eigene Geräte standen hinter Serverangaben, fremde Anfragen ohne Überschrift | S | ✅ |
-| Checklisten | Bearbeitung als Textfeld mit Kürzeln („P:“, „# Gruppe“) | L | offen, Vorschlag 1 |
-| Über das Programm | Verweist auf eine Datei im Programmordner, am Handy unerreichbar | M | offen, Vorschlag 2 |
-| Tablet hochkant (820 px) | Hauptmenü: „Einstellungen“ rechts abgeschnitten (betrifft alle Seiten) | S | offen, Vorschlag 3 |
+| Checklisten | Bearbeitung als Textfeld mit Kürzeln („P:“, „# Gruppe“) | L | ✅ Liste mit Text, Kennzeichen, Normbezug, ↑ ↓; „＋ Mehrere …“ für eingefügte Aufzählungen |
+| Über das Programm | Verweist auf eine Datei im Programmordner, am Handy unerreichbar | M | ✅ „Was ist neu“ mit den letzten zehn Versionen, auch ohne Verbindung |
+| Tablet hochkant (820 px) | Hauptmenü: „Einstellungen“ rechts abgeschnitten (betrifft alle Seiten) | S | ✅ alle Einträge sichtbar (820 px eine Zeile, 768 px zwei) |
 
 ## P3
 | Ort | Befund | Aufwand | Stand |
@@ -49,13 +49,11 @@ Keine.
 | Freie Tage | „×“ auf eigener Zeile und ohne Rückfrage | S | ✅ |
 | Checklisten | „Vorgabe wiederherstellen“ ersetzte die eigene Liste ohne Rückfrage | S | ✅ |
 | Techniker bearbeiten | „– bitte wählen –“ beim freiwilligen Konto | S | ✅ „kein Konto“ |
-| Auswahllisten am Handy | ▲ und ▼ stehen in verschiedenen Zeilen | S | offen |
-| Anlagentyp am PC | Lange Prüfpunkttexte sind im Feld abgeschnitten | M | offen |
+| Auswahllisten am Handy | ▲ und ▼ stehen in verschiedenen Zeilen | S | ✅ |
+| Hersteller, Auswahllisten, Symbole, Rechte-Popup | Mehrzeilige Auswahlfelder: Android zeigt sie nur als Aufklappfeld, am PC brauchte Mehrfachauswahl Strg | M | ✅ Listen zum Antippen, im Rechte-Popup mit Haken und Suche |
+| Anlagentyp am PC | Lange Prüfpunkttexte sind im Feld abgeschnitten | M | ✅ Felder wachsen mit dem Text |
 
-## Vorschläge
-1. **Checklisten als Liste** bearbeiten (Punkt, Pflicht/Empfehlung, Norm, Reihenfolge) statt als Text.
-2. **„Was ist neu“** direkt im Programm anzeigen.
-3. **Hauptmenü am Tablet hochkant** kürzen oder in „Mehr“ legen.
-4. Am echten Handy ansehen: Android zeigt mehrzeilige Auswahllisten vermutlich als Aufklappfeld.
+## Offen
+Kein Befund. Auf einem echten Android-Handy noch ansehen: Listen zum Antippen und mitwachsende Textfelder (ältere WebView ohne `field-sizing` rechnet die Höhe per Skript).
 
-Technik: `web/js/ungespeichert.js` (Formulare über `data-sichern="Name"`, Arbeitskopien über `arbeitskopie()`), `nurBei()` in `web/js/kern.js`, Test `tests/browser_einstellungen_popups.py`.
+Technik: `web/js/ungespeichert.js` (Formulare über `data-sichern="Name"`, Arbeitskopien über `arbeitskopie()`), `nurBei()` in `web/js/kern.js`, Test `tests/browser_einstellungen_popups.py`. Listen zum Antippen: `wahlliste()` und `wachsen()` in `web/js/kern.js`; Checklisten: `web/js/checklisteneditor.js`; „Was ist neu“: `tools/neuerungen.py` erzeugt `web/neuerungen.json`.

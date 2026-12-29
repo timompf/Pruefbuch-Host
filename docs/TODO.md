@@ -17,7 +17,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Installation für Windows und Linux (MSI, Flatpak, Linux-Server): umgesetzt mit Version 1.25.0. Von Hand zu prüfen – **Timon**: Fenster des Windows-Setups, Bluetooth aus dem Flatpak, Start nach einem Neustart.
 
 ## Geplant
-- Einstellungen, offen aus der Prüfung vom 29.12.2026 (`docs/befunde/2026-12-29-einstellungen.md`), mit dem Auftraggeber klären: Checklisten als Liste statt als Text bearbeiten, „Was ist neu“ im Programm anzeigen, Hauptmenü am Tablet hochkant, Auswahllisten am echten Handy ansehen – **Timon**.
+- Einstellungen (Prüfung vom 29.12.2026, `docs/befunde/2026-12-29-einstellungen.md`): Listen zum Antippen und mitwachsende Textfelder auf einem echten Android-Handy ansehen – **Timon**
 - Melder aus Plänen erkennen (Version 1.26.0) ist bisher nur mit erfundenen Plänen geprüft: mit echten Plänen ausprobieren – **Timon**.
 - Melder aus Plänen erkennen, möglicher Ausbau: Texterkennung (OCR) für Scans und Fotos – braucht ein Zusatzprogramm am Server (z. B. Tesseract), mit dem Auftraggeber klären.
 - Ansicht „Nebeneinander“ und Aufbau „Wie die App“ (22.12.2026, Entwurf `docs/superpowers/specs/2026-12-22-nebeneinander-app-darstellung-design.md`), offen (der Ausbau für Handy und Tablet, Teil 4, ist mit Version 1.25.0 umgesetzt): „Nebeneinander“ für weitere Listen (Kunden, Termine, Instandsetzung); im Aufbau „Wie die App“ die Zahlenkacheln über der Übersicht und die Aktionen der Seite in der oberen Leiste – mit dem Auftraggeber klären.

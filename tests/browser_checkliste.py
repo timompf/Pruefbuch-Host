@@ -4,7 +4,7 @@ Aufruf: python tests/browser_checkliste.py"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, warte, ok, speichere
+from ibn_helfer import eigene_liste, Lauf, aufbauen, browser, hol, warte, ok, speichere
 
 L = Lauf("Checklisten 1.9.0")
 U = aufbauen(weitere=(
@@ -54,10 +54,10 @@ try:
         e = hol(pg, "eu")
         L.pruefe(e["personen"][0]["schluessel"] is True and e["personen"][0]["telefon"] == "0511 123" and e.get("dauer") == "1,5" and e.get("qualifikation") == "Fachkraft DIN 14675", "Teilnehmer mit Telefon/Berechtigung, Dauer, Qualifikation", e.get("personen"))
         # Vorgabe in den Einstellungen
-        pg.goto(U.host + "/#/einstellungen/checklisten"); pg.wait_for_selector("#ck-text")
-        L.pruefe("# Rahmen und Rollen" in pg.input_value("#ck-text") and "P: " in pg.input_value("#ck-text"), "Einstellungen › Checklisten zeigt die Vorgabe als Text")
-        pg.select_option("#ck-liste", "uebergabe"); warte(pg, "document.querySelector('#ck-text') && document.querySelector('#ck-text').value.includes('# Konzept')")
-        pg.fill("#ck-text", "# Eigene Gruppe\nP: Eigener Pflichtpunkt\nE: Eigene Empfehlung [Hausregel]"); pg.click('[data-a="ckSpeichern"]')
+        pg.goto(U.host + "/#/einstellungen/checklisten"); pg.wait_for_selector("#ck-karte .ck-block")
+        L.pruefe(pg.input_value(".ketitel >> nth=0") == "Rahmen und Rollen" and pg.input_value('.ck-block select >> nth=0') == "P" and "Betreiber" in pg.input_value(".ck-block textarea >> nth=0"), "Einstellungen › Checklisten zeigt die Vorgabe als Liste")
+        pg.select_option("#ck-liste", "uebergabe"); warte(pg, "document.querySelector('.ketitel')?.value.startsWith('Konzept')")
+        eigene_liste(pg, "Eigene Gruppe", [("P", "Eigener Pflichtpunkt", ""), ("E", "Eigene Empfehlung", "Hausregel")]); pg.click('[data-a="ckSpeichern"]')
         warte(pg, "!!document.querySelector('#haupt .marke.blau')")
         pg.goto(U.host + "/#/auftrag/au8/phase-eue/checkliste"); pg.wait_for_selector("#ph-checkliste")
         L.pruefe(pg.locator("#ph-checkliste legend").all_inner_texts() == ["Eigene Gruppe"] and "Hausregel" in pg.inner_text("#ph-checkliste"), "eigene Übergabe-Liste wirkt in der offenen Phase", pg.locator("#ph-checkliste legend").all_inner_texts())

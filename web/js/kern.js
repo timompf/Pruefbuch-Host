@@ -154,6 +154,31 @@ export function neuZeichnen(c, html) {
   if (!c) return;
   const z = zustandSichern(c); c.innerHTML = html; zustandHerstellen(c, z);
 }
+/** Textfelder, die mit ihrem Inhalt wachsen (<textarea class="wachs" rows="1">, einzeiliger Wert ohne Umbruch): nach dem Zeichnen aufrufen */
+const FELD_WAECHST = typeof CSS !== 'undefined' && !!CSS.supports?.('field-sizing', 'content');
+const hoehe = t => { if (FELD_WAECHST) return; t.style.height = 'auto'; if (t.scrollHeight) t.style.height = t.scrollHeight + t.offsetHeight - t.clientHeight + 'px'; };
+export const wachsen = c => c.querySelectorAll('textarea.wachs').forEach(hoehe);
+/** Liste zum Antippen statt <select size> (29.12.2026): Android zeigt mehrzeilige Auswahlfelder nur als Aufklappfeld.
+ *  eintraege: [wert, text] oder { gruppe }; gewaehlt(wert) → true; attr: Attribute je Eintrag (z. B. data-c); mehrfach: Haken statt Auswahlpunkt, ab 13 Einträgen mit Suche */
+export function wahlliste(id, name, eintraege, gewaehlt, { attr = '', mehrfach = false } = {}) {
+  let n = 0;
+  return `${mehrfach && eintraege.length > 12 ? `<input type="search" class="wl-suche" data-wl="${id}" placeholder="Suchen" aria-label="${esc(name)} suchen">` : ''}<div class="wahlliste" id="${id}" role="${mehrfach ? 'group' : 'radiogroup'}" aria-label="${esc(name)}">${eintraege.map(e => e.gruppe ? `<b>${esc(e.gruppe)}</b>`
+    : `<label><input type="${mehrfach ? 'checkbox' : 'radio'}" id="${id}-${n++}" name="${id}" value="${esc(e[0])}" ${gewaehlt(e[0]) ? 'checked' : ''} ${attr}><span>${esc(e[1])}</span></label>`).join('') || '<span class="mut">Keine Einträge.</span>'}</div>`;
+}
+export const wahllisteWerte = (id, c = document) => [...c.querySelectorAll(`#${id} input:checked`)].map(i => i.value);
+/** gewählten Eintrag jeder Liste in ihren sichtbaren Bereich rollen (die Seite bleibt stehen) */
+export const wahllisteZeigen = c => c.querySelectorAll('.wahlliste').forEach(w => { const l = w.querySelector('input[type=radio]:checked')?.parentElement; if (!l) return;
+  const o = l.offsetTop, u = o + l.offsetHeight; if (o < w.scrollTop) w.scrollTop = o; else if (u > w.scrollTop + w.clientHeight) w.scrollTop = u - w.clientHeight; });
+if (typeof document !== 'undefined') {
+  document.addEventListener('input', e => {
+    const el = e.target; if (el.matches?.('textarea.wachs')) { hoehe(el); return; }
+    if (el.dataset?.wl) { const s = klein(el.value.trim()); document.getElementById(el.dataset.wl)?.querySelectorAll('label').forEach(l => { l.hidden = !!s && !klein(l.textContent).includes(s); }); }
+  });
+  // einzeiliger Wert: Zeilenumbrüche (auch eingefügte) werden zu Leerzeichen, bevor die Aktion des Felds läuft
+  document.addEventListener('input', e => { const el = e.target; if (el.matches?.('textarea.wachs') && /[\r\n]/.test(el.value)) { const p = el.selectionStart; el.value = el.value.replace(/\r\n|[\r\n]/g, ' '); el.setSelectionRange(p, p); } }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.ctrlKey && e.target.matches?.('textarea.wachs')) e.preventDefault(); });
+  let breite = 0; addEventListener('resize', () => { if (breite !== innerWidth) { breite = innerWidth; wachsen(document); } });
+}
 /** Ja/Nein-Frage. Lösch-Fragen („Daten löschen“, „Löschen lassen“ …) gelten als Gefahr, auch wenn das Wort nicht vorn steht (Lastenheft 16.12., 1.2) */
 export const frage = (titel, text, ja = 'Ja', nein = 'Abbrechen') => dialog(titel, `<p>${esc(text)}</p>`, { okText: ja, abbrechen: nein, gefahr: gefahrErkannt(ja) || /lösch|entfern|verwerf|stornier|leeren/i.test(ja) }).then(Boolean);
 export const hinweis = (titel, html) => dialog(titel, html, { knoepfe: '<button class="b primaer" value="ok">OK</button>' });

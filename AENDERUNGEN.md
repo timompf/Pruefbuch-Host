@@ -13,8 +13,13 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **App › Abgleich:** ein Block statt zwei, ein Knopf „Jetzt abgleichen“. Vor dem Löschen der Gerätedaten steht, wie viel noch nicht am Server ist.
 - **Konflikte** zeigen Feldnamen und Werte in Worten. **Meine Geräte** beginnt mit den eigenen Geräten.
 - Popups zeigen Felder nur, wo sie gelten (Unterart, Auswahlwerte, Bezeichnung eines Eintrags).
-- Bericht mit offenen Vorschlägen: `docs/befunde/2026-12-29-einstellungen.md`
-- Dateien: `web/js/ungespeichert.js` (neu), `web/js/einstellungen.js`, `web/js/vorgaben.js`, `web/js/katalogeditor.js`, `web/js/konfliktui.js`, `web/js/abschluss.js`, `web/js/kern.js`, `web/js/app.js`, `web/js/mail.js`, `web/js/notdienstplan.js`, `web/app.css`, `web/sw.js`. Test: `tests/browser_einstellungen_popups.py` (neu)
+- **Checklisten** werden als Liste bearbeitet statt als Text mit Kürzeln: Text, Kennzeichen, Normbezug, Reihenfolge. „＋ Mehrere …“ nimmt eine eingefügte Aufzählung an. Umformulierte und verschobene Punkte behalten in offenen Schritten ihre Haken (bisher gingen sie verloren).
+- **„Was ist neu“** steht im Programm unter Über das Programm, auch in der App.
+- **Hersteller, Auswahllisten, Symbole und Rechte:** Listen zum Antippen statt mehrzeiliger Auswahlfelder. Im Rechte-Popup wählt man Kunden und Anlagen mit Haken, lange Listen haben eine Suche.
+- **Anlagentypen:** Prüfpunkt und Hinweis stehen ganz da, das Feld wächst mit dem Text.
+- **Tablet hochkant:** Das Hauptmenü zeigt alle Einträge.
+- Bericht: `docs/befunde/2026-12-29-einstellungen.md`
+- Dateien: `web/js/ungespeichert.js`, `web/js/checklisteneditor.js`, `web/neuerungen.json`, `tools/neuerungen.py` (neu), `web/js/checklisten.js`, `web/wiki.json`, `web/js/einstellungen.js`, `web/js/vorgaben.js`, `web/js/katalogeditor.js`, `web/js/konfliktui.js`, `web/js/abschluss.js`, `web/js/kern.js`, `web/js/app.js`, `web/js/mail.js`, `web/js/notdienstplan.js`, `web/app.css`, `web/sw.js`. Test: `tests/browser_einstellungen_popups.py` (neu)
 
 ## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
 

@@ -117,6 +117,27 @@ def ibn_starten(pg, aid="a1", url=None):
     return pg.evaluate("location.hash.includes('/phase-') ? location.hash.split('phase-')[1].split('/')[0] : location.hash.split('/')[2]")
 
 
+def waehle(pg, liste, wert=None, *, label=None, index=None):
+    """Eintrag einer Liste zum Antippen (wahlliste in kern.js, seit 29.12.2026 statt <select size>) wählen: Wert, Text oder Stelle"""
+    L = pg.locator(liste + " label")
+    if index is not None: z = L.nth(index)
+    elif label is not None: z = L.filter(has_text=label).first
+    else: z = pg.locator('%s label:has(input[value="%s"])' % (liste, wert))
+    z.click()
+
+
+def eigene_liste(pg, gruppe, punkte):
+    """Checklisten-Editor (Einstellungen): alle Gruppen entfernen und eine neue mit punkte = [(Kennzeichen, Text, Normbezug)] anlegen"""
+    while pg.locator('[data-a="ceGWeg"]').count():
+        n = pg.locator('[data-a="ceGWeg"]').count(); pg.locator('[data-a="ceGWeg"]').first.click(); pg.locator("dialog[open] button[value=ok]").click()
+        pg.wait_for_function("n => document.querySelectorAll('[data-a=ceGWeg]').length < n", arg=n)
+    pg.click('[data-a="ceGNeu"]'); pg.wait_for_selector(".ketitel"); pg.wait_for_timeout(100); pg.fill(".ketitel", gruppe)
+    for i, (kat, text, norm) in enumerate(punkte):
+        if i: pg.click('[data-a="ceNeu"]'); pg.wait_for_selector('.ck-block textarea[data-p="%d"]' % i); pg.wait_for_timeout(100)
+        z = '[data-p="%d"][data-f="%%s"]' % i
+        pg.fill(z % "text", text); pg.select_option(z % "kat", kat); pg.fill(z % "norm", norm)
+
+
 def warte(pg, ausdruck, timeout=None):
     """Wartet, bis ausdruck (JavaScript) im Browser wahr ist. Ersatz für wait_for_function: die Oberfläche verbietet eval (CSP).
     Ohne timeout: TEST_ZEIT (ms)."""

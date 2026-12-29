@@ -4,6 +4,7 @@ ins Textfeld, Reiterleiste bleibt beim Wechsel an ihrer Stelle (Handy-Breite).
 Aufruf: python tests/browser_v151.py http://localhost:8098   (Server mit leerem Datenordner)"""
 import sys
 from playwright.sync_api import sync_playwright, expect
+from ibn_helfer import waehle
 from vorgang_hilfe import frei, vorgang_id, abschnitt
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8098"
 fehler, n = [], 0
@@ -30,32 +31,32 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/einstellungen/hersteller")
     for k, t in (("#le-h", "Anlagen: Hersteller und Typen"), ("#le-a", "Akkus: Hersteller und Typen")): expect(pg.locator(k + " h3")).to_have_text(t)
     assert pg.locator("#haupt textarea").count() == 0; gut("Auswahllisten: Karten mit Listen statt Textfeldern")
-    expect(pg.locator("#le-hh option", has_text="Esser")).to_contain_text("(1)"); gut("Hersteller mit Anzahl der Anlagen")
+    expect(pg.locator("#le-hh label", has_text="Esser")).to_contain_text("(1)"); gut("Hersteller mit Anzahl der Anlagen")
     pg.locator('#le-h [data-w="neu"]').click(); d = pg.locator("dialog[open]"); expect(d).to_be_visible()
     # seit dem Lastenheft 16.12.2026 (1.2) liegt der Fokus auf „OK“ (Enter bestätigt) – weiterhin nicht im Textfeld
     assert pg.evaluate("(() => { const e = document.activeElement; return !!e.closest('dialog[open]') && !/INPUT|TEXTAREA|SELECT/.test(e.tagName); })()"); gut("Popup öffnet, ohne ins Textfeld zu springen")
     d.locator("#f-n").fill("Esser"); ok(pg); expect(d.locator(".fehler")).to_contain_text("steht schon in der Liste"); gut("doppelter Hersteller wird abgewiesen")
-    d.locator("#f-n").fill("Testfirma"); ok(pg); expect(pg.locator("#le-hh option[selected]")).to_have_text("Testfirma"); gut("Hersteller hinzugefügt und gewählt")
+    d.locator("#f-n").fill("Testfirma"); ok(pg); expect(pg.locator("#le-hh label:has(:checked)")).to_have_text("Testfirma"); gut("Hersteller hinzugefügt und gewählt")
     assert pg.locator('#le-h [data-w="tum"]').is_disabled(); pg.locator('#le-h [data-w="tneu"]').click(); pg.locator("dialog[open] #f-n").fill("Zentrale X1"); ok(pg)
-    pg.locator('#le-h [data-w="tneu"]').click(); pg.locator("dialog[open] #f-n").fill("Zentrale X2"); ok(pg); expect(pg.locator("#le-ht option")).to_have_count(2)
-    pg.locator('#le-h [data-w="tum"]').click(); toast(pg, "zuerst einen Typ"); pg.select_option("#le-ht", index=1); pg.locator('#le-h [data-w="tum"]').click(); pg.locator("dialog[open] #f-n").fill("Zentrale X3"); ok(pg)
-    expect(pg.locator("#le-ht option").nth(1)).to_have_text("Zentrale X3"); gut("Typen: Neu und Umbenennen")
+    pg.locator('#le-h [data-w="tneu"]').click(); pg.locator("dialog[open] #f-n").fill("Zentrale X2"); ok(pg); expect(pg.locator("#le-ht label")).to_have_count(2)
+    pg.locator('#le-h [data-w="tum"]').click(); toast(pg, "zuerst einen Typ"); waehle(pg, "#le-ht", index=1); pg.locator('#le-h [data-w="tum"]').click(); pg.locator("dialog[open] #f-n").fill("Zentrale X3"); ok(pg)
+    expect(pg.locator("#le-ht label").nth(1)).to_have_text("Zentrale X3"); gut("Typen: Neu und Umbenennen")
     assert not fa(pg, "F.herstellerListe().includes('Testfirma')"); gut("noch nichts gespeichert (Arbeitskopie)")
     pg.locator('#le-h [data-a="leSpeichern"]').click(); toast(pg, "Auswahllisten gespeichert"); expect(pg.locator("#le-m-h")).to_have_text("Gespeichert.")
     assert fa(pg, "JSON.stringify(F.modelleVon('Testfirma'))") == '["Zentrale X1","Zentrale X3"]'; gut("„Liste speichern“ übernimmt Hersteller und Typen")
-    pg.select_option("#le-hh", label="Esser (1)"); pg.locator('#le-h [data-w="weg"]').click(); expect(pg.locator("dialog[open]")).to_contain_text("1 Anlage behält"); pg.locator("dialog[open] [data-zu]").first.click(); gut("Entfernen warnt bei benutztem Hersteller")
-    pg.select_option('#le-h [data-c="leGruppe"]', "emaHersteller"); expect(pg.locator("#le-hh option", has_text="Telenot")).to_have_count(1); gut("auch Einbruchmeldeanlagen und Übertragungseinrichtungen")
+    waehle(pg, "#le-hh", label="Esser (1)"); pg.locator('#le-h [data-w="weg"]').click(); expect(pg.locator("dialog[open]")).to_contain_text("1 Anlage behält"); pg.locator("dialog[open] [data-zu]").first.click(); gut("Entfernen warnt bei benutztem Hersteller")
+    pg.select_option('#le-h [data-c="leGruppe"]', "emaHersteller"); expect(pg.locator("#le-hh label", has_text="Telenot")).to_have_count(1); gut("auch Einbruchmeldeanlagen und Übertragungseinrichtungen")
 
     # ---- Akkus: Hersteller und Typen mit Kapazität
-    expect(pg.locator("#le-ah option")).to_have_count(4); pg.select_option("#le-ah", label="Long"); expect(pg.locator("#le-at option", has_text="WP7.2-12")).to_have_text("WP7.2-12 – 7,2 Ah"); gut("Akkuliste mit Typen und Kapazität (Vorgabe)")
-    pg.locator('#le-a [data-w="tneu"]').click(); d = pg.locator("dialog[open]"); d.locator("#f-t").fill("WP9-12"); ok(pg); expect(pg.locator("#le-at option", has_text="WP9-12")).to_have_text("WP9-12 – 9 Ah"); gut("Kapazität aus der Bezeichnung erkannt")
+    expect(pg.locator("#le-ah label")).to_have_count(4); waehle(pg, "#le-ah", label="Long"); expect(pg.locator("#le-at label", has_text="WP7.2-12")).to_have_text("WP7.2-12 – 7,2 Ah"); gut("Akkuliste mit Typen und Kapazität (Vorgabe)")
+    pg.locator('#le-a [data-w="tneu"]').click(); d = pg.locator("dialog[open]"); d.locator("#f-t").fill("WP9-12"); ok(pg); expect(pg.locator("#le-at label", has_text="WP9-12")).to_have_text("WP9-12 – 9 Ah"); gut("Kapazität aus der Bezeichnung erkannt")
     pg.locator('#le-a [data-w="tneu"]').click(); d = pg.locator("dialog[open]"); d.locator("#f-t").fill("Sondertyp"); d.locator("#f-kap").fill("abc"); ok(pg); expect(d.locator(".fehler")).to_contain_text("Kapazität"); d.locator("#f-kap").fill("13,5"); ok(pg)
-    expect(pg.locator("#le-at option", has_text="Sondertyp")).to_have_text("Sondertyp – 13,5 Ah"); pg.locator('#le-a [data-a="leSpeichern"]').click(); toast(pg, "Auswahllisten gespeichert"); gut("Akkutyp mit eigener Kapazität gespeichert")
+    expect(pg.locator("#le-at label", has_text="Sondertyp")).to_have_text("Sondertyp – 13,5 Ah"); pg.locator('#le-a [data-a="leSpeichern"]').click(); toast(pg, "Auswahllisten gespeichert"); gut("Akkutyp mit eigener Kapazität gespeichert")
 
     # ---- Weitere Auswahllisten: Einträge, Reihenfolge
-    pg.goto(URL + "/#/einstellungen/listen"); pg.select_option("#le-ll", "vertrag"); pg.locator('#le-l [data-w="neu"]').click(); pg.locator("dialog[open] #f-n").fill("Vollwartung"); ok(pg)
-    expect(pg.locator("#le-le option").last).to_have_text("Vollwartung"); pg.select_option("#le-le", index=pg.locator("#le-le option").count() - 1); pg.locator('#le-l [data-w="auf"]').click()
-    assert pg.locator("#le-le option").nth(pg.locator("#le-le option").count() - 2).text_content() == "Vollwartung"; pg.locator('#le-l [data-a="leSpeichern"]').click(); toast(pg, "Auswahllisten gespeichert")
+    pg.goto(URL + "/#/einstellungen/listen"); waehle(pg, "#le-ll", "vertrag"); pg.locator('#le-l [data-w="neu"]').click(); pg.locator("dialog[open] #f-n").fill("Vollwartung"); ok(pg)
+    expect(pg.locator("#le-le label").last).to_have_text("Vollwartung"); waehle(pg, "#le-le", index=pg.locator("#le-le label").count() - 1); pg.locator('#le-l [data-w="auf"]').click()
+    assert pg.locator("#le-le label").nth(pg.locator("#le-le label").count() - 2).text_content() == "Vollwartung"; pg.locator('#le-l [data-a="leSpeichern"]').click(); toast(pg, "Auswahllisten gespeichert")
     assert fa(pg, "F.listen().vertrag.at(-2)") == "Vollwartung"; gut("weitere Listen: Neu, Reihenfolge, Speichern")
 
     # ---- Netzteil: Akkutyp setzt Hersteller und Kapazität
