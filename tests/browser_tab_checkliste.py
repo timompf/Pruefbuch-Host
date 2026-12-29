@@ -50,7 +50,9 @@ try:
         L.pruefe(hol(pg, pid).get("ckab") is True, "neue IBN trägt ckab")
         pg.goto(U.host + "/#/auftrag/au2/phase-%s/pruefpunkte" % pid); pg.wait_for_selector("#iinhalt")
         menue = " | ".join(pg.locator(".seitenmenue a").all_inner_texts())
-        L.pruefe(all(x not in menue for x in ("Unterlagen vor Beginn", "Aufschaltung an die Feuerwehr", "Übergabe und Abnahme", "Sonstiges / Dokumentation")) and "Zentrale" in menue, "Prüfpunkte ohne die vier organisatorischen Abschnitte", menue)
+        L.pruefe(all(x not in menue for x in ("Aufschaltung an die Feuerwehr", "Sonstiges / Dokumentation")) and all(x in menue for x in ("Unterlagen vor Beginn", "Übergabe und Abnahme", "Zentrale")), "Prüfpunkte ohne die Abschnitte der Aufschaltung", menue)
+        pg.goto(U.host + "/#/auftrag/au2/phase-%s/unterlagen" % pid); pg.wait_for_selector("#iinhalt .ibzeile")
+        L.pruefe(pg.locator("#iinhalt .ibzeile").count() == 2 and "Montage vollständig" in pg.inner_text("#iinhalt"), "29.12.2026: Ausführungsunterlagen und Montage als Prüfpunkte der BMA", pg.inner_text("#iinhalt"))
         # 29.12.2026 (gewollte Änderung): die Checkliste steht im Vorgang „Aufschaltung“ zur Feuerwehr, nicht in der Inbetriebnahme
         L.pruefe(pg.locator('a[href*="phase-%s/checkliste"]' % pid).count() == 0, "Inbetriebnahme ohne Abschnitt Checkliste")
         ibn = pid; pid = pg.evaluate("async () => { const s = await import('./js/speicher.js'); return s.speichere('einsatz', null, { anlage: 'a2', auftrag: 'au2', art: 'aufschaltung', asZiel: 'feuerwehr', titel: 'Aufschaltung', datum: '2026-12-11', techniker: 'Ada', status: 'offen' }); }")
@@ -70,7 +72,7 @@ try:
         speichere(pg, "einsatz", pid, {"tab": None})
         # Bericht (Review Important 3): ausgeblendete Abschnitte gelten nicht als unbeantwortet
         pg.goto(U.host + "/#/auftrag/au2/phase-%s/bericht" % ibn); pg.wait_for_selector("#ibab")
-        L.pruefe("Unterlagen vor Beginn" not in pg.inner_text("#ph-inhalt") and "Aufschaltung an die Feuerwehr" not in pg.inner_text("#ph-inhalt"), "Bericht nennt die Checklisten-Abschnitte nicht als offen")
+        L.pruefe("Aufschaltung an die Feuerwehr" not in pg.inner_text("#ph-inhalt"), "Bericht nennt die Checklisten-Abschnitte nicht als offen")
         html = pg.evaluate("async id => { const m = await import('./js/protokoll.js'), s = await import('./js/speicher.js'); return m.ibnHtml(s.hol(id)); }", ibn)
         L.pruefe("Siehe Aufschaltungsprotokoll" in html and "HM 4711" not in html and "<h2>Aufschaltung an die Feuerwehr</h2>" not in html, "IBN-Protokoll: Verweis statt Checkliste und der vier Abschnitte")
         html = pg.evaluate("async id => { const m = await import('./js/protokoll.js'), s = await import('./js/speicher.js'); return m.einsatzHtml(s.hol(id)); }", pid)

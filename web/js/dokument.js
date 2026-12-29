@@ -2,6 +2,7 @@
 import { geraeteverzeichnis } from './geraete.js';
 import * as SMX from './steuermatrix.js';
 import { offeneMelderText } from './kurzhinweis.js';
+import { ibnAbschnitte } from './aufschaltung.js';
 export const GERAETE_KOPF = ['Anzahl', 'Bezeichnung', 'Hersteller', 'Gerätetyp', 'VdS-Nummer'];
 // Ein Dokument besteht aus Blöcken (kopfdaten, tabelle, text, unterschrift, bild). Kopfleiste aus drei umrahmten Kacheln:
 // links Firmenlogo, Mitte Titel, rechts „Seite n / m“. Fußleiste ohne Kacheln: links JJJJ-MM-TT-OBJEKT-DOKUMENT (Datum der
@@ -69,7 +70,7 @@ export function dokumentAusDaten(art, a, entwurf, p, ctx = {}) {
     B.push({ art: 'tabelle', kopf: ['Steuergruppe', 'Art', 'Anzahl', 'Auslösung durch', 'Bedingung', 'Anschluss', 'Kontakt', 'Bemerkung'], zeilen: ST.map(s => [s.gruppe || '', s.art || '', String(s.anz || '1'), SMX.kurzfassung(s.id, Z) || s.durch || '', bed(s), s.anschluss || '', s.kontakt || '', s.bem || '']) });
   } else if (art === 'ibnprotokoll') {
     B[0].zusatz.push(['Datum', de(p.datum)], ['Ergebnis', p.ergebnis || '–']);
-    for (const s of ctx.katalog?.abschnitte || []) { if (s.checkliste && p.ckab) continue; const W = p['i_' + s.id] || {}; const Z = s.liste ? [] : s.p.filter(x => W[x[0]]).map(x => [x[1], W[x[0]].e || W[x[0]].wert || '', W[x[0]].bem || '']); if (Z.length) B.push({ art: 'tabelle', titel: s.t, kopf: ['Prüfpunkt', 'Ergebnis', 'Bemerkung'], zeilen: Z }); }
+    for (const s of ibnAbschnitte(p, ctx.katalog?.abschnitte)) { const W = p['i_' + s.id] || {}; const Z = s.liste ? [] : s.p.filter(x => W[x[0]]).map(x => [x[1], W[x[0]].e || W[x[0]].wert || '', W[x[0]].bem || '']); if (Z.length) B.push({ art: 'tabelle', titel: s.t, kopf: ['Prüfpunkt', 'Ergebnis', 'Bemerkung'], zeilen: Z }); }
     // Lastenheft 16.12.2026 (2.7): „Abnahme und Aufschaltung“ steht nicht im Protokoll, sondern als Karte auf der IBN-Übersicht
     const ML = melderListe(entwurf).filter(({ m }) => m.status !== 'bestand'), neuT = {}, gepr = ML.filter(({ g, m }) => pruefOk(p, g.mg, m.nr));
     for (const { g, m } of ML) if (m.status === 'neu') neuT[m.art || g.art || '–'] = (neuT[m.art || g.art || '–'] || 0) + 1;

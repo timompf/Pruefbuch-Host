@@ -10,7 +10,7 @@ BILDER = os.environ.get("BILDER")
 U = aufbauen(weitere=(
     {"id": "e1", "art": "anlage", "basis": 0, "felder": {"objekt": "o1", "typ": "EMA", "name": "EMA Halle", "anr": "E-1"}},
     {"id": "au1", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-1", "titel": "Neubau", "datum": "2026-12-01", "status": "offen"}},
-    {"id": "p1", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au1", "art": "Inbetriebnahme", "ckab": True, "jahr": 2026, "tage": ["2026-12-02"], "datum": "2026-12-02", "techniker": ["Ada Admin"],
+    {"id": "p1", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au1", "art": "Inbetriebnahme", "ckab": True, "jahr": 2026, "tage": ["2026-12-02"], "datum": "2026-12-02", "i_unterlagen": {"u04": {"e": "OK"}}, "techniker": ["Ada Admin"],
                                                           "status": "laufend", "ck_ab_antrag": {"an": True}, "ck_w6": {"an": True, "wert": "HM 4711"}}},
     {"id": "p2", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Inbetriebnahme", "ckab": True, "jahr": 2025, "tage": ["2025-12-02"], "datum": "2025-12-02", "techniker": ["Ada Admin"], "status": "abgebrochen"}},
     {"id": "p3", "art": "pruefung", "basis": 0, "felder": {"anlage": "e1", "art": "Inbetriebnahme", "ckab": True, "jahr": 2026, "tage": ["2026-12-03"], "datum": "2026-12-03", "techniker": ["Ada Admin"], "status": "laufend",
@@ -64,10 +64,11 @@ try:
         soll = pg.evaluate("async () => { const f = await import('./js/fach.js'), s = await import('./js/speicher.js'); return f.ckStand({ ...s.hol('p1'), tab: 'hannover-stadt' }).flatMap(g => g.punkte.map(p => p.id)); }")
         L.pruefe(pg.input_value("#ck-tab") == "hannover-stadt" and ist == soll and pg.locator("#ph-checkliste .ck-tabname").count() > 5, "geltende TAB Hannover mit allen Punkten", [pg.input_value("#ck-tab"), len(ist), len(soll)])
         bild(pg, "2-feuerwehr")
-        L.pruefe(pg.locator("#ph-checkliste [data-punkt] input[type=checkbox]:checked").count() == 2, "sonst nichts vorbelegt")
+        L.pruefe(pg.locator("#ph-checkliste [data-punkt] input[type=checkbox]:checked").count() == 3 and pg.locator('[data-punkt="u04"] input:checked').count() == 1, "in der Inbetriebnahme geprüfte Montage ist abgehakt, sonst nichts vorbelegt")
         # Checkliste nur an einer Stelle
         pg.goto(U.host + "/#/auftrag/au1/phase-p1/ueberblick"); pg.wait_for_selector("#ib-zusatz", state="attached")
         L.pruefe(KEINE(pg, "p1") and pg.locator("#ib-ckalt").count() == 0, "Inbetriebnahme ohne Checkliste und ohne Verweis"); bild(pg, "3-inbetriebnahme")
+        pg.goto(U.host + "/#/auftrag/au1/phase-p1/unterlagen"); pg.wait_for_selector("#iinhalt .ibzeile"); L.pruefe(pg.locator("#iinhalt .ibzeile").count() == 2, "Unterlagen und Montage als Prüfpunkte"); bild(pg, "9-pruefpunkte")
         L.pruefe(pg.locator('#ph-abschnitte a[href*="phase-%s/checkliste"]' % eid).count() == 1 or pg.locator('#au-ablauf a[href*="phase-%s"]' % eid).count() > 0, "Checkliste steht im Auftrag unter „Aufschaltung“")
         h = ibnprotokoll(pg, "p1"); L.pruefe("Siehe Aufschaltungsprotokoll" in h and "HM 4711" not in h, "Protokoll der Inbetriebnahme verweist auf das Aufschaltungsprotokoll")
         # Abschluss
