@@ -5,6 +5,13 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Mehrere Techniker je Auftrag und Anlage, Hauptzuständiger (29.12.2026)
+- **Mehrere Techniker:** Im Auftrag unter „Planung“ steht je Techniker eine Zeile, „＋ Techniker“ fügt weitere hinzu. Hat der Auftrag mehrere Anlagen, lassen sich in der Übersicht unter „Anlagen“ auch jeder Anlage Techniker zuweisen. Alle Zugewiesenen sehen den Auftrag in „Mein Bereich“, starten ihre Schritte und buchen.
+- **Hauptzuständig:** Schalter je Techniker, für den ganzen Auftrag oder eine Anlage. Dann kennzeichnet nur er Stunden und Material als nachgewiesen (verbucht) und ändert oder löscht verbuchte Zeilen. Seine eigenen Stunden bucht weiter jeder. Ohne Hauptzuständigen bleibt alles wie bisher.
+- **Je Anlage:** Stunden, Material, Aufgaben und Berichte lassen sich einer Anlage oder dem ganzen Auftrag zuordnen und danach filtern. Neuer Abschnitt Arbeiten › „Je Anlage“ mit Summen je Anlage und Ausdruck. Bei mehreren Anlagen gilt eine Stundenzeile je Tag, Techniker und Anlage.
+- Ältere Buchungen ohne gewählte Anlage zählen wie bisher zur ersten Anlage des Auftrags.
+- Dateien: `web/js/zuweisung.js`, `web/js/zuweisungui.js`, `web/js/jeanlage.js` (neu), `server.py`, `web/js/auftragsbuch.js`, `web/js/auftrag.js`, `web/js/anlage.js`, `web/js/vorortui.js`, `web/js/phasenteile.js`, `web/js/fach.js`, `web/js/rollenrechte.js`, `web/js/personen.js`, `web/js/meinliste.js`, `web/js/auftragsnav.js`, `web/js/phasen.js`, `web/js/termine.js`, `web/js/schritte.js`, `web/js/word.js`, `web/js/app.js`, `web/app.css`, `web/wiki.json`, `web/sw.js`
+
 ## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
 
 **Diese Version noch einmal von Hand installieren: zuerst der Server, danach App und Laptops.** Ab dann aktualisieren sich alle selbst, sobald eine Version freigegeben ist.

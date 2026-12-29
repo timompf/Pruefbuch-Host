@@ -67,14 +67,14 @@ export const reiterName = p => (PHASENARTEN[p.art] || p.art) + (p.nr > 1 ? ' ' +
 export const vorgangLink = v => `#/auftrag/${v?.auftrag || '-'}/phase-${v?.id || ''}`;
 /** Alter Link auf einen Vorgang → Phasenreiter seines Auftrags (null: eigene Seite bleibt) */
 export const zielRoute = v => v && v.auftrag && v.id ? `#/auftrag/${v.auftrag}/phase-${v.id}` : null;
-const REITER = ['uebersicht', 'bericht', 'zeiten', 'material', 'aufgaben', 'dokumente', 'termine', 'plaene', 'gesamt'];
+const REITER = ['uebersicht', 'bericht', 'zeiten', 'material', 'aufgaben', 'anlagen', 'dokumente', 'termine', 'plaene', 'gesamt'];
 /** Route `#/auftrag/<id>/<reiter>[/<abschnitt>]` zerlegen */
 export function auftragRoute(id, reiter = '', abschnitt = '') {
   if (/^schritt-[A-Za-z0-9_\-]{1,64}$/.test(reiter)) return { reiter, abschnitt: '', schritt: reiter.slice(8) };      // Schritt ohne eigenen Vorgang (Auftragskette Stufe 1)
   if (/^phase-[A-Za-z0-9_\-]{1,64}$/.test(reiter)) return { reiter, abschnitt: /^[A-Za-z0-9_\-]{1,64}$/.test(abschnitt) ? abschnitt : '', vorgang: reiter.slice(6) };
   const r = REITER.includes(reiter) ? reiter : 'uebersicht';
-  // Lastenheft 16.12.2026 (1.0b): #/auftrag/<id>/zeiten/<phase> – Abschnitt des Auftrags, gefiltert auf eine Phase
-  return { reiter: r, abschnitt: AUFTRAG_ABSCHNITTE.includes(r) && /^[A-Za-z0-9_\-]{1,64}$/.test(abschnitt) ? abschnitt : '' };
+  // Lastenheft 16.12.2026 (1.0b): #/auftrag/<id>/zeiten/<phase> – Abschnitt des Auftrags, gefiltert auf eine Phase, 'auftrag' oder 'anlage-<id>'
+  return { reiter: r, abschnitt: AUFTRAG_ABSCHNITTE.includes(r) && /^[A-Za-z0-9_\-]{1,80}$/.test(abschnitt) ? abschnitt : '' };
 }
 
 // Abschnitte, die die bisherigen Vorgangsseiten zeigen (Schritt der Vorgangsseite); alles andere zeichnet der Auftrag selbst

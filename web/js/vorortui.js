@@ -8,6 +8,7 @@ import * as F from './fach.js';
 import * as V from './vorort.js';
 import * as PE from './personen.js';
 import * as BU from './buchung.js';
+import * as ZW from './zuweisung.js';
 import * as AG from './angaben.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
 
@@ -101,6 +102,7 @@ export function tagPruefen(zeilen, d) {
   });
   bestaetigen(d, [...lang.values()].filter(Boolean).join(' '));
 }
+const GANZ = '-', gewaehlt = x => x === GANZ ? '' : x, anlagenWahl = AN => [[GANZ, 'ganzer Auftrag (keine einzelne Anlage)'], ...AN.map(a => [a, hol(a) ? F.anlageTitel(hol(a), true) : a])];
 export async function vorgangPausieren(quelle, id) {
   const z = ziel(quelle, id); if (!z) { if (auftragFehlt(quelle, id)) toast(FEHLT, 'fehler'); return; }
   const t = techniker(), h = heute();
@@ -109,12 +111,12 @@ export async function vorgangPausieren(quelle, id) {
   const au = hol(z.id), B = liste('buchung', x => x.auftrag === z.id && !x.weg);
   if (!V.fehlenStunden(au, B, t, h, gleich)) return;
   const min = V.zeilen(au, [], h, gleich).filter(e => e.datum === h && gleich(e.techniker, t) && e.dauerMin != null).reduce((s, e) => s + e.dauerMin, 0);
-  const vg = quelle !== 'auftrag' ? id : '', an = (vg && hol(vg)?.anlage) || F.auftragAnlagen(au)[0];
+  const vg = quelle !== 'auftrag' ? id : '', AN = F.auftragAnlagen(au), va = vg ? hol(vg)?.anlage || '' : '', wahl = AN.length > 1 && !va;      // mehrere Anlagen, kein Schritt: Anlage wählbar (29.12.2026)
   await dialog('Stunden für heute', `<p class="mut">Für heute (${esc(t)}) ist am Auftrag ${esc(au.nummer || '')} noch keine Stundenbuchung erfasst. Vorschlag: die Zeit vor Ort, gerundet auf halbe Stunden.</p>
-    <div class="raster">${felder([['std', 'Stunden', 'zahl', { pflicht: true, platz: 'z. B. 7,5' }]], { std: komma(V.vorschlagStunden(min), 2) }, 'vs-')}</div>`, {
+    <div class="raster">${felder([['std', 'Stunden', 'zahl', { pflicht: true, platz: 'z. B. 7,5' }], ...(wahl ? [['anlage', 'Anlage', 'wahl', { werte: anlagenWahl(AN) }]] : [])], { std: komma(V.vorschlagStunden(min), 2), anlage: F.meineAnlage(au) || GANZ }, 'vs-')}</div>`, {
     okText: 'Speichern', abbrechen: 'Später', beiOk: d => {
       pflicht(d); const z2 = BU.stundenZeile({ datum: h, techniker: t, std: lesen(d).std }); tagPruefen([z2], d);
-      return speichere('buchung', null, { ...z2, auftrag: z.id, ...(an ? { anlage: an } : {}), ...(vg ? { vorgang: vg } : {}), nachweis: 'offen', von: t, erfasst: jetztIso() });
+      return speichere('buchung', null, { ...z2, auftrag: z.id, ...ZW.zielAnlage(wahl ? gewaehlt(lesen(d).anlage) : '', va, AN), ...(vg ? { vorgang: vg } : {}), nachweis: 'offen', von: t, erfasst: jetztIso() });
     }
   });
 }
@@ -143,26 +145,27 @@ export function zeitenTabelle(v, buchungen, art = 'auftrag', nurLesen = false, p
 export function zeitenFuer(quelle, id, nurLesen = false, { phasen = null, filter = '' } = {}) {
   const z = ziel(quelle, id), r0 = z && hol(z.id); if (!r0) return '';
   // 1.0b: Auftrag › Zeiten gefiltert auf eine Phase ('auftrag' = Einträge ohne Phase)
-  const passt = vg => !filter || (filter === 'auftrag' ? !vg : vg === filter);
-  const r = filter ? Object.fromEntries(Object.entries(r0).filter(([k, e]) => !k.startsWith('vo_') || passt(e?.vorgang))) : r0;
-  return zeitenTabelle(r, z.art === 'auftrag' ? liste('buchung', b => b.auftrag === z.id && b.typ === 'stunde' && !b.weg && passt(b.vorgang)) : null, z.art, nurLesen, phasen);
+  const passt = x => ZW.passt(filter, x, vg => hol(vg)?.anlage || '');
+  const r = filter ? Object.fromEntries(Object.entries(r0).filter(([k, e]) => !k.startsWith('vo_') || passt(e))) : r0;
+  return zeitenTabelle(r, z.art === 'auftrag' ? liste('buchung', b => b.auftrag === z.id && b.typ === 'stunde' && !b.weg && passt(b)) : null, z.art, nurLesen, phasen);
 }
 /** Teil F (19.12.2026): „Stunden übernehmen“ – je Tag und Techniker ohne Stundenbuchung eine Zeile; Vorschlag = Zeit vor Ort, auf halbe Stunden gerundet, änderbar */
 A.voStundenAus = async el => {
   const id = el.dataset.id, au = hol(id); if (!au) return;
   const VS = V.stundenVorschlaege(au, liste('buchung', b => b.auftrag === id && !b.weg), gleich), AN = F.auftragAnlagen(au);
+  const anlageZu = z => (z.vorgang && hol(z.vorgang)?.anlage) || ZW.meineAnlage(au, [PE.schluessel(z.techniker)], PE.schluessel) || GANZ;
   if (!VS.length) { toast('Für alle Tage mit Zeit vor Ort sind schon Stunden erfasst.'); return; }
   const n = await dialog('Stunden aus Zeiten vor Ort', `<p class="mut">Für diese Tage gibt es Zeit vor Ort, aber noch keine Stunden. Vorschlag: die Zeit vor Ort, gerundet auf halbe Stunden – je Zeile änderbar.</p>
-    <table class="liste eng" id="vs-liste"><thead><tr><th aria-label="übernehmen"></th><th>Datum</th><th>Techniker</th><th>vor Ort</th><th>Stunden</th></tr></thead><tbody>${VS.map((z, i) => `<tr data-zeile="${i}" data-datum="${esc(z.datum)}">
+    <table class="liste eng" id="vs-liste"><thead><tr><th aria-label="übernehmen"></th><th>Datum</th><th>Techniker</th><th>vor Ort</th><th>Stunden</th>${AN.length > 1 ? '<th>Anlage</th>' : ''}</tr></thead><tbody>${VS.map((z, i) => `<tr data-zeile="${i}" data-datum="${esc(z.datum)}">
       <td><input type="checkbox" data-an checked aria-label="${esc(de(z.datum))} übernehmen"></td><td>${de(z.datum)}</td><td>${esc(z.techniker)}</td><td>${hm(z.minuten)} h</td>
-      <td><input data-std inputmode="decimal" size="5" maxlength="6" value="${komma(z.std, 2)}" aria-label="Stunden am ${esc(de(z.datum))}"></td></tr>`).join('')}</tbody></table>`, {
+      <td><input data-std inputmode="decimal" size="5" maxlength="6" value="${komma(z.std, 2)}" aria-label="Stunden am ${esc(de(z.datum))}"></td>${AN.length > 1 ? `<td><select data-anl aria-label="Anlage am ${esc(de(z.datum))}">${anlagenWahl(AN).map(([a, t]) => `<option value="${esc(a)}" ${a === anlageZu(z) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></td>` : ''}</tr>`).join('')}</tbody></table>`, {
     okText: 'Stunden übernehmen', beiOk: d => {
-      const W = [...d.querySelectorAll('#vs-liste tr[data-zeile]')].filter(tr => tr.querySelector('[data-an]').checked).map(tr => ({ z: VS[+tr.dataset.zeile], std: tr.querySelector('[data-std]').value }));
+      const W = [...d.querySelectorAll('#vs-liste tr[data-zeile]')].filter(tr => tr.querySelector('[data-an]').checked).map(tr => ({ z: VS[+tr.dataset.zeile], std: tr.querySelector('[data-std]').value, wahl: tr.querySelector('[data-anl]')?.value || '' }));
       if (!W.length) throw new Error('Bitte mindestens eine Zeile wählen.');
-      const Z = W.map(({ z, std }) => ({ z, zeile: BU.stundenZeile({ datum: z.datum, techniker: z.techniker, std }) }));      // prüft alle Zeilen, bevor eine gespeichert wird
+      const Z = W.map(({ z, std, wahl }) => ({ z, wahl, zeile: BU.stundenZeile({ datum: z.datum, techniker: z.techniker, std }) }));      // prüft alle Zeilen, bevor eine gespeichert wird
       tagPruefen(Z.map(x => x.zeile), d);
-      for (const { z, zeile } of Z) { const an = (z.vorgang && hol(z.vorgang)?.anlage) || AN[0];
-        speichere('buchung', null, { ...zeile, auftrag: id, ...(an ? { anlage: an } : {}), ...(z.vorgang ? { vorgang: z.vorgang } : {}), nachweis: 'offen', von: techniker(), erfasst: jetztIso() }); }
+      for (const { z, zeile, wahl } of Z) {
+        speichere('buchung', null, { ...zeile, auftrag: id, ...ZW.zielAnlage(gewaehlt(wahl), wahl === GANZ ? '' : z.vorgang && hol(z.vorgang)?.anlage, AN), ...(z.vorgang ? { vorgang: z.vorgang } : {}), nachweis: 'offen', von: techniker(), erfasst: jetztIso() }); }
       return Z.length;
     }
   });

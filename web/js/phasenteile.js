@@ -4,6 +4,7 @@ import { A, UI, $, $$, esc, de, heute, jetztIso, uid, frage, toast, komma, dialo
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere, dateiAblegen, dateiUrl, dateienListe, warteschlange, api } from './speicher.js';
 import * as F from './fach.js';
+import * as ZW from './zuweisung.js';
 import * as PH from './phasen.js';
 import * as NO from './notizen.js';
 import * as AG from './aufgaben.js';
@@ -114,13 +115,13 @@ A.phDateiWeg = async el => {
 // ---------------------------------------------------------------- Aufgaben (B4): nur in ihrer Phase und im Reiter Gesamt
 let AU_ = null;
 const STATUSMARKE = { erledigt: '<span class="marke gruen">erledigt</span>', ueberfaellig: '<span class="marke rot">überfällig</span>', offen: '<span class="marke blau">offen</span>' };
-let AG_VORGABE = '';   // Phase, mit der „＋ Aufgabe“ vorbelegt (gefilterte Liste)
+let AG_ANLAGE = '', AG_VORGABE = '';   // Phase, mit der „＋ Aufgabe“ vorbelegt (gefilterte Liste)
 /** Namen der Phasen eines Auftrags { id: Name } – Spalte und Auswahl „Phase“ */
 export const phasenNamenVon = auId => Object.fromEntries([...liste('einsatz', e => e.auftrag === auId).map(v => [v.id, PH.PHASENARTEN[PH.phasenArt(v, 'einsatz')] + (v.titel ? ' · ' + v.titel : '')]), ...liste('pruefung', p => p.auftrag === auId).map(v => [v.id, PH.PHASENARTEN[PH.phasenArt(v, 'pruefung')]])]);
 /** Liste der Aufgaben einer Phase (vorgang) bzw. aller Phasen (vorgang = null, Reiter Gesamt) */
 export function aufgabenListe(d, au, vorgang, ed, filter = '') {   // filter (nur bei vorgang = null): Phase, 'auftrag' = ohne Phase (Lastenheft 16.12., 1.0b)
-  AU_ = au.id; AG_VORGABE = vorgang || (filter && filter !== 'auftrag' ? filter : '');
-  const L = liste('aufgabe', x => x.auftrag === au.id && !x.weg && (vorgang === null ? (!filter || (filter === 'auftrag' ? !x.vorgang : x.vorgang === filter)) : x.vorgang === vorgang))
+  AU_ = au.id; AG_ANLAGE = ZW.filterAnlage(filter) || ''; AG_VORGABE = vorgang || (filter && filter !== 'auftrag' && ZW.filterAnlage(filter) === null ? filter : '');
+  const L = liste('aufgabe', x => x.auftrag === au.id && !x.weg && (vorgang === null ? ZW.passt(filter, x, vg => hol(vg)?.anlage || '') : x.vorgang === vorgang))
     .sort((x, y) => (x.erledigt - y.erledigt) || String(x.frist || '9999').localeCompare(String(y.frist || '9999')) || String(x.titel).localeCompare(String(y.titel)));
   const P = phasenNamenVon(au.id);
   const pos = Object.fromEntries((F.positionen(au) || []).map(p => [p.pid, p]));
@@ -133,21 +134,23 @@ export function aufgabenListe(d, au, vorgang, ed, filter = '') {   // filter (nu
         <td>${ed ? `<button class="b mini" data-a="agBearb" data-id="${esc(x.id)}">bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '<p class="leer">Keine Aufgaben.</p>'}</div>`);
 }
 async function aufgabeDialog(x) {
-  const au = hol(AU_), P = F.positionen(au) || [], pids = P.map(p => p.pid), PN = phasenNamenVon(AU_);
+  const au = hol(AU_), AN = F.auftragAnlagen(au), P = F.positionen(au) || [], pids = P.map(p => p.pid), PN = phasenNamenVon(AU_);
   const T = liste('termin', t => t.auftrag === AU_).sort((a, b) => String(a.datum || '').localeCompare(String(b.datum || '')));
   const zeile = (m = {}) => `<div class="ag-mat knopfreihe"><select class="ag-pos" aria-label="Position"><option value="">– Position –</option>${P.map(p => `<option value="${esc(p.pid)}" ${p.pid === m.pos ? 'selected' : ''}>${esc(p.artikel)}</option>`).join('')}</select><input class="ag-menge" aria-label="Menge" inputmode="decimal" size="6" placeholder="Menge" value="${esc(m.menge ?? '')}"></div>`;
   return dialog(x.id ? 'Aufgabe bearbeiten' : 'Aufgabe', `<div class="raster">${felder([['titel', 'Titel', 'text', { pflicht: true, max: 200 }], ['frist', 'Frist (optional)', 'datum'], ['text', 'Beschreibung', 'textlang', { zeilen: 2 }],
       ['benoetigt', 'Benötigt (Material, Werkzeug, Zugang …)', 'text', { max: 500 }], ['termin', 'Termin (optional)', 'wahl', { werte: T.map(t => [t.id, `${de(t.datum)}${t.zeit ? ' ' + t.zeit : ''} · ${t.art || ''}`]) }],
-      ...(Object.keys(PN).length ? [['vorgang', 'Schritt (optional)', 'wahl', { werte: Object.entries(PN) }]] : [])], x, 'ag-')}<div class="feld"><span class="leerlabel">&nbsp;</span><button type="button" class="b klein" data-a="agTerminNeu" data-vorgang="${esc(x.vorgang || '')}">＋ Neuer Termin</button></div>
+      ...(Object.keys(PN).length ? [['vorgang', 'Schritt (optional)', 'wahl', { werte: Object.entries(PN) }]] : []),
+      ...(AN.length > 1 ? [['anlage', 'Anlage (ohne Schritt)', 'wahl', { werte: [['-', 'ganzer Auftrag (keine einzelne Anlage)'], ...AN.map(a => [a, hol(a) ? F.anlageTitel(hol(a), true) : a])] }]] : [])], { ...x, anlage: x.ohneAnlage || !x.anlage ? '-' : x.anlage }, 'ag-')}<div class="feld"><span class="leerlabel">&nbsp;</span><button type="button" class="b klein" data-a="agTerminNeu" data-vorgang="${esc(x.vorgang || '')}">＋ Neuer Termin</button></div>
     ${P.length ? `<div class="feld breit"><span>Material aus den Positionen des Auftrags</span><div id="ag-material">${[...(x.material || []), {}].map(zeile).join('')}</div><button type="button" class="b klein" data-a="agMatZeile">＋ Position</button></div>` : ''}</div>`, {
     beiOk: d => {
       const w = lesen(d), material = $$('.ag-mat', d).map(r => ({ pos: $('.ag-pos', r).value, menge: $('.ag-menge', r).value })).filter(m => m.pos || String(m.menge).trim());
-      const vorgang = Object.keys(PN).length ? (w.vorgang || '') : (x.vorgang || ''), a = AG.aufgabeBilden({ ...w, auftrag: AU_, vorgang, anlage: vorgang ? hol(vorgang)?.anlage || '' : F.auftragAnlagen(au)[0] || '', material, erledigt: !!x.erledigt }, pids);
+      const vorgang = Object.keys(PN).length ? (w.vorgang || '') : (x.vorgang || ''), ziel = ZW.zielAnlage(vorgang || !w.anlage || w.anlage === '-' ? '' : w.anlage, vorgang && hol(vorgang)?.anlage, AN);
+      const a = { ...AG.aufgabeBilden({ ...w, auftrag: AU_, vorgang, anlage: ziel.anlage || '', material, erledigt: !!x.erledigt }, pids), ...(ziel.ohneAnlage || x.ohneAnlage ? { ohneAnlage: !!ziel.ohneAnlage } : {}) };
       speichere('aufgabe', x.id || null, a); return true;
     } });
 }
 A.agMatZeile = el => { const P = F.positionen(hol(AU_)) || []; $('#ag-material').insertAdjacentHTML('beforeend', `<div class="ag-mat knopfreihe"><select class="ag-pos" aria-label="Position"><option value="">– Position –</option>${P.map(p => `<option value="${esc(p.pid)}">${esc(p.artikel)}</option>`).join('')}</select><input class="ag-menge" aria-label="Menge" inputmode="decimal" size="6" placeholder="Menge"></div>`); };
-A.agNeu = async el => { if (await aufgabeDialog({ vorgang: el.dataset.vorgang || '' })) UI.neuZeichnen(); };
+A.agNeu = async el => { if (await aufgabeDialog({ vorgang: el.dataset.vorgang || '', anlage: AG_ANLAGE })) UI.neuZeichnen(); };
 A.agBearb = async el => { const x = hol(el.dataset.id); if (x && await aufgabeDialog(x)) UI.neuZeichnen(); };
 A.agErledigt = el => { speichere('aufgabe', el.dataset.id, el.checked ? { erledigt: true, erledigtAm: heute(), erledigtVon: S.benutzer.name } : { erledigt: false, erledigtAm: '', erledigtVon: '' }); UI.neuZeichnen(); };
 A.agTerminNeu = async el => {   // 1.9.0 (B11): Termin aus dem Aufgabendialog anlegen, Phase vorbelegt; der Aufgabendialog behält seine Eingaben

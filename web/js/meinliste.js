@@ -4,6 +4,7 @@
 // Ein Auftrag ist mein, wenn `auftrag.techniker` mein ist ODER eine seiner Phasen (Prüfung/Einsatz mit `auftrag` = Auftrags-Id) mir gehört.
 // Priorität ist das vorhandene Auftragsfeld `prioritaet` ('', 'Niedrig', 'Mittel', 'Hoch'). `pausiert === true` am Vorgang ist das gemeinsame Team-Feld.
 
+import { alle as zugewiesene } from './zuweisung.js';      // alle Techniker des Auftrags und seiner Anlagen (29.12.2026)
 const TAGE = 7, WARTUNG_TAGE = 30, MAX_TERMINE = 10, MAX_OFFEN = 5;
 const PRIO_RANG = { Hoch: 0, Mittel: 1 };
 const plusTage = (datum, n) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(datum || ''); if (!m) return ''; return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + n)).toISOString().slice(0, 10); };
@@ -33,7 +34,7 @@ export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName
   const phaseVon = new Map([...liste(daten, 'pruefung'), ...liste(daten, 'einsatz')].map(v => [v.id, v]));
   const auMitPhase = new Set(meinePhasen.map(v => v.auftrag).filter(Boolean));
   const alleAuftraege = new Map(liste(daten, 'auftrag').map(a => [a.id, a]));
-  const meineAuftraege = liste(daten, 'auftrag').filter(a => !a.intern && !(auftragFertig || fertig)(a) && (mein(istMein, a.techniker) || auMitPhase.has(a.id)));
+  const meineAuftraege = liste(daten, 'auftrag').filter(a => !a.intern && !(auftragFertig || fertig)(a) && (mein(istMein, zugewiesene(a)) || auMitPhase.has(a.id)));
   // Kundenname eines Auftrags: Auftragskunde (`au.kunde`, über `kundeName`), sonst Kunde seiner ersten Anlage
   const kundeNameVonAuftrag = au => { const n = au.kunde && kundeName && kundeName(au.kunde); if (n) return n; const a = A.get(au.anlage) || (Array.isArray(au.anlagen) ? au.anlagen.map(i => A.get(i)).find(Boolean) : null); const k = kundeAn(a); return k ? k.name : ''; };
 

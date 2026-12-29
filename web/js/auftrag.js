@@ -8,6 +8,9 @@ import { anleitungLink } from './wiki.js';
 import { S, hol, liste, listeVon, speichere } from './speicher.js';
 import * as AS from './auftragsammlung.js';
 import * as F from './fach.js';
+import * as ZW from './zuweisung.js';
+import { technikerText } from './zuweisungui.js';
+import { jeAnlageZeichnen } from './jeanlage.js';
 import * as BU from './buchung.js';
 import * as PH from './phasen.js';
 import * as KT from './kontakte.js';
@@ -70,7 +73,7 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   const ph = r.vorgang ? P.find(x => x.id === r.vorgang) : null;
   if (r.vorgang && !ph) { location.replace(`#/auftrag/${id}`); return; }
   // Auftragskette Stufe 1: Gruppe = Eintrag der Kette (Auftrag · Schritte · Abschluss); seit 20.12.2026 als Navigationsleiste links
-  const KE = ketteVon(au, P), hatDoku = KE.some(s => s.art === 'doku'), ARB = ['bericht', 'zeiten', 'material', 'aufgaben'];
+  const KE = ketteVon(au, P), hatDoku = KE.some(s => s.art === 'doku'), ARB = ['bericht', 'zeiten', 'material', 'aufgaben', 'anlagen'];
   const aktiv = ph ? 'phase-' + ph.id : r.schritt ? r.reiter : ARB.includes(r.reiter) ? 'arbeiten' : r.reiter === 'dokumente' && hatDoku ? 'dokumente' : 'uebersicht';
   const einzel = !!au.intern && P.length === 1;      // interner Auftrag mit einem Vorgang (Wartung, Störung ohne Auftrag): der Vorgang ist die Seite
   const aktivG = einzel && aktiv === 'dokumente' ? 'uebersicht' : aktiv;
@@ -87,7 +90,7 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   const abschnitteVon = vid => { const p = P.find(x => x.id === vid); if (!p) return null; const T = PH.teilen(p.art);
     if (p.art === 'ibn' && !hol(p.id)?.ckab) return { haupt: T.haupt.filter(x => x !== 'checkliste'), mehr: T.mehr.filter(x => x !== 'checkliste') };   // alte IBN: Punkte stehen in den Prüfpunkten
     return T; };
-  const NG = AN.gruppen({ auId: id, kette: KE, aktiv: aktivG, abschnitt: ph ? PH.abschnittZiel(ph.art, r.abschnitt).aktiv || '' : '', reiter: r.reiter, abschnitteVon, namen: PH.ABSCHNITT_NAMEN, hatDoku, einzel });
+  const NG = AN.gruppen({ auId: id, kette: KE, aktiv: aktivG, abschnitt: ph ? PH.abschnittZiel(ph.art, r.abschnitt).aktiv || '' : '', reiter: r.reiter, abschnitteVon, namen: PH.ABSCHNITT_NAMEN, hatDoku, einzel, mitAnlagen: F.auftragAnlagen(au).length > 1 });
   AL.merken(id);
   HE.gesehenMerken(id);      // Kennzeichen „neu“ im Mein Bereich: dieser Auftrag wurde auf diesem Gerät geöffnet (sofort, nicht erst nach einem dynamischen Import)
   el.innerHTML = `<p class="pfad nurpc"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag ${esc(au.nummer || '')}</p>
@@ -103,6 +106,7 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   if (r.reiter === 'termine') { TE.termineZeichnen(c, au, P); return; }
   if (r.reiter === 'plaene') { planeZeichnen(c, au, PE); return; }
   if (['bericht', 'zeiten', 'material', 'aufgaben'].includes(r.reiter)) return auftragAbschnitt(c, au, P, r.reiter, r.abschnitt);
+  if (r.reiter === 'anlagen') return jeAnlageZeichnen(c, au, P, berichteVon(au, P));
   if (r.reiter === 'dokumente') return dokumenteZeichnen(c, au, P);
 }
 
@@ -187,34 +191,37 @@ const ABSCHNITT_TITEL = { bericht: 'Bericht', zeiten: 'Zeiten', material: 'Mater
 /** Namen der Phasen { id: Name } */
 export const phasenNamen = P => Object.fromEntries(P.map(p => [p.id, PH.reiterName(p)]));
 /** Filter „Phase“: '' alle, 'auftrag' ohne Phase, sonst die Phase */
-const filterWahl = (au, P, reiter, f) => `<label class="feld-inline" id="au-phasenfilter">Schritt <select data-c="auPhasenFilter" data-au="${esc(au.id)}" data-r="${esc(reiter)}" aria-label="nach Schritt filtern">
-  <option value="">alle</option><option value="auftrag" ${f === 'auftrag' ? 'selected' : ''}>ohne Schritt (Auftrag)</option>${P.map(p => `<option value="${esc(p.id)}" ${f === p.id ? 'selected' : ''}>${esc(PH.reiterName(p))}</option>`).join('')}</select></label>`;
+const filterWahl = (au, P, reiter, f) => { const AN = F.auftragAnlagen(au), o = (v, t) => `<option value="${esc(v)}" ${f === v ? 'selected' : ''}>${esc(t)}</option>`, schritte = o('auftrag', 'ohne Schritt (Auftrag)') + P.map(p => o(p.id, PH.reiterName(p))).join('');
+  return `<label class="feld-inline" id="au-phasenfilter">${AN.length > 1 ? 'Anlage / Schritt' : 'Schritt'} <select data-c="auPhasenFilter" data-au="${esc(au.id)}" data-r="${esc(reiter)}" aria-label="nach ${AN.length > 1 ? 'Anlage oder Schritt' : 'Schritt'} filtern">
+  <option value="">alle</option>${AN.length > 1 ? `<optgroup label="Anlage">${AN.map(a => o(ZW.FILTER + a, hol(a) ? F.anlageTitel(hol(a), true) : a)).join('')}${o(ZW.FILTER, 'ganzer Auftrag (ohne Anlage)')}</optgroup><optgroup label="Schritt">${schritte}</optgroup>` : schritte}</select></label>`; };
 A.auPhasenFilter = el => { location.hash = `#/auftrag/${el.dataset.au}/${el.dataset.r}${el.value ? '/' + el.value : ''}`; };
 /** Einsatzberichte der Phasen (Text „Durchgeführte Arbeiten“) als Einträge des Berichts */
 const phasenBerichte = P => P.filter(p => p.quelle === 'einsatz').map(p => hol(p.id)).filter(e => e && String(e.arbeiten || '').trim())
   .map(e => ({ vorgang: e.id, datum: e.datum || '', zeit: e.zeit || '', techniker: [].concat(e.techniker || []).join(', '), text: e.arbeiten }));
+const berichteVon = (au, P) => { const PN = phasenNamen(P); return AS.sammeln({ auftrag: au, phasen: P.map(p => ({ id: p.id, name: PN[p.id] })), berichte: phasenBerichte(P) }, 'bericht'); };
 function auftragAbschnitt(c, au, P, reiter, f) {
-  if (f && f !== 'auftrag' && !P.some(p => p.id === f)) f = '';
+  const AN = F.auftragAnlagen(au), fa = ZW.filterAnlage(f);
+  if (f && f !== 'auftrag' && !P.some(p => p.id === f) && !(fa !== null && AN.length > 1 && (!fa || AN.includes(fa)))) f = '';
   const PN = phasenNamen(P), ed = F.darf(1) && !F.auftragFertig(au);
-  c.innerHTML = `<div class="titelzeile"><h2>${ABSCHNITT_TITEL[reiter]}</h2>${P.length ? filterWahl(au, P, reiter, f) : ''}</div><div id="au-abschnitt"></div>`;
+  c.innerHTML = `<div class="titelzeile"><h2>${ABSCHNITT_TITEL[reiter]}</h2>${P.length || AN.length > 1 ? filterWahl(au, P, reiter, f) : ''}</div><div id="au-abschnitt"></div>`;
   const d = $('#au-abschnitt', c);
   if (reiter === 'zeiten') { d.innerHTML = zeitenFuer('auftrag', au.id, false, { phasen: PN, filter: f }); AB.auftragAbschnitt(d, au.id, [0, 3], { filter: f, phasen: PN }); }
   else if (reiter === 'material') AB.auftragAbschnitt(d, au.id, [1, 2], { filter: f, phasen: PN });
   else if (reiter === 'aufgaben') PT.aufgabenListe(d, au, null, F.darf(1), f);
   else if (reiter === 'bericht') {
-    const L = AS.filtern(AS.sammeln({ auftrag: au, phasen: P.map(p => ({ id: p.id, name: PN[p.id] })), berichte: phasenBerichte(P) }, 'bericht'), f);
-    d.innerHTML = `<div class="karte" id="au-bericht"><div class="titelzeile"><h3>Einträge <small class="mut">${L.length}</small></h3>${ed ? `<button class="b klein" data-a="auBerichtNeu" data-au="${esc(au.id)}" data-phase="${esc(f && f !== 'auftrag' ? f : '')}">＋ Eintrag</button>` : ''}</div>
+    const L = berichteVon(au, P).filter(x => ZW.passt(f, { ...x.eintrag, vorgang: x.quelle === 'auftrag' ? '' : x.quelle }, vg => hol(vg)?.anlage || ''));
+    d.innerHTML = `<div class="karte" id="au-bericht"><div class="titelzeile"><h3>Einträge <small class="mut">${L.length}</small></h3>${ed ? `<button class="b klein" data-a="auBerichtNeu" data-au="${esc(au.id)}" data-phase="${esc(f && f !== 'auftrag' && fa === null ? f : '')}" data-anlage="${esc(fa || '')}">＋ Eintrag</button>` : ''}</div>
       ${L.length ? `<table class="liste eng" id="au-berichtliste"><thead><tr><th>Datum</th><th>Techniker</th><th>Bericht</th><th>Schritt</th></tr></thead><tbody>${L.map(x => `<tr data-quelle="${esc(x.quelle)}"><td>${x.eintrag.datum ? de(x.eintrag.datum) : '–'}${x.eintrag.zeit ? ' ' + esc(x.eintrag.zeit) : ''}</td><td>${esc(x.eintrag.techniker || '')}</td>
         <td class="umbruch">${esc(x.eintrag.text)}${x.art === 'einsatz' ? ' <small class="mut">(Einsatzbericht)</small>' : ''}</td><td>${x.quelle === 'auftrag' ? '<span class="mut">ohne Schritt</span>' : `<a href="#/auftrag/${esc(au.id)}/phase-${esc(x.quelle)}">${esc(x.phaseName || '')}</a>`}</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine Einträge.</p>'}</div>`;
   }
 }
 A.auBerichtNeu = async el => {
-  const au = hol(el.dataset.au), PN = phasenNamen(phasenVon(au.id)), jetzt = new Date(), hh = `${String(jetzt.getHours()).padStart(2, '0')}:${String(jetzt.getMinutes()).padStart(2, '0')}`;
+  const au = hol(el.dataset.au), AN = F.auftragAnlagen(au), PN = phasenNamen(phasenVon(au.id)), jetzt = new Date(), hh = `${String(jetzt.getHours()).padStart(2, '0')}:${String(jetzt.getMinutes()).padStart(2, '0')}`;
   const ok = await dialog('Bericht – Eintrag', `<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['zeit', 'Uhrzeit', 'zeit'], ['techniker', 'Techniker', 'text', { pflicht: true, max: 100 }],
-    ...(Object.keys(PN).length ? [['vorgang', 'Schritt (optional)', 'wahl', { werte: Object.entries(PN) }]] : []), ['text', 'Bericht', 'textlang', { pflicht: true, zeilen: 4 }]],
-    { datum: heute(), zeit: hh, techniker: S.benutzer?.name || '', vorgang: el.dataset.phase || '' }, 'be-')}</div>`, {
+    ...(Object.keys(PN).length ? [['vorgang', 'Schritt (optional)', 'wahl', { werte: Object.entries(PN) }]] : []), ...(AN.length > 1 ? [['anlage', 'Anlage (ohne Schritt)', 'wahl', { werte: [['-', 'ganzer Auftrag (keine einzelne Anlage)'], ...AN.map(a => [a, hol(a) ? F.anlageTitel(hol(a), true) : a])] }]] : []), ['text', 'Bericht', 'textlang', { pflicht: true, zeilen: 4 }]],
+    { datum: heute(), zeit: hh, techniker: S.benutzer?.name || '', vorgang: el.dataset.phase || '', anlage: el.dataset.anlage || F.meineAnlage(au) || '-' }, 'be-')}</div>`, {
     beiOk: d => { pflicht(d); const x = lesen(d), t = String(x.text || '').trim().slice(0, 5000); if (!t) throw new Error('Bitte einen Text eingeben.');
-      speichere('auftrag', au.id, { ['be_' + uid()]: { datum: x.datum, zeit: x.zeit || '', techniker: x.techniker, text: t, ...(x.vorgang ? { vorgang: x.vorgang } : {}), von: S.benutzer?.name || '' } }); }
+      speichere('auftrag', au.id, { ['be_' + uid()]: { datum: x.datum, zeit: x.zeit || '', techniker: x.techniker, text: t, ...(x.vorgang ? { vorgang: x.vorgang } : x.anlage && x.anlage !== '-' ? { anlage: x.anlage } : {}), von: S.benutzer?.name || '' } }); }
   });
   if (ok) UI.neuZeichnen();
 };
@@ -289,7 +296,7 @@ function uebersicht(c, au, P, AB) {
       <dt>Objekt</dt><dd>${OB.length ? OB.map(o => `<a href="#/objekt/${esc(o.id)}">${esc(o.name)}</a>`).join(', ') : '–'}</dd>
       <dt>Anlagen</dt><dd>${AN.length ? AN.map(a => `<a href="#/anlage/${esc(a.id)}">${esc(F.anlageTitel(a))}</a>`).join('<br>') : '–'}</dd>
       <dt>Ansprechpartner</dt><dd>${kontakte ? `<ul class="schlicht">${kontakte}</ul>` : leer(au.ansprechpartner)}</dd>
-      <dt>Datum</dt><dd>${au.datum ? de(au.datum) : '–'}</dd>${(() => { const q = { kunde: F.auftragskundeVon(au), auftrag: au, objekt: F.objektVon(hol(F.auftragAnlagen(au)[0])) }, z = BU.fahrzoneFuer(q), k = BU.fahrzoneQuelle(q); return `<dt>Fahrzone</dt><dd id="au-fahrzone">${z ? `${esc(z)} <small class="mut">(${{ auftrag: 'im Auftrag überschrieben', objekt: 'aus Objekt', kunde: 'aus Kunde' }[k] || ''})</small>` : '–'}</dd>`; })()}<dt>Techniker</dt><dd>${leer(au.techniker)}</dd>${au.projektleiter ? `<dt>Projektleiter</dt><dd>${esc(au.projektleiter)}</dd>` : ''}<dt>Status</dt><dd id="au-status">${stEd ? `<select data-c="auStatus" data-id="${esc(au.id)}" aria-label="Status des Auftrags">${[...(SL.includes(au.status) || !au.status ? [] : [au.status]), ...SL].map(x => `<option ${x === au.status ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>${weiter ? ` <button type="button" class="b klein" data-a="auStatusWeiter" data-id="${esc(au.id)}" title="Stand weiterschalten">→ ${esc(weiter)}</button>` : ''}` : leer(au.status)}</dd>${(au.prioritaet === 'Hoch' || au.prioritaet === 'Mittel') || au.frist ? `<dt>Priorität</dt><dd>${au.prioritaet === 'Hoch' || au.prioritaet === 'Mittel' ? `<span class="marke ${au.prioritaet === 'Hoch' ? 'rot' : 'gelb'}">Priorität ${esc(au.prioritaet)}</span>` : ''}${(au.prioritaet === 'Hoch' || au.prioritaet === 'Mittel') && au.frist ? ' · ' : ''}${au.frist ? `Frist ${de(au.frist)}` : ''}</dd>` : ''}<dt>Dokumentation</dt><dd>${ABL.ablageZeile(au, ed)}</dd></dl>
+      <dt>Datum</dt><dd>${au.datum ? de(au.datum) : '–'}</dd>${(() => { const q = { kunde: F.auftragskundeVon(au), auftrag: au, objekt: F.objektVon(hol(F.auftragAnlagen(au)[0])) }, z = BU.fahrzoneFuer(q), k = BU.fahrzoneQuelle(q); return `<dt>Fahrzone</dt><dd id="au-fahrzone">${z ? `${esc(z)} <small class="mut">(${{ auftrag: 'im Auftrag überschrieben', objekt: 'aus Objekt', kunde: 'aus Kunde' }[k] || ''})</small>` : '–'}</dd>`; })()}<dt>Techniker</dt><dd id="au-techniker">${technikerText(au) || '–'}</dd>${au.projektleiter ? `<dt>Projektleiter</dt><dd>${esc(au.projektleiter)}</dd>` : ''}<dt>Status</dt><dd id="au-status">${stEd ? `<select data-c="auStatus" data-id="${esc(au.id)}" aria-label="Status des Auftrags">${[...(SL.includes(au.status) || !au.status ? [] : [au.status]), ...SL].map(x => `<option ${x === au.status ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>${weiter ? ` <button type="button" class="b klein" data-a="auStatusWeiter" data-id="${esc(au.id)}" title="Stand weiterschalten">→ ${esc(weiter)}</button>` : ''}` : leer(au.status)}</dd>${(au.prioritaet === 'Hoch' || au.prioritaet === 'Mittel') || au.frist ? `<dt>Priorität</dt><dd>${au.prioritaet === 'Hoch' || au.prioritaet === 'Mittel' ? `<span class="marke ${au.prioritaet === 'Hoch' ? 'rot' : 'gelb'}">Priorität ${esc(au.prioritaet)}</span>` : ''}${(au.prioritaet === 'Hoch' || au.prioritaet === 'Mittel') && au.frist ? ' · ' : ''}${au.frist ? `Frist ${de(au.frist)}` : ''}</dd>` : ''}<dt>Dokumentation</dt><dd>${ABL.ablageZeile(au, ed)}</dd></dl>
     ${PT.kennzahlZeile('au-kennzahlen', [['stunden', komma(K.stunden, 2), 'h', 'h', `#/auftrag/${au.id}/zeiten`], ['material', K.positionen, 'Material', 'Material', `#/auftrag/${au.id}/material`], ['nachweis', K.offeneNachweise, 'noch nachzuweisen', 'noch nachzuweisen', `#/auftrag/${au.id}/zeiten`],
       ['aufgaben', K.aufgabenOffen, 'Aufgabe offen', 'Aufgaben offen', `#/auftrag/${au.id}/aufgaben`], ...(K.aufgabenUeberfaellig ? [['ueberfaellig', K.aufgabenUeberfaellig, 'überfällig', 'überfällig', `#/auftrag/${au.id}/aufgaben`, true]] : []), ['dokumente', K.dokumente, 'Dokument', 'Dokumente', `#/auftrag/${au.id}/dokumente`], ['maengel', K.maengelOffen, 'Mangel offen', 'Mängel offen', maengelZiel(au, P), true]])}
     ${zeitenFuer('auftrag', au.id)}

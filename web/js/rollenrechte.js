@@ -1,5 +1,6 @@
-// BMA Servicebuch – Rollen und Vorgaben je Rolle (20.12.2026), ohne Imports.
+// BMA Servicebuch – Rollen und Vorgaben je Rolle (20.12.2026); Import nur aus dem reinen Modul zuweisung.js.
 // Gleiche Werte wie server.py (ROLLEN, STUFE, VORGAENGE, TAETIGKEITEN, ROLLEN_VORGABE, STAMM_RECHTE, STAMM_ANLAGE, STAMM_FREI, DOK_RECHTE, ABMELDEN_MIN); tests/rollenrechte_test.mjs vergleicht beide.
+import { alle } from './zuweisung.js';
 
 /** Rollen in der Reihenfolge der Auswahl. Der Monteur steht auf der Stufe des Technikers; was er tun darf, bestimmen die Vorgaben der Rolle. */
 export const ROLLEN = ['Benutzer', 'Monteur', 'Techniker', 'Projektleiter', 'Administrator'];
@@ -139,12 +140,12 @@ export function fotofrist(ich, einstellung = null) {
 }
 /** Namen eines Felds (Text mit Kommas oder Liste) als Schlüssel; schl = Schlüsselfunktion (personen.js bzw. stamm.py) */
 export const namenVon = (v, schl) => [].concat(v ?? []).flatMap(x => String(x ?? '').split(',')).map(x => schl(x.trim())).filter(Boolean);
-/** Zuständig für einen Auftrag (21.12.2026): als Projektleiter oder Techniker des Auftrags eingetragen oder Techniker einer seiner Phasen.
+/** Zuständig für einen Auftrag (21.12.2026): als Projektleiter oder Techniker des Auftrags eingetragen, einer seiner Anlagen zugewiesen, hauptzuständig (29.12.2026) oder Techniker einer seiner Phasen.
  *  meine = Namensschlüssel des Kontos (Name und Schreibweisen), phasen = Einsätze und Prüfungen mit auftrag = au.id – wie auftrag_zustaendig in server.py */
 export function zustaendig(au, phasen, meine, schl) {
   if (!au) return false;
   const M = new Set(meine), trifft = v => namenVon(v, schl).some(n => M.has(n));
-  return trifft(au.projektleiter) || trifft(au.techniker) || (phasen || []).some(p => trifft(p.techniker));
+  return trifft(au.projektleiter) || trifft(alle(au)) || (phasen || []).some(p => trifft(p.techniker));
 }
 /** Vorgang zugewiesen? Zuständig für den Auftrag; ein interner Auftrag entsteht mit dem Vorgang selbst und zählt nur, wenn dort schon ein anderer eigener
  *  Vorgang liegt (Folgeschritt). ausser = Kennung des Vorgangs, um den es geht – wie vorgang_zugewiesen in server.py */
