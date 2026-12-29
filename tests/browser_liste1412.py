@@ -64,7 +64,7 @@ try:
             pg.unroute("**/api/dateien/**")
         if teil("leiste"):
             # A3 – Leiste der Sammelaktionen: Auswahl → Bearbeiten → Löschen (ganz rechts, abgesetzt)
-            pg.goto(U.host + "/#/anlage/a1/technik"); pg.wait_for_selector("#mg-auswahl")
+            pg.goto(U.host + "/#/anlage/a1/technik/gruppen"); pg.wait_for_selector("#mg-auswahl")
             N = [x.strip() for x in pg.locator("#mg-auswahl .mgl-name").all_inner_texts()]
             L.pruefe(N == ["Auswahl", "Bearbeiten", "Löschen"], "Leiste: Abschnitte Auswahl, Bearbeiten, Löschen in dieser Reihenfolge", N)
             B = pg.locator("#mg-auswahl [data-a=mgAktion]").evaluate_all("L => L.map(b => [b.dataset.w, !!b.closest('.mgl-bearb')])")

@@ -252,9 +252,9 @@ try:
             # IBN › Geräte: Kategorie und Typ wie in der Anlagentechnik
             pid = ibn_starten(pg, "a4")
             ibn_zu(pg, "anlage"); pg.wait_for_selector("#ia-reiter"); reiter_klicken(pg, '#ia-reiter [data-r="geraeteliste"]'); pg.wait_for_selector('.sl[data-liste="geraeteliste"]')
-            th = pg.locator('.sl[data-liste="geraeteliste"] .sl-kopfzeile span').all_inner_texts(); tx = pg.inner_text('.sl[data-liste="geraeteliste"] .sl-liste')
-            L.pruefe(th[:3] == ["Gerät", "Hersteller und Typ", "Anzahl"], "IBN › Geräte: Spalten Gerät (mit Kategorie), Hersteller und Typ, Anzahl", th)
-            L.pruefe("Feuerwehrperipherie" in tx and "FBF 4000" in tx and "Bedienfeld <b>Ost</b>" in tx and "Netzteil" in tx, "IBN › Geräte: Kategorie (mit Unterart) und Typ je Zeile, maskiert", tx)
+            th = pg.locator('.sl[data-liste="geraeteliste"] .sl-kopfzeile span').all_inner_texts(); tx = pg.inner_text('.sl[data-liste="geraeteliste"]')
+            L.pruefe(th[:5] == ["Art", "Hersteller", "Typ", "Bezeichnung", "Anzahl"], "IBN › Geräte: Spalten wie im Geräteverzeichnis", th)
+            L.pruefe("Feuerwehrperipherie" in tx and "FBF 4000" in tx and "Bedienfeld <b>Ost</b>" in tx and "Netzteil" in tx, "IBN › Geräte: nach Kategorie geordnet, Typ und Bezeichnung je Zeile, maskiert", tx)
         if teil("steuervorschlag"):
             # Liste 14.12.2026 (E4): Inspire-Zip in laufender IBN → Vorschlag Steuergruppen und Geräte aus dem Import, erst „Übernehmen“ (bis P2.3 „Freigeben“) legt Steuergruppen an
             pg.set_viewport_size({"width": 390, "height": 900})

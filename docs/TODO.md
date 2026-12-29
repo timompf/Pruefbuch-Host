@@ -4,6 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
+- Geräte wie im Geräteverzeichnis erfassen, Prüfpunkte nach Geräten (29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-geraetetabelle-design.md`, Branch `claude/project-thread-6qh5z5`): umgesetzt – **Claude**, Durchsicht – **Timon**.
 - Steuerungen und Steuergruppen ausbauen (29.12.2026, Entwürfe `docs/superpowers/specs/2026-12-29-steuergruppen-design.md` und `2026-12-29-anlage-anlegen-design.md`, Branch `claude/project-thread-148cch`): umgesetzt – **Claude**. Importe mit echten Exporten aller vier Hersteller geprüft. Offen: Anlagen prüfen, deren Melder aus Hekatron-Teilnehmerdaten (XML) stammen (Nummern waren um 1 zu niedrig) – **Timon**.
 - Terminarten, mehrtägige Termine und Rückfragen (28.12.2026): umgesetzt mit Version 1.30.0, Durchsicht – **Timon**.
 - https ist Pflicht (28.12.2026): umgesetzt mit Version 1.30.0. Am echten Server zu prüfen – **Timon**: gekoppeltes Handy wechselt von selbst, Browser am Büro-PC.

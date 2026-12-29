@@ -12,7 +12,7 @@ try:
         b, pg = browser(U, p)
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("h1")
         pid = ibn_starten(pg)
-        ibn_zu(pg, "anlage"); pg.wait_for_selector("#ia-matrix")
+        ibn_zu(pg, "anlage"); pg.click('#ia-reiter [data-r="mg"]'); pg.wait_for_selector("#ia-matrix")
 
         def importieren(datei):
             pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", os.path.join(BSP, datei))

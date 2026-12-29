@@ -15,7 +15,7 @@ try:
         pg.wait_for_selector("#ph-abschnitte a")   # 16.12.2026 (1.0a): IBN als Phase des internen Auftrags
         nav = " ".join(pg.locator("#ph-abschnitte a").evaluate_all("l => l.map(e => e.textContent)"))
         L.pruefe(all(x in nav for x in ("Angaben", "Anlage", "Bericht")), "Abschnitte Angaben (bisher „Überblick“, Auftragskette Stufe 1 (19.12.2026, gewollte Änderung)) · Anlage · Bericht vorhanden", nav)
-        ibn_zu(pg, "anlage"); pg.wait_for_selector("#ia-matrix")
+        ibn_zu(pg, "anlage"); pg.click('#ia-reiter [data-r="mg"]'); pg.wait_for_selector("#ia-matrix")
         L.pruefe(pg.locator('#ia-matrix .mzeile[data-mg="1"] .marke').first.inner_text() == "Bestand", "MG 1 mit Marke „Bestand“")
         L.pruefe(pg.locator('#ia-matrix .mz.ent-bestand').count() == 3, "drei Bestandsmelder gesperrt")
         pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #mw-bis", "4"); ok(pg)

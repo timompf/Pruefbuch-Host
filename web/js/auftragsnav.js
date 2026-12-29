@@ -57,9 +57,9 @@ export function kopf(G) {
 }
 /** Handy: Zeile „wo bin ich – Abschnitte ›“, öffnet die Navigation (nav = Kennung) als Schublade; auch für die Einstellungen (21.12.2026) */
 export const handyZeile = ({ klein = '', gross = '', zeichen = '', stand = '', wort = 'Abschnitte', nav = 'au-ablauf', ziel = '' }) =>
-  `<div class="an-handy" id="an-handy"><button type="button" class="an-auf" data-a="navAuf" aria-controls="${esc(nav)}" aria-expanded="false" aria-label="${esc(wort)} öffnen: ${esc(ziel || `${klein} › ${gross}`)}">`
+  `<div class="an-handy" id="an-handy"><button type="button" class="an-auf" data-a="navAuf" aria-controls="${esc(nav)}" aria-expanded="false" aria-label="${esc([klein, gross, ziel && ziel !== gross && ziel !== `${klein} › ${gross}` ? `(${ziel})` : ''].filter(Boolean).join(' '))} ${esc(wort)} öffnen">`
     + `<span class="an-symbol" aria-hidden="true">${SYMBOL}</span>`
-    + `<span class="an-wo"><small${stand ? ` data-stand="${esc(stand)}"` : ''}>${zeichen ? `<span class="al-z">${esc(zeichen)}</span> ` : ''}${esc(klein)}</small><b>${esc(gross)}</b></span>`
+    + `<span class="an-wo"><small${stand ? ` data-stand="${esc(stand)}"` : ''}>${zeichen ? `<span class="al-z" aria-hidden="true">${esc(zeichen)}</span> ` : ''}${esc(klein)}</small><b>${esc(gross)}</b></span>`
     + `<span class="an-mehr" aria-hidden="true">${esc(wort)} ${PFEIL}</span></button></div>`
     + `<div class="an-schleier" data-a="navZu" hidden></div>`;
 /** HTML der Leiste. merk: gemerkter Klappzustand; neu: „＋ Schritt anlegen“ */
