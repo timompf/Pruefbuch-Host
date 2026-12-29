@@ -155,7 +155,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Netzteil-Dialog:** drei Abschnitte (Netzteil, Akku, Überbrückung), seltene Angaben eingeklappt, Ergebnis fest über den Knöpfen. Umsetzung: `web/js/netzdialog.js`.
 
 ### 29.12.2026 – Notizen
-- **Notizen und Bemerkungen sind in jedem Schritt eines Vorgangs erreichbar.** Notizen sind nur für einen selbst, Bemerkungen kommen wahlweise ins Protokoll. Umsetzung: `web/js/notizenui.js`; „nur für mich“ setzt der Server durch (Art `eigennotiz`).
+- **Notizen und Bemerkungen sind in jedem Schritt eines Vorgangs erreichbar.** Notizen „Intern“ sehen alle Kollegen, die den Auftrag sehen, sie kommen nie ins Protokoll; Bemerkungen kommen wahlweise ins Protokoll. Umsetzung: `web/js/notizenui.js`; „Intern“ steht als `no_<id>` (Art `intern`) am Auftrag.
 
 ### 29.12.2026 – Darstellung der Aufträge
 - **Notizen liegen beim Auftrag,** nicht in einem seiner Schritte: ein Punkt „Notizen“ in der Gruppe „Auftrag“ für alle Einträge. Der Knopf „Notizen“ im Kopf jedes Schritts bleibt.

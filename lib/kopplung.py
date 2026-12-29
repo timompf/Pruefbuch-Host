@@ -1354,11 +1354,6 @@ def geraet_koppeln(x, sitzung=None):
     gleicher_server = m_hol("hub_kennung") == r.get("kennung")
     with S.schreib_sperre:
         if not gekoppelt() and T.offen():        # bisher eigenständig genutzt: der vorhandene Bestand geht an den Server (soweit das gebundene Konto es darf)
-            if sitzung:      # Notizen „nur für mich“ dessen, der koppelt, gehören künftig seinem Konto am Server
-                for r0 in d.execute("SELECT id,d FROM daten WHERE art='eigennotiz'").fetchall():
-                    x0 = json.loads(r0["d"])
-                    if x0.get("konto") == sitzung["id"]:
-                        d.execute("UPDATE daten SET d=? WHERE id=?", (json.dumps(dict(x0, konto=r["benutzer"]["id"]), ensure_ascii=False), r0["id"]))
             for r0 in d.execute("SELECT id,art,d,weg FROM daten ORDER BY v").fetchall():
                 d.execute("INSERT INTO hub_aus(id,art,felder,weg,extra) VALUES(?,?,?,?,?)", (r0["id"], r0["art"], r0["d"], r0["weg"], None))   # Bestand: ohne Kennzeichen, gelöscht bleibt gelöscht
         kennwoerter_merken(r["token"], r.get("dtoken"))

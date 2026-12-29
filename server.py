@@ -81,7 +81,6 @@ SCHREIBEN = {
     "stammvorschlag": 1,              # Änderungsvorschläge zu Kunden-, Objekt- und Anlagendaten (21.12.2026), bestätigt von jemandem mit dem Stammdaten-Recht
     "notdienst": 2,                   # Notdienst, Grundplan (27.12.2026): Schreiben nach dem Recht „notdienst“ (VERW_SCHREIBEN), sehen dürfen alle
     "notdiensttausch": 1,             # Tausch, Übernahme, Vertretung: Anfrage und Antwort der Techniker (notdiensttausch_pruefen)
-    "eigennotiz": 1,                  # Notiz „nur für mich“ zu einem Vorgang oder Auftrag (29.12.2026): sehen und schreiben darf sie nur ihr Konto (eigennotiz_pruefen)
     "person": 2,                      # Technikerverwaltung: Personen (Name, Schreibweisen, Zusammenführung), ohne Anlagenbezug wie `wiki` (Liste 14.12.2026)
 }
 IMPORTPROTOKOLL = "importlog"         # Einstellung „Importprotokoll“: schreibt schon der Projektleiter (Import ab Projektleiter), löschen nur der Administrator
@@ -898,7 +897,7 @@ def stamm_pruefen(art, felder, alt=None):
                 raise Fehler(400, "Ungültige Verbindung zwischen Kunde und Objekt.")
 
 
-TEXT_ARTEN = ("mangel", "auftrag", "notiz", "termin", "aufgabe", "terminserie", "eigennotiz")
+TEXT_ARTEN = ("mangel", "auftrag", "notiz", "termin", "aufgabe", "terminserie")
 
 
 def felder_trennen(art, felder, alt=None):
@@ -919,27 +918,17 @@ def felder_trennen(art, felder, alt=None):
     return ok, ab
 
 
-def fremde_notiz(ich, r):
-    """Notiz „nur für mich“ eines anderen Kontos (r mit art und d): gilt überall als nicht vorhanden, auch für den Administrator und auch gelöscht."""
-    return r["art"] == "eigennotiz" and _json(r["d"], {}).get("konto") != ich["id"]
-
-
-def eigennotiz_pruefen(ich, row, felder):
-    """Schreiben und Löschen nur durch den Besitzer. Er steht mit dem Anlegen fest: das eigene Konto; eine Notiz unter fremdem Konto
-    (Abgleichsdatei eines Kollegen, zweites Konto im selben Browser) wird abgelehnt statt umgeschrieben. Rückgabe: Felder mit gesetztem Besitzer."""
-    if row and fremde_notiz(ich, row):
-        raise Fehler(403, "Diese Notiz gehört zu einem anderen Konto.")
-    if not row and felder.get("konto") not in (None, "", ich["id"]):
-        raise Fehler(403, "Diese Notiz gehört zu einem anderen Konto.")
-    ohne = {k: v for k, v in felder.items() if k != "konto"}
-    return ohne if row else dict(ohne, konto=ich["id"])
+def nicht_ausgeben(r):
+    """Notizen „nur für mich“ (Art eigennotiz) gab es nur in Testständen vom 29.12.2026, veröffentlicht nie: seitdem sind Notizen „Intern“ und stehen am Auftrag.
+    Vorhandene wurden privat geschrieben. Sie bleiben in der Datenbank, gehen aber an niemanden mehr."""
+    return r["art"] == "eigennotiz"
 
 
 def abgelehnt_ablegen(d, rid, art, abgelehnt, dd, wer, erg):
     """Abgelehnte Felder einer sonst übernommenen Änderung unter Einstellungen › Geräte & Abgleich › Konflikte aufheben (verworfen = Wert des Geräts,
     behalten = Stand des Servers) und im Ergebnis nennen („abgelehnt“: [{feld, fehler}]), damit das Gerät es meldet. Erst nach dem
     Schreiben: wird die Änderung vorher noch abgelehnt, entsteht kein Konflikt zu einer Änderung, die es nicht gibt."""
-    for k, v, _t in abgelehnt if art != "eigennotiz" else []:      # Konflikte sieht der Projektleiter
+    for k, v, _t in abgelehnt:
         d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
                   (rid, art, k, json.dumps(v, ensure_ascii=False)[:200000], json.dumps(dd.get(k), ensure_ascii=False)[:200000], wer, jetzt()))
     if abgelehnt:
@@ -1762,8 +1751,6 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
         alt_s = _json(row["d"], {}) if row else {}
         if stamm_betroffen(art, alt_s, felder, weg or not row or bool(row["weg"])):
             raise Fehler(403, "%s ist für dich nicht freigegeben." % STAMM_RECHTE[art], {"ablegen": True} if row and felder and not weg else None)
-    if art == "eigennotiz":
-        felder = eigennotiz_pruefen(ich, row, felder)
     if art == "stammvorschlag":
         stammvorschlag_pruefen(d, ich, row, felder, weg, sicht(d, ich))
     if art == "einstellung" and rid == "notdienst" and not weg and not all(ND.einstellung_ok(k, v) for k, v in felder.items()):
@@ -1948,7 +1935,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
                               (rid, art, k, json.dumps(verworfen, ensure_ascii=False), json.dumps(behalten, ensure_ascii=False), wer, jetzt()))
                 if streit:
                     konflikt.append(k)
-            elif fv.get(k, 0) > basis and dd.get(k) != v and k not in vom_server and art != "eigennotiz":      # eigene Notiz: die spätere Fassung gilt
+            elif fv.get(k, 0) > basis and dd.get(k) != v and k not in vom_server:
                 konflikt.append(k)
                 d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
                           (rid, art, k, json.dumps(dd.get(k), ensure_ascii=False), json.dumps(v, ensure_ascii=False), wer, jetzt()))
@@ -2004,7 +1991,7 @@ def konflikt_ablegen(d, a, e, von, ohne_datensatz=False):
         return
     alt = d.execute("SELECT art,d FROM daten WHERE id=?", (a["id"],)).fetchone()
     if a.get("art") == "eigennotiz" or (alt and alt["art"] == "eigennotiz"):
-        return      # Notiz „nur für mich“: die Konflikte sieht der Projektleiter
+        return      # Teststand mit Notizen „nur für mich“: die Konflikte sieht der Projektleiter
     if not alt and not ohne_datensatz:
         return
     dd = _json(alt["d"], {}) if alt else {}
@@ -2735,7 +2722,7 @@ class Handler(BaseHTTPRequestHandler):
             r = d.execute("SELECT id,art,d,v,weg,anlage FROM daten WHERE id=?", (teile[1],)).fetchone()
             if r:
                 V = sicht(d, ich)   # Einschränkungen wie im Abgleich: Unsichtbares gilt als nicht vorhanden
-                if fremde_notiz(ich, r) or (r["art"] == "klaerung" and not klaerung_sichtbar(ich, V)):
+                if nicht_ausgeben(r) or (r["art"] == "klaerung" and not klaerung_sichtbar(ich, V)):
                     r = None
                 elif V is not None:
                     ob, ku = sicht_filter(d, V, ich)
@@ -2773,7 +2760,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.antwort(200, {"liste": [{"name": f, "groesse": os.path.getsize(os.path.join(ziel_dir, f))} for f in l]})
         if a == "export" and m == "GET":
             self.darf_recht(ich, "sicherung", voll=True)
-            rows = db().execute("SELECT id,art,d,v,weg FROM daten WHERE art<>'eigennotiz' ORDER BY id").fetchall()      # Notizen „nur für mich“ bleiben beim Konto
+            rows = db().execute("SELECT id,art,d,v,weg FROM daten WHERE art<>'eigennotiz' ORDER BY id").fetchall()      # siehe nicht_ausgeben
             daten = [{"id": r["id"], "art": r["art"], "d": json.loads(r["d"]), "weg": bool(r["weg"])} for r in rows]
             verlauf(ich["name"], "Export")
             return self.antwort(200, {"app": "BMA Servicebuch", "version": VERSION, "erstellt": jetzt(), "daten": daten},
@@ -2982,7 +2969,7 @@ class Handler(BaseHTTPRequestHandler):
             zuletzt_v = r["v"]
             if nur and not ((nur == "stamm" and r["art"] in K.STAMM_ARTEN) or r["anlage"] in voll or (r["art"] == "anlage" and r["id"] in voll)):
                 continue
-            if fremde_notiz(ich, r) or (r["art"] == "klaerung" and not kl_ok):
+            if nicht_ausgeben(r) or (r["art"] == "klaerung" and not kl_ok):
                 continue
             if V is not None:
                 a = r["art"]
@@ -3676,7 +3663,7 @@ class Handler(BaseHTTPRequestHandler):
         for rec in x["daten"]:
             if not isinstance(rec, dict) or rec.get("art") not in ARTEN or not isinstance(rec.get("id"), str) or not ID_OK.match(rec["id"]) or not isinstance(rec.get("d"), dict):
                 continue
-            if rec.get("weg") or rec["art"] == "eigennotiz":      # eigene Notizen hängen am Konto dieses Servers
+            if rec.get("weg"):
                 continue
             felder = {k: v for k, v in rec["d"].items() if FELD_OK.match(k)}
             gueltig.append({"id": rec["id"], "art": rec["art"], "basis": 0, "felder": felder})

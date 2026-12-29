@@ -19,7 +19,7 @@ Je Auftrag eine Zeile, Verwaltung unter „⋯“, am Handy Karten; der Knopf �
 ## 4 Schritte
 - Kopf am PC einzeilig; Kunde und Techniker im Hinweistext und hinter „Kunde“.
 - Prüfpunkte im Auftrag: Abschnitt oben wählen statt Seitenleiste (nie drei Spalten).
-- Notizen: Abschnitt `#/auftrag/<id>/notizen` für alle Einträge; „Gehört zu“ wählt Auftrag oder Schritt. Alte Adressen (`…/phase-<id>/notizen`, `…/bemerkungen`) führen dorthin. Der Knopf im Schrittkopf bleibt, ebenso „Bemerkungen fürs Protokoll“ im Bericht. Das Datenmodell ändert sich nicht.
+- Notizen: Abschnitt `#/auftrag/<id>/notizen` für alle Einträge; „Gehört zu“ wählt Auftrag oder Schritt. Alte Adressen (`…/phase-<id>/notizen`, `…/bemerkungen`) führen dorthin. Der Knopf im Schrittkopf bleibt, ebenso „Bemerkungen fürs Protokoll“ im Bericht. „Intern“ statt „nur für mich“ (Vorgabe Timon, 29.12.2026): siehe Nachtrag in `2026-12-29-notizen-schritte-design.md`.
 
 ## 5 Zeiten und Material am Handy
 Eine Buchung = eine Zeile, Haken 44 × 44 px, Einzelheiten und Löschen im Dialog.
