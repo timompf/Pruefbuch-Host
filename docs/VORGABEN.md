@@ -131,6 +131,9 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Ein Ereignis = ein Termin,** auch über mehrere Tage (`datum` bis `bisDatum`).
 - **Rückfragen:** ab 10 h Arbeitszeit am Tag und beim Anlegen eines schon abgeschlossenen Auftrags.
 
+### 29.12.2026 – Mein Bereich
+- **Nur der Auftrag, nicht jeder Vorgang:** „Mein Bereich“ zeigt je Auftrag einen Eintrag; Vorgänge und Aufgaben stehen darin, nicht als eigene Einträge. Umsetzung: `web/js/meinliste.js`.
+
 ### 27.12.2026 – Notdienst
 - **Notdienste stehen überall nur mit Wochentag und Datum da** („Fr 15.01. bis Fr 22.01.2027“). Die Uhrzeit entfällt für gewöhnlich; sie steht nur in den Einzelheiten des Dienstes, in den Einstellungen und bei einer Übergabe, die von der üblichen abweicht. Umsetzung: `spanne()` in `web/js/notdienst.js`.
 - **Abläufe mit mehreren Entscheidungen führen** (Beispiel Notdienst tauschen): eine Frage je Schritt, Leiste mit den Schritten, bisherige Auswahl sichtbar, am Ende eine Zusammenfassung. Umsetzung: `web/js/notdienstwechsel.js`.

@@ -1000,7 +1000,12 @@ dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wi
 .vo-zeiten tr.fehlerhaft td{background:var(--rot-h)}
 /* Mein Bereich (#/mein, Liste 14.12.2026): Abschnitte als Karten, am PC zweispaltig, am Handy untereinander */
 .mein-raster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:4px 14px;align-items:start}
-.mein-teil{min-width:0}.mein-teil[data-teil="vorgaenge"]{grid-column:1/-1}
+.mein-teil{min-width:0}.mein-teil[data-teil="auftraege"]{grid-column:1/-1}
+.mein-auftraege>li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,19rem) 8.5rem 13rem;gap:2px 14px;align-items:center}
+.ma-titel .marke{vertical-align:middle}.ma-schritt{font-weight:600}.mein-auftraege .heute-kette{white-space:nowrap}
+@media (max-width:960px){.mein-auftraege>li{grid-template-columns:minmax(0,1fr) auto}.ma-titel,.ma-schritte{grid-column:1/-1}.ma-frist:empty{display:none}}
+@media (min-width:1300px){.mein-teil[data-teil="kunden"]{grid-column:2/-1}}
+.mein-aufgaben{list-style:none;margin:2px 0 0;padding:0 0 0 12px;border-left:2px solid var(--linie)}.mein-liste .mein-aufgaben li{padding:3px 0;border-top:0}
 .mein-kopf{display:flex;align-items:center;justify-content:space-between;gap:8px}.mein-kopf h2{margin:4px 0}
 .mein-liste{list-style:none;margin:0;padding:0}.mein-liste li{padding:7px 0;border-top:1px solid var(--linie);overflow-wrap:anywhere}.mein-liste li:first-child{border-top:0}
 .mein-kunden{display:flex;flex-wrap:wrap;gap:4px 14px}.mein-kunden li{border-top:0;padding:3px 0}

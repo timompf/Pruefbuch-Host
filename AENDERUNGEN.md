@@ -5,6 +5,13 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### „Mein Bereich“: ein Eintrag je Auftrag (29.12.2026)
+- **„Meine Vorgänge“ entfällt.** „Meine Aufträge“ zeigt je Auftrag genau eine Zeile: Schritte mit Stand, laufender Schritt, Ablaufstand, Frist. Der Klick auf die Zeile öffnet den Auftrag. Suche und Filter sind dorthin gewandert.
+- Wartungen und Einsätze ohne Auftrag stehen als eine Zeile, z. B. „Wartung – BMZ Halle“.
+- **Dringend:** Fällige Aufgaben stehen unter ihrem Auftrag statt als eigene Einträge.
+- Filter „Stand“ nutzt dieselben Namen wie die Marke am Auftrag (in Arbeit, pausiert, geplant, fertig gemeldet).
+- Dateien: `web/js/meinliste.js`, `web/js/meinbereich.js`, `web/js/heute.js`, `web/app.css`, `web/wiki.json`. Tests: `meinliste_test`, `browser_mein`, `browser_fertigmelden`, `browser_auftrag_einheitlich`
+
 ## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
 
 **Diese Version noch einmal von Hand installieren: zuerst der Server, danach App und Laptops.** Ab dann aktualisieren sich alle selbst, sobald eine Version freigegeben ist.
