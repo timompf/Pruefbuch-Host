@@ -23,7 +23,7 @@ import * as SMU from './steuermatrixui.js';
 import * as SMX from './steuermatrix.js';
 import { plausOffen, plausAnlage, plausNetz, plausHtml } from './plaus.js';
 import { revMarke, inRev } from './revision.js';
-import { steuerAusGeraet, istUeGeraet, hauptzentraleSetzen, zentraleFelder, istBaugruppe, znrVon } from './geraete.js';
+import { steuerAusGeraet, istUeGeraet, hauptzentraleSetzen, zentraleFelder, istBaugruppe, istZentrale, znrVon } from './geraete.js';
 import { modulAdresse, modulOffen, tnAusPruefung, tnFelder, ringeZuFeldern } from './blockschaltbild.js';
 import * as RA from './ringabgleich.js';
 import { teilnehmerQuelle } from './ringquelle.js';
@@ -34,6 +34,9 @@ import * as SA from './steuerarten.js';
 import * as SD from './steuerdialog.js';
 import * as SL from './steuerliste.js';
 import * as AL from './anlagelisten.js';
+import * as NZ from './netzzentrale.js';
+import * as PG from './punktgeraete.js';
+import * as GT from './geraetetabelle.js';
 const PLAUS_AUF = new Set();
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.plaus) d.open ? PLAUS_AUF.add(d.dataset.plaus) : PLAUS_AUF.delete(d.dataset.plaus); }, true);
 
@@ -222,6 +225,7 @@ A.anlAendern = async () => {
 function technik(c, a, unter) {
   const t = F.typInfo(a.typ);
   const teile = [];
+  teile.push(['geraeteliste', GT.reiterTitel(t)]);   // Vorgabe Timon 29.12.2026: ganz links – hier wird die Anlage aus ihren Geräten zusammengestellt
   teile.push(['import', 'Import & Zentrale']);   // Import & Zentrale (20.12.2026): Import an der Anlage ohne Vorgang (kleinere Änderungen)
   if (t.melder) teile.push(['gruppen', 'Meldegruppen und Melder']);
   if (t.melder) teile.push(['ringe', 'Ringe']);   // Lastenheft 16.12. (1.7): Ringliste der Anlage, nur Ansicht
@@ -231,14 +235,13 @@ function technik(c, a, unter) {
   if (t.netz) teile.push(['netz', 'Netzteile und Akkus']);
   for (const s of t.seiten) teile.push(['s:' + s.id, s.titel]);
   teile.push(['bereiche', 'Bereiche']);
-  teile.push(['geraeteliste', 'Geräteaufstellung']);
   if (F.fehlendePunkte(a, 'Wartung').length) teile.push(['ohne', 'Nicht vorhandene Prüfpunkte']);
-  const akt = teile.find(x => x[0] === unter) ? unter : teile[1]?.[0] || teile[0]?.[0];   // Standard bleibt der erste Fachteil (Import nur auf Wunsch)
+  const akt = teile.find(x => x[0] === unter) ? unter : teile[0][0];
   const nl = anlageNurLesen(a), kopf = F.darf(1) ? `<div class="titelzeile" id="an-technikkopf"><p class="mut">${nl ? 'Nur Ansicht – geändert wird über einen Vorgang.' : '<b>Ohne Vorgang freigegeben</b> (Administrator, nur diese Sitzung).'}</p>${F.startAuswahl('aenderung', a).ok || F.laufende().some(p => p.anlage === a.id) ? '<button class="b" data-a="anlAendern">✎ Ändern</button>' : ''}</div>` : '';
   c.innerHTML = `${kopf}<div class="unterreiter">${teile.map(([k, n]) => `<a href="#/anlage/${a.id}/technik/${encodeURIComponent(k)}" class="${k === akt ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</div><div id="tinhalt"></div>`;
   const z = $('#tinhalt');
-  if (akt === 'ohne') z.innerHTML = `<h2>Nicht vorhandene Prüfpunkte</h2><p class="mut">Diese Prüfpunkte erscheinen bei Wartung und Inspektion dieser Anlage nicht in der Liste; im Protokoll stehen sie als „Nicht vorhanden“. Ein Punkt kommt hierher, wenn er in einer Prüfung auf „Nicht vorhanden“ gesetzt wird.</p>
-    <ul class="schlicht fehlend">${F.fehlendePunkte(a, 'Wartung').map(x => `<li><span>${esc(x.n)}</span>${x.grund === 'ue' ? '<small class="mut">keine Übertragungseinrichtung</small>' : technikEd(a) ? `<button class="b mini" data-a="anlOhneWeg" data-id="${x.id}">wieder einblenden</button>` : ''}</li>`).join('')}</ul>`;
+  if (akt === 'ohne') z.innerHTML = `<div class="titelzeile"><h2>Nicht vorhandene Prüfpunkte</h2><a class="b" href="#/anlage/${a.id}/technik/geraeteliste">Zu den Geräten</a></div><p class="mut">In Prüfungen dieser Anlage ausgeblendet, dort einblendbar, im Protokoll „Nicht vorhanden“.</p>
+    <ul class="schlicht fehlend">${F.fehlendePunkte(a, 'Wartung').map(x => `<li><span>${esc(x.n)}<small class="mut">${esc(F.fehltText(x))}</small></span>${x.grund === 'ohne' && technikEd(a) ? `<button class="b mini" data-a="anlOhneWeg" data-id="${x.id}">wieder einblenden</button>` : ''}</li>`).join('')}</ul>`;
   else if (akt === 'import') import('./importzentrale.js').then(m => m.importZentraleAnsicht(z, { art: 'anlage', id: a.id }));
   else if (akt === 'ringe') ringeSeite(z, a);
   else if (akt === 'geraeteliste') geraeteliste(z, a);
@@ -549,24 +552,39 @@ function weitergabe(a, g, vorher = {}) {
   else if (s) { const id = 's' + Date.now().toString(36); z.steuer = [...(a.steuer || []), { id, ...s }]; g.steuerId = id; }
   return z;
 }
+/** Was ein neues Gerät an anderer Stelle ergänzt (Entwurf 29.12.2026, Gerätetabelle): internes Netzteil einer Zentrale, wieder gültige Prüfpunkte. netz: Netzteile des Vorgangs */
+export function ergaenzungen(a, g, netz = a.netz || []) {
+  const n = F.typInfo(a.typ).netz && F.notstromDa(a) ? PG.netzteilZu(g, netz, NZ.zentraleName(g, [g])) : null, gr = PG.gruppeVon(g);
+  return { netz: n && { id: uid('n'), ...n }, ohne: PG.ohneNachGeraet(a.ohne, [g]), keine: gr && a['glk_' + gr] ? 'glk_' + gr : '' };
+}
+const ergaenzen = (a, g) => { const e = ergaenzungen(a, g); return { ...(e.netz ? { netz: [...(a.netz || []), e.netz] } : {}), ...(e.ohne ? { ohne: e.ohne } : {}), ...(e.keine ? { [e.keine]: null } : {}) }; };
+/** nächste Zentralennummer für eine weitere Zentrale, sonst nichts */
+export const weitereZentrale = (g, L) => { const Z = NZ.zentralen(L); return istZentrale(g) && Z.length && !g.znr ? { znr: String(Math.max(...Z.map(x => +znrVon(x) || 1)) + 1) } : {}; };
+/** Gerät aus der Eingabezeile an die Anlage → Kennung */
+function geraetAnlegen(x) {
+  const a = hol(AID), L = a.geraeteliste || [], g0 = { ...geraetLesen(x), id: uid('g') }, g = { ...g0, ...weitereZentrale(g0, L) }, wg = weitergabe(a, g, {}), e = ergaenzen(a, g), L2 = hauptzentraleSetzen([...L, g]);
+  speichere('anlage', AID, { geraeteliste: L2, ...wg, ...e, ...(!a.hersteller && !a.modell ? zentraleFelder(a, L2) : {}) });
+  GT.melden(g, { netz: !!e.netz, punkte: !!e.ohne, ue: PG.ueFehltMeldung(g) }); return g.id;
+}
 /** Netzteil: Zahlenfelder und Zusammenhang der Angaben (auch im Entwurf eines Vorgangs) */
 export function netzPruefen(d, x, alt = {}) {   // alt: bisheriger Eintrag – unveränderte ältere Werte sperren das Speichern nicht
   AG.netzZahlen(Object.fromEntries(Object.entries(x).filter(([k, v]) => String(v ?? '') !== String(alt?.[k] ?? ''))));
   const da = AG.netzFragen(alt, heute()); for (const f of AG.netzFragen(x, heute())) if (!da.includes(f)) bestaetigen(d, f);
 }
 /** erstes Feld beim Neuanlegen (Fokus am PC) – Listen mit „Speichern und neu“ */
-export const AL_START = { netz: '#f-ort', steuer: '#f-gruppe', geraeteliste: '#f-kat', bereiche: '#f-name' };
+export const AL_START = { netz: '#f-ort', steuer: '#f-gruppe', geraeteliste: '#gd-art', bereiche: '#f-name' };
 export async function listenDialog(feld, titel, FELDER, i, vor = {}, dazu = {}) {   // vor: Vorbelegung eines neuen Eintrags · dazu: weitere Felder der Anlage, die mit dem Eintrag gespeichert werden
   const a = hol(AID), L = [...(a[feld] || [])], GR = a.geraeteliste || [], w0 = i >= 0 ? L[i] : vor, w = feld === 'netz' ? AL.netzWerte(w0, GR) : w0;
   const pruef = feld === 'netz' ? (x, d) => netzPruefen(d, x, w) : () => {};
   const gl = feld === 'geraeteliste', st = feld === 'steuer';
   const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}${st ? SD.steuerHtml(w, steuerRahmen(a, w)) : feld === 'netz' ? AL.gegliedert(AL.netzFelder(FELDER, GR), AL.NETZTEILE, w, felder) : `<div class="raster">${felder(FELDER, w)}</div>`}${feld === 'netz' ? netzRechnungHtml(w) : ''}${gl && F.typInfo(a.typ).steuer ? ueBlockHtml(w) : ''}`, { breit: st || feld === 'netz', start: i >= 0 ? '' : feld === 'steuer' && !w.nr ? '#f-nr' : AL_START[feld],
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button>${i < 0 && AL_START[feld] && !vor.marker ? AL.SPEICHERN_NEU : ''}<button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); let x = st ? SD.steuerLesen(d, w) : gl ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x, d); if (feld === 'netz') x = AL.netzZentralePruefen(x, w, GR, L); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; const neu = i >= 0 ? { ...w, ...x } : { ...vor, ...x }; if (gl) for (const f of ZF_SCHLUESSEL) if (!(f in x)) delete neu[f];   // geleerte Zusatzfelder (auch „Hauptzentrale“) entfallen
+    beiOk: d => { pflicht(d); let x = st ? SD.steuerLesen(d, w) : gl ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x, d); if (feld === 'netz') x = AL.netzZentralePruefen(x, w, GR, L); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }; if (gl && i < 0) { Object.assign(x, weitereZentrale(gx, L)); GT.eingabeLeeren('a:' + AID); } const wg = gl ? { ...weitergabe(a, gx, w), ...(i < 0 ? ergaenzen(a, gx) : {}) } : {}; if (gx.steuerId) x.steuerId = gx.steuerId; const neu = i >= 0 ? { ...w, ...x } : { ...vor, ...x }; if (gl) for (const f of ZF_SCHLUESSEL) if (!(f in x)) delete neu[f];   // geleerte Zusatzfelder (auch „Hauptzentrale“) entfallen
       if (i >= 0) L[i] = neu; else L.push(neu); const L2 = gl ? hauptzentraleSetzen(L, x.haupt ? x.id : null) : L;
       speichere('anlage', AID, { [feld]: L2, ...dazu, ...wg, ...(gl && x.haupt ? zentraleFelder(a, L2) : {}) }); }
   }, gl ? geraetSichtbar : st ? SD.steuerBinden : feld === 'netz' ? d => { netzRechnungBinden(d); AL.netzZentraleBinden(d, w, GR, L); } : null);
-  if (ok === 'weg' && await frage('Löschen', 'Eintrag wirklich löschen?', 'Löschen')) { L.splice(i, 1); speichere('anlage', AID, { [feld]: gl ? hauptzentraleSetzen(L) : L }); }
+  if (ok === 'weg' && await frage('Löschen', 'Eintrag wirklich löschen?', 'Löschen')) { const [weg] = L.splice(i, 1), N = a.netz || [], N2 = gl ? N.filter(n => !(n.zentrale && n.zentrale === weg.id && PG.netzteilLeer(n))) : N;   // von selbst ergänztes, leeres Netzteil geht mit
+    speichere('anlage', AID, { [feld]: gl ? hauptzentraleSetzen(L) : L, ...(N2.length < N.length ? { netz: N2 } : {}) }); }
   if (ok && ok !== 'weg' && gl && F.typInfo(a.typ).steuer) await ueSteuerungAnlage(w);
   if (ok) UI.neuZeichnen();
   if (ok === 'weiter') return listenDialog(feld, titel, FELDER, -1, AL.folge(feld, L.at(-1)));
@@ -599,7 +617,7 @@ A.steuerBearb = el => listenDialog('steuer', 'Steuergruppe bearbeiten', [], +el.
 A.steuerKopie = el => { const s = (hol(AID).steuer || [])[+el.dataset.i]; return s && listenDialog('steuer', 'Steuergruppe kopieren', [], -1, SD.steuerKopie(s)); };
 
 // --- Netzteile
-export const NFELD = () => [['ort', 'Standort / Bezeichnung', 'text', { pflicht: true }], ['hersteller', 'Hersteller', 'auswahl', { werte: geraetHersteller }],
+export const NFELD = () => [['ort', 'Standort / Bezeichnung', 'text', { pflicht: true }], ['hersteller', 'Hersteller', 'auswahl', { werte: GT.geraetHersteller }],
   ['typsuche', 'Typ suchen', 'text', { max: 60, platz: 'Typ, Bezeichnung oder Art.-Nr.' }],   // K3.3: wie im Geräte-Dialog
   ['typ', 'Typ', 'auswahl', { nach: { feld: ['hersteller', 'typsuche'], optionen: ({ hersteller, typsuche }) => typOptionen({ kat: 'netzteil', hersteller, typsuche }) } }], ['einbau', 'Einbaudatum Akku', 'datum'], ['akku', 'Akku-Hersteller', 'auswahl', { werte: F.akkuListe().map(h => h.n) }], ['akkutyp', 'Akkutyp', 'auswahl', { nach: { feld: 'akku', gruppen: F.akkuListe(), form: { name: h => h.n, werte: h => h.t.map(x => x.t) } } }], ['ah', 'Nennkapazität je Akku (Ah)', 'auswahl', { werte: F.akkuKapazitaeten() }],
   ['anz', 'Anzahl Akkus', 'zahl'], ['ub', 'Betriebsspannung (V)', 'wahl', { werte: ['12', '24'] }], ['bf', 'Bemessungsfaktor', 'wahl', { werte: ['1', '1,25'] }],
@@ -646,7 +664,7 @@ function netz(z, a) {
 const bearbKnopf = (ed, a, i, name, dazu = '') => ed ? `<button class="b mini" data-a="${a}" data-i="${i}"${dazu} aria-label="Bearbeiten: ${esc(name || 'Eintrag')}">Bearbeiten</button>` : '';
 /** 29.12.2026: mehrere Einträge auf einmal anlegen bzw. einen Eintrag kopieren */
 A.anMehrere = async el => { const l = el.dataset.l, a = hol(AID);
-  const n = await AL.mehrereAnlegen({ liste: l, da: a[l] || [], geraete: a.geraeteliste, kategorien: GKAT(), hersteller: geraetHersteller(), speichern: E => { const L = [...(hol(AID)[l] || []), ...E.map(x => ({ ...x, id: uid(l[0]) }))]; speichere('anlage', AID, { [l]: L }); } });
+  const n = await AL.mehrereAnlegen({ liste: l, da: a[l] || [], geraete: a.geraeteliste, kategorien: GKAT(), hersteller: GT.geraetHersteller(), speichern: E => { const L = [...(hol(AID)[l] || []), ...E.map(x => ({ ...x, id: uid(l[0]) }))]; speichere('anlage', AID, { [l]: L }); } });
   if (n) { toast(mehrzahl(n, 'Eintrag angelegt', 'Einträge angelegt')); UI.neuZeichnen(); } };
 A.anKopie = el => { const l = el.dataset.l, x = (hol(AID)[l] || [])[+el.dataset.i]; return x && listenDialog(l, l === 'netz' ? 'Netzteil kopieren' : 'Gerät kopieren', l === 'netz' ? NFELD() : GLF, -1, AL.kopie(l, x)); };
 A.netzNeu = () => listenDialog('netz', 'Netzteil anlegen', NFELD(), -1);
@@ -729,12 +747,6 @@ export const FBL = 'Feuerwehr-Blitzleuchte';
 const istFbl = b => /feuerwehr[-\s]?blitzleuchte/i.test(String(b ?? ''));
 /** Name der Kategorie eines Geräts; ohne kat „Sonstige“ */
 export const katName = g => (F.GERAETETYPEN.kategorien || {})[g?.kat || 'sonstige'] || 'Sonstige';
-/** Herstellerliste für Geräte und Netzteile: Auswahlliste „Hersteller“ plus Marken und unabhängige Hersteller der Typliste */
-export function geraetHersteller() {
-  const da = new Set(), r = [];
-  for (const h of [...F.herstellerListe(), ...Object.keys(F.GERAETETYPEN.marken || {}), ...(F.GERAETETYPEN.unabhaengig || [])]) { const m = String(h || '').trim(); if (m && !da.has(m.toLowerCase())) { da.add(m.toLowerCase()); r.push(m); } }
-  return r;
-}
 /** Typauswahl als Gruppen: zuerst die Marke, bei Feuerwehrperipherie danach „andere Hersteller“, eigene Typen bei ihrer Marke */
 export function typOptionen({ kat = '', unterart = '', hersteller = '', typsuche = '' } = {}) {   // P1.10: Typen erst ab Hersteller oder Suchtext
   const k = kat === 'sonstige' ? '' : kat, G = new Map();
@@ -750,7 +762,7 @@ export const ZFELDER = [['znr', 'Zentrale-Nr.', 'text', { max: 8, platz: '1' }],
   ['sn', 'Seriennummer', 'text', { max: 40 }], ['prod', 'Produktionsdatum', 'datum'], ['sw', 'SW-Version', 'text', { max: 40 }], ['haupt', 'Hauptzentrale des Objekts', 'check']];
 const ZF_SCHLUESSEL = ZFELDER.map(f => f[0]);
 export const GLF = [['kat', 'Kategorie', 'wahl', { werte: GKAT, std: 'sonstige', hilfe: NETZ_HINWEIS }], ['unterart', 'Unterart', 'wahl', { werte: () => [...(F.GERAETETYPEN.unterarten?.fwp || []), ...(F.GERAETETYPEN.unterarten?.zentrale || [])] }],   // Optionen je Kategorie: geraetSichtbar
-  ['hersteller', 'Hersteller', 'auswahl', { werte: geraetHersteller }], ['typsuche', 'Typ suchen', 'text', { max: 60, platz: 'Typ, Bezeichnung oder Art.-Nr.' }],
+  ['hersteller', 'Hersteller', 'auswahl', { werte: GT.geraetHersteller }], ['typsuche', 'Typ suchen', 'text', { max: 60, platz: 'Typ, Bezeichnung oder Art.-Nr.' }],
   ['typ', 'Typ', 'auswahl', { nach: { feld: ['hersteller', 'kat', 'unterart', 'typsuche'], optionen: typOptionen } }],
   ['bez', 'Bezeichnung', 'text', { pflicht: true }], ['fbl', `${FBL} (Blockschaltbild)`, 'check'], ['anz', 'Anzahl', 'zahl'], ['vds', 'VdS-Nummer', 'text'],
   ...ZFELDER, ['bem', 'Bemerkung', 'text'], ['alsSteuer', 'als Steuergruppe anlegen', 'check']];
@@ -770,7 +782,7 @@ function vdsHinweis(d) {
 /** Geräte-Dialog nach dem Öffnen bzw. bei Wechsel der Kategorie: Unterart nur bei fwp, Häkchen „als Steuergruppe“ nur bei modul,
  *  Häkchen „Feuerwehr-Blitzleuchte“ nur bei signalgeber (beim Öffnen gesetzt, wenn die Bezeichnung so lautet) */
 export function geraetSichtbar(d) {
-  const ks = d.querySelector('#f-kat'), kat = ks?.value || 'sonstige';
+  const ks = d.querySelector('#f-kat'), kat = ks?.value || 'sonstige', erst = !d.dataset.glAuf;
   if (!d.dataset.glAuf) {
     d.dataset.glAuf = '1';
     const o = ks?.selectedOptions[0]; if (o && o.value === 'netzteil') { o.value = 'netzteil'; o.textContent = (F.GERAETETYPEN.kategorien || {}).netzteil || 'Netzteil'; }
@@ -782,6 +794,7 @@ export function geraetSichtbar(d) {
   const bg = kat === 'zentrale' && ua?.value === 'Baugruppe';
   for (const [sel, an] of [['#f-unterart', UA.length > 0], ['#f-alsSteuer', kat === 'modul'], ['#f-fbl', kat === 'signalgeber'], ...ZFELDER.map(([f]) => [`#f-${f}`, kat === 'zentrale' && !(f === 'haupt' && bg)])]) { const l = d.querySelector(sel)?.closest('label'); if (l) l.hidden = !an; }
   const ue = d.querySelector('#ue-meldungen'); if (ue) ue.hidden = !istUeGeraet({ kat, unterart: d.querySelector('#f-unterart')?.value });   // 3.4 B4
+  if (erst) GT.dialogBinden(d, x => { geraetSichtbar(x); vdsHinweis(x); });   // Felder mit gegenseitig gefilterter Auswahl (29.12.2026)
 }
 // ---------- Lastenheft 16.12.2026 (3.4 B4): Übertragungseinrichtung – „Übertragene Meldungen“, je Meldung ein Feld; jede Meldung wird eine Steuerung
 const ueZeile = m => `<span class="ue-zeile"><input class="ue-m" value="${esc(m)}" maxlength="80" aria-label="Meldung"><button type="button" class="b mini ohnerand" data-a="ueMeldungWeg" aria-label="Meldung entfernen">×</button></span>`;
@@ -839,8 +852,8 @@ document.addEventListener('input', e => {
 });
 /** Import & Zentrale (20.12.2026): Zusatzangaben einer Zentrale bzw. Baugruppe unter der Bezeichnung */
 const zentraleZusatz = g => g?.kat !== 'zentrale' ? '' : [g.znr ? `Zentrale ${g.znr}` : '', g.steckplatz ? `Steckplatz ${g.steckplatz}` : '', g.artnr ? `Art.-Nr. ${g.artnr}` : '', g.sn ? `SN ${g.sn}` : '', g.sw ? `SW ${g.sw}` : ''].filter(Boolean).join(' · ');
-/** Übersicht der Geräte (Anlagentechnik und Vorgang) */
-export const glListe = (L, o) => AL.geraeteListe(L, { kat: katName, zentrale: zentraleZusatz, zusatz: g => g.haupt ? ' <span class="marke gruen">Hauptzentrale</span>' : '', ...o });
+/** Tabelle der Geräte (Anlagentechnik und Vorgang) mit Eingabezeile */
+export const glTabelle = (L, o) => GT.tabelleHtml(glReihe(L).map(([g]) => g), { zentrale: zentraleZusatz, ...o });
 /** Reihenfolge der Geräteaufstellung: bei mehreren Zentralen je Zentrale (Nr.) zuerst die Zentrale, dann ihre Baugruppen; übrige Geräte danach wie erfasst → [[gerät, index]] */
 export function glReihe(L) {
   const R = (L || []).map((g, i) => [g, i]), Z = R.filter(([g]) => g?.kat === 'zentrale'), N = [...new Set(Z.map(([g]) => znrVon(g)))];
@@ -851,14 +864,15 @@ export function glReihe(L) {
 }
 function geraeteliste(z, a) {
   const L = a.geraeteliste || [], ed = technikEd(a), V = Object.entries(a).filter(([k, v]) => k.startsWith('gv_') && v);
-  z.innerHTML = `<div class="titelzeile"><h2>Geräteaufstellung</h2><div class="knopfreihe">${L.length ? '<button class="b" data-a="glWord">Geräteaufstellung (Word)</button>' : ''}${ed ? '<button class="b" data-a="glEinlesen">Aus Word/Excel einlesen</button><button class="b" data-a="anMehrere" data-l="geraeteliste">Mehrere anlegen</button><button class="b primaer" data-a="glNeu">＋ Gerät</button>' : ''}</div></div>
-    ${L.length ? glListe(glReihe(L).map(([g]) => g), { key: a.id, netz: a.netz, bearb: g => bearbKnopf(ed, 'glBearb', L.indexOf(g), g.bez), knoepfe: g => ed ? `<button class="b klein" data-a="anKopie" data-l="geraeteliste" data-i="${L.indexOf(g)}">Kopieren</button>` : '' }) : '<p class="leer">Noch keine Geräte erfasst (z. B. Zentrale, Bedienfelder, Koppler, Signalgeber mit VdS-Nummer).</p>'}
+  z.innerHTML = `<div class="titelzeile"><h2>${GT.reiterTitel(F.typInfo(a.typ))}</h2><div class="knopfreihe">${L.length ? '<button class="b" data-a="glWord">Geräteaufstellung (Word)</button>' : ''}${ed ? '<button class="b" data-a="glEinlesen">Aus Word/Excel einlesen</button><button class="b" data-a="anMehrere" data-l="geraeteliste">Mehrere anlegen</button><button class="b gt-einzeln" data-a="glNeu"><span class="gt-pc">Mit Einzelheiten …</span><span class="gt-handy">＋ Gerät</span></button>' : ''}</div></div>${anleitungLink('bedienung-geraete')}
+    ${glTabelle(L, { key: 'a:' + a.id, anlage: a, netz: a.netz, bearb: g => bearbKnopf(ed, 'glBearb', L.indexOf(g), g.bez), knoepfe: g => ed ? `<button class="b klein" data-a="anKopie" data-l="geraeteliste" data-i="${L.indexOf(g)}">Kopieren</button>` : '',
+      ...(ed ? { anlegen: geraetAnlegen, dialog: vor => listenDialog('geraeteliste', 'Gerät anlegen', GLF, -1, vor), keine: (g, an) => { speichere('anlage', a.id, { ['glk_' + g]: an ? true : null }); UI.neuZeichnen(); } } : {}) })}
     ${V.length ? `<div class="karte" id="gl-vorgemerkt"><h3>Aus dem Plan vorgemerkt <small class="mut">${V.length}</small></h3><p class="mut klein">Symbole ohne MG/Nr., die im Planeditor „übernommen“ wurden. Sie stehen erst nach „Übernehmen …“ in der Geräteaufstellung.</p>
       <table class="liste eng"><thead><tr><th>Bezeichnung</th><th>Typ</th><th>Adresse/SN</th><th>Plan</th><th></th></tr></thead><tbody>${V.map(([k, v]) => `<tr><td>${esc(v.name || '')}</td><td>${esc(v.typ || '')}</td><td>${esc(v.adr || '')}</td><td>${esc(hol(v.plan)?.name || '')}</td><td class="aktion">${ed ? `<button class="b mini" data-a="glVorUeber" data-k="${esc(k)}">Übernehmen …</button><button class="b mini gefahr" data-a="glVorWeg" data-k="${esc(k)}">Verwerfen</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
 A.glVorUeber = el => { const k = el.dataset.k, v = hol(AID)[k]; if (v) listenDialog('geraeteliste', 'Gerät aus dem Plan übernehmen', GLF, -1, { anz: 1, bez: v.name || '', typ: v.typ || '', bem: v.adr ? `Adresse/SN ${v.adr}` : '', marker: k.slice(3), adr: v.adr || '' }, { [k]: null }); };
 A.glVorWeg = async el => { if (await frage('Vormerkung verwerfen', 'Diese Vormerkung aus dem Plan verwerfen? Der Marker auf dem Plan bleibt.', 'Verwerfen')) { speichere('anlage', AID, { [el.dataset.k]: null }); UI.neuZeichnen(); } };
-A.glNeu = () => listenDialog('geraeteliste', 'Gerät', GLF, -1);
+A.glNeu = () => listenDialog('geraeteliste', 'Gerät anlegen', GLF, -1, GT.eingabeNehmen('a:' + AID));
 A.glBearb = el => listenDialog('geraeteliste', 'Gerät bearbeiten', GLF, +el.dataset.i);
 async function wordHerunterladen(art, blob, a) { const { herunterladen } = await import('./kern.js'); herunterladen(`${art} ${(a.anr || a.bez || 'Anlage').replace(/[^\w äöüÄÖÜß.-]+/g, '_')}.docx`, blob, blob.type); }
 A.glWord = async () => { const a = hol(AID), o = F.objektVon(a), k = F.kundeVon(a); try { const W = await import('./word.js'); await wordHerunterladen('Geraeteaufstellung', await W.geraeteErzeugen(a, o, k, a.geraeteliste || [], F.typName(a.typ)), a); } catch (e) { toast(e.message, 'fehler'); } };

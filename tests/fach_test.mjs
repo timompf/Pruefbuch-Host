@@ -8,6 +8,7 @@ const kern = fs.readFileSync(BASIS + '/web/js/kern.js', 'utf8');
 const zahlSrc = kern.match(/export (const zahl[^\n]*|function zahl[\s\S]*?\n})/);
 const pre = `const RR = await import('${pathToFileURL(BASIS + '/web/js/rollenrechte.js').href}');
 const ST = await import('${pathToFileURL(BASIS + '/web/js/stamm.js').href}');
+const PG = await import('${pathToFileURL(BASIS + '/web/js/punktgeraete.js').href}');
 const { nennSpannung, ladeGrenzen, ladeAusserhalb } = await import('${pathToFileURL(BASIS + '/web/js/angaben.js').href}');
 const { terminarten, artenFuer } = await import('${pathToFileURL(BASIS + '/web/js/terminarten.js').href}');
 const VG = {}; const DBT = { objekt: [], anlage: [] }; const hol = id => id === 'vorgaben' ? VG : Object.values(DBT).flat().find(x => x && x.id === id) || null; const liste = (art, f) => (DBT[art] || []).filter(x => !f || f(x)); const listeVon = (art, feld, wert, f) => liste(art, x => (x[feld] === wert || (x.anlagen || []).includes(wert)) && (!f || f(x))); const S = { benutzer: { rolle: 'Administrator' } };
@@ -98,6 +99,11 @@ fz = FA({ soll: B([0, 0, 0, 0]) }, '2026-12-04'); t(!fz.ueber.length && !fz.naec
 // Prüfpunkte nicht vorhandener Geräte (1.5.4)
 t(F.istUePunkt({ n: 'Übertragungseinheit' }) && F.istUePunkt({ n: 'Übertragung Störung' }) && F.istUePunkt({ n: 'Sonstige Übertragungen' }) && F.istUePunkt({ n: 'ÜE: Leitungsüberwachung' }) && !F.istUePunkt({ n: 'Übertragungswege (Ringe, Stichleitungen) einzeln geprüft' }) && !F.istUePunkt({ n: 'Betriebsbuch' }), 'Punkte zur Übertragungseinrichtung erkannt');
 t(F.punktFehlt({ typ: 'BMA', ohne: ['p1'] }, { id: 'p1', n: 'FAT' }) === 'ohne' && F.punktFehlt({ typ: 'BMA', ue: false }, { id: 'p2', n: 'Übertragung Feuer' }) === 'ue' && F.punktFehlt({ typ: 'BMA' }, { id: 'p2', n: 'Übertragung Feuer' }) === '' && F.punktFehlt({ typ: 'BMA' }, { id: 'p3', n: 'FBF' }) === '', 'Punkt fehlt an der Anlage: gemerkt / keine ÜE / vorhanden');
+// 29.12.2026: Prüfpunkte folgen der Geräteliste; in einer Prüfung einblendbar (pe_<id>)
+{ const A = { typ: 'BMA', geraeteliste: [{ kat: 'fwp', unterart: 'FAT' }] }, fsd = { id: 'p9439806a', n: 'FSD' }, ids = (o) => F.bloecke(A, 'Wartung', o).flatMap(b => b.punkte).map(x => x.id);
+  t(F.punktFehlt(A, fsd) === 'geraet' && F.punktFehlt(A, { id: 'p5b5fb1c9', n: 'FAT' }) === '' && F.punktFehlt({ typ: 'BMA', geraeteliste: [] }, fsd) === '', 'Punkt fehlt: Gerät nicht in der Geräteliste');
+  t(!ids().includes(fsd.id) && ids({ alle: true }).includes(fsd.id) && ids({ p: { pe_p9439806a: true } }).includes(fsd.id) && ids({ p: { punkte: { p9439806a: { e: 'Geprüft' } } } }).includes(fsd.id) && !ids({ p: { punkte: { p9439806a: { e: 'Nicht vorhanden' } } } }).includes(fsd.id), 'in dieser Prüfung eingeblendet oder beantwortet: Punkt ist da');
+  const f = F.fehlendePunkte(A, 'Wartung'); t(f.find(x => x.id === fsd.id)?.geraet === 'FSD' && !F.fehlendePunkte(A, 'Wartung', { pe_p9439806a: true }).some(x => x.id === fsd.id) && F.fehltText(f.find(x => x.id === fsd.id)) === 'nicht in der Geräteliste', 'fehlende Punkte nennen das Gerät', f.map(x => x.n)); }
 // Kündigung je Anlage (1.6.0, Spec 4.6): „mit Vertrag“ = Vertrag nicht „Kein Wartungsvertrag“ und nicht ehemalig (leer = mit Vertrag)
 t(F.mitVertrag({ vertrag: '' }) && F.mitVertrag({}) && F.mitVertrag({ vertrag: 'Basis' }) && !F.mitVertrag({ vertrag: 'Kein Wartungsvertrag' }) && !F.mitVertrag({ vertrag: 'Basis', ehemalig: true }) && !F.mitVertrag({ vertrag: 'Kein Wartungsvertrag', gekuendigt: { datum: '2026-12-01' } }), 'mitVertrag: leer/Basis ja, Kein Wartungsvertrag/ehemalig nein');
 F.DBT.objekt.push({ id: 'o1', kunde: 'k1' }, { id: 'o2', kunde: 'k2' }, { id: 'o3', kunde: 'k3' }, { id: 'o4', kunde: 'k4' }, { id: 'o5', kunde: 'k5' });

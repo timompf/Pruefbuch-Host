@@ -100,7 +100,7 @@ with sync_playwright() as p:
 
     # --- Geräteaufstellung, Laufzettel ausgeben und einlesen
     pg.goto(URL + "/#/anlage/a1/technik/geraeteliste")
-    pg.click("text=＋ Gerät"); d = pg.locator("dialog[open]"); d.locator("#f-anz").fill("1"); d.locator("#f-bez").fill("Brandmelderzentrale"); d.locator("#f-hersteller").select_option("Esser"); d.locator("#f-vds").fill("G 208045"); ok(pg)   # Hersteller seit 14.12.2026 Auswahlliste
+    pg.click("[data-a=glNeu]"); d = pg.locator("dialog[open]"); d.locator("#f-anz").fill("1"); d.locator("#f-bez").fill("Brandmelderzentrale"); d.locator("#f-hersteller").select_option("Esser"); d.locator("#f-vds").fill("G 208045"); ok(pg)   # Hersteller seit 14.12.2026 Auswahlliste
     with pg.expect_download() as dl: pg.click("text=Geräteaufstellung (Word)")
     dl.value.save_as(os.path.join(TMP, "geraete.docx")); assert "G 208045" in docx_text(os.path.join(TMP, "geraete.docx"))
     pg.goto(URL + "/#/anlage/a1/notizen")

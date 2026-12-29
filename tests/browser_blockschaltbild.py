@@ -29,7 +29,7 @@ try:
     with sync_playwright() as p:
         b, pg = browser(U, p, breite=1400)
         pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
-        ibn_zu(pg, "anlage"); pg.click('[data-a="iaImport"]')
+        ibn_zu(pg, "anlage"); pg.click('#ia-reiter [data-r="mg"]'); pg.click('[data-a="iaImport"]')   # erster Reiter ist seit 29.12.2026 „Geräte“
         pg.set_input_files("dialog[open] #mi-datei", os.path.join(HIER, "beispieldaten", "hekatron_subscriberdata.csv")); pg.wait_for_selector("#mi-ibn"); ok(pg)
         pg.click('#ia-reiter [data-r="ringe"]'); pg.wait_for_selector("#ringliste"); pr = hol(pg, pid)   # seit der Liste vom 12.12.2026 ein eigener Reiter
         rings = [k for k in pr if k.startswith("tn_")]
