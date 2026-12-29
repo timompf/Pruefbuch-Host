@@ -3,7 +3,7 @@ Aufruf: python tests/browser_tab_checkliste.py"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten
+from ibn_helfer import eigene_liste, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten
 
 L = Lauf("TAB-Checklisten")
 U = aufbauen(weitere=(
@@ -88,10 +88,10 @@ try:
         L.pruefe(hol(pg, "o2").get("tab") == "schaumburg", "Objektseite: TAB gewählt")
         # Einstellungen: IBN-Liste und eigene Zuordnung der Orte
         speichere(pg, "objekt", "o2", {"tab": None})
-        pg.goto(U.host + "/#/einstellungen/checklisten"); pg.wait_for_selector("#ck-text")
-        pg.select_option("#ck-liste", "ibn"); warte(pg, "document.querySelector('#ck-text')?.value.includes('# Am Termin')")
-        L.pruefe("# Vorbereitung: Anmeldung und Verträge" in pg.input_value("#ck-text"), "Einstellungen: Liste Abnahme & Aufschaltung als Text")
-        pg.fill("#ck-text", "# Eigene Gruppe\nP: Eigener IBN-Punkt"); pg.click('[data-a="ckSpeichern"]'); warte(pg, "true"); pg.wait_for_timeout(300)
+        pg.goto(U.host + "/#/einstellungen/checklisten"); pg.wait_for_selector("#ck-karte .ck-block")
+        pg.select_option("#ck-liste", "ibn"); warte(pg, "[...document.querySelectorAll('.ketitel')].some(e => e.value.startsWith('Am Termin'))")
+        L.pruefe(pg.input_value(".ketitel >> nth=0") == "Vorbereitung: Anmeldung und Verträge", "Einstellungen: Liste Abnahme & Aufschaltung")
+        eigene_liste(pg, "Eigene Gruppe", [("P", "Eigener IBN-Punkt", "")]); pg.click('[data-a="ckSpeichern"]'); warte(pg, "true"); pg.wait_for_timeout(300)
         g = pg.evaluate("async id => { const f = await import('./js/fach.js'), s = await import('./js/speicher.js'); return f.ckVon(s.hol(id)).vorgabe.map(x => x.gruppe); }", pid)
         L.pruefe(g[0] == "Eigene Gruppe" and "Vorbereitung: Anmeldung und Verträge" in g, "eigene IBN-Liste wirkt, TAB-Punkte kommen dazu", g)
         L.pruefe(ID(pg, "#tab-zuordnung") and "Wennigsen" in pg.locator("#tab-zuordnung details").text_content(), "Karte TAB-Zuordnung mit mitgelieferter Liste")

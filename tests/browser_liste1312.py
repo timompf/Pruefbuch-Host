@@ -3,7 +3,7 @@ Aufruf: python tests/browser_liste1312.py [matrix|technik|planpopup|plaus|raster
 import sys, os, re
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import ruhe, box, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, ruhig, stabil, steht, technik_frei
+from ibn_helfer import waehle, ruhe, box, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, ruhig, stabil, steht, technik_frei
 
 L = Lauf("Liste 13.12.")
 TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
@@ -530,11 +530,11 @@ try:
             L.pruefe(pg.locator("dialog[open]").count() == 0 and len(hol(pg, "a1")["gruppen"]) == vor + 1, "Strg + Enter speichert den Dialog", [pg.locator("dialog[open]").count(), len(hol(pg, "a1")["gruppen"]), vor])
         if teil("einstellungen"):
             # Bilder „einstellungen 1 / 2“ (To-Do 13.12.2026): Die Listen der Symbol-Einstellungen dürfen nicht rücken, wenn ein Symbol mit längerem Namen gewählt wird
-            pg.goto(U.host + "/#/einstellungen/symbole"); pg.wait_for_selector("#le-s #le-sg"); pg.select_option("#le-sg", index=3); ruhe(pg)
-            S2 = pg.locator("#le-s .hed select").nth(1); n = S2.locator("option").count(); lagen = []
+            pg.goto(U.host + "/#/einstellungen/symbole"); pg.wait_for_selector("#le-s #le-sg"); waehle(pg, "#le-sg", index=3); ruhe(pg)
+            S2 = pg.locator("#le-ss"); n = S2.locator("label").count(); lagen = []
             for i in range(n):
-                pg.locator("#le-s .hed select").nth(1).select_option(index=i); ruhe(pg)
-                lagen.append(pg.evaluate("() => [...document.querySelectorAll('#le-s .hed select')].map(s => { const r = s.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }).concat([[Math.round(document.querySelector('#le-symbild').getBoundingClientRect().left), Math.round(document.querySelector('#le-symbild').getBoundingClientRect().width)]])"))
+                waehle(pg, "#le-ss", index=i); ruhe(pg)
+                lagen.append(pg.evaluate("() => [...document.querySelectorAll('#le-s .hed .wahlliste')].map(s => { const r = s.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }).concat([[Math.round(document.querySelector('#le-symbild').getBoundingClientRect().left), Math.round(document.querySelector('#le-symbild').getBoundingClientRect().width)]])"))
             L.pruefe(n >= 5 and all(x == lagen[0] for x in lagen), "Symbol-Einstellungen: Listen und Vorschau stehen bei jedem Symbol an derselben Stelle (festes Raster)", [x for x in lagen if x != lagen[0]][:2] + lagen[:1])
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()

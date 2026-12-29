@@ -3,7 +3,7 @@ Aufruf: python tests/browser_liste1212.py [ibn|anlage|plan|doku]"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import ruhe, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, daten_auf, ibn_starten, expect, HIER, technik_frei
+from ibn_helfer import waehle, ruhe, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, daten_auf, ibn_starten, expect, HIER, technik_frei
 
 L = Lauf("Liste 12.12.")
 TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
@@ -271,18 +271,18 @@ try:
             g0 = sym(); k0 = [x[0] for g in g0 for x in g["werte"]]
             L.pruefe(g0[0]["name"] == "Brandmelder" and g0[0]["werte"][0][0] == "ORM" and "RMO" not in k0 and not any(g["name"] == "Meldertypen" for g in g0), "Vorgabe: Meldertypen stehen bei den Brandmeldern, gleiche Symbole nur einmal", [g["name"] for g in g0])
             pg.goto(U.host + "/#/einstellungen/symbole"); pg.wait_for_selector("#le-s")
-            L.pruefe(pg.locator("#le-sg option").count() == len(g0) and "RMO" in pg.inner_text("#le-ss") and "(ausgeblendet)" in pg.inner_text("#le-ss") and pg.locator("#le-symbild svg").count() == 1, "Einstellungen › Auswahllisten › Symbole: Gruppen, Symbole (auch ausgeblendete), Vorschau")
-            pg.locator('#le-s [data-w="gneu"]').click(); pg.locator("dialog[open] #f-n").fill("Häufig gebraucht"); ok(pg); pg.wait_for_selector("#le-sg option >> nth=%d" % len(g0))
+            L.pruefe(pg.locator("#le-sg label").count() == len(g0) and "RMO" in pg.inner_text("#le-ss") and "(ausgeblendet)" in pg.inner_text("#le-ss") and pg.locator("#le-symbild svg").count() == 1, "Einstellungen › Auswahllisten › Symbole: Gruppen, Symbole (auch ausgeblendete), Vorschau")
+            pg.locator('#le-s [data-w="gneu"]').click(); pg.locator("dialog[open] #f-n").fill("Häufig gebraucht"); ok(pg); pg.wait_for_selector("#le-sg label >> nth=%d" % len(g0))
             for _ in range(len(g0)): pg.locator('#le-s [data-w="gauf"]').click()
-            L.pruefe(pg.locator("#le-sg option").first.inner_text().startswith("Häufig gebraucht") and pg.input_value("#le-sg") == "0", "neue Gruppe angelegt und an den Anfang geschoben", pg.locator("#le-sg option").first.inner_text())
-            pg.select_option("#le-sg", "1"); pg.select_option("#le-ss", label=pg.locator("#le-ss option", has_text="DKM –").first.inner_text()); pg.locator('#le-s [data-w="nach"]').click(); pg.select_option("dialog[open] #ls-g", label="Häufig gebraucht"); ok(pg); pg.wait_for_timeout(200)
-            pg.select_option("#le-ss", label=pg.locator("#le-ss option", has_text="ION –").first.inner_text()); pg.locator('#le-s [data-w="aus"]').click()
-            L.pruefe("(ausgeblendet)" in pg.locator("#le-ss option", has_text="ION –").first.inner_text() and "Noch nicht gespeichert" in pg.inner_text("#le-m-s"), "Symbol ausgeblendet; Hinweis „Noch nicht gespeichert“")
-            pg.select_option("#le-ss", label=pg.locator("#le-ss option", has_text="CO –").first.inner_text()); pg.locator('#le-s [data-w="auf"]').click(); pg.locator('#le-s [data-w="auf"]').click()
+            L.pruefe(pg.locator("#le-sg label").first.inner_text().startswith("Häufig gebraucht") and pg.input_value("#le-sg :checked") == "0", "neue Gruppe angelegt und an den Anfang geschoben", pg.locator("#le-sg label").first.inner_text())
+            waehle(pg, "#le-sg", "1"); waehle(pg, "#le-ss", label=pg.locator("#le-ss label", has_text="DKM –").first.inner_text()); pg.locator('#le-s [data-w="nach"]').click(); pg.select_option("dialog[open] #ls-g", label="Häufig gebraucht"); ok(pg); pg.wait_for_timeout(200)
+            waehle(pg, "#le-ss", label=pg.locator("#le-ss label", has_text="ION –").first.inner_text()); pg.locator('#le-s [data-w="aus"]').click()
+            L.pruefe("(ausgeblendet)" in pg.locator("#le-ss label", has_text="ION –").first.inner_text() and "Noch nicht gespeichert" in pg.inner_text("#le-m-s"), "Symbol ausgeblendet; Hinweis „Noch nicht gespeichert“")
+            waehle(pg, "#le-ss", label=pg.locator("#le-ss label", has_text="CO –").first.inner_text()); pg.locator('#le-s [data-w="auf"]').click(); pg.locator('#le-s [data-w="auf"]').click()
             pg.click('[data-a="leSymSpeichern"]'); pg.wait_for_timeout(300)
             g1 = sym(); k1 = [x[0] for g in g1 for x in g["werte"]]
             L.pruefe(g1[0]["name"] == "Häufig gebraucht" and [x[0] for x in g1[0]["werte"]] == ["DKM"] and "ION" not in k1 and "DKM" not in [x[0] for x in g1[1]["werte"]] and [x[0] for x in g1[1]["werte"]].index("CO") < [x[0] for x in g0[0]["werte"]].index("CO"), "gespeichert: eigene Gruppe vorn, DKM darin, ION ausgeblendet, CO weiter vorn", [g["name"] for g in g1][:3])
-            pg.reload(); pg.wait_for_selector("#le-s"); L.pruefe(pg.locator("#le-sg option").first.inner_text().startswith("Häufig gebraucht (1)"), "nach dem Neuladen steht die eigene Ordnung in den Einstellungen")
+            pg.reload(); pg.wait_for_selector("#le-s"); L.pruefe(pg.locator("#le-sg label").first.inner_text().startswith("Häufig gebraucht (1)"), "nach dem Neuladen steht die eigene Ordnung in den Einstellungen")
             pg.click('[data-a="leSymVorgabe"]'); ok(pg); pg.wait_for_timeout(300)
             L.pruefe([g["name"] for g in sym()] == [g["name"] for g in g0] and "ION" in [x[0] for g in sym() for x in g["werte"]], "„Vorgabe wiederherstellen“ setzt Gruppen und Ausblendungen zurück")
         if TEIL in ("alle", "gruppen"):
