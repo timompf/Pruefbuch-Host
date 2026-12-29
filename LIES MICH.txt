@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.30.0
+BMA Servicebuch – Version 1.31.0
 ================================
 
 Programm für Wartung, Inspektion, Inbetriebnahme und Instandsetzung von Brandmelde- und weiteren
@@ -117,13 +117,23 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
   verschlüsselte Sicherungen.
 
 
+Neu in Version 1.31.0 (29.12.2026)
+- Automatische Updates: Nur freigegebene, unterschriebene Versionen werden eingespielt. Diese Version noch einmal von Hand
+  installieren, zuerst den Server, danach App und Laptops.
+- Server (Windows, Linux, ZIP-Ordner): nachts zwischen 2 und 4 Uhr, einstellbar unter Einstellungen › Server & Sicherung.
+  Im ZIP-Ordner unter Windows nur, wenn er mit „Server starten.cmd“ läuft; vorherige Programmdateien: Ordner
+  „vorherige-version“.
+- Laptops laden die Version ihres Servers und spielen sie beim Schließen ein (Einstellungen › Geräte & Abgleich).
+- App: lädt im WLAN, nach einmaliger Erlaubnis „Installieren erlauben“ (Einstellungen › Geräte & Abgleich).
+- Docker: docker/aktualisieren.sh als Zeitplan, neue docker-compose.yml übernehmen. Anleitung: docker\LIESMICH.md.
+
+
 Neu in Version 1.30.0 (28.12.2026)
 - WICHTIG: Zuerst den Server aktualisieren, danach App und Laptops. Eine neue App sendet an einen alten Server ohne https
   keine Daten; Änderungen bleiben so lange auf dem Gerät.
 - https ist Pflicht für App, Laptop und Browser. Gekoppelte Geräte wechseln von selbst. Der Browser warnt beim ersten
   Aufruf vor dem eigenen Zertifikat, danach einmal neu anmelden. Am Server-PC geht weiter http://localhost:8080.
-- Updates: Der Server meldet neue, freigegebene Versionen und spielt sie nachts selbst ein (Einstellungen › Server & Sicherung);
-  unter Windows nur, wenn er mit „Server starten.cmd“ läuft. Vorherige Programmdateien: Ordner „vorherige-version“.
+- Updates: Der Server meldet dem Administrator neue, freigegebene Versionen (Einstellungen › Server & Sicherung).
 - Termine: eine einstellbare Liste der Terminarten, eigene Termine über mehrere Tage (z. B. Urlaub).
 - Rückfrage ab 10 h Arbeitszeit am Tag und beim Anlegen eines schon abgeschlossenen Auftrags.
 

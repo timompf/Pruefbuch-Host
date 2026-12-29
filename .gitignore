@@ -24,6 +24,11 @@ signatur.properties
 .env.*
 GitHub-Secrets*.txt
 Fachwissen/
+# Automatische Updates mit Docker
+.update/
+.update-neu/
+.update-sperre/
+vorherige-version/
 # Bau der Installationen
 bau/
 ausgabe/

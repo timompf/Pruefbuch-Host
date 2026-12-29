@@ -7,6 +7,7 @@ Zertifikat und einstellungen.json. Vor dem ersten Start einer neuen Version wird
   start.py [server]                 Server
   start.py admin                    Administrator anlegen oder Passwort neu setzen
   start.py entschluesseln DATEI     verschlüsselte Sicherung lesbar machen
+  start.py zurueck                  nach einem gescheiterten Update die Datenbank von vorher zurückholen (ruft docker/aktualisieren.sh auf)
   start.py gesund                   Rückgabe 0, wenn der Server antwortet (HEALTHCHECK)
 
 Umgebung (setzt docker-compose.yml aus der Datei .env): SB_ADRESSE, SB_PORT, SB_HTTPS_PORT – wie der Server von außen erreichbar ist (Kopplungs-QR);
@@ -15,6 +16,7 @@ PUID, PGID – Besitzer der Dateien in /daten.
 import json
 import os
 import re
+import shutil
 import sqlite3
 import ssl
 import sys
@@ -23,6 +25,7 @@ import urllib.request
 
 PROGRAMM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ORDNER = os.environ.get("SB_ORDNER") or "/daten"      # SB_ORDNER, SB_INNEN*: nur für Tests ohne Container
+ABLAGE = os.environ.get("SB_ABLAGE") or "/update"      # nur lesbar: Stand der automatischen Updates
 PORT, HTTPS_PORT = int(os.environ.get("SB_INNEN") or 8080), int(os.environ.get("SB_INNEN_HTTPS") or 8443)
 SICHERUNGEN = 3                                       # so viele Datenbanken „vor dem Update“ bleiben liegen
 
@@ -133,6 +136,24 @@ def update_vorbereiten(neu):
     return ziel
 
 
+def zurueck():
+    """Diese (vorige) Version läuft gleich wieder: Datenbank von vor dem Update einsetzen, falls die neue sie schon angefasst hat."""
+    merker, db = os.path.join(ORDNER, "installation.json"), os.path.join(ORDNER, "servicebuch.db")
+    s = lesen(merker)
+    if s.get("vorher") != version() or s.get("version") == version():
+        return False
+    sich = os.path.join(ORDNER, "vor-update", os.path.basename(str(s.get("sicherung") or "")))
+    if os.path.isfile(sich):
+        for e in ("-wal", "-shm"):
+            if os.path.exists(db + e):
+                os.remove(db + e)
+        shutil.copyfile(sich, db + ".neu")
+        os.replace(db + ".neu", db)
+        print("Datenbank von vor dem Update zurückgeholt (%s)." % sich, flush=True)
+    schreiben(merker, {"version": s["vorher"]})
+    return True
+
+
 # ---------------------------------------------------------------- Start
 FEST = ("adresse", "port", "https_port", "web", "daten")      # gibt der Container vor; in einstellungen.json hätten sie keine Wirkung
 
@@ -147,6 +168,7 @@ def server_modul():
     sys.path.insert(0, PROGRAMM)
     import server
     server.einstellungen_laden = lambda: dict(server.STANDARD, **e)
+    server.UPDATE.update(art="docker", ordner=ORDNER, stand=os.path.join(ABLAGE, "stand.json"), takt=os.path.join(ABLAGE, "takt"))      # docker/aktualisieren.sh
     return server
 
 
@@ -167,11 +189,14 @@ def main(a):
     was = a[0] if a else "server"
     if was == "gesund":
         return 0 if gesund() else 1
-    if was not in ("server", "admin", "entschluesseln") or (was == "entschluesseln") != (len(a) == 2):
+    if was not in ("server", "admin", "entschluesseln", "zurueck") or (was == "entschluesseln") != (len(a) == 2):
         print(__doc__)
         return 2
     try:
         rechte_abgeben()
+        if was == "zurueck":
+            zurueck()
+            return 0
         s = server_modul()
         update_vorbereiten(version())
         if was == "server" and not s.einstellungen_laden()["aussen_adresse"]:

@@ -5,12 +5,25 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
+
+**Diese Version noch einmal von Hand installieren: zuerst der Server, danach App und Laptops.** Ab dann aktualisieren sich alle selbst, sobald eine Version freigegeben ist.
+
+### Automatische Updates für App, Laptops und Docker (29.12.2026)
+- **Android-App:** lädt im WLAN die Version ihres Servers und installiert sie. Einmal nötig: „Installieren erlauben“ unter Einstellungen › Geräte & Abgleich › Abgleich › Updates. Ab Android 12 geht es danach ohne Rückfrage, wenn die App eine halbe Stunde nicht benutzt wird, sonst über „Jetzt installieren“. Braucht die App aus pruefbuch-android #10.
+- **Laptops (Windows und Linux)** laden eine neue Version im Hintergrund und spielen sie ein, sobald das Servicebuch geschlossen wird. **Ein gekoppelter Laptop geht nie über die Version seines Servers hinaus**; ein nicht gekoppelter nimmt die neueste freigegebene.
+- Einstellungen › Geräte & Abgleich › Abgleich › **Updates**: automatisch oder nur melden, „Jetzt prüfen“, „Jetzt neu starten“. Hinweis auch in „Mein Bereich“.
+- **Linux-Laptop:** Startet eine neue Version nicht, läuft sofort wieder die vorige samt Daten. **Windows-Laptop:** Scheitert das Setup, bleibt die bisherige Version.
+- **Docker:** `docker/aktualisieren.sh` als Zeitplan auf dem Docker-Rechner spielt freigegebene Versionen selbst ein; „automatisch“, Zeitfenster und „Jetzt aktualisieren“ stellt man danach im Programm ein. Startet die neue Version nicht, kommen Programm und Datenbank von vorher zurück. Einrichten: `docker/LIESMICH.md`.
+- **Einmal nötig:** Diese Version noch von Hand installieren. Bei Docker auch die neue `docker-compose.yml` übernehmen; eigene Werte gehören in `.env` oder `docker-compose.override.yml`.
+- Dateien: `lib/geraetupdate.py`, `docker/aktualisieren.py`, `docker/aktualisieren.sh` (neu), `lib/aktualisierung.py`, `lib/zipupdate.py`, `lib/kopplung.py`, `server.py`, `installation/installiert.py`, `installation/einspielen.py`, `docker/start.py`, `docker-compose.yml`, `Dockerfile`, `web/js/updates.js`, `web/js/einstellungen.js`, `web/wiki.json`
+
 ### Automatische Updates am Server (28.12.2026)
 - **Windows-Server (MSI), Linux-Server (`.run`) und Server aus dem ZIP-Ordner** spielen eine freigegebene Version selbst ein, Vorgabe 02:00 bis 04:00 Uhr. Unter Einstellungen › Server & Sicherung › Updates: automatisch oder nur melden, Zeitfenster, letztes Ergebnis.
 - **„Jetzt aktualisieren“** dort und in „Mein Bereich“. Der Server startet dabei kurz neu.
 - **Geht etwas schief, läuft die bisherige Version weiter.** Im ZIP-Ordner startet die neue Version vorher zur Probe mit einer Kopie der Datenbank; der installierte Server kehrt nach einem Fehlstart samt Daten zurück. Eine gescheiterte Version wird nachts nicht wieder versucht.
 - **Sicherheit:** Der Serverdienst bekommt keine zusätzlichen Rechte, er hinterlegt nur den Wunsch. Eine eigene Aufgabe (Linux `bma-servicebuch-update.timer`, Windows „BMA Servicebuch Update“) lädt und prüft selbst. Das Einrichten schreibt im Datenordner unter Linux jetzt als Dienstkonto statt als root; unter Windows darf der Dienst den Datenordner nicht mehr ersetzen.
-- **Einmal nötig:** Diese Version noch von Hand installieren. Unter Windows wirkt es im ZIP-Ordner nur mit der neuen `Server starten.cmd`; Docker und Laptop folgen.
+- **Einmal nötig:** Diese Version noch von Hand installieren. Unter Windows wirkt es im ZIP-Ordner nur mit der neuen `Server starten.cmd`.
 - Dateien: `installation/einspielen.py`, `lib/zipupdate.py`, `installation/linux/bma-servicebuch-update.service`, `bma-servicebuch-update.timer` (neu), `lib/aktualisierung.py`, `server.py`, `installation/installiert.py`, `installation/paket.py`, `installation/linux/einrichten.sh`, `installation/linux/bauen.sh`, `installation/windows/servicebuch.wxs`, `Server starten.cmd`, `web/js/updates.js`, `web/wiki.json`. Tests: `einspielen_test`, `server_test_zipupdate`, `installation_update.py` (neu), `installation_linux.sh`, `installation_windows.ps1`, `browser_update`.
 
 ## Version 1.30.0 – https ist Pflicht, Hinweis auf neue Versionen, Terminarten (28.12.2026)

@@ -32,7 +32,24 @@ Nach einer Änderung: `docker compose up -d`.
 
 Alles Übrige (Uhrzeit und Anzahl der Sicherungen, `sicherung_passwort`, eigenes Zertifikat …) steht in `daten/einstellungen.json`; danach `docker compose restart`. Pfade darin gelten im Container, z. B. `"zertifikat": "/daten/zertifikat/firma.crt"`.
 
-## Update
+## Automatische Updates
+
+Neue Versionen spielt ein Zeitplan auf dem Docker-Rechner ein, denn ein Container kann sich nicht selbst ersetzen. Einmal einrichten, alle 10 Minuten:
+
+- **Linux:** `crontab -e` (als root oder als Benutzer, der Docker bedienen darf) und diese Zeile, mit dem eigenen Pfad:
+  ```
+  */10 * * * * sh /pfad/zum/BMA-Servicebuch/docker/aktualisieren.sh >/dev/null 2>&1
+  ```
+- **Synology:** Systemsteuerung › Aufgabenplaner › Erstellen › Geplante Aufgabe › Benutzerdefiniertes Skript, Benutzer `root`, Wiederholung alle 10 Minuten, Befehl `sh /volume1/…/docker/aktualisieren.sh`. Das Projekt muss denselben Programmordner benutzen.
+
+Alles Weitere steht im Programm unter Einstellungen › Server & Sicherung › Updates: automatisch (Vorgabe, 02:00 bis 04:00 Uhr) oder nur melden, „Jetzt aktualisieren“, letztes Ergebnis. Das erscheint, sobald der Zeitplan einmal gelaufen ist.
+
+- Geladen wird nur eine vom Herausgeber freigegebene, unterschriebene Version. Der Server im Container kann weder Docker noch den Programmordner ändern.
+- Startet die neue Version nicht, kommen Programm, Image und Datenbank von vorher zurück. Die vorigen Programmdateien liegen in `vorherige-version`, das vorige Image heißt `bma-servicebuch:vorher`.
+- Eigene Änderungen gehören in `.env` oder `docker-compose.override.yml`. Ist `docker-compose.yml` selbst geändert, wird nichts eingespielt.
+- Bei einem Programmordner aus Git gibt es kein automatisches Update, dort `git pull` verwenden.
+
+## Update von Hand
 
 Den Datenordner behalten, das Programm ersetzen (`git pull` oder neues ZIP über den Ordner entpacken), dann:
 

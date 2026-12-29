@@ -23,7 +23,8 @@ function plan(u) {
   return (dies && e.ergebnis === 'fehler' ? `<p class="hinweis">Letzter Versuch am ${esc(de(e.zeit))}: ${esc(e.text)}${nochmal}</p>` : '')
     + (auto(u) && !nochmal ? `<p>Wird automatisch zwischen ${esc(u.wunsch.von)} und ${esc(u.wunsch.bis)} Uhr eingespielt.</p>` : '');
 }
-const wahl = u => !u.einspielen ? '' : `<p><label>Neue Versionen <select data-c="upModus" ${u.suchen ? '' : 'disabled'}><option value="auto" ${u.wunsch.modus === 'auto' ? 'selected' : ''}>automatisch einspielen</option><option value="melden" ${u.wunsch.modus === 'melden' ? 'selected' : ''}>nur melden</option></select></label></p>
+const DOCKER = '<p id="up-docker">Von selbst einspielen: auf dem Docker-Rechner <code>docker/aktualisieren.sh</code> alle 10 Minuten aufrufen lassen (Zeitplan, siehe docker/LIESMICH.md im Programmordner).</p>';
+const wahl = u => !u.einspielen ? (u.docker ? DOCKER : '') : `<p><label>Neue Versionen <select data-c="upModus" ${u.suchen ? '' : 'disabled'}><option value="auto" ${u.wunsch.modus === 'auto' ? 'selected' : ''}>automatisch einspielen</option><option value="melden" ${u.wunsch.modus === 'melden' ? 'selected' : ''}>nur melden</option></select></label></p>
     ${auto(u) ? `<p>Zeitfenster: <label>von <input type="time" id="up-von" data-c="upZeit" value="${esc(u.wunsch.von)}"></label> <label>bis <input type="time" id="up-bis" data-c="upZeit" value="${esc(u.wunsch.bis)}"></label></p>` : ''}`;
 
 /** Abschnitt „Updates“ unter Einstellungen › Server & Sicherung */
@@ -36,19 +37,73 @@ export function updatesHtml(u) {
     ${u.geprueft ? `<p class="mut klein">Zuletzt gesucht: ${esc(de(u.geprueft))}</p>` : ''}</div>`;
 }
 
+// ---- Laptop: eigene Updates (lib/geraetupdate.py), nie neuer als der Server
+// Android: Installieren macht die App-Hülle (window.SBAndroid.update…); sie braucht einmal die Erlaubnis „Unbekannte Apps installieren“
+const huelle = () => (window.SBAndroid?.updateStand ? window.SBAndroid : null);
+const huelleStand = () => { try { return JSON.parse(huelle().updateStand()); } catch { return { erlaubt: false, still: false }; } };
+const appBereit = u => { const h = huelleStand();
+  return !h.erlaubt ? ['ist geladen. Android fragt vor der Installation einmal um Erlaubnis.', '<button class="b primaer" data-a="guErlauben">Installieren erlauben …</button> ']
+    : [h.still && u.modus === 'auto' ? 'ist geladen und wird installiert, wenn die App eine halbe Stunde nicht benutzt wird.' : 'ist geladen.', '<button class="b primaer" data-a="guInstallieren">Jetzt installieren</button> ']; };
+const NEUSTART = '<button class="b primaer" data-a="guNeustart">Jetzt neu starten</button>';
+function geraetLage(u) {
+  if (!u.neu) return `<p>${u.text ? esc(u.text) : u.gekoppelt ? 'Dieses Gerät hat die Version seines Servers.' : u.geprueft ? 'Keine neuere Version verfügbar.' : 'Noch nicht gesucht.'}</p>`;
+  const v = esc(u.neu.version), von = u.gekoppelt ? ' Der Server läuft schon damit.' : '';
+  const app = u.art === 'apk';
+  const seite = app ? '' : `<a class="b" href="${esc(u.seite)}" target="_blank" rel="noopener noreferrer">${u.art && u.lage !== 'paket' ? 'Auf GitHub ansehen' : 'Neue Version laden'}</a>`;
+  const holen = u.art ? `<button class="b primaer" data-a="guLaden">${u.lage === 'fehler' ? 'Noch einmal versuchen' : 'Laden'}</button> ` : '';
+  const [satz, knopf] = { laedt: ['wird geladen. Du kannst weiterarbeiten.', ''], bereit: app ? appBereit(u) : ['ist geladen und wird eingespielt, sobald du das Servicebuch schließt.', NEUSTART + ' '], laeuft: ['wird installiert.', ''] }[u.lage]
+    || [`ist verfügbar.${von}`, u.lage === 'paket' ? '' : holen];
+  return `<p><b>Version ${v}</b> ${satz}</p>${neuHtml(u.neu)}${u.text ? `<p class="hinweis">${esc(u.text)}</p>` : ''}<p>${knopf}${seite}</p>`;
+}
+const geraetInnen = u => `${geraetLage(u)}
+    ${u.art ? `<p><label>Neue Versionen <select data-c="guModus"><option value="auto" ${u.modus === 'auto' ? 'selected' : ''}>${u.art === 'apk' ? 'automatisch im WLAN laden und installieren' : 'automatisch laden und beim Schließen einspielen'}</option><option value="melden" ${u.modus === 'melden' ? 'selected' : ''}>nur melden</option></select></label></p>` : ''}
+    <p><button class="b" data-a="guSuchen">Jetzt prüfen</button></p><p class="mut klein">Installiert: ${esc(u.version)}${u.geprueft ? ` · zuletzt geprüft: ${esc(de(u.geprueft))}` : ''}</p>`;
+/** Abschnitt „Updates“ unter Einstellungen › Geräte & Abgleich auf dem Laptop; gefüllt von geraetUpdateHolen */
+export const geraetUpdateHtml = () => `<h3>Updates</h3>${anleitungLink('bedienung-installation')}<div id="geraet-update"><p class="mut">Lade …</p></div>`;
+let geraetUhr = 0;
+function geraetZeigen(u) {
+  stand = u;
+  const z = $('#geraet-update'); if (z) z.innerHTML = u.bereit ? geraetInnen(u) : '<p class="mut">Die Suche nach Updates ist in dieser Version noch nicht eingerichtet.</p>';
+  clearTimeout(geraetUhr);
+  if (z && u.lage === 'laedt') geraetUhr = setTimeout(geraetUpdateHolen, 3000);
+}
+export async function geraetUpdateHolen() {
+  if (!$('#geraet-update')) return;
+  try { geraetZeigen(await api('geraet/update')); } catch (e) { const z = $('#geraet-update'); if (z) z.innerHTML = `<p class="mut">${esc(e.message)}</p>`; }
+}
+const geraetSenden = async (el, daten) => {
+  el.disabled = true;
+  try { const u = await api('geraet/update', { methode: 'POST', daten }); geraetZeigen(u); const m = $('#mein-update'); if (m) m.innerHTML = karte(); return true; } catch (e) { toast(e.message, 'fehler'); el.disabled = false; return false; }
+};
+A.guSuchen = el => geraetSenden(el, { aktion: 'suchen' });
+A.guLaden = el => geraetSenden(el, { aktion: 'laden' });
+A.guModus = el => geraetSenden(el, { modus: el.value });
+A.guNeustart = async el => {
+  if (!await frage('Jetzt neu starten', 'Das Servicebuch schließt sich, spielt die neue Version ein und öffnet sich wieder. Bitte vorher offene Eingaben abschließen.', 'Neu starten')) return;
+  if (await geraetSenden(el, { aktion: 'neustart' })) toast('Das Servicebuch startet neu …');
+};
+A.guErlauben = () => { window.updateErgebnis = () => { geraetUpdateHolen(); UI.neuZeichnen(); }; huelle()?.updateErlauben(); };
+A.guInstallieren = async () => {
+  if (!await frage('Jetzt installieren', 'Android installiert die neue Version. Die App schließt sich dabei; danach bitte wieder öffnen. Daten und Kopplung bleiben. Bitte vorher offene Eingaben abschließen.', 'Installieren')) return;
+  window.updateErgebnis = text => { if (text) toast(text, 'fehler'); geholt = 0; geraetUpdateHolen(); updateHolen(); };
+  huelle()?.updateInstallieren();
+};
+/** Laptop: in „Mein Bereich“ nur, was der Benutzer wissen oder tun muss */
+const geraetKarte = u => u.neu && u.lage !== 'laedt' && u.lage !== 'laeuft' ? `<section class="karte mein-teil" data-teil="update"><div class="mein-kopf"><h2>Neue Version ${esc(u.neu.version)}</h2></div>${geraetLage(u)}<p><a class="b" href="#/einstellungen/abgleich">Einstellungen</a></p></section>` : '';
+
 /** Karte in „Mein Bereich“: erst Platzhalter, dann füllen – ohne Verbindung oder ohne neue Version bleibt sie weg */
-export const updateKarte = () => !S.geraet && F.darfVerw('sicherung') ? `<div id="mein-update">${karte()}</div>` : '';
-const karte = () => stand?.neu ? `<section class="karte mein-teil" data-teil="update"><div class="mein-kopf"><h2>Version ${esc(stand.neu.version)} ist verfügbar</h2></div>${neuHtml(stand.neu)}${plan(stand)}<p>${ladenKnopf(stand)} <a class="b" href="#/einstellungen/server">Einstellungen</a></p></section>` : '';
+export const updateKarte = () => (S.geraet ? !S.geraet.app || !!huelle() : F.darfVerw('sicherung')) ? `<div id="mein-update">${karte()}</div>` : '';
+const karte = () => S.geraet ? (stand ? geraetKarte(stand) : '') : stand?.neu ? `<section class="karte mein-teil" data-teil="update"><div class="mein-kopf"><h2>Version ${esc(stand.neu.version)} ist verfügbar</h2></div>${neuHtml(stand.neu)}${plan(stand)}<p>${ladenKnopf(stand)} <a class="b" href="#/einstellungen/server">Einstellungen</a></p></section>` : '';
 export async function updateHolen() {
   if (!$('#mein-update') || Date.now() - geholt < STUNDE) return;
   geholt = Date.now();
-  try { stand = await api('update'); } catch { return; }
+  try { stand = await api(S.geraet ? 'geraet/update' : 'update'); } catch { return; }
   const z = $('#mein-update'); if (z) z.innerHTML = karte();
 }
 
 const senden = async daten => { stand = await api('update', { methode: 'POST', daten }); UI.neuZeichnen(); };
 A.upJetzt = async el => {
-  if (!await frage('Jetzt aktualisieren', 'Der Server wird aktualisiert und startet dabei neu. Er ist kurz nicht erreichbar; nicht gesendete Eingaben bleiben auf den Geräten und gehen danach hinaus.', 'Aktualisieren')) return;
+  if (!await frage('Jetzt aktualisieren', `Der Server wird aktualisiert und startet dabei neu. Er ist kurz nicht erreichbar${stand?.docker ? ' (mit Docker beginnt es innerhalb von 10 Minuten und dauert einige Minuten)' : ''}; nicht gesendete Eingaben bleiben auf den Geräten und gehen danach hinaus.`, 'Aktualisieren')) return;
   el.disabled = true; try { await senden({ aktion: 'einspielen' }); } catch (e) { toast(e.message, 'fehler'); el.disabled = false; }
 };
 A.upModus = async el => { try { await senden({ modus: el.value }); } catch (e) { toast(e.message, 'fehler'); UI.neuZeichnen(); } };
