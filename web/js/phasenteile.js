@@ -97,6 +97,7 @@ A.phDateiWeg = async el => {
 
 // ---------------------------------------------------------------- Aufgaben (B4): nur in ihrer Phase und im Reiter Gesamt
 let AU_ = null;
+const TAB_FOLGEN = ['In dieser Checkliste sind schon Punkte bearbeitet.', ['weg', 'Wird ausgeblendet', 'Punkte der bisherigen TAB'], ['bleibt', 'Bleibt erhalten', 'Haken an allen übrigen Punkten']];
 const STATUSMARKE = { erledigt: '<span class="marke gruen">erledigt</span>', ueberfaellig: '<span class="marke rot">überfällig</span>', offen: '<span class="marke blau">offen</span>' };
 let AG_ANLAGE = '', AG_VORGABE = '';   // Phase, mit der „＋ Aufgabe“ vorbelegt (gefilterte Liste)
 /** Namen der Phasen eines Auftrags { id: Name } – Spalte und Auswahl „Phase“ */
@@ -152,7 +153,7 @@ const QUELLE = { vorgang: 'nur für diesen Vorgang', objekt: 'aus dem Objekt', p
 const objektVon = ph => { const a = hol(ph.anlage); return a?.objekt ? hol(a.objekt) : null; };
 /** Kopf mit Auswahl der geltenden TAB (festgeschrieben: nur Anzeige) */
 function tabKopf(v, ph, c, ed) {
-  if (!v?.ckfest && !(F.TAB?.profile || []).length) return '<p class="ck-warnung hinweis gelb">⚠ TAB-Datei nicht geladen (ohne Verbindung beim ersten Start?) – die Punkte der örtlichen TAB fehlen. Bitte einmal mit Verbindung öffnen.</p>';
+  if (!v?.ckfest && !(F.TAB?.profile || []).length) return '<p class="ck-warnung hinweis gelb">⚠ Die Punkte der örtlichen TAB fehlen. Bitte einmal mit Verbindung zum Server öffnen.</p>';
   if (v?.ckfest) return v.cktab ? `<p class="ck-tab mut klein">Geltende TAB: <b>${esc(v.cktab.name)}</b>${v.cktab.stand ? ' · Stand ' + esc(v.cktab.stand) : ''}</p>` : '';
   const pr = c.tab.profil, ob = objektVon(ph), L = TB.profilListe(F.TAB);
   return `<div class="ck-tab knopfreihe"><label>Geltende TAB <select id="ck-tab" data-c="ckTab" ${ed ? '' : 'disabled'}>${L.map(x => `<option value="${esc(x.id)}" ${x.id === pr.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
@@ -212,11 +213,11 @@ A.ckTab = async el => {
   const v = hol(PH_.id), id = el.value, c = F.ckVon(v);
   if (id === c.tab.profil.id) return;
   const gesetzt = Object.keys(v || {}).some(k => k.startsWith('ck_') && v[k]);
-  if (gesetzt && !await frage('TAB wechseln', 'In dieser Checkliste sind schon Punkte bearbeitet. Punkte der bisherigen TAB werden ausgeblendet, die übrigen Haken bleiben. Wechseln?', 'Wechseln')) { el.value = c.tab.profil.id; return; }
+  if (gesetzt && !await frage('TAB wechseln', TAB_FOLGEN, 'Wechseln')) { el.value = c.tab.profil.id; return; }
   speichere(ckArt(), PH_.id, { tab: id }); UI.neuZeichnen();
 };
 A.ckTabZurueck = async () => { const v = hol(PH_.id), gesetzt = Object.keys(v || {}).some(k => k.startsWith('ck_') && v[k]);
-  if (gesetzt && !await frage('TAB wechseln', 'In dieser Checkliste sind schon Punkte bearbeitet. Punkte der bisherigen TAB werden ausgeblendet, die übrigen Haken bleiben. Wechseln?', 'Wechseln')) return;
+  if (gesetzt && !await frage('TAB wechseln', TAB_FOLGEN, 'Wechseln')) return;
   speichere(ckArt(), PH_.id, { tab: null }); UI.neuZeichnen(); };
 A.ckTabObjekt = () => { const ob = objektVon(PH_), v = hol(PH_.id); if (!ob || !v?.tab) return; speichere('objekt', ob.id, { tab: v.tab }); speichere(ckArt(), PH_.id, { tab: null }); toast('TAB als Standard für das Objekt gespeichert.'); UI.neuZeichnen(); };
 A.ckNeu = () => { const t = $('#ck-neu-text')?.value.trim(); if (!t) return; speichere(ckArt(), PH_.id, CL.freierPunkt(t, $('#ck-neu-gruppe')?.value || '', uid())); UI.neuZeichnen(); };

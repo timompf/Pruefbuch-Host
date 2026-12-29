@@ -1,6 +1,7 @@
 // BMA Servicebuch – kleine Hilfen für die Oberfläche (ohne Fremdbibliotheken)
 import { werteNach } from './listenwahl.js';
 import { zustandSchluessel, gefahrErkannt } from './bedienung.js';
+import { folgenHtml } from './folgen.js';
 import { markeHtml } from './konfliktmarke.js';
 /** Aktionen der Oberfläche: data-a="name" (Klick), data-c (Änderung), data-i (Eingabe) → A.name(element, ereignis) */
 export const A = {};
@@ -204,7 +205,9 @@ if (typeof document !== 'undefined') {
   let breite = 0; addEventListener('resize', () => { if (breite !== innerWidth) { breite = innerWidth; wachsen(document); } });
 }
 /** Ja/Nein-Frage. Lösch-Fragen („Daten löschen“, „Löschen lassen“ …) gelten als Gefahr, auch wenn das Wort nicht vorn steht (Lastenheft 16.12., 1.2) */
-export const frage = (titel, text, ja = 'Ja', nein = 'Abbrechen') => dialog(titel, `<p>${esc(text)}</p>`, { okText: ja, abbrechen: nein, gefahr: gefahrErkannt(ja) || /lösch|entfern|verwerf|stornier|leeren/i.test(ja) }).then(Boolean);
+// text: ein Satz oder eine Liste von Folgen (folgen.js: [art, stichwort, angabe, zusatz]) – ein Satz als erster Eintrag steht darüber
+const frageHtml = t => !Array.isArray(t) ? `<p>${esc(t)}</p>` : (typeof t[0] === 'string' ? `<p>${esc(t[0])}</p>` : '') + folgenHtml(t.filter(Array.isArray), 'folgen');
+export const frage = (titel, text, ja = 'Ja', nein = 'Abbrechen') => dialog(titel, frageHtml(text), { okText: ja, abbrechen: nein, gefahr: gefahrErkannt(ja) || /lösch|entfern|verwerf|stornier|leeren/i.test(ja) }).then(Boolean);
 export const hinweis = (titel, html) => dialog(titel, html, { knoepfe: '<button class="b primaer" value="ok">OK</button>' });
 
 /** Formularfelder: [schlüssel, beschriftung, art, optionen] → HTML; art: text|zahl|datum|zeit|textlang|wahl|janein|check */

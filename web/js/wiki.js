@@ -166,7 +166,7 @@ A.wkStatus = async el => {
 };
 A.wkAlt = async el => {
   const a = artikelAlle().find(x => x.id === el.dataset.id), v = a.verlauf[+el.dataset.i];
-  if (!await frage('Fassung wiederherstellen', `Version ${v.version} vom ${de(v.datum)} wiederherstellen? Die aktuelle Fassung bleibt im Verlauf.`, 'Wiederherstellen')) return;
+  if (!await frage('Fassung wiederherstellen', [['geht', 'Gilt wieder', `Version ${v.version}`, `vom ${de(v.datum)}`], ['bleibt', 'Bleibt erhalten', 'Aktuelle Fassung', 'im Verlauf']], 'Wiederherstellen')) return;
   artikelSpeichern(a, { titel: v.titel, inhalt: v.inhalt, kategorie: v.kategorie || a.kategorie, schlagworte: a.schlagworte, quellen: a.quellen, bezug: a.bezug }, `Version ${v.version} wiederhergestellt`); UI.neuZeichnen();
 };
 A.wkVAnnehmen = el => {

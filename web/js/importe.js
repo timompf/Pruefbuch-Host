@@ -454,7 +454,7 @@ const vorhandeneGeraete = (p, a) => new Set([...(a?.geraeteliste || []).map(g =>
 async function vorschlagSpeichern(ziel, { sgv, mitGruppen, text }) {
   const alt = hol(ziel.id)?.sgv;   // schlägt der neue Import nichts vor, bleibt ein offener Vorschlag unberührt
   let v = sgv;
-  if (sgv && SG.ersetzenFragen(alt, sgv) && !await frage('Steuergruppen-Vorschlag', 'Offener Steuergruppen-Vorschlag wird ersetzt? Änderungen am bisherigen Vorschlag gehen verloren. „Behalten“ lässt ihn stehen und ergänzt nur die Geräte aus dem Import.', 'Ersetzen', 'Behalten')) v = SG.vorschlagBehalten(alt, sgv);
+  if (sgv && SG.ersetzenFragen(alt, sgv) && !await frage('Steuergruppen-Vorschlag', ['Zu dieser Anlage gibt es schon einen offenen Vorschlag für Steuergruppen.', ['anders', 'Ersetzen', 'Neuer Vorschlag aus dem Import', 'deine Änderungen am bisherigen gehen verloren'], ['bleibt', 'Behalten', 'Der bisherige Vorschlag bleibt', 'nur Geräte aus dem Import kommen dazu']], 'Ersetzen', 'Behalten')) v = SG.vorschlagBehalten(alt, sgv);
   if (v) speichere(ziel.art, ziel.id, { sgv: v });
   const teile = v ? [mitGruppen && v.gruppen.length ? mehrzahl(v.gruppen.length, 'Steuergruppe', 'Steuergruppen') : '', v.geraete.length ? mehrzahl(v.geraete.length, 'Gerät', 'Geräte') : ''].filter(Boolean) : [];
   toast(`${text}${teile.length ? ` · Vorschlag: ${teile.join(', ')} (Reiter ${mitGruppen ? 'Steuergruppen' : 'Ringe'})` : ''}`);
@@ -464,7 +464,7 @@ export async function melderImportDialog(aid, pid = '', P0 = null) {   // P0: sc
   const a = hol(aid); setTimeout(() => { const d = $('dialog[open]'); if (d) { d._aid = aid; d._pid = pid; if (P0) vorschau(d, P0); } });
   if (pid) {
     let nachher = null;
-    const ok = await dialog('Melder in den Entwurf importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen einfügen (Esser, Hekatron, Hertek, Notifier, Tabellen). Der Import schreibt in den Entwurf dieser Inbetriebnahme; Melder werden über Meldegruppe und Meldernummer erkannt. Wiederholter Import derselben Datei ändert nichts.</p>
+    const ok = await dialog('Melder in den Entwurf importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen einfügen. Die Melder kommen in den Entwurf dieser Inbetriebnahme.</p>
       <p><input type="file" id="mi-datei" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Melderalter aus der Betriebszeit berechnen</label></p>
       <textarea id="mi-text" rows="3" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)"></textarea><div id="mi-vorschau"></div>`, {
       breit: true, okText: 'In den Entwurf übernehmen', beiOk: d => {
@@ -646,7 +646,7 @@ async function logLesen(f) {
 }
 export async function ereignisImportDialog(aid, pid, { nurSpeichern = false } = {}) {
   const p = pid && hol(pid), a = hol(aid);
-  const ok = await dialog(pid ? 'Geprüfte Melder aus dem Ereignisspeicher' : 'Ereignisspeicher importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Ereignisspeicher der Zentrale wählen. Gezählt werden Feuer-, Test- und Revisionsalarme je Melder; Formate und Regeln stehen in der Hilfe.</p>
+  const ok = await dialog(pid ? 'Geprüfte Melder aus dem Ereignisspeicher' : 'Ereignisspeicher importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Ereignisspeicher der Zentrale wählen. Gezählt werden Feuer-, Test- und Revisionsalarme je Melder.</p>
     <p><input type="file" id="ei-datei" accept=".csv,.txt,.log,.xlsx,.xml,.mdb"></p><div id="ei-info"></div>
     ${pid && !nurSpeichern ? `<fieldset class="feld"><legend>Zeitraum</legend><label class="radio"><input type="radio" name="eiz" value="tage" checked> nur Wartungstage dieser Prüfung (${esc((p.tage || []).map(de).join(', '))})</label><label class="radio"><input type="radio" name="eiz" value="alle"> gesamter Ereignisspeicher</label></fieldset>` : ''}`, {
     breit: true, okText: pid ? 'Melder übernehmen' : 'Importieren', beiOk: d => {

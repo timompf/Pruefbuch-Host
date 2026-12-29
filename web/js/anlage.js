@@ -2,6 +2,7 @@
 // Prüfungen, Mängel, Termine, Einsätze, Notizen/Aufträge, Dokumente, Ereignisse
 import { seitenName } from './appleiste.js';
 import * as VB from './vorbelegung.js';
+import { folgenHtml } from './folgen.js';
 import { A, UI, $, $$, esc, escz, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen, karteKnopf, bestaetigen } from './kern.js';
 import * as ZW from './zuweisung.js';
 import { zuweisungHtml, zuweisungLesen } from './zuweisungui.js';
@@ -189,11 +190,11 @@ A.anlageLoeschen = async () => {
   const lauf = F.laufende().find(p => p.anlage === AID);      // sonst bliebe die Prüfung ohne Anlage zurück und ließe sich nicht mehr beenden (To-Do 06.12.2026)
   if (lauf) { toast(`Für diese Anlage läuft noch eine Prüfung (${lauf.art}). Bitte sie zuerst abschließen oder abbrechen.`, 'fehler'); return; }
   const a = hol(AID), n = F.pruefungenVon(AID).length, bis = F.aufbewahrtBis(AID);
-  if (bis) { await hinweis('Anlage kann nicht gelöscht werden', `<p>Prüf- und Einsatzprotokolle werden 10 Jahre aufbewahrt. Diese Anlage kann frühestens am <b>${de(bis)}</b> gelöscht werden.</p><p>Wird die Anlage nicht mehr betreut, kennzeichne sie unter „Anlage bearbeiten“ als <b>ehemalig</b>: Sie verschwindet dann aus der Übersicht, die Protokolle bleiben erhalten.</p>`); return; }
+  if (bis) { await hinweis('Anlage kann nicht gelöscht werden', '<p>Zu dieser Anlage gibt es Protokolle. Sie werden 10 Jahre aufbewahrt.</p>' + folgenHtml([['weg', 'Löschen möglich ab', de(bis)], ['ok', 'Stattdessen', 'Unter „Anlage bearbeiten“ als ehemalig kennzeichnen', 'dann steht sie nicht mehr in der Übersicht']])); return; }
   const offenAu = liste('auftrag', x => !x.intern && F.auftragHat(x, AID) && !F.auftragFertig(x)), offenE = liste('einsatz', e => e.anlage === AID && e.status === 'offen');
   if (offenAu.length || offenE.length) { toast(`An dieser Anlage ist noch offen: ${[...offenAu.map(x => `Auftrag ${x.nummer || x.titel || ''}`), ...offenE.map(e => `Einsatz „${e.titel || e.artName || ''}“`)].join(', ')}. Bitte zuerst abschließen.`, 'fehler'); return; }
   const M = liste('mangel', m => m.anlage === AID && F.istOffen(m)).length, TO = liste('termin', t => t.anlage === AID && !t.erledigt), mit = [M && mehrzahl(M, 'offener Mangel', 'offene Mängel'), TO.length && mehrzahl(TO.length, 'offener Termin', 'offene Termine')].filter(Boolean);
-  if (!await frage('Anlage löschen', `„${F.anlageTitel(a)}“ wirklich löschen?${mit.length ? ` Damit entfallen auch ${mit.join(' und ')}.` : ''}${n ? ` Sie hat ${mehrzahl(n, 'Prüfung', 'Prüfungen')}; diese bleiben im Archiv des Servers.` : ''}`, 'Löschen')) return;
+  if (!await frage('Anlage löschen', [['weg', 'Wird gelöscht', [`Anlage „${F.anlageTitel(a)}“`, ...mit]], n && ['bleibt', 'Bleibt erhalten', mehrzahl(n, 'Prüfung', 'Prüfungen'), 'im Archiv des Servers']], 'Löschen')) return;
   if (F.darfLoeschen('termin')) for (const t of TO) if (F.darfTermin(t)) loesche(t.id);
   loesche(AID); location.hash = '#/';
 };
@@ -208,7 +209,7 @@ export const anlageNurLesen = (a, ich = S.benutzer) => !(a && ich?.rolle === 'Ad
 const technikEd = a => F.darf(1) && !anlageNurLesen(a);
 A.anlOhneVorgang = async () => {
   const a = hol(AID); if (!a || S.benutzer?.rolle !== 'Administrator') return;
-  if (!await frage('Ohne Vorgang ändern', 'Anlagendaten ändert man sonst nur über einen Vorgang. Ohne Vorgang ist das nur für Korrekturen gedacht (z. B. Tippfehler) und wird an der Anlage vermerkt. Für diese Sitzung freigeben?', 'Freigeben')) return;
+  if (!await frage('Ohne Vorgang ändern', ['Anlagendaten werden normalerweise in einem Vorgang geändert.', ['ok', 'Gedacht für', 'Kleine Korrekturen, z. B. Tippfehler'], ['geht', 'Gilt für', 'Diese Sitzung'], ['plus', 'Wird vermerkt', 'Jede Änderung, an der Anlage']], 'Freigeben')) return;
   ohneVorgangFreigeben(a.id); UI.neuZeichnen();
 };
 /** Freigabe „ohne Vorgang“ (Administrator) mit Vermerk an der Anlage (Feld ov_<id> = { zeit, von, text }) */
@@ -309,7 +310,7 @@ function gruppen(z, a) {
 /** eine Meldegruppe löschen (Menü „⋯“ der Gruppe) */
 A.gruppeLoeschen = async el => {
   const a = hol(AID), mg = +el.dataset.mg, g = (a.gruppen || []).find(x => x.mg === mg); if (!g) return;
-  if (!await frage('Meldegruppe löschen', `Meldegruppe ${mg} mit ${mehrzahl((g.melder || []).length, 'Melder', 'Meldern')} löschen? Gespeicherte Protokolle bleiben.`, 'Löschen')) return;
+  if (!await frage('Meldegruppe löschen', [['weg', 'Wird gelöscht', `Meldegruppe ${mg}`, (g.melder || []).length && `mit ${mehrzahl(g.melder.length, 'Melder', 'Meldern')}`], ['bleibt', 'Bleibt erhalten', 'Gespeicherte Protokolle']], 'Löschen')) return;
   speichere('anlage', AID, { gruppen: (a.gruppen || []).filter(x => x.mg !== mg) }); MGW.sel.delete(mg); UI.neuZeichnen();
 };
 A.mgWahl = el => {
@@ -803,7 +804,7 @@ export const ueZuordnung = (g, mgListe) => g.art === 'Übertragung Störung' ? {
 export async function ueEntfernenFragen(ab, steuer) {
   if (!ab.weg.length && !ab.aendern.length) return false;
   const N = [...ab.weg.map(id => (steuer.find(x => x.id === id) || {}).gruppe), ...ab.aendern.map(x => `${(steuer.find(y => y.id === x.id) || {}).gruppe} → ${x.gruppe}`)].filter(Boolean);
-  return frage('Steuerung der Meldung löschen?', `Die entfernte Meldung ist eine Steuerung: ${N.join('; ')}. Soll die Steuerung gelöscht bzw. angepasst werden?`, 'Löschen');
+  return frage('Steuerung der Meldung löschen?', ['Zur entfernten Meldung gibt es eine Steuerung. Soll sie mit gelöscht bzw. angepasst werden?', ['weg', N.length === 1 ? 'Steuerung' : 'Steuerungen', N]], 'Löschen');
 }
 /** Gelesenen Geräte-Eintrag bereinigen: ausgeblendete Felder leer; das Häkchen fbl wird nicht gespeichert; die Bezeichnung
  *  setzt allein der change-Handler beim Anhaken – beim Speichern bleibt bez, wie sie im Feld steht */
@@ -904,7 +905,7 @@ function pruefungen(c, a) {
 function maengel(c, a) {
   const L = liste('mangel', m => m.anlage === a.id).sort((x, y) => (!F.istOffen(x)) - (!F.istOffen(y)) || sortDe(x.datum, y.datum)), ed = F.darf(1);
   c.innerHTML = `<div class="titelzeile"><h2>Mängel</h2>${ed ? '<button class="b primaer" data-a="mangelNeu">＋ Mangel</button>' : ''}</div>${anleitungLink('bedienung-maengel')}
-    <p class="mut">Offene Mängel erscheinen in jeder neuen Prüfung, bis sie als abgestellt gekennzeichnet sind. Eine Fehleingabe wird nicht entfernt, sondern mit Grund als „gelöscht“ vermerkt.</p>
+    <p class="mut">Offene Mängel erscheinen in jeder neuen Prüfung, bis sie abgestellt sind.</p>
     <table class="liste k-mangel"><thead><tr><th>Ort</th><th>Mangel</th><th>Art</th><th>Festgestellt</th><th>Fotos</th><th>Status</th><th></th></tr></thead><tbody>
     ${L.map(m => `<tr class="${F.istOffen(m) ? '' : 'erledigt'}"><td>${esc(F.mangelOrt(m))}</td><td>${escz(m.text)}</td><td>${esc(m.art || '')}${m.quelle && m.quelle !== 'Eigene Prüfung' ? `<br><small class="marke blau">${esc(m.quelle)}</small>` : ''}</td><td>${de(m.datum)}<br><small class="mut">${esc(m.von || '')}</small></td>
       <td>${(m.fotos || []).map(f => `<button class="b mini" data-a="fotoZeigen" data-id="${f}">Foto</button>`).join(' ')}</td>
@@ -980,7 +981,7 @@ function vorgaenge(c, a) {
 function einsaetze(c, a) {
   const L = liste('einsatz', e => e.anlage === a.id).sort((x, y) => sortDe(y.datum, x.datum));
   c.innerHTML = `<div class="titelzeile"><h2>Einsätze</h2></div>
-    <p class="mut">Instandsetzung, Störungseinsatz, Begleitung der Sachverständigenabnahme, Übergabe an den Betreiber und Unterweisung – mit Unterschrift. Jeder Einsatz hängt an einem Auftrag; ohne Auftrag entsteht ein interner Auftrag.</p>
+    <p class="mut">Instandsetzung, Störungseinsatz, Sachverständigenabnahme, Übergabe und Unterweisung, jeweils mit Unterschrift.</p>
     <table class="liste k-einsatz"><thead><tr><th>Datum</th><th>Art</th><th>Titel</th><th>Auftrag</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>
     ${L.map(e => `<tr><td>${de(e.datum)}</td><td>${esc(PH.PHASENARTEN[PH.phasenArt(e, 'einsatz')] || e.artName || e.art)}</td><td><a href="${esc(PH.vorgangLink({ id: e.id, auftrag: e.auftrag && hol(e.auftrag) ? e.auftrag : '' }))}">${esc(e.titel || '(ohne Titel)')}</a></td><td>${esc(hol(e.auftrag)?.nummer || '')}</td><td>${esc(e.techniker || '')}</td><td>${e.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(e) : inRev(e) ? revMarke(e) : '<span class="marke gelb">offen</span>'}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Einsätze.</p>'}`;
 }
@@ -1026,7 +1027,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
   const an0 = hol(aid || w.anlage), anl = !aid ? `<div class="feld breit"><span>Anlage *</span>${SW.wahlFeld('au-anlage', 'anlage', '')}</div>` : '';
   const fuehrung = id ? '' : [anl && 'Zuerst die Anlage wählen: Techniker, Fahrzone, Ansprechpartner und Rechnungsadresse kommen daraus.', SC && 'Die Auftragsart schlägt Titel, Grund des Besuches und Schritte vor.'].filter(Boolean).join(' ');
   const kopf = anl || SC ? `${stufe(anl && SC ? 'Anlage und Auftragsart' : anl ? 'Anlage' : 'Auftragsart')}${fuehrung ? `<p class="mut klein" id="au-fuehrung">${fuehrung} Alles Vorgeschlagene bleibt änderbar.</p>` : ''}<div class="raster">${anl}${SC ? SC.artFeld(w) : ''}</div>` : '';
-  const ok = await dialog(id ? (w.intern ? 'Interner Auftrag' : 'Auftrag bearbeiten') : 'Auftrag anlegen', `${anleitungLink('bedienung-auftrag')}${w.intern ? `<p class="hinweis" id="auintern">Interner Auftrag zu einem Vorgang ohne Auftrag. Er steht nicht im Reiter „Aufträge“. Mit einer echten Auftragsnummer wird er zu einem normalen Auftrag, oder er geht in einem vorhandenen Auftrag auf: <button type="button" class="b klein" data-a="auUmwandeln" data-id="${id}">In Auftrag umwandeln</button> <button type="button" class="b klein" data-a="auZuordnen" data-id="${id}">Einem Auftrag zuordnen</button></p>` : ''}${kopf}
+  const ok = await dialog(id ? (w.intern ? 'Interner Auftrag' : 'Auftrag bearbeiten') : 'Auftrag anlegen', `${anleitungLink('bedienung-auftrag')}${w.intern ? `<p class="hinweis" id="auintern">Interner Auftrag: gehört zu einem Vorgang ohne Auftrag und steht nicht im Reiter „Aufträge“. <button type="button" class="b klein" data-a="auUmwandeln" data-id="${id}">In Auftrag umwandeln</button> <button type="button" class="b klein" data-a="auZuordnen" data-id="${id}">Einem Auftrag zuordnen</button></p>` : ''}${kopf}
     ${stufe('Auftrag')}<div class="raster">${felder([['nummer', w.intern ? 'Interne Nummer' : 'Auftragsnummer', 'text', { pflicht: true, max: 32, nurLesen: !!w.intern }], ['datum', 'Datum', 'datum', { pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, max: 150 }], ['status', 'Stand', 'wahl', { werte: F.listen().auftragstatus }]], w)}
     <fieldset class="feld breit"><legend>Grund des Besuches</legend>${['Inspektion/Wartung', 'Störungsbeseitigung', 'Weitere'].map(g => `<label class="check"><input type="checkbox" data-augrund="${g}" ${(w.grund || []).includes(g) ? 'checked' : ''}> ${g}</label>`).join(' ')}</fieldset>
     ${felder([['massnahme', 'Grund der Maßnahme', 'textlang', { zeilen: 2 }], ['text', 'Beschreibung / Leistung', 'textlang', { zeilen: 3 }], ['besonderheiten', 'Besonderheiten', 'text']], w)}</div>
@@ -1152,7 +1153,7 @@ async function dokumente(c, a) {
     z.querySelector('h2')?.remove(); return;
   }
   let L = [];
-  try { L = (await dateienListe(a.id)).liste; } catch (e) { $('#dokl').innerHTML = `<p class="hinweis">Die Dokumentablage liegt auf dem Server und ist ohne Verbindung nicht abrufbar. Neue Dateien werden trotzdem angenommen und später hochgeladen.</p>`; return; }
+  try { L = (await dateienListe(a.id)).liste; } catch (e) { $('#dokl').innerHTML = `<p class="hinweis">Ohne Verbindung sind die Dokumente nicht abrufbar. Neue Dateien werden später hochgeladen.</p>`; return; }
   const ws = (await import('./speicher.js')).warteschlange, wl = (await ws()).filter(f => f.anlage === a.id);
   const gilt = f => f.meta?.gueltig !== false;
   const wartet = wl.length ? `<p class="hinweis">${mehrzahl(wl.length, 'Datei wartet', 'Dateien warten')} auf das Hochladen: ${wl.map(f => esc(f.name)).join(', ')}</p>` : '';
@@ -1237,7 +1238,7 @@ function ereignisse(c, a, unter) {
   const L = liste('ereignisse', e => e.anlage === a.id).sort((x, y) => sortDe(y.zeit, x.zeit));
   const sel = L.find(e => e.id === unter);
   c.innerHTML = `<div class="titelzeile"><h2>Ereignisse</h2>${F.darf(1) ? '<button class="b primaer" data-a="ereignisImport">Ereignisspeicher importieren</button>' : ''}</div>
-    <p class="mut">Mitschnitte der seriellen Schnittstelle (Prüfung › Melderprüfung › Mithören) und importierte Ereignisspeicher (Esser, Hekatron, Hertek, Notifier).</p>
+    <p class="mut">Importierte Ereignisspeicher und Mitschnitte aus der Melderprüfung.</p>
     <table class="liste"><thead><tr><th>Zeit</th><th>Quelle</th><th>Format / Datei</th><th>Ereignisse</th><th>Prüfung</th><th></th></tr></thead><tbody>
     ${L.map(e => { const p = e.pruefung && hol(e.pruefung); return `<tr class="${e.id === unter ? 'gewaehlt' : ''}"><td>${de(e.zeit)}</td><td>${esc(e.quelle)}</td><td>${esc(e.fmt || '')}<br><small class="mut">${esc(e.datei || '')}</small></td><td>${(e.ev || []).length}</td>
       <td>${p ? `<a href="#/pruefung/${p.id}">${esc(p.art)} ${de(p.datum || p.tage?.[0])}</a>` : ''}</td><td><a class="b mini" href="#/anlage/${a.id}/ereignisse/${e.id}">Anzeigen</a>${F.darfLoeschen('ereignisse') ? ` <button class="b mini" data-a="ereignisWeg" data-id="${e.id}">Entfernen</button>` : ''}</td></tr>`; }).join('')}</tbody></table>

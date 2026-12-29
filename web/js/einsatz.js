@@ -2,6 +2,7 @@
 // Übergabe an den Betreiber, Unterweisung – mit Unterschriften und unveränderlichem Protokoll nach dem Abschluss (Änderung nur als Revision).
 // Jeder Einsatz hängt an einem Auftrag; ohne Auftrag entsteht ein interner Auftrag (IA + Jahr + Kalenderwoche + laufende Nummer).
 // Folgeschritte (Unterweisung, Abnahme, Übergabe) werden im selben Auftrag angelegt, nicht als neuer Auftrag.
+import { zeilenListe } from './folgen.js';
 import { A, UI, $, $$, esc, escz, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, bestaetigen } from './kern.js';
 import { internNummer } from './vorgangauftrag.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
@@ -15,7 +16,7 @@ import * as CL from './checklisten.js';
 import * as AS from './aufschaltung.js';
 import * as ASU from './aufschaltungui.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revMarke, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
-import { voKnopf, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig, termineText, termineErledigen } from './vorortui.js';
+import { voKnopf, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig, termineZeile, termineErledigen } from './vorortui.js';
 import { inZukunft, mangelWiderspruch } from './angaben.js';
 import * as VB from './vorbelegung.js';
 
@@ -109,7 +110,7 @@ export function einsatzAnsicht(el, id, { eingebettet = false } = {}) {
   el.innerHTML = kopf + `<div class="karte raster" id="esf">${felder([['titel', 'Titel', 'text'], ['datum', 'Datum', 'datum'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }],
     ['grund', e.art === 'stoerung' ? 'Gemeldete Störung' : 'Auftrag / Grund des Einsatzes', 'textlang'], ['arbeiten', 'Durchgeführte Arbeiten', 'textlang', { zeilen: 4 }],
     ['ergebnis', 'Ergebnis', 'wahl', { werte: ['Anlage voll funktionsfähig', 'Eingeschränkt funktionsfähig', 'Nicht funktionsfähig', 'Weitere Arbeiten erforderlich'] }]], e, 'es-')}</div>
-    ${e.art === 'sv' || e.art === 'abnahme' ? `<h2>Sachverständigenabnahme</h2><p class="mut">Den SV-Bericht als PDF unter Anlage › Dokumente (Kategorie „Prüfbericht“) ablegen. Mängel aus dem Bericht unten je Zeile eintragen; sie werden mit der Herkunft „Sachverständigenprüfung“ in die Mängelverfolgung übernommen.</p>
+    ${e.art === 'sv' || e.art === 'abnahme' ? `<h2>Sachverständigenabnahme</h2><p class="mut">Mängel aus dem Bericht unten eintragen, je Zeile einen. Den Bericht als PDF unter Anlage › Dokumente ablegen.</p>
       <div class="karte raster" id="essv">${felder([['svName', 'Sachverständiger / Prüforganisation', 'text'], ['svDatum', 'Datum des SV-Berichts', 'datum'], ['svErgebnis', 'Ergebnis laut Bericht', 'wahl', { werte: ['ohne Mängel', 'geringfügige Mängel', 'wesentliche Mängel', 'gefährliche Mängel'] }]], e, 'es-')}</div>` : ''}
     ${e.art === 'aufschaltung' ? ASU.angaben(e, ed) : ''}
     ${e.art === 'errichtung' ? montage(e) : ''}
@@ -117,7 +118,7 @@ export function einsatzAnsicht(el, id, { eingebettet = false } = {}) {
       ${altCheckliste(e) ? `<div class="karte"><p class="mut klein">Bisherige Übergabe-Checkliste (vor 1.9.0):</p>${(e.checkliste || UEBERGABE).map((t, i) => `<label class="check"><input type="checkbox" data-c="esCheck" data-i="${i}" ${(e.checks || [])[i] ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}</div>` : '<p class="mut klein">Die Punkte der Übergabe stehen im Abschnitt „Checkliste“.</p>'}` : ''}
     ${e.art === 'unterweisung' ? `<h2>Unterweisung</h2><div class="karte raster" id="es-unterweisung">${felder([['dauer', 'Dauer (h)', 'zahl'], ['unterweisender', 'Unterweisender', 'liste', { werte: F.techniker }], ['qualifikation', 'Qualifikation des Unterweisenden', 'text', { max: 120, platz: 'z. B. Fachkraft DIN 14675' }]], { unterweisender: e.techniker, ...e }, 'es-')}</div><p class="mut klein">Die Inhalte stehen im Abschnitt „Checkliste“.</p>` : ''}
     ${e.art === 'unterweisung' || e.art === 'uebergabe' ? personen(e) : ''}
-    <h2>Mängel</h2><p class="mut">Offene Mängel der Anlage, die bei diesem Einsatz behoben wurden, ankreuzen; sie werden beim Abschließen als abgestellt gekennzeichnet.</p>
+    <h2>Mängel</h2><p class="mut">Hier ankreuzen, was bei diesem Einsatz behoben wurde. Beim Abschließen gilt es als abgestellt.</p>
     <div class="karte">${om.map(m => `<label class="check"><input type="checkbox" data-c="esMangel" data-id="${m.id}" ${(e.behoben || []).includes(m.id) ? 'checked' : ''}> ${esc(F.mangelOrt(m))}: ${escz(m.text)}</label>`).join('<br>') || '<span class="mut">keine offenen Mängel</span>'}</div>
     ${bisher(e)}
     ${NU.abschlussKarte('einsatz', e.id)}
@@ -239,7 +240,9 @@ A.esAbschluss = async () => {
   if (revSigFehlt(e)) { toast('Die Revision braucht eine neue Unterschrift des Technikers.', 'fehler'); return; }
   const offenA = liste('aufgabe', x => x.vorgang === e.id && !x.erledigt && !x.weg);   // 1.9.0: Erinnerung an offene Aufgaben der Phase
   const widerspruch = ergebnisHinweis(e);
-  if (!await frage('Einsatz abschließen', (e.geplantAm && e.datum === e.geplantAm && e.datum < heute() && !inRev(e) ? `Hinweis: Das Datum ${de(e.datum)} ist noch der Tag, an dem der Schritt angelegt wurde. ` : '') + (widerspruch ? `Hinweis: ${widerspruch} ` : '') + (e.art === 'aufschaltung' ? AS.offenText(F.ckStand(e)) : '') + termineText(e.id) + (offenA.length ? `Offene Aufgaben dieses Schritts: ${offenA.map(x => x.titel).join(', ')}. ` : '') + 'Nach dem Abschließen steht das Protokoll fest; Änderungen sind danach nur als neue Fassung (Revision) möglich.', 'Abschließen')) return;
+  if (!await frage('Einsatz abschließen', [['ok', 'Wird gesperrt', 'Protokoll', 'danach nur noch als neue Fassung (Revision) änderbar'],
+    e.geplantAm && e.datum === e.geplantAm && e.datum < heute() && !inRev(e) && ['vorher', 'Datum prüfen', `Eingetragen ist der ${de(e.datum)}`, 'das ist noch der Tag, an dem der Schritt angelegt wurde'],
+    widerspruch && ['vorher', 'Ergebnis prüfen', widerspruch], e.art === 'aufschaltung' && ['vorher', 'Checkliste', AS.offenText(F.ckStand(e)).replace('Checkliste: ', '').trim()], termineZeile(e.id), offenA.length && ['vorher', offenA.length === 1 ? 'Aufgabe noch offen' : 'Aufgaben noch offen', zeilenListe(offenA.map(x => x.titel))]], 'Abschließen')) return;
   for (const mid of e.behoben || []) if (hol(mid)) speichere('mangel', mid, { status: 'behoben', behoben: { datum: [e.datum, hol(mid).datum].filter(Boolean).sort().at(-1), von: e.techniker, bem: `${EARTEN[e.art]}: ${e.titel || ''}`, einsatz: e.id } });
   const schon = new Set((e.neueMaengelIds || []).map(i => hol(i)?.text).filter(Boolean));     // Revision: beim ersten Abschluss angelegte Mängel nicht doppelt
   const neu = String(e.neueMaengel || '').split(/\r?\n/).filter(z => z.trim() && !F.NICHTS.test(z.trim()) && !schon.has(z.trim())).map(z => speichere('mangel', null, { anlage: e.anlage, datum: e.datum, von: e.techniker, text: z.trim(), art: 'Defekt', bezug: { typ: 'frei' }, status: 'offen', quelle: e.art === 'sv' || e.art === 'abnahme' ? 'Sachverständigenprüfung' : EARTEN[e.art], fotos: [] }));

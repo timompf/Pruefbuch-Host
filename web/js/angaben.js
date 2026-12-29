@@ -99,7 +99,7 @@ export const nochGeliefert = (buchungen, { pid = '', text = '' }) => Math.round(
 /** Ergebnis und Mängel müssen zusammenpassen: gut = Ergebnis ohne Einschränkung, wert = gewähltes, anzahl = Mängel, die offen bleiben oder angelegt werden */
 export function mangelWiderspruch(gut, wert, anzahl) {
   if (!wert) return '';
-  if (wert === gut) return anzahl ? `„${wert}“ ist gewählt, obwohl ${anzahl === 1 ? '1 Mangel offen bleibt bzw. angelegt wird' : `${anzahl} Mängel offen bleiben bzw. angelegt werden`}.` : '';
+  if (wert === gut) return anzahl ? `„${wert}“ ist gewählt, obwohl noch ${anzahl === 1 ? '1 Mangel offen ist' : `${anzahl} Mängel offen sind`}.` : '';
   return anzahl ? '' : `„${wert}“ ist gewählt, aber kein Mangel erfasst.`;
 }
 /** Termine eines Schritts bzw. Auftrags beim Abschluss: bis heute → erledigt, spätere und undatierte bleiben offen */
