@@ -30,6 +30,10 @@ def muster(h):
 
 def laden(pg, h):
     pg.goto(BL.URL + "/" + h); pg.wait_for_timeout(700)
+    # 29.12.2026: Der Rundgang drückt „＋ Zeile“ u. Ä. und lässt Ungespeichertes zurück – Rückfrage mit „Verwerfen“ beantworten, sonst bliebe er auf der Seite stehen
+    fr = pg.locator("dialog[open]", has_text="Nicht gespeichert")
+    if fr.count():
+        fr.last.locator("button[value=ok]").click(); pg.wait_for_timeout(700)
     try:
         pg.wait_for_load_state("networkidle", timeout=3000)
     except Exception:
