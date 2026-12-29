@@ -1,5 +1,5 @@
 // BMA Servicebuch – Start, Anmeldung, Navigation, Übersicht (Wartungsverzeichnis), Kunden/Objekte/Anlagen, Termine, Vorgänge (Aufträge und Einsätze)
-import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen, designVomKonto, bestaetigen } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen, eingabenSichern, eingabenHerstellen, designVomKonto, bestaetigen } from './kern.js';
 import * as AG from './angaben.js';
 import * as SP from './speicher.js';
 import { chipZustand, chipEingang } from './chipstand.js';
@@ -418,8 +418,11 @@ A.registrieren = async () => {
 document.addEventListener('focusin', e => { if (e.target.id === 'rg-passwort') e.target.type = 'password'; });
 
 let zeichnenTimer = null;
-function neuZeichnenBald() { clearTimeout(zeichnenTimer); zeichnenTimer = setTimeout(() => { const ae = document.activeElement; if (ae && (haupt()?.contains(ae) || nbFeld()?.contains(ae)) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) { ae.addEventListener('blur', () => neuZeichnenBald(), { once: true }); return; } if (!$('dialog[open]')) zeigen(true); }, 400); }
-export function neuZeichnen() { zeigen(true); }
+function neuZeichnenBald() { clearTimeout(zeichnenTimer); zeichnenTimer = setTimeout(() => { const ae = document.activeElement; if (ae && (haupt()?.contains(ae) || nbFeld()?.contains(ae)) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) { ae.addEventListener('blur', () => neuZeichnenBald(), { once: true }); return; } if (!$('dialog[open]')) zeigenMitEingaben(); }, 400); }
+/** Neuzeichnen, das der Benutzer nicht mit einem Knopf ausgelöst hat: angefangene Eingaben bleiben stehen */
+function zeigenMitEingaben() { const el = haupt(), E = eingabenSichern(el); zeigen(true); eingabenHerstellen(el, E); }
+let AUSLOESER = ''; for (const ev of ['click', 'change']) document.addEventListener(ev, () => { AUSLOESER = ev; }, true);      // Knopf (z. B. „Speichern“, „Eintragen“) oder Auswahl bzw. Häkchen
+export function neuZeichnen() { if (AUSLOESER === 'change') zeigenMitEingaben(); else zeigen(true); }
 UI.neuZeichnen = neuZeichnen;
 UI.ketteVon = ketteVon;      // Kopf der Anlage (anlage.js): ein direkter Import wäre ein Kreis anlage → auftrag → ibn → anlage
 

@@ -21,6 +21,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Behoben:** Die Bemerkung zur Abstellung eines Mangels wurde in der Mängelliste ungeschützt als HTML ausgegeben.
 - Dateien: `web/js/kern.js` (`escz`, `zeilenFeld`), die Seiten mit solchen Feldern, `web/app.css`, `tests/browser_umbrueche.py` (neu)
 
+### Angefangene Eingaben bleiben stehen (29.12.2026)
+- **Behoben:** Tippte man neben ein Feld, zeichnete der wartende Abgleich die Seite neu und löschte Text, den erst ein Knopf speichert (z. B. eine Notiz in der App). Der Text bleibt jetzt stehen, ebenso wenn ein Häkchen oder eine Auswahl die Seite neu zeichnet.
+- Dateien: `web/js/kern.js` (`eingabenSichern`, `eingabenHerstellen`), `web/js/app.js`, `web/js/ibn.js`, `tests/browser_eingaben_halten.py` (neu)
+
 ### Auswahllisten: gewählter Eintrag bleibt gewählt (29.12.2026)
 - **Behoben:** Zeichnete der Abgleich die Einstellungen im Hintergrund neu, ging der gewählte Eintrag in Auswahllisten und Typenlisten verloren; „Entfernen“ tat dann nichts.
 - Dateien: `web/js/einstellungen.js`, `tests/browser_terminarten.py`

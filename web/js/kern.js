@@ -152,6 +152,23 @@ export function zustandHerstellen(c, z) {
   if (z.fokus && (!ae || ae === document.body)) { const el = finde(c, z.fokus.key); if (el) { el.focus({ preventScroll: true }); try { if (z.fokus.a != null && el.setSelectionRange) el.setSelectionRange(z.fokus.a, z.fokus.e); } catch { /* Feldart ohne Cursor */ } } }
   rollen(); requestAnimationFrame(rollen);
 }
+// Angefangene Eingaben (29.12.2026): Felder, die erst ein Knopf speichert (ohne eigene Aktion data-c/data-i), verlieren ihren Text nicht, wenn die Seite
+// ohne Zutun des Benutzers neu gezeichnet wird – z. B. nach dem Tippen neben das Feld, sobald ein Abgleich wartet.
+const GETIPPT = new WeakSet();
+const eingabeFeld = e => e?.matches?.('textarea, select, input:not([type=file]):not([type=password]):not([type=button]):not([type=submit]):not([type=radio])') && !e.dataset.c && !e.dataset.i && !e.closest('dialog');
+if (typeof document !== 'undefined') for (const ev of ['input', 'change']) document.addEventListener(ev, e => { if (e.isTrusted !== false && eingabeFeld(e.target)) GETIPPT.add(e.target); }, true);
+const feldWert = e => e.type === 'checkbox' ? e.checked : e.value;
+const vorgabeWert = e => e.type === 'checkbox' ? e.defaultChecked : e.tagName === 'SELECT' ? ([...e.options].find(o => o.defaultSelected) || e.options[0])?.value ?? '' : e.defaultValue;
+const feldSchluessel = e => e.id ? '#' + CSS.escape(e.id) : e.dataset.k ? `[data-k="${CSS.escape(e.dataset.k)}"]` : '';
+/** getippte, noch nicht gespeicherte Werte eines Bereichs → [[Selektor, Wert, gespeicherter Wert beim Zeichnen]] */
+export const eingabenSichern = c => c ? [...c.querySelectorAll('textarea, select, input')].filter(e => GETIPPT.has(e) && feldWert(e) !== vorgabeWert(e)).map(e => [feldSchluessel(e), feldWert(e), vorgabeWert(e)]).filter(([k]) => k && c.querySelectorAll(k).length === 1) : [];
+/** Werte nach dem Neuzeichnen zurücksetzen; Ansichten, die nachladen, bekommen sie etwas später. Was der Benutzer inzwischen selbst ändert, bleibt;
+ *  steht im Feld inzwischen ein anderer gespeicherter Wert (selbst gespeichert oder vom Abgleich), gilt dieser. */
+export function eingabenHerstellen(c, L) {
+  if (!c || !L?.length) return;
+  const ort = location.hash, setzen = () => { if (location.hash !== ort) return; for (const [k, w, alt] of L) { const e = c.querySelector(k); if (!e || GETIPPT.has(e) || vorgabeWert(e) !== alt) continue; if (e.type === 'checkbox') e.checked = w; else e.value = w; GETIPPT.add(e); taWachs(e); } };
+  setzen(); for (const ms of [0, 150, 600]) setTimeout(setzen, ms);
+}
 export function neuZeichnen(c, html) {
   if (!c) return;
   const z = zustandSichern(c); c.innerHTML = html; zustandHerstellen(c, z);
@@ -281,10 +298,8 @@ export function felder(liste, werte = {}, praefix = 'f-') {
     return `<label class="feld${breit}"${fuer}><span>${esc(name)}${opt.pflicht ? ' *' : ''}${km}</span>${feld}${hilfe}</label>`;
   }).join('');
 }
-/** Bemerkungsfeld in einer Zeile oder Tabelle: eine Zeile hoch, Enter macht einen Umbruch, wächst mit dem Text (attr: fertige Attribute, wert: Text) */
+/** Bemerkungsfeld in einer Zeile oder Tabelle: eine Zeile hoch, Enter macht einen Umbruch, wächst mit dem Text (taWachs; attr: fertige Attribute, wert: Text) */
 export const zeilenFeld = (attr, wert) => `<textarea rows="1" data-waechst ${attr}>${esc(wert)}</textarea>`;
-const wachsen = t => { if (t?.matches?.('textarea[data-waechst]') && !CSS.supports('field-sizing', 'content')) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; } };   // ältere Browser ohne field-sizing
-if (typeof document !== 'undefined') for (const e of ['input', 'focusin']) document.addEventListener(e, x => wachsen(x.target));
 /** liest Felder mit data-k aus einem Bereich */
 export function lesen(bereich) {
   const o = {};
