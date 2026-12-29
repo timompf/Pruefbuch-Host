@@ -37,6 +37,27 @@ try:
                 pg.goto(U.host + "/#/einstellungen/server"); pg.uncheck('[data-c="upAn"]'); pg.wait_for_timeout(500)
                 L.pruefe(req(U.host, "/api/update", None, U.A)[1]["suchen"] is False, "Suche abgeschaltet")
             L.pruefe(not pg.fehler, "keine Fehler im Browser (%s %s)" % (login, breite), pg.fehler); pg.close()
+        # ZIP-Ordner (LIES MICH.txt liegt dabei): das Programm spielt selbst ein
+        open(os.path.join(U.tmp, "LIES MICH.txt"), "w").close()
+        req(U.host, "/api/update", {"suchen": True}, U.A); req(U.host, "/api/update", {"modus": "melden"}, U.A)
+        for breite, bild in ((1300, "pc"), (390, "handy")):
+            pg = b.new_page(viewport={"width": breite, "height": 850}); pg.fehler = []; pg.on("pageerror", lambda e: pg.fehler.append(str(e)))
+            pg.goto(U.host); pg.fill("#f-login", "admin"); pg.fill("#f-passwort", PW["admin"]); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt h1")
+            pg.goto(U.host + "/#/einstellungen/server"); u = pg.locator("#updates"); expect(u.locator('[data-a="upJetzt"]')).to_be_visible()
+            if bild == "pc":
+                L.pruefe("Wird automatisch" not in u.inner_text() and pg.locator("#up-von").count() == 0, "nur melden: kein Zeitfenster")
+                pg.select_option('[data-c="upModus"]', "auto"); expect(u).to_contain_text("Wird automatisch zwischen 02:00 und 04:00 Uhr eingespielt")
+                pg.fill("#up-von", "23:00"); pg.locator("#up-von").dispatch_event("change"); expect(u).to_contain_text("zwischen 23:00 und 04:00"); L.gut("Zeitfenster geändert")
+                req(U.host, "/api/update", {"von": "02:00", "bis": "04:00"}, U.A)
+            L.pruefe(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), bild + ": Einspielen, nichts läuft über den Rand")
+            if os.environ.get("BILDER"):
+                u.scroll_into_view_if_needed(); pg.screenshot(path="%s/einspielen-%s.png" % (os.environ["BILDER"], bild))
+            if bild == "handy":
+                pg.click('[data-a="upJetzt"]'); pg.wait_for_selector("dialog[open]"); pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+                L.pruefe(not req(U.host, "/api/update", None, U.A)[1]["wartet"], "Abbrechen: nichts angestoßen")
+                pg.click('[data-a="upJetzt"]'); pg.click('dialog[open] button:has-text("Aktualisieren")')
+                expect(u).to_contain_text("beginnt in den nächsten Minuten"); L.gut("Update angestoßen")
+            L.pruefe(not pg.fehler, "keine Fehler im Browser (Einspielen %s)" % bild, pg.fehler); pg.close()
         b.close()
 finally:
     U.ende()

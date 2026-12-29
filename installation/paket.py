@@ -63,7 +63,7 @@ def main(a):
         z = os.path.join(ziel, d)
         os.makedirs(os.path.dirname(z), exist_ok=True)
         shutil.copyfile(os.path.join(WURZEL, d), z)
-    for d in ("installiert.py", "fenster.py"):
+    for d in ("installiert.py", "fenster.py", "einspielen.py"):
         shutil.copyfile(os.path.join(HIER, d), os.path.join(ziel, d))
     paket(os.path.join(ziel, "pakete", "gemeinsam"), ["cryptography", "pycparser"] + (FENSTER if system == "windows" else []), system, pythons[0])
     if system == "windows":
