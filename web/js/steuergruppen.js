@@ -1,4 +1,6 @@
-// BMA Servicebuch – Steuergruppen-Vorschlag aus importierten Teilnehmern (Liste 14.12., Task E3). Rein, ohne Imports.
+// BMA Servicebuch – Steuergruppen-Vorschlag aus importierten Teilnehmern (Liste 14.12., Task E3). Rein, importiert nur das reine Modul steuerarten.js.
+import { artAusImport, artAusMeldung, artAusMeldungen, istUebertragung, schaltAusTyp, ueErkennen, artVon, MELDUNG } from './steuerarten.js';
+export { ueErkennen };
 // Vorschlag: [{ id, gruppe, art, text, mitglieder: [schluessel] }] – nur Rollen steuerung und signalgeber.
 const ROLLEN = ['steuerung', 'signalgeber'];
 const s = v => (v == null ? '' : String(v)).trim();
@@ -23,34 +25,56 @@ export function textanfang(ort) {
   return aus.join(' ');
 }
 
-const art = (rolle, ms) => rolle === 'signalgeber'
-  ? (ms.some(t => /blitz/i.test(`${s(t.ort)} ${s(t.typ)}`)) ? 'Blitzleuchte' : 'Sirene/Akustik')
-  : ms.some(t => /damper/i.test(s(t.zweck))) ? 'Brandschutzklappe' : 'Sonstiges';
+// 29.12.2026: Art der Gruppe aus ihren Teilnehmern – eine Übertragung geht vor, sonst die erste erkannte Art
+const art = (rolle, ms) => { const A = ms.map(artAusImport).filter(Boolean); if (rolle === 'signalgeber' && A.includes('Blitzleuchte')) return 'Blitzleuchte'; return A.find(istUebertragung) || A[0] || 'Sonstiges'; };
+
+// ---------- 29.12.2026: Angaben aus dem Import (t.sg am Teilnehmer) – Nummer, Zentrale, Ausgang, Anschluss, Auslösung
+export const ANGABEN = { nr: 'Nr.', znr: 'Zentrale', schalt: 'Ausgang', kontakt: 'Kontaktart', ruhe: 'Ansteuerung', ueberw: 'Leitung überwacht', anschluss: 'Anschluss', durch: 'Auslösung durch' };
+const einig = W => { const V = [...new Set(W.map(s))]; return V.length === 1 ? V[0] : ''; };
+/** Nummern kurz: ['101','102','103','200'] → „101–103, 200“ */
+const nrText = L => { const N = [...new Set(L.map(s).filter(Boolean))]; if (!N.every(x => /^\d+$/.test(x))) return N.join(', ');
+  const Z = N.map(Number).sort((a, b) => a - b), out = []; for (let i = 0; i < Z.length;) { let j = i; while (Z[j + 1] === Z[j] + 1) j++; if (j - i >= 2) out.push(`${Z[i]}–${Z[j]}`); else for (let k = i; k <= j; k++) out.push(String(Z[k])); i = j + 1; } return out.join(', '); };
+const anschlussVon = t => s(t.sg?.anschluss) || (s(t.ring) ? [`Ring ${s(t.ring)}`, s(t.adresse) ? `Adresse ${s(t.adresse)}` : '', s(t.typ)].filter(Boolean).join(' · ') : '');
+/** Angaben einer Gruppe aus ihren Teilnehmern: nur, was für alle gleich ist; Nummern werden gesammelt. Leere Angaben fehlen. */
+export function angabenVon(ts) {
+  const T = nurObjekte(ts), out = {}; if (!T.length) return out;
+  const setze = (k, v) => { if (s(v)) out[k] = s(v).slice(0, 200); };
+  setze('nr', nrText(T.map(t => t.sg?.nr))); setze('znr', einig(T.map(t => t.zentrale)));
+  setze('schalt', einig(T.map(t => s(t.sg?.schalt) || schaltAusTyp(t.typ)))); for (const k of ['kontakt', 'ruhe', 'ueberw', 'durch']) setze(k, einig(T.map(t => t.sg?.[k])));
+  setze('anschluss', einig(T.map(anschlussVon)) || (einig(T.map(t => t.ring)) ? `Ring ${einig(T.map(t => t.ring))}` : ''));
+  return out;
+}
+/** Zuordnung der Steuermatrix aus dem Import (ohne steuer): { art: 'mg', mg: […] } bzw. { art: 'stoerung' }; null, wenn die Datei nichts Eindeutiges nennt */
+export function matrixAusImport(ts) {
+  const T = nurObjekte(ts), M = [...new Set(T.flatMap(t => t.sg?.mg || []))].sort((a, b) => a - b), basis = { bereiche: [], refs: [], frei: [], bedingung: 'jeder' };
+  if (M.length) return { ...basis, art: 'mg', mg: M };
+  return T.length && T.every(t => t.sg?.ausl === 'stoerung') ? { ...basis, art: 'stoerung', mg: [] } : null;
+}
 
 export function vorschlag(teilnehmer) {
   const alle = nurObjekte(teilnehmer), keys = schluessel(alle);
-  // Schritt 1: gleiche MG (sonst gleiche Zone, nie vermischt) und gleiche Rolle
+  // Schritt 1: gleiche MG (sonst gleiche Zone, nie vermischt) und gleiche Rolle; eine Steuergruppe der Zentrale (sg.fest, Esser) bleibt für sich
   const g1 = new Map();
   alle.forEach((t, i) => {
     if (!ROLLEN.includes(t.rolle)) return;
     const mg = t.mg != null ? s(t.mg) : '', zone = s(t.zone);
-    const k = mg ? `mg:${mg}` : zone ? `zone:${zone}` : `einzel:${i}`;
-    const key = `${t.rolle}|${k}`; if (!g1.has(key)) g1.set(key, { rolle: t.rolle, name: mg ? `MG ${mg}` : zone, ms: [] });
+    const k = t.sg?.fest ? `fest:${i}` : mg ? `mg:${mg}` : zone ? `zone:${zone}` : `einzel:${i}`;
+    const key = `${t.rolle}|${k}`; if (!g1.has(key)) g1.set(key, { rolle: t.rolle, name: t.sg?.fest ? '' : mg ? `MG ${mg}` : zone, fest: !!t.sg?.fest, ms: [] });
     g1.get(key).ms.push({ t, k: keys[i] });
   });
-  // Schritt 2: Schritt-1-Gruppen mit gleichem Textanfang (und gleicher Rolle) zusammenführen
+  // Schritt 2: Schritt-1-Gruppen mit gleichem Textanfang (und gleicher Rolle, Art und gleichem Ausgang) zusammenführen
   const g2 = new Map();
   for (const g of g1.values()) {
-    const pre = new Set(g.ms.map(m => textanfang(m.t.ort).toLowerCase())), p = pre.size === 1 ? [...pre][0] : '';
-    const key = p ? `${g.rolle}|t:${p}` : `${g.rolle}|g:${g2.size}`;
+    const pre = new Set(g.ms.map(m => textanfang(m.t.ort).toLowerCase())), p = !g.fest && pre.size === 1 ? [...pre][0] : '', ts = g.ms.map(m => m.t), an = angabenVon(ts);
+    const key = p ? `${g.rolle}|t:${p}|${art(g.rolle, ts)}|${['schalt', 'kontakt', 'ruhe', 'ueberw'].map(k => an[k] || '').join('|')}` : `${g.rolle}|g:${g2.size}`;
     if (!g2.has(key)) g2.set(key, { rolle: g.rolle, prefix: p ? textanfang(g.ms[0].t.ort) : '', name: g.name, ms: [] });
     g2.get(key).ms.push(...g.ms);
   }
   let n = 0, ohne = 0;   // Liste vom 15.12.2026 (P1.5, E3): Gruppen ohne Namen werden durchnummeriert („Steuergruppe 1“, „Steuergruppe 2“)
   return [...g2.values()].map(g => {
-    const ts = g.ms.map(m => m.t);
-    const gruppe = g.prefix || g.name || (g.ms.length === 1 && s(ts[0].ort)) || `Steuergruppe ${++ohne}`;
-    return { id: `sg${++n}`, gruppe, art: ts.some(t => ueErkennen({ subtyp: t.subtyp, text: t.ort })) ? 'ÜE-Meldung' : art(g.rolle, ts), text: g.prefix, mitglieder: g.ms.map(m => m.k) };   // 3.4 B4: ÜE-Meldung erkannt
+    const ts = g.ms.map(m => m.t), nr = nrText(ts.map(t => t.sg?.nr));
+    const gruppe = g.prefix || g.name || (g.ms.length === 1 && s(ts[0].ort)) || (nr ? `Steuerung ${nr}` : `Steuergruppe ${++ohne}`);
+    return { id: `sg${++n}`, gruppe, art: art(g.rolle, ts), text: g.prefix, mitglieder: g.ms.map(m => m.k) };
   });
 }
 
@@ -86,8 +110,8 @@ export function freigeben(v, teilnehmer, idGen) {
   return (v || []).map(g => {
     const ts = g.mitglieder.map(k => nach.get(k)).filter(Boolean);
     const da = g.mitglieder.filter(k => nach.has(k));   // tnk: Schlüssel der Teilnehmer – ein wiederholter Import schlägt sie nicht erneut vor (E6)
-    return { id: idGen ? idGen(g, da) : g.id, gruppe: g.gruppe, art: g.art, anz: ts.length, orte: ts.map(t => s(t.ort) || s(t.adresse)).join('\n'), tnk: da.join('\n'),
-      ...(g.art === 'ÜE-Meldung' && s(g.ue) ? { ue: s(g.ue), meldungen: [g.gruppe] } : {}) };   // 3.4 B4: Zuordnung zur ÜE per Auswahl
+    return { id: idGen ? idGen(g, da) : g.id, gruppe: g.gruppe, art: g.art, anz: ts.length, orte: ts.map(t => s(t.ort) || s(t.adresse)).join('\n'), tnk: da.join('\n'), ...angabenVon(ts),
+      ...(istUebertragung(g) && s(g.ue) ? { ue: s(g.ue), meldungen: [MELDUNG[g.art] || g.gruppe] } : {}) };   // 3.4 B4: Zuordnung zur ÜE per Auswahl
   });
 }
 
@@ -135,18 +159,43 @@ export function geraeteVorschlag(geraete, akkus, o = {}) {
 // o.mitGruppen: Anlagentyp mit Steuergruppen (sonst gruppen: [] und nur Geräte); o.steuer: Steuergruppen in Anlage und Entwurf –
 // Teilnehmer, deren Schlüssel in tnk einer freigegebenen Gruppe steht (bzw. deren Ort in orte einer Gruppe ohne tnk), werden nicht erneut vorgeschlagen;
 // o.geraeteDa: Set „ziel|bez“ (klein) bereits übernommener Geräte. → { gruppen, tn, geraete, fmt } oder null, wenn nichts vorzuschlagen ist.
-/** 16.12.2026 (4.5): Steuerungen des DataCenter-Imports ohne Ring (Ausgänge der Zentrale, Hauptmelder) als Teilnehmer für den Vorschlag;
- *  Steuerungen am Ring stehen schon in P.teilnehmer. Adresse „S<nr>“ macht den Schlüssel eindeutig. */
+/** Angaben einer Steuerung des Imports (P.steuerungen) als sg; anschluss kommt als Text (Esser) oder { modul, pos, anschluss } (DataCenter) */
+const sgAus = x => { const an = x.anschluss && typeof x.anschluss === 'object' ? [s(x.anschluss.modul), s(x.anschluss.pos) ? `Position ${s(x.anschluss.pos)}` : '', s(x.anschluss.anschluss) ? `Anschluss ${s(x.anschluss.anschluss)}` : ''].filter(Boolean).join(' · ') : s(x.anschluss);
+  return Object.fromEntries(Object.entries({ nr: s(x.nr), kontakt: kontaktAus(x.kontakt), schalt: s(x.schalt), ruhe: s(x.ruhe), ueberw: s(x.ueberw) || (x.ueberwacht ? 'Ja' : ''), durch: s(x.durch), anschluss: an, mg: x.mg?.length ? x.mg : null, ausl: s(x.ausl), fest: !!x.fest }).filter(([, v]) => v)); };
+/** „Schließer (n.o.)“ → Schließer, „n.c.“ → Öffner */
+const kontaktAus = v => /wechsler|umschalt/i.test(s(v)) ? 'Wechsler' : /schlie|n\.?\s*o\b/i.test(s(v)) ? 'Schließer' : /öffner|n\.?\s*c\b/i.test(s(v)) ? 'Öffner' : s(v);
+const zn = x => s(x.zentrale) || '1';
+/** Gehört die Steuerung x zum Teilnehmer t? Gleiche Zentrale (soweit bekannt) und gleicher Ring; dann gleiche Nummer, ohne Nummer gleiche Position */
+const gehoert = (x, t) => (!s(x.zentrale) || zn(x) === zn(t)) && s(x.ring) === s(t.ring) && (s(x.nr) && s(t.nr) && !x.fest ? s(x.nr) === s(t.nr) : s(x.pos) !== '' && s(x.pos) === s(t.pos));
+/** 16.12.2026 (4.5), 29.12.2026: Steuerungen des Imports, die noch nicht als Teilnehmer (steuerung/signalgeber) dastehen – Ausgänge der Zentrale, weitere Ausgänge
+ *  eines Moduls, Steuergruppen auf einem Koppler. Adresse „S<nr>“ bzw. die Adresse am Ring macht den Schlüssel stabil. */
 export function steuerungenOhneRing(P) {
-  return nurObjekte(P?.steuerungen).filter(x => !s(x.ring)).map(x => ({ zentrale: s(x.zentrale) || '1', ring: '', adresse: `S${s(x.nr)}`, nr: s(x.nr),
-    rolle: /sirene|blitz|signal/i.test(`${s(x.subtyp)} ${s(x.text)}`) ? 'signalgeber' : 'steuerung', ort: s(x.text), ...(s(x.subtyp) ? { subtyp: s(x.subtyp) } : {}) }));
+  const T = nurObjekte(P?.teilnehmer).filter(t => ROLLEN.includes(t.rolle)), da = new Set(), X = nurObjekte(P?.steuerungen);
+  return X.filter(x => { if (s(x.ring) && T.some(t => gehoert(x, t)) && !(x.fest && X.filter(y => y.fest && y.ring === x.ring && s(y.pos) === s(x.pos)).length > 1)) return false;
+    const k = s(x.nr) ? `${zn(x)}|${s(x.nr)}` : ''; if (k && da.has(k)) return false; if (k) da.add(k); return true; })
+    .map((x, i) => { const amRing = s(x.ring) && !x.fest, sg = sgAus(x);
+      return { zentrale: zn(x), ring: amRing ? s(x.ring) : '', adresse: amRing ? s(x.adresse ?? x.pos) : `S${s(x.nr) || s(x.kennung) || `#${i + 1}`}`, nr: s(x.nr), rolle: x.rolle || (/sirene|blitz|signal/i.test(`${s(x.subtyp)} ${s(x.text)}`) ? 'signalgeber' : 'steuerung'),
+        ort: s(x.text), ...(s(x.typ) ? { typ: s(x.typ) } : {}), ...(s(x.subtyp) ? { subtyp: s(x.subtyp) } : {}), ...(s(x.konfig) ? { konfig: s(x.konfig) } : {}), ...(s(x.zweck) ? { zweck: s(x.zweck) } : {}), ...(s(x.zone) ? { zone: s(x.zone) } : {}), ...(Object.keys(sg).length ? { sg } : {}) }; });
+}
+/** 29.12.2026: alle Steuerungen und Signalgeber eines Imports mit ihren Angaben (t.sg) – Grundlage des Vorschlags. Teilnehmer des Imports bleiben unverändert. */
+export function steuerTeilnehmer(P) {
+  const X = nurObjekte(P?.steuerungen), rest = steuerungenOhneRing(P), viele = x => x.fest && X.filter(y => y.fest && y.ring === x.ring && s(y.pos) === s(x.pos)).length > 1;
+  const T = nurObjekte(P?.teilnehmer).filter(t => ROLLEN.includes(t.rolle)).flatMap(t => {
+    const x = X.find(y => s(y.ring) && gehoert(y, t)); if (x && viele(x)) return [];   // mehrere Steuergruppen an einem Koppler: jede steht für sich
+    const eigen = s(t.sg?.nr) || (t.rolle !== 'steuerung' ? '' : t.mg != null ? s(t.mg) : t.nr != null ? s(t.nr) : (s(t.ort).match(/^Steuerung\s+0*(\d+)$/i) || s(t.zone).match(/^Steuerzone (\d+)$/) || [])[1] || ''), sg = { ...(eigen ? { nr: eigen } : {}), ...(t.sg || {}), ...(x ? sgAus(x) : {}) };
+    return [{ ...t, ...(x?.fest && s(x.text) ? { ort: s(x.text) } : {}), ...(x?.fest && s(x.konfig) ? { konfig: s(x.konfig) } : {}), ...(Object.keys(sg).length ? { sg } : {}) }]; });
+  return [...T, ...rest];
 }
 export function importVorschlag(P, o = {}) {
-  const tn = o.mitGruppen ? [...nurObjekte(P?.teilnehmer).filter(t => ROLLEN.includes(t.rolle)), ...steuerungenOhneRing(P)] : [], keys = schluessel(tn);
+  const tn = o.mitGruppen ? steuerTeilnehmer(P) : [], keys = schluessel(tn);
   const tnk = new Set(), orte = new Set();
   for (const x of nurObjekte(o.steuer)) { if (s(x.tnk)) s(x.tnk).split('\n').forEach(k => tnk.add(k)); else s(x.orte).split(/\r?\n/).map(z => z.trim().toLowerCase()).filter(Boolean).forEach(z => orte.add(z)); }
   const ort = new Map(keys.map((k, i) => [k, (s(tn[i].ort) || s(tn[i].adresse)).toLowerCase()]));
-  const gruppen = vorschlag(tn).map(g => ({ ...g, mitglieder: g.mitglieder.filter(k => !tnk.has(k) && !orte.has(ort.get(k))) })).filter(g => g.mitglieder.length);
+  // 29.12.2026: eine schon übernommene Gruppe erscheint wieder, wenn der Import eine Angabe kennt, die an ihr noch leer ist (Nummer, Ausgang, Anschluss …)
+  const nach = new Map(keys.map((k, i) => [k, tn[i]])), ergaenzbar = g => { const h = nurObjekte(o.steuer).find(x => { const H = new Set(tnkListe(x)); return g.mitglieder.every(k => H.has(k)); });
+    return !!h && !!ergaenzungAus(h, ergaenzungAnwenden(h, { felder: importFelder(g, g.mitglieder.map(k => nach.get(k))) })); };
+  const gruppen = vorschlag(tn).map(g => ({ ...g, alle: g.mitglieder, mitglieder: g.mitglieder.filter(k => !tnk.has(k) && !orte.has(ort.get(k))) }))
+    .map(({ alle, ...g }) => g.mitglieder.length ? g : ergaenzbar({ ...g, mitglieder: alle }) ? { ...g, mitglieder: alle } : null).filter(Boolean);
   const da = o.geraeteDa || new Set(), geraete = geraeteVorschlag(P?.geraete, P?.akkus, { netzgeraete: o.netzgeraete, akkuStd: o.akkuStd }).filter(g => !da.has(`${g.ziel}|${g.bez.toLowerCase()}`));
   return gruppen.length || geraete.length ? { gruppen, tn, geraete, fmt: s(P?.fmt) } : null;
 }
@@ -206,13 +255,18 @@ const ortVon = t => s(t?.ort) || s(t?.adresse);
 /** Vorbelegung der Zuordnung. vorschlag: [{ id, gruppe, art, mitglieder }], vorhandene: [{ id, gruppe, art, anz, orte, tnk }], tn: Teilnehmer des Imports (für die Orte).
  *  → { zuordnung: [{ vid, wahl: 'neu'|'zu'|'ignorieren', ziel?, grund, wert }], nurAnlage: [id] } */
 export function gegenueberstellung(vorschlag, vorhandene, tn) {
-  const V = nurObjekte(vorschlag), H = nurObjekte(vorhandene).filter(h => h.id != null && s(h.id) !== '').map(h => ({ ...h, id: String(h.id) })), alle = nurObjekte(tn), keys = schluessel(alle), ort = new Map(keys.map((k, i) => [k, ortVon(alle[i])]));
+  const V = nurObjekte(vorschlag), H = nurObjekte(vorhandene).filter(h => h.id != null && s(h.id) !== '').map(h => ({ ...h, id: String(h.id) })), alle = nurObjekte(tn), keys = schluessel(alle), ort = new Map(keys.map((k, i) => [k, ortVon(alle[i])])), nachT = new Map(keys.map((k, i) => [k, alle[i]]));
   const zuordnung = [], ueber = new Set(), ziele = new Set();
   for (const v of V) {
     const mk = (v.mitglieder || []).map(String), mset = new Set(mk);
     let best = null;
     for (const h of H) { const n = tnkListe(h).filter(k => mset.has(k)).length; if (n) ueber.add(h.id); if (n > (best?.n || 0) || (n && n === best.n && h.id < best.h.id)) best = { h, n }; }
     if (best) { zuordnung.push({ vid: v.id, wahl: 'zu', ziel: best.h.id, grund: 'gleiche Teilnehmer', wert: best.n / mk.length }); ziele.add(best.h.id); continue; }
+    // 29.12.2026: dieselbe Nummer an derselben Zentrale bzw. dieselbe Übertragung (nur, wenn es sie genau einmal gibt)
+    const an = angabenVon(mk.map(k => nachT.get(k)).filter(Boolean)), eine = f => { const T = H.filter(f); return T.length === 1 ? T[0] : null; };
+    const gn = an.nr && eine(h => s(h.nr) === an.nr && (s(h.znr) || '1') === (an.znr || '1'));
+    const gu = !gn && Object.hasOwn(MELDUNG, v.art) && V.filter(x => x.art === v.art).length === 1 && eine(h => artVon(h) === v.art && !s(h.nr) && !ziele.has(h.id));
+    if (gn || gu) { const h = gn || gu; zuordnung.push({ vid: v.id, wahl: 'zu', ziel: h.id, grund: gn ? `gleiche Nummer: ${an.nr}` : 'gleiche Übertragung', wert: 1 }); ziele.add(h.id); continue; }
     const a = { gruppe: v.gruppe, art: v.art, orte: mk.map(k => ort.get(k)).filter(Boolean) };
     let top = null;
     for (const h of H) {
@@ -225,14 +279,20 @@ export function gegenueberstellung(vorschlag, vorhandene, tn) {
   return { zuordnung, nurAnlage: H.map(h => h.id).filter(id => !ueber.has(id) && !ziele.has(id)) };
 }
 
+/** 29.12.2026: Felder, die ein Import an einer Gruppe füllen darf – nur, solange sie leer sind. Ein Platzhalter („Steuerung 1101“, „Steuergruppe 3“) gilt als leerer Name,
+ *  seine Art „Sonstiges“ als leere Art. */
+const PLATZHALTER = /^Steuer(ung|gruppe) [\d–, ]+$/;
+const feldLeer = (g, k) => k === 'gruppe' ? !s(g?.gruppe) || PLATZHALTER.test(s(g.gruppe)) : k === 'art' ? !s(g?.art) || (g.art === 'Sonstiges' && PLATZHALTER.test(s(g.gruppe))) : !s(g?.[k]);
+const FUELLBAR = ['art', 'gruppe', ...Object.keys(ANGABEN)];   // Art vor Name: ob sie leer ist, hängt am Platzhalternamen
+export const importFelder = (g, ts) => ({ ...angabenVon(ts), ...(s(g?.art) && g.art !== 'Sonstiges' ? { art: g.art } : {}), ...(s(g?.gruppe) && !PLATZHALTER.test(s(g.gruppe)) ? { gruppe: s(g.gruppe) } : {}) });
 /** „Zu bestehender Gruppe“ ergänzt nur: tnk vereinigt (vorhandene zuerst); mit anzOrte anz = max(anz, Mitglieder nach Vereinigung) und fehlende Orte angehängt.
- *  gruppe, art, bem, bed, durch, anschluss, kontakt bleiben unverändert; das Original wird nicht verändert.
+ *  Ausgefüllte Felder bleiben unverändert, leere füllt der Import (importFelder); das Original wird nicht verändert.
  *  P2.3: dieselbe Regel wie ergaenzungAnwenden (Ergänzung { tnk, orte?, anz? } aus den Mitgliedern des Vorschlags). */
 export function zuordnenAnwenden(gruppe, vorschlagGruppe, tn, { anzOrte = false } = {}) {
   const alle = nurObjekte(tn), keys = schluessel(alle), nach = new Map(keys.map((k, i) => [k, alle[i]]));
   const neu = (vorschlagGruppe?.mitglieder || []).map(String).filter(k => nach.has(k));
   if (!neu.length) return { ...gruppe };
-  return ergaenzungAnwenden(gruppe, { tnk: neu.join('\n'), ...(anzOrte ? { anz: 0, orte: neu.map(k => ortVon(nach.get(k))).filter(Boolean).join('\n') } : {}) });
+  return ergaenzungAnwenden(gruppe, { tnk: neu.join('\n'), felder: importFelder(vorschlagGruppe, neu.map(k => nach.get(k))), ...(anzOrte ? { anz: 0, orte: neu.map(k => ortVon(nach.get(k))).filter(Boolean).join('\n') } : {}) });
 }
 const ortText = o => Array.isArray(o) ? o.join('\n') : String(o ?? '');
 /** P2.3 (Spec P2, Speicherung je Ort): Ergänzung { tnk, anz?, orte? } auf eine Gruppe anwenden – tnk vereinigt (vorhandene zuerst);
@@ -240,8 +300,10 @@ const ortText = o => Array.isArray(o) ? o.join('\n') : String(o ?? '');
  *  Für ez_steuer_<id> an der Prüfung (Bestandsgruppe in der IBN) und beim Abschluss (listenUebernahme). Original bleibt unverändert. */
 export function ergaenzungAnwenden(gruppe, ez) {
   const neu = tnkListe(ez), mitAO = !!ez && typeof ez === 'object' && ('anz' in ez || 'orte' in ez);
-  if (!neu.length && !mitAO) return { ...gruppe };
+  const F = ez?.felder && typeof ez.felder === 'object' ? ez.felder : null;
+  if (!neu.length && !mitAO && !F) return { ...gruppe };
   const tnk = [...new Set([...tnkListe(gruppe), ...neu])], out = { ...gruppe, ...(tnk.length ? { tnk: tnk.join('\n') } : {}) };
+  if (F) for (const k of FUELLBAR) if (s(F[k]) && feldLeer(gruppe, k)) out[k] = F[k];
   if (mitAO) {
     const text = ortText(gruppe?.orte), da = new Set(zeilen(text).map(o => o.toLowerCase())), neuO = [];
     for (const o of zeilen(ez.orte)) if (!da.has(o.toLowerCase())) { da.add(o.toLowerCase()); neuO.push(o); }
@@ -258,6 +320,8 @@ export function ergaenzungAus(basis, neu) {
     const da = new Set(zeilen(basis?.orte).map(o => o.toLowerCase()));
     out.anz = Number(neu?.anz) || 0; out.orte = zeilen(neu?.orte).filter(o => !da.has(o.toLowerCase())).join('\n');
   }
+  const felder = Object.fromEntries(FUELLBAR.filter(k => s(neu?.[k]) && s(neu[k]) !== s(basis?.[k]) && feldLeer(basis, k)).map(k => [k, neu[k]]));
+  if (Object.keys(felder).length) out.felder = felder;
   return Object.keys(out).length ? out : null;
 }
 /** P2.3: wirksame Zuordnung der Karte – gespeicherte Wahl (sgv.zuordnung) je Vorschlag, sonst die Vorbelegung aus gegenueberstellung;
@@ -276,19 +340,17 @@ export function zuordnungWirksam(vorschlag, vorhandene, tn, gespeichert) {
 }
 
 // ---------- Lastenheft 16.12.2026 (3.4 B4): Übertragungseinrichtung – jede übertragene Meldung wird eine Steuerung
-export const UE_VORSCHLAEGE = ['Brand/Feuer', 'Störung', 'Abschaltung/Revision', 'Sabotage'];
+export const UE_VORSCHLAEGE = Object.values(MELDUNG);
 const ueName = (ue, M) => `ÜE ${s(ue?.bez) || s(ue?.typ) || 'Übertragungseinrichtung'}: ${M.join(' + ')}`;
-/** Steuergruppen zu den Meldungen einer ÜE (Gerät der Geräteaufstellung): Name „ÜE <Name>: <Meldung>“, Art „ÜE-Meldung“, Id stabil je ÜE und Meldung */
+/** Steuergruppen zu den Meldungen einer ÜE (Gerät der Geräteaufstellung): Name „ÜE <Name>: <Meldung>“, Art je Meldung (Übertragung Brand, Störung …), Id stabil je ÜE und Meldung */
 export const ueMeldungen = (ue, meldungen) => (meldungen || []).map(m => s(m)).filter(Boolean)
-  .map(m => ({ id: steuerId(['ue:' + ue.id + ':' + m]), gruppe: ueName(ue, [m]), art: 'ÜE-Meldung', anz: 1, ue: ue.id, meldungen: [m] }));
+  .map(m => ({ id: steuerId(['ue:' + ue.id + ':' + m]), gruppe: ueName(ue, [m]), art: artAusMeldung(m), anz: 1, ue: ue.id, meldungen: [m] }));
 /** mehrere ÜE-Steuerungen zu einer Gruppe (z. B. „Störung + Abschaltung“ auf einem Kontakt); Id, Anschluss und Kontakt der ersten bleiben */
 export function ueZusammenfuehren(gruppen) {
   const G = nurObjekte(gruppen); if (!G.length) return null;
   const M = [...new Set(G.flatMap(g => g.meldungen || []))], ue = G[0].ue, name = String(G[0].gruppe || '').replace(/:.*$/, '');
-  return { ...G[0], meldungen: M, gruppe: `${name}: ${M.join(' + ')}`, anz: 1, ue };
+  return { ...G[0], art: artAusMeldungen(M), meldungen: M, gruppe: `${name}: ${M.join(' + ')}`, anz: 1, ue };
 }
-/** Steuerung aus einem Import als ÜE-Meldung erkennen: BMZ-Subtyp „Hauptmelder“ oder Text mit ÜE/TUE/Hauptmelder bzw. „Störung/Abschaltung … zu …“ */
-export const ueErkennen = x => /^hauptmelder$/i.test(s(x?.subtyp)) || /(^|[^\wÄÖÜäöü])(ÜE|TUE|Hauptmelder)($|[^\wÄÖÜäöü])/i.test(s(x?.text)) || /^(Störung|Abschaltung)\b.*\bzu\b/i.test(s(x?.text));
 /** Meldungen eines ÜE-Geräts mit den Steuergruppen abgleichen → { neu: Gruppen anzulegen, weg: Ids zu löschen, aendern: Gruppen mit weniger Meldungen }
  *  (vorher: Gerät vor der Änderung). Gelöscht bzw. geändert wird erst nach Rückfrage (Oberfläche). */
 export function ueAbgleich(g, vorher, steuer) {
@@ -298,7 +360,7 @@ export function ueAbgleich(g, vorher, steuer) {
   for (const x of eigene) {
     const M = x.meldungen || []; if (!M.some(m => raus.has(m))) continue;
     const rest = M.filter(m => !raus.has(m));
-    if (!rest.length) weg.push(x.id); else aendern.push({ ...x, meldungen: rest, gruppe: ueName(g, rest) });
+    if (!rest.length) weg.push(x.id); else aendern.push({ ...x, art: artAusMeldungen(rest), meldungen: rest, gruppe: ueName(g, rest) });
   }
   return { neu, weg, aendern };
 }

@@ -24,7 +24,7 @@ t(S.vorschlag([{ zentrale: 'Z1', rolle: 'melder', adresse: '1', ort: 'x' }, { ze
 // Art
 v = S.vorschlag([sg(1, 'Blitz OG 1', { typ: 'Blitzleuchte' }), { zentrale: 'Z1', ring: '', adresse: 'D5', rolle: 'steuerung', zweck: 'DAMPER_OUTPUT', ort: 'Klappe 1 KG' }, { zentrale: 'Z1', ring: '', adresse: 'D6', rolle: 'steuerung', ort: 'Aufzug' }]);
 const art = Object.fromEntries(v.map(g => [g.art, g]));
-t(art['Blitzleuchte'] && art['Brandschutzklappe'] && art['Sonstiges'], 'Arten', v.map(g => g.art));
+t(art['Blitzleuchte'] && art['Brandschutzklappe'] && art['Aufzug'], 'Arten', v.map(g => g.art));
 // steu.-Präfix, Ziffernwort, Rolle trennt
 v = S.vorschlag([{ zentrale: 'Z', ring: '', adresse: 'D1', rolle: 'steuerung', ort: 'Steu. 101 Klappe 1 Flur' }, { zentrale: 'Z', ring: '', adresse: 'D2', rolle: 'steuerung', ort: 'steu. 102 Klappe 2 Halle' }, { zentrale: 'Z', ring: '', adresse: 'D3', rolle: 'signalgeber', ort: 'Klappe 3' }]);
 t(v.length === 2 && v.some(g => g.mitglieder.length === 2 && g.gruppe === 'Klappe'), 'steu.-Präfix gestrichen, Rolle trennt', v);
@@ -234,13 +234,13 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   t(V.length === 1 && V[0].ziel === 'netz' && V[0].akkutyp === 'Akku M 2 x 44Ah' && V[0].akkuanz === 2 && V[0].ah === 44, 'Akku 2 × 44 Ah im Netzteil-Vorschlag', V); }
 // Lastenheft 16.12.2026 (3.4 B4): ÜE – übertragene Meldungen werden Steuerungen
 { const ue = { id: 'g7', bez: 'TUE Siemens' }, M = S.ueMeldungen(ue, ['Brand/Feuer', 'Störung', 'Abschaltung/Revision']);
-  t(M.length === 3 && M.every(g => g.art === 'ÜE-Meldung' && g.ue === 'g7' && g.anz === 1 && g.meldungen.length === 1) && M[1].gruppe === 'ÜE TUE Siemens: Störung', 'drei Meldungen → drei Steuerungen', M);
+  t(M.length === 3 && M.map(g => g.art).join() === 'Übertragung Brand,Übertragung Störung,Übertragung Abschaltung' && M.every(g => g.ue === 'g7' && g.anz === 1 && g.meldungen.length === 1) && M[1].gruppe === 'ÜE TUE Siemens: Störung', 'drei Meldungen → drei Steuerungen', M);
   t(JSON.stringify(S.ueMeldungen(ue, ['Störung'])[0].id) === JSON.stringify(M[1].id) && new Set(M.map(g => g.id)).size === 3, 'Ids stabil und verschieden');
   const Z = S.ueZusammenfuehren([M[1], M[2]]);
   t(Z.id === M[1].id && JSON.stringify(Z.meldungen) === '["Störung","Abschaltung/Revision"]' && Z.gruppe === 'ÜE TUE Siemens: Störung + Abschaltung/Revision' && Z.ue === 'g7', 'zwei zusammenführen → eine Gruppe mit zwei Meldungen', Z);
   t(S.ueErkennen({ subtyp: 'Hauptmelder', text: 'Hauptmelder Feuer zu Siemens' }) && S.ueErkennen({ text: 'Störung zu Siemens' }) && S.ueErkennen({ text: 'TUE Feuer' }) && !S.ueErkennen({ text: 'Blitzleuchte' }) && !S.ueErkennen({ text: 'Störungsleuchte Flur' }), 'ueErkennen');
   const V = S.vorschlag([{ adresse: '1', rolle: 'steuerung', ort: 'Hauptmelder Feuer zu Siemens', subtyp: 'Hauptmelder' }, { adresse: '2', rolle: 'steuerung', ort: 'Lüftung Halle' }]);
-  t(V.find(g => g.gruppe.startsWith('Hauptmelder'))?.art === 'ÜE-Meldung' && V.find(g => g.gruppe.startsWith('Lüftung'))?.art !== 'ÜE-Meldung', 'Import-Vorschlag erkennt die ÜE-Meldung', V); }
+  t(V.find(g => g.gruppe.startsWith('Hauptmelder'))?.art === 'Übertragung Brand' && V.find(g => g.gruppe.startsWith('Lüftung'))?.art === 'Lüftung', 'Import-Vorschlag erkennt die Übertragung', V); }
 // 3.4 B4: Abgleich der Meldungen eines Geräts mit den Steuergruppen (neue anlegen, entfernte aus der Gruppe bzw. Gruppe löschen)
 { const g = { id: 'g7', bez: 'TUE', meldungen: ['Brand/Feuer', 'Störung'] }, St = [...S.ueMeldungen(g, ['Brand/Feuer']), S.ueZusammenfuehren(S.ueMeldungen(g, ['Störung', 'Sabotage'])), { id: 'x', gruppe: 'Lüftung' }];
   const r = S.ueAbgleich(g, { meldungen: ['Brand/Feuer', 'Störung', 'Sabotage'] }, St);
@@ -258,8 +258,8 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   const T = S.steuerungenOhneRing(P);
   t(T.length === 2 && T[0].rolle === 'steuerung' && T[0].subtyp === 'Hauptmelder' && T[0].ort === 'Hauptmelder Feuer zu Leitstelle' && T[1].rolle === 'signalgeber' && T.every(x => x.ring === '' && x.adresse), 'steuerungenOhneRing', T);
   const v = S.importVorschlag(P, { mitGruppen: true });
-  t(v.tn.length === 3 && v.gruppen.length === 3 && v.gruppen.filter(g => g.art === 'ÜE-Meldung').length === 1, 'Vorschlag: drei Steuerungen, eine ÜE-Meldung', v.gruppen);
-  const [e] = S.freigeben([v.gruppen.find(g => g.art === 'ÜE-Meldung')], v.tn); t(e && /Hauptmelder/.test(e.orte), 'Freigabe der Steuerung ohne Ring', e); }
+  t(v.tn.length === 3 && v.gruppen.length === 3 && v.gruppen.filter(g => g.art === 'Übertragung Brand').length === 1, 'Vorschlag: drei Steuerungen, eine Übertragung', v.gruppen);
+  const [e] = S.freigeben([v.gruppen.find(g => g.art === 'Übertragung Brand')], v.tn); t(e && /Hauptmelder/.test(e.orte), 'Freigabe der Steuerung ohne Ring', e); }
 
 // ---------- Import & Zentrale (Task 8): Netzgerät der Zentrale als Netzteil, Akkus aus dem Katalog bzw. Import
 { const NG = [{ typ: 'B9-PSU', znr: '2', sn: '4711', steckplatz: '0', hersteller: 'Hekatron' }];
@@ -270,5 +270,42 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   g = S.geraeteVorschlag([], [], { netzgeraete: [{ typ: 'B8-PSU', znr: '1', steckplatz: '0' }] });
   t(g[0].bg === '1#0' && !('akkuanz' in g[0]), 'ohne Seriennummer: Verweis Zentrale#Steckplatz; ohne Katalogakku keine Akkuangabe', g);
   t(S.geraeteVorschlag([], [{ typ: 'NP12-12' }]).length === 1 && S.geraeteVorschlag([], [{ typ: 'NP12-12' }])[0].bez === 'Akkus der Zentrale', 'ohne Netzgerät wie bisher'); }
+
+// ---------- 29.12.2026: Angaben aus dem Import (Nummer, Zentrale, Ausgang, Anschluss, Auslösung)
+{ const st = (nr, ort, x = {}) => ({ zentrale: '1', ring: '2', adresse: String(nr), pos: nr, rolle: 'steuerung', typ: 'BX-REL4', nr, ort, ...x });
+  const P = { teilnehmer: [st(101, 'BSK Halle'), st(102, 'BSK Halle'), st(103, 'BSK Halle'), st(200, 'Aufzug Nord', { typ: 'BX-O2I4' })],
+    steuerungen: [{ nr: '1', text: 'TUE Störung', subtyp: 'Hauptmelder', ueberw: 'Ja', anschluss: { modul: 'B9-UE', pos: '4', anschluss: '2' } }] };
+  const V = S.importVorschlag(P, { mitGruppen: true }), F = S.freigeben(V.gruppen, V.tn), g = n => F.find(x => x.gruppe === n);
+  t(F.length === 3, 'drei Gruppen', F);
+  t(g('BSK Halle').nr === '101–103' && g('BSK Halle').znr === '1' && g('BSK Halle').schalt === 'potentialfrei' && g('BSK Halle').anschluss === 'Ring 2' && g('BSK Halle').art === 'Brandschutzklappe', 'Nummern zusammengefasst, Relaismodul potentialfrei', g('BSK Halle'));
+  t(g('Aufzug Nord').nr === '200' && !('schalt' in g('Aufzug Nord')) && g('Aufzug Nord').anschluss === 'Ring 2 · Adresse 200 · BX-O2I4', 'unbekannter Ausgang bleibt offen', g('Aufzug Nord'));
+  t(g('TUE Störung').art === 'Übertragung Störung' && g('TUE Störung').ueberw === 'Ja' && g('TUE Störung').anschluss === 'B9-UE · Position 4 · Anschluss 2', 'Störungsübertragung mit Anschluss', g('TUE Störung'));
+  t(JSON.stringify(P.teilnehmer[0]) === JSON.stringify(st(101, 'BSK Halle')), 'Teilnehmer des Imports unverändert');
+  // Wiederholter Import: nichts Neues, wenn alles übernommen ist; eine alte Gruppe ohne Angaben erscheint noch einmal als Ergänzung
+  t(S.importVorschlag(P, { mitGruppen: true, steuer: F }) === null, 'wiederholter Import: kein Vorschlag', S.importVorschlag(P, { mitGruppen: true, steuer: F })?.gruppen);
+  const alt = F.map(({ id, gruppe, art, anz, orte, tnk }) => ({ id: id + 'x', gruppe, art, anz, orte, tnk })), W = S.importVorschlag(P, { mitGruppen: true, steuer: alt });
+  t(W.gruppen.length === 3, 'Gruppen ohne Angaben: Ergänzung angeboten', W?.gruppen);
+  const G = S.gegenueberstellung(W.gruppen, alt, W.tn), neu = alt.map(a => { const z = G.zuordnung.find(q => q.ziel === a.id); return S.zuordnenAnwenden(a, W.gruppen.find(v => v.id === z.vid), W.tn, { anzOrte: true }); });
+  t(G.zuordnung.every(z => z.wahl === 'zu') && neu.find(x => x.gruppe === 'BSK Halle').nr === '101–103' && neu.every((x, i) => x.anz === alt[i].anz), 'Ergänzung füllt leere Felder', neu);
+  t(S.importVorschlag(P, { mitGruppen: true, steuer: neu }) === null, 'danach kein weiterer Vorschlag'); }
+// Von Hand Eingetragenes bleibt; Platzhalternamen gelten als leer
+{ const tn = [{ zentrale: '1', ring: '2', adresse: '5', rolle: 'steuerung', typ: 'BX-REL4', ort: 'BSK Halle', sg: { nr: '7', kontakt: 'Schließer' } }], v = S.vorschlag(tn)[0];
+  const h = S.zuordnenAnwenden({ id: 'a', gruppe: 'Klappen', art: 'Lüftung', schalt: '24 V schaltend', kontakt: '' }, v, tn);
+  t(h.gruppe === 'Klappen' && h.art === 'Lüftung' && h.schalt === '24 V schaltend' && h.kontakt === 'Schließer' && h.nr === '7', 'Import überschreibt nichts', h);
+  const p = S.zuordnenAnwenden({ id: 'b', gruppe: 'Steuerung 7', art: 'Sonstiges' }, v, tn);
+  t(p.gruppe === 'BSK Halle' && p.art === 'Brandschutzklappe', 'Platzhaltername und -art werden ersetzt', p);
+  const ez = S.ergaenzungAus({ id: 'b', gruppe: 'Steuerung 7', art: 'Sonstiges' }, p); t(JSON.stringify(S.ergaenzungAnwenden({ id: 'b', gruppe: 'Steuerung 7', art: 'Sonstiges' }, ez)) === JSON.stringify(p), 'Ergänzung speichern und anwenden ergibt dasselbe', [ez, p]); }
+// Zuordnung über Nummer bzw. Übertragung
+{ const tn = [{ zentrale: '1', rolle: 'steuerung', adresse: 'S1', ort: 'Ausgang ÜE Störung', sg: { nr: '1' } }, { zentrale: '1', rolle: 'steuerung', adresse: 'S9', ort: 'Irgendwas', sg: { nr: '9' } }], V = S.vorschlag(tn);
+  const G = S.gegenueberstellung(V, [{ id: 'u', gruppe: 'ÜE TUE: Störung', art: 'ÜE-Meldung', meldungen: ['Störung'] }, { id: 'n', gruppe: 'Tor Süd', art: 'Tor/Schranke', nr: '9' }], tn);
+  t(G.zuordnung[0].ziel === 'u' && G.zuordnung[0].grund === 'gleiche Übertragung' && G.zuordnung[1].ziel === 'n' && G.zuordnung[1].grund === 'gleiche Nummer: 9', 'Zuordnung über Übertragung und Nummer', G);
+  t(S.gegenueberstellung(V, [{ id: 'n', gruppe: 'Tor Süd', art: 'Tor/Schranke', nr: '9', znr: '2' }], tn).zuordnung[1].wahl === 'neu', 'gleiche Nummer an anderer Zentrale: keine Zuordnung'); }
+// Steuergruppen auf einem Koppler (Esser): je Steuergruppe ein Vorschlag; eine einzige behält den Schlüssel des Kopplers
+{ const k = (pos, x) => ({ zentrale: '1', ring: '1', pos, adresse: String(pos), rolle: 'signalgeber', typ: '4Gr/2Rel', ort: 'Koppler', ...x });
+  const P = { teilnehmer: [k(8), k(9)], steuerungen: [{ zentrale: '1', nr: '11', text: 'Tor Nord', ring: '1', pos: 8, fest: true, mg: [3, 4] }, { zentrale: '1', nr: '12', text: 'Tor Nord', ring: '1', pos: 8, fest: true }, { zentrale: '1', nr: '13', text: 'Lüftung aus', ring: '1', pos: 9, fest: true, ruhe: 'Ruhestrom' }] };
+  const V = S.importVorschlag(P, { mitGruppen: true }), F = S.freigeben(V.gruppen, V.tn);
+  t(F.length === 3 && F.filter(x => x.gruppe === 'Tor Nord').map(x => x.nr).sort().join() === '11,12', 'zwei Steuergruppen an einem Koppler nicht zusammengelegt', F);
+  t(F.find(x => x.nr === '13').tnk === '1|1|9' && F.find(x => x.nr === '13').ruhe === 'Ruhestrom', 'einzelne Steuergruppe behält den Schlüssel', F);
+  t(JSON.stringify(S.matrixAusImport(V.tn.filter(x => x.sg?.nr === '11')).mg) === '[3,4]' && S.matrixAusImport(V.tn.filter(x => x.sg?.nr === '12')) === null && S.matrixAusImport([{ sg: { ausl: 'stoerung' } }]).art === 'stoerung', 'Auslöser aus dem Import'); }
 
 console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }
