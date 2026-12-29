@@ -74,6 +74,8 @@ with sync_playwright() as p:
     v = fa(pg, "JSON.stringify(F.vorgaben())"); assert '"typ":"TDM","her":"Esser","j":12' in v and '"akkuJahre":5' in v and '"firma":"Servex"' in v and v.count('"typ"') == 4, v; gut("„Speichern“ übernimmt Fristen; Firmenname unter Dokumente")
     pg.goto(URL + "/#/einstellungen/pruefung")
     pg.locator('[data-a="vgMlNeu"]').click(); pg.locator("#vg-ml .vgmat").last.locator('input[data-f="j"]').fill("99"); pg.locator('[data-a="vgSpeichern"]').click(); toast(pg, "1 bis 40 Jahre"); gut("unzulässige Jahre werden gemeldet")
+    # 29.12.2026: Verlassen mit ungespeicherter Zeile fragt nach
+    pg.evaluate("() => { location.hash = '#/einstellungen'; }"); pg.locator("dialog[open]", has_text="Nicht gespeichert").locator("button[value=ok]").click(); expect(pg.locator("#pwf")).to_be_visible()
 
     # ---- T11 Fix-Runde 1: Hintergrund-Neuzeichnen während Konto & Geräte bzw. E-Mail noch lädt – kein Seitenfehler, genau ein Formular
     for hash_, form in (("/#/einstellungen", "#pwf"), ("/#/einstellungen/mail", "#mlf")):

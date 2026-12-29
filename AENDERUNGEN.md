@@ -5,6 +5,17 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Einstellungen und Popups überarbeitet (29.12.2026)
+- **Nicht gespeicherte Änderungen gehen nicht mehr verloren:** Beim Verlassen einer Seite der Einstellungen, beim Wechsel der Checkliste und beim Abmelden fragt das Programm nach („Verwerfen“ oder „Hier bleiben“). Neben „Liste speichern“ steht „Noch nicht gespeichert.“
+- **Prüfregeln und Vorgaben für Geräte:** Eine ungültige Zahl wird gemeldet statt still durch die Vorgabe ersetzt.
+- **Fragen nennen Gerät und Person:** Abmelden, Daten löschen, Kopplung aufheben, Konto umstellen, Registrierung ablehnen. Neue Rückfrage beim Entfernen eines freien Tags und beim Wiederherstellen der Checklisten-Vorgabe.
+- **Handy:** „×“, Haken und Auswahlpunkte in Popups sind 44 px groß; das Rechte-Popup passt in die Breite, Benutzer und Anlagentyp auch bei 130 % Schrift.
+- **App › Abgleich:** ein Block statt zwei, ein Knopf „Jetzt abgleichen“. Vor dem Löschen der Gerätedaten steht, wie viel noch nicht am Server ist.
+- **Konflikte** zeigen Feldnamen und Werte in Worten. **Meine Geräte** beginnt mit den eigenen Geräten.
+- Popups zeigen Felder nur, wo sie gelten (Unterart, Auswahlwerte, Bezeichnung eines Eintrags).
+- Bericht mit offenen Vorschlägen: `docs/befunde/2026-12-29-einstellungen.md`
+- Dateien: `web/js/ungespeichert.js` (neu), `web/js/einstellungen.js`, `web/js/vorgaben.js`, `web/js/katalogeditor.js`, `web/js/konfliktui.js`, `web/js/abschluss.js`, `web/js/kern.js`, `web/js/app.js`, `web/js/mail.js`, `web/js/notdienstplan.js`, `web/app.css`, `web/sw.js`. Test: `tests/browser_einstellungen_popups.py` (neu)
+
 ## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
 
 **Diese Version noch einmal von Hand installieren: zuerst der Server, danach App und Laptops.** Ab dann aktualisieren sich alle selbst, sobald eine Version freigegeben ist.

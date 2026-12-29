@@ -135,7 +135,9 @@ export function verworfenenWert(z, aktuell) {
   return v;
 }
 /** Feldname eines Konflikts in lesbarer Form (Dialog „Protokoll bearbeiten“): m_1 → „Meldegruppe 1“ */
-const FELD_TEXT = { bem: 'Bemerkung', arbeiten: 'Arbeiten', unterschriften: 'Unterschriften', punkte: 'Prüfpunkte', steuer: 'Steuergruppen', geraete: 'Geräte', netz: 'Netzteile', bau: 'Bauliches', zusatz: 'Zusatzangaben', ibk: 'Inbetriebnahmeprotokoll', tage: 'Prüftage', techniker: 'Techniker' };
+const FELD_TEXT = { bem: 'Bemerkung', arbeiten: 'Arbeiten', unterschriften: 'Unterschriften', punkte: 'Prüfpunkte', steuer: 'Steuergruppen', geraete: 'Geräte', netz: 'Netzteile', bau: 'Bauliches', zusatz: 'Zusatzangaben', ibk: 'Inbetriebnahmeprotokoll', tage: 'Prüftage', techniker: 'Techniker',
+  name: 'Name', nr: 'Nummer', nummer: 'Nummer', titel: 'Titel', text: 'Text', strasse: 'Straße', plz: 'PLZ', ort: 'Ort', zone: 'Zone', kunde: 'Kunde', objekt: 'Objekt', anlage: 'Anlage', anr: 'Anlagennummer', knr: 'Kunden-Nr.', typ: 'Typ', hersteller: 'Hersteller', modell: 'Typ der Zentrale',
+  vertrag: 'Vertrag', intervall: 'Intervall', soll: 'Wartungsquartale', gruppen: 'Meldegruppen', ehemalig: 'ehemalig', gekuendigt: 'Kündigungsvermerk', status: 'Status', datum: 'Datum', geplantAm: 'geplant am', zeit: 'Zeit', von: 'von', bis: 'bis', kontakte: 'Ansprechpartner', telefon: 'Telefon', email: 'E-Mail', kuerzel: 'Kürzel', aktiv: 'aktiv', aliase: 'Weitere Schreibweisen', notiz: 'Notiz', beschreibung: 'Beschreibung', weg: 'gelöscht', kette: 'Prüfkette', hinweise: 'Hinweise' };
 export function feldLesbar(feld) {
   const k = String(feld || '');
   if (/^m_./.test(k)) return `Meldegruppe ${k.slice(2)}`;
