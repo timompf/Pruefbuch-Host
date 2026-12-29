@@ -35,13 +35,13 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 ### Netzteil-Dialog neu aufgebaut, Oberfläche geprüft (29.12.2026)
 - **Netzteil anlegen und bearbeiten:** Drei Abschnitte in Arbeitsfolge – Netzteil, Akku, Überbrückung. Messwerte, Sicherung und Bemerkung sind eingeklappt und öffnen sich, wenn etwas eingetragen ist. Am PC passt alles ohne Rollen auf den Schirm.
 - **Überbrückungszeit immer im Blick:** Das Ergebnis steht fest über den Knöpfen, mit Balken gegen die geforderte Zeit. Fehlt etwas, nennt die Zeile die fehlenden Angaben.
-- **Weniger Eingaben:** „Gehört zu“, Betriebsspannung und Bemessungsfaktor sind mit einem Klick gewählt; 24 V und Faktor 1,25 sind vorgewählt.
+- **Weniger Eingaben:** Betriebsspannung und Bemessungsfaktor sind mit einem Klick gewählt; 24 V und Faktor 1,25 sind vorgewählt.
 - **Behoben:** Enter auf einer Auswahl oder einem Kästchen konnte im Dialog „Löschen“ auslösen; es gilt jetzt immer der Hauptknopf.
 - **Ganze Oberfläche (PC, Handy, hell, dunkel):** Erledigte und stornierte Einträge sind besser lesbar, das × zum Schließen und kleine Kästchen besser zu treffen, fehlende Feldnamen für Vorlesehilfen ergänzt. Bericht: `docs/befunde/2026-12-29-oberflaeche.md`.
 - Dateien: `web/js/netzdialog.js` (neu), `web/js/angaben.js`, `web/js/anlage.js`, `web/js/anlagelisten.js`, `web/js/ibnanlage.js`, `web/js/kern.js`, `web/js/auftragsnav.js`, `web/js/planeditor.js`, `web/js/klaerungsansicht.js`, `web/js/notdienstseite.js`, `web/js/kunde.js`, `web/js/app.js`, `web/app.css`, `web/sw.js`.
 
 ### Netzteil mit Zentrale verknüpfen (29.12.2026)
-- **„Gehört zu Zentrale“** im Netzteil: Das Netzteil einer Zentrale braucht weder Hersteller noch Typ. Zu jeder Zentrale gehört höchstens ein Netzteil; belegte Zentralen sind gesperrt und nennen ihr Netzteil. Die Übersichten der Netzteile und Geräte zeigen die Verknüpfung.
+- **Kästchen „Internes Netzteil einer Zentrale“:** Erst danach erscheint die Auswahl der Zentrale; ist nur eine frei, ist sie gleich gewählt. Das Netzteil einer Zentrale braucht weder Hersteller noch Typ. Zu jeder Zentrale gehört höchstens ein Netzteil; belegte Zentralen sind gesperrt und nennen ihr Netzteil. Die Übersichten der Netzteile und Geräte zeigen die Verknüpfung.
 - Eingelesene Netzgeräte werden gleich mit ihrer Zentrale verknüpft. Im Geräteverzeichnis zählt das Netzteil einer Zentrale nicht extra.
 - Dateien: `web/js/netzzentrale.js` (neu), `web/js/anlagelisten.js`, `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/importzentrale.js`, `web/js/geraete.js`, `web/sw.js`, `web/wiki.json`; Tests `tests/netzzentrale_test.mjs`, `tests/browser_netz_zentrale.py`.
 
