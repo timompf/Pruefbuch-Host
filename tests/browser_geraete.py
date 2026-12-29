@@ -44,7 +44,7 @@ try:
             pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("h1")
             pid = ibn_starten(pg)
             ibn_zu(pg, "anlage"); pg.wait_for_selector("#ia-reiter")
-            R = pg.locator("#ia-reiter a").all_inner_texts()
+            R = pg.locator("#ia-reiter a").all_text_contents()   # auch Reiter, die bei breiterer Schrift in „Mehr“ stehen
             L.pruefe("Geräte" in R and "Zusätzliche Komponenten" not in R, "Unterreiter „Geräte“ statt „Zusätzliche Komponenten“", R)
             reiter_klicken(pg, '#ia-reiter [data-r="geraeteliste"]'); pg.wait_for_selector('[data-a="iaListeNeu"][data-l="geraeteliste"]')
             # FSD von Hekatron
