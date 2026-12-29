@@ -126,6 +126,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ### Anmeldung am Gerät bleibt bei unvollständiger Serverantwort (29.12.2026)
 - **Behoben:** Antwortete unter der Serveradresse ein alter oder fremder Dienst ohne Kontenliste, löschte das Gerät beim Abgleich Konten, Anmeldung und Schlüssel. Jetzt bleibt alles unverändert, und das Gerät meldet den Fehler (`lib/kopplung.py`).
+### Notdienst: Dienst des Kollegen ließ sich nicht zum Tauschen wählen (29.12.2026)
+- **Neue Benutzer kommen mit dem Abgleich an.** Bisher las die App die Benutzer nur beim Start: Wer die App offen hatte, konnte den Dienst eines neu angelegten Kollegen bis zum Neustart nicht wählen. Das gilt für alle Techniker-Auswahlen (`web/js/app.js`).
+- **Importierte Techniker gehören zum gleichnamigen Konto**, auch ohne eingetragene Verknüpfung, sofern der Name eindeutig ist (`web/js/notdienst.js`, `lib/notdienst.py`, `server.py`).
+- **Kollegen ohne Konto stehen mit Begründung in der Liste** statt zu fehlen. Wer Notdienste vergibt, kann sie wählen und trägt den Wechsel direkt ein (`web/js/notdienstwechsel.js`).
+- Aus dem Dienst eines Kollegen heraus zeigt der Tausch zuerst dessen Dienste. Bei einzelnen Tagen steht der Tag der Übergabe dabei, der Plan danach steht in Spalten (`web/js/notdienstwechsel.js`, `web/js/notdienstseite.js`, `web/app.css`).
 
 ## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
 
