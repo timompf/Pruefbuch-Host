@@ -126,6 +126,11 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Abschlüsse sperrt die Plausibilität nie;** Widersprüche stehen als Hinweis in der Rückfrage.
 - **Was zusammengehört, endet zusammen:** Mit einem Schritt oder Auftrag sind seine vergangenen Termine erledigt, künftige werden genannt.
 
+### 29.12.2026 – Mehrere Techniker, Hauptzuständiger
+- **Aufträge haben mehrere Techniker,** bei mehreren Anlagen auch je Anlage. Namen nie als einzelnen Text lesen, sondern über `web/js/zuweisung.js` (`alle`, `fuerAnlage`).
+- **Verbuchen (Nachweis) nur durch den Hauptzuständigen,** sobald es für die Anlage oder den Auftrag einen gibt; eigene Stunden notiert jeder. Gilt für Stunden, Material und jede künftige Art von Buchung, in der Oberfläche und am Server.
+- **Bei mehreren Anlagen je Anlage ausweisbar:** Was im Auftrag erfasst wird, nennt seine Anlage oder „ganzer Auftrag“.
+
 ### 28.12.2026 – Termine und Arbeitszeit
 - **Eine Terminart-Liste für alle Termine,** einstellbar; jeder Dialog bietet daraus nur an, was zum Termin passt. Umsetzung: `terminArten()` in `web/js/fach.js`, Regeln in `web/js/terminarten.js`. Keine eigenen Listen in Dialogen.
 - **Ein Ereignis = ein Termin,** auch über mehrere Tage (`datum` bis `bisDatum`).

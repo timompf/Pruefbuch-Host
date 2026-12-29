@@ -2,6 +2,8 @@
 // Prüfungen, Mängel, Termine, Einsätze, Notizen/Aufträge, Dokumente, Ereignisse
 import { seitenName } from './appleiste.js';
 import * as VB from './vorbelegung.js';
+import * as ZW from './zuweisung.js';
+import { zuweisungHtml, zuweisungLesen } from './zuweisungui.js';
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen, karteKnopf, bestaetigen } from './kern.js';
 import * as AG from './angaben.js';
 import { anleitungLink } from './wiki.js';
@@ -1029,14 +1031,15 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
     ${stufe('Kunde und Ansprechpartner')}<div class="raster"><div class="feld breit"><span>Kunde des Auftrags (optional)</span>${SW.wahlFeld('au-kunde', 'kunde', w.kunde || '', { leer: kundeLeer(an0), aktion: 'auKundeWechsel', knopf: 'Kunde auswählen' })}</div>
       ${KT.kontakteFeld(Array.isArray(w.kontakte) && w.kontakte.length ? w.kontakte : w.ansprechpartner ? [{ name: w.ansprechpartner, funktion: '', daten: [], quelle: '' }] : [], KT.kontaktAuswahl({ kunde: w.kunde || '', anlage: aid || w.anlage }))}
       <label class="feld"><span>Rechnungsadresse</span><select id="f-rechnung" data-f="rechnung">${reOptionen(aid || w.anlage, w.rechnung)}</select></label></div>
-    ${stufe('Planung')}<div class="raster">${felder([['techniker', 'Techniker', 'liste', { werte: F.techniker }], ['projektleiter', 'Projektleiter', 'liste', { werte: F.techniker }], ['prioritaet', 'Priorität', 'wahl', { werte: ['Niedrig', 'Mittel', 'Hoch'] }]], { ...w, projektleiter: w.projektleiter ?? (!id && F.stufe() >= 2 ? S.benutzer?.name || '' : '') })}${felder([['frist', 'Frist', 'datum']], w, 'au-')}
+    ${stufe('Planung')}<div class="raster">${zuweisungHtml({ techniker: w.techniker, haupt: w.hauptzustaendig || '' }, { werte: F.techniker })}${felder([['projektleiter', 'Projektleiter', 'liste', { werte: F.techniker }], ['prioritaet', 'Priorität', 'wahl', { werte: ['Niedrig', 'Mittel', 'Hoch'] }]], { ...w, projektleiter: w.projektleiter ?? (!id && F.stufe() >= 2 ? S.benutzer?.name || '' : '') })}${felder([['frist', 'Frist', 'datum']], w, 'au-')}
     ${felder([['zeit', 'Zeitaufwand', 'text'], ['zone', 'Fahrzone', 'text', { max: 10, platz: zonePlatz(an0) }], ['notiz', 'Notiz (nur im Auftrag sichtbar)', 'text']], w)}</div>
     ${SC ? `${stufe('Schritte')}${SC.schritteHtml(w)}` : ''}
     ${stufe('Positionen')}<table class="liste eng"><thead><tr><th>Anzahl</th><th>Einheit</th><th>Artikel / Leistung</th><th>Art</th><th></th></tr></thead><tbody id="au-pos">${F.positionen(w).map(posZeile).join('')}</tbody></table>
     <button type="button" class="b klein" id="au-posneu">＋ Position</button>${w.material ? `<p class="mut">Material (übernommen): ${esc(w.material)}</p>` : ''}${vorgaenge}
     ${(w.verlauf || []).length ? `<h3>Verlauf</h3><ul class="schlicht">${w.verlauf.slice().reverse().map(v => `<li>${de(v.zeit)} · ${esc(v.stand)} · ${esc(v.von || '')}</li>`).join('')}</ul>` : ''}`, {
     breit: true, beiOk: d => {
-      pflicht(d); const x = lesen(d);
+      pflicht(d); const x = lesen(d), zuw = zuweisungLesen(d);
+      x.techniker = ZW.speicherform(zuw.techniker); if (zuw.haupt || w.hauptzustaendig) x.hauptzustaendig = zuw.haupt;      // mehrere Techniker (29.12.2026)
       if (w.intern) x.nummer = w.nummer;
       if (x.frist && x.frist < x.datum) bestaetigen(d, `Die Frist (${de(x.frist)}) liegt vor dem Auftragsdatum (${de(x.datum)}).`);
       if (x.datum > `${+heute().slice(0, 4) + 5}${heute().slice(4)}` || x.datum < '2000-01-01') throw new Error('Das Datum muss zwischen 2000 und fünf Jahren in der Zukunft liegen.');
@@ -1060,7 +1063,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
   }, d => { if (id) d.dataset.auftrag = id; d.dataset.anlage = aid || w.anlage || '';
     if (id) return;
     // Vorschläge folgen Auftragsart und Anlage, bis jemand das Feld selbst ändert (VB.folgtArt); Haken bei „Grund des Besuches“ setzt die Auftragsart und nimmt sie beim Wechsel zurück
-    let vorschlag = '', tkVor = w.techniker || '', grundVor = [];
+    let vorschlag = '', tkVor = ZW.namen(w.techniker)[0] || '', grundVor = [];
     const vorbelegen = () => {
       const an = hol(aid || $('#au-anlage', d)?.value), v = VB.auftragVorgabe({ anlage: an, objekt: F.objektVon(an), art: $('#f-auart', d)?.value || '' }), t = $('#f-titel', d), tk = $('#f-techniker', d);
       if (t) { t.value = VB.folgtArt(t.value, vorschlag, v.titel); vorschlag = v.titel; }
@@ -1122,7 +1125,7 @@ A.auUmwandeln = async el => {
 };
 document.addEventListener('click', e => {
   const vg = e.target.closest?.('[data-auvgneu]');
-  if (vg) { const d = vg.closest('dialog'), au = hol(d.dataset.auftrag); d._fertig?.(null); import('./einsatz.js').then(m => m.einsatzNeu(au.anlage, { art: vg.dataset.auvgneu, auftrag: au.id, titel: au.titel || '', techniker: au.techniker })); return; }
+  if (vg) { const d = vg.closest('dialog'), au = hol(d.dataset.auftrag); d._fertig?.(null); import('./einsatz.js').then(m => m.einsatzNeu(au.anlage, { art: vg.dataset.auvgneu, auftrag: au.id, titel: au.titel || '', techniker: ZW.vorschlag(au, au.anlage, S.benutzer?.name) })); return; }
   if (e.target.id === 'au-posneu') { const t = $('#au-pos'); t.insertAdjacentHTML('beforeend', posZeile({}, t.rows.length)); t.rows[t.rows.length - 1].querySelector('input').focus(); }
   if (e.target.matches('[data-posweg]')) e.target.closest('tr').remove();
 });

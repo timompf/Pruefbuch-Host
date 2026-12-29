@@ -3,8 +3,10 @@
 // fasst Schreibweisen zusammen: Name + aliase. Der Vergleich läuft über `schluessel`, damit „MÜLLER HANS“ und „Hans Müller“ gleich gelten.
 
 /** Felder mit Technikernamen je Datenart; `[]` = Array von Namen. */
-export const FELDER = { anlage: ['techniker'], termin: ['techniker'], auftrag: ['techniker', 'projektleiter'], pruefung: ['techniker[]'], buchung: ['techniker'], einsatz: ['techniker'] };
+export const FELDER = { anlage: ['techniker'], termin: ['techniker'], auftrag: ['techniker', 'projektleiter', 'hauptzustaendig'], pruefung: ['techniker[]'], buchung: ['techniker'], einsatz: ['techniker'] };
 const ARTEN = Object.keys(FELDER);
+/** Auftrag: Techniker je Anlage stehen in at_<Anlage> = { anlage, techniker: [], haupt } (zuweisung.js) */
+const anlagenFelder = (art, d) => art === 'auftrag' ? Object.keys(d || {}).filter(k => k.startsWith('at_') && d[k] && typeof d[k] === 'object') : [];
 
 /** Vergleichsschlüssel: klein, Umlaute vereinheitlicht (ä→ae, ß→ss), Wörter sortiert, Leerzeichen gekürzt. */
 export function schluessel(name) {
@@ -20,7 +22,7 @@ const leer = () => ({ anlage: 0, termin: 0, auftrag: 0, pruefung: 0, buchung: 0,
 export function namenAusDaten(daten) {
   const m = new Map();
   for (const art of ARTEN) for (const d of (daten && daten[art]) || []) {
-    const namen = new Set(FELDER[art].flatMap(f => namenIn(d, f)));
+    const namen = new Set([...FELDER[art].flatMap(f => namenIn(d, f)), ...anlagenFelder(art, d).flatMap(k => [...namenIn(d[k], 'techniker'), ...namenIn(d[k], 'haupt')])]);
     for (const n of namen) { if (!m.has(n)) m.set(n, leer()); m.get(n)[art]++; }
   }
   return m;
@@ -59,18 +61,19 @@ export function zusammenfuehrenPlan(zielName, alteNamen, daten) {
   const alt = new Set((alteNamen || []).map(schluessel).filter(Boolean)), plan = [];
   if (!alt.size) return plan;
   const trifft = n => typeof n === 'string' && alt.has(schluessel(n));
+  // nur den ersetzten Namen entdoppeln (Zielname bleibt einmal an erster Stelle); unbeteiligte exakte Dubletten bleiben (Liste 15.12.2026)
+  const ersetzt = v => { let schon = false; return v.map(n => (trifft(n) ? zielName : n)).filter(n => n !== zielName || (!schon && (schon = true))); };
   for (const art of ARTEN) for (const d of (daten && daten[art]) || []) {
     const felder = {};
     for (const f of FELDER[art]) {
       const k = feldName(f), v = d[k];
-      if (f.endsWith('[]')) {
+      if (f.endsWith('[]') || Array.isArray(v)) {
         if (!Array.isArray(v) || !v.some(trifft)) continue; // nur Datensätze mit einem alten Namen; andere Werte bleiben unverändert
-        // nur den ersetzten Namen entdoppeln (Zielname bleibt einmal an erster Stelle); unbeteiligte exakte Dubletten bleiben (Liste 15.12.2026)
-        let schon = false;
-        const r = v.map(n => (trifft(n) ? zielName : n)).filter(n => n !== zielName || (!schon && (schon = true)));
+        const r = ersetzt(v);
         if (r.length !== v.length || r.some((n, i) => n !== v[i])) felder[k] = r;
       } else if (trifft(v) && v !== zielName) felder[k] = zielName;
     }
+    for (const k of anlagenFelder(art, d)) { const z = d[k], T = Array.isArray(z.techniker) ? z.techniker : []; if (T.some(trifft) || trifft(z.haupt)) felder[k] = { ...z, techniker: ersetzt(T), haupt: trifft(z.haupt) ? zielName : z.haupt || '' }; }
     if (Object.keys(felder).length) plan.push({ art, id: d.id, felder });
   }
   return plan;

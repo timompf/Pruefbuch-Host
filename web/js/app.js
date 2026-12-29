@@ -14,6 +14,7 @@ import { suchwort, tippen, ZEILEN, mehrZeilen, neueZahl } from './suche.js';
 import { istDringend } from './meinliste.js';
 import { letzterTag } from './terminarten.js';
 import * as F from './fach.js';
+import * as ZW from './zuweisung.js';
 import * as LE from './leiste.js';
 import * as ST from './stamm.js';
 import * as VB from './vorbelegung.js';
@@ -886,9 +887,9 @@ function vorgaengeAnsicht(el, unter, fall = '') {
   }
   const l = liste('auftrag', x => x.zusammengefuehrt ? false : AU.filter === 'intern' ? !!x.intern : !x.intern && (AU.filter === 'alle' || (AU.filter === 'offen' ? !F.auftragFertig(x) : AU.filter === 'archiv' ? !!x.archiv : F.auftragFertig(x) && !x.archiv))).map(x => ({ x, a: hol(x.anlage) }))
     .filter(({ x, a }) => passt(() => [x.nummer, x.titel, x.text, x.status, F.anlageTitel(a), (x.positionen || []).map(p => p.artikel).join(' ')]))
-    .filter(({ x }) => (!AU.stand || ablaufstandVon(x) === AU.stand) && (!AU.tech || [].concat(x.techniker || []).includes(AU.tech)))
+    .filter(({ x }) => (!AU.stand || ablaufstandVon(x) === AU.stand) && (!AU.tech || ZW.alle(x).includes(AU.tech)))
     .sort((p, q) => sortDe(q.x.datum, p.x.datum) || sortDe(p.x.nummer, q.x.nummer));
-  const TECH = [...new Set([...F.techniker(), ...liste('auftrag', x => !x.zusammengefuehrt).flatMap(x => [].concat(x.techniker || []))].filter(Boolean))].sort(sortDe);
+  const TECH = [...new Set([...F.techniker(), ...liste('auftrag', x => !x.zusammengefuehrt).flatMap(x => ZW.alle(x))].filter(Boolean))].sort(sortDe);
   // Lastenheft 16.12.2026 (1.0b): Phasen des Auftrags aufklappbar, jede öffnet in der Auftragsansicht
   const phasenZelle = x => { const P = phasenVon(x.id); return !P.length ? '' : `<details class="au-phasen-zeile"><summary>${P.length} ${P.length === 1 ? 'Schritt' : 'Schritte'}</summary><ul class="schlicht">${P.map(p => `<li><a href="#/auftrag/${esc(x.id)}/phase-${esc(p.id)}">${esc(PH.reiterName(p))}</a> <small class="mut">${p.datum ? de(p.datum) : ''}</small></li>`).join('')}</ul></details>`; };
   /** Marken in der Auftragsliste: „dringend“ (Regel wie in „Mein Bereich“, nur offene Aufträge) und die Frist */

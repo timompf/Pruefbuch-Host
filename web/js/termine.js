@@ -2,8 +2,9 @@
 // Speicherung im `termin`: Zweck in `art`, Bemerkung in `notiz`, dazu `auftrag`, `vorgang`, `bis`, `serie`, `serieDatum`, `ausnahme`.
 import * as VB from './vorbelegung.js';
 import { A, UI, $, $$, esc, de, heute, quartalVon, jahrVon, dialog, frage, felder, lesen, pflicht, toast } from './kern.js';
-import { hol, liste, speichere, loesche } from './speicher.js';
+import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
+import * as ZW from './zuweisung.js';
 import * as PH from './phasen.js';
 import * as SE from './serie.js';
 import { zeitraumFehler } from './angaben.js';
@@ -32,7 +33,7 @@ export async function terminDialog(t = null, vor = {}) {
   const AN = au ? F.auftragAnlagen(au) : (vor.anlage ? [vor.anlage] : []);
   // Vorgabe 19.12.2026 (22:20): Zweck aus dem Schritt, aus dem der Termin angelegt wird; die Anlage, wenn der Auftrag nur eine hat
   const ph0 = vor.vorgang ? P.find(p => p.id === vor.vorgang) : null, zweck = VB.terminZweck(ph0?.art, F.terminArten('anlage'));
-  const w = { art: zweck || 'Sonstiges', datum: heute(), techniker: au?.techniker || '', ...(AN.length === 1 ? { anlage: AN[0] } : {}), ...(vor.vorgang && !vor.anlage && hol(vor.vorgang)?.anlage ? { anlage: hol(vor.vorgang).anlage } : {}), ...vor, ...(t || {}), wdh: '' };   // aus einer Phase: deren Anlage
+  const w = { art: zweck || 'Sonstiges', datum: heute(), techniker: ZW.vorschlag(au, vor.anlage || hol(vor.vorgang)?.anlage || (AN.length === 1 ? AN[0] : ''), S.benutzer?.name), ...(AN.length === 1 ? { anlage: AN[0] } : {}), ...(vor.vorgang && !vor.anlage && hol(vor.vorgang)?.anlage ? { anlage: hol(vor.vorgang).anlage } : {}), ...vor, ...(t || {}), wdh: '' };   // aus einer Phase: deren Anlage
   let id = null;
   const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin', `<div class="raster">${felder([['art', 'Art', 'liste', { werte: F.terminArten('anlage'), pflicht: true }], ['datum', 'Datum', 'datum', { pflicht: true }],
       ['zeit', 'Uhrzeit von', 'zeit'], ['bis', 'bis', 'zeit'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }],

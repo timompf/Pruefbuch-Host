@@ -15,9 +15,9 @@ const ARBEITEN = [['bericht', 'Bericht'], ['zeiten', 'Zeiten'], ['material', 'Ma
 /** Gruppen der Leiste.
  *  kette: Einträge der Auftragskette { id, art, name, stand, vorgang }; aktiv: geöffnete Gruppe ('uebersicht', 'arbeiten', 'phase-<id>', 'schritt-<id>', 'dokumente');
  *  abschnitt: geöffneter Abschnitt der Phase; reiter: geöffneter Reiter in Auftrag/Arbeiten; abschnitteVon(vorgangId) → { haupt, mehr };
- *  namen: Abschnittsnamen; hatDoku: Kette hat den Schritt „Dokumentation“; einzel: interner Auftrag mit einem Vorgang.
+ *  namen: Abschnittsnamen; hatDoku: Kette hat den Schritt „Dokumentation“; einzel: interner Auftrag mit einem Vorgang; mitAnlagen: mehrere Anlagen → Abschnitt „Je Anlage“.
  *  → [{ key, name, href, stand, art, zeichen, aktiv, liste, abschnitte: [{ k, name, href, neben, aktiv, attr }] }] */
-export function gruppen({ auId = '', kette = [], aktiv = '', abschnitt = '', reiter = '', abschnitteVon = () => null, namen = {}, hatDoku = false, einzel = false } = {}) {
+export function gruppen({ auId = '', kette = [], aktiv = '', abschnitt = '', reiter = '', abschnitteVon = () => null, namen = {}, hatDoku = false, einzel = false, mitAnlagen = false } = {}) {
   const basis = `#/auftrag/${auId}`, G = [];
   const leiste = (key, name, href, L, attr, extra = {}) => {
     const an = key === aktiv;
@@ -26,7 +26,7 @@ export function gruppen({ auId = '', kette = [], aktiv = '', abschnitt = '', rei
   };
   const auftrag = () => leiste('uebersicht', 'Auftrag', basis, einzel ? [['uebersicht', 'Auftragsdaten'], ['dokumente', 'Dokumente'], ['termine', 'Termine']]
     : [['uebersicht', 'Übersicht'], ...(hatDoku ? [] : [['dokumente', 'Dokumente']]), ['plaene', 'Pläne'], ['termine', 'Termine']], 'reiter');
-  const arbeiten = s => leiste('arbeiten', s?.name || 'Arbeiten', `${basis}/bericht`, ARBEITEN, 'reiter', s ? { stand: s.stand, art: s.art, zeichen: STAND_ZEICHEN[s.stand] || '○' } : {});
+  const arbeiten = s => leiste('arbeiten', s?.name || 'Arbeiten', `${basis}/bericht`, mitAnlagen ? [...ARBEITEN, ['anlagen', 'Je Anlage']] : ARBEITEN, 'reiter', s ? { stand: s.stand, art: s.art, zeichen: STAND_ZEICHEN[s.stand] || '○' } : {});
   const schritt = s => {
     const key = schrittReiter(s), z = { stand: s.stand, art: s.art, zeichen: STAND_ZEICHEN[s.stand] || '○' };
     if (s.art === 'arbeiten') return arbeiten(s);
