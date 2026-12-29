@@ -32,8 +32,7 @@ export async function zusammenDialog(a, b) {
   let P = null;
   const inhalt = () => { const z = hol(Z.ziel), q = hol(quelle()), U = unterschiede(z, q); P = plan();
     return `${U.length ? `<h3>Welche Angaben gelten?</h3>${U.map(x => `<div class="kz-feld" role="radiogroup" aria-label="${x.label}"><b>${x.label}</b>${[['z', x.z], ['q', x.q]].map(([s, v]) => `<button type="button" class="b schalter" data-kz="${x.k}" data-s="${s}" aria-checked="${(s === 'q') === Z.vom.has(x.k)}" role="radio">${esc(v)}</button>`).join('')}</div>`).join('')}` : ''}
-      <h3>Das passiert</h3>${P.ok ? folgenHtml(P.zeilen, 'kz-passiert') : `<p class="hinweis">${esc(P.fehler)}</p>`}
-      <p class="mut klein">Lässt sich nicht zurücknehmen.</p>`; };
+      <h3>Das passiert</h3>${P.ok ? folgenHtml([...P.zeilen, ['achtung', 'Endgültig', 'Das Zusammenführen lässt sich nicht rückgängig machen']], 'kz-passiert') : `<p class="hinweis">${esc(P.fehler)}</p>`}`; };
   const karte = id => { const k = hol(id); return `<label class="kz-karte"><input type="radio" name="kz-ziel" value="${esc(id)}" ${id === Z.ziel ? 'checked' : ''}><span><b>${esc(k.name || '–')}</b><small>${esc([k.nr, F.anschrift(k)].filter(Boolean).join(' · ') || 'ohne Nummer und Anschrift')}</small><small>${esc(umfang(id))}</small></span></label>`; };
   const r = await dialog('Kunden zusammenführen', `<fieldset class="kz-karten"><legend>Welcher Kunde bleibt?</legend>${karte(a)}${karte(b)}</fieldset><div id="kz-inhalt">${inhalt()}</div>`, {
     breit: true, okText: 'Zusammenführen', gefahr: true,

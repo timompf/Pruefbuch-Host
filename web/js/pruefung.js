@@ -1,6 +1,6 @@
 // BMA Servicebuch – Wartung / Inspektion: Kopfdaten (mit Ab- und Anmeldung der ÜE), offene Mängel, Prüfpunkte, Melderprüfung
 // (Melder-Matrix, Mithören der Schnittstelle, Import geprüfter Melder, Ereignisabgleich), Netzteile, Steuergruppen, Geräte, Abschluss
-import { folgenHtml } from './folgen.js';
+import { folgenHtml, namen } from './folgen.js';
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, quartalVon, mehrzahl, komma, zahl, sha256, bereiche, unterschriftFeld, combobox, bestaetigen } from './kern.js';
 import { inZukunft, mangelWiderspruch } from './angaben.js';
 import * as PERG from './pruefergebnis.js';
@@ -523,11 +523,13 @@ function luecken(p, a) {
   for (const [k2, n] of zusatzFelder(a, 'abschluss')) if (!String(p.zusatz?.[k2] ?? '').trim()) l.push('Abschluss: ' + n);
   return l;
 }
+/** Lücken für die Rückfrage: „Kopfdaten (3), Prüfpunkte (53)“; Einzelnes (z. B. Anlagenzustand) im Wortlaut */
+const offenText = l => l.map(x => x.replace(/^(.*): (\d+) offen$/, '$1\u00a0($2)').replace(/^[^:]+: /, '')).join(', ');
 /** Widersprüche, die vor dem Abschließen genannt werden  */
 export function abschlussHinweise(p, a) {
   const h = [], gut = p.zustand === F.KAT.zustandGut;
   const offenPl = prPlaus(p, a).filter(x => !p.abw?.[sidVon(x.id)]?.ok);
-  if (offenPl.length) h.push(`${mehrzahl(offenPl.length, 'Hinweis der Plausibilitätsprüfung ist', 'Hinweise der Plausibilitätsprüfung sind')} nicht als zulässige Abweichung bestätigt; ${offenPl.length === 1 ? 'er erscheint' : 'sie erscheinen'} so im Protokoll.`);
+  if (offenPl.length) h.push(`${mehrzahl(offenPl.length, 'unbestätigter Hinweis', 'unbestätigte Hinweise')} der Plausibilitätsprüfung ${offenPl.length === 1 ? 'steht' : 'stehen'} so im Protokoll.`);
   if (p.art !== 'Inbetriebnahme' && F.pruefungenVon(a.id).some(x => x.id !== p.id && F.gueltig(x) && x.art !== 'Inbetriebnahme' && +x.jahr === +p.jahr && +x.quartal === +p.quartal))
     h.push(`Für Q${p.quartal}/${p.jahr} gibt es schon ein abgeschlossenes Protokoll. Prüfe Vertragsjahr und Quartal.`);
   const von = new Date(+p.jahr, (p.quartal - 1) * 3 - 3, 1), bis = new Date(+p.jahr, p.quartal * 3 + 3, 0), iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -536,12 +538,12 @@ export function abschlussHinweise(p, a) {
   const ungenau = v => v && v !== 'Geprüft' && v !== 'Nicht vorhanden' && !F.KAT.mangelstatus.includes(v);
   const unv = [...F.bloecke(a, p.art).flatMap(b => b.punkte).filter(x => ungenau(p.punkte?.[x.id]?.e)).map(x => `${x.n}: ${p.punkte[x.id].e}`),
     ...(a.steuer || []).filter(x => ungenau(p.steuer?.[x.id]?.e)).map(x => `Steuergruppe ${x.gruppe}: ${p.steuer[x.id].e}`)];
-  if (unv.length && gut) h.push(`${mehrzahl(unv.length, 'Prüfergebnis ist', 'Prüfergebnisse sind')} nicht oder nur unvollständig geprüft (${unv.slice(0, 3).join('; ')}${unv.length > 3 ? ' …' : ''}), trotzdem ist „${F.KAT.zustandGut}“ gewählt.`);
+  if (unv.length && gut) h.push(`„${F.KAT.zustandGut}“ gewählt, aber ${mehrzahl(unv.length, 'Punkt', 'Punkte')} nicht vollständig geprüft (${unv.slice(0, 3).join('; ')}${unv.length > 3 ? ' …' : ''}).`);
   const zk = (p.tage || []).filter(t => inZukunft(t, heute()));
   if (zk.length) h.push(`Wartungstag ${zk.map(de).join(', ')} liegt in der Zukunft.`);
   const bleiben = liste('mangel', m => m.anlage === a.id && F.istOffen(m) && !p.abgestellt?.[m.id]), w = gut ? mangelWiderspruch(F.KAT.zustandGut, p.zustand, bleiben.length + neueMaengelVon(p, a, bleiben).length) : '';
   if (w) h.push(w);
-  if (pflichtMelder(p) && F.typInfo(a.typ).melder) { const E = melderErg(p), js = F.jahresStand(a.id, p.jahr, p.id), n = F.melderVon(a).filter(m => !E[m.key]?.e && !js.has(m.key)).length; if (n) h.push(`Letzter Termin ${p.jahr} laut Vertrag, aber ${mehrzahl(n, 'Melder ist', 'Melder sind')} noch ungeprüft.`); }
+  if (pflichtMelder(p) && F.typInfo(a.typ).melder) { const E = melderErg(p), js = F.jahresStand(a.id, p.jahr, p.id), n = F.melderVon(a).filter(m => !E[m.key]?.e && !js.has(m.key)).length; if (n) h.push(`${mehrzahl(n, 'Melder ist', 'Melder sind')} noch ungeprüft, obwohl dies der letzte Termin ${p.jahr} ist.`); }
   for (const n of F.notstromDa(a) ? a.netz || [] : []) { const w = { ...n, ...(p.netz?.[n.id] || {}) }; for (const t of [...F.messHinweise(w), F.netzAbweichung(n, w)].filter(Boolean)) h.push(`${n.ort}: ${t}.`); }
   if (F.ueDa(a) && !p.ue?.ohne && (p.ueab || []).some(z => !z.an)) h.push('Die ÜE ist noch nicht wieder angemeldet.');
   return h;
@@ -581,8 +583,8 @@ A.prVorschau = () => pruefungDrucken(hol(PID), false);
 A.prAbbrechen = async () => {
   const p = hol(PID);
   // der Stand bleibt als „abgebrochen“ erhalten, zählt aber nicht (Quartal, Prüfzyklus)
-  const g = await dialog('Prüfung abbrechen', `${folgenHtml([['bleibt', 'Bleibt erhalten', 'bisheriger Stand und aufgenommene Mängel'], ['weg', 'Zählt nicht', 'für Quartal und Prüfzyklus'], ['achtung', 'Endgültig', 'lässt sich nicht fortsetzen'],
-    F.ueDa(hol(p.anlage)) && !p.ue?.ohne && (p.ueab || []).some(z => !z.an) && ['achtung', 'ÜE abgemeldet', 'bitte wieder anmelden']])}${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Prüfung abbrechen', beiOk: d => lesen(d).grund || '–' });
+  const g = await dialog('Prüfung abbrechen', `${folgenHtml([['bleibt', 'Bleibt gespeichert', 'Bisherige Eingaben und aufgenommene Mängel'], ['weg', 'Zählt nicht', 'Quartal und Melder gelten nicht als geprüft'], ['achtung', 'Endgültig', 'Diese Prüfung lässt sich später nicht fortsetzen'],
+    F.ueDa(hol(p.anlage)) && !p.ue?.ohne && (p.ueab || []).some(z => !z.an) && ['vorher', 'Wieder anmelden', 'Die Übertragungseinrichtung (ÜE) ist noch abgemeldet']])}${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Prüfung abbrechen', abbrechen: 'Weiter prüfen', beiOk: d => lesen(d).grund || '–' });
   if (!g) return;
   speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } }); vorgangBeenden('pruefung', PID); internerAuftragFertig(PID);
   location.hash = F.echterAuftrag(p) ? `#/auftrag/${p.auftrag}/phase-${p.id}` : `#/anlage/${p.anlage}/pruefungen`;   // im Auftrag bleiben
@@ -621,8 +623,8 @@ A.prAbschliessen = async () => {
   const hw = abschlussHinweise(p, a);
   const datum = (p.tage || []).slice(-1)[0] || heute();
   const N = neueMaengelVon(p, a, liste('mangel', m => m.anlage === a.id && F.istOffen(m) && !p.abgestellt?.[m.id]));
-  if (!await frage('Prüfung abschließen', [['ok', 'Protokoll steht fest', 'danach nur noch als Revision änderbar'], N.length && ['plus', 'Wird angelegt', mehrzahl(N.length, 'neuer Mangel', 'neue Mängel')],
-    l.length && ['achtung', 'Noch offen', l.map(x => x.replace(/: (\d+) offen$/, '\u00a0$1')).join(' · ')], ...hw.map(h => ['achtung', 'Bitte prüfen', h]), termineZeile(p.id)], 'Abschließen')) return;
+  if (!await frage('Prüfung abschließen', [['ok', 'Wird gesperrt', 'Protokoll', 'danach nur noch als neue Fassung (Revision) änderbar'], N.length && ['plus', 'Wird angelegt', mehrzahl(N.length, 'neuer Mangel', 'neue Mängel'), namen(N.map(m => m.text), 2)],
+    l.length && ['vorher', 'Noch nicht ausgefüllt', offenText(l)], ...hw.map(h => ['vorher', 'Bitte prüfen', h]), termineZeile(p.id)], 'Abschließen')) return;
   const neu = N.map(m => speichere('mangel', null, { anlage: a.id, pruefung: p.id, datum, von: (p.techniker || [S.benutzer.name])[0], text: m.text, art: m.art, bezug: m.bezug, status: 'offen', fotos: [] }));
   const fehlend = Object.fromEntries(F.fehlendePunkte(a, p.art).map(x => [x.id, { e: 'Nicht vorhanden', auto: true }]));      // im Protokoll nachvollziehbar
   const netzNeu = (a.netz || []).map(n => { const w = p.netz?.[n.id] || {}; return Object.keys(w).length ? { ...n, ...w } : n; });

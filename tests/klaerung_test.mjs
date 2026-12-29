@@ -243,7 +243,7 @@ const ROWS3 = [z('Ehlers Elektro GmbH', '7005', 'Zentrale', { ort: '31785 Hameln
 { // Nur Import übernehmen: neuer Kunde aus dem Import; vorhandener Kunde ausgeblendet (seine Anlagen gekündigt, mit Vermerk)
   const s = speicherNeu(BESTAND3()); importiere(s, ROWS3); const f = fall(s, x => x.art === 'kunde');
   const P = KL.planen(f, 'rechts', {}, ctxFuer(s));
-  pruefe(P.ok && P.texte.some(t => /gekündigt/.test(t)) && P.texte.some(t => /Ausgeblendet/.test(t)), 'Zusammenfassung nennt Kündigung und Ausblenden', P.texte);
+  pruefe(P.ok && P.texte.some(t => /gekündigt/.test(t)) && P.texte.some(t => /Wird ausgeblendet/.test(t)), 'Zusammenfassung nennt Kündigung und Ausblenden', P.texte);
   const r = KL.entscheiden(f, 'rechts', {}, s, ctxFuer(s));
   const kn = s.alle('kunde').find(k => k.id !== 'k1'), k1 = s.hol('k1'), a1 = s.hol('a1');
   pruefe(r.ok && kn && kn.name === 'Ehlers Elektro GmbH' && kn.nr === '7005' && kn.ort === 'Hameln' && kn.strasse === 'Weserstr. 8', 'neuer Kunde mit den importierten Daten', kn);

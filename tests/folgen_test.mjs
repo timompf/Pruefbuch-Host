@@ -11,6 +11,9 @@ pruefe(Z.at(-1).art === 'achtung', 'Warnungen stehen am Schluss', Z.map(z => z.a
 const h = F.folgenHtml([['weg', 'Aus<b>', '„A&B“', '3 <i>']], 'x-y');
 pruefe(h.includes('id="x-y"') && h.includes('Aus&lt;b&gt;') && h.includes('A&amp;B') && h.includes('3 &lt;i&gt;'), 'alle Texte maskiert', h);
 pruefe(h.includes('aria-hidden="true"'), 'Zeichen nur zur Zierde, das Stichwort trägt die Aussage');
+pruefe(F.ordnen([['achtung', 'Danach', 'c'], ['ok', 'Jetzt', 'b'], ['vorher', 'Vorher', 'a']]).map(z => z.kopf).join() === 'Vorher,Jetzt,Danach', 'zeitliche Reihenfolge: vorher, jetzt, danach');
+const s = F.folgenHtml([['schritt', 'Senden', 'a'], ['schritt', 'Leeren', 'b']]); pruefe(/>1<\/span><b>Senden/.test(s) && />2<\/span><b>Leeren/.test(s), 'fester Ablauf ist nummeriert', s);
+pruefe(F.folgenHtml([['weg', 'Fertig', 'A', 'B']]).includes('A <small>– B</small>'), 'Zusatz nach Gedankenstrich, nicht mit Aufzählung verwechselbar');
 pruefe(F.folgenHtml([]) === '', 'ohne Folgen keine leere Liste');
 pruefe(F.folgenText([['plus', 'Ergänzt', 'Telefon', 'aus k2'], ['weg', 'Fertig']]).join('|') === 'Ergänzt: Telefon (aus k2)|Fertig', 'als Text', F.folgenText([['plus', 'Ergänzt', 'Telefon', 'aus k2'], ['weg', 'Fertig']]));
 pruefe(F.namen(['a', 'b', 'c', 'd', 'e']) === 'a, b, c und 2 weitere' && F.namen(['a', 'b', 'c', 'd']) === 'a, b, c, d' && F.namen(['a']) === 'a', 'lange Namenslisten gekürzt, nie „und 1 weitere“');

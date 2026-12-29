@@ -296,7 +296,7 @@ A.bsbRingeNeu = async () => {
   const d = hol(DID), RD = ringDatenVon(d), T = RD.T;
   if (!T.length) { toast(RD.grund || 'Keine Ringdaten vorhanden.', 'fehler'); return; }
   const r = BS.ringeNeuEinlesen(bildVon(d), T, netzVon(d)), n = new Set(T.map(t => `${t.zentrale}|${t.ring}`)).size;
-  if (!await frage('Ringdaten neu einlesen', [['geht', 'Übernommen', `${T.length} Teilnehmer in ${n} ${n === 1 ? 'Ring' : 'Ringen'}`, RD.text], r.neu && ['plus', 'Neu', String(r.neu)], r.weg && ['weg', 'Entfällt', String(r.weg)], ['bleibt', 'Bleibt', 'Symbole, Bezeichnungen, Abschnitte, Ein-/Ausgänge, Kabel']], 'Übernehmen')) return;
+  if (!await frage('Ringdaten neu einlesen', [['geht', 'Wird eingelesen', `${T.length} Teilnehmer in ${n} ${n === 1 ? 'Ring' : 'Ringen'}, Reihenfolge wie in der Ringliste`, RD.text], r.neu && ['plus', 'Kommt dazu', `${r.neu} Teilnehmer`], r.weg && ['weg', 'Fällt weg', `${r.weg} Teilnehmer`], ['bleibt', 'Bleibt gleich', 'Symbole, Bezeichnungen, Abschnitte, Ein- und Ausgänge, Kabelangaben']], 'Übernehmen')) return;
   bildSetzen(r.bild); toast(`Ringdaten übernommen: ${r.neu} neu, ${r.weg} entfallen.`);
 };
 A.bsbRingliste = async () => { const d = hol(DID); if (!d.pruefung) return; (await import('./ibnanlage.js')).reiterSetzen('ringe'); location.hash = `#/ibn/${d.pruefung}/anlage`; };

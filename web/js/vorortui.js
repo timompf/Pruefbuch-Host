@@ -77,7 +77,7 @@ export const termineErledigen = (feld, id) => { for (const t of termineVon(feld,
 /** Satz für die Rückfrage vor dem Abschluss eines Schritts */
 export const termineText = id => { const O = termineVon('vorgang', id).offen; return O.length ? `${O.length === 1 ? 'Ein Termin dieses Schritts bleibt' : `${O.length} Termine dieses Schritts bleiben`} offen: ${O.map(t => [t.datum ? de(t.datum) : '', t.art || t.titel].filter(Boolean).join(' ')).join(', ')}. ` : ''; };
 /** dasselbe als Zeile für die Rückfrage (folgen.js) */
-export const termineZeile = id => { const O = termineVon('vorgang', id).offen; return O.length ? ['achtung', O.length === 1 ? 'Offener Termin' : 'Offene Termine', namen(O.map(t => [t.datum ? de(t.datum) : '', t.art || t.titel].filter(Boolean).join(' ')))] : null; };
+export const termineZeile = id => { const O = termineVon('vorgang', id).offen; return O.length ? ['vorher', O.length === 1 ? 'Termin noch offen' : 'Termine noch offen', namen(O.map(t => [t.datum ? de(t.datum) : '', t.art || t.titel].filter(Boolean).join(' '))), O.length === 1 ? 'bleibt auch nach dem Abschließen offen' : 'bleiben auch nach dem Abschließen offen'] : null; };
 /** Lastenheft 16.12.2026 (1.0a): Ist der beendete Vorgang (Abschluss, Abbruch) der letzte offene seines internen Auftrags, ist der interne Auftrag
  *  fertig: letzter Status, offene Zeiten vor Ort aller Techniker mit der Abschlusszeit beendet – wie früher bei der eigenständigen Prüfung.
  *  Echte Aufträge bleiben unberührt (andere Phasen laufen weiter, fertig meldet der Auftrag selbst). */

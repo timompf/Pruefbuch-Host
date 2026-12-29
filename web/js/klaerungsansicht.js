@@ -184,7 +184,7 @@ A.klAktion = async el => {
   const P = KL.planen(f, k, opt, c);
   if (!P.ok) { toast(P.fehler, 'fehler'); return; }
   const titel = KL.aktionText(f, k);
-  const ok = await dialog(`Das passiert: ${titel}`, folgenHtml(P.zeilen, 'kl-passiert'), { okText: titel });
+  const ok = await dialog(`Das passiert: ${titel}`, `${P.satz ? `<p>${esc(P.satz)}</p>` : ''}${folgenHtml(P.zeilen, 'kl-passiert')}`, { okText: titel });
   if (!ok) return;
   const r = stapel(() => KL.entscheiden(hol(fid), k, opt, SPEICHER, ctx({ dateien: c.dateien })));
   if (!r.ok) { toast(r.fehler, 'fehler'); still(); return; }
