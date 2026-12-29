@@ -142,6 +142,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Anlegen muss schnell und intuitiv gehen:** Neue Listen bieten „Mehrere anlegen“ (`web/js/mehrere.js`) und „Speichern und neu“; was sich wiederholt, wird übernommen, Nummern zählen hoch.
 - **Übertragungen haben eine eigene Art je Meldung** (Brand, Störung, Abschaltung, Sabotage, Technik), nicht die Sammelart „ÜE-Meldung“. Was gesteuert wird (Art) und wie geschaltet wird (Ausgang) sind getrennte Felder. Umsetzung: `web/js/steuerarten.js`, `web/js/steuerliste.js`, `web/js/steuerdialog.js`.
 - **Netzteil einer Zentrale:** Es braucht keinen eigenen Typ. Ein Netzteil lässt sich mit einer Zentrale verknüpfen, mit jeder Zentrale einer Anlage höchstens eines. Umsetzung: `web/js/netzzentrale.js`.
+- **Internes Netzteil:** erst ein Kästchen „intern“, danach die Auswahl der Zentrale (29.12.2026, abends).
 - **Netzteil-Dialog:** drei Abschnitte (Netzteil, Akku, Überbrückung), seltene Angaben eingeklappt, Ergebnis fest über den Knöpfen. Umsetzung: `web/js/netzdialog.js`.
 
 ## Arbeitsweise

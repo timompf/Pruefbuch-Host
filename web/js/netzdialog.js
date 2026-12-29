@@ -6,16 +6,20 @@ import * as AG from './angaben.js';
 import * as NZ from './netzzentrale.js';
 import { modulAdresse } from './blockschaltbild.js';
 
-const EIGEN = 'Eigenständiges Netzteil', VIELE = 5;   // ab so vielen Zentralen eine Auswahlliste statt Knöpfen
+const VIELE = 5;   // ab so vielen Zentralen eine Auswahlliste statt Knöpfen
 /** Auswahl mit sichtbaren Möglichkeiten; der Wert steht im verborgenen Feld data-k. W: [[Wert, Text, Zusatz, gesperrt]] */
-const knopfwahl = (k, name, W, v, klasse = '') => `<fieldset class="nt-wahl ${klasse}"><legend>${esc(name)}</legend><input type="hidden" id="f-${k}" data-k="${k}" value="${esc(v)}"><div>${W.map(([w, t, zusatz, aus]) =>
-  `<label${aus ? ' class="aus"' : ''}><input type="radio" name="nt-${k}" value="${esc(w)}"${String(w) === String(v) ? ' checked' : ''}${aus ? ' disabled' : ''}><span>${esc(t)}${zusatz ? `<small>${esc(zusatz)}</small>` : ''}</span></label>`).join('')}</div></fieldset>`;
+const knoepfe = (k, W, v) => W.map(([w, t, zusatz, aus]) =>
+  `<label${aus ? ' class="aus"' : ''}><input type="radio" name="nt-${k}" value="${esc(w)}"${String(w) === String(v) ? ' checked' : ''}${aus ? ' disabled' : ''}><span>${esc(t)}${zusatz ? `<small>${esc(zusatz)}</small>` : ''}</span></label>`).join('');
+const knopfwahl = (k, name, W, v) => `<fieldset class="nt-wahl"><legend>${esc(name)}</legend><input type="hidden" id="f-${k}" data-k="${k}" value="${esc(v)}"><div>${knoepfe(k, W, v)}</div></fieldset>`;
+/** Erst das Kästchen „intern“, danach die Zentrale (Vorgabe 29.12.2026, abends): die Auswahl erscheint nur bei gesetztem Kästchen und ist dann Pflicht */
 function zentraleHtml(w, geraete, netz) {
   const Z = NZ.auswahl(w, geraete, netz), v = String(w.zentrale || '');
   if (!Z.length) return '<input type="hidden" id="f-zentrale" data-k="zentrale" value="">';
-  const sperre = x => x.belegt && x.id !== v ? `hat schon „${x.belegt}“` : '';
-  if (Z.length < VIELE) return knopfwahl('zentrale', 'Gehört zu', [...Z.map(x => [x.id, x.name, sperre(x), !!sperre(x)]), ['', EIGEN]], v, 'nt-voll');
-  return `<label class="feld nt-voll"><span>Gehört zu</span><select id="f-zentrale" data-k="zentrale"><option value="">${EIGEN}</option>${Z.map(x => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}${sperre(x) ? ' disabled' : ''}>${esc(x.name)}${sperre(x) ? ` – ${esc(sperre(x))}` : ''}</option>`).join('')}</select></label>`;
+  const sperre = x => x.belegt && x.id !== v ? `hat schon „${x.belegt}“` : '', voll = !v && Z.every(sperre), pflicht = v ? ' required' : '';
+  const wahl = Z.length < VIELE
+    ? `<fieldset class="nt-wahl"><legend>In welcher Zentrale? *</legend><label hidden><span>Zentrale</span><input type="hidden" id="f-zentrale" data-k="zentrale" value="${esc(v)}"${pflicht}></label><div>${knoepfe('zentrale', Z.map(x => [x.id, x.name, sperre(x), !!sperre(x)]), v)}</div></fieldset>`
+    : `<label class="feld"><span>Zentrale *</span><select id="f-zentrale" data-k="zentrale"${pflicht}><option value="">– bitte wählen –</option>${Z.map(x => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}${sperre(x) ? ' disabled' : ''}>${esc(x.name)}${sperre(x) ? ` – ${esc(sperre(x))}` : ''}</option>`).join('')}</select></label>`;
+  return `<label class="check nt-voll nt-intern"><input type="checkbox" id="nt-intern"${v ? ' checked' : ''}${voll ? ' disabled' : ''}><span>Internes Netzteil einer Zentrale${voll ? '<small>Jede Zentrale hat schon ein Netzteil.</small>' : ''}</span></label><div class="nt-voll" id="nt-zentrale"${v ? '' : ' hidden'}>${wahl}</div>`;
 }
 /** Neues Netzteil: womit ohne Angabe gerechnet wird, ist gleich sichtbar gewählt (EMA ohne Spannung – dort sind 12 V und 24 V üblich) */
 export const netzVorgabe = (w, typ) => ({ ...w, ub: w.ub || (typ === 'EMA' ? '' : '24'), bf: w.bf || komma(F.faktor(w), 2) });
@@ -50,7 +54,7 @@ export function ergebnis(x) {
 
 export function netzBinden(d, geraete) {
   d.classList.add('nt-dlg');
-  const q = s => d.querySelector(s), z = q('#f-zentrale'), ort = q('#f-ort'), rw = q('#nt-rw'), k = q('#nt-rwknopf');
+  const q = s => d.querySelector(s), z = q('#f-zentrale'), ort = q('#f-ort'), intern = q('#nt-intern'), rw = q('#nt-rw'), k = q('#nt-rwknopf');
   q('.fehler').insertAdjacentHTML('beforebegin', '<div class="nt-ergebnis" id="nt-ueb"><p role="status"><b></b> <span></span></p><div class="nt-balken" aria-hidden="true"><i></i><u></u></div></div>');
   const box = q('#nt-ueb'), setze = (el, t) => { if (el.textContent !== t) el.textContent = t; };
   const rechnen = () => {
@@ -59,11 +63,19 @@ export function netzBinden(d, geraete) {
     box.dataset.art = e.art; setze(box.querySelector('b'), e.kopf); setze(box.querySelector('span'), e.text);
     box.querySelector('i').style.width = `${e.anteil || 0}%`; box.querySelector('u').style.left = `${e.marke || 0}%`;
   };
-  const typZeigen = () => { for (const f of ['hersteller', 'typsuche', 'typ']) { const l = q(`#f-${f}`)?.closest('label'); if (l) l.hidden = !!z.value; } };
-  let auto = '';
+  const typZeigen = () => { for (const f of ['hersteller', 'typsuche', 'typ']) { const l = q(`#f-${f}`)?.closest('label'); if (l) l.hidden = !!intern?.checked; } };
+  let auto = '', gemerkt = z.value;
+  // Kästchen: Auswahl zeigen; ist nur eine Zentrale frei, ist sie gleich gewählt. Ohne Kästchen gilt keine Zentrale, die Wahl kommt beim erneuten Setzen wieder
+  const internSetzen = () => {
+    q('#nt-zentrale').hidden = !intern.checked; z.required = intern.checked;
+    const frei = z.tagName === 'SELECT' ? [...z.options].filter(o => o.value && !o.disabled) : [...d.querySelectorAll('[name="nt-zentrale"]:enabled')];
+    if (!intern.checked) { gemerkt = z.value; z.value = ''; } else z.value = gemerkt || (frei.length === 1 ? frei[0].value : '');
+    for (const r of d.querySelectorAll('[name="nt-zentrale"]')) r.checked = r.value === z.value;
+  };
   d.addEventListener('change', e => {
     const r = e.target; if (r.type === 'radio' && r.name.startsWith('nt-')) q(`#f-${r.name.slice(3)}`).value = r.value;
-    if (r === z || r.name === 'nt-zentrale') {
+    if (r === intern) internSetzen();
+    if (r === z || r === intern || r.name === 'nt-zentrale') {
       typZeigen();
       if (!ort.value.trim() || ort.value === auto) { auto = z.value ? NZ.zentraleName(NZ.zentraleVon({ zentrale: z.value }, geraete), geraete) : ''; ort.value = auto; }
     }
