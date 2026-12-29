@@ -37,7 +37,7 @@ export function artFeld(auftrag) {
 export function schritteHtml(auftrag) {
   const ohne = !K.schritteVon(auftrag).length;
   return `<div class="feld breit" id="au-schritte" ${ohne ? 'data-ohne="1"' : ''}>
-    <p class="mut klein">Die Auftragsart schlägt die Schritte vor. Haken entfernen streicht einen Schritt, die Pfeile ändern die Reihenfolge. „Abschluss“ steht immer am Ende.</p>
+    <p class="mut klein">Vorschlag nach Auftragsart. Haken weg streicht einen Schritt, die Pfeile ändern die Reihenfolge.</p>
     <div id="sc-listen">${listen(auftrag, startArt(auftrag))}</div></div>`;
 }
 /** Auftragsart gewechselt: ohne vorhandene Schritte die Vorschläge neu setzen; vorhandene Schritte bleiben */
@@ -50,7 +50,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', async e => {
   const c = e.target.closest?.('.sc-zeile[data-inhalt] [data-schritt]'); if (!c || c.checked) return;
   // Streichen eines Schritts, dessen Vorgang schon Inhalt hat: nachfragen (Gefahr-Dialog, Fokus auf „Abbrechen“); der Vorgang bleibt in jedem Fall
-  if (!await frage('Schritt streichen', 'Zu diesem Schritt ist schon etwas erfasst. Er verschwindet aus der Kette; der Vorgang mit seinen Einträgen bleibt erhalten.', 'Schritt entfernen')) c.checked = true;
+  if (!await frage('Schritt streichen', ['Zu diesem Schritt ist schon etwas erfasst.', ['weg', 'Wird entfernt', 'Schritt im Auftrag'], ['bleibt', 'Bleibt erhalten', 'Vorgang mit seinen Einträgen']], 'Schritt entfernen')) c.checked = true;
 });
 /** Liste im Dialog lesen → { art, felder: { sch_<id>: {…} }, neu: [{ sid, art }] } – neu = Schritte, für die ein Einsatz (geplant) anzulegen ist */
 export function schritteLesen(d, auftrag) {

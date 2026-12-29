@@ -171,7 +171,7 @@ A.phKunde = el => {
 function schrittZeichnen(c, au, s, P) {
   if (!s) { location.replace(`#/auftrag/${au.id}`); return; }
   const sch = au['sch_' + s.id] || {}, a = hol(sch.anlage || au.anlage), kann = F.darf(1) && !F.auftragFertig(au);
-  if (s.stand === 'fehlt') { c.innerHTML = `<div class="karte" id="au-schritt"><h2>${esc(s.name)}</h2><p class="hinweis">Der Vorgang dieses Schritts ist auf diesem Gerät nicht verfügbar – er wurde gelöscht oder seine Anlage ist für dich nicht freigegeben.</p></div>`; return; }
+  if (s.stand === 'fehlt') { c.innerHTML = `<div class="karte" id="au-schritt"><h2>${esc(s.name)}</h2><p class="hinweis">Dieser Vorgang ist hier nicht verfügbar: gelöscht oder Anlage nicht für dich freigegeben.</p></div>`; return; }
   if (K.PRUEF_SCHRITTE.includes(s.art)) {
     const v = s.art === 'ibn' ? 'inbetriebnahme' : s.art, darf = kann && a && F.darfStarten(v, a, au.id);
     c.innerHTML = `<div class="karte" id="au-schritt"><h2>${esc(s.name)} <span class="marke grau">geplant</span></h2><p>${a ? esc(F.anlageTitel(a)) : ''}</p>
@@ -360,6 +360,6 @@ let DATEN_AUF = false;      // „Auftragsdaten“ aufgeklappt? Gilt bis zum Neu
 function planeZeichnen(c, au, PE) {
   const L = PE.planeDesAuftrags(au), ed = F.darf(1);
   c.innerHTML = `<div class="titelzeile"><h2>Pläne <small class="mut">${L.length}</small></h2>${ed ? `<button class="b primaer klein" data-a="plNeu" data-auftrag="${esc(au.id)}" data-aid="${esc(F.auftragAnlagen(au)[0] || '')}">＋ Plan hochladen</button>` : ''}</div>
-    <p class="mut">Pläne gehören zum Objekt und gelten für alle seine Anlagen. Ebenen lassen sich je Plan frei anlegen; in einem Schritt öffnet der Plan mit den Ebenen dieses Schritts.</p>
+    <p class="mut">Pläne gehören zum Objekt und gelten für alle seine Anlagen.</p>
     ${L.length ? `<ul class="planliste" id="au-plaene">${L.map(p => `<li><a href="#/plan/${esc(p.id)}?zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/plaene')}" data-plan="${esc(p.id)}">${esc(p.name)}</a> <small class="mut">${p.objekt && hol(p.objekt) ? esc(hol(p.objekt).name) : esc(hol(p.anlage) ? F.anlageTitel(hol(p.anlage), true) : '')} · ${(p.seiten || []).length} ${(p.seiten || []).length === 1 ? 'Seite' : 'Seiten'} · ${PE.markerVon(p.id).length} Marker</small></li>`).join('')}</ul>` : '<p class="leer">Noch keine Pläne.</p>'}`;
 }

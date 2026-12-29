@@ -364,7 +364,7 @@ async function passwortPflicht() {
     } catch (err) { f.textContent = err.message; }
   });
 }
-A.abmelden = async () => { if (!await verlassenFragen()) return; if (S.offen && !await frage('Abmelden', `${mehrzahl(S.offen, 'Änderung ist', 'Änderungen sind')} noch nicht mit dem Server abgeglichen. Sie bleiben auf diesem Gerät gespeichert und werden nach der nächsten Anmeldung gesendet.`, 'Trotzdem abmelden')) return; await SP.abmelden(); location.hash = ''; anmeldung(); };
+A.abmelden = async () => { if (!await verlassenFragen()) return; if (S.offen && !await frage('Abmelden', [['achtung', 'Noch nicht abgeglichen', mehrzahl(S.offen, 'Änderung', 'Änderungen'), 'auf diesem Gerät gespeichert, gesendet nach der nächsten Anmeldung']], 'Trotzdem abmelden')) return; await SP.abmelden(); location.hash = ''; anmeldung(); };
 
 // ---------------------------------------------------------------- Rahmen und Navigation
 // Symbol je Eintrag: nur im Aufbau „Wie die App“ sichtbar (Menü links), im klassischen Aufbau ausgeblendet

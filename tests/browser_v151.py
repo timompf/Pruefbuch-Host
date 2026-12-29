@@ -43,7 +43,7 @@ with sync_playwright() as p:
     assert not fa(pg, "F.herstellerListe().includes('Testfirma')"); gut("noch nichts gespeichert (Arbeitskopie)")
     pg.locator('#le-h [data-a="leSpeichern"]').click(); toast(pg, "Auswahllisten gespeichert"); expect(pg.locator("#le-m-h")).to_have_text("Gespeichert.")
     assert fa(pg, "JSON.stringify(F.modelleVon('Testfirma'))") == '["Zentrale X1","Zentrale X3"]'; gut("„Liste speichern“ übernimmt Hersteller und Typen")
-    waehle(pg, "#le-hh", label="Esser (1)"); pg.locator('#le-h [data-w="weg"]').click(); expect(pg.locator("dialog[open]")).to_contain_text("1 Anlage behält"); pg.locator("dialog[open] [data-zu]").first.click(); gut("Entfernen warnt bei benutztem Hersteller")
+    waehle(pg, "#le-hh", label="Esser (1)"); pg.locator('#le-h [data-w="weg"]').click(); expect(pg.locator("dialog[open]")).to_contain_text("Bleibt gleich"); expect(pg.locator("dialog[open]")).to_contain_text("1 Anlage"); pg.locator("dialog[open] [data-zu]").first.click(); gut("Entfernen warnt bei benutztem Hersteller")
     pg.select_option('#le-h [data-c="leGruppe"]', "emaHersteller"); expect(pg.locator("#le-hh label", has_text="Telenot")).to_have_count(1); gut("auch Einbruchmeldeanlagen und Übertragungseinrichtungen")
 
     # ---- Akkus: Hersteller und Typen mit Kapazität

@@ -46,7 +46,7 @@ export function firmaVorgabenHtml() {
   const v = F.vorgaben();
   return `<div class="karte" id="vg-firma-karte" data-sichern="Firma"><h3>Firma</h3><div class="raster">
       <label class="feld"><span>Firmenname</span><input id="vg-firma" maxlength="60" value="${esc(v.firma)}"><small class="mut">für Anlagenschilder mit QR-Code und den Fuß der Protokolle</small></label>
-      <label class="feld"><span>Nachweise üblicherweise</span><select id="vg-nachweis"><option value="programm" ${v.nachweis !== 'papier' ? 'selected' : ''}>im Programm</option><option value="papier" ${v.nachweis === 'papier' ? 'selected' : ''}>auf Papier</option></select><small class="mut">Unterschrift, Stunden- und Arbeitsnachweis. „auf Papier“ setzt beim Abschließen eines Einsatzes den Haken „auf Papier“ vor (änderbar).</small></label></div>
+      <label class="feld"><span>Nachweise üblicherweise</span><select id="vg-nachweis"><option value="programm" ${v.nachweis !== 'papier' ? 'selected' : ''}>im Programm</option><option value="papier" ${v.nachweis === 'papier' ? 'selected' : ''}>auf Papier</option></select><small class="mut">Vorbelegung für Unterschrift, Stunden- und Arbeitsnachweis, je Einsatz änderbar.</small></label></div>
     <p class="knopfreihe links"><button class="b primaer" data-a="vgFirma">Speichern</button></p></div>`;
 }
 A.vgFirma = () => { speichere('einstellung', 'vorgaben', { firma: $('#vg-firma').value.trim().slice(0, 60), nachweis: $('#vg-nachweis').value === 'papier' ? 'papier' : 'programm' }); gespeichert(); toast('Angaben der Firma gespeichert.'); };
