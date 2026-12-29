@@ -3,6 +3,8 @@ Zeiten sind Ortszeiten „JJJJ-MM-TTThh:mm“ und werden als Text verglichen."""
 import datetime
 import re
 
+from stamm import schluessel
+
 ZEIT = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d$", re.A)
 UHR = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$", re.A)
 LAENDER = {"BW", "BY", "BE", "BB", "HB", "HH", "HE", "MV", "NI", "NW", "RP", "SL", "SN", "ST", "SH", "TH"}
@@ -25,15 +27,37 @@ def tage(von, bis):
     return (_datum(bis[:10]) - _datum(von[:10])).days
 
 
-def kanon(personen):
-    """Kennung vereinheitlichen: zusammengeführten Personen folgen, dann das Konto der Person."""
-    P = {p["id"]: p for p in personen}
+def konto_nach_name(personen, konten):
+    """Konto zu einem Techniker ohne eingetragenes Konto: das eine Konto, zu dem sein Name oder eine seiner Schreibweisen gehört, sonst None.
+    Wie kontoNachName in web/js/notdienst.js (gemeinsame Fälle: tests/beispieldaten/notdienst_faelle.json)."""
+    def namen(p):
+        al = p.get("aliase") if isinstance(p.get("aliase"), list) else []
+        return {schluessel(n) for n in [p.get("name")] + al if isinstance(n, str)} - {""}
+    J, vergeben = {}, set()
+    for p in personen:
+        if p.get("konto") and not p.get("zusammengefuehrt"):
+            for k in namen(p):
+                J.setdefault(k, set()).add(p["konto"]); vergeben.add(k)
+    for b in konten or []:
+        k = schluessel(b["name"])
+        if k and k not in vergeben:      # Der Name gehört schon jemand anderem: Dann zählt die eingetragene Zuordnung
+            J.setdefault(k, set()).add(b["id"])
+
+    def zu(p):
+        t = set().union(*[J.get(k, set()) for k in namen(p)]) if konten else set()
+        return t.pop() if len(t) == 1 else None
+    return zu
+
+
+def kanon(personen, konten=None):
+    """Kennung vereinheitlichen: zusammengeführten Personen folgen, dann das Konto der Person, sonst das gleichnamige Konto (konto_nach_name)."""
+    P, zu = {p["id"]: p for p in personen}, konto_nach_name(personen, konten)
 
     def f(i):
         da, p = set(), P.get(i)
         while p and p.get("zusammengefuehrt") in P and p["id"] not in da:
             da.add(p["id"]); p = P[p["zusammengefuehrt"]]
-        return (p.get("konto") or p["id"]) if p else i
+        return (p.get("konto") or zu(p) or p["id"]) if p else i
     return f
 
 

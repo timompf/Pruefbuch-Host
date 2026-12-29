@@ -152,6 +152,15 @@ A.btLaden = async el => {
   try { await api('geraet/laden', { methode: 'POST', daten: { anlage: el.dataset.id } }); await SP.abgleich(); toast('Daten der Anlage geladen.'); } catch (e) { toast(e.message, 'fehler'); }
   neuZeichnen();
 };
+/** Konten neu laden (29.12.2026), nach jedem Abgleich und vor einem Notdienst-Wechsel: Bis dahin las die App sie nur beim Start, ein neuer Kollege fehlte bis zum
+ *  Neustart in jeder Auswahl. alter = so alt darf der Stand sein (ms). → true, wenn sich etwas geändert hat */
+let technikerZeit = 0;
+UI.technikerFrisch = async (alter = 20000) => {
+  if (Date.now() - technikerZeit < alter) return false;
+  technikerZeit = Date.now();
+  try { const x = await api('techniker'), vor = JSON.stringify(F.technikerKonten() || []); F.technikerSetzen(x.liste); await SP.metaSetz('techniker', x.liste); return JSON.stringify(x.liste) !== vor; } catch { return false; }      // ohne Verbindung: der letzte Stand gilt
+};
+SP.NACH_ABGLEICH.push(() => { UI.technikerFrisch().then(neu => { if (neu && location.hash.startsWith('#/notdienst')) neuZeichnenBald(); }); });      // nicht warten: Der Abgleich ist fertig
 async function technikerHolen() {
   try { const i = await api('ich'); if (i.benutzer) { S.benutzer = { ...S.benutzer, ...i.benutzer }; await SP.metaSetz('sitzung', { token: S.token, benutzer: S.benutzer, kennung: S.kennung }); } if (i.server) await SP.serverMerken(i.server); } catch (e) { /* offline */ }
   try { const x = await api('techniker'); F.technikerSetzen(x.liste); await SP.metaSetz('techniker', x.liste); if (aktuelleAnsicht === 'kundenimport') neuZeichnenBald(); }   // offene Importvorschau neu planen

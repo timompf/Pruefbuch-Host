@@ -12,6 +12,11 @@ export function stand() {      // offen: noch nicht vom Server bestätigt (ohne 
   const E = N.einstellung(hol('notdienst')), K = N.kanon(liste('person'), F.technikerKonten()), D = liste('notdienst'), T = liste('notdiensttausch');
   return { E, K, D, T, W: N.wirksam(D, T, K).map(s => ({ ...s, offen: istLokal(s.dienst) || s.wechsel.some(istLokal) })), name: id => K.namen[K(id)] || T.map(w => w.namen?.[id]).find(Boolean) || D.find(d => d.person === id)?.name || 'unbekannt' };
 }
+/** Kann dieser Techniker Anfragen beantworten? Dazu braucht er ein Konto ab Monteur.
+ *  Kennt dieses Gerät die Kennung gar nicht (Konto noch nicht abgeglichen), bleibt er wählbar und der Server entscheidet. */
+export const kannZusagen = id => { const k = F.technikerKonten()?.find(x => x.id === id); return k ? k.rolle !== 'Benutzer' : !F.technikerKonten() || !liste('person').some(p => p.id === id); };
+/** Warum er nicht zusagen kann */
+export const ohneZusage = id => F.technikerKonten()?.some(x => x.id === id) ? 'nur Leserechte' : 'kein Konto';
 /** Offene Anfragen: an mich (noch rechtzeitig) und von mir */
 export function anfragen(ST = stand()) {
   const o = ST.T.filter(w => w.stand === 'offen'), z = jetzt();
@@ -82,7 +87,7 @@ export function meinNotdienstHtml() {
   const ST = stand(); if (!ST.D.length) return '';
   const s = N.naechster(ST.W, ich(), jetzt()), offen = anfragen(ST).anMich.length, da = ST.W.find(x => x.von <= jetzt() && x.bis > jetzt());
   if (!s && !offen && !anfragen(ST).vonMir.length && !neuigkeiten(ST).length) return '';      // wer keinen Notdienst hat, braucht den Abschnitt nicht
-  return `<section class="karte mein-teil" data-teil="notdienst" id="mein-notdienst"><div class="mein-kopf"><h2>Notdienst${offen ? ` <span class="zaehler">${mehrzahl(offen, 'Anfrage', 'Anfragen')}</span>` : ''}</h2><a class="b klein" href="#/notdienst">Kalender</a></div>
+  return `<section class="karte mein-teil" data-teil="notdienst" id="mein-notdienst"><div class="mein-kopf"><h2>Notdienst${offen ? ` <span class="marke rot">${mehrzahl(offen, 'Anfrage', 'Anfragen')}</span>` : ''}</h2><a class="b klein" href="#/notdienst">Kalender</a></div>
     ${anfragenHtml(ST)}${neuigkeitenHtml(ST)}<p>${s ? `<b>${s.von <= jetzt() ? 'Du hast Notdienst' : 'Dein nächster Dienst'}</b> <span class="marke ${N.plusTage(heute(), ST.E.vorlauf) >= s.von.slice(0, 10) ? 'gelb' : 'grau'}">${inTagen(s)}</span>${offenMarke(s)}<br>${esc(N.spanne(s.von, s.bis, ST.E))}` : 'Kein eigener Dienst geplant.'}</p>${s ? meldungenHtml() : ''}
     ${da && da.person !== ich() ? `<p class="mut klein">Zurzeit: ${esc(da.name)}</p>` : ''}</section>`;
 }
