@@ -2,7 +2,7 @@
 // Prüfungen, Mängel, Termine, Einsätze, Notizen/Aufträge, Dokumente, Ereignisse
 import { seitenName } from './appleiste.js';
 import * as VB from './vorbelegung.js';
-import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen, karteKnopf, bestaetigen } from './kern.js';
+import { A, UI, $, $$, esc, escz, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen, karteKnopf, bestaetigen } from './kern.js';
 import * as AG from './angaben.js';
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateienListe, api } from './speicher.js';
@@ -132,7 +132,7 @@ function uebersicht(c, a) {
     <section class="karte ld-karte" id="an-vorort"><div class="titelzeile"><h2>Objekt und Kunden</h2>${edA ? `<details class="mehr st-zuordnung" id="an-zuordnung"><summary class="b klein">Zuordnung ändern ▾</summary><div class="mehr-liste"><button type="button" data-a="anObjekt">Objekt der Anlage</button><button type="button" data-a="anVertragskunde">Vertragskunde</button></div></details>` : ''}</div>
       ${listeDetail('an-vorort:' + a.id, 'Objekt und Kunden', [{ eintraege: B.map(b => beteiligterEintrag(b, a)) }], 'Dieser Anlage ist noch kein Objekt und kein Vertragskunde zugeordnet.')}</section>
     <details class="karte st-weitere" id="an-weitere"><summary>Weitere Angaben zur Anlage <small>${esc([...weitere.filter(([, w]) => w).slice(0, 3).map(([t, w]) => `${t.replace(/seinrichtung$|versorgung$/, '')} ${w}`), ohne ? `${ohne} ohne Eintrag` : ''].filter(Boolean).join(' · '))}</small></summary>
-      <dl class="st-felder">${weitere.map(([t, w]) => `<div><dt>${t}</dt><dd>${esc(w || '–')}</dd></div>`).join('')}</dl></details>`;
+      <dl class="st-felder">${weitere.map(([t, w]) => `<div><dt>${t}</dt><dd>${escz(w || '–')}</dd></div>`).join('')}</dl></details>`;
 }
 A.kundeBearb = el => import('./app.js').then(m => m.kundeBearbeiten(el.dataset.id));
 A.anlOhneWeg = el => { const a = hol(AID); speichere('anlage', AID, { ohne: (a.ohne || []).filter(x => x !== el.dataset.id) }); UI.neuZeichnen(); };
@@ -144,7 +144,7 @@ export async function anlageBearbeiten(id = AID) {
   const a = hol(id), app = await import('./app.js');
   const ti = F.typInfo(a.typ);
   // Übertragungseinrichtung: bei der EMA bestimmen die erfassten Übertragungsgeräte; Notstrom: bei BMA/EMA immer vorhanden
-  const zus = [['zbem', 'Bemerkung zur Zentrale', 'text'], ...(a.typ === 'EMA' ? [] : [['ue', 'Übertragungseinrichtung vorhanden', 'check']]),
+  const zus = [['zbem', 'Bemerkung zur Zentrale', 'textlang', { zeilen: 2 }], ...(a.typ === 'EMA' ? [] : [['ue', 'Übertragungseinrichtung vorhanden', 'check']]),
     ...(ti.notstrom === 'immer' ? [] : [['notstrom', 'Notstromversorgung (Akkus) vorhanden', 'check']]), ['schnittstelle', 'Art der Fremdgeräte-Schnittstelle (falls vorhanden)', 'text'],
     ['bedienfelder', 'Standorte abgesetzter Bedienfelder', 'textlang', { zeilen: 2 }], ['profil', 'Schnittstellenprofil (Mitlesen)', 'text', { platz: 'beispiel' }], ['notiz', 'Notiz (nur hier sichtbar)', 'textlang'],
     ['ehemalig', 'Ehemalige Anlage – nicht mehr betreut (verschwindet aus Übersicht und Listen; Protokolle bleiben erhalten)', 'check', { breit: true }]];
@@ -486,18 +486,18 @@ function ueGeraete(z, a, t) {
   const L = a.uegeraete || [], ed = technikEd(a), fl = t.felder.filter(f => f.bereich === 'ue');
   z.innerHTML = `<div class="titelzeile"><h2>Übertragungsgerät</h2>${ed ? '<button class="b primaer" data-a="ueNeu">＋ Übertragungsgerät</button>' : ''}</div>
     <table class="liste"><thead><tr><th>Hersteller</th><th>Typ</th><th>Standort</th><th>Bemerkung</th><th></th></tr></thead><tbody>
-    ${L.map((u, i) => `<tr><td>${esc(u.hersteller || '')}</td><td>${esc(u.typ || '')}</td><td>${esc(u.ort || '')}</td><td>${esc(u.bem || '')}</td><td>${ed ? `<button class="b mini" data-a="ueBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>`).join('')}</tbody></table>
+    ${L.map((u, i) => `<tr><td>${esc(u.hersteller || '')}</td><td>${esc(u.typ || '')}</td><td>${esc(u.ort || '')}</td><td>${escz(u.bem || '')}</td><td>${ed ? `<button class="b mini" data-a="ueBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>`).join('')}</tbody></table>
     ${L.length ? '' : '<p class="leer">Kein Übertragungsgerät erfasst – dann entfällt die Ab- und Anmeldung in der Wartung.</p>'}
     <h3>Wachdienst</h3><div class="raster karte" id="uewach">${felder(fl.map(f => [f.id, f.name, 'text']), a.seiten || {}, 'uw-')}</div>${ed ? '<button class="b" data-a="ueWachSpeichern">Speichern</button>' : ''}`;
 }
-const UEFELD = () => [['hersteller', 'Hersteller', 'liste', { werte: F.listen().ueHersteller.map(x => x[0]) }], ['typ', 'Typ', 'liste', { nach: { feld: 'hersteller', gruppen: F.listen().ueHersteller } }], ['ort', 'Standort', 'text'], ['bem', 'Bemerkung', 'text']];
+const UEFELD = () => [['hersteller', 'Hersteller', 'liste', { werte: F.listen().ueHersteller.map(x => x[0]) }], ['typ', 'Typ', 'liste', { nach: { feld: 'hersteller', gruppen: F.listen().ueHersteller } }], ['ort', 'Standort', 'text'], ['bem', 'Bemerkung', 'textlang', { zeilen: 2 }]];
 A.ueNeu = () => listenDialog('uegeraete', 'Übertragungsgerät', UEFELD(), -1);
 A.ueBearb = el => listenDialog('uegeraete', 'Übertragungsgerät', UEFELD(), +el.dataset.i);
 A.ueWachSpeichern = () => { const a = hol(AID); speichere('anlage', AID, { seiten: { ...(a.seiten || {}), ...lesen($('#uewach')) } }); toast('Gespeichert.'); };
 
 // --- Steuergruppen
 export const SFELD = [['gruppe', 'Steuergruppe', 'text', { pflicht: true }], ['art', 'Steuerungsart', 'auswahl', { werte: ['Feuerwehraufzug', 'Aufzug', 'Brandschutzklappe', 'Lüftung', 'RWA', 'Feststellanlage', 'Löschanlage', 'Sirene/Akustik', 'Blitzleuchte', 'Fluchttür', 'Gaszufuhr', 'SAA/ELA', 'ÜE-Meldung', 'Sonstiges'] }],
-  ['anz', 'Anzahl', 'zahl'], ['durch', 'Auslösung durch', 'text'], ['anschluss', 'Anschluss', 'text'], ['kontakt', 'Kontaktart', 'wahl', { werte: ['Öffner', 'Schließer'] }], ['bem', 'Bemerkungen', 'text'],
+  ['anz', 'Anzahl', 'zahl'], ['durch', 'Auslösung durch', 'text'], ['anschluss', 'Anschluss', 'text'], ['kontakt', 'Kontaktart', 'wahl', { werte: ['Öffner', 'Schließer'] }], ['bem', 'Bemerkungen', 'textlang', { zeilen: 2 }],
   ['orte', 'Ortstexte der Einheiten (eine Zeile je Einheit, z. B. „Klappe 1 – Flur EG“)', 'textlang', { zeilen: 3, breit: true }]];
 function steuer(z, a) {
   const L = a.steuer || [], ed = technikEd(a), Z = SMX.zuordnungenAus(a), ZA = Z.length ? Z : SMX.ausAlterMatrix(a.matrix || {}, L);
@@ -505,7 +505,7 @@ function steuer(z, a) {
   const karte = (s, i) => { const E = F.steuerEinheiten(s).filter(x => x.ort), kf = SMX.kurzfassung(s.id, ZA), d = F.ketteZuletzt(a.id, s.id), alt = !d || d < `${+heute().slice(0, 4) - 3}${heute().slice(4)}`;
     return `<div class="karte sg-karte" data-id="${esc(s.id)}"><div class="sg-kopf"${ed ? ` data-a="steuerBearb" data-i="${i}" role="button" tabindex="0" title="Bearbeiten"` : ''}><b>${esc(s.gruppe || '')}</b> <small class="mut">${esc([s.art, `${s.anz || 1}×`].filter(Boolean).join(' · '))}</small></div>
       <div class="sg-durch">ausgelöst durch ${kf ? esc(kf) : s.durch ? esc(s.durch) : '<span class="mut">–</span>'}</div>
-      ${s.anschluss || s.kontakt ? `<div class="mut klein">${esc([s.anschluss, s.kontakt].filter(Boolean).join(' · '))}</div>` : ''}${s.bem ? `<div class="klein">${esc(s.bem)}</div>` : ''}
+      ${s.anschluss || s.kontakt ? `<div class="mut klein">${esc([s.anschluss, s.kontakt].filter(Boolean).join(' · '))}</div>` : ''}${s.bem ? `<div class="klein">${escz(s.bem)}</div>` : ''}
       ${E.length ? `<details class="sg-orte"><summary class="klein">Orte (${E.length})</summary><ul class="schlicht klein">${E.map(x => `<li>${x.n}: ${esc(x.ort)}</li>`).join('')}</ul></details>` : ''}
       <div class="klein ${alt ? 'rot' : 'mut'}">Funktionale Kette: ${d ? 'zuletzt ' + de(d) : 'noch nicht erfasst'}${alt ? ' (fällig, alle 3 Jahre)' : ''}</div>
       <div class="sg-fuss knopfreihe">${ed ? `<button class="b mini" data-a="steuerBearb" data-i="${i}">Bearbeiten</button>` : ''}<a class="b mini" data-a="sgMatrix" href="#/anlage/${esc(a.id)}/technik/steuermatrix">Steuermatrix</a>${ed ? `<button class="b mini gefahr" data-a="steuerWeg" data-i="${i}">Löschen</button>` : ''}</div></div>`; };
@@ -601,7 +601,7 @@ export const NFELD = () => [['ort', 'Standort / Bezeichnung', 'text', { pflicht:
   ['typ', 'Typ', 'auswahl', { nach: { feld: ['hersteller', 'typsuche'], optionen: ({ hersteller, typsuche }) => typOptionen({ kat: 'netzteil', hersteller, typsuche }) } }], ['einbau', 'Einbaudatum Akku', 'datum'], ['akku', 'Akku-Hersteller', 'auswahl', { werte: F.akkuListe().map(h => h.n) }], ['akkutyp', 'Akkutyp', 'auswahl', { nach: { feld: 'akku', gruppen: F.akkuListe(), form: { name: h => h.n, werte: h => h.t.map(x => x.t) } } }], ['ah', 'Nennkapazität je Akku (Ah)', 'auswahl', { werte: F.akkuKapazitaeten() }],
   ['anz', 'Anzahl Akkus', 'zahl'], ['ub', 'Betriebsspannung (V)', 'wahl', { werte: ['12', '24'] }], ['bf', 'Bemessungsfaktor', 'wahl', { werte: ['1', '1,25'] }],
   ['din', 'Geforderte Überbrückungszeit (h)', 'wahl', { werte: hol(AID)?.typ === 'EMA' ? F.listen().emaDin : F.listen().din }], ['ulv', 'Ladespannung laut Hersteller (V)', 'text', { max: 20, platz: 'z. B. 14,4–14,6', hilfe: 'Nur bei abweichenden Netzteilen. Leer = 13,4 bis 13,9 V je 12 V.' }], ['ul', 'Ladespannung (V)', 'zahl'], ['ua', 'Akkuspannung (V)', 'zahl'], ['ir', 'Ruhestrom (mA)', 'zahl'], ['ia', 'Alarmstrom (mA)', 'zahl'],
-  ['temp', 'Temperatur (°C)', 'zahl'], ['sich', 'Sicherungsbezeichnung', 'text'], ['bem', 'Bemerkung', 'text']];
+  ['temp', 'Temperatur (°C)', 'zahl'], ['sich', 'Sicherungsbezeichnung', 'text'], ['bem', 'Bemerkung', 'textlang', { zeilen: 2 }]];
 /** Lastenheft 16.12.2026 (A2): im Netzteil-Dialog unter den Messwerten live die Überbrückungszeit; ohne Alarmstrom der Schalter
  *  „Alarmstrom fehlt: 2 × Ruhestrom ansetzen“ (Feld richtwert, Vorgabe aus). Gleich in der Anlage und im Entwurf der Inbetriebnahme. */
 export const netzRechnungHtml = w => `<input type="hidden" data-k="richtwert" id="nt-rw" value="${w?.richtwert ? 'true' : ''}"><div class="netzrechnung-zeile"><p class="netzrechnung" id="nt-ueb" aria-live="polite"></p>
@@ -752,7 +752,7 @@ export const GLF = [['kat', 'Kategorie', 'wahl', { werte: GKAT, std: 'sonstige',
   ['hersteller', 'Hersteller', 'auswahl', { werte: geraetHersteller }], ['typsuche', 'Typ suchen', 'text', { max: 60, platz: 'Typ, Bezeichnung oder Art.-Nr.' }],
   ['typ', 'Typ', 'auswahl', { nach: { feld: ['hersteller', 'kat', 'unterart', 'typsuche'], optionen: typOptionen } }],
   ['bez', 'Bezeichnung', 'text', { pflicht: true }], ['fbl', `${FBL} (Blockschaltbild)`, 'check'], ['anz', 'Anzahl', 'zahl'], ['vds', 'VdS-Nummer', 'text'],
-  ...ZFELDER, ['bem', 'Bemerkung', 'text'], ['alsSteuer', 'als Steuergruppe anlegen', 'check']];
+  ...ZFELDER, ['bem', 'Bemerkung', 'textlang', { zeilen: 2 }], ['alsSteuer', 'als Steuergruppe anlegen', 'check']];
 /** Typ des Geräte-Dialogs (Marke aus der gewählten Option, sonst Suche über Typ und Hersteller) */
 function dialogTyp(d) {
   const e = d.querySelector('#f-typ'), w = e?.value; if (!w) return null;
@@ -840,7 +840,7 @@ export const GLSP = [['kat', 'Kategorie'], ['anz', 'Anzahl'], ['bez', 'Bezeichnu
 /** Import & Zentrale (20.12.2026): Zusatzangaben einer Zentrale bzw. Baugruppe unter der Bezeichnung */
 const zentraleZusatz = g => g?.kat !== 'zentrale' ? '' : [g.znr ? `Zentrale ${g.znr}` : '', g.steckplatz ? `Steckplatz ${g.steckplatz}` : '', g.artnr ? `Art.-Nr. ${g.artnr}` : '', g.sn ? `SN ${g.sn}` : '', g.sw ? `SW ${g.sw}` : ''].filter(Boolean).join(' · ');
 export const glZelle = (g, k) => k === 'kat' ? `${esc(katName(g))}${(g.kat === 'fwp' || g.kat === 'zentrale') && g.unterart ? `<br><small class="mut">${esc(g.unterart)}</small>` : ''}`
-  : k === 'bez' ? `${esc(g.bez ?? '')}${g.haupt ? ' <span class="marke gruen">Hauptzentrale</span>' : ''}${zentraleZusatz(g) ? `<br><small class="mut">${esc(zentraleZusatz(g))}</small>` : ''}` : esc(g[k] ?? '');
+  : k === 'bez' ? `${esc(g.bez ?? '')}${g.haupt ? ' <span class="marke gruen">Hauptzentrale</span>' : ''}${zentraleZusatz(g) ? `<br><small class="mut">${esc(zentraleZusatz(g))}</small>` : ''}` : escz(g[k] ?? '');
 /** Reihenfolge der Geräteaufstellung: bei mehreren Zentralen je Zentrale (Nr.) zuerst die Zentrale, dann ihre Baugruppen; übrige Geräte danach wie erfasst → [[gerät, index]] */
 export function glReihe(L) {
   const R = (L || []).map((g, i) => [g, i]), Z = R.filter(([g]) => g?.kat === 'zentrale'), N = [...new Set(Z.map(([g]) => znrVon(g)))];
@@ -902,7 +902,7 @@ function maengel(c, a) {
   c.innerHTML = `<div class="titelzeile"><h2>Mängel</h2>${ed ? '<button class="b primaer" data-a="mangelNeu">＋ Mangel</button>' : ''}</div>${anleitungLink('bedienung-maengel')}
     <p class="mut">Offene Mängel erscheinen in jeder neuen Prüfung, bis sie als abgestellt gekennzeichnet sind. Eine Fehleingabe wird nicht entfernt, sondern mit Grund als „gelöscht“ vermerkt.</p>
     <table class="liste k-mangel"><thead><tr><th>Ort</th><th>Mangel</th><th>Art</th><th>Festgestellt</th><th>Fotos</th><th>Status</th><th></th></tr></thead><tbody>
-    ${L.map(m => `<tr class="${F.istOffen(m) ? '' : 'erledigt'}"><td>${esc(F.mangelOrt(m))}</td><td>${esc(m.text)}</td><td>${esc(m.art || '')}${m.quelle && m.quelle !== 'Eigene Prüfung' ? `<br><small class="marke blau">${esc(m.quelle)}</small>` : ''}</td><td>${de(m.datum)}<br><small class="mut">${esc(m.von || '')}</small></td>
+    ${L.map(m => `<tr class="${F.istOffen(m) ? '' : 'erledigt'}"><td>${esc(F.mangelOrt(m))}</td><td>${escz(m.text)}</td><td>${esc(m.art || '')}${m.quelle && m.quelle !== 'Eigene Prüfung' ? `<br><small class="marke blau">${esc(m.quelle)}</small>` : ''}</td><td>${de(m.datum)}<br><small class="mut">${esc(m.von || '')}</small></td>
       <td>${(m.fotos || []).map(f => `<button class="b mini" data-a="fotoZeigen" data-id="${f}">Foto</button>`).join(' ')}</td>
       <td>${F.mangelStatusHtml(m, true)}</td>
       <td class="aktionen">${ed && F.istOffen(m) ? `<button class="b mini" data-a="mangelBearb" data-id="${m.id}">Bearbeiten</button><button class="b mini" data-a="mangelAbstellen" data-id="${m.id}">Abgestellt</button><button class="b mini" data-a="mangelGeloescht" data-id="${m.id}">Löschen</button>` : ''}</td></tr>`).join('')}</tbody></table>
@@ -938,7 +938,7 @@ A.mangelNeu = async () => { if (await mangelDialog(AID)) UI.neuZeichnen(); };
 A.mangelBearb = async el => { const m = hol(el.dataset.id); if (await mangelDialog(m.anlage, m)) UI.neuZeichnen(); };
 export async function mangelAbstellen(id, pid = null) {
   const m = hol(id);
-  const ok = await dialog('Mangel abgestellt', `<p>${esc(F.mangelOrt(m))}: ${esc(m.text)}</p><div class="raster">${felder([['datum', 'Abgestellt am', 'datum', { pflicht: true }], ['von', 'Von', 'liste', { werte: F.techniker }], ['bem', 'Bemerkung', 'text']], { datum: heute(), von: S.benutzer.name })}</div>`, {
+  const ok = await dialog('Mangel abgestellt', `<p>${esc(F.mangelOrt(m))}: ${escz(m.text)}</p><div class="raster">${felder([['datum', 'Abgestellt am', 'datum', { pflicht: true }], ['von', 'Von', 'liste', { werte: F.techniker }], ['bem', 'Bemerkung', 'textlang', { zeilen: 2 }]], { datum: heute(), von: S.benutzer.name })}</div>`, {
     beiOk: d => {
       pflicht(d); const x = lesen(d);
       if (AG.inZukunft(x.datum, heute())) throw new Error('„Abgestellt am“ darf nicht in der Zukunft liegen.');
@@ -949,7 +949,7 @@ export async function mangelAbstellen(id, pid = null) {
 }
 A.mangelGeloescht = async el => {
   const m = hol(el.dataset.id);
-  const ok = await dialog('Mangel löschen', `<p>${esc(F.mangelOrt(m))}: ${esc(m.text)}</p><p class="mut">Der Mangel bleibt mit Datum, Name und Grund im Verlauf sichtbar, zählt aber nicht mehr als offen.</p>${felder([['grund', 'Grund (z. B. Fehleingabe)', 'text', { pflicht: true }]])}`, {
+  const ok = await dialog('Mangel löschen', `<p>${esc(F.mangelOrt(m))}: ${escz(m.text)}</p><p class="mut">Der Mangel bleibt mit Datum, Name und Grund im Verlauf sichtbar, zählt aber nicht mehr als offen.</p>${felder([['grund', 'Grund (z. B. Fehleingabe)', 'text', { pflicht: true }]])}`, {
     okText: 'Als gelöscht vermerken', gefahr: true, beiOk: d => { pflicht(d); speichere('mangel', m.id, { status: 'geloescht', geloescht: { datum: heute(), von: S.benutzer.name, grund: lesen(d).grund } }); }
   });
   if (ok) UI.neuZeichnen();
@@ -962,7 +962,7 @@ function termine(c, a) {
   const L = liste('termin', t => t.anlage === a.id).sort((x, y) => sortDe(y.datum || y.jahr, x.datum || x.jahr)), ed = F.darf(1);
   c.innerHTML = `<div class="titelzeile"><h2>Termine</h2>${ed ? `<button class="b primaer" data-a="terminPlanen" data-id="${a.id}">Termin planen</button>` : ''}</div>
     <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
-    ${L.map(t => `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${esc(F.terminQuartal(t))}</td><td>${esc(t.art || t.titel || '')}</td><td>${esc(t.techniker || '')}</td><td>${esc(t.notiz || '')}</td>
+    ${L.map(t => `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${esc(F.terminQuartal(t))}</td><td>${esc(t.art || t.titel || '')}</td><td>${esc(t.techniker || '')}</td><td>${escz(t.notiz || '')}</td>
     <td class="aktionen">${ed ? `${F.darfTermin(t) ? `<button class="b mini" data-a="terminBearbeiten" data-id="${t.id}">Bearbeiten</button>` : ''}${t.erledigt ? '' : `<button class="b mini" data-a="terminErledigt" data-id="${t.id}">Erledigt</button>`}` : ''}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
 }
 A.terminErledigt = el => { speichere('termin', el.dataset.id, { erledigt: true }); UI.neuZeichnen(); };
@@ -1030,7 +1030,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
       ${KT.kontakteFeld(Array.isArray(w.kontakte) && w.kontakte.length ? w.kontakte : w.ansprechpartner ? [{ name: w.ansprechpartner, funktion: '', daten: [], quelle: '' }] : [], KT.kontaktAuswahl({ kunde: w.kunde || '', anlage: aid || w.anlage }))}
       <label class="feld"><span>Rechnungsadresse</span><select id="f-rechnung" data-f="rechnung">${reOptionen(aid || w.anlage, w.rechnung)}</select></label></div>
     ${stufe('Planung')}<div class="raster">${felder([['techniker', 'Techniker', 'liste', { werte: F.techniker }], ['projektleiter', 'Projektleiter', 'liste', { werte: F.techniker }], ['prioritaet', 'Priorität', 'wahl', { werte: ['Niedrig', 'Mittel', 'Hoch'] }]], { ...w, projektleiter: w.projektleiter ?? (!id && F.stufe() >= 2 ? S.benutzer?.name || '' : '') })}${felder([['frist', 'Frist', 'datum']], w, 'au-')}
-    ${felder([['zeit', 'Zeitaufwand', 'text'], ['zone', 'Fahrzone', 'text', { max: 10, platz: zonePlatz(an0) }], ['notiz', 'Notiz (nur im Auftrag sichtbar)', 'text']], w)}</div>
+    ${felder([['zeit', 'Zeitaufwand', 'text'], ['zone', 'Fahrzone', 'text', { max: 10, platz: zonePlatz(an0) }], ['notiz', 'Notiz (nur im Auftrag sichtbar)', 'textlang', { zeilen: 2 }]], w)}</div>
     ${SC ? `${stufe('Schritte')}${SC.schritteHtml(w)}` : ''}
     ${stufe('Positionen')}<table class="liste eng"><thead><tr><th>Anzahl</th><th>Einheit</th><th>Artikel / Leistung</th><th>Art</th><th></th></tr></thead><tbody id="au-pos">${F.positionen(w).map(posZeile).join('')}</tbody></table>
     <button type="button" class="b klein" id="au-posneu">＋ Position</button>${w.material ? `<p class="mut">Material (übernommen): ${esc(w.material)}</p>` : ''}${vorgaenge}
@@ -1159,7 +1159,7 @@ async function dokumente(c, a) {
     ${alt ? `<label class="check"><input type="checkbox" data-c="dokAlte" ${DOK.alte ? 'checked' : ''}> ${mehrzahl(alt, 'ältere Version', 'ältere Versionen')} zeigen</label>` : ''}
     ${L.length && F.darfTaetig('mail', a) ? '<p><button class="b klein" data-a="dokMailWahl">Ausgewählte per Mail …</button> <small class="mut">Dokumente links ankreuzen.</small></p>' : ''}
     ${gruppen.map(([k, l]) => `<h3>${esc(k)}</h3><table class="liste k-dok"><thead><tr><th></th><th>Titel / Datei</th><th>Revision</th><th>Stand</th><th>Größe</th><th>Hochgeladen</th><th></th></tr></thead><tbody>
-    ${l.map(f => `<tr class="${gilt(f) ? '' : 'erledigt'}"><td><input type="checkbox" class="dokwahl" data-id="${f.id}" data-name="${esc(f.name)}" aria-label="${esc(f.name)} auswählen"></td><td>${f.meta?.titel ? `<b>${esc(f.meta.titel)}</b><br>` : ''}<a href="#" data-a="dokOeffnen" data-id="${f.id}" data-name="${esc(f.name)}">${esc(f.name)}</a>${gilt(f) ? '' : ` <span class="marke grau">ersetzt</span>`}${f.meta?.notiz ? `<br><small class="mut">${esc(f.meta.notiz)}</small>` : ''}${versandInfo(f)}</td>
+    ${l.map(f => `<tr class="${gilt(f) ? '' : 'erledigt'}"><td><input type="checkbox" class="dokwahl" data-id="${f.id}" data-name="${esc(f.name)}" aria-label="${esc(f.name)} auswählen"></td><td>${f.meta?.titel ? `<b>${esc(f.meta.titel)}</b><br>` : ''}<a href="#" data-a="dokOeffnen" data-id="${f.id}" data-name="${esc(f.name)}">${esc(f.name)}</a>${gilt(f) ? '' : ` <span class="marke grau">ersetzt</span>`}${f.meta?.notiz ? `<br><small class="mut">${escz(f.meta.notiz)}</small>` : ''}${versandInfo(f)}</td>
       <td>${esc(f.meta?.rev || '')}</td><td>${de(f.meta?.datum || '')}</td><td>${komma(f.groesse / 1048576, 2)} MB</td><td>${de(f.zeit)}<br><small class="mut">${esc(f.von || '')}</small></td>
       <td class="aktionen">${F.darf(1) ? `<button class="b mini" data-a="dokMeta" data-w='${esc(JSON.stringify({ id: f.id, kat: f.kat, ...(f.meta || {}) }))}'>Angaben</button>${gilt(f) ? ` <button class="b mini" data-a="dokVersion" data-id="${f.id}" data-kat="${esc(f.kat)}" data-titel="${esc(f.meta?.titel || f.name)}">Neue Version</button>` : ''}` : ''}${mail(f)}
       ${F.darfDateiLoeschen(f) ? ` <button class="b mini" data-a="dokWeg" data-id="${f.id}">Löschen</button>` : ''}</td></tr>`).join('')}</tbody></table>`).join('')}${L.length ? '' : '<p class="leer">Keine Dokumente.</p>'}<div id="dokversand"></div>`;
@@ -1171,7 +1171,7 @@ function plaene(a, L, gilt, wartet, mail) {
   $('#dokl').innerHTML = `${wartet}<p class="mut">Pläne und Feuerwehrlaufkarten als PDF. Eine neue Version ersetzt die bisherige; die alte bleibt erhalten.${S.server?.pdf_klein ? ' Große Dateien lassen sich beim Hochladen am Server verkleinern.' : ''}</p>
     ${alt ? `<label class="check"><input type="checkbox" data-c="dokAlte" ${DOK.alte ? 'checked' : ''}> ${mehrzahl(alt, 'ersetzte Version', 'ersetzte Versionen')} zeigen</label>` : ''}
     <table class="liste k-dok" id="plal"><thead><tr><th>Bezeichnung</th><th>Planart</th><th>Stand</th><th>Datum</th><th>Größe</th><th>Hochgeladen</th><th></th></tr></thead><tbody>
-    ${sicht.map(f => `<tr class="${gilt(f) ? '' : 'erledigt'}"><td><a href="#" data-a="dokOeffnen" data-id="${f.id}" data-name="${esc(f.name)}"><b>${esc(f.meta?.titel || f.name)}</b></a>${gilt(f) ? '' : ` <span class="marke grau">ersetzt</span>`}<br><small class="mut">${esc(f.name)}</small>${f.meta?.notiz ? `<br><small class="mut">${esc(f.meta.notiz)}</small>` : ''}${versandInfo(f)}</td>
+    ${sicht.map(f => `<tr class="${gilt(f) ? '' : 'erledigt'}"><td><a href="#" data-a="dokOeffnen" data-id="${f.id}" data-name="${esc(f.name)}"><b>${esc(f.meta?.titel || f.name)}</b></a>${gilt(f) ? '' : ` <span class="marke grau">ersetzt</span>`}<br><small class="mut">${esc(f.name)}</small>${f.meta?.notiz ? `<br><small class="mut">${escz(f.meta.notiz)}</small>` : ''}${versandInfo(f)}</td>
       <td>${esc(f.meta?.planart || f.kat)}</td><td>${esc(String(f.meta?.rev || ''))}</td><td>${de(f.meta?.datum || '')}</td>
       <td>${mb(f.groesse)}${+f.meta?.vorher > +f.meta?.nachher ? `<br><small class="mut">verkleinert von ${mb(+f.meta.vorher)}</small>` : ''}</td><td>${de(f.zeit)}<br><small class="mut">${esc(f.von || '')}</small></td>
       <td class="aktionen">${F.darf(1) ? `<button class="b mini" data-a="dokMeta" data-plan="1" data-w='${esc(JSON.stringify({ id: f.id, kat: f.kat, ...(f.meta || {}) }))}'>Angaben</button>${gilt(f) ? ` <button class="b mini" data-a="plaVersion" data-id="${f.id}" data-kat="${esc(f.kat)}" data-titel="${esc(f.meta?.titel || f.name)}">Neue Version</button>` : ''}` : ''}${mail(f)}
@@ -1196,7 +1196,7 @@ A.plaHoch = async () => {
 A.plaVersion = async el => {
   const f = await dateiWahl('.pdf,application/pdf'); if (!f) return;
   if (!await istPdf(f)) { toast(`„${f.name}“ ist keine PDF-Datei.`, 'fehler'); return; }
-  const ok = await dialog('Neue Version des Plans', `<p>${esc(f.name)} (${mb(f.size)}) ersetzt „${esc(el.dataset.titel)}“. Die bisherige Fassung bleibt erhalten und ist als „ersetzt“ gekennzeichnet.</p><div class="raster">${felder([['titel', 'Bezeichnung', 'text', { max: 200, pflicht: true }], ['rev', 'Stand', 'text', { max: 40, platz: 'z. B. Index D' }], ['datum', 'Datum', 'datum'], ['notiz', 'Was hat sich geändert?', 'text', { max: 300 }]], { titel: el.dataset.titel, datum: heute() })}</div>${kleinFeld([f])}`, { okText: 'Hochladen', beiOk: d => { pflicht(d); return { ...lesen(d), klein: !!d.querySelector('#pla-klein')?.checked }; } });
+  const ok = await dialog('Neue Version des Plans', `<p>${esc(f.name)} (${mb(f.size)}) ersetzt „${esc(el.dataset.titel)}“. Die bisherige Fassung bleibt erhalten und ist als „ersetzt“ gekennzeichnet.</p><div class="raster">${felder([['titel', 'Bezeichnung', 'text', { max: 200, pflicht: true }], ['rev', 'Stand', 'text', { max: 40, platz: 'z. B. Index D' }], ['datum', 'Datum', 'datum'], ['notiz', 'Was hat sich geändert?', 'textlang', { zeilen: 2, max: 300 }]], { titel: el.dataset.titel, datum: heute() })}</div>${kleinFeld([f])}`, { okText: 'Hochladen', beiOk: d => { pflicht(d); return { ...lesen(d), klein: !!d.querySelector('#pla-klein')?.checked }; } });
   if (!ok) return;
   await dateiAblegen({ anlage: AID, name: f.name, kat: el.dataset.kat, blob: f, meta: { ...ok, planart: el.dataset.kat, nurPdf: true, ersetzt: el.dataset.id } }); toast('Wird hochgeladen.'); setTimeout(() => UI.neuZeichnen(), 1500);
 };
@@ -1207,13 +1207,13 @@ A.dokMailWahl = () => { const w = $$('.dokwahl:checked').map(c => ({ id: c.datas
 A.dokAlte = el => { DOK.alte = el.checked; UI.neuZeichnen(); };
 A.dokMeta = async el => {
   const w = JSON.parse(el.dataset.w);
-  const ok = await dialog('Angaben zum Dokument', `<div class="raster">${felder([['titel', 'Titel', 'text', { max: 200 }], ['kat', 'Art', 'wahl', { werte: DOKKAT }], ['rev', 'Revisionsstand', 'text', { max: 40, platz: 'z. B. Index C' }], ['datum', 'Stand vom', 'datum'], ['notiz', 'Notiz', 'text', { max: 300 }], ['gueltig', 'Gültige Fassung', 'check']], { ...w, gueltig: w.gueltig !== false })}</div>`, { beiOk: d => lesen(d) });
+  const ok = await dialog('Angaben zum Dokument', `<div class="raster">${felder([['titel', 'Titel', 'text', { max: 200 }], ['kat', 'Art', 'wahl', { werte: DOKKAT }], ['rev', 'Revisionsstand', 'text', { max: 40, platz: 'z. B. Index C' }], ['datum', 'Stand vom', 'datum'], ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 300 }], ['gueltig', 'Gültige Fassung', 'check']], { ...w, gueltig: w.gueltig !== false })}</div>`, { beiOk: d => lesen(d) });
   if (!ok) return;
   try { await api('dateien/' + w.id, { methode: 'PUT', daten: ok }); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); }
 };
 A.dokVersion = async el => {
   const f = await dateiWahl(''); if (!f) return;
-  const ok = await dialog('Neue Version hochladen', `<p>${esc(f.name)} ersetzt „${esc(el.dataset.titel)}“. Die bisherige Fassung bleibt erhalten und ist als „ersetzt“ gekennzeichnet.</p><div class="raster">${felder([['titel', 'Titel', 'text', { max: 200 }], ['rev', 'Revisionsstand', 'text', { max: 40 }], ['datum', 'Stand vom', 'datum'], ['notiz', 'Was hat sich geändert?', 'text', { max: 300 }]], { titel: el.dataset.titel, datum: heute() })}</div>`, { okText: 'Hochladen', beiOk: d => lesen(d) });
+  const ok = await dialog('Neue Version hochladen', `<p>${esc(f.name)} ersetzt „${esc(el.dataset.titel)}“. Die bisherige Fassung bleibt erhalten und ist als „ersetzt“ gekennzeichnet.</p><div class="raster">${felder([['titel', 'Titel', 'text', { max: 200 }], ['rev', 'Revisionsstand', 'text', { max: 40 }], ['datum', 'Stand vom', 'datum'], ['notiz', 'Was hat sich geändert?', 'textlang', { zeilen: 2, max: 300 }]], { titel: el.dataset.titel, datum: heute() })}</div>`, { okText: 'Hochladen', beiOk: d => lesen(d) });
   if (!ok) return;
   await dateiAblegen({ anlage: AID, name: f.name, kat: el.dataset.kat, blob: f, meta: { ...ok, ersetzt: el.dataset.id } }); toast('Wird hochgeladen.'); setTimeout(() => UI.neuZeichnen(), 1200);
 };

@@ -1,6 +1,6 @@
 // BMA Servicebuch – Gerätelisten unter dem Plan (Liste 13.12.2026, D6): links geplant (Marker der Ebene Melder dieses Plans), rechts angelegt
 // (Melder der Anlage; Geräte ohne MG/Nr. aus der Geräteaufstellung samt Vormerkungen), zeilenweise zugeordnet. Die Zuordnung rechnet planabgleich.js.
-import { A, UI, $, $$, esc, dialog, frage, felder, lesen, toast, jetztIso } from './kern.js';
+import { A, UI, $, $$, esc, escz, dialog, frage, felder, lesen, toast, jetztIso } from './kern.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import * as P from './plaene.js';
@@ -25,7 +25,7 @@ export function geraeteHtml(planId, zeigen, ed) {
   const L = zeilen(planId), ids = new Set(L.filter(z => z.marker).map(z => z.marker.id)); for (const s of [...Z.sel]) if (!ids.has(s)) Z.sel.delete(s);
   const SP = [['nr', 'MG/Nr.'], ['typ', 'Meldertyp'], ['adr', 'Adresse/SN'], ['notiz', 'Notiz']].filter(([k]) => zeigen[k] !== false), AN = [['nr', 'MG/Nr. oder Gerät'], ['typ', 'Meldertyp'], ['adr', 'Adresse/SN']].filter(([k]) => zeigen[k] !== false);
   const n = st => L.filter(z => z.stand === st).length, aus = Z.sel.size ? '' : 'disabled';
-  const plan = (z, k) => { const m = z.marker; return !m ? '' : k === 'nr' ? esc(m.ref || '–') : k === 'typ' ? (m.typ ? `<b title="${esc(F.melderTypName(m.typ))}">${esc(m.typ)}</b>` : '–') : k === 'adr' ? esc(m.adr || '–') : esc(m.notiz || ''); };
+  const plan = (z, k) => { const m = z.marker; return !m ? '' : k === 'nr' ? esc(m.ref || '–') : k === 'typ' ? (m.typ ? `<b title="${esc(F.melderTypName(m.typ))}">${esc(m.typ)}</b>` : '–') : k === 'adr' ? esc(m.adr || '–') : escz(m.notiz || ''); };
   const anl = (z, k) => { const g = z.geraet; return !g ? '' : k === 'nr' ? (g.key ? esc(g.key) : `${esc(g.name || 'Gerät')}${g.vorgemerkt ? ' <span class="marke gelb" title="steht unter Anlagentechnik › Geräteaufstellung im Block „Aus dem Plan vorgemerkt“">vorgemerkt</span>' : ''}`) : k === 'typ' ? esc(g.art ?? g.typ ?? '') || '–' : esc(g.adresse ?? g.adr ?? '') || '–'; };
   const knopf = (a, t, titel, cls = '') => `<button class="b mini ${cls}" data-a="${a}" title="${esc(titel)}" aria-label="${esc(titel)}">${t}</button>`;
   const akt = z => !ed ? (z.marker ? knopf('plGZeig', 'Zeigen', 'Marker auf dem Plan hervorheben') : '') : [

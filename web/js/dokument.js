@@ -7,6 +7,7 @@ export const GERAETE_KOPF = ['Anzahl', 'Bezeichnung', 'Hersteller', 'Gerätetyp'
 // links Firmenlogo, Mitte Titel, rechts „Seite n / m“. Fußleiste ohne Kacheln: links JJJJ-MM-TT-OBJEKT-DOKUMENT (Datum der
 // Fertigstellung), rechts Datum des Ausdrucks (TT.MM.JJJJ).
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const escz = v => esc(v).replace(/\r?\n/g, '<br>');
 const de = s => { const m = String(s || '').match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? `${m[3]}.${m[2]}.${m[1]}` : String(s || ''); };
 const UML = { ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' };
 const sauber = t => String(t || '').replace(/[äöüÄÖÜß]/g, c => UML[c]).normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -19,7 +20,7 @@ function blockHtml(b, d) {
   const k = d.kopf || {};
   if (b.art === 'kopfdaten') return `<div class="dok-tabelle"><table class="kopfdaten"><tr><th>Kunde</th><td>${esc(k.kunde)}<br><small>${esc(k.kundeAdresse)}</small></td><th>Objekt</th><td>${esc(k.objekt)}<br><small>${esc(k.objektAdresse)}</small></td></tr><tr><th>Kunden-Nr.</th><td>${esc(k.kundenNr)}</td><th>Auftrags-Nr.</th><td>${esc(k.auftragsNr)}</td></tr>${(b.zusatz || []).map(([t, v]) => `<tr><th>${esc(t)}</th><td colspan="3">${esc(v)}</td></tr>`).join('')}</table></div>`;
   if (b.art === 'text') return `${b.titel ? `<h2>${esc(b.titel)}</h2>` : ''}<p>${esc(b.text).replace(/\n/g, '<br>')}</p>`;
-  if (b.art === 'tabelle') return `${b.titel ? `<h2>${esc(b.titel)}</h2>` : ''}<div class="dok-tabelle"><table class="daten"><thead><tr>${(b.kopf || []).map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${(b.zeilen || []).map(z => `<tr>${z.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  if (b.art === 'tabelle') return `${b.titel ? `<h2>${esc(b.titel)}</h2>` : ''}<div class="dok-tabelle"><table class="daten"><thead><tr>${(b.kopf || []).map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${(b.zeilen || []).map(z => `<tr>${z.map(x => `<td>${escz(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   if (b.art === 'unterschrift') return `<div class="unterschriften">${(b.rollen || ['Errichter', 'Betreiber']).map(r => { const s = (d.unterschriften || {})[r]; return `<div class="ufeld"><div class="ulinie">${s?.svg && !d.ohneUnterschrift ? s.svg : ''}</div><div>${esc(r)}${s?.name ? ': ' + esc(s.name) : ''}${s?.ts && !d.ohneUnterschrift ? ` · ${esc(de(s.ts))}` : ''}</div></div>`; }).join('')}</div>`;
   // Lastenheft 16.12.2026 (2.8): Inhalt eines Prüfprotokolls aus den Prüfdaten (protokoll.js, Daten dort über esc()); zur Sicherheit ohne Skripte, Rahmen und Ereignisse
   if (b.art === 'html') return `<div class="protokollinhalt">${String(b.html || '').replace(/<(script|iframe|object|embed|base|meta|link|style)\b[\s\S]*?(<\/\1>|>)/gi, '').replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '').replace(/(href|src)\s*=\s*(["'])\s*(javascript|file):[^"']*\2/gi, '')}</div>`;
@@ -45,7 +46,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #4
 ${nurBlaetter ? '@page{size:A4;margin:8mm}@media print{@page{margin:8mm;@top-right{content:none}}}.svgblock.blatt{margin:0}.svgblock.blatt svg{max-height:279mm}' : ''}
 </style></head><body${nurBlaetter ? ' class="nurblaetter"' : ''}>
 ${nurBlaetter ? '' : `<header class="dokkopf"><div class="kachel">${d.logo ? `<img class="logo" src="${esc(d.logo)}" alt="Logo">` : '&nbsp;'}</div><div class="kachel" data-teil="titel">${esc(d.titel)}${rv ? `<br><small class="rev">${rv}</small>` : ''}</div><div class="kachel"><span class="seitenzahl">Seite <span class="seite"></span> / <span class="seiten"></span></span></div></header>`}
-<main>${(d.bloecke || []).map(b => blockHtml(b, d)).join('\n')}${(d.revisionen || []).length && !nurBlaetter ? `<h2>Revisionen</h2><div class="dok-tabelle"><table class="daten revisionen"><thead><tr><th>Revision</th><th>Datum</th><th>Änderung</th><th>von</th></tr></thead><tbody>${d.revisionen.map(r => `<tr><td>R${String(+r.rev).padStart(2, '0')}</td><td>${esc(de(r.datum))}</td><td>${esc(r.notiz || '')}</td><td>${esc(r.von || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}</main>
+<main>${(d.bloecke || []).map(b => blockHtml(b, d)).join('\n')}${(d.revisionen || []).length && !nurBlaetter ? `<h2>Revisionen</h2><div class="dok-tabelle"><table class="daten revisionen"><thead><tr><th>Revision</th><th>Datum</th><th>Änderung</th><th>von</th></tr></thead><tbody>${d.revisionen.map(r => `<tr><td>R${String(+r.rev).padStart(2, '0')}</td><td>${esc(de(r.datum))}</td><td>${escz(r.notiz || '')}</td><td>${esc(r.von || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}</main>
 ${nurBlaetter ? '' : `<footer class="dokfuss"><span class="fname">${esc(name)}</span><span class="fdruck">${esc(de(o.druckdatum))}</span></footer>`}</body></html>`;
 }
 

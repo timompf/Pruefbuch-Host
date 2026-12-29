@@ -2,7 +2,7 @@
 // Übergabe an den Betreiber, Unterweisung – mit Unterschriften und unveränderlichem Protokoll nach dem Abschluss (Änderung nur als Revision).
 // Jeder Einsatz hängt an einem Auftrag; ohne Auftrag entsteht ein interner Auftrag (IA + Jahr + Kalenderwoche + laufende Nummer).
 // Folgeschritte (Unterweisung, Abnahme, Übergabe) werden im selben Auftrag angelegt, nicht als neuer Auftrag.
-import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, bestaetigen } from './kern.js';
+import { A, UI, $, $$, esc, escz, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, bestaetigen } from './kern.js';
 import { internNummer } from './vorgangauftrag.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import { mehrZeilen } from './suche.js';
@@ -110,7 +110,7 @@ export function einsatzAnsicht(el, id, { eingebettet = false } = {}) {
     ${e.art === 'unterweisung' ? `<h2>Unterweisung</h2><div class="karte raster" id="es-unterweisung">${felder([['dauer', 'Dauer (h)', 'zahl'], ['unterweisender', 'Unterweisender', 'liste', { werte: F.techniker }], ['qualifikation', 'Qualifikation des Unterweisenden', 'text', { max: 120, platz: 'z. B. Fachkraft DIN 14675' }]], { unterweisender: e.techniker, ...e }, 'es-')}</div><p class="mut klein">Die Inhalte stehen im Abschnitt „Checkliste“.</p>` : ''}
     ${e.art === 'unterweisung' || e.art === 'uebergabe' ? personen(e) : ''}
     <h2>Mängel</h2><p class="mut">Offene Mängel der Anlage, die bei diesem Einsatz behoben wurden, ankreuzen; sie werden beim Abschließen als abgestellt gekennzeichnet.</p>
-    <div class="karte">${om.map(m => `<label class="check"><input type="checkbox" data-c="esMangel" data-id="${m.id}" ${(e.behoben || []).includes(m.id) ? 'checked' : ''}> ${esc(F.mangelOrt(m))}: ${esc(m.text)}</label>`).join('<br>') || '<span class="mut">keine offenen Mängel</span>'}</div>
+    <div class="karte">${om.map(m => `<label class="check"><input type="checkbox" data-c="esMangel" data-id="${m.id}" ${(e.behoben || []).includes(m.id) ? 'checked' : ''}> ${esc(F.mangelOrt(m))}: ${escz(m.text)}</label>`).join('<br>') || '<span class="mut">keine offenen Mängel</span>'}</div>
     ${bisher(e)}
     ${NU.abschlussKarte('einsatz', e.id)}
     <h2>Unterschriften${inRev(e) ? ' zur Revision (Techniker ist Pflicht)' : ''}</h2><div class="sigs">${[['techniker', 'Techniker'], ['kunde', 'Betreiber / Kunde']].map(([r, t]) => `<div class="sig">${e.unterschriften?.[r] && !sigAlt(e, e.unterschriften[r]) ? `${sigHtml(e.unterschriften[r])}<small>${esc(e.unterschriften[r].name)} · ${esc(e.unterschriften[r].ts)}</small>` : '<div class="sigleer"></div>'}
@@ -162,7 +162,7 @@ A.esMangel = el => { const s = new Set(hol(EID).behoben || []); el.checked ? s.a
 async function afDialog(i) {
   const e = hol(EID), L = [...(e.anforderungen || [])], w = i >= 0 ? L[i] : { art: AF_ART[0], status: 'offen' };
   const ok = await dialog(i >= 0 ? 'Anforderung bearbeiten' : 'Anforderung', `<div class="raster">${felder([['t', 'Bezeichnung', 'text', { pflicht: true, platz: 'z. B. Steuerung Aufzug' }], ['art', 'Art', 'wahl', { werte: AF_ART }], ['termin', 'Termin', 'datum'], ['zeit', 'Uhrzeit', 'zeit'],
-    ['beteiligte', 'Beteiligte (z. B. Aufzugsfirma)', 'text'], ['zustaendig', 'Zuständig', 'liste', { werte: F.techniker }], ['notiz', 'Notiz', 'text']], w)}</div>`, {
+    ['beteiligte', 'Beteiligte (z. B. Aufzugsfirma)', 'text'], ['zustaendig', 'Zuständig', 'liste', { werte: F.techniker }], ['notiz', 'Notiz', 'textlang', { zeilen: 2 }]], w)}</div>`, {
     beiOk: d => {
       pflicht(d); const x = { ...w, ...lesen(d) };
       // Termin anderswo gelöscht: neuer Termin statt Schreiben in den gelöschten (der bliebe gelöscht, P1.2)

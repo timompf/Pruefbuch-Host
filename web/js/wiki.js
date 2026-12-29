@@ -1,6 +1,6 @@
 // BMA Servicebuch – Wiki: Fachartikel mit Kategorien, Suche, Versionen, Vorschlägen der Techniker und Zuordnung zu Prüfpunkten.
 // Auslieferungsstand: web/wiki.json (60 Artikel als Entwurf); eigene Artikel und Änderungen sind Datensätze „wiki“, Vorschläge „wikivorschlag“.
-import { A, UI, $, esc, de, heute, jetztIso, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, klein, sortDe } from './kern.js';
+import { A, UI, $, esc, escz, de, heute, jetztIso, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, klein, sortDe } from './kern.js';
 import { S, hol, liste, speichere } from './speicher.js';
 import { suchwort, tippen } from './suche.js';
 import * as F from './fach.js';
@@ -106,13 +106,13 @@ function artikelHtml(a) {
     ${(a.quellen || []).length ? `<h4>Quellen</h4><ul>${a.quellen.map(q => `<li>${esc(q.titel)}${q.stelle ? ', ' + esc(q.stelle) : ''}</li>`).join('')}</ul>` : ''}
     ${bez.length ? `<h4>Gehört zu</h4><ul class="schlicht">${bez.map(b => `<li>${b}</li>`).join('')}</ul>` : ''}
     ${(a.schlagworte || []).length ? `<p class="mut">Schlagworte: ${a.schlagworte.map(esc).join(', ')}</p>` : ''}
-    ${(a.verlauf || []).length ? `<details><summary>Verlauf (${a.verlauf.length})</summary><ul>${a.verlauf.slice().reverse().map((v, i) => `<li>Version ${v.version} · ${de(v.datum)} · ${esc(v.autor || '')}${v.kommentar ? ' – ' + esc(v.kommentar) : ''} ${darfBearbeiten() ? `<button class="b mini" data-a="wkAlt" data-id="${a.id}" data-i="${a.verlauf.length - 1 - i}">Diese Fassung wiederherstellen</button>` : ''}</li>`).join('')}</ul></details>` : ''}`;
+    ${(a.verlauf || []).length ? `<details><summary>Verlauf (${a.verlauf.length})</summary><ul>${a.verlauf.slice().reverse().map((v, i) => `<li>Version ${v.version} · ${de(v.datum)} · ${esc(v.autor || '')}${v.kommentar ? ' – ' + escz(v.kommentar) : ''} ${darfBearbeiten() ? `<button class="b mini" data-a="wkAlt" data-id="${a.id}" data-i="${a.verlauf.length - 1 - i}">Diese Fassung wiederherstellen</button>` : ''}</li>`).join('')}</ul></details>` : ''}`;
 }
 function vorschlaegeHtml() {
   const L = liste('wikivorschlag', v => darfBearbeiten() || v.von === S.benutzer.name).sort((x, y) => sortDe(y.datum, x.datum));
   return `<h2>${darfBearbeiten() ? 'Vorschläge der Techniker' : 'Meine Vorschläge'}</h2>${L.length ? '' : '<p class="leer">Keine Vorschläge.</p>'}
     ${L.map(v => `<div class="karte"><div class="titelzeile"><b>${v.typ === 'neu' ? 'Neuer Artikel' : 'Änderung'}: ${esc(v.daten?.titel || '')}</b><span class="marke ${v.status === 'offen' ? 'gelb' : v.status === 'angenommen' ? 'gruen' : 'grau'}">${esc(v.status)}</span></div>
-      <p class="mut">${esc(v.von)} · ${de(v.datum)}${v.kommentar ? ' – ' + esc(v.kommentar) : ''}</p>${v.antwort ? `<p>Antwort: ${esc(v.antwort)}</p>` : ''}
+      <p class="mut">${esc(v.von)} · ${de(v.datum)}${v.kommentar ? ' – ' + escz(v.kommentar) : ''}</p>${v.antwort ? `<p>Antwort: ${escz(v.antwort)}</p>` : ''}
       <details><summary>Inhalt ansehen</summary><article class="wikitext">${markdown(v.daten?.inhalt || '')}</article></details>
       ${darfBearbeiten() && v.status === 'offen' ? `<p><button class="b primaer" data-a="wkVAnnehmen" data-id="${v.id}">Annehmen</button> <button class="b" data-a="wkVAblehnen" data-id="${v.id}">Ablehnen</button></p>` : ''}</div>`).join('')}`;
 }
@@ -130,7 +130,7 @@ async function editor(a) {
   const ok = await dialog(neu ? (vorschlag ? 'Neuen Artikel vorschlagen' : 'Neuer Artikel') : (vorschlag ? 'Änderung vorschlagen' : 'Artikel bearbeiten'), `<div class="raster">${felder([['titel', 'Titel', 'text', { pflicht: true, max: 150 }], ['kategorie', 'Kategorie', 'wahl', { werte: K.map(k => [k.id, k.name]), pflicht: true }],
     ['schlagworte', 'Schlagworte', 'mehrfach', { max: 60, platz: 'Schlagwort' }]], w)}
     <label class="feld breit"><span>Inhalt (Markdown: ## Überschrift, **fett**, - Liste, | Tabelle |, [[artikel-id]] verlinkt einen Artikel)</span><textarea id="wk-inhalt" rows="16" maxlength="60000">${esc(w.inhalt || '')}</textarea></label>
-    ${felder([['quellen', 'Quellen (je Zeile: Titel | Stelle)', 'textlang', { zeilen: 3 }], ...(vorschlag ? [['kommentar', 'Kommentar zum Vorschlag', 'text', { max: 300 }]] : [['kommentar', 'Kommentar zur Änderung (Verlauf)', 'text', { max: 300 }]])], w)}
+    ${felder([['quellen', 'Quellen (je Zeile: Titel | Stelle)', 'textlang', { zeilen: 3 }], ...(vorschlag ? [['kommentar', 'Kommentar zum Vorschlag', 'textlang', { zeilen: 2, max: 300 }]] : [['kommentar', 'Kommentar zur Änderung (Verlauf)', 'textlang', { zeilen: 2, max: 300 }]])], w)}
     <details class="breit"><summary>Zuordnung zu Prüfpunkten (${gewaehlt.size})</summary><input type="search" placeholder="Prüfpunkt suchen …" id="wk-psuche"><div class="wkpunkte" data-bereich="wkpunkte">${punkte.map(p => `<label class="check" data-pn="${esc(klein(p.n + ' ' + p.typ))}"><input type="checkbox" data-wkp="${p.t}|${p.id}" ${gewaehlt.has(p.t + '|' + p.id) ? 'checked' : ''}> <small class="mut">${esc(p.typ)}</small> ${esc(p.n)}</label>`).join('')}</div></details></div>
     <details><summary>Vorschau</summary><article class="wikitext" id="wk-vor"></article></details>`, {
     breit: true, okText: vorschlag ? 'Vorschlag senden' : 'Speichern', beiOk: d => {

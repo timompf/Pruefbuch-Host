@@ -1,7 +1,7 @@
 // BMA Servicebuch – Termine im Auftrag (1.9.0, Spec B5): Zweck, Bemerkung, Phase, Uhrzeit von–bis, Serientermine.
 // Speicherung im `termin`: Zweck in `art`, Bemerkung in `notiz`, dazu `auftrag`, `vorgang`, `bis`, `serie`, `serieDatum`, `ausnahme`.
 import * as VB from './vorbelegung.js';
-import { A, UI, $, $$, esc, de, heute, quartalVon, jahrVon, dialog, frage, felder, lesen, pflicht, toast } from './kern.js';
+import { A, UI, $, $$, esc, escz, de, heute, quartalVon, jahrVon, dialog, frage, felder, lesen, pflicht, toast } from './kern.js';
 import { hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import * as PH from './phasen.js';
@@ -16,7 +16,7 @@ export function termineZeichnen(c, au, P) {
   const T = liste('termin', t => t.auftrag === au.id).sort((x, y) => String(x.datum || '').localeCompare(String(y.datum || '')) || String(x.zeit || '').localeCompare(String(y.zeit || '')));
   const h = heute(), ed = F.darf(1), pn = id => { const p = P.find(x => x.id === id); return p ? PH.reiterName(p) : ''; };
   const zeile = t => `<tr data-termin="${esc(t.id)}" class="${t.erledigt ? 'erledigt' : ''}"><td>${de(t.datum)} ${zeitText(t)}</td><td>${esc(t.art || '')}${t.serie ? ' <span class="marke grau" title="Serientermin">↻ Serie</span>' : ''}</td>
-    <td>${pn(t.vorgang) ? esc(pn(t.vorgang)) : '<span class="mut">ohne Schritt</span>'}</td><td>${esc(t.techniker || '')}</td><td>${esc(t.notiz || '')}</td><td>${ed && F.darfTermin(t) ? `<button class="b mini" data-a="teBearb" data-id="${esc(t.id)}">Bearbeiten</button>` : ''}</td></tr>`;
+    <td>${pn(t.vorgang) ? esc(pn(t.vorgang)) : '<span class="mut">ohne Schritt</span>'}</td><td>${esc(t.techniker || '')}</td><td>${escz(t.notiz || '')}</td><td>${ed && F.darfTermin(t) ? `<button class="b mini" data-a="teBearb" data-id="${esc(t.id)}">Bearbeiten</button>` : ''}</td></tr>`;
   const tabelle = (L, id) => L.length ? `<table class="liste eng" id="${id}"><thead><tr><th>Datum</th><th>Zweck</th><th>Schritt</th><th>Techniker</th><th>Bemerkung</th><th></th></tr></thead><tbody>${L.map(zeile).join('')}</tbody></table>` : '<p class="leer">Keine Termine.</p>';
   const gruppen = ANSICHT === 'phase' ? [...P.map(p => [PH.reiterName(p), T.filter(t => t.vorgang === p.id)]), ['Ohne Schritt', T.filter(t => !t.vorgang || !P.some(p => p.id === t.vorgang))]].filter(([, L]) => L.length)
     : [['Kommend', T.filter(t => (t.datum || '') >= h)], ['Vergangen', T.filter(t => (t.datum || '') < h).reverse()]];

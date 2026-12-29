@@ -1,7 +1,7 @@
 // BMA Servicebuch – Fachlogik: Katalog, Auswahllisten, Anlagen, Melder, Netzteile, Quartale, Mängel
 import { hol, liste, listeVon, S } from './speicher.js';
 import * as PE_ from './pruefergebnis.js';
-import { heute, jahrVon, quartalVon, zahl, sortDe, klein } from './kern.js';
+import { heute, jahrVon, quartalVon, zahl, sortDe, klein, escz } from './kern.js';
 import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
 import * as ST from './stamm.js';
 import * as CL from './checklisten.js';
@@ -548,8 +548,8 @@ export const istOffen = m => m.status !== 'behoben' && m.status !== 'geloescht' 
 export const mangelSichtbar = m => m.status !== 'geloescht' && m.status !== MANGEL_DOPPELT;
 export function mangelStatusHtml(m, lang = false) {
   if (m.status === MANGEL_DOPPELT) return '<span class="marke grau">doppelt (erledigt)</span>';
-  if (m.status === 'behoben') return `<span class="marke gruen">abgestellt ${(m.behoben?.datum || '').split('-').reverse().join('.')}</span>${lang ? `<br><small class="mut">${m.behoben?.von || ''} ${m.behoben?.bem || ''}</small>` : ''}`;
-  if (m.status === 'geloescht') return `<span class="marke grau">gelöscht ${(m.geloescht?.datum || '').split('-').reverse().join('.')}</span>${lang ? `<br><small class="mut">${m.geloescht?.von || ''} ${m.geloescht?.grund || ''}</small>` : ''}`;
+  if (m.status === 'behoben') return `<span class="marke gruen">abgestellt ${(m.behoben?.datum || '').split('-').reverse().join('.')}</span>${lang ? `<br><small class="mut">${escz(m.behoben?.von || '')} ${escz(m.behoben?.bem || '')}</small>` : ''}`;
+  if (m.status === 'geloescht') return `<span class="marke grau">gelöscht ${(m.geloescht?.datum || '').split('-').reverse().join('.')}</span>${lang ? `<br><small class="mut">${escz(m.geloescht?.von || '')} ${escz(m.geloescht?.grund || '')}</small>` : ''}`;
   return '<span class="marke rot">offen</span>';
 }
 export const offeneMaengel = aid => listeVon('mangel', 'anlage', aid, m => m.anlage === aid && istOffen(m)).sort((a, b) => sortDe(a.datum, b.datum));

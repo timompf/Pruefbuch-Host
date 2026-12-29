@@ -46,7 +46,7 @@ main#haupt:focus{outline:none}
 
 /* Eingaben */
 input,select,textarea{font:inherit;color:var(--text);background:var(--flaeche);border:1px solid var(--linie);border-radius:6px;padding:6px 8px;max-width:100%}
-textarea{resize:vertical;width:100%}input[type=checkbox],input[type=radio]{width:auto;accent-color:var(--akzent)}
+textarea{resize:vertical;width:100%}textarea[data-waechst]{field-sizing:content;min-height:2.3em;max-height:16em;min-width:9em}input[type=checkbox],input[type=radio]{width:auto;accent-color:var(--akzent)}
 .raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 14px;align-items:start}
 .feld{display:flex;flex-direction:column;gap:3px}.feld>span,.feld legend{font-size:.86rem;color:var(--mut);font-weight:600}.feld input,.feld select,.feld textarea{width:100%}
 .feld.breit,fieldset.breit{grid-column:1/-1}fieldset{border:1px solid var(--linie);border-radius:6px;padding:8px}
