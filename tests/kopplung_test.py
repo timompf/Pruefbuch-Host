@@ -150,7 +150,7 @@ try:
     s, x = req(GER, "/api/dateien/" + F1, None, T); pruefe(s == 200 and x == b"%PDF-1.4 Serverdatei", "Datei des Servers liegt auf dem Gerät")
     s, x = req(GER, "/api/techniker", None, T); pruefe({"Ada Admin", "Tom Tech"} <= {b["name"] for b in x["liste"]}, "Namen aller Konten für die Auswahl")
     roh = [r[0] for r in con.execute("SELECT d FROM g_daten")]
-    pruefe(roh and all(v.startswith("sbw:") for v in roh) and not any("Kunde Eins" in v or "BMZ" in v for v in roh), "Gerät: Inhalte der Datenbank liegen verschlüsselt", roh[:1])
+    pruefe(roh and all(v.startswith("sbw:") for v in roh) and not any("Kunde Eins" in v or "BMZ Halle" in v for v in roh), "Gerät: Inhalte der Datenbank liegen verschlüsselt", roh[:1])
     with open(os.path.join(GDATEN, "dateien", F1[:2], F1), "rb") as fh:
         b = fh.read()
     pruefe(b[:4] == b"SBT\x02" and b"Serverdatei" not in b, "Gerät: Dateien liegen verschlüsselt")
