@@ -39,7 +39,10 @@ try:
         with abschnitt(pg, "Terminarten in den Einstellungen"):
             gehe("/einstellungen/kataloge/listen", "#le-ll"); pg.select_option("#le-ll", "terminart")
             L.pruefe("Urlaub / Abwesenheit" in pg.locator("#le-le option").all_text_contents(), "Auswahlliste „Terminarten“ mit allen Einträgen", pg.locator("#le-le option").all_text_contents())
-            pg.select_option("#le-le", label="Werkstatt"); pg.click('[data-a="leL"][data-w="weg"]'); pg.wait_for_timeout(200)
+            pg.select_option("#le-le", label="Werkstatt")
+            pg.evaluate("import('./js/app.js').then(m => m.neuZeichnen())"); pg.wait_for_timeout(150)      # Abgleich im Hintergrund zeichnet die Seite neu
+            L.pruefe(pg.evaluate("document.querySelector('#le-le').selectedOptions[0]?.textContent") == "Werkstatt", "gewählter Eintrag bleibt beim Neuzeichnen gewählt")
+            pg.click('[data-a="leL"][data-w="weg"]'); pg.wait_for_timeout(200)
             if pg.locator("dialog[open]").count(): ok(pg)
             pg.click('[data-a="leSpeichern"][data-k="l"]'); pg.wait_for_timeout(300)
             auf(pg, ["listen.js:eigenerTermin", []]); L.pruefe("Werkstatt" not in werte(pg, "art") and "Schulung" in werte(pg, "art"), "entfernte Terminart ist weg und kommt nicht zurück", werte(pg, "art")); zu(pg)

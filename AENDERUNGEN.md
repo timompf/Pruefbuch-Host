@@ -24,6 +24,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Behoben:** Änderungen an vorhandenen Einträgen weiterer Listen (z. B. bei Rauch- und Wärmeabzug) gingen beim Abschluss verloren. Am Handy blieb „Mehr“ nach der Auswahl eines Reiters offen.
 - Dateien: `web/js/eintragsliste.js`, `web/js/mehrere.js`, `web/js/anlagelisten.js` (neu), `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/steuerliste.js`, `web/js/steuerdialog.js`, `web/js/steuerarten.js`, `web/js/steuergruppen.js`, `web/js/kern.js`, `web/js/leiste.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`
 
+### Auswahllisten: gewählter Eintrag bleibt gewählt (29.12.2026)
+- **Behoben:** Zeichnete der Abgleich die Einstellungen im Hintergrund neu, ging der gewählte Eintrag in Auswahllisten und Typenlisten verloren; „Entfernen“ tat dann nichts.
+- Dateien: `web/js/einstellungen.js`, `tests/browser_terminarten.py`
+
 ## Version 1.31.0 – Automatische Updates für alle Installationsarten (29.12.2026)
 
 **Diese Version noch einmal von Hand installieren: zuerst der Server, danach App und Laptops.** Ab dann aktualisieren sich alle selbst, sobald eine Version freigegeben ist.
