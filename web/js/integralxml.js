@@ -37,7 +37,7 @@ function baugruppe(P, T, i, scu) {
 export function integralLesen(xml) {
   const t = String(xml || '');
   if (!/<SlaveeepromData\b/.test(t) || !/TopAddress=/.test(t)) return null;
-  const T = tags(t), P = { fmt: 'Hekatron Integral Analysis – Teilnehmerdaten (XML)', rows: [KOPF_E], einz: true, mg: {}, skip: [], hin: [], teilnehmer: [], zentralen: [], baugruppen: [] };
+  const T = tags(t), P = { fmt: 'Hekatron Integral Analysis – Teilnehmerdaten (XML)', rows: [KOPF_E], einz: true, mg: {}, skip: [], hin: [], teilnehmer: [], zentralen: [], baugruppen: [], steuerungen: [] };
   for (let i = 0; i < T.length; i++) {
     if (T[i].tag !== 'SlaveeepromData') continue;
     const sd = T[i], loop = zahl(sd.a.LoopNumber), scu = String(zahl(sd.a.SCU) ?? ''), geraet = T[i + 1];
@@ -55,6 +55,8 @@ export function integralLesen(xml) {
     else if (aus.length) x.nr = zahl(aus[0].a.ElementNumber);
     else if (ein.length) x.nr = zahl(ein[0].a.ElementNumber);
     P.teilnehmer.push(x);
+    // 29.12.2026: jeder benutzte Ausgang ist eine Steuerung (BX-REL4 hat vier; Module mit Ein- und Ausgängen)
+    aus.forEach(k => { const p = zahl(k.a.relPos); P.steuerungen.push({ zentrale: scu, nr: String(zahl(k.a.ElementNumber) ?? ''), text: '', ring, pos: top, adresse: String(top), typ, rolle: 'steuerung', anschluss: [`Ring ${ring} · Adresse ${top} · ${typ}`, p !== null ? `Ausgang ${p + 1}` : ''].filter(Boolean).join(' · ') }); });
     for (const k of melder) { const mg = zahl(k.a.ElementNumber), nr = zahl(k.a.IndicatorNumber) ?? 1; P.rows.push([String(mg), String(nr), '', '', ring, '']); }
   }
   if (!P.teilnehmer.length) return null;

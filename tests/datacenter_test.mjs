@@ -76,5 +76,8 @@ t(/nur Mengenübersicht/.test(D.datacenterLesen(IS)?.fehler || ''), 'Info/Summe 
 // 4.5: Steuerungen als Teilnehmer tragen den BMZ-Subtyp (ÜE-Erkennung im Steuergruppen-Vorschlag)
 { const st = P.teilnehmer.find(t => t.rolle === 'steuerung' && /RWA/.test(t.ort)); t(st?.subtyp === 'Brandfallsteuerung' && st.ring === '2', 'Steuerung am Ring als Teilnehmer mit Subtyp', st); }
 
+// 29.12.2026: Angaben der Steuerungen kommen in den Vorschlag
+{ const G = await import(pathToFileURL(BASIS + '/web/js/steuergruppen.js').href), V = G.importVorschlag(P, { mitGruppen: true }), F = G.freigeben(V.gruppen, V.tn), h = F.find(g => g.nr === P.steuerungen[0].nr);
+  t(h && h.art === 'Übertragung Brand' && h.ueberw === 'Ja' && /^B8 BAF · Position .+ · Anschluss 1$/.test(h.anschluss) && h.znr === '1' && F.length === 4 && F.every(g => g.nr), 'Vorschlag mit Nummer, Zentrale, Anschluss, Überwachung', F); }
 console.log(`DataCenter: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
