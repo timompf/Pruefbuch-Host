@@ -19,7 +19,7 @@ function zentraleHtml(w, geraete, netz) {
   const wahl = Z.length < VIELE
     ? `<fieldset class="nt-wahl"><legend>In welcher Zentrale? *</legend><label hidden><span>Zentrale</span><input type="hidden" id="f-zentrale" data-k="zentrale" value="${esc(v)}"${pflicht}></label><div>${knoepfe('zentrale', Z.map(x => [x.id, x.name, sperre(x), !!sperre(x)]), v)}</div></fieldset>`
     : `<label class="feld"><span>Zentrale *</span><select id="f-zentrale" data-k="zentrale"${pflicht}><option value="">– bitte wählen –</option>${Z.map(x => `<option value="${esc(x.id)}"${x.id === v ? ' selected' : ''}${sperre(x) ? ' disabled' : ''}>${esc(x.name)}${sperre(x) ? ` – ${esc(sperre(x))}` : ''}</option>`).join('')}</select></label>`;
-  return `<label class="check nt-voll nt-intern"><input type="checkbox" id="nt-intern"${v ? ' checked' : ''}${voll ? ' disabled' : ''}><span>Internes Netzteil einer Zentrale${voll ? '<small>Jede Zentrale hat schon ein Netzteil.</small>' : ''}</span></label><div class="nt-voll" id="nt-zentrale"${v ? '' : ' hidden'}>${wahl}</div>`;
+  return `<label class="check nt-voll nt-intern"><input type="checkbox" id="nt-intern"${v ? ' checked' : ''}${voll ? ' disabled' : ''}><span>Zentralennetzteil${voll ? '<small>Jede Zentrale hat schon ein Netzteil.</small>' : ''}</span></label><div class="nt-voll" id="nt-zentrale"${v ? '' : ' hidden'}>${wahl}</div>`;
 }
 /** Neues Netzteil: womit ohne Angabe gerechnet wird, ist gleich sichtbar gewählt (EMA ohne Spannung – dort sind 12 V und 24 V üblich) */
 export const netzVorgabe = (w, typ) => ({ ...w, ub: w.ub || (typ === 'EMA' ? '' : '24'), bf: w.bf || komma(F.faktor(w), 2) });

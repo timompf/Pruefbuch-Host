@@ -31,6 +31,7 @@ try:
         pg.click('[data-a="netzNeu"]'); offen()
         pruefe(not pg.is_checked("#nt-intern") and not pg.is_visible("#nt-zentrale"), "erst nur das Kästchen „intern“, keine Zentralen")
         pruefe(pg.is_visible("#f-hersteller") and pg.is_visible("#f-typ"), "ohne Kästchen: Hersteller und Typ")
+        pruefe(pg.inner_text(".nt-intern").strip() == "Zentralennetzteil", "Kästchen heißt „Zentralennetzteil“")
         pg.check("#nt-intern")
         pruefe(pg.is_visible("#nt-zentrale") and [o[0] for o in opt()] == ["z1", "z2"] and not pg.query_selector('[name="nt-zentrale"]:checked'), "Kästchen gesetzt: Auswahl zeigt jede Zentrale, keine Baugruppen")
         pg.fill("#f-ort", "Test"); pg.click('dialog[open] [value="ok"]')

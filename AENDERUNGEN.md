@@ -44,7 +44,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Dateien: `web/js/netzdialog.js` (neu), `web/js/angaben.js`, `web/js/anlage.js`, `web/js/anlagelisten.js`, `web/js/ibnanlage.js`, `web/js/kern.js`, `web/js/auftragsnav.js`, `web/js/planeditor.js`, `web/js/klaerungsansicht.js`, `web/js/notdienstseite.js`, `web/js/kunde.js`, `web/js/app.js`, `web/app.css`, `web/sw.js`.
 
 ### Netzteil mit Zentrale verknüpfen (29.12.2026)
-- **Kästchen „Internes Netzteil einer Zentrale“:** Erst danach erscheint die Auswahl der Zentrale; ist nur eine frei, ist sie gleich gewählt. Das Netzteil einer Zentrale braucht weder Hersteller noch Typ. Zu jeder Zentrale gehört höchstens ein Netzteil; belegte Zentralen sind gesperrt und nennen ihr Netzteil. Die Übersichten der Netzteile und Geräte zeigen die Verknüpfung.
+- **Kästchen „Zentralennetzteil“:** Erst danach erscheint die Auswahl der Zentrale; ist nur eine frei, ist sie gleich gewählt. Das Netzteil einer Zentrale braucht weder Hersteller noch Typ. Zu jeder Zentrale gehört höchstens ein Netzteil; belegte Zentralen sind gesperrt und nennen ihr Netzteil. Die Übersichten der Netzteile und Geräte zeigen die Verknüpfung.
 - Eingelesene Netzgeräte werden gleich mit ihrer Zentrale verknüpft. Im Geräteverzeichnis zählt das Netzteil einer Zentrale nicht extra.
 - Dateien: `web/js/netzzentrale.js` (neu), `web/js/anlagelisten.js`, `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/importzentrale.js`, `web/js/geraete.js`, `web/sw.js`, `web/wiki.json`; Tests `tests/netzzentrale_test.mjs`, `tests/browser_netz_zentrale.py`.
 
