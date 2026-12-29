@@ -10,6 +10,14 @@ function Zeige-Protokoll { Get-Content $log -ErrorAction Ignore | Select-String 
   Get-Content "$O\dienst.log", "$O\einrichten.log", "$O\daten\server.log" -ErrorAction Ignore | Select-Object -Last 60 | Out-Host }
 function Pruefe($b, $t) { if ($b) { Write-Host "  ok  $t" } else { Write-Host "  FEHLER $t"; Zeige-Protokoll; exit 1 } }
 function Msi([string[]]$a) { (Start-Process msiexec -ArgumentList ($a + @('/qn', '/norestart', '/l*v', "`"$log`"")) -Wait -PassThru).ExitCode }
+function Rest { if (Test-Path $PF) { Get-ChildItem $PF -Recurse -Force -ErrorAction Ignore | Select-Object -First 30 | ForEach-Object { Write-Host "    übrig: $($_.FullName)" } } }
+# Deinstallation, während ein fremdes Programm einen Ordner offen hält (wie ein Virenscanner), bis alle Dateien weg sind
+function MsiWegBelegt($m) {
+  $h = Start-Process ping -ArgumentList '-n', '120', '127.0.0.1' -WorkingDirectory "$PF\Lib\encodings\__pycache__" -PassThru -WindowStyle Hidden
+  $x = Start-Process msiexec -ArgumentList '/x', "`"$m`"", '/qn', '/norestart', '/l*v', "`"$log`"" -PassThru; $null = $x.Handle
+  foreach ($i in 1..600) { try { if (-not [IO.Directory]::GetFiles($PF, '*', 'AllDirectories')) { break } } catch { if (-not (Test-Path $PF)) { break } }; Start-Sleep -Milliseconds 100 }
+  Start-Sleep 1; $offen = Test-Path "$PF\Lib\encodings\__pycache__"; Stop-Process -Id $h.Id -Force; $x.WaitForExit()
+  Write-Host "    belegter Ordner war zunächst übrig: $offen"; $x.ExitCode }
 function Antwort($p, $pfad = '/api/status') { try { Invoke-RestMethod "http://127.0.0.1:$p$pfad" -TimeoutSec 5 } catch { $null } }
 function Db($datei, $sql) { python -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);r=c.execute(sys.argv[2]).fetchone();c.commit();print(r[0] if r else '')" $datei $sql }
 $db = "$O\daten\servicebuch.db"; $server = @('ALLUSERS=1', 'MSIINSTALLPERUSER=""')
@@ -59,7 +67,7 @@ Pruefe ($s.ergebnis -eq 'ok' -and (Antwort 8080) -and (Db $db "SELECT v FROM met
 Pruefe (Get-ScheduledTask -TaskName $TN -ErrorAction Ignore) 'Update-Aufgabe bleibt nach dem Update'
 Pruefe ((Msi @('/x', "`"$MsiAuto`"")) -eq 0) 'Server: Deinstallation'
 Pruefe (-not (Get-ScheduledTask -TaskName $TN -ErrorAction Ignore) -and -not (Test-Path $U)) 'Update-Aufgabe und Ablage entfernt'
-Pruefe (-not (Get-Service BMAServicebuch -ErrorAction Ignore) -and -not (Test-Path $PF)) 'Dienst und Programmordner entfernt'
+Rest; Pruefe (-not (Get-Service BMAServicebuch -ErrorAction Ignore) -and -not (Test-Path $PF)) 'Dienst und Programmordner entfernt'
 Pruefe ((Db $db "SELECT v FROM meta WHERE k='probe'") -eq 'eins') 'Daten bleiben'
 
 # Übernahme aus einem ZIP-Ordner
@@ -69,7 +77,8 @@ Pruefe ((Msi (@('/i', "`"$Msi`"", 'SERVERPORT=80') + $server)) -ne 0 -and (Selec
 Remove-Item $O -Recurse -Force
 Pruefe ((Msi (@('/i', "`"$Msi`"", 'SERVERPORT=8090', "UEBERNAHME=`"$z`"") + $server)) -eq 0) 'Übernahme aus dem ZIP-Ordner'
 Pruefe ((Antwort 8090) -and (Db $db "SELECT v FROM meta WHERE k='probe'") -eq 'eins' -and (Test-Path "$z\daten\servicebuch.db")) 'Daten übernommen, Original bleibt'
-Pruefe ((Msi @('/x', "`"$Msi`"")) -eq 0) 'Deinstallation'
+Pruefe ((MsiWegBelegt $Msi) -eq 0) 'Deinstallation bei belegtem Ordner'
+Rest; Pruefe (-not (Test-Path $PF)) '… auch dann bleibt kein Ordner zurück'
 
 # Laptop
 Pruefe ((Msi @('/i', "`"$Msi`"")) -eq 0) 'Laptop: Installation'
