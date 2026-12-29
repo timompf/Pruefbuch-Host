@@ -153,6 +153,7 @@ def bt_status():
     import btbruecke
     ok, grund = btbruecke.verfuegbar()
     return dict(btbruecke.ZUSTAND, moeglich=ok, grund=grund, an=m_hol("bt_an") == "1", kanal=int(m_zahl("bt_kanal", 22)), pc=socket.gethostname())
+schluessel_sperre = threading.RLock()      # Öffnen samt Serverkontakt und Prüfen der Sperrfrist schließen sich aus
 sync_sperre = threading.Lock()
 zustand = {"laeuft": False, "versuch": 0.0, "netz": True, "erste": 0.0, "letzte": 0.0}   # erste/letzte: Zeit der ersten bzw. letzten noch nicht gesendeten Änderung (kurzes Sammeln)
 BREMSE_MAX, BREMSE_GLOBAL = 5, 30          # Fehlversuche je Adresse bzw. insgesamt je Minute (Kopplungscode, Abholschein)
@@ -965,8 +966,9 @@ def sperren_lokal(grund=""):
 
 def frist_pruefen():
     """Sperrfrist abgelaufen → verschließen. Gilt nur für gekoppelte Geräte, die ihren Schlüssel am Server hinterlegt haben."""
-    if gekoppelt() and m_hol("tresor_srv") and frist_abgelaufen() and (T.offen() or S.db().execute("SELECT 1 FROM tresor LIMIT 1").fetchone()):
-        sperren_lokal("Die Sperrfrist ist abgelaufen. Die Daten dieses Geräts bleiben verschlüsselt, bis es sich wieder mit dem Server verbindet.")
+    with schluessel_sperre:      # sonst sperrte der Abgleich-Takt ein Gerät, das gerade mit dem Server geöffnet wird und dessen neuer Kontakt noch nicht vermerkt ist
+        if gekoppelt() and m_hol("tresor_srv") and frist_abgelaufen() and (T.offen() or S.db().execute("SELECT 1 FROM tresor LIMIT 1").fetchone()):
+            sperren_lokal("Die Sperrfrist ist abgelaufen. Die Daten dieses Geräts bleiben verschlüsselt, bis es sich wieder mit dem Server verbindet.")
 
 
 def schluessel_hinterlegen():
@@ -1056,8 +1058,9 @@ def entsperren(b, pw, ueber_server=False):
             key = os.urandom(32)          # nach dem Leeren bzw. Umbinden: neuer Schlüssel, wird gleich am Server hinterlegt
         else:
             raise Fehler(409, "Für dieses Gerät ist am Server kein passender Schlüssel hinterlegt. Bitte das Gerät leeren und neu koppeln.")
-        T.schluessel = key
-        zeit_merken(kontakt=True)
+        with schluessel_sperre:
+            T.schluessel = key
+            zeit_merken(kontakt=True)
         m_setz("hub_fehler", "")
         if x.get("dtoken"):
             kennwoerter_merken(x["token"], x["dtoken"])
