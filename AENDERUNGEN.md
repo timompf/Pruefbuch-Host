@@ -5,6 +5,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.32.0 – Aufträge, Geräte und Anlagen schneller erfassen, Aufschaltung, Lautsprecherverzeichnis (29.12.2026)
+
+**Zuerst den Server aktualisieren, danach App und Laptops.** Anlagen, deren Melder aus Hekatron-Teilnehmerdaten als XML stammen, bitte prüfen (Abschnitt „Import mit echten Herstellerdateien geprüft“).
+
 ### Aufträge übersichtlicher (29.12.2026)
 - **Ein Stand, überall gleich:** geplant, läuft, pausiert, fertig (Auftrag: fertig gemeldet, abgeschlossen) mit einer Farbe je Stand. Rot steht nur für Überfälliges, Dringendes und Mängel. „Arbeiten“ gilt erst als fertig, wenn Nachweise und Aufgaben erledigt sind.
 - **Übersicht des Auftrags neu:** Die Karte „Als Nächstes“ führt mit „Weiterarbeiten“ in den Schritt, der dran ist. Kacheln zeigen Aufgaben, Mängel, Termine, Stunden, Material und Dokumente. Das Material steht nicht mehr in den Kopfdaten. Auftragsdaten sind eingeklappt.
@@ -17,6 +21,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Tastatur und Vorlesen:** Der Fokus springt nach dem Wechsel zum neuen Inhalt, der Fenstertitel nennt Abschnitt und Auftrag, „Zum Inhalt“ überspringt die Leiste links.
 - **Umbrüche auch in den neuen Eingabetabellen:** Notizen an Geräten und Anlagen und Bemerkungen in der Steuermatrix lassen sich mehrzeilig schreiben (`web/js/mehrere.js`, `web/js/anlagelisten.js`, `web/js/steuerdialog.js`, `web/js/anlage.js`).
 - Dateien: `web/js/kette.js`, `web/js/heute.js`, `web/js/auftrag.js`, `web/js/auftragsblatt.js`, `web/js/auftragsbuch.js`, `web/js/auftragsnav.js`, `web/js/abschlussauftrag.js`, `web/js/phasen.js`, `web/js/phasenteile.js`, `web/js/notizenui.js`, `web/js/vorortui.js`, `web/js/ibn.js`, `web/js/meinbereich.js`, `web/js/app.js`, `web/app.css`, `web/wiki.json`.
+
 ### Geräte wie im Geräteverzeichnis (29.12.2026)
 - **Eingabezeile in der Geräteliste:** Art, Hersteller, Typ, Bezeichnung, Anzahl und VdS-Nummer nebeneinander. In jede Spalte lässt sich tippen, die anderen bieten dann nur Passendes an. Enter legt das Gerät an. Gleich in Anlagentechnik und Vorgang.
 - **App:** Statt langer Klapplisten öffnet sich eine Auswahl über die ganze Höhe mit Suche; je Eintrag Typ, Hersteller, Beschreibung und VdS-Nummer.
@@ -27,6 +32,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Barrierefreiheit:** Techniker-Auswahl der Termine und Zeile „Abschnitte“ am Handy haben passende Namen für Vorlesehilfen.
 - **Wartungsfelder Q1 bis Q4:** Die kleine Beschriftung ist hell und dunkel besser lesbar.
 - Dateien: `web/js/geraetetabelle.js`, `web/js/geraetewahl.js`, `web/js/punktgeraete.js` (neu), `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/anlagelisten.js`, `web/js/fach.js`, `web/js/pruefung.js`, `web/js/ibn.js`, `web/js/dokument.js`, `web/js/listen.js`, `web/js/auftragsnav.js`, `web/js/app.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`; Tests `tests/geraetewahl_test.mjs`, `tests/punktgeraete_test.mjs`, `tests/browser_geraetetabelle.py`.
+
 ### Lautsprecherverzeichnis und Nummern aus Planbildern (29.12.2026)
 - **Pläne als JPEG, PNG, Foto oder Scan:** „Melder erkennen“ liest die Nummern jetzt auch aus Bildern und aus PDFs ohne lesbaren Text. Das geschieht auf dem Gerät, ohne Zusatzprogramm und ohne Verbindung. Nicht sicher gelesene Nummern stehen mit Bildausschnitt zum Berichtigen. Rote Schilder zwischen andersfarbigen gelten als Handfeuermelder.
 - **Lautsprecher erkennen:** Im Plan einer Sprachalarmanlage liest das Programm Linie und Nummer (z. B. K 3A/2) und macht daraus den Entwurf des Lautsprecherverzeichnisses. Marker kommen auf die Ebene „Lautsprecher“.
@@ -76,6 +82,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Beim Anlegen am PC steht der Cursor im ersten Feld.
 - **Behoben:** Änderungen an vorhandenen Einträgen weiterer Listen (z. B. bei Rauch- und Wärmeabzug) gingen beim Abschluss verloren. Am Handy blieb „Mehr“ nach der Auswahl eines Reiters offen.
 - Dateien: `web/js/eintragsliste.js`, `web/js/mehrere.js`, `web/js/anlagelisten.js` (neu), `web/js/anlage.js`, `web/js/ibnanlage.js`, `web/js/steuerliste.js`, `web/js/steuerdialog.js`, `web/js/steuerarten.js`, `web/js/steuergruppen.js`, `web/js/kern.js`, `web/js/leiste.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`
+
 ### Notizen und Bemerkungen in jedem Schritt (29.12.2026)
 - **Knopf „Notizen“ im Kopf jedes Schritts**, in jedem Abschnitt, mit der Zahl der Einträge (am Handy neben „⋯“). Auf den Seiten des Auftrags gilt er dem Auftrag.
 - **„Intern“:** Notizen für alle Kollegen, die den Auftrag sehen. Sie kommen nie in ein Protokoll und bleiben nach dem Abschluss des Schritts änderbar.
@@ -98,6 +105,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 ### Auswahllisten: gewählter Eintrag bleibt gewählt (29.12.2026)
 - **Behoben:** Zeichnete der Abgleich die Einstellungen im Hintergrund neu, ging der gewählte Eintrag in Auswahllisten und Typenlisten verloren; „Entfernen“ tat dann nichts.
 - Dateien: `web/js/einstellungen.js`, `tests/browser_terminarten.py`
+
 ### Vorgang „Aufschaltung“ (29.12.2026)
 - **Neuer Vorgang „Aufschaltung“** an der Anlage, als Schritt im Auftrag und als Terminart. Beim Anlegen wählt man **Feuerwehr (über Konzessionär)** oder **Notruf- und Serviceleitstelle (NSL)**; das Ziel lässt sich später ändern.
 - **Feuerwehr:** Es gilt die ganze Checkliste „Abnahme & Aufschaltung“ mit den Punkten der geltenden TAB. Nichts ist vorangekreuzt.
@@ -110,12 +118,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Starten:** Projektleiter und Admin selbst, Techniker nach Zuweisung, Monteur nicht; einstellbar in der Rechteverwaltung.
 - Im Kopf eines Vorgangs steht der Titel nicht mehr doppelt, wenn er so heißt wie der Vorgang.
 - Dateien: `web/js/aufschaltung.js`, `web/js/aufschaltungui.js` (neu), `web/js/phasen.js`, `kette.js`, `startknopf.js`, `vorbelegung.js`, `terminarten.js`, `auftragsbuch.js`, `app.js`, `anlage.js`, `fach.js`, `rollenrechte.js`, `einstellungen.js`, `einsatz.js`, `protokoll.js`, `phasenteile.js`, `auftrag.js`, `ibn.js`, `kurzhinweis.js`, `dokument.js`, `checklisten.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `server.py`. Tests: `aufschaltung_test`, `browser_aufschaltung` (neu)
+
 ### „Mein Bereich“: ein Eintrag je Auftrag (29.12.2026)
 - **„Meine Vorgänge“ entfällt.** „Meine Aufträge“ zeigt je Auftrag genau eine Zeile: Schritte mit Stand, laufender Schritt, Ablaufstand, Frist. Der Klick auf die Zeile öffnet den Auftrag. Suche und Filter sind dorthin gewandert.
 - Wartungen und Einsätze ohne Auftrag stehen als eine Zeile, z. B. „Wartung – BMZ Halle“.
 - **Dringend:** Fällige Aufgaben stehen unter ihrem Auftrag statt als eigene Einträge.
 - Filter „Stand“ nutzt dieselben Namen wie die Marke am Auftrag (in Arbeit, pausiert, geplant, fertig gemeldet).
 - Dateien: `web/js/meinliste.js`, `web/js/meinbereich.js`, `web/js/heute.js`, `web/app.css`, `web/wiki.json`. Tests: `meinliste_test`, `browser_mein`, `browser_fertigmelden`, `browser_auftrag_einheitlich`
+
 ### Mehrere Techniker je Auftrag und Anlage, Hauptzuständiger (29.12.2026)
 - **Mehrere Techniker:** Im Auftrag unter „Planung“ steht je Techniker eine Zeile, „＋ Techniker“ fügt weitere hinzu. Hat der Auftrag mehrere Anlagen, lassen sich in der Übersicht unter „Anlagen“ auch jeder Anlage Techniker zuweisen. Alle Zugewiesenen sehen den Auftrag in „Mein Bereich“, starten ihre Schritte und buchen.
 - **Hauptzuständig:** Schalter je Techniker, für den ganzen Auftrag oder eine Anlage. Dann kennzeichnet nur er Stunden und Material als nachgewiesen (verbucht) und ändert oder löscht verbuchte Zeilen. Seine eigenen Stunden bucht weiter jeder. Ohne Hauptzuständigen bleibt alles wie bisher.
@@ -126,6 +136,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ### Anmeldung am Gerät bleibt bei unvollständiger Serverantwort (29.12.2026)
 - **Behoben:** Antwortete unter der Serveradresse ein alter oder fremder Dienst ohne Kontenliste, löschte das Gerät beim Abgleich Konten, Anmeldung und Schlüssel. Jetzt bleibt alles unverändert, und das Gerät meldet den Fehler (`lib/kopplung.py`).
+
 ### Notdienst: Dienst des Kollegen ließ sich nicht zum Tauschen wählen (29.12.2026)
 - **Neue Benutzer kommen mit dem Abgleich an.** Bisher las die App die Benutzer nur beim Start: Wer die App offen hatte, konnte den Dienst eines neu angelegten Kollegen bis zum Neustart nicht wählen. Das gilt für alle Techniker-Auswahlen (`web/js/app.js`).
 - **Importierte Techniker gehören zum gleichnamigen Konto**, auch ohne eingetragene Verknüpfung, sofern der Name eindeutig ist (`web/js/notdienst.js`, `lib/notdienst.py`, `server.py`).
@@ -133,6 +144,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Aus dem Dienst eines Kollegen heraus zeigt der Tausch zuerst dessen Dienste. Bei einzelnen Tagen steht der Tag der Übergabe dabei, der Plan danach steht in Spalten (`web/js/notdienstwechsel.js`, `web/js/notdienstseite.js`, `web/app.css`).
 - **Statistik mit Filtern, Sortierung und Sprung in die Übersicht:** Filter nach Jahr, Quartal, Techniker, Anlagentyp und Kunde gelten für die ganze Seite. Die neue Tabelle „Auswertung“ fasst nach Techniker, Kunde, Ort oder Anlagentyp zusammen und lässt sich nach jeder Spalte sortieren. Ein Klick auf eine Zahl öffnet die Übersicht mit genau diesen Anlagen; über der Liste steht die Auswahl mit „Zur Statistik“ und „Auswahl aufheben“ (`web/js/statistikseite.js`, `web/js/statistik.js`, `web/js/listen.js`).
 - **Übersicht:** neues Auswahlfeld „Anlagentyp“ und Filter „Mit offenen Mängeln“ und „Mit offenen Aufträgen“ (`web/js/app.js`). Neue Anleitung „Statistik“ im Wiki.
+
 ### Einstellungen und Popups überarbeitet (29.12.2026)
 - **Nicht gespeicherte Änderungen gehen nicht mehr verloren:** Beim Verlassen einer Seite der Einstellungen, beim Wechsel der Checkliste und beim Abmelden fragt das Programm nach („Verwerfen“ oder „Hier bleiben“). Neben „Liste speichern“ steht „Noch nicht gespeichert.“
 - **Prüfregeln und Vorgaben für Geräte:** Eine ungültige Zahl wird gemeldet statt still durch die Vorgabe ersetzt.
@@ -147,6 +159,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Tablet hochkant:** Das Hauptmenü zeigt alle Einträge.
 - Bericht: `docs/befunde/2026-12-29-einstellungen.md`
 - Dateien: `web/js/ungespeichert.js`, `web/js/checklisteneditor.js` (neu), `web/js/checklisten.js`, `web/wiki.json`, `web/js/einstellungen.js`, `web/js/vorgaben.js`, `web/js/katalogeditor.js`, `web/js/konfliktui.js`, `web/js/abschluss.js`, `web/js/kern.js`, `web/js/app.js`, `web/js/mail.js`, `web/js/notdienstplan.js`, `web/app.css`, `web/sw.js`. Test: `tests/browser_einstellungen_popups.py` (neu)
+
 ### Knappe Texte im ganzen Programm (29.12.2026)
 - **„Das passiert“ und weitere Rückfragen** zeigen je Zeile ein Zeichen, ein Stichwort und eine kurze Angabe statt ganzer Sätze: Kunden und Techniker zusammenführen, Klärungsliste, Prüfung abschließen und abbrechen, Einsatz abschließen, Gerät zuordnen, Daten löschen, Kopplung aufheben, Anlage löschen, Ringdaten neu einlesen, Inbetriebnahme und Auftrag abschließen, Protokoll stornieren, Dokument fertigstellen, Meldegruppe löschen, TAB wechseln, Plan ablegen, Updates, Abgleichsdatei und Datenbank bereinigen.
 - **Jeder Punkt hat eine eigene Zeile**, der Zusatz steht gedämpft darunter.
