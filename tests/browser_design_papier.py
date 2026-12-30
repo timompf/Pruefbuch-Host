@@ -100,12 +100,14 @@ try:
         pg.evaluate("""() => { const d = document.createElement('div'); d.id = 't-varianten';
           d.innerHTML = '<button class="b schalter" id="t-an" role="switch" aria-checked="true">an</button><button class="b schalter" id="t-aus" role="switch" aria-checked="false">aus</button>'
             + '<button class="b gruen" id="t-gruen">ok</button><button class="b rot" id="t-rot">nein</button><button class="b mini ohnerand" id="t-ohne">×</button><button class="b gefahr" id="t-gefahr">Löschen</button>';
-          document.querySelector('#haupt').append(d); }""")
+          // Rund 1,4 s nach dem Laden zeichnet der Abgleich die Seite neu: die Probeknöpfe dann gleich wieder einsetzen (30.12.2026)
+          const h = document.querySelector('#haupt'); h.append(d); window.tWache = new MutationObserver(() => { if (!d.isConnected) h.append(d); }); window.tWache.observe(h, { childList: true }); }""")
         L.pruefe(rgb(stil(pg, "#t-an", "backgroundColor")) == (165, 82, 75) and rgb(stil(pg, "#t-an", "color")) == (255, 255, 255), "hell: aktiver Schalter in der Akzentfarbe hinterlegt", [stil(pg, "#t-an", "backgroundColor"), stil(pg, "#t-an", "color")])
         L.pruefe(stil(pg, "#t-aus", "backgroundColor") in ("rgba(0, 0, 0, 0)", "transparent"), "hell: Schalter aus wie ein Nebenknopf", stil(pg, "#t-aus", "backgroundColor"))
         L.pruefe(rgb(stil(pg, "#t-gruen", "backgroundColor")) == rgb(var(pg, "--gruen-h")) and rgb(stil(pg, "#t-rot", "backgroundColor")) == rgb(var(pg, "--rot-h")), "hell: grüne und rote Knöpfe behalten ihre Zustandsfarbe", [stil(pg, "#t-gruen", "backgroundColor"), stil(pg, "#t-rot", "backgroundColor")])
         L.pruefe(stil(pg, "#t-ohne", "borderTopWidth") == "0px", "hell: Knopf ohne Rand bleibt ohne Rand", stil(pg, "#t-ohne", "borderTopWidth"))
         L.pruefe(rgb(stil(pg, "#t-gefahr", "color")) == rgb(var(pg, "--rot")), "hell: Löschen-Knopf bleibt rot beschriftet", stil(pg, "#t-gefahr", "color"))
+        pg.evaluate("() => { window.tWache.disconnect(); document.querySelector('#t-varianten').remove(); }")
         seite(pg, "#/einstellungen/darstellung", 'select[data-c="gtDesign"]')
         L.pruefe(rgb(stil(pg, 'select[data-c="gtDesign"]', "backgroundColor")) == (243, 241, 238), "hell: Eingabefelder im Papierton", stil(pg, 'select[data-c="gtDesign"]', "backgroundColor"))
         # Zustandsfarben wie im Standard
