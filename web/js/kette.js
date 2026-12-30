@@ -1,6 +1,8 @@
-// BMA Servicebuch – Auftrag als Kette von Schritten, Stufe 1 (Entwurf 18.12.2026). Rein, ohne Imports.
+// BMA Servicebuch – Auftrag als Kette von Schritten, Stufe 1 (Entwurf 18.12.2026). Rein; importiert nur terminarten.js (ebenfalls rein).
 // Die Daten der Phasen (Einsätze, Prüfungen) bleiben, wie sie sind. Am Auftrag stehen die Auftragsart (`art`) und je Schritt ein Feld
 // `sch_<id>` = { art, pos, vorgang?, weg? } – ein Feld je Schritt, damit zwei Geräte gleichzeitig ändern können. Stände werden berechnet, nicht gespeichert.
+
+import { artText } from './terminarten.js';
 
 export const AUFTRAGSARTEN = { stoerung: 'Störung / Instandsetzung', meldertausch: 'Meldertausch', erweiterung: 'Erweiterung / Änderung', neuanlage: 'Neuanlage', sonstiges: 'Sonstiges' };
 /** Namen aller Schritte: die drei Schritte ohne eigenen Vorgang und die Phasenarten (Kopie der Schlüssel aus phasen.js) */
@@ -151,7 +153,7 @@ export function pruefliste({ kette: KE = [], aufgaben = [], tageOhneStunden = []
   L.push({ art: 'nachweis', ok: !n, text: n ? `${n} ${n === 1 ? 'Buchung' : 'Buchungen'} noch nachzuweisen` : 'Alle Buchungen nachgewiesen', ziel: nachweise && !nachweise.stunden ? 'material' : 'zeiten', ...G, titel: `${n} ${n === 1 ? 'Buchung' : 'Buchungen'} noch nachzuweisen`, zusatz: nachweise ? [nachweise.stunden ? `${nachweise.stunden} × Stunden` : '', nachweise.material ? `${nachweise.material} × Material` : ''].filter(Boolean).join(', ') : '', knopf: 'Nachweisen' });
   const U = (offeneUnterschriften || []).filter(Boolean);
   if (U.length) for (const u of U) L.push({ art: 'unterschrift', ok: false, text: `Unterschrift offen: ${u.name || ''}`, ziel: u.vorgang ? 'phase-' + u.vorgang : '', ...G, titel: `Unterschrift ${u.name || ''}`.trim(), zusatz: 'fehlt noch' }); else L.push({ art: 'unterschrift', ok: true, text: 'Keine Unterschrift offen', ziel: '' });
-  for (const t of (termine || []).filter(Boolean)) L.push({ art: 'termin', ok: false, text: `Termin offen: ${[tag(t.datum), t.art || t.titel].filter(Boolean).join(' ')}`, ziel: 'termine', ...G, titel: `Termin ${[tag(t.datum), t.art || t.titel].filter(Boolean).join(' ')}`, zusatz: 'noch nicht erledigt' });
+  for (const t of (termine || []).filter(Boolean)) L.push({ art: 'termin', ok: false, text: `Termin offen: ${[tag(t.datum), artText(t)].filter(Boolean).join(' ')}`, ziel: 'termine', ...G, titel: `Termin ${[tag(t.datum), artText(t)].filter(Boolean).join(' ')}`, zusatz: 'noch nicht erledigt' });
   const n2 = Number(loeschantraege) || 0, lt = `${n2} ${n2 === 1 ? 'Löschantrag' : 'Löschanträge'} offen`;
   if (n2) L.push({ art: 'loeschantrag', ok: false, text: lt, ziel: 'anhaenge', ...G, titel: lt, zusatz: 'verfällt mit dem Abschluss' });
   // Gelöschte Protokolle (30.12.2026): als Einziges sperrt das den Abschluss, bis es im selben Schritt wieder ein fertiges gibt

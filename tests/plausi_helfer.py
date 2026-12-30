@@ -33,5 +33,5 @@ def zu(pg):
 
 def fuell(pg, **w):
     for k, v in w.items():
-        f = pg.locator(f'dialog[open] [data-k="{k}"]').last
+        s = f'dialog[open] [data-k="{k}"]'; f = pg.locator(s + ":visible"); f = (f if f.count() else pg.locator(s)).last      # ausgeblendete Felder gleichen Namens nicht treffen
         f.select_option(v) if f.evaluate("e => e.tagName") == "SELECT" else f.fill(v)

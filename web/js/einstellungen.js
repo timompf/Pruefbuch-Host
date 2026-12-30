@@ -1,6 +1,6 @@
 // BMA Servicebuch – Einstellungen: Mein Konto, Dokumente, Benutzer & Rechte, Kataloge, Geräte & Abgleich, Server & Sicherung
 import { folgenHtml } from './folgen.js';
-import { A, UI, $, $$, esc, escz, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, designSetzen, designGilt, DESIGN_TEILE, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest, nurBei, wachsen, wahlliste, wahllisteWerte, wahllisteZeigen, zustandSichern, zustandHerstellen, listenAttr } from './kern.js';
+import { A, UI, $, $$, esc, escz, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, designSetzen, designGilt, DESIGN_TEILE, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest, nurBei, wachsen, wahlliste, wahllisteWerte, wahllisteZeigen, zustandSichern, zustandHerstellen, listenAttr, optMarke } from './kern.js';
 import { arbeitskopie, gespeichert } from './ungespeichert.js';
 import { artLesbar, wertLesbar } from './konfliktui.js';
 import { kabelListe } from './blockschaltbild.js';
@@ -407,7 +407,7 @@ async function hubAnfragen() {
 }
 A.kcNeu = async () => {
   const w = await dialog('Kopplungscode anfordern', `<p class="mut">${F.stufe() >= 3 ? 'Als Administrator bekommst du den Code sofort.' : 'Nach der Freigabe holst du den Code hier ab und gibst ihn in der App ein.'} Er gilt 15 Minuten. ${anleitungA('bedienung-koppeln')}</p>
-    <div class="raster">${felder([['name', 'Welches Gerät?', 'text', { platz: 'z. B. Diensthandy' }], ['bemerkung', 'Bemerkung', 'textlang', { zeilen: 2 }]])}</div>`, { okText: 'Anfordern', beiOk: d => lesen(d.querySelector('form')) });
+    <div class="raster">${felder([['name', 'Welches Gerät?', 'text', { pflicht: true, platz: 'z. B. Diensthandy' }], ['bemerkung', 'Bemerkung', 'textlang', { zeilen: 2 }]])}</div>`, { okText: 'Anfordern', beiOk: d => { pflicht(d); return lesen(d.querySelector('form')); } });
   if (!w) return;
   let x; try { x = await api('kopplung/anfragen', { methode: 'POST', daten: w }); } catch (e) { toast(e.message, 'fehler'); return hubAnfragen(); }
   if (x.status === 'frei') return codeAbholen(x.id);      // Administrator: ohne Freigabe (seit 1.5.3)
@@ -470,7 +470,7 @@ const vorschlag = () => { const z = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUV
 async function bnDialog(b, person) {
   let gelesen = {}, neu = null;
   const ok = await dialog(b ? 'Benutzer bearbeiten' : 'Benutzer anlegen', `<div class="raster">${felder([['name', 'Vollständiger Name', 'text', { pflicht: true }], ['kuerzel', 'Kürzel', 'text'], ...(b ? [] : [['login', 'Anmeldename', 'text', { pflicht: true }]]),
-    ['rolle', 'Rolle', 'wahl', { werte: F.ROLLEN, pflicht: true }], ...(b ? [['aktiv', 'Aktiv (darf sich anmelden)', 'check']] : []), ['passwort', b ? 'Neues Startpasswort (mindestens 12 Zeichen, leer = unverändert)' : 'Startpasswort (mindestens 12 Zeichen)', 'text', { pflicht: !b, std: b ? '' : vorschlag() }]], b || { rolle: 'Techniker', ...(person ? { name: person.name, kuerzel: person.person?.kuerzel || '' } : {}) })}</div>
+    ['rolle', 'Rolle', 'wahl', { werte: F.ROLLEN, pflicht: true }], ...(b ? [['aktiv', 'Aktiv (darf sich anmelden)', 'check']] : []), ['passwort', b ? 'Neues Startpasswort (mindestens 12 Zeichen)' : 'Startpasswort (mindestens 12 Zeichen)', 'text', { pflicht: !b, optional: 'leer: unverändert', std: b ? '' : vorschlag() }]], b || { rolle: 'Techniker', ...(person ? { name: person.name, kuerzel: person.person?.kuerzel || '' } : {}) })}</div>
     <p class="mut klein">Das Startpasswort bitte persönlich weitergeben. Es gilt nur bis zur ersten Anmeldung.</p>`, {
     beiOk: async d => {
       pflicht(d); const x = lesen(d); gelesen = x;
@@ -1057,7 +1057,7 @@ A.gtWeg = async el => { try { const st = await api('geraet/weg', { methode: 'POS
 A.gtBt = async () => {
   const gd = await SP.geraetStatus(); if (!gd) return;
   const w = await dialog('Bluetooth: PC wählen', `<p class="mut">Den PC zuerst in den Bluetooth-Einstellungen von Android koppeln. Am Server muss der Bluetooth-Abgleich eingeschaltet sein.</p>
-    <label class="feld"><span>PC</span>${btAuswahl('gt-btpc', gd.bt?.adresse)}</label><label class="feld"><span>Kanal (wie am Server, Standard 22)</span><input id="gt-btpc-kanal" inputmode="numeric" value="${gd.bt?.kanal || 22}"></label>`, { okText: 'Übernehmen', beiOk: () => ({ bt: btGewaehlt('gt-btpc') }) });
+    <label class="feld"><span>PC${optMarke('leer: Bluetooth entfernen')}</span>${btAuswahl('gt-btpc', gd.bt?.adresse)}</label><label class="feld"><span>Kanal (wie am Server)${optMarke('leer: 22')}</span><input id="gt-btpc-kanal" inputmode="numeric" value="${gd.bt?.kanal || 22}"></label>`, { okText: 'Übernehmen', beiOk: () => ({ bt: btGewaehlt('gt-btpc') }) });
   if (!w) return;
   try { const st = await api('geraet/weg', { methode: 'POST', daten: { wahl: gd.wahl === 'auto' ? '' : gd.wahl, bt: w.bt || {} } }); toast(w.bt ? (st.netz ? 'Bluetooth eingerichtet.' : 'Gemerkt. Der Server ist zurzeit nicht erreichbar.') : 'Bluetooth entfernt.'); } catch (e) { toast(e.message, 'fehler'); }
   UI.neuZeichnen();

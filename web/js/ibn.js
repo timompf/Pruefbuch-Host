@@ -70,8 +70,8 @@ function zentraleHtml(a) {
   const vor = VB.zentraleVorwahl(zk ? { ...a, modell: zk.typ } : a, typOptionen({ kat: 'zentrale', unterart: 'Zentrale', hersteller: a.hersteller || '' }).flatMap(g => g.werte.map(w => w[0])));
   return `<fieldset class="feld breit" id="ib-zentrale"><legend>Zentrale <small class="mut">${vor.ztyp || vor.ztypfrei ? '(aus der Anlage vorbelegt – bitte prüfen)' : '(Pflicht bei neuer Anlage)'}</small></legend><div class="raster">${felder([
     ['zhersteller', 'Hersteller', 'auswahl', { werte: geraetHersteller, pflicht: true }],
-    ['ztyp', 'Zentralentyp', 'auswahl', { nach: { feld: 'zhersteller', optionen: ({ zhersteller }) => typOptionen({ kat: 'zentrale', unterart: 'Zentrale', hersteller: zhersteller }) } }],
-    ['ztypfrei', 'anderer Typ (Freitext)', 'text', { max: 60 }]], vor, 'zt-')}</div>
+    ['ztyp', 'Zentralentyp', 'auswahl', { optional: 'dieser oder ein anderer Typ nötig', nach: { feld: 'zhersteller', optionen: ({ zhersteller }) => typOptionen({ kat: 'zentrale', unterart: 'Zentrale', hersteller: zhersteller }) } }],
+    ['ztypfrei', 'anderer Typ', 'text', { max: 60, optional: 'wenn nicht in der Liste' }]], vor, 'zt-')}</div>
     <p class="feldhinweis" id="zt-hinweis" aria-live="polite"></p><div id="zt-teile"></div><button type="button" class="b klein" id="zt-teilneu">＋ Bestandteil</button></fieldset>`;
 }
 function zentraleBinden(d) {
@@ -90,7 +90,7 @@ function startrecht(v, a, auftrag) {
   toast(F.startText(v, a), 'fehler'); return null;
 }
 /** Feld „Auftrag“ der Startdialoge; nur zugewiesen: Pflicht, der einzige ist vorgewählt */
-const auftragFeld = R => [['auftrag', R.pflicht ? 'Auftrag' : 'Auftrag (optional)', 'wahl', { werte: R.AU.map(x => [x.id, `${x.nummer || ''} · ${x.titel || ''}`]), pflicht: R.pflicht, std: R.pflicht && R.AU.length === 1 ? R.AU[0].id : '' }]];
+const auftragFeld = R => [['auftrag', 'Auftrag', 'wahl', { werte: R.AU.map(x => [x.id, `${x.nummer || ''} · ${x.titel || ''}`]), pflicht: R.pflicht, optional: 'leer: interner Auftrag', std: R.pflicht && R.AU.length === 1 ? R.AU[0].id : '' }]];
 /** Beginn in der Zukunft: möglich, aber meist ein Tippfehler – einmal nachfragen */
 const tagFrage = (d, datum) => bestaetigen(d, inZukunft(datum, heute()) ? `Das Datum ${de(datum)} liegt in der Zukunft.` : '');
 export async function ibnStarten(aid, vor0 = {}) {
@@ -178,7 +178,7 @@ export async function aenderungStarten(aid, vor = {}) {
   if (laeuft) { toast('Für diese Anlage läuft schon ein Vorgang – er wird geöffnet.'); location.hash = `#/${F.ibnArt(laeuft.art) ? 'ibn' : 'pruefung'}/${laeuft.id}/${F.ibnArt(laeuft.art) ? 'anlage' : ''}`; return laeuft.id; }
   const R = startrecht('aenderung', a, vor.auftrag); if (!R) return null;
   const AG = WA.startAngebot(aid, F.AENDERUNG, vor.auftrag);
-  const ok = await dialog('Anlagenänderung anlegen', `${anleitungLink('bedienung-inbetriebnahme')}<p class="mut">${esc(F.anlageTitel(a))}</p>${AG.html}<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }], ['titel', 'Was wird geändert?', 'text', { max: 120, platz: 'z. B. Netzteil getauscht, Ring erweitert' }], ...(R.pflicht ? auftragFeld(R) : [])], { datum: heute(), techniker: S.benutzer.name })}</div>
+  const ok = await dialog('Anlagenänderung anlegen', `${anleitungLink('bedienung-inbetriebnahme')}<p class="mut">${esc(F.anlageTitel(a))}</p>${AG.html}<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }], ['titel', 'Was wird geändert?', 'text', { pflicht: true, max: 120, platz: 'z. B. Netzteil getauscht, Ring erweitert' }], ...(R.pflicht ? auftragFeld(R) : [])], { datum: heute(), techniker: S.benutzer.name, titel: vor.titel || '' })}</div>
     <p class="mut klein">Die Änderungen entstehen im Entwurf des Vorgangs (Reiter „Anlagendaten erfassen“) und gehen beim Abschluss in die Anlage.</p>`, {
     okText: 'Anlegen', ...AG.opt, beiOk: d => { pflicht(d); const x = lesen(d); tagFrage(d, x.datum); const id = speichere('pruefung', null, { anlage: aid, art: F.AENDERUNG, titel: x.titel || '', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ...(vor.auftrag || x.auftrag ? { auftrag: vor.auftrag || x.auftrag } : {}) });
       vorgangAuftragSichern('pruefung', id); ringeInVorgang(id); startenBeimAnlegen('pruefung', id, x.datum); return id; }
@@ -557,7 +557,7 @@ A.ibVorschau = () => { const q = hol(PID); if (!F.anfrageGesperrt(q)) autoAbglei
 /** Rückfrage zum Abbruch (30.12.2026): je Knopf eine Zeile mit seiner Folge. „Abbrechen“ steht nie allein – das schließt sonst überall nur das Fenster */
 A.ibVerwerfen = async () => {
   const id = PID, art = hol(id).art;
-  const g = await dialog(`${art} abbrechen?`, `${folgenHtml([['anders', 'Später fortsetzen', `${art} bleibt offen`, 'steht als „pausiert“ in „Mein Bereich“'], ['weg', `${art} abbrechen`, 'Zählt nicht, die Anlage bleibt unverändert', 'Eingaben bleiben gespeichert und lassen sich wieder aufnehmen']])}${felder([['grund', 'Grund für den Abbruch (freiwillig)', 'text', { max: 200 }]])}`, {
+  const g = await dialog(`${art} abbrechen?`, `${folgenHtml([['anders', 'Später fortsetzen', `${art} bleibt offen`, 'steht als „pausiert“ in „Mein Bereich“'], ['weg', `${art} abbrechen`, 'Zählt nicht, die Anlage bleibt unverändert', 'Eingaben bleiben gespeichert und lassen sich wieder aufnehmen']])}${felder([['grund', 'Grund für den Abbruch', 'text', { max: 200, optional: true }]])}`, {
     gefahr: true, beiOk: d => ({ grund: lesen(d).grund || '–' }),
     knoepfe: `<button type="button" class="b" data-zu>Weiter bearbeiten</button><button class="b" value="pause">Später fortsetzen</button><button class="b gefahr" value="ok">${esc(art)} abbrechen</button>` });
   if (!g) return; if (g === 'pause') { await A.ibSpaeter(); return; }

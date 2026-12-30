@@ -1,7 +1,7 @@
 // BMA Servicebuch – Oberfläche der Steuermatrix (Lastenheft 16.12.2026, 3.3 B3). Zwei Orte:
 // Anlage › Anlagentechnik › Steuermatrix (Ansicht und Simulation; Bearbeiten nur im Vorgang bzw. mit „ohne Vorgang ändern“) und
 // im Vorgang (IBN, Anlagenänderung) Reiter „Anlagendaten erfassen“ › Steuermatrix mit Bearbeiten im Entwurf (el_sm_<id>, Übernahme beim Abschluss).
-import { A, UI, $, $$, esc, escz, zeilenFeld, uid, dialog, toast } from './kern.js';
+import { A, UI, $, $$, esc, escz, zeilenFeld, uid, dialog, toast, optMarke } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
@@ -77,14 +77,14 @@ async function zuordnungDialog(z = null, vor = {}) {
   const berFeld = b => `<span class="sm-feld"><input class="sm-von kurz" inputmode="numeric" value="${esc(b?.von ?? '')}" aria-label="Bereich von" data-i="smMgPruef"> bis <input class="sm-bis kurz" inputmode="numeric" value="${esc(b?.bis ?? '')}" aria-label="Bereich bis" data-i="smMgPruef"><button type="button" class="b mini ohnerand" data-a="smFeldWeg" aria-label="entfernen">×</button></span>`;
   const freiFeld = f => `<span class="sm-feld"><input class="sm-nr kurz" value="${esc(f?.nr ?? '')}" aria-label="Nummer" maxlength="20"> <input class="sm-text" value="${esc(f?.text ?? '')}" aria-label="Text" maxlength="120" placeholder="Text"><button type="button" class="b mini ohnerand" data-a="smFeldWeg" aria-label="entfernen">×</button></span>`;
   const r = await dialog(z ? 'Zuordnung bearbeiten' : 'Zuordnung anlegen', `
-    <fieldset class="feld breit"><legend>① Steuerungen</legend><input type="search" id="sm-such" placeholder="Steuerung suchen …" data-i="smSuche" aria-label="Steuerungen suchen">
+    <fieldset class="feld breit"><legend>① Steuerungen *</legend><input type="search" id="sm-such" placeholder="Steuerung suchen …" data-i="smSuche" aria-label="Steuerungen suchen">
       <div id="sm-steuer" class="sm-steuer">${S_.map(s => `<label class="check" data-name="${esc((s.gruppe + ' ' + (s.art || '')).toLowerCase())}"><input type="checkbox" data-sm-st="${esc(s.id)}" ${(x.steuer || []).includes(s.id) ? 'checked' : ''}> ${esc(s.gruppe || '')} <small class="mut">${esc(s.art || '')}</small></label>`).join('')}</div></fieldset>
-    <fieldset class="feld breit"><legend>② Auslöser</legend><label class="feld"><span>Art</span><select id="sm-art" data-c="smArt">${Object.entries(SM.AUSLOESER).map(([k, n]) => `<option value="${k}" ${x.art === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+    <fieldset class="feld breit"><legend>② Auslöser *</legend><label class="feld"><span>Art</span><select id="sm-art" data-c="smArt">${Object.entries(SM.AUSLOESER).map(([k, n]) => `<option value="${k}" ${x.art === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <div data-fuer="mg"><div><span class="mut">Meldegruppen:</span> <span id="sm-mg-liste">${(x.mg || []).map(mgFeld).join('')}</span> <button type="button" class="b klein" data-a="smMgPlus">＋ Meldegruppe</button></div>
         <div><span class="mut">Bereiche:</span> <span id="sm-ber-liste">${(x.bereiche || []).map(berFeld).join('')}</span> <button type="button" class="b klein" data-a="smBerPlus">＋ Bereich</button></div>
         <div class="sm-bed"><span class="mut">Bedingung:</span> ${Object.entries(SM.BEDINGUNGEN).map(([k, n]) => `<label class="check"><input type="radio" name="sm-bed" value="${k}" ${(x.bedingung || 'jeder') === k ? 'checked' : ''}> ${esc(n)}</label>`).join(' ')}</div></div>
       <div data-fuer="andere"><div id="sm-import">${''}</div><div><span class="mut">Nummer und Text:</span> <span id="sm-frei-liste">${(x.frei || []).map(freiFeld).join('')}</span> <button type="button" class="b klein" data-a="smFreiPlus">＋ Auslöser</button></div></div>
-      <div class="raster"><label class="feld"><span>Verzögerung (s)</span><input id="sm-verz" inputmode="numeric" value="${esc(x.verz ?? '')}" class="kurz"></label><label class="feld"><span>Bemerkung</span>${zeilenFeld('id="sm-bem" maxlength="200"', x.bem)}</label></div></fieldset>`, {
+      <div class="raster"><label class="feld"><span>Verzögerung (s)${optMarke('leer: sofort')}</span><input id="sm-verz" inputmode="numeric" value="${esc(x.verz ?? '')}" class="kurz"></label><label class="feld"><span>Bemerkung</span>${zeilenFeld('id="sm-bem" maxlength="200"', x.bem)}</label></div></fieldset>`, {
     breit: true, okText: 'Übernehmen',
     beiOk: d => {
       const n = v => { const i = parseInt(String(v).trim(), 10); return Number.isFinite(i) && i >= 0 ? i : null; }, art = $('#sm-art', d).value;

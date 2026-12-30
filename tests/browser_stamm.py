@@ -63,7 +63,8 @@ try:
             pg.select_option("dialog[open] #au-kontakt-wahl", label=pg.locator("dialog[open] #au-kontakt-wahl option", has_text="Frau Kurz").inner_text())
             pg.click('dialog[open] [data-a="auKontaktDazu"]')
             L.pruefe("Bauleitung" in pg.inner_text("dialog[open] #au-kontakte"), "gewählter Ansprechpartner mit Funktion im Auftrag", pg.inner_text("dialog[open] #au-kontakte"))
-            ok(pg); warte(pg, "!document.querySelector('dialog[open] #f-nummer')")
+            ok(pg); pg.wait_for_timeout(300); ok(pg)   # zweiter Klick: Rückfrage „Kein Techniker eingetragen“
+            warte(pg, "!document.querySelector('dialog[open] #f-nummer')")
             au = [x for x in pg.evaluate("async () => { const m = await import('./js/speicher.js'); return JSON.parse(JSON.stringify(m.liste('auftrag'))); }") if x.get("nummer") == "A-88"]
             L.pruefe(au and au[0].get("kunde") == "kC" and au[0].get("kontakte", [{}])[0].get("funktion") == "Bauleitung" and not au[0].get("ansprechpartner"),
                      "Auftrag: Kunde C (nicht mit dem Objekt verbunden) und Ansprechpartner mit Funktion gespeichert", au)

@@ -1,6 +1,6 @@
 // BMA Servicebuch – Abschluss einer Inbetriebnahme beim Projektleiter anfragen (30.12.2026): Kasten im Bericht, Dialoge, Karten in „Mein Bereich“.
 // Regeln: abschlussanfrage.js, am Server abschlussanfrage_regeln.
-import { A, UI, esc, escz, de, heute, jetztIso, uid, dialog, toast } from './kern.js';
+import { A, UI, esc, escz, de, heute, jetztIso, uid, dialog, toast, optMarke } from './kern.js';
 import { S, hol, liste, speichere, istLokal } from './speicher.js';
 import * as F from './fach.js';
 import * as AF from './abschlussanfrage.js';
@@ -45,7 +45,7 @@ export function knoepfe(p) {
 export async function anfragen(p, punkte) {
   const e = empfaengerVon(p), wer = e.art === 'person' ? `<b>${esc(e.name)}</b> (Projektleiter) prüft und schließt ab.` : e.art === 'admin' ? 'Ein Administrator prüft und schließt ab.' : 'Ein Projektleiter prüft und schließt ab.';
   const w = await dialog('Abschluss anfragen', `<p id="ab-wer">${wer}</p>${punkte.length ? `<div class="hinweis" id="ab-offen"><b>Noch offen</b><ul>${punkte.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
-    <label class="feld breit"><span>Hinweis an den Projektleiter${punkte.length ? ' *' : ' (optional)'}</span><textarea id="ab-hinweis" rows="4" maxlength="2000"${punkte.length ? ' required' : ''}>${esc(p.abschlussBem || '')}</textarea></label>
+    <label class="feld breit"><span>Hinweis an den Projektleiter${punkte.length ? ' *' : optMarke()}</span><textarea id="ab-hinweis" rows="4" maxlength="2000"${punkte.length ? ' required' : ''}>${esc(p.abschlussBem || '')}</textarea></label>
     <p class="mut klein">Bis zur Entscheidung ist die Inbetriebnahme gesperrt. Du kannst die Anfrage zurückziehen.</p>`, { okText: 'Anfragen', gefahr: false, start: '#ab-hinweis',
     beiOk: d => { const f = d.querySelector('#ab-hinweis'), h = f.value.trim(); if (punkte.length && !h) { f.focus(); throw new Error('Bitte einen Hinweis eintragen: Es sind noch Punkte offen.'); } return { h }; } });
   if (!w || hol(p.id)?.status !== 'laufend') return;

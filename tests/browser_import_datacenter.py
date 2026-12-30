@@ -15,7 +15,7 @@ try:
     with sync_playwright() as p:
         b, pg = browser(U, p, breite=1280)
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("h1")
-        pg.evaluate("async () => { (await import('./js/ibn.js')).aenderungStarten('a1'); }"); pg.wait_for_selector("dialog[open]"); ok(pg)
+        pg.evaluate("async () => { (await import('./js/ibn.js')).aenderungStarten('a1'); }"); pg.wait_for_selector("dialog[open]"); pg.fill("dialog[open] #f-titel", "Probe"); ok(pg)
         warte(pg, "/phase-|#\\/ibn\\//.test(location.hash)"); pg.wait_for_selector("#ia-reiter")
         pid = pg.evaluate("location.hash.match(/phase-([^/?]+)/)?.[1] || location.hash.split('/')[2]")
         reiter_klicken(pg, '#ia-reiter [data-r="mg"]'); pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", DATEI)

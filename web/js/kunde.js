@@ -1,7 +1,8 @@
 // BMA Servicebuch – Kundenseite (seit 1.5.5): Stammdaten, weitere Adressen (z. B. Rechnungsadresse), Ansprechpartner mit Firma, Position und
 // Kontaktdaten, Objekte mit ihren Anlagen. Adressen und Ansprechpartner stehen im Auftrag zur Auswahl (Ansprechpartner, Rechnungsadresse).
 import { seitenName } from './appleiste.js';
-import { A, UI, $, $$, esc, escz, de, dialog, felder, lesen, pflicht, frage, sortDe, toast, mehrzahl, heute, karteKnopf } from './kern.js';
+import { A, UI, $, $$, esc, escz, de, dialog, felder, lesen, pflicht, frage, sortDe, toast, mehrzahl, heute, karteKnopf, optMarke } from './kern.js';
+import * as TZ from './terminzeit.js';
 import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as VS from './vorschlaege.js';
@@ -37,7 +38,7 @@ export function kundeAnsicht(el, kid) {
   // Befunde Teil E vom 18.12.2026 (E8): Stand des Kunden im Kopf – offene Mängel und Aufträge, nächster Termin; darunter die offenen Aufträge.
   const nMg = [...AnIds].reduce((n, id) => n + F.offeneMaengel(id).length, 0);
   const AU = F.offeneAuftraege().filter(au => F.auftragskundeVon(au)?.id === kid).sort((x, y) => sortDe(y.datum, x.datum) || sortDe(x.nummer, y.nummer));
-  const te = liste('termin', x => AnIds.has(x.anlage) && !x.erledigt && x.datum >= heute()).sort((x, y) => sortDe(x.datum, y.datum))[0], teA = te && hol(te.anlage);
+  const nT = TZ.naechsterAn(AnIds), te = nT?.t, teA = nT?.a;
   // Kopf im Raster, Objekte und Ansprechpartner als Liste mit Einzelheiten (Entwurf 2026-12-25-stammseiten-raster-design.md)
   const Obj = G.filter(g => g.o), alleAn = G.flatMap(g => g.An).filter((a, i, L) => L.findIndex(x => x.id === a.id) === i), mitMg = alleAn.filter(a => F.offeneMaengel(a.id).length);
   const KK = SS.kundeKontakte(k), OK = Obj.flatMap(g => SS.objektKontakte(g.o).map(c => ({ c, o: g.o })));
@@ -62,7 +63,7 @@ export function kundeAnsicht(el, kid) {
       ${kachel({ n: nMg, name: nMg === 1 ? 'Offener Mangel' : 'Offene Mängel', unter: nMg ? esc(mitMg.slice(0, 2).map(bez).join(' · ') + (mitMg.length > 2 ? ' · …' : '')) : 'keine', warn: nMg > 0, ...(mitMg.length === 1 ? { href: `#/anlage/${mitMg[0].id}/maengel` } : { ziel: 'kd-objekte' }) })}
       ${kachel({ n: AU.length, name: AU.length === 1 ? 'Offener Auftrag' : 'Offene Aufträge', unter: AU.length ? esc(AU.slice(0, 2).map(au => au.nummer || au.titel || 'Auftrag').join(' · ') + (AU.length > 2 ? ' · …' : '')) : 'keine', ...(AU.length ? { ziel: 'kd-auftraege' } : {}) })}
       ${kachel({ n: VA.filter(a => a.vertrag !== F.OHNE_VERTRAG).length, name: 'Verträge', unter: `an ${mehrzahl(nAn, 'Anlage', 'Anlagen')}`, ziel: 'kd-objekte' })}
-      ${kachel({ name: 'Nächster Termin', unter: te ? `<span class="da">${esc(de(te.datum))}${teA ? ' · ' + esc(bez(teA)) : ''}</span>` : 'keiner geplant', ...(te ? { href: `#/anlage/${te.anlage}/termine` } : {}) })}</div>
+      ${kachel({ name: 'Nächster Termin', unter: te ? `<span class="da">${esc(TZ.terminKurz(te))}${teA ? ' · ' + esc(bez(teA)) : ''}</span>` : 'keiner geplant', ...(te ? { href: `#/anlage/${teA.id}/termine` } : {}) })}</div>
     ${k.notiz && lang ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}${istHandy() ? '' : adressen}</div>
     ${VS.hinweisHtml(kid, ...G.map(g => g.o?.id))}
     <section class="karte ld-karte" id="kd-objekte"><div class="titelzeile"><h2>Objekte und Anlagen</h2>${edO ? '<button class="b klein" data-a="kdObjektVerbinden">Objekt verbinden</button>' : ''}</div>
@@ -105,7 +106,7 @@ A.kdObjektVerbinden = async () => (await import('./objekt.js')).verbindenDialog(
 A.kdAdresse = async el => {
   const k = hol(KID), L = [...(k.adressen || [])], i = el.dataset.i === undefined ? -1 : +el.dataset.i, w = i >= 0 ? L[i] : { art: 'Rechnungsadresse' };
   const r = await dialog(i >= 0 ? 'Adresse bearbeiten' : 'Weitere Adresse', `<div class="raster">${felder([['art', 'Art', 'wahl', { werte: ADRESSARTEN, pflicht: true }], ['name', 'Name / Firma', 'text', { pflicht: true, max: 120 }],
-    ['strasse', 'Straße und Hausnummer', 'text', { max: 120 }], ['plz', 'PLZ', 'text', { max: 10 }], ['ort', 'Ort', 'text', { max: 80 }], ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 300 }]], w)}</div>`, {
+    ['strasse', 'Straße und Hausnummer', 'text', { max: 120, pflicht: true, altleer: i >= 0 }], ['plz', 'PLZ', 'text', { max: 10, pflicht: true, altleer: i >= 0 }], ['ort', 'Ort', 'text', { max: 80, pflicht: true, altleer: i >= 0 }], ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 300 }]], w)}</div>`, {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => { pflicht(d); const x = lesen(d); if (i >= 0) L[i] = x; else L.push(x); VS.stammSpeichern('kunde', KID, { adressen: L }, { namen: { adressen: 'Weitere Adressen' } }); }
   });

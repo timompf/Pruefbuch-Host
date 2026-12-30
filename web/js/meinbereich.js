@@ -2,6 +2,8 @@
 // Abschnitte: Meine nächsten Termine · Dringend · Meine Aufträge (je Auftrag eine Zeile; Suche, Filter Stand und Art) · Meine fälligen Wartungen · Meine Kunden.
 // Die Auswahl rechnet meinliste.js (rein); „mein“ = Name gehört zu meinen Namen (Konto, Person, Aliase; personen.js).
 import { A, UI, $, esc, de, heute, karteKnopf } from './kern.js';
+import * as TZ from './terminzeit.js';
+import * as AR from './arbeiten.js';
 import { anleitungLink } from './wiki.js';
 import { meinNotdienstHtml } from './notdiensthinweise.js';
 import { updateKarte, updateHolen } from './updates.js';
@@ -51,7 +53,7 @@ function auftragZiel(x) {
   return `#/auftrag/${encodeURIComponent(x.auftrag)}`;
 }
 function terminZiel(t) {
-  if (t.auftrag && hol(t.auftrag)) return `#/auftrag/${encodeURIComponent(t.auftrag)}`;      // Auftragskette Stufe 1: ein Termin öffnet das Auftragsblatt
+  const au = AR.arbeitenVon(t).find(a => !a.erledigt && hol(a.auftrag))?.auftrag; if (au) return `#/auftrag/${encodeURIComponent(au)}`;      // Auftragskette Stufe 1: ein Termin öffnet das Auftragsblatt
   if (t.anlage && hol(t.anlage)) return `#/anlage/${encodeURIComponent(t.anlage)}/termine`;
   return '#/kalender';
 }
@@ -65,7 +67,7 @@ const gesehen = () => { try { return HE.gesehenLesen(localStorage.getItem(HE.GES
 function heuteHtml(D) {
   const AU = D.auftraege.filter(x => x.auftrag && !x.intern).map(x => hol(x.auftrag)).filter(Boolean), ketten = {}, L = [];
   for (const au of AU) { const P = phasenVon(au.id), a = hol(au.anlage), o = F.objektVon(a); ketten[au.id] = ketteVon(au, P); L.push({ id: au.id, nummer: au.nummer, titel: au.titel, objekt: o?.name || (a ? F.anlageTitel(a, true) : ''), ort: F.anschrift(o), stand: ablaufstandVon(au, P) }); }
-  const KA = HE.heuteKarten({ termine: D.termine, auftraege: L, ketten, heute: heute(), gesehen: gesehen() });
+  const KA = HE.heuteKarten({ termine: D.termine.flatMap(t => AR.arbeitenVon(t).filter(a => a.auftrag && !a.erledigt).map(a => ({ ...TZ.amNaechstenTag(t), auftrag: a.auftrag }))), auftraege: L, ketten, heute: heute(), gesehen: gesehen() });
   return `<section class="karte mein-teil" data-teil="heute" id="mein-heute"><div class="mein-kopf"><h2>Heute${KA.length ? ` <span class="zaehler">${KA.length}</span>` : ''}</h2>${F.startKnopf('wartung') || F.startKnopf('inspektion') ? '<button type="button" class="b klein" data-a="meWartung" title="Anlage suchen und die Wartung beginnen">Wartung starten</button>' : ''}</div>
     ${KA.length ? KA.map(k => { const href = `#/auftrag/${encodeURIComponent(k.auftrag)}${k.ziel ? '/' + esc(k.ziel) : ''}`;
       return `<article class="heute-karte" data-zeilenklick="heuteAuf" data-auftrag="${esc(k.auftrag)}" data-ziel="${esc(href)}">
@@ -108,10 +110,10 @@ async function sicherungHolen() {
 }
 export function meinBereichAnsicht(el) {
   const D = daten();
-  const offenT = new Set(D.termineOffen), TE = [...D.termineOffen, ...D.termine];
-  const termine = TE.length ? `<ul class="mein-liste">${TE.map(t => { const a = hol(t.anlage), au = t.auftrag && hol(t.auftrag);
-    return zeile(`<b>${esc(de(t.datum))}${t.bisDatum > t.datum ? ' bis ' + esc(de(t.bisDatum)) : ''}${t.zeit ? ' ' + esc(t.zeit) : ''}</b> <a href="${terminZiel(t)}">${esc(t.art || t.titel || 'Termin')}</a>${offenT.has(t) ? ' <span class="marke gelb">nicht erledigt</span>' : ''}
-      <br><small class="mut">${a ? esc(F.anlageTitel(a)) : esc(t.titel || '')}${au ? ' · Auftrag ' + esc(au.nummer || '') : ''}</small>`, `data-termin="${esc(t.id)}"`); }).join('')}</ul>` : leer('Keine Termine ab heute.');
+  const FO = TZ.folgen(), offenT = new Set(D.termineOffen), TE = [...D.termineOffen, ...D.termine];
+  const termine = TE.length ? `<ul class="mein-liste">${TE.map(t => { 
+    return zeile(`<b>${TZ.terminZeitHtml(t)}</b> <a href="${terminZiel(t)}">${esc(TZ.terminOrt(t))}</a>${TZ.folgeMarke(t, FO)}${offenT.has(t) ? ' <span class="marke gelb">nicht erledigt</span>' : ''}
+      <small class="ta-liste">${TZ.arbeitenHtml(t, { links: true })}</small>`, `data-termin="${esc(t.id)}"`); }).join('')}</ul>` : leer('Keine Termine ab heute.');
   const [dl, dk] = begrenzt('dringend', D.dringend), [wl, wk] = begrenzt('wartungen', D.wartungen);
   const dringend = D.dringend.length ? `<ul class="mein-liste">${dl.map(d => { const b = d.bezug || {}, W = d.art === 'wartung';
     return zeile(`<a href="${dringendZiel(d)}">${esc(W ? d.titel : [b.nummer, d.titel].filter(Boolean).join(' '))}</a> ${prioMarke(d.prio)}

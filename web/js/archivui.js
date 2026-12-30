@@ -1,6 +1,6 @@
 // BMA Servicebuch – Archiv für Gelöschtes (30.12.2026, nur Administrator, nur am Server): Einstellungen › Server & Sicherung › „Archiv“ und „Aufbewahrung“, Hinweis in „Mein Bereich“.
 // Ablauf Papierkorb → Archiv → Frist abgelaufen → Bestätigung → endgültig weg. Fristen und Prüfungen macht der Server (lib/archiv.py, lib/archivdienst.py).
-import { A, UI, $, esc, de, komma, dialog, frage, toast, mehrzahl, herunterladen } from './kern.js';
+import { A, UI, $, esc, de, komma, dialog, frage, toast, mehrzahl, herunterladen, optMarke } from './kern.js';
 import { S, speichere, api, abgleich } from './speicher.js';
 import * as F from './fach.js';
 import { anleitungA } from './wiki.js';
@@ -87,7 +87,7 @@ A.arVorzeitig = async el => {
 A.arZuruecknehmen = async el => { if (await frage('Löschung zurücknehmen', [['bleibt', 'Bleibt im Archiv', 'Alles, was dafür vorgemerkt war']], 'Zurücknehmen')) tun(() => post('zuruecknehmen', { lauf: +el.dataset.lauf }), 'Löschung zurückgenommen.'); };
 
 // ---------------------------------------------------------------- Export
-const kennwortFeld = '<label class="feld breit"><span>Kennwort für die ZIP-Datei (optional)</span><input id="ar-kennwort" type="password" autocomplete="new-password" maxlength="100"><small class="mut">Mindestens 10 Zeichen. Öffnen mit 7-Zip oder WinRAR</small></label>';
+const kennwortFeld = '<label class="feld breit"><span>Kennwort für die ZIP-Datei${optMarke()}</span><input id="ar-kennwort" type="password" autocomplete="new-password" maxlength="100"><small class="mut">Mindestens 10 Zeichen. Öffnen mit 7-Zip oder WinRAR</small></label>';
 const kennwort = d => { const k = $('#ar-kennwort', d).value; if (k && k.length < 10) throw new Error('Das Kennwort braucht mindestens 10 Zeichen.'); return k; };
 async function exportieren(daten, name = '') {
   toast('Export wird erstellt …');

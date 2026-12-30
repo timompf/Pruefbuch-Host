@@ -6,6 +6,7 @@ import { inZukunft, mangelWiderspruch } from './angaben.js';
 import * as PERG from './pruefergebnis.js';
 import * as RF from './reihenfolge.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
+import * as AR from './arbeiten.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import * as NU from './notizenui.js';
@@ -62,12 +63,12 @@ export async function pruefungStarten(aid, art) {
   if (!arten.length) { toast(F.startText('wartung', a), 'fehler'); return; }
   const nurAuftrag = arten.map(x => F.startAuswahl(F.PRUEF_TAET[x] || 'wartung', a)).find(x => x.pflicht);      // nur zugewiesen: die Prüfung gehört in den zugewiesenen Auftrag
   const jj = new Date().getFullYear(), qj = quartalVon(heute());
-  const termin = liste('termin', t => t.anlage === aid && !t.erledigt && F.terminMitQuartal(t.art) && +t.jahr === jj).sort((x, y) => Math.abs(x.quartal - qj) - Math.abs(y.quartal - qj))[0];
+  const termin = F.terminTeile({ anlage: aid, pruefung: true }).filter(t => !t.erledigt && +t.jahr === jj).sort((x, y) => Math.abs(x.quartal - qj) - Math.abs(y.quartal - qj))[0];
   const w = { art: arten.includes('Wartung') ? 'Wartung' : arten[0], jahr: String(jj), quartal: String(termin?.quartal || qj), datum: heute(), techniker: S.benutzer.name };
   const ok = await dialog('Prüfung starten', `${anleitungLink('bedienung-wartung')}<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['art', 'Art', 'wahl', { werte: arten, pflicht: true }],
     ['jahr', 'Vertragsjahr', 'wahl', { werte: [jj - 1, jj, jj + 1].map(String), pflicht: true }], ['quartal', 'Quartal dieser Arbeit', 'wahl', { werte: ['1', '2', '3', '4'], pflicht: true }],
     ['datum', 'Wartungstag', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }],
-    ...(nurAuftrag ? [['auftrag', 'Auftrag', 'wahl', { werte: nurAuftrag.AU.map(x => [x.id, `${x.nummer || ''} · ${x.titel || ''}`]) }]] : [])], { ...w, auftrag: nurAuftrag?.AU.length === 1 ? nurAuftrag.AU[0].id : '' })}</div>
+    ...(nurAuftrag ? [['auftrag', 'Auftrag', 'wahl', { pflicht: true, werte: nurAuftrag.AU.map(x => [x.id, `${x.nummer || ''} · ${x.titel || ''}`]) }]] : [])], { ...w, auftrag: nurAuftrag?.AU.length === 1 ? nurAuftrag.AU[0].id : '' })}</div>
     ${termin ? `<p class="mut">Geplanter Termin: Q${termin.quartal}/${termin.jahr} ${de(termin.datum)}</p>` : ''}`, {
     okText: 'Starten', beiOk: d => {
       pflicht(d); const x = lesen(d);
@@ -320,7 +321,7 @@ export function melderSetzen(pid, key, e, { ts = jetztIso(), quelle = '', bem, e
 /** Mängel dieser Prüfung an einem Melder (nr gesetzt) bzw. an der ganzen Gruppe, noch offen */
 const eigeneMaengel = (pid, mg, nr = null) => liste('mangel', x => x.pruefung === pid && F.istOffen(x) && +x.bezug?.mg === +mg && (nr === null ? x.bezug?.typ === 'gruppe' : x.bezug?.typ === 'melder' && +x.bezug.nr === +nr));
 const mangelWeg = L => L.forEach(x => speichere('mangel', x.id, { status: 'geloescht', geloescht: { datum: heute(), von: S.benutzer.name, grund: 'In der Prüfung zurückgenommen' } }));
-const bemDialog = (titel, bem = '', hinweis = '') => dialog(titel, `${hinweis ? `<p class="mut">${esc(hinweis)}</p>` : ''}<div class="raster">${felder([['bem', 'Bemerkung', 'textlang', { zeilen: 3, max: 500 }]], { bem }, 'mb-')}</div>`, { beiOk: d => ({ bem: (lesen(d).bem || '').trim() }) });
+const bemDialog = (titel, bem = '', hinweis = '') => dialog(titel, `${hinweis ? `<p class="mut">${esc(hinweis)}</p>` : ''}<div class="raster">${felder([['bem', hinweis.startsWith('Warum') ? 'Begründung' : 'Bemerkung', 'textlang', { zeilen: 3, max: 500 }]], { bem }, 'mb-')}</div>`, { beiOk: d => ({ bem: (lesen(d).bem || '').trim() }) });
 function unsicherWeg(pid, key) { const [mg, nr] = key.split('/'), u = hol(pid)['u_' + mg]; if (u?.[nr]) { const n = { ...u }; delete n[nr]; speichere('pruefung', pid, { ['u_' + mg]: n }); } }
 /** Ergebnis eines Melders setzen (Wartung, Inbetriebnahme, Meldertausch) – mit allem, was dazugehört.
     mitDialog (Menü): „Mangel“ öffnet die Mangelaufnahme, „nicht möglich“ fragt nach einer Bemerkung. Ohne (einfacher Klick): kein Fenster;
@@ -612,7 +613,7 @@ A.prAbbrechen = async () => {
   const p = hol(PID);
   // der Stand bleibt als „abgebrochen“ erhalten, zählt aber nicht (Quartal, Prüfzyklus)
   const g = await dialog('Prüfung abbrechen', `${folgenHtml([['bleibt', 'Bleibt gespeichert', 'Bisherige Eingaben und aufgenommene Mängel'], ['weg', 'Zählt nicht', 'Quartal und Melder gelten nicht als geprüft'], ['achtung', 'Endgültig', 'Diese Prüfung lässt sich später nicht fortsetzen'],
-    F.ueDa(hol(p.anlage)) && !p.ue?.ohne && (p.ueab || []).some(z => !z.an) && ['vorher', 'Wieder anmelden', 'Die Übertragungseinrichtung (ÜE) ist noch abgemeldet']])}${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Prüfung abbrechen', abbrechen: 'Weiter prüfen', beiOk: d => lesen(d).grund || '–' });
+    F.ueDa(hol(p.anlage)) && !p.ue?.ohne && (p.ueab || []).some(z => !z.an) && ['vorher', 'Wieder anmelden', 'Die Übertragungseinrichtung (ÜE) ist noch abgemeldet']])}${felder([['grund', 'Grund', 'text']])}`, { okText: 'Prüfung abbrechen', abbrechen: 'Weiter prüfen', beiOk: d => lesen(d).grund || '–' });
   if (!g) return;
   speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } }); vorgangBeenden('pruefung', PID); internerAuftragFertig(PID);
   location.hash = F.echterAuftrag(p) ? `#/auftrag/${p.auftrag}/phase-${p.id}` : `#/anlage/${p.anlage}/pruefungen`;   // im Auftrag bleiben
@@ -670,8 +671,10 @@ A.prAbschliessen = async () => {
   const did = await pruefprotokollAblegen(p.id, { notiz: inRev(p) ? 'Revision der Prüfung' : '' });
   termineErledigen('vorgang', p.id);
   vorgangBeenden('pruefung', p.id); vorgangAlleBeenden('pruefung', p.id); internerAuftragFertig(p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C), bei eigenständiger Prüfung auch fremde offene
-  if (p.termin && hol(p.termin)) speichere('termin', p.termin, { erledigt: true });
-  for (const t of F.quartalsTermine(a.id, p.jahr, p.quartal)) speichere('termin', t.id, { erledigt: true });
+  // nur die Wartung bzw. Inspektion dieser Anlage; andere Arbeiten desselben Termins bleiben offen (30.12.2026)
+  const abhaken = (t, w) => { const f = AR.erledigen(t, w); if (Object.keys(f).length) speichere('termin', t.id, f); };
+  if (p.termin && hol(p.termin)) abhaken(hol(p.termin), { anlage: a.id, pruefung: true });
+  for (const t of F.quartalsTermine(a.id, p.jahr, p.quartal)) abhaken(t, { ids: F.quartalsArbeiten(t, a.id, p.jahr, p.quartal).map(x => x.id) });
   toast('Prüfung abgeschlossen.' + (neu.length ? ` ${mehrzahl(neu.length, 'Mangel', 'Mängel')} angelegt.` : ''));
   UI.neuZeichnen();
   if (did) await (await import('./dokumenteditor.js')).unterschreiben(did);   // Unterschriftsfrage; später nachholbar

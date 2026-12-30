@@ -3,9 +3,11 @@
 // Jeder Einsatz hängt an einem Auftrag; ohne Auftrag entsteht ein interner Auftrag (IA + Jahr + Kalenderwoche + laufende Nummer).
 // Folgeschritte (Unterweisung, Abnahme, Übergabe) werden im selben Auftrag angelegt, nicht als neuer Auftrag.
 import { zeilenListe } from './folgen.js';
-import { A, UI, nurLesen, $, $$, esc, escz, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, bestaetigen } from './kern.js';
+import { A, UI, nurLesen, $, $$, esc, escz, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, bestaetigen, optMarke } from './kern.js';
 import { internNummer } from './vorgangauftrag.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
+import * as AR from './arbeiten.js';
+import * as ZW from './zuweisung.js';
 import { mehrZeilen } from './suche.js';
 import * as F from './fach.js';
 import * as NU from './notizenui.js';
@@ -16,6 +18,7 @@ import * as CL from './checklisten.js';
 import * as AS from './aufschaltung.js';
 import * as ASU from './aufschaltungui.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revMarke, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
+import { verschieben } from './terminplan.js';
 import { voKnopf, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig, termineZeile, termineErledigen } from './vorortui.js';
 import { inZukunft, mangelWiderspruch } from './angaben.js';
 import * as VB from './vorbelegung.js';
@@ -52,9 +55,9 @@ export async function einsatzNeu(aid, vor = {}) {
   const AU = liste('auftrag', x => F.auftragHat(x, aid) && !x.intern && (!F.auftragFertig(x) || x.id === vor.auftrag)).sort((x, y) => sortDe(y.datum, x.datum));
   const fest = vor.auftrag && hol(vor.auftrag), vorwahl = VB.einzigerAuftrag(AU);      // Entscheidung 20.12.2026: der einzige offene Auftrag der Anlage ist vorgewählt (änderbar)
   const id = await dialog(vor.folgeVon ? 'Folgeschritt anlegen' : 'Neuer Einsatz', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['art', 'Art', 'wahl', { werte: arten, pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, platz: 'z. B. Störung Meldegruppe 12' }],
-    ['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker', 'liste', { werte: F.techniker }]], { art: vor.art || arten[0][0], titel: vor.titel || EARTEN[vor.art || arten[0][0]] || '', datum: heute(), techniker: vor.techniker || S.benutzer.name })}${ASU.dialogZeile(aid, vor.art || arten[0][0])}
+    ['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker', 'liste', { pflicht: true, altleer: true, werte: F.techniker }]], { art: vor.art || arten[0][0], titel: vor.titel || EARTEN[vor.art || arten[0][0]] || '', datum: heute(), techniker: vor.techniker || S.benutzer.name })}${ASU.dialogZeile(aid, vor.art || arten[0][0])}
     ${fest ? `<label class="feld breit"><span>Auftrag</span><output id="es-aufest">${esc(auftragText(fest))} · ${esc(fest.titel || '')}</output><small class="mut">Der ${vor.folgeVon ? 'Folgeschritt' : 'Einsatz'} entsteht an der Anlage und wird mit diesem Auftrag verknüpft.</small></label>`
-      : `<label class="feld breit"><span>Auftrag</span><select id="es-auftrag"><option value="">– ohne Auftrag (interner Auftrag wird angelegt) –</option>${AU.map(x => `<option value="${x.id}" ${x.id === vorwahl ? 'selected' : ''}>${esc(x.nummer || '')} · ${esc(x.titel || '')}</option>`).join('')}</select>${vorwahl ? '<small class="mut" id="es-auhinweis">Vorgewählt: der einzige offene Auftrag dieser Anlage. Stunden und Material laufen auf diesen Auftrag.</small>' : ''}</label>${F.darfTaetig('auftraege', a) ? `<div class="feld breit"><button type="button" class="b klein" data-a="auNeuInWahl" data-ziel="es-auftrag" data-anlage="${esc(aid)}">＋ Neuer Auftrag</button></div>` : ''}`}</div>`, {
+      : `<label class="feld breit"><span>Auftrag${optMarke('leer: interner Auftrag')}</span><select id="es-auftrag"><option value="">– ohne Auftrag (interner Auftrag wird angelegt) –</option>${AU.map(x => `<option value="${x.id}" ${x.id === vorwahl ? 'selected' : ''}>${esc(x.nummer || '')} · ${esc(x.titel || '')}</option>`).join('')}</select>${vorwahl ? '<small class="mut" id="es-auhinweis">Vorgewählt: der einzige offene Auftrag dieser Anlage. Stunden und Material laufen auf diesen Auftrag.</small>' : ''}</label>${F.darfTaetig('auftraege', a) ? `<div class="feld breit"><button type="button" class="b klein" data-a="auNeuInWahl" data-ziel="es-auftrag" data-anlage="${esc(aid)}">＋ Neuer Auftrag</button></div>` : ''}`}</div>`, {
     okText: 'Anlegen', beiOk: d => {
       pflicht(d); const x = lesen(d);
       bestaetigen(d, inZukunft(x.datum, heute()) ? `Das Datum ${de(x.datum)} liegt in der Zukunft. Für einen geplanten Besuch reicht ein Termin.` : '');
@@ -168,15 +171,21 @@ const setz = f => speichere('einsatz', EID, f);
 export const ckVorgabeE = e => F.ckVon(e).vorgabe;
 A.esCheck = el => { const c = [...(hol(EID).checks || [])]; c[+el.dataset.i] = el.checked; setz({ checks: c }); };
 A.esMangel = el => { const s = new Set(hol(EID).behoben || []); el.checked ? s.add(el.dataset.id) : s.delete(el.dataset.id); setz({ behoben: [...s] }); };
+/** Arbeit einer Anforderung im Termin: die dieses Schritts, sonst (ohne Auftrag) die der Anlage */
+const afArbeit = (e, t) => (AR.arbeitenFuer(t, { vorgang: e.id }).length ? { vorgang: e.id } : { anlage: e.anlage, ids: AR.arbeitenVon(t).filter(a => !a.auftrag && !F.terminMitQuartal(a.art)).map(a => a.id) });
 async function afDialog(i) {
-  const e = hol(EID), L = [...(e.anforderungen || [])], w = i >= 0 ? L[i] : { art: AF_ART[0], status: 'offen' };
-  const ok = await dialog(i >= 0 ? 'Anforderung bearbeiten' : 'Anforderung', `<div class="raster">${felder([['t', 'Bezeichnung', 'text', { pflicht: true, platz: 'z. B. Steuerung Aufzug' }], ['art', 'Art', 'wahl', { werte: AF_ART }], ['termin', 'Termin', 'datum'], ['zeit', 'Uhrzeit', 'zeit'],
+  const e = hol(EID), L = [...(e.anforderungen || [])], w = i >= 0 ? { ...L[i] } : { art: AF_ART[0], status: 'offen' }, T = hol(w.terminId);
+  if (T?.datum) { w.termin = T.datum; w.zeit = T.zeit || ''; }      // im Kalender verlegt: Der Termin gilt
+  const ok = await dialog(i >= 0 ? 'Anforderung bearbeiten' : 'Anforderung', `<div class="raster">${felder([['t', 'Bezeichnung', 'text', { pflicht: true, platz: 'z. B. Steuerung Aufzug' }], ['art', 'Art', 'wahl', { pflicht: true, altleer: true, werte: AF_ART }], ['termin', 'Termin', 'datum'], ['zeit', 'Uhrzeit', 'zeit'],
     ['beteiligte', 'Beteiligte (z. B. Aufzugsfirma)', 'text'], ['zustaendig', 'Zuständig', 'liste', { werte: F.techniker }], ['notiz', 'Notiz', 'textlang', { zeilen: 2 }]], w)}</div>`, {
     beiOk: d => {
       pflicht(d); const x = { ...w, ...lesen(d) };
       // Termin anderswo gelöscht: neuer Termin statt Schreiben in den gelöschten (der bliebe gelöscht, P1.2)
-      if (x.termin) x.terminId = speichere('termin', hol(w.terminId) ? w.terminId : null, { anlage: e.anlage, datum: x.termin, zeit: x.zeit, jahr: +x.termin.slice(0, 4), quartal: Math.ceil(+x.termin.slice(5, 7) / 3), art: 'Montage', techniker: x.zustaendig, notiz: `${x.t}${x.beteiligte ? ' – ' + x.beteiligte : ''}`, erledigt: x.status !== 'offen' });
-      else if (w.terminId) { loesche(w.terminId); x.terminId = null; }
+      // Vorhandener Termin: nur Geändertes schreiben, damit Arten, Uhrzeit bis und Tagesplan stehen bleiben (30.12.2026)
+      const v = T ? verschieben(T, x.termin, x.zeit) : null, eigen = T && AR.arbeitenVon(T).length < 2, q = { jahr: +x.termin.slice(0, 4), quartal: Math.ceil(+x.termin.slice(5, 7) / 3) };
+      if (x.termin) x.terminId = speichere('termin', T ? w.terminId : null, T ? { ...v, ...(v.datum && !T.anlagen ? q : {}), ...(eigen ? { techniker: x.zustaendig, notiz: `${x.t}${x.beteiligte ? ' – ' + x.beteiligte : ''}` } : ZW.namen(F.terminTechniker(T)).includes(x.zustaendig) || !x.zustaendig ? {} : { techniker: ZW.speicherform([...F.terminTechniker(T), x.zustaendig]) }), ...AR.erledigen(T, afArbeit(e, T), x.status !== 'offen') }
+        : { anlage: e.anlage, datum: x.termin, zeit: x.zeit, ...q, art: 'Montage', ...(e.auftrag ? { auftrag: e.auftrag, vorgang: e.id } : {}), techniker: x.zustaendig, notiz: `${x.t}${x.beteiligte ? ' – ' + x.beteiligte : ''}`, erledigt: x.status !== 'offen' });
+      else if (w.terminId) { const f = T && AR.loesen(T, afArbeit(e, T)); if (f) speichere('termin', T.id, f); else loesche(w.terminId); x.terminId = null; }      // andere Arbeiten am selben Termin bleiben
       if (i >= 0) L[i] = x; else L.push(x); setz({ anforderungen: L });
     }
   });
@@ -184,7 +193,7 @@ async function afDialog(i) {
 }
 A.esAfNeu = () => afDialog(-1);
 A.esAfBearb = el => afDialog(+el.dataset.i);
-A.esAfStatus = el => { const L = [...hol(EID).anforderungen], x = L[+el.dataset.i]; x.status = el.value; if (x.terminId && hol(x.terminId)) speichere('termin', x.terminId, { erledigt: el.value !== 'offen' }); setz({ anforderungen: L }); };
+A.esAfStatus = el => { const L = [...hol(EID).anforderungen], x = L[+el.dataset.i]; x.status = el.value; if (x.terminId && hol(x.terminId)) speichere('termin', x.terminId, AR.erledigen(hol(x.terminId), afArbeit(hol(EID), hol(x.terminId)), el.value !== 'offen')); setz({ anforderungen: L }); };
 A.esAfAnsteuerung = el => {
   const e = hol(EID), L = [...e.anforderungen], x = L[+el.dataset.i], a = hol(e.anlage);
   speichere('anlage', a.id, { steuer: [...(a.steuer || []), { id: 's' + Date.now().toString(36), gruppe: x.t, art: 'Sonstiges', bem: x.beteiligte || '' }] });
@@ -202,7 +211,7 @@ async function signieren(titel, name) {
 A.esPersonSign = async el => { const L = [...(hol(EID).personen || [])], p = L[+el.dataset.i], s = await signieren('Unterschrift ' + p.name, p.name); if (s) { L[+el.dataset.i] = { ...p, striche: s.striche, h: s.h, geraet: s.geraet, ts: s.ts, sid: s.sid }; setz({ personen: L }); UI.neuZeichnen(); } };
 A.esSign = async el => { const r = el.dataset.r, s = await signieren(r === 'techniker' ? 'Unterschrift Techniker' : 'Unterschrift Betreiber', r === 'techniker' ? S.benutzer.name : ''); if (s) { setz({ unterschriften: { ...(hol(EID).unterschriften || {}), [r]: s } }); UI.neuZeichnen(); } };
 A.esDruck = () => { const e = hol(EID); if (e.status === 'abgeschlossen' && protokollGesperrt(e)) return; drucken((e.status === 'abgeschlossen' && e.protokoll) || einsatzHtml(e)); };
-A.esWeg = async () => { const e = hol(EID); if (e.rev || e.rev_nr) { toast('Ein schon einmal abgeschlossener Einsatz wird nicht gelöscht.', 'fehler'); return; } if (await frage('Einsatz löschen', 'Diesen Einsatz löschen?', 'Löschen')) { loesche(EID); for (const t of liste('termin', x => x.vorgang === EID)) speichere('termin', t.id, { vorgang: '' }); for (const g of liste('aufgabe', x => x.vorgang === EID)) speichere('aufgabe', g.id, { vorgang: '' });   /* 1.9.0: Termine und Aufgaben bleiben ohne Phase */ const au = e.auftrag && hol(e.auftrag); if (au?.intern && !liste('einsatz', x => x.auftrag === au.id && x.id !== e.id).length) loesche(au.id); location.hash = `#/anlage/${e.anlage}/vorgaenge`; } };
+A.esWeg = async () => { const e = hol(EID); if (e.rev || e.rev_nr) { toast('Ein schon einmal abgeschlossener Einsatz wird nicht gelöscht.', 'fehler'); return; } if (await frage('Einsatz löschen', 'Diesen Einsatz löschen?', 'Löschen')) { loesche(EID); for (const t of F.terminTeile({ vorgang: EID })) speichere('termin', t.id, AR.aendern(hol(t.id), { vorgang: EID }, { vorgang: '' })); for (const g of liste('aufgabe', x => x.vorgang === EID)) speichere('aufgabe', g.id, { vorgang: '' });   /* 1.9.0: Termine und Aufgaben bleiben ohne Phase */ const au = e.auftrag && hol(e.auftrag); if (au?.intern && !liste('einsatz', x => x.auftrag === au.id && x.id !== e.id).length) { for (const t of F.terminTeile({ auftrag: au.id })) speichere('termin', t.id, AR.umhaengen(hol(t.id), au.id)); loesche(au.id); } location.hash = `#/anlage/${e.anlage}/vorgaenge`; } };
 /** Nachweis auf Papier (Vorgabe 18.12.2026): us_papier_<rolle> = { zeit, von } am Einsatz; ohne eigene Angabe gilt die Vorgabe „Nachweise üblicherweise auf Papier“ */
 const papier = (e, r) => e['us_papier_' + r] !== undefined ? !!e['us_papier_' + r] : F.vorgaben().nachweis === 'papier' && !inRev(e) && !(e.unterschriften?.[r] && !sigAlt(e, e.unterschriften[r]));
 let FEHLT = { id: '' };      // Einsatz, an dem der letzte Abschluss verweigert wurde: die fehlenden Punkte bleiben als Liste am Knopf stehen

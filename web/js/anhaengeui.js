@@ -14,7 +14,7 @@ let K = null;                 // Auftrag, dessen Anhänge zu sehen sind: { au, P
 const STAND = new Map();      // Auftrag → zuletzt geladene Dateien (sofort zeigen, dann nachladen)
 const FILTER = { au: '', k: '' };
 const ed = () => F.darf(1);
-const nameVon = p => PH.reiterName(p);
+const nameVon = p => PH.listenName(p);
 const anlagenVon = au => F.auftragAnlagen(au).map(hol).filter(Boolean);
 const groesse = n => n >= 1048576 ? komma(n / 1048576, 1) + ' MB' : Math.max(1, Math.round((n || 0) / 1024)) + ' KB';
 

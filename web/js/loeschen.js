@@ -1,7 +1,7 @@
 // BMA Servicebuch – Löschen im laufenden Auftrag (30.12.2026): gemeinsame Menüpunkte und Rückfragen für Anhänge und Dokumente, „Löschung beantragen“, Papierkorb.
 // „Löschen“ gilt für alle und geht in den Papierkorb; „vom Gerät entfernen“ (Einstellungen › Geräte & Abgleich) betrifft nur die Kopie auf dem Gerät.
 // Regeln: loeschregeln.js (rein) und fach.js › loeschUrteil; der Server prüft selbst (lib/loeschen.py).
-import { A, UI, $, esc, de, dialog, frage, toast, jetztIso } from './kern.js';
+import { A, UI, $, esc, de, dialog, frage, toast, jetztIso, optMarke } from './kern.js';
 import { S, hol, liste, speichere, loesche, api, abgleich, warteschlangeWeg } from './speicher.js';
 import * as F from './fach.js';
 import * as D from './dokument.js';
@@ -81,7 +81,7 @@ A.loWeg = async el => { const s = el.dataset; if (await loeschen({ id: s.id, nam
 A.loAntrag = async el => {
   const s = el.dataset;
   const g = await dialog('Löschung beantragen', `<p>„${esc(s.name)}“ bleibt, bis der Projektleiter oder ${esc(s.eigner || 'wer es hochgeladen hat')} die Löschung bestätigt.</p>
-    <label class="feld breit"><span>Grund (optional)</span><textarea id="lo-grund" rows="3" maxlength="500"></textarea></label>`, { okText: 'Beantragen', gefahr: false, beiOk: d => ({ grund: $('#lo-grund', d).value.trim() }) });
+    <label class="feld breit"><span>Grund${optMarke()}</span><textarea id="lo-grund" rows="3" maxlength="500"></textarea></label>`, { okText: 'Beantragen', gefahr: false, beiOk: d => ({ grund: $('#lo-grund', d).value.trim() }) });
   if (!g) return;
   speichere('loeschantrag', null, { ziel: s.id, ziel_art: s.art, status: 'offen', titel: s.name, anlage: s.anlage, auftrag: s.auftrag, vorgang: s.vorgang, eigner: s.eigner, von: ich(), zeit: jetztIso(), grund: g.grund });
   toast('Löschung beantragt.'); UI.neuZeichnen();
@@ -89,7 +89,7 @@ A.loAntrag = async el => {
 A.loAnnehmen = async el => { const x = hol(el.dataset.id); if (x && await loeschen({ id: x.ziel, name: x.titel }, x.ziel_art, x.von)) UI.neuZeichnen(); };
 A.loAblehnen = async el => {
   const x = hol(el.dataset.id); if (!x) return;
-  const g = await dialog('Löschung ablehnen', `<p>„${esc(x.titel)}“ bleibt. ${esc(x.von)} sieht deine Antwort.</p><label class="feld breit"><span>Antwort (optional)</span><textarea id="lo-antwort" rows="3" maxlength="500"></textarea></label>`, { okText: 'Ablehnen', gefahr: false, beiOk: d => ({ antwort: $('#lo-antwort', d).value.trim() }) });
+  const g = await dialog('Löschung ablehnen', `<p>„${esc(x.titel)}“ bleibt. ${esc(x.von)} sieht deine Antwort.</p><label class="feld breit"><span>Antwort${optMarke()}</span><textarea id="lo-antwort" rows="3" maxlength="500"></textarea></label>`, { okText: 'Ablehnen', gefahr: false, beiOk: d => ({ antwort: $('#lo-antwort', d).value.trim() }) });
   if (!g) return;
   speichere('loeschantrag', x.id, { status: 'abgelehnt', antwort: g.antwort }); toast('Löschung abgelehnt.'); UI.neuZeichnen();
 };

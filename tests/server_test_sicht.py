@@ -111,6 +111,12 @@ neu_gerechnet("einsatz mit Tom", lambda: schreibe(ADMIN, "e1", "einsatz", {"anla
 neu_gerechnet("einsatz erledigt", lambda: schreibe(ADMIN, "e1", "einsatz", {"status": "erledigt"}), lambda V: "a3" not in V)
 # --- Termin und Prüfung in der Vorschau
 neu_gerechnet("termin heute mit Tom", lambda: schreibe(ADMIN, "t1", "termin", {"anlage": "a5", "techniker": ["Tom Tech"], "datum": heute}), lambda V: "a5" in V)
+tag = lambda n: (datetime.date.today() + datetime.timedelta(days=n)).isoformat()
+schreibe(ADMIN, "tm", "termin", {"anlage": "a6", "techniker": "Tom Tech", "datum": tag(-20), "bisDatum": tag(3)})
+pruefe("a6" in S.sicht(d, TOM), "laufender Termin über mehrere Tage: Anlage gehört dazu, auch wenn er vor mehr als 7 Tagen begann")
+schreibe(ADMIN, "tm", "termin", {"bisDatum": tag(-15)})
+pruefe("a6" not in S.sicht(d, TOM), "vergangener Termin über mehrere Tage: Anlage gehört nicht mehr dazu")
+schreibe(ADMIN, "tm", "termin", {}, weg=True)
 neu_gerechnet("pruefung laufend mit Tom", lambda: schreibe(ADMIN, "p1", "pruefung", {"anlage": "a6", "techniker": "Tom Tech", "status": "laufend"}),
               lambda V: "a6" in V)
 # --- Person mit Konto und Alias (meine_namen)

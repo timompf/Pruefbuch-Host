@@ -152,6 +152,18 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### 29.12.2026 – Mein Bereich
 - **Nur der Auftrag, nicht jeder Vorgang:** „Mein Bereich“ zeigt je Auftrag einen Eintrag; Vorgänge und Aufgaben stehen darin, nicht als eigene Einträge. Umsetzung: `web/js/meinliste.js`.
 
+### 30.12.2026 – Termine und Pflichtfelder
+- **Drei Stufen im ganzen Programm** (Timon 30.12.2026): `*` = muss ausgefüllt werden; **ohne Zusatz** = sollte ausgefüllt werden, Speichern geht auch ohne (z. B. Akkudaten, Hersteller, Seriennummer, Techniker); „optional“ = wirklich nebensächlich (z. B. Bemerkung, Kürzel, Foto). Nur das Nebensächliche trägt „optional“, dann an jedem einzelnen Feld. „leer: …“ = leer hat eine Bedeutung, die dort steht (z. B. „leer: Kunde der Anlage“).
+- **Jedes neue Feld bewusst einstufen,** im Zweifel „sollte“. Pflicht ist, was der weitere Ablauf braucht (Zuständigkeit, Nachweis, Protokoll, Laufzettel) und was immer einen Wert hat. Bei einer Lücke, die vorkommen darf, aber Folgen hat, fragt das Programm nach (z. B. Auftrag ohne Techniker).
+- **Ältere Datensätze ohne eine neue Pflichtangabe bleiben speicherbar,** das Feld zeigt „fehlt noch“.
+- Umsetzung: `felder()` mit `pflicht`, `altleer`, `optional: 'leer: …'` (`web/js/kern.js`); Nebensächliches steht nach Beschriftung in `NEBENSACHE` (`web/js/optional.js`) und wird in jedem Fenster von selbst gekennzeichnet, einzelne Felder über `optional: true`. Nie „(optional)“ in die Beschriftung schreiben.
+- **Termine über mehrere Tage** folgen den Arbeitszeiten aus den Einstellungen und lassen sich je Tag anpassen. Jeder Termin kann eine Uhrzeit von–bis haben.
+- **Folgetermine** beim selben Kunden müssen nicht direkt anschließen. Ein Termin kann mehrere Gründe haben, z. B. Inbetriebnahme und Wartung am selben Tag.
+- **Termine aus Aufträgen stehen im Kalender jedes betroffenen Technikers,** auch nach einem Technikerwechsel. Techniker eines Termins nur über `F.terminTechniker()` lesen (Name oder Liste).
+- **Termine und Aufträge sind nur verknüpft:** Ein Termin gehört zu einem Objekt, hat eine oder mehrere Anlagen und je Arbeit wahlweise einen Auftrag. Was nicht zum Auftrag gehört, steht nicht im Auftrag.
+- **Ein Termin-Fenster an allen Stellen,** je nach Stelle vorausgefüllt (`web/js/terminfenster.js`). Keine eigenen Termin-Fenster in anderen Ansichten.
+- Umsetzung: `web/js/arbeiten.js` (Arbeiten eines Termins; nur darüber lesen und ändern, nie `termin.art`/`termin.auftrag` direkt), `F.terminTeile()` (Arbeiten eines Auftrags, Schritts oder einer Anlage), `web/js/terminplan.js` (Tage), `web/js/terminzeit.js` (Zeit, Folgetermine).
+
 ### 27.12.2026 – Notdienst
 - **Notdienste stehen überall nur mit Wochentag und Datum da** („Fr 15.01. bis Fr 22.01.2027“). Die Uhrzeit entfällt für gewöhnlich; sie steht nur in den Einzelheiten des Dienstes, in den Einstellungen und bei einer Übergabe, die von der üblichen abweicht. Umsetzung: `spanne()` in `web/js/notdienst.js`.
 - **Abläufe mit mehreren Entscheidungen führen** (Beispiel Notdienst tauschen): eine Frage je Schritt, Leiste mit den Schritten, bisherige Auswahl sichtbar, am Ende eine Zusammenfassung. Umsetzung: `web/js/notdienstwechsel.js`.

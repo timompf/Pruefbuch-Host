@@ -43,6 +43,7 @@ VERSION = "1.32.1"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
+import termine as TE  # noqa: E402  Arbeiten eines Termins, Verknüpfung mit Aufträgen (30.12.2026)
 import notdienst as ND  # noqa: E402  Notdienst: wirksamer Dienst, Prüfungen (27.12.2026)
 import geraetespeicher as GS  # noqa: E402  Speicher auf dem Gerät: Regeln (30.12.2026)
 import loeschen as LOE  # noqa: E402  Löschen im laufenden Auftrag, Papierkorb (30.12.2026)
@@ -895,12 +896,12 @@ def _sicht_rechnen(d, ich, geraet=None):
     if zug or gz:
         tage = int(vorgaben_server(d).get("vorschauTage") or 14)
         von, bis = (datetime.date.today() - datetime.timedelta(days=7)).isoformat(), (datetime.date.today() + datetime.timedelta(days=tage)).isoformat()
-        for r in d.execute("SELECT anlage,d FROM daten WHERE art IN ('termin','pruefung') AND weg=0 AND anlage IS NOT NULL"):
+        for r in d.execute("SELECT art,anlage,d FROM daten WHERE art IN ('termin','pruefung') AND weg=0 AND anlage IS NOT NULL"):
             x = _json(r["d"], {})
             tech = x.get("techniker")
             techs = tech if isinstance(tech, list) else [tech]
-            if any(isinstance(t, str) and ST.schluessel(t) in namen for t in techs) and (x.get("status") == "laufend" or von <= str(x.get("datum") or "") <= bis):
-                nahe.add(r["anlage"])
+            if any(isinstance(t, str) and ST.schluessel(t) in namen for t in techs) and (x.get("status") == "laufend" or x.get("datum") and str(x["datum"]) <= bis and max(str(x["datum"]), str(x.get("bisDatum") or "")) >= von):   # mehrtägig: bis zum letzten Tag
+                nahe |= TE.alle_anlagen(x) if r["art"] == "termin" else {r["anlage"]}
         # offene Aufträge und offene Einsätze mit mir als Techniker (Spec C, Abschluss-Review): ihre Anlagen gehören dazu, unabhängig vom Datum
         mein = lambda t: isinstance(t, str) and ST.schluessel(t) in namen
         fertig = auftrag_fertig_regel(d)
@@ -1175,9 +1176,15 @@ def stamm_pruefen(art, felder, alt=None):
                 raise Fehler(400, "Ungültiger Schritt (Art, Position, Vorgang).")
             if k.startswith("at_") and not zuweisung_gueltig(k, v):
                 raise Fehler(400, "Ungültige Zuweisung der Techniker einer Anlage.")
-        t = felder.get("techniker")      # mehrere Techniker (29.12.2026): Text oder Liste von Namen
+    if art == "termin":
+        for k, v in felder.items():
+            if (k.startswith("vk_") or k == "anlagen") and not TE.gueltig(k, v):
+                raise Fehler(400, "Ungültige Arbeit am Termin.")
+    if art in ("auftrag", "termin", "terminserie"):
+        t = felder.get("techniker")      # mehrere Techniker (29.12.2026, am Termin 30.12.2026): Text oder Liste von Namen
         if isinstance(t, (dict, bool)) or (isinstance(t, list) and not namensliste_ok(t)):
             raise Fehler(400, "Ungültige Technikerliste (höchstens %d Namen)." % MAX_TECHNIKER)
+    if art == "auftrag":
         if felder.get("hauptzustaendig") is not None and (not isinstance(felder["hauptzustaendig"], str) or len(felder["hauptzustaendig"]) > 200):
             raise Fehler(400, "Ungültiger Hauptzuständiger.")
         for k in ("gemeldet", "zurueck"):
@@ -1645,7 +1652,7 @@ def termin_erlaubt(d, ich, t):
         return True
     if r != "eigene":
         return False
-    return bool(_namen(t.get("techniker")) & meine_namen(d, ich)) or auftrag_zustaendig(d, ich, t.get("auftrag"))
+    return bool(_namen(t.get("techniker")) & meine_namen(d, ich)) or any(auftrag_zustaendig(d, ich, a) for a in TE.auftraege(t))
 
 
 def _sperr_ok(t):
@@ -1876,9 +1883,10 @@ def vorgang_zugewiesen(d, ich, art, rid, x):
             return True
     if vorgang_taetigkeit(art, x.get("art")) in ("wartung", "inspektion"):
         meine = meine_namen(d, ich)
-        for t in d.execute("SELECT d FROM daten WHERE anlage=? AND art='termin' AND weg=0", (x.get("anlage"),)):
+        aid = str(x.get("anlage") or "")
+        for t in d.execute("SELECT d FROM daten WHERE art='termin' AND weg=0 AND (anlage=? OR instr(d,?)>0)", (aid, json.dumps(aid))) if aid else ():      # auch als weitere Anlage des Termins
             td = _json(t["d"], {})
-            if not td.get("erledigt") and wartungstermin(td.get("art")) and _namen(td.get("techniker")) & meine:
+            if _namen(td.get("techniker")) & meine and any(aid in a["anlagen"] and not a.get("erledigt") and wartungstermin(a.get("art")) for a in TE.arbeiten(td)):
                 return True
     return False
 
@@ -1943,7 +1951,9 @@ DATEI_META = ("titel", "rev", "datum", "notiz", "ersetzt", "gueltig", "planart")
 
 
 def sichtbar_mehrfach(r, V):
-    """Auftrag mit mehreren Anlagen: sichtbar, wenn eine seiner Anlagen freigegeben ist."""
+    """Auftrag oder Termin mit mehreren Anlagen: sichtbar, wenn eine seiner Anlagen freigegeben ist."""
+    if r["art"] == "termin":
+        return bool(TE.alle_anlagen(_json(r["d"], {})) & V)
     if r["art"] != "auftrag":
         return False
     return bool(auftrag_anlagen(_json(r["d"], {})) & V)
@@ -2556,7 +2566,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
         felder = notdiensttausch_pruefen(d, ich, rid, row, felder)
     if art in ("termin", "terminserie") and termine_recht(ich) != "alle":
         alt_t = _json(row["d"], {}) if row and not row["weg"] else None
-        nur_erledigt = bool(row) and not weg and bool(felder) and set(felder) <= {"erledigt"}   # Erledigt-Haken (z. B. beim Abschluss einer Prüfung) setzt jeder
+        nur_erledigt = bool(row) and not weg and TE.nur_erledigt(alt_t, felder)   # Erledigt-Haken (z. B. beim Abschluss einer Prüfung) setzt jeder
         if not nur_erledigt and ((alt_t is not None and not termin_erlaubt(d, ich, alt_t)) or (not weg and not termin_erlaubt(d, ich, {**(alt_t or {}), **felder}))):
             raise Fehler(403, "Diesen Termin darfst du nicht planen (Einstellungen › Benutzer & Rechte › Rechte › Termine).", {"ablegen": True} if row and felder and not weg else None)
     if art in ("buchung", "lieferschein") and not darf_verw(ich, "buchen"):
@@ -2596,7 +2606,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             ob, ku = sicht_filter(d, V, ich)
             if rid not in (ob if art == "objekt" else ku):
                 raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")
-        elif ziel and ziel not in V and not (nur_vo and sichtbar_mehrfach(row, V)):
+        elif ziel and ziel not in V and not ((nur_vo or art == "termin") and sichtbar_mehrfach(row, V)):
             # K2.3: die Änderung geht nicht verloren (z. B. Anlage inzwischen gelöscht oder nicht mehr zugewiesen) – der Aufrufer legt die Felder
             # unter Einstellungen › Geräte & Abgleich › Konflikte ab; sichtbar nur für Konten mit Sicht auf diese Anlage
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.", {"ablegen": True} if felder and not weg else None)
@@ -2618,7 +2628,11 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             felder = dict(felder, geloescht=None)
         elif stufe < loesch_stufe(ich, art):
             raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.", {"ablegen": True})
+    if art == "termin" and row and weg and TE.hat_fremdes(_json(row["d"], {}), V):
+        raise Fehler(403, "Zu diesem Termin gehört eine Arbeit an einer Anlage, die für dich nicht freigegeben ist. Nimm nur deine Arbeiten heraus.")
     if V is not None and not weg:
+        if art == "termin" and not {a for k, v in felder.items() if v and (k == "anlagen" or TE.VK.match(k)) for a in (v if k == "anlagen" else v.get("anlagen") or [])} <= V:
+            raise Fehler(403, "Der Termin umfasst eine Anlage, die für dich nicht freigegeben ist.")
         if art not in ("anlage", "objekt", "kunde", "einstellung", "wiki", "wikivorschlag", "person") and felder.get("anlage") and felder["anlage"] not in V:
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")   # neuer Eintrag oder Umhängen an eine fremde Anlage
         if art not in ("anlage", "objekt", "kunde", "einstellung", "wiki", "wikivorschlag", "person") and not bezug_frei(d, V, felder):
@@ -2651,6 +2665,9 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
                 # Startrecht „nur zugewiesen“ (23.12.2026): begonnene Arbeit geht nicht verloren (offline begonnen, Auftrag inzwischen umverteilt) – das Büro sieht den Vermerk
                 felder["ohne_zuweisung"] = {"von": ich["name"], "zeit": jetzt()}
     vom_server = set()
+    if art == "termin" and not weg:      # fremde Arbeiten bewahren, Abbild für ältere App-Stände rechnen
+        gesendet, felder = set(felder), TE.schreiben(_json(row["d"], {}) if row else {}, felder, V)
+        vom_server |= (set(felder) - gesendet) | (set(TE.ABBILD) & set(felder) if TE.eintraege({**(_json(row["d"], {}) if row else {}), **felder}) else set())
     if art == "aufgabe" and not weg:
         a_neu = {**(_json(row["d"], {}) if row else {}), **felder}
         ab = aufgabe_anlage(d, a_neu)
@@ -2804,7 +2821,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             # hier erkannt (das Gerät kennt den Abschluss schon, die Oberfläche nicht): der Server erkennt es am Kennzeichen, nicht an der Basis
             weiter = dict(weiter, zweiterAbschluss=True)
         K.merken(d, weiter)
-    erg = {"id": rid, "v": seq, "d": dd, "weg": weg, "konflikt": konflikt}
+    erg = {"id": rid, "v": seq, "d": TE.fuer_sicht(dd, V) if art == "termin" else dd, "weg": weg, "konflikt": konflikt}
     if zusammen:
         erg["revision_zusammen"] = zusammen     # Hinweis für das Gerät: „… als Revision R0n zusammengeführt“
     return abgelehnt_ablegen(d, rid, art, abgelehnt, dd, wer, erg)
@@ -3907,7 +3924,7 @@ class Handler(BaseHTTPRequestHandler):
                         r = None
             if not r:
                 return self.antwort(200, {"id": teile[1], "fehlt": True})
-            return self.antwort(200, {"id": r["id"], "art": r["art"], "d": json.loads(r["d"]), "v": r["v"], "weg": bool(r["weg"])})
+            return self.antwort(200, {"id": r["id"], "art": r["art"], "d": TE.fuer_sicht(json.loads(r["d"]), V) if r["art"] == "termin" else json.loads(r["d"]), "v": r["v"], "weg": bool(r["weg"])})
         if a == "techniker" and m == "GET":
             rows = db().execute("SELECT id,name,kuerzel,rolle FROM benutzer WHERE aktiv=1 ORDER BY name").fetchall()
             return self.antwort(200, {"liste": [dict(r) for r in rows]})
@@ -4247,7 +4264,7 @@ class Handler(BaseHTTPRequestHandler):
         for r in d.execute("SELECT id,art,d,v,weg,anlage FROM daten WHERE v>? AND v<=? ORDER BY v LIMIT 5000", (seit, stand)):
             gezaehlt += 1
             zuletzt_v = r["v"]
-            if nur and not ((nur == "stamm" and r["art"] in K.STAMM_ARTEN) or r["anlage"] in voll or (r["art"] == "anlage" and r["id"] in voll)):
+            if nur and not ((nur == "stamm" and r["art"] in K.STAMM_ARTEN) or r["anlage"] in voll or (r["art"] == "anlage" and r["id"] in voll) or (r["art"] == "termin" and TE.alle_anlagen(_json(r["d"], {})) & voll)):
                 continue
             if nicht_ausgeben(r) or (r["art"] == "klaerung" and not kl_ok):
                 continue
@@ -4257,7 +4274,7 @@ class Handler(BaseHTTPRequestHandler):
                         or (a not in ("anlage", "objekt", "kunde") and r["anlage"] and r["anlage"] not in V and not sichtbar_mehrfach(r, V)) \
                         or (a == "stammvorschlag" and not r["weg"] and not stammvorschlag_sichtbar(_json(r["d"], {}), V, ob, ku)):
                     continue
-            e = {"id": r["id"], "art": r["art"], "d": json.loads(r["d"]), "v": r["v"], "weg": bool(r["weg"])}
+            e = {"id": r["id"], "art": r["art"], "d": TE.fuer_sicht(json.loads(r["d"]), V) if r["art"] == "termin" else json.loads(r["d"]), "v": r["v"], "weg": bool(r["weg"])}
             groesse += len(r["d"]) + 80
             aus.append(e)
             if groesse > grenze:
@@ -4288,9 +4305,9 @@ class Handler(BaseHTTPRequestHandler):
                     # Quittung verloren ging), gilt die Änderung als erledigt – nichts doppelt
                     uids = [u for u in (a.get("uids") or []) if isinstance(u, str) and len(u) <= 64][:500] if ich.get("hub") and isinstance(a, dict) and isinstance(a.get("uids"), list) else []
                     if uids and len(uids) == d.execute("SELECT COUNT(*) FROM hub_uid WHERE uid IN (%s)" % ",".join("?" * len(uids)), uids).fetchone()[0]:
-                        r0 = d.execute("SELECT id,v,d,weg FROM daten WHERE id=?", (a.get("id"),)).fetchone()
+                        r0 = d.execute("SELECT id,art,v,d,weg FROM daten WHERE id=?", (a.get("id"),)).fetchone()
                         if r0:
-                            erg.append({"id": r0["id"], "v": r0["v"], "d": json.loads(r0["d"]), "weg": bool(r0["weg"]), "konflikt": []})
+                            erg.append({"id": r0["id"], "v": r0["v"], "d": TE.fuer_sicht(json.loads(r0["d"]), sicht(d, ich, geraet)) if r0["art"] == "termin" else json.loads(r0["d"]), "weg": bool(r0["weg"]), "konflikt": []})
                         continue
                     try:
                         erg.append(zusammenfuehren(d, ich["name"], {k: v for k, v in a.items() if k != "uids"} if isinstance(a, dict) else a, ich, geraet))
@@ -4338,7 +4355,13 @@ class Handler(BaseHTTPRequestHandler):
                     if r["art"] == "objekt":
                         return ds in ob
                     return (ds if r["art"] == "anlage" else r["anlage"]) in V
-                rows = [r for r in rows if sichtbar(r["datensatz"])]
+                # Arbeiten eines Termins können andere Anlagen betreffen: nur, wer sie alle sieht
+                def arbeit_frei(r):
+                    if r["art"] != "termin" or not (r["feld"].startswith("vk_") or r["feld"] == "anlagen"):
+                        return True
+                    werte = [_json(r[k], None) for k in ("verworfen", "behalten")]
+                    return all(set(w if isinstance(w, list) else (w or {}).get("anlagen") or []) <= V and (isinstance(w, list) or not w or w.get("anlagen")) for w in werte)
+                rows = [r for r in rows if sichtbar(r["datensatz"]) and arbeit_frei(r)]
             if marken:
                 return self.antwort(200, {"liste": [{k: r[k] for k in ("id", "datensatz", "art", "feld", "verworfen", "behalten", "von", "zeit")} for r in rows]})
             # weg: der Datensatz ist am Server gelöscht – die Oberfläche bietet dann „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“ (P1.2)

@@ -3,6 +3,8 @@ import { werteNach } from './listenwahl.js';
 import { zustandSchluessel, gefahrErkannt } from './bedienung.js';
 import { folgenHtml } from './folgen.js';
 import { markeHtml } from './konfliktmarke.js';
+import { kennzeichnen, optMarke } from './optional.js';
+export { kennzeichnen, optMarke };
 /** Aktionen der Oberfläche: data-a="name" (Klick), data-c (Änderung), data-i (Eingabe) → A.name(element, ereignis) */
 export const A = {};
 /** von app.js gesetzt: aktuelle Seite neu zeichnen */
@@ -100,6 +102,7 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
       else if (!istGefahr && okKnopf && t.tagName === 'INPUT' && !/^(button|submit|reset|file)$/.test(t.type)) { e.preventDefault(); d.querySelector('form').requestSubmit(okKnopf); }
     });
     d.setAttribute('tabindex', '-1');
+    kennzeichnen(d.querySelector('.dlg-inhalt'));
     d.showModal();
     // erstes (29.12.2026): beim Neuanlegen am PC gleich ins erste Feld
     const start = istGefahr ? d.querySelector('footer [data-zu]') : (erstes && matchMedia('(hover:hover) and (pointer:fine)').matches && d.querySelector(erstes)) || okKnopf;
@@ -278,7 +281,7 @@ export function felder(liste, werte = {}, praefix = 'f-') {
   const ds = werte && werte._v !== undefined && typeof werte.id === 'string' ? werte.id : '';
   return liste.map(([k, name, art = 'text', opt = {}]) => {
     const km = ds ? konfliktMarke(ds, k, name) : '', fuer = km ? ` for="${praefix + k}"` : '';   // for: die Beschriftung bleibt beim Feld, nicht beim Knopf der Marke
-    const v = werte[k] ?? opt.std ?? '', id = praefix + k, pf = opt.pflicht ? ' required' : '', ro = opt.nurLesen ? ' disabled' : '';
+    const v = werte[k] ?? opt.std ?? '', altleer = !!opt.altleer && !String(v).trim(), id = praefix + k, pf = opt.pflicht && !altleer ? ' required' : opt.stern ? ' aria-required="true"' : '', ro = opt.nurLesen ? ' disabled' : '';
     const hilfe = opt.hilfe ? `<small class="mut">${esc(opt.hilfe)}</small>` : '';
     const breit = art === 'textlang' || opt.breit ? ' breit' : '';
     if (art === 'mehrfach') {   // Liste 13.12.2026: mehrere Einträge als einzelne Felder mit ＋ / × statt einer durch Komma getrennten Liste; lesen() liefert string[]
@@ -309,7 +312,7 @@ export function felder(liste, werte = {}, praefix = 'f-') {
       const im = art === 'zahl' ? ' inputmode="decimal"' : '';
       feld = `<input id="${id}" data-k="${k}" type="${typ}"${im} value="${esc(v)}" maxlength="${opt.max || 200}"${pf}${ro}${opt.platz ? ` placeholder="${esc(opt.platz)}"` : ''}>`;
     }
-    return `<label class="feld${breit}"${fuer}><span>${esc(name)}${opt.pflicht ? ' *' : ''}${km}</span>${feld}${hilfe}</label>`;
+    return `<label class="feld${breit}"${fuer}><span>${esc(name)}${altleer ? optMarke('fehlt noch') : opt.pflicht || opt.stern ? ' *' : opt.optional ? optMarke(opt.optional) : ''}${km}</span>${feld}${hilfe}</label>`;   // pflicht = „*“ · altleer = ältere Datensätze ohne Wert bleiben speicherbar · optional = true oder Text („leer: …“); ohne Zusatz = sollte ausgefüllt werden; Nebensächliches kennzeichnet optional.js (30.12.2026)
   }).join('');
 }
 /** Bemerkungsfeld in einer Zeile oder Tabelle: eine Zeile hoch, Enter macht einen Umbruch, wächst mit dem Text (taWachs; attr: fertige Attribute, wert: Text) */
@@ -327,7 +330,7 @@ export function lesen(bereich) {
   return o;
 }
 export function pflicht(bereich) {
-  for (const el of $$('[required]', bereich)) if (!el.value.trim()) { el.focus(); throw new Error(`Bitte „${el.closest('label')?.querySelector('span')?.textContent.replace(' *', '') || 'Pflichtfeld'}“ ausfüllen.`); }
+  for (const el of $$('[required]', bereich)) if (!el.value.trim()) { el.focus(); throw new Error(`Bitte „${el.closest('label,.feld')?.querySelector('span')?.textContent.replace(' *', '') || 'Pflichtfeld'}“ ausfüllen.`); }
 }
 
 // ---------- SHA-256 (für Prüfreihenfolge und Offline-Anmeldung; läuft auch ohne https)

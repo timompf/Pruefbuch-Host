@@ -528,13 +528,13 @@ def a_suchwahl(ctx, ids):
     pg = seite(ctx); gehe(pg, "#/kalender", 0.6)
     n0 = pg.evaluate("async id => (await import('/js/speicher.js')).liste('termin', t => t.anlage === id).length", ids["aid"])
     pg.locator('.titelzeile [data-a="kaNeu"]').click()
-    d = pg.locator("dialog[open]").last
-    pruef(d.locator('[data-a="swWahl"]', has_text="Anlage auswählen").count() == 1, "Termin: Knopf „Anlage auswählen“")
+    pg.wait_for_selector("dialog[open] #te-objekt", state="attached"); d = pg.locator("dialog[open]").last
+    pruef(d.locator('[data-a="swWahl"]', has_text="Objekt auswählen").count() == 1, "Termin: Knopf „Objekt auswählen“")
     d.locator('[data-a="swWahl"]').click(); pg.wait_for_timeout(300)
     pruef(suche(pg, "gibtesnicht", False) == 0 and pg.locator("dialog[open] .sw-leer").last.is_visible(), "Suchfenster: Hinweis bei keinem Treffer")
-    pruef(suche(pg, "kartenansicht BRANDMELDE") == 1, "Suchfenster: alle Wörter, Groß-/Kleinschreibung egal → ein Treffer")
+    pruef(suche(pg, "ohne OBJEKT") == 1, "Suchfenster: alle Wörter, Groß-/Kleinschreibung egal → ein Treffer")
     d = pg.locator("dialog[open]").last
-    pruef(WORT in d.inner_text() and pg.locator("dialog[open]").count() == 1, "nach der Wahl: Termin für die gewählte Anlage planen", d.inner_text()[:120])
+    pruef(WORT in d.inner_text() and pg.locator("dialog[open]").count() == 1, "nach der Wahl: Termin beim gewählten Objekt planen", d.inner_text()[:120])
     d.evaluate("d => d.querySelectorAll('[required]').forEach(e => { if (!e.value) { if (e.tagName === 'SELECT') e.selectedIndex = 1; else e.value = 'keine'; } })")
     d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(500)
     n1 = pg.evaluate("async id => (await import('/js/speicher.js')).liste('termin', t => t.anlage === id).length", ids["aid"])
@@ -724,7 +724,7 @@ def a_kunde(ctx, ids):
     pruef(d.locator("#au-kontakt-wahl option", has_text="Peter Projekt").count() == 1, "Auftrag: Ansprechpartner aus dem Kunden zur Auswahl (1.8.0: Liste mit Funktion)", d.locator("#au-kontakt-wahl").inner_text())
     o = [x.strip() for x in d.locator("#f-rechnung option").all_inner_texts()]
     pruef(any("Postfach 12" in x for x in o), "Auftrag: Rechnungsadresse auswählbar", o)
-    d.locator("#f-nummer").fill("2026-5555"); d.locator("#f-titel").fill("Erweiterung"); d.locator("#au-kontakt-wahl").select_option(label=d.locator("#au-kontakt-wahl option", has_text="Peter Projekt").inner_text()); d.locator('[data-a="auKontaktDazu"]').click()
+    d.locator("#f-nummer").fill("2026-5555"); d.locator("#f-titel").fill("Erweiterung"); d.locator("#f-techniker").fill("Anna Admin"); d.locator("#au-kontakt-wahl").select_option(label=d.locator("#au-kontakt-wahl option", has_text="Peter Projekt").inner_text()); d.locator('[data-a="auKontaktDazu"]').click()
     d.locator("#f-rechnung").select_option(index=[i for i, x in enumerate(o) if "Postfach 12" in x][0]); d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(500)
     au = pg.evaluate("async () => (await import('/js/speicher.js')).liste('auftrag', a => a.nummer === '2026-5555')[0]")
     pruef(any(c.get("name") == "Peter Projekt" and c.get("funktion") == "Projektleiter" for c in au.get("kontakte") or []) and "Postfach 12" in (au.get("rechnung") or ""), "Auftrag speichert Ansprechpartner und Rechnungsadresse", au)

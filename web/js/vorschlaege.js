@@ -71,7 +71,7 @@ A.svAnnehmen = async el => {
 A.svAblehnen = async el => {
   const v = hol(el.dataset.id); if (!v) return;
   let grund = '';
-  const ok = await dialog('Vorschlag ablehnen', `<label class="feld"><span>Grund (optional, sieht der Vorschlagende)</span><input id="sv-grund" maxlength="300"></label>`,
+  const ok = await dialog('Vorschlag ablehnen', `<label class="feld"><span>Grund (sieht der Vorschlagende)</span><input id="sv-grund" maxlength="300"></label>`,
     { beiOk: d => { grund = d.querySelector('#sv-grund').value.trim(); } });
   if (!ok) return;
   speichere('stammvorschlag', v.id, { status: 'abgelehnt', antwort: grund, durch: S.benutzer?.name || '', erledigt: jetztIso() }); UI.neuZeichnen();

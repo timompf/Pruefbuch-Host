@@ -20,6 +20,8 @@ import { kontaktFunktion } from './stamm.js';
 // statisch geladen: der Auftrag zeichnet in einem Zug (kein Zwischenstand nach dem Speichern)
 import * as AB from './auftragsbuch.js';
 import * as TE from './termine.js';
+import { kommende, terminKurz } from './terminzeit.js';
+import { arbeitenVon } from './arbeiten.js';
 import * as PE from './planeditor.js';
 import * as OZ from './ohnezuweisung.js';
 import * as PT from './phasenteile.js';
@@ -262,7 +264,7 @@ function auftragAbschnitt(c, au, P, reiter, f) {
 A.auBerichtNeu = async el => {
   const au = hol(el.dataset.au), AN = F.auftragAnlagen(au), PN = phasenNamen(phasenVon(au.id)), jetzt = new Date(), hh = `${String(jetzt.getHours()).padStart(2, '0')}:${String(jetzt.getMinutes()).padStart(2, '0')}`;
   const ok = await dialog('Bericht – Eintrag', `<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['zeit', 'Uhrzeit', 'zeit'], ['techniker', 'Techniker', 'text', { pflicht: true, max: 100 }],
-    ...(Object.keys(PN).length ? [['vorgang', 'Schritt (optional)', 'wahl', { werte: Object.entries(PN) }]] : []), ...(AN.length > 1 ? [['anlage', 'Anlage (ohne Schritt)', 'wahl', { werte: [['-', 'ganzer Auftrag (keine einzelne Anlage)'], ...AN.map(a => [a, hol(a) ? F.anlageTitel(hol(a), true) : a])] }]] : []), ['text', 'Bericht', 'textlang', { pflicht: true, zeilen: 4 }]],
+    ...(Object.keys(PN).length ? [['vorgang', 'Schritt', 'wahl', { werte: Object.entries(PN) }]] : []), ...(AN.length > 1 ? [['anlage', 'Anlage (ohne Schritt)', 'wahl', { werte: [['-', 'ganzer Auftrag (keine einzelne Anlage)'], ...AN.map(a => [a, hol(a) ? F.anlageTitel(hol(a), true) : a])] }]] : []), ['text', 'Bericht', 'textlang', { pflicht: true, zeilen: 4 }]],
     { datum: heute(), zeit: hh, techniker: S.benutzer?.name || '', vorgang: el.dataset.phase || '', anlage: el.dataset.anlage || F.meineAnlage(au) || '-' }, 'be-')}</div>`, {
     beiOk: d => { pflicht(d); const x = lesen(d), t = String(x.text || '').trim().slice(0, 5000); if (!t) throw new Error('Bitte einen Text eingeben.');
       speichere('auftrag', au.id, { ['be_' + uid()]: { datum: x.datum, zeit: x.zeit || '', techniker: x.techniker, text: t, ...(x.vorgang ? { vorgang: x.vorgang } : x.anlage && x.anlage !== '-' ? { anlage: x.anlage } : {}), von: S.benutzer?.name || '' } }); }
@@ -330,7 +332,6 @@ function maengelZiel(au, P) {
 }
 const MZ = (n, e, m) => `${n} ${n === 1 ? e : m}`;
 /** Datum eines Termins in Kurzform: „heute 08:00“, sonst „12.01.2027 10:00“ */
-const terminKurz = t => `${t.datum === heute() ? 'heute' : de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''}`;
 /** Karte „Als Nächstes“ (29.12.2026): der Schritt, an dem der Auftrag steht, mit der einen Hauptaktion der Seite. Ist nichts mehr zu tun, führt sie zum Abschluss */
 function weiterKarte(au, P, KE, T) {
   if (F.auftragFertig(au) || au.intern && !P.length) return '';
@@ -342,7 +343,7 @@ function weiterKarte(au, P, KE, T) {
   }
   const p = s.vorgang ? P.find(x => x.id === s.vorgang) : null, a = p && hol(p.anlage), t = p ? T.find(x => x.vorgang === p.id) : T.find(x => !x.vorgang), v = p && hol(p.id), pp = v && a && s.art === 'ibn' && v.status === 'laufend' ? IB.punkteStand(v, a) : null;
   const info = [a ? esc(F.anlageTitel(a, true)) : esc(s.ort || ''), pp && pp.offen ? MZ(pp.offen, 'Prüfpunkt offen', 'Prüfpunkte offen') : ''].filter(Boolean).join(' · ');
-  return `<div class="karte au-weiter" id="au-weiter"><div><small>Als Nächstes${t ? ' · ' + terminKurz(t) : ''}</small><b>${esc(s.name)}</b>${info ? `<small>${info}</small>` : ''}</div><a class="b primaer" href="${basis}${esc(AN.schrittZiel(s))}">${['laeuft', 'pausiert'].includes(s.stand) ? 'Weiterarbeiten' : 'Öffnen'}</a></div>`;
+  return `<div class="karte au-weiter" id="au-weiter"><div><small>Als Nächstes${t ? ' · ' + esc(terminKurz(t)) : ''}</small><b>${esc(s.name)}</b>${info ? `<small>${info}</small>` : ''}</div><a class="b primaer" href="${basis}${esc(AN.schrittZiel(s))}">${['laeuft', 'pausiert'].includes(s.stand) ? 'Weiterarbeiten' : 'Öffnen'}</a></div>`;
 }
 /** Kachel der Übersicht: Zahl, Bezeichnung, Zusatz (rot, wenn etwas drängt) */
 const kachel = (k, zahl, name, zusatz, href, rot) => `<a class="kz${zahl === '0' || zahl === 0 ? ' null' : ''}" data-k="${k}" href="${esc(href)}"><b>${esc(zahl)}</b> <span>${esc(name)}</span>${zusatz ? ` <small class="${rot ? 'fehler' : 'mut'}">${esc(zusatz)}</small>` : ''}</a>`;
@@ -352,7 +353,7 @@ function uebersicht(c, au, P, AB) {
   // Stufe 1 der Auftragskette: Auftrag ändern und Schritte anlegen darf, wer „Aufträge anlegen und ändern“ darf (das Büro); interne Aufträge bleiben für alle bearbeitbar
   const ed = F.darf(1) && (F.darfTaetig('auftraege') || !!au.intern), k = F.auftragskundeVon(au), AL_ = F.auftragAnlagen(au).map(hol).filter(Boolean);
   const OB = [...new Set(AL_.map(a => a.objekt).filter(Boolean))].map(hol).filter(Boolean), KZ = kennzahlenVon(au, P), h = heute(), basis = `#/auftrag/${esc(au.id)}`;
-  const T = liste('termin', t => t.auftrag === au.id && !t.erledigt && (t.datum || '') >= h).sort((x, y) => String(x.datum + (x.zeit || '')).localeCompare(String(y.datum + (y.zeit || ''))));
+  const T = kommende({ auftrag: au.id });
   const AU = listeVon('aufgabe', 'auftrag', au.id, x => !x.erledigt), KE = ketteVon(au, P), GL = EINZEL ? [] : anlagenDerKette(au, KE);      // GL: Anlagen als obere Ebene, leer bei nur einer
   const OB_ = listeVon('buchung', 'auftrag', au.id, b => b.nachweis !== 'nachgewiesen'), nSt = OB_.filter(b => b.typ === 'stunde').length, nMa = OB_.length - nSt;
   const MO = liste('mangel', m => F.istOffen(m) && F.mangelSichtbar(m)), jetzt = F.auftragFertig(au) || K.istGemeldet(au) ? null : HE.aktuellerSchritt(KE);
@@ -362,9 +363,9 @@ function uebersicht(c, au, P, AB) {
   // Zeile je Schritt der Kette – auch Arbeiten, Dokumentation und Abschluss
   const zeile = s => {
     const p = s.vorgang && s.stand !== 'fehlt' ? P.find(x => x.id === s.vorgang) : null, an = hol(s.anlage);
-    const t = p ? T.find(x => x.vorgang === p.id) : s.art === 'arbeiten' ? T.find(x => !x.vorgang) : null, nA = p ? AU.filter(x => x.vorgang === p.id).length : s.art === 'arbeiten' ? AU.filter(x => !x.vorgang).length : 0;
+    const t = p ? T.find(x => arbeitenVon(x).some(y => y.vorgang === p.id)) : s.art === 'arbeiten' ? T.find(x => arbeitenVon(x).some(y => !y.vorgang)) : null, nA = p ? AU.filter(x => x.vorgang === p.id).length : s.art === 'arbeiten' ? AU.filter(x => !x.vorgang).length : 0;
     const nM = p ? MO.filter(m => m.vorgang === p.id || m.pruefung === p.id).length : 0, nN = s.art === 'arbeiten' ? OB_.length : 0, nP = s.art === 'abschluss' && !F.auftragFertig(au) ? AA.prueflisteVon(au, KE, P).filter(x => !x.ok).length : 0;
-    const offen = [nA ? MZ(nA, 'Aufgabe', 'Aufgaben') : '', nM ? `<span class="fehler">${MZ(nM, 'Mangel', 'Mängel')}</span>` : '', nN ? MZ(nN, 'Nachweis', 'Nachweise') : '', nP ? MZ(nP, 'Punkt', 'Punkte') : ''].filter(Boolean).join(' · '), datum = t ? terminKurz(t) : p?.datum ? de(p.datum) : '';
+    const offen = [nA ? MZ(nA, 'Aufgabe', 'Aufgaben') : '', nM ? `<span class="fehler">${MZ(nM, 'Mangel', 'Mängel')}</span>` : '', nN ? MZ(nN, 'Nachweis', 'Nachweise') : '', nP ? MZ(nP, 'Punkt', 'Punkte') : ''].filter(Boolean).join(' · '), datum = t ? esc(terminKurz(t)) : p?.datum ? de(p.datum) : '';
     return `<tr data-schritt="${esc(s.id)}" data-anlage="${esc(an?.id || '')}"${jetzt && s.id === jetzt.id ? ' class="jetzt"' : ''}><td><a href="${basis}/${esc(AN.schrittZiel(s))}"${p ? ` data-vg="${esc(p.id)}"` : ''}>${esc(s.name)}</a>${p?.titel && ![s.name, PH.PHASENARTEN[p.art]].includes(p.titel) ? ` <small class="mut">${esc(p.titel)}</small>` : ''}</td><td>${schrittMarke(s, p)}</td><td class="${datum ? '' : 'leerwert'}">${datum || '–'}</td><td class="${offen ? '' : 'leerwert'}">${offen || '–'}</td></tr>`;
   };
   const neuKnopf = `<button class="b primaer klein" data-a="auVorgang" data-au="${esc(au.id)}" title="Schritt an einer Anlage des Auftrags anlegen (Inbetriebnahme, Sachverständigenabnahme, Unterweisung …)">＋ Schritt</button>`;

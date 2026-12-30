@@ -98,7 +98,7 @@ with sync_playwright() as p:
     # Kalender mit eigenem Termin
     pg.goto(URL + "/#/kalender")
     pg.click(".titelzeile >> text=＋ Termin"); d = pg.locator("dialog[open]")
-    d.locator("#f-titel").fill("Schulung Hekatron"); ok(pg)
+    d.locator("#te-titel").fill("Schulung Hekatron"); ok(pg)
     expect(pg.locator(".kterm.eigen", has_text="Schulung Hekatron")).to_be_visible()
     pg.goto(URL + "/#/termine")
     expect(pg.locator("b", has_text="Schulung Hekatron")).to_be_visible()

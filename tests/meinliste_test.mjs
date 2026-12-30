@@ -115,6 +115,8 @@ const V4 = M.meineDaten({ ...eing, daten: { ...daten, auftrag: daten.auftrag.map
 t(ids(F(V4, { suche: 'hauptstraße' })).includes('u3') && ids(F(V4, { suche: 'hauptstraße' })).includes('e1') && ids(F(V4, { suche: 'hauptstraße' })).includes('u1') && V4.find(x => x.id === 'e1').titel === 'Prüfung – BMZ Bald', 'suchtextAnlage: Objekt findbar (auch Auftrag über seine Anlage), Titel kurz', V4.map(x => [x.id, x.titel, x.suchtext]));
 // leere Eingabe
 const leer = M.meineDaten({ daten: {}, istMein, heute, faellig: () => null, kundeVon: () => null });
+{ const o = M.meineDaten({ daten: { auftrag: [{ id: 'k1', techniker: ['Tom', 'Bob'] }, { id: 'k2', techniker: 'Bob' }], termin: [{ id: 'm1', auftrag: 'k1', datum: '2099-01-01', techniker: '' }, { id: 'm2', auftrag: 'k2', datum: '2099-01-02', techniker: '' }, { id: 'm3', auftrag: 'k2', datum: '2099-01-03', techniker: ['Bob', 'Tom'] }] }, istMein: n => n === 'Tom', heute: '2026-12-30' });
+  t(o.termine.map(x => x.id).join() === 'm1,m3', 'Termin im Auftrag: mehrere Techniker; ohne Eintrag gilt die Zuweisung des Auftrags', o.termine); }
 t(leer.termine.length === 0 && leer.dringend.length === 0 && leer.kunden.length === 0 && leer.wartungen.length === 0 && leer.auftraege.length === 0, 'Leere Daten: kein Absturz', leer);
 t(M.istDringend({ prioritaet: 'Hoch' }, '2026-12-15') && M.istDringend({ frist: '2026-12-22' }, '2026-12-15') && M.istDringend({ frist: '2026-12-01' }, '2026-12-15') && !M.istDringend({ frist: '2026-12-23' }, '2026-12-15') && !M.istDringend({ prioritaet: 'Mittel' }, '2026-12-15') && !M.istDringend(null, '2026-12-15'), 'istDringend: Hoch, Frist <= 7 Tage, überfällig; sonst nicht');
 // Auftragskette Stufe 1: fertig gemeldete Aufträge stehen am Ende von „Meine Aufträge“ und in „gemeldet“ (für das Büro: alle, nicht nur eigene); zurückgegeben → wieder in Arbeit
@@ -132,4 +134,7 @@ t(M.istDringend({ prioritaet: 'Hoch' }, '2026-12-15') && M.istDringend({ frist: 
   t(!rf.auftraege.some(v => ['pf', 'ef', 'uf', 'ua'].includes(v.id)), 'Phasen abgeschlossener/archivierter Aufträge: kein Vorgang', rf.auftraege.map(v => [v.id, v.stand]));
   const rx = M.meineDaten({ ...eing, daten: df, auftragFertig: a => a.id === 'uf' });
   t(!rx.auftraege.some(v => v.id === 'pf') && rx.auftraege.some(v => v.id === 'ua'), 'auftragFertig der Oberfläche entscheidet auch für Phasen', rx.auftraege.map(v => v.id)); }
+{ const T = [{ id: 'mt', techniker: 'Hans Müller', anlage: 'a1', datum: '2026-12-10', bisDatum: '2026-12-16', tage: 'arbeit' }, { id: 'vb', techniker: 'Hans Müller', anlage: 'a1', datum: '2026-12-08', bisDatum: '2026-12-10', tage: 'arbeit' }];
+  const o = M.meineDaten({ ...eing, daten: { ...daten, termin: T } }), ids = L => L.map(x => x.id).join();
+  t(ids(o.termine) === 'mt' && ids(o.termineOffen) === 'vb', 'laufender mehrtägiger Termin ist nicht „nicht erledigt“, ein vorbeier schon', [ids(o.termine), ids(o.termineOffen)]); }
 console.log(`meinliste_test: ${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);
