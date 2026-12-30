@@ -1818,3 +1818,5 @@ table.spr-aend{border-collapse:collapse;margin-top:6px;font-size:.86rem}table.sp
 .b.imtext{display:inline-block;position:relative;box-sizing:border-box;min-width:0;min-height:0;max-width:100%;padding:0 .5em;margin:-3px 0;font-size:max(.8rem,.9em);line-height:1.25;vertical-align:baseline;white-space:nowrap}
 .b.imtext.wikiknopf{padding:0 4px}
 @media (max-width:700px),(max-width:960px) and (max-height:480px),(pointer:coarse){.b.imtext::after,.ld-i p>a:not(.b)::after{content:"";position:absolute;left:-4px;right:-4px;top:calc(50% - 22px);height:44px}.ld-i p>a:not(.b){position:relative}.b.imtext.wikiknopf::after{left:-9px;right:-9px}.punkt .b.imtext::after{top:calc(50% - 28px)}.punkt>.pname:has(>.imtext){padding-top:6px}}
+/* Update laden (30.12.2026): Balken über die ganze Breite, Zahlen gleich breit, damit der Text beim Zählen nicht wackelt */
+.up-lauf{margin:.6rem 0}.up-lauf:focus{outline:0}.up-lauf progress{display:block;width:100%;height:10px;accent-color:var(--akzent)}.up-lauf-text{margin:.35rem 0 0;font-variant-numeric:tabular-nums}

@@ -89,6 +89,17 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Tests: Der Rundgang durch alle Seiten meldet Schaltflächen, die höher als ihre Textzeile sind (`tests/layout_pruefer.py`, `tests/browser_knopf_im_text.py`).
 - Dateien: `web/app.css` und die Seiten unter `web/js` (u. a. `anlage.js`, `auftragsblatt.js`, `kern.js`, `mail.js`, `listen.js`, `notdienstseite.js`, `phasenteile.js`, `planeditor.js`, `dokumenteditor.js`, `pruefung.js`, `wiki.js`).
 
+### Neue Version laden: Fortschritt, Fortsetzen, wahre Ursache (30.12.2026)
+- **Sofort sichtbar:** Nach dem Tippen auf „Laden“ stehen Balken und Menge da („18,2 von 43,8 MB geladen“), im Popup, in „Mein Bereich“ und unter Einstellungen › Geräte & Abgleich. Solange geladen wird, gibt es keinen zweiten Knopf „Laden“. Ein Tippen geht auch dann nicht verloren, wenn das Gerät gerade selbst nach Updates sucht.
+- **Verbindung weg:** Das Laden geht dort weiter, wo es aufgehört hat, erst nach Sekunden, dann von selbst nach 5 bis 60 Minuten oder sofort mit „Weiterladen“. Geprüft wird immer die ganze Datei; passt sie nicht, wird sie gelöscht.
+- **Ursache statt „GitHub ist nicht erreichbar“:** kein Internet, zu langsam, falsche Uhrzeit oder Filter im Netz, Begrenzung oder Störung bei GitHub, zu wenig Speicher.
+- Dateien: `lib/aktualisierung.py`, `lib/geraetupdate.py`, `server.py`, `web/js/updates.js`, `web/app.css`, `web/wiki.json`. Tests: `tests/aktualisierung_test.py`, `tests/geraetupdate_test.py`, `tests/browser_update.py`
+
+### Neue Version: Popup bei jedem Start (30.12.2026)
+- Steht eine neue Version bereit, erscheint sie **bei jedem Start als Popup**, zusätzlich zur Karte in „Mein Bereich“: in der App und am Laptop für alle, im Browser am Server für Administratoren mit dem Recht „Datensicherung“. Von dort geht es direkt weiter, z. B. „Jetzt installieren“; „Später“ schließt es bis zum nächsten Start.
+- In der App zählt als Start auch, wenn sie nach mehr als einer halben Stunde wieder geöffnet wird.
+- Dateien: `web/js/updates.js`, `web/js/app.js`, `web/wiki.json`, `docs/VORGABEN.md`. Test: `browser_update`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).
