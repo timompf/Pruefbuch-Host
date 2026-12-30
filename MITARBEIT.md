@@ -22,6 +22,7 @@ Zwei Repositorys:
 - **Das Repository ist öffentlich** – alles, was eingecheckt wird, kann jeder lesen, auch nach dem Löschen noch im Verlauf, in Pull Requests und in den Release-ZIPs. Siehe „Vertrauliches“ unten.
 - Vor dem Weiterarbeiten an einem älteren Branch `main` hereinholen (`git merge main`) und Konflikte selbst lösen.
 - Größere Vorhaben zuerst als Entwurf (`docs/superpowers/specs/`) abstimmen, dann Plan, dann Code.
+- **Fremde Bausteine der Bauabläufe nur mit Prüfsumme:** GitHub-Aktionen als `uses: besitzer/name@<volle Kennung, 40 Zeichen>  # v1.2.3`, Docker-Grundabbilder als `FROM name:marke@sha256:…`. Die Kennung zu einer Version nennt `git ls-remote https://github.com/besitzer/name refs/tags/v1.2.3` (bei zwei Zeilen gilt die mit `^{}`). Neue Stände schlägt Dependabot vor (`.github/dependabot.yml`); kommt von dort nichts, einmal im Quartal von Hand nachsehen. `tests/lieferkette_test.mjs` prüft das.
 
 ## Vertrauliches – strenge Regeln
 - **Nie einchecken:** Kennwörter, Tokens, Signaturschlüssel (`*.jks`, `*.p12`), private Schlüssel (`*.pem`, `*.key`), `.env`-Dateien. Geheimnisse gehören in **Settings › Secrets and variables › Actions**.

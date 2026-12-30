@@ -5,6 +5,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Bauabläufe: fremde Bausteine mit Prüfsumme.** Jede GitHub-Aktion steht mit der vollen Kennung ihres Standes in den Bauabläufen (Version als Kommentar dahinter), das Docker-Grundabbild mit seinem sha256-Wert (`.github/workflows/*.yml`, `Dockerfile`). Neue Stände schlägt Dependabot als Pull Request vor (`.github/dependabot.yml`). Für Benutzer ändert sich nichts. Regel in `MITARBEIT.md` und `docs/VORGABEN.md`, Test `tests/lieferkette_test.mjs`.
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).
