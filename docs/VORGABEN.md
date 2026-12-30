@@ -178,6 +178,10 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Übersicht geht vor Fensterhöhe:** Ein Fenster darf etwas höher werden, wenn sich die Punkte dafür schneller überfliegen lassen. Jeder Punkt hat eine eigene Zeile, der Zusatz steht gedämpft darunter.
 - **Reihenfolge nach der Zeit:** zuerst, was vorher zu erledigen ist, dann, was geschieht, zuletzt, was danach zu beachten ist.
 
+### 30.12.2026 – Pläne und Dokumente ansehen
+- **Jede Ansicht eines Plans, Dokuments oder Fotos lässt sich zoomen und bewegen,** in der App und am PC gleich: ein Finger bzw. die Maus bewegt, zwei Finger bzw. (Strg +) Mausrad zoomen, −, Wert, ＋, „Einpassen“ in dieser Reihenfolge. Umsetzung: `web/js/zoomflaeche.js`; Protokolle (`iframe.protokoll`) bekommen es von selbst (`web/js/dokzoom.js`), Dateien öffnen über `dateiZeigen` (`web/js/dateifenster.js`).
+- **Nie ein kaputtes Bild:** Ist ein Plan oder Bild noch nicht auf dem Gerät, steht dort ein Hinweis mit dem Grund, bis es geladen ist; danach erscheint es von selbst. Umsetzung: `bildLaden` (`web/js/bildladen.js`), Texte in `web/js/ladehinweis.js`.
+
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.

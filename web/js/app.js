@@ -40,6 +40,7 @@ function rahmenFuer(el, h, reiter) {
   return c;
 }
 import './matrixmenue.js';
+import './dokzoom.js';
 import { zeilenKlickErlaubt, zeilenSeite, rollMerker } from './bedienung.js';
 import { dokumentAnsicht } from './dokumenteditor.js';
 import * as OZ from './ohnezuweisung.js';

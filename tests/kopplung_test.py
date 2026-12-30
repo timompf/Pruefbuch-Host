@@ -208,11 +208,15 @@ try:
     st = jetzt(T); pruefe(not st["netz"] and st["offen"] >= 8 and not st["fehler"], "ohne Verbindung: Änderungen warten, kein Fehler", st)
     p = hol(GER, T, "p1")["d"]; pruefe(p["status"] == "abgeschlossen" and p["rev_nr"] == 2 and p["bem"] == "drei", "Gerät: Revision R02 abgeschlossen", p.get("rev_nr"))
     s, x = req(GER, "/api/qr/QRSTUVWXYZ234567", None, T); pruefe(s == 200 and x["anlage"] == "a2", "Kennung einer geladenen Anlage ohne Verbindung")
+    F1P = os.path.join(GDATEN, "dateien", F1[:2], F1); os.rename(F1P, F1P + ".weg")      # Inhalt noch nicht auf dem Gerät: die Oberfläche nennt den Grund (ladehinweis.js)
+    s, x = req(GER, "/api/dateien/" + F1, None, T); pruefe(s == 404 and x.get("grund") == "offline", "Plan noch nicht geladen, ohne Verbindung: Grund „offline“", x)
+    s, x = req(GER, "/api/dateien/fnochnichtda", None, T); pruefe(s == 404 and x.get("grund") == "unterwegs", "Datei noch nicht abgeglichen: Grund „unterwegs“", x)
 
     # ---------------------------------------------------------------- Server wieder an: nachtragen
     start("host")
     s, x = req(HOST, "/api/anmelden", {"login": "admin", "passwort": "geheim123"}); A = x["token"]
     warte(lambda: req(GER, "/geraet/status")[1]["offen"] == 0 and hol(HOST, A, "n2").get("d", {}).get("text") == "ohne Netz", "nach der Rückkehr des Servers wird von selbst nachgetragen", 90)
+    s, x = req(GER, "/api/dateien/" + F1, None, T); pruefe(s == 200 and x == b"%PDF-1.4 Serverdatei", "… und die fehlende Datei beim Ansehen nachgeladen")
     p = hol(HOST, A, "p1")["d"]
     pruefe(p["status"] == "abgeschlossen" and p["rev_nr"] == 2 and p["bem"] == "drei" and p["punkte"]["x"]["e"] == "Mangel" and p.get("rev") is None and len(p["rev_alt"]) == 1, "Server: Prüfung samt Revision R02 wie am Gerät", {k: p.get(k) for k in ("status", "rev_nr", "bem")})
     pruefe(hol(HOST, A, "n1")["d"]["text"] == "am Gerät geändert", "Server: Änderung an vorhandenem Datensatz")

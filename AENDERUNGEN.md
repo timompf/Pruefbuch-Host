@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Pläne und Dokumente zoomen, bewegen, Hinweis beim Laden (30.12.2026)
+- **Plan aus der Melder-Matrix:** zoomen und bewegen, in der App mit einem und zwei Fingern, am PC mit Maus und Mausrad. Das Fenster zeigt zuerst den ganzen Plan; „Zum Melder“ bzw. „Zum Messpunkt“ holt ihn groß in die Mitte.
+- **Gleiche Bedienung in allen Ansichten:** Plan-Editor, Blockschaltbild (auch im fertigen Dokument), Protokolle, Dokumentvorschau, Fotos und Bilddateien.
+- **Fotos und Bilddateien** öffnen in einem Fenster statt in einem neuen Tab. **In der App** öffnen sich jetzt auch PDF und andere Dateien; bisher geschah nichts.
+- **Hinweis statt kaputtem Bild:** Ist ein Plan noch nicht auf dem Gerät, steht dort der Grund: wird geladen, keine Verbindung, noch nicht übertragen, zu groß für Bluetooth, fehlt auf dem Server, beschädigt. Der Plan erscheint von selbst, sobald er da ist; „Erneut versuchen“ geht jederzeit.
+- **Zuerst den Server aktualisieren:** Ein älterer Server nennt den Grund nicht, dann heißt es nur „konnte nicht geladen werden“.
+- Dateien: `web/js/zoomflaeche.js`, `web/js/dokzoom.js`, `web/js/dateifenster.js`, `web/js/bildladen.js`, `web/js/ladehinweis.js` (neu), `web/js/planpopup.js`, `web/js/planeditor.js`, `web/js/bsbeditor.js`, `web/js/anlage.js`, `web/js/phasenteile.js`, `web/js/auftragsbuch.js`, `web/js/dokumenteditor.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `server.py`, `lib/kopplung.py`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

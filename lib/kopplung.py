@@ -1795,19 +1795,22 @@ def datei_laden(fid):
 
 
 def datei_nachladen(fid):
-    """Datei, deren Inhalt (noch) nicht auf dem Gerät liegt, bei Bedarf vom Server holen. → True, wenn sie jetzt da ist.
+    """Datei, deren Inhalt (noch) nicht auf dem Gerät liegt, bei Bedarf vom Server holen. → "", wenn sie jetzt da ist, sonst der Grund für den Hinweis
+    der Oberfläche (ladehinweis.js): offline, bluetooth, unterwegs, fehlt, fehler.
     Über Bluetooth nur kleine Dateien – Bilder und PDFs darüber kommen erst mit dem Netzwerk."""
     if not gekoppelt():
-        return False
+        return "fehlt"
     try:
         if ziel()[0] == "bt":
             r = S.db().execute("SELECT groesse FROM g_dateien WHERE id=?", (fid,)).fetchone()
             if not r or int(r["groesse"] or 0) > BT_DATEI_MAX:
-                return False
+                return "bluetooth"
         datei_laden(fid)
-        return True
-    except (Netz, HostFehler):
-        return False
+        return ""
+    except Netz:
+        return "offline"
+    except HostFehler as e:
+        return (e.extra.get("grund") or "fehlt") if e.code == 404 else "fehler"
 
 
 def dateien_abgleichen(bt=False):

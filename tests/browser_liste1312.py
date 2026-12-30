@@ -169,7 +169,7 @@ try:
             L.pruefe(pg.evaluate("location.hash") == adr, "Adresse bleibt: die Wartung wird nicht verlassen", pg.evaluate("location.hash"))
             L.pruefe(pg.locator('#plan-popup [data-marker].hervor').count() == 1 and pg.locator('#plan-popup [data-marker]').count() == 2 and pg.locator('#plan-popup [data-marker].hervor').is_visible(), "Popup zeigt den Plan mit hervorgehobenem Melder und den übrigen Markern")
             L.pruefe(pg.locator('#plan-popup [data-pp="editor"]').count() == 1 and "2/4" in pg.inner_text("#plan-popup header"), "Knopf „Im Planeditor öffnen“, Titel nennt den Melder", pg.inner_text("#plan-popup header"))
-            b0 = pg.locator("#plan-popup .planinhalt").evaluate("e => e.getBoundingClientRect().width"); pg.click('#plan-popup [data-pp="plus"]'); ruhe(pg)
+            b0 = pg.locator("#plan-popup .planinhalt").evaluate("e => e.getBoundingClientRect().width"); pg.click('#plan-popup [data-zoom="1"]'); ruhe(pg)
             L.pruefe(pg.locator("#plan-popup .planinhalt").evaluate("e => e.getBoundingClientRect().width") > b0 * 1.3, "Zoom im Popup")
             pg.locator("#plan-popup [data-zu]").last.click(); pg.wait_for_selector("#plan-popup", state="detached")
             L.pruefe(pg.input_value("#mx-text") == "2" and zelle(pg, "2/4").is_visible() and not zelle(pg, "1/1").is_visible() and hol(pg, "pw").get("m_2") == m2vor, "nach dem Schließen: Filter steht, nichts wurde geprüft")

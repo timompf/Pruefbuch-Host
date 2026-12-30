@@ -4,7 +4,8 @@
 import { A, UI, $, $$, esc, escz, de, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { istHandy } from './breite.js';
-import { S, hol, liste, speichere, loesche, api, dateiUrl, dateiAblegen, dateienListe } from './speicher.js';
+import { S, hol, liste, speichere, loesche, api, dateiAblegen, dateienListe } from './speicher.js';
+import { bildLaden } from './bildladen.js';
 import * as F from './fach.js';
 import * as P from './plaene.js';
 import { geraeteHtml } from './plangeraete.js';
@@ -152,9 +153,9 @@ export async function planAnsicht(el, planId, o = {}) {
     ${notizListe(sicht)}${p.kopieVon ? '' : messTabelleHtml({ anlage: p.anlage, pruefung: messPid(p.anlage), plan: planId })}${p.kopieVon ? '' : geraeteHtml(planId, ZUSTAND.zeigen, ed)}`;
   const sid = (p.seiten || [])[ZUSTAND.seite - 1];
   const hoeheFrei = () => { const fl2 = $('#pl-flaeche'); if (fl2) fl2.style.minHeight = ''; };   // gemerkte Höhe nur bis Bild geladen oder gescheitert (Liste 15.12.2026)
-  const bildSetzen = u => { const i = $('#pl-bild'); if (!i) return; i.onerror = () => { hoeheFrei(); i.alt = 'Seite nicht verfügbar'; }; i.onload = () => { hoeheFrei(); const r = i.naturalHeight / i.naturalWidth; if (r > 0 && Math.abs(r - ZUSTAND.r) > 0.001) { ZUSTAND.r = r; UI.neuZeichnen(); } }; i.src = u; };
-  if (sid && BILDURL.has(sid)) bildSetzen(BILDURL.get(sid));   // schon geladen: sofort, kein Flackern
-  else if (sid) dateiUrl(sid).then(u => { BILDURL.set(sid, u); bildSetzen(u); }).catch(() => { hoeheFrei(); const i = $('#pl-bild'); if (i) i.alt = 'Seite nicht verfügbar (offline)'; });
+  const bild = $('#pl-bild'), bildDa = () => { hoeheFrei(); const r = bild.naturalHeight / bild.naturalWidth; if (r > 0 && Math.abs(r - ZUSTAND.r) > 0.001) { ZUSTAND.r = r; UI.neuZeichnen(); } };
+  if (sid && BILDURL.has(sid)) { bild.onload = bildDa; bild.src = BILDURL.get(sid); }   // schon geladen: sofort, kein Flackern
+  else if (sid) { hoeheFrei(); bildLaden({ id: sid, bild, kasten: $('#pl-flaeche'), sperren: [$('.zoomwahl')].filter(Boolean), was: (p.seiten || []).length > 1 ? 'Die Planseite' : 'Der Plan', da: u => { BILDURL.set(sid, u); bildDa(); } }); }
   if (vorY && window.scrollY !== vorY) window.scrollTo(0, vorY);
   const fl = $('#pl-flaeche');
   // Zustand sofort beim Antippen merken: das toggle-Ereignis kommt verzögert – wurde dazwischen neu gezeichnet, sprang der Block zurück (Liste 12.12.2026)
@@ -231,7 +232,7 @@ function binden(planId, ed) {
   fl?.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); zoomSetzen(zoomGrenze(ZUSTAND.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)), e.clientX, e.clientY); clearTimeout(fl._t); fl._t = setTimeout(neuMitZoom, 250); }, { passive: false });
   svg.addEventListener('pointerdown', e => {
     Z.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (Z.size === 2) { zieh = null; schieb = null; zwei = { d: abstand(), z: ZUSTAND.zoom }; return; }   // zwei Finger: zoomen
+    if (Z.size === 2) { zieh = null; schieb = null; const [a, b] = [...Z.values()]; zwei = { d: abstand(), z: ZUSTAND.zoom, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return; }   // zwei Finger: zoomen und schieben
     svg.setPointerCapture?.(e.pointerId);
     const g = e.target.closest('[data-marker]');
     if (g && ed) { zieh = g; bewegt = false; return; }
@@ -239,7 +240,7 @@ function binden(planId, ed) {
   });
   svg.addEventListener('pointermove', e => {
     if (Z.has(e.pointerId)) Z.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (zwei && Z.size === 2) { const [a, b] = [...Z.values()]; zoomSetzen(zoomGrenze(zwei.z * abstand() / zwei.d), (a.x + b.x) / 2, (a.y + b.y) / 2); return; }
+    if (zwei && Z.size === 2) { const [a, b] = [...Z.values()], x = (a.x + b.x) / 2, y = (a.y + b.y) / 2; fl.scrollLeft -= x - zwei.x; fl.scrollTop -= y - zwei.y; zwei.x = x; zwei.y = y; zoomSetzen(zoomGrenze(zwei.z * abstand() / zwei.d), x, y); return; }
     if (zieh) { const p = pos(e); bewegt = true; zieh.setAttribute('transform', `translate(${p.x * 1000},${p.y * 1000 * ZUSTAND.r}) scale(${Math.round(1000 / Math.sqrt(ZUSTAND.zoom)) / 1000})`); return; }
     if (schieb) { const dx = e.clientX - schieb.x, dy = e.clientY - schieb.y; if (!schieb.bewegt && Math.hypot(dx, dy) < 6) return; schieb.bewegt = true; fl.scrollLeft = schieb.sl - dx; fl.scrollTop = schieb.st - dy; }
   });
@@ -395,7 +396,7 @@ async function bezugOeffnen(m) {
   const art = m.art || m.ebene, r = hol(m.ref);
   if (art === 'aufgabe' && r) location.hash = `#/auftrag/${r.auftrag}/${r.vorgang ? 'phase-' + r.vorgang + '/aufgaben' : 'gesamt'}`;
   else if (art === 'mangel' && r) location.hash = `#/anlage/${r.anlage}/maengel`;
-  else if (art === 'datei') { try { window.open(await dateiUrl(m.ref), '_blank'); } catch (e) { toast(e.message, 'fehler'); } }
+  else if (art === 'datei') await (await import('./dateifenster.js')).dateiZeigen({ id: m.ref, name: m.notiz || undefined });
   else toast('Der verknüpfte Eintrag ist nicht verfügbar.', 'fehler');
 }
 A.plDarstellung = el => { ZUSTAND.darstellung = el.value; };
@@ -453,6 +454,7 @@ const markerStil = () => { const R = []; for (const s of document.styleSheets) {
 /** → { stand, pdf? , bild?, meldung } */
 export async function planAblegen(planId) {
   const p = hol(planId), aid = p.anlage || '', img = $('#pl-bild'), svg = $('#pl-svg'); if (!p || !img || !svg || SICHT.plan !== planId) throw new Error('Der Plan ist nicht geöffnet.');
+  if (img.closest('.ohnebild')) throw new Error('Der Plan ist noch nicht geladen.');
   const name = `${p.name} - ${de(jetztIso().slice(0, 10))}`, bezug = 'plan:' + planId;   // Bindestrich: der Server lässt in Dateinamen nur Buchstaben, Ziffern, Leerzeichen, Punkt und Bindestrich zu
   const [stand] = planstandKopieren(aid, 'Unter Dokumente abgelegt', { plaene: [p], nurMarker: new Set(SICHT.ids), ebenen: SICHT.ebenen });
   const k = svg.cloneNode(true); k.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); k.removeAttribute('id'); for (const e of k.querySelectorAll('.hervor')) e.classList.remove('hervor');

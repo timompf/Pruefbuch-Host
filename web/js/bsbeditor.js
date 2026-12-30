@@ -9,6 +9,7 @@ import * as BS from './blockschaltbild.js';
 import * as ZA from './zentralenart.js';
 import * as P from './plaene.js';
 import { symbolListe } from './symbolwahl.js';
+import { zoomFlaeche } from './zoomflaeche.js';
 import { ringDaten } from './dokumenteditor.js';
 import { entwurfMitBestand, entwurfAusAnlage, holeInUmbau } from './entwurf.js';
 
@@ -111,7 +112,8 @@ export function bsbErzeugen(a, p, kopf, art = 'anlage', o = {}) {
  *  Seit P1.10 nicht mehr gespeichert, sondern aus dem Bild bestimmt: Bild der Zentrale/Peripherie (nicht Ringe, Netzwerk, Bedienteile) ohne Gerät neben Zentrale und Versorgung. */
 const mitFw = bild => !!ZA.zartVon(bild.knoten.find(k => k.rolle === 'zentrale')).fw;   // Feuerwehrperipherie nur bei Brandmelde- und kombinierten Zentralen
 const hinweiseVon = (bild, nurRinge) => nurRinge || !mitFw(bild) || bild.art || bild.teil === 'ringe' || bild.knoten.some(k => !k.ring && !['zentrale', 'versorgung'].includes(k.rolle)) ? [] : [BS.KEINE_FWP];
-let DID = '', ROLL = null, ZOOMB = 1;
+let DID = '', ROLL = null, ZOOMB = 1, ZF = null, zugAb = () => {};   // ZF: Zoom der gezeichneten Blätter (zoomflaeche.js); zugAb: angefangenes Verschieben verwerfen
+const BLATT_MIN = 1040;   // Breite eines Blatts bei 100 % mindestens (Bildpunkte)
 // P5.3: Geräte frei verschieben. ED: Editor bearbeitbar; ORTE: je Blatt der Ort der Geräte (BS.blaetter › orte); FOKUS: gewähltes Gerät – es behält
 // den Fokus über jedes Neuzeichnen (auch nach einem Abgleich), bis etwas anderes den Fokus bekommt oder daneben geklickt wird – nur im selben Dokument ({ did, id })
 let ED = false, ORTE = [], FOKUS = null;
@@ -131,12 +133,12 @@ export function bsbEditor(el, d, ed, logo = '') {
     ${anleitungLink('bedienung-blockschaltbild')}<p class="mut klein">${ed ? 'Gerät, Kabel, Zentrale, Ringname oder Schriftfeld (unten rechts) antippen zum Ändern, Geräte ziehen zum Verschieben (am Handy nach langem Druck).' : 'Das Dokument ist gesperrt.'}</p>
     ${hinweiseVon(bildVon(d), nurRinge).length ? `<p class="hinweis" id="bsb-hinweise">${hinweiseVon(bildVon(d), nurRinge).map(esc).join(' · ')}. Fehlende Geräte in der Geräteliste erfassen und das Bild neu erzeugen oder hier mit „＋ Gerät“ ergänzen.</p>` : ''}
     ${B.length ? '' : `<p class="leer">${nurRinge ? 'Noch keine Ringe. Die Ringdaten kommen aus dem Melderimport der Zentrale (Inbetriebnahme › Anlage › Ringe) – danach „Ringdaten neu einlesen“.' : 'Noch nichts zu zeichnen.'}</p>`}
-    <p class="knopfreihe bsbzoom"><button class="b klein" data-a="bsbZoom" data-d="-1" title="Verkleinern" ${ZOOMB <= 1 ? 'disabled' : ''}>−</button><span id="bsb-zoomwert">${Math.round(ZOOMB * 100)} %</span><button class="b klein" data-a="bsbZoom" data-d="1" title="Vergrößern" ${ZOOMB >= 3 ? 'disabled' : ''}>＋</button>${ZOOMB > 1 ? '<button class="b klein" data-a="bsbZoom" data-d="0">Einpassen</button>' : ''}${regel.length ? `<span class="marke gelb" id="bsb-konflikt" title="${esc(regel.join('; '))} – Hinweis unter der Zeichnung">⚠ Überschneidung</span>` : ''}</p>
-    <div class="bsbflaeche" id="bsb-svg">${B.map((b, i) => `<div class="bsbblatt" data-blatt="${i + 1}" style="width:${ZOOMB * 100}%;min-width:${Math.round(1040 * ZOOMB)}px" title="Blatt ${i + 1}: ${esc(b.titel)}">${b.svg}</div>`).join('')}</div>
+    <div class="zoomleiste bsbzoom" role="group" aria-label="Zoom"><button class="b klein" data-a="bsbZoom" data-d="-1" title="Verkleinern (−)" aria-label="Verkleinern">−</button><span id="bsb-zoomwert" class="zoomwert">${Math.round(ZOOMB * 100)} %</span><button class="b klein" data-a="bsbZoom" data-d="1" title="Vergrößern (+)" aria-label="Vergrößern">＋</button><button class="b klein" data-a="bsbZoom" data-d="0" title="Ganze Breite zeigen (0)">Einpassen</button>${regel.length ? `<span class="marke gelb" id="bsb-konflikt" title="${esc(regel.join('; '))} – Hinweis unter der Zeichnung">⚠ Überschneidung</span>` : ''}</div>
+    <div class="bsbflaeche" id="bsb-svg">${B.map((b, i) => `<div class="bsbblatt" data-blatt="${i + 1}" style="width:${ZOOMB * 100}%;min-width:${Math.round(BLATT_MIN * ZOOMB)}px" title="Blatt ${i + 1}: ${esc(b.titel)}">${b.svg}</div>`).join('')}</div>
     ${regel.length ? `<p class="hinweis" id="bsb-regel">⚠ Überschneidung in der Zeichnung: ${esc(regel.join('; '))}. Kabel anders führen oder ein Gerät verschieben${fest ? ' (frei verschobene Geräte: Pos1 oder „Automatisch setzen“ im Gerätemenü)' : ''}.</p>` : ''}
     ${teil !== 'allgemein' ? tnListen(bildVon(d), ed) : ''}
     ${ed && !nurRinge ? `<details><summary>Kabel außerhalb der Ringe als Liste (${bildVon(d).kanten.filter(k => !k.ring).length})</summary><div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>von</th><th>nach</th><th>Kabel</th><th>Kommentar</th><th></th></tr></thead><tbody>${bildVon(d).kanten.filter(k => !k.ring).map(k => `<tr><td>${esc(n(k.von))}</td><td>${esc(n(k.nach))}</td><td>${esc(k.kabel || '')}${k.farbe ? ` <span class="marke">${esc((BS.FARBEN[k.farbe] || [k.farbe])[0])}</span>` : ''}</td><td>${esc(k.text || '')}</td><td><button class="b mini" data-a="bsbKante" data-id="${esc(k.id)}">Bearbeiten</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}</div>`);
-  const fl = $('#bsb-svg'); if (ROLL && ROLL.did === d.id && fl) { fl.scrollTop = ROLL.top; fl.scrollLeft = ROLL.left; } ROLL = null;
+  const fl = $('#bsb-svg'); if (B.length) zoomBinden(fl); if (ROLL && ROLL.did === d.id && fl) { fl.scrollTop = ROLL.top; fl.scrollLeft = ROLL.left; } ROLL = null;
   for (const l of $$('.bsb-tnliste', el)) l.addEventListener('toggle', () => { const war = TN_OFFEN.has(l.dataset.ring); if (l.open) TN_OFFEN.add(l.dataset.ring); else TN_OFFEN.delete(l.dataset.ring); if (l.open && !war) { const f = $('#bsb-svg'); if (f) ROLL = { did: DID, top: f.scrollTop, left: f.scrollLeft }; UI.neuZeichnen(); } });   // die Tabelle entsteht erst beim Aufklappen
   hervorheben();
   ORTE = B.map(b => b.orte || {});
@@ -146,7 +148,6 @@ export function bsbEditor(el, d, ed, logo = '') {
   if (FOKUS && FOKUS.did === d.id && (!document.activeElement || document.activeElement === document.body)) $(`#bsb-svg .geraet[data-id="${CSS.escape(FOKUS.id)}"]`)?.focus({ preventScroll: true });
   fl.addEventListener('keydown', geraetTaste);
   fl.addEventListener('click', e => { const nk = e.target.closest('.netzkante'); if (nk) return kanteDialog(nk.dataset.kante); const k = e.target.closest('.kante'), g = e.target.closest('.geraet'), z = e.target.closest('.zentrale, .zentrale-ports'), r = e.target.closest('.ringname'), sf = e.target.closest('.schriftfeld'); if (sf) schriftDialog(e.target.closest('[data-feld]')?.dataset.feld); else if (k) kanteDialog(k.dataset.id); else if (g) geraetDialog(g.dataset.id); else if (r) ringDialog(r.dataset.ring); else if (z) zentraleDialog(z.dataset.id); });
-  fl.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); zoomen(e.deltaY < 0 ? 1 : -1); }, { passive: false });
 }
 // ---------- Liste 13.12.2026 (C3): Teilnehmerliste je Ring – jede Zeile lässt sich direkt bearbeiten, Liste und Zeichnung zeigen denselben Stand
 const TN_OFFEN = new Set(); let TN_ZEIG = '';
@@ -240,6 +241,7 @@ if (typeof document !== 'undefined') {
   let zieh = null, zug = null;
   const halteKlick = () => { const halt = ev => { ev.stopPropagation(); ev.preventDefault(); }; document.addEventListener('click', halt, { capture: true, once: true }); setTimeout(() => document.removeEventListener('click', halt, true), 0); };
   const zugEnde = () => { const z = zug; zug = null; if (!z) return null; clearTimeout(z.uhr); z.g.classList.remove('wird-gezogen'); schattenWeg(); return z; };
+  zugAb = zugEnde;
   const allesEnde = () => { zugEnde(); if (zieh) { zieh.fl.classList.remove('zieht'); zieh = null; } };   // Fenster verliert den Fokus: kein pointerup mehr zu erwarten
   if (typeof window !== 'undefined') window.addEventListener('blur', allesEnde);
   document.addEventListener('visibilitychange', () => { if (document.hidden) allesEnde(); });
@@ -317,8 +319,22 @@ const posSpeichern = neu => {
 const bildSetzen = bild => { const d = hol(DID), fl = $('#bsb-svg'); if (fl) ROLL = { did: DID, top: fl.scrollTop, left: fl.scrollLeft }; speichere('dokument', DID, { bild, bloecke: [...bsbBloecke(bild, d), ...eigeneBloecke(d)] }); UI.neuZeichnen(); };
 /** Von Hand ergänzte Blöcke des Dokuments (Text, Tabelle, Unterschrift …) bleiben hinter den Blättern erhalten; die früher erzeugte Kopfdaten-Tabelle am Anfang entfällt */
 const eigeneBloecke = d => (d.bloecke || []).filter((b, i) => b && b.art !== 'svg' && !(i === 0 && b.art === 'kopfdaten'));
-const zoomen = r => { const fl = $('#bsb-svg'), S_ = [1, 1.5, 2, 3], i = S_.indexOf(ZOOMB); ZOOMB = r === 0 ? 1 : S_[Math.max(0, Math.min(S_.length - 1, (i < 0 ? 0 : i) + r))]; if (fl) ROLL = { did: DID, top: fl.scrollTop, left: fl.scrollLeft }; UI.neuZeichnen(); };
-A.bsbZoom = el => zoomen(+el.dataset.d);
+/** Kleinster Zoom: ganze Breite des Blatts (8 px Rand je Seite), höchstens 100 % */
+const zoomMin = fl => fl.clientWidth ? Math.min(1, Math.floor((fl.clientWidth - 16) / BLATT_MIN * 100) / 100) : 1;
+/** Zoom ohne Neuzeichnen, auch im gesperrten Dokument: zwei Finger, Strg + Rad, Knöpfe. Das Ziehen mit der Maus steht oben (Geräte lassen sich dort verschieben). */
+function zoomBinden(fl) {
+  const L = $$('.bsbblatt', fl);
+  ZF = zoomFlaeche({ fl, z: ZOOMB, max: 6, maus: () => false, zweiFinger: () => zugAb(), min: () => zoomMin(fl),
+    groesse: z => { for (const b of L) { b.style.width = z * 100 + '%'; b.style.minWidth = Math.round(BLATT_MIN * z) + 'px'; } },
+    inhalt: () => { const a = L[0].getBoundingClientRect(), b = L.at(-1).getBoundingClientRect(); return { left: a.left, top: a.top, width: a.width, height: b.bottom - a.top }; },
+    nach: z => { ZOOMB = z; zoomStand(fl); } });
+  zoomStand(fl);
+}
+function zoomStand(fl) {
+  const m = zoomMin(fl); $('#bsb-zoomwert').textContent = Math.round(ZOOMB * 100) + ' %';
+  for (const [d, aus] of [['-1', ZOOMB <= m + 0.005], ['0', Math.abs(ZOOMB - m) < 0.005], ['1', ZOOMB > 5.99]]) $(`[data-a="bsbZoom"][data-d="${d}"]`).disabled = aus;
+}
+A.bsbZoom = el => ZF?.stufe(+el.dataset.d);
 /** Kabeltypen zur Auswahl (Liste 13.12.2026): die pflegbare Liste aus den Einstellungen, dazu alles, was im Bild schon verwendet ist */
 const kabelWerte = () => [...new Set([...(F.listen().kabel || BS.kabelListe()), ...((hol(DID) && bildVon(hol(DID)).kanten) || []).map(k => k.kabel).filter(Boolean)])];
 const linieJetzt = BS.linieVon;

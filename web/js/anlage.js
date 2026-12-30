@@ -3,12 +3,12 @@
 import { seitenName } from './appleiste.js';
 import * as VB from './vorbelegung.js';
 import { folgenHtml } from './folgen.js';
-import { A, UI, $, $$, esc, escz, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen, karteKnopf, bestaetigen } from './kern.js';
+import { A, UI, $, $$, esc, escz, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, feldSetzen, karteKnopf, bestaetigen } from './kern.js';
 import * as ZW from './zuweisung.js';
 import { zuweisungHtml, zuweisungLesen } from './zuweisungui.js';
 import * as AG from './angaben.js';
 import { anleitungLink } from './wiki.js';
-import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateienListe, api } from './speicher.js';
+import { S, hol, liste, speichere, loesche, dateiAblegen, dateienListe, api } from './speicher.js';
 import * as F from './fach.js';
 import * as VS from './vorschlaege.js';
 import { adressText } from './kunde.js';
@@ -960,7 +960,7 @@ A.mangelGeloescht = async el => {
   if (ok) UI.neuZeichnen();
 };
 A.mangelAbstellen = async el => { if (nichtFrei('maengel')) return; if (await mangelAbstellen(el.dataset.id)) UI.neuZeichnen(); };
-A.fotoZeigen = async el => { try { const u = await dateiUrl(el.dataset.id); dialog('Foto', `<img src="${u}" alt="Foto" class="foto-gross">`, { knoepfe: '<button class="b primaer" value="ok">Schließen</button>' }); } catch (e) { toast('Foto nicht verfügbar: ' + e.message, 'fehler'); } };
+A.fotoZeigen = async el => (await import('./dateifenster.js')).dateiZeigen({ id: el.dataset.id, name: 'Foto' });
 
 // ---------------------------------------------------------------- Termine
 function termine(c, a) {
@@ -1230,7 +1230,7 @@ A.dokHoch = async () => {
   for (const f of fl) await dateiAblegen({ anlage: AID, name: f.name, kat: ok.kat, blob: f.type.startsWith('image/') && ok.kat === 'Foto' ? await verkleinern(f, 2400) : f, meta: ok.rev || ok.datum ? { rev: ok.rev, datum: ok.datum } : null });
   toast('Dateien werden hochgeladen.'); setTimeout(() => UI.neuZeichnen(), 1500);
 };
-A.dokOeffnen = async el => { try { const u = await dateiUrl(el.dataset.id); if (window.SBAndroid?.speichern) { const b = await (await fetch(u)).blob(); window.SBAndroid.speichern(el.dataset.name, await blobB64(b), b.type || 'application/octet-stream', true); return; } const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; if (!/\.(pdf|jpe?g|png|gif|webp|txt)$/i.test(el.dataset.name)) a.download = el.dataset.name; a.click(); } catch (e) { toast(e.message, 'fehler'); } };
+A.dokOeffnen = async el => (await import('./dateifenster.js')).dateiZeigen({ id: el.dataset.id, name: el.dataset.name });
 A.dokWeg = async el => { if (!await frage('Datei löschen', 'Datei in den Papierkorb des Servers verschieben?', 'Löschen')) return; try { await api('dateien/' + el.dataset.id, { methode: 'DELETE' }); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
 
 // ---------------------------------------------------------------- Ereignisse (Mitschnitt der Schnittstelle, importierte Ereignisspeicher)
