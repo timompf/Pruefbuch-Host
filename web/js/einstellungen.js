@@ -755,12 +755,22 @@ A.leSpeichern = el => {
   toast('Auswahllisten gespeichert.'); leNeu({ [el.dataset.k]: 'Gespeichert.' });
 };
 
+/** Zweiter Ablageort der Sicherung (30.12.2026): eine Zeile zum letzten Lauf */
+const zielStand = z => !z.ordner ? 'Kein zweiter Ablageort eingetragen: Dateien und Zertifikat liegen nur im Datenordner des Servers.'
+  : z.stand?.laeuft ? 'Die Sicherung an den zweiten Ablageort läuft …'
+    : !z.stand ? 'Noch keine Sicherung dorthin. Sie folgt heute Nacht oder gleich mit „Jetzt sichern“.'
+      : z.stand.ok ? `Zuletzt ${de(z.stand.zeit)}: ${z.stand.text}.` : `Letzter Versuch ${de(z.stand.zeit)} fehlgeschlagen${z.stand.zuletzt_ok ? `, zuletzt gelungen ${de(z.stand.zuletzt_ok)}` : ''}.`;
 async function server(c) {
   c.innerHTML = '<h2>Server &amp; Sicherung</h2><p class="mut">Lade …</p>';
   let x, s, u; try { [x, s, u] = await Promise.all([api('serverinfo'), api('sicherung'), api('update')]); } catch (e) { c.innerHTML = `<h2>Server &amp; Sicherung</h2><p class="hinweis">${esc(e.message)}</p>`; return; }
+  const z = s.ziel || { ordner: '', stand: null, warnung: '', hinweis: '' };
   c.innerHTML = `<h2>Server &amp; Sicherung</h2><h3>Zustand</h3><dl class="daten"><dt>Version</dt><dd>${esc(x.version)}</dd><dt>Datensätze</dt><dd>${x.datensaetze}</dd><dt>Dateien</dt><dd>${x.dateien[0]} (${komma(x.dateien[1] / 1073741824, 2)} GB)</dd><dt>Freier Platz</dt><dd>${komma(x.frei / 1073741824, 1)} GB</dd><dt>Änderungsstand</dt><dd>${x.seq}</dd></dl>
     ${updatesHtml(u)}
-    <h3>Sicherung</h3><p class="mut">Der Server sichert die Datenbank jede Nacht, ohne Dateien. Bitte den ganzen Ordner „daten“ in die Datensicherung der Firma aufnehmen. ${anleitungA('bedienung-wiederherstellen')}</p>
+    <h3>Sicherung</h3><p class="mut">Der Server sichert die Datenbank jede Nacht in seinen Datenordner. ${z.ordner ? 'Danach legt er Sicherungen, Dateien und Zertifikat am zweiten Ablageort ab.' : 'Mit einem zweiten Ablageort legt er Sicherungen, Dateien und Zertifikat zusätzlich dort ab.'} ${anleitungA('bedienung-wiederherstellen')}</p>
+    ${z.warnung ? `<p class="hinweis" id="sv-ziel-warn">${esc(z.warnung)}</p>` : ''}
+    <div class="raster" data-sichern="Server &amp; Sicherung"><label class="feld breit"><span>Zweiter Ablageort (Ordner auf einem anderen Laufwerk des Servers)</span><input id="sv-ziel" value="${esc(z.ordner)}" maxlength="500" autocomplete="off" spellcheck="false" placeholder="z. B. /mnt/sicherung oder E:\\Servicebuch"></label></div>
+    <p class="knopfreihe links"><button class="b" data-a="svZiel">Ablageort speichern</button></p>
+    <p class="mut klein" id="sv-ziel-stand">${esc(zielStand(z))}${z.hinweis ? ' ' + esc(z.hinweis) : ''}</p>
     <p><button class="b" data-a="svSichern">Jetzt sichern</button> <button class="b" data-a="svExport">Alle Daten als JSON exportieren</button></p><p class="mut klein">Der JSON-Export enthält alle Datensätze lesbar (ohne Dokumente und Fotos), z. B. zur Ablage oder Auswertung.</p>
     <table class="liste eng"><tbody>${s.liste.slice(0, 10).map(f => `<tr><td>${esc(f.name)}</td><td>${komma(f.groesse / 1048576, 1)} MB</td></tr>`).join('')}</tbody></table>
     <h3>Verlauf</h3><p class="mut klein">Die letzten Verwaltungsschritte am Server (wer, was, wann).</p><table class="liste eng"><tbody>${x.verlauf.map(v => `<tr><td>${de(v.zeit)}</td><td>${esc(v.wer)}</td><td>${esc(v.aktion)}</td><td><small>${esc(v.ziel || '')}</small></td></tr>`).join('')}</tbody></table>`;
@@ -784,7 +794,17 @@ const geraeteTabelle = (L, admin) => `<table class="liste eng"><thead><tr>${admi
 A.gtAbmelden = async el => { if (!await frage('Gerät abmelden', `Die Anmeldung auf ${el.dataset.wer} beenden?`, 'Abmelden')) return; try { await api('geraete/' + el.dataset.k, { methode: 'POST', daten: { aktion: 'abmelden' } }); toast('Gerät abgemeldet.'); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
 A.gtFernLoeschen = async el => { if (!await frage('Daten auf dem Gerät löschen', [`${el.dataset.wer}, beim nächsten Kontakt mit dem Server:`, ['weg', 'Wird gelöscht', 'Alle Daten auf dem Gerät', 'das Gerät wird abgemeldet'], ['achtung', 'Geht verloren', 'Änderungen, die noch nicht abgeglichen sind']], 'Daten löschen')) return; try { await api('geraete/' + el.dataset.k, { methode: 'POST', daten: { aktion: 'loeschen' } }); toast('Fernlöschung angeordnet.'); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
 function titelVon(z) { const r = hol(z.datensatz); if (!r) return ''; if (z.art === 'anlage') return F.anlageTitel(r, true); return r.name || r.titel || r.text?.slice(0, 40) || ''; }
-A.svSichern = async () => { try { const r = await api('sicherung', { methode: 'POST' }); toast('Sicherung erstellt: ' + r.datei); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
+A.svSichern = async () => { try { const r = await api('sicherung', { methode: 'POST' }); toast('Sicherung erstellt: ' + r.datei + (r.ziel ? '. Die Ablage am zweiten Ort läuft.' : '')); UI.neuZeichnen(); if (r.ziel) setTimeout(svZielNeu, 3000); } catch (e) { toast(e.message, 'fehler'); } };
+/** Stand des zweiten Ablageorts nachladen, solange dorthin kopiert wird (ohne die Seite neu zu zeichnen) */
+async function svZielNeu() {
+  const el = $('#sv-ziel-stand'); if (!el) return;
+  try { const z = (await api('sicherung')).ziel; if (z.stand?.laeuft) { el.textContent = zielStand(z); setTimeout(svZielNeu, 3000); } else if (!ungespeichertHier()) UI.neuZeichnen(); } catch { /* nächster Aufruf der Seite zeigt den Stand */ }
+}
+const ungespeichertHier = () => !!$('[data-sichern]')?._offen;
+A.svZiel = async () => {
+  const ziel = $('#sv-ziel').value.trim();
+  try { await api('sicherung', { methode: 'PUT', daten: { ziel } }); gespeichert(); toast(ziel ? 'Zweiter Ablageort gespeichert. Die erste Sicherung dorthin folgt heute Nacht oder mit „Jetzt sichern“.' : 'Zweiter Ablageort entfernt.'); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); }
+};
 A.svExport = async () => { try { const r = await api('export'); herunterladen(`servicebuch-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(r)); } catch (e) { toast(e.message, 'fehler'); } };
 A.kfErledigt = async el => { await api('konflikte/' + el.dataset.id, { methode: 'POST' }); UI.neuZeichnen(); };
 /** Gelöschten Eintrag mit allen aufgehobenen Feldern seiner offenen Konflikte wiederherstellen (P1.2); der Server verlangt das Löschrecht */
