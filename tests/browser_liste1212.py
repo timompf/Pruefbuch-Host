@@ -124,6 +124,7 @@ try:
             pg.click('#ia-reiter [data-r="mg"]'); pg.wait_for_selector("#ia-matrix")   # seit 29.12.2026 beginnt der Vorgang mit den Geräten
             L.pruefe(pg.locator("#ia-matrix").count() == 1 and pg.locator('#iinhalt .sl[data-liste]').count() == 0, "dieser Reiter zeigt nur Meldegruppen und Melder")
             br = pg.locator("#ia-reiter [data-a='iaReiter']", has_text="Bereiche")
+            pg.evaluate("() => new Promise(f => requestAnimationFrame(() => requestAnimationFrame(() => f())))")      # leiste.js passt erst im nächsten Bild ein (30.12.2026)
             if not br.is_visible(): pg.click("#ia-reiter details.mehr > summary")   # breite Systemschrift: der Reiter steht unter „Mehr“
             br.click(); pg.wait_for_selector('#iinhalt .sl[data-liste="bereiche"]')
             L.pruefe(pg.locator("#ia-matrix").count() == 0 and pg.locator('#iinhalt .sl[data-liste]').count() == 1, "Reiter „Bereiche“ zeigt nur die Bereiche")

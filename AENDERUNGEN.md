@@ -5,6 +5,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Rechte am Datenordner unter Linux und macOS (30.12.2026)
+- **Nur für das eigene Konto:** Datenordner, Datenbank, Sicherungen, Protokoll, Zertifikat und die Einstellungsdatei gehören jetzt bei jeder Installationsart nur dem Konto, unter dem das Programm läuft – auch im entpackten ZIP-Ordner und auf dem Laptop, so wie bisher schon beim Linux-Dienst und in Docker. Einen bestehenden Datenordner stellt das Programm beim nächsten Start einmal um (`server.py`, `rechte_eng`).
+- **Zu beachten:** Liest ein anderes Konto den Datenordner (z. B. ein eigenes Sicherungsprogramm), läuft es künftig unter demselben Konto oder als Administrator; einen Unterordner, den man danach selbst freigibt, lässt das Programm so. Windows und die Android-App sind nicht betroffen. Test: `tests/server_test_dateirechte.py`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).
