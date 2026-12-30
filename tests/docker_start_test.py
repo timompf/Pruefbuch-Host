@@ -39,7 +39,8 @@ def lauf(*a, **k):
 
 
 def server(**k):
-    p = subprocess.Popen(START, env=umgebung(**k), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    # Strg+C ausdrücklich einschalten: läuft der Test als Hintergrundauftrag einer Shell, ist es dort abgeschaltet und halt() bliebe ohne Wirkung
+    p = subprocess.Popen(START, env=umgebung(**k), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
     for _ in range(120):
         if p.poll() is not None or lauf("gesund").returncode == 0: break
         time.sleep(0.25)
