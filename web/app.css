@@ -1051,18 +1051,7 @@ th>input[data-c=plGAlleWahl]{width:22px;height:22px}.pe-unsicher{margin-top:12px
 #sg-vorschlag .sg-mitglieder li{margin:3px 0;overflow-wrap:anywhere;display:grid;grid-template-columns:minmax(0,1fr) minmax(8rem,13rem);gap:6px;align-items:center}
 #sg-vorschlag .sg-mitglieder select{width:100%;min-width:0}
 /* P2.3: Gegenüberstellung Import ↔ Anlage – festes Raster: links Import, rechts vorhandene Gruppen; schmal untereinander */
-#sg-vorschlag .sg-abgleich{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;align-items:start}
-#sg-vorschlag .sg-abgleich h4{margin:6px 0 0}
-#sg-vorschlag .sg-vorhanden>.sg-liste>li,#sg-nur-anlage .sg-liste>li{overflow-wrap:anywhere}
-#sg-vorschlag .sg-vorhanden small{display:block}
 #sg-nur-anlage{margin-top:8px;padding:6px 8px;border:1px dashed var(--linie);border-radius:6px}
-#sg-vorschlag .sg-zuordnung{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin:6px 0 0 1.6em}
-#sg-vorschlag .sg-zuordnung select{width:100%;min-width:0}
-#sg-vorschlag .sg-vergleich{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:6px 0 0 1.6em;padding:6px;background:var(--grau-h);border-radius:6px}
-#sg-vorschlag .sg-vergleich>div{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
-#sg-vorschlag .sg-orte{list-style:none;padding:0;margin:2px 0;font-size:.88rem}
-#sg-vorschlag .sg-orte li{overflow-wrap:anywhere}
-@media (max-width:700px),(max-width:960px) and (max-height:480px){#sg-vorschlag .sg-abgleich{grid-template-columns:minmax(0,1fr)}}
 /* P5.3: Geräte im Blockschaltbild frei verschieben – Schatten am Rasterpunkt, gezogenes Gerät, Fokus; langer Druck markiert nichts */
 #bsb-svg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.bsbflaeche .geraet[tabindex]{cursor:move}#bsb-svg .geraet[tabindex]:focus{outline:none}#bsb-svg .geraet[tabindex]:focus-visible{filter:drop-shadow(0 0 3px var(--akzent)) drop-shadow(0 0 3px var(--akzent))}#bsb-svg .geraet.wird-gezogen{opacity:.45}#bsb-svg .bsb-schatten{fill:rgba(255,111,0,.15);stroke:#e65100;stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
 tr.zeilenklick,[data-zeilenklick]{cursor:pointer}tr.zeilenklick:focus-visible,[data-zeilenklick]:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
@@ -1309,9 +1298,10 @@ ul.knopfspalte li>.knopfreihe{width:auto}ul.knopfspalte li>.knopfreihe>.b,ul.kno
 @media (max-width:600px){.pe-vorschlaege ul.knopfspalte li{grid-template-columns:minmax(0,1fr)}.pe-vorschlaege ul.knopfspalte li>.knopfreihe{justify-content:flex-start;flex-wrap:wrap}}   /* Techniker-Vorschläge: lange Namenslisten am Handy über den Knöpfen */
 @media (max-width:700px),(max-width:960px) and (max-height:480px){.ki-raster{grid-template-columns:minmax(0,1fr) max-content}.ki-raster>.ki-namen{grid-column:1/-1}.ki-raster>.ki-ziel,.ki-raster>.ki-knopf{border-top:0;padding-top:0}.ki-raster>.ki-kopf{display:none}}
 /* Import & Zentrale (20.12.2026): Bereichskarten im festen Raster, Knöpfe unten an fester Stelle */
-.iz-karten{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:stretch}
+.iz-karten{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch}#iz-zentrale,#iz-melder:not(:has(+#iz-steuer)),#iz-zentrale+#iz-geraete{grid-column:1/-1}#iz-verlauf{margin-top:16px}
+@media (max-width:820px),(max-width:960px) and (max-height:480px){.iz-karten{grid-template-columns:minmax(0,1fr)}.iz-fuss .b{min-height:44px}#iz-verlauf li{grid-template-columns:minmax(0,1fr)}#iz-verlauf li>.b{justify-self:start}.sortkopf{min-height:44px}}
 .iz-karte{display:flex;flex-direction:column;margin:0;min-width:0}.iz-karte h4{margin:0 0 4px}.iz-fuss{margin-top:auto;padding-top:8px}
-.iz-zentrale{border-top:1px solid var(--linie);padding-top:6px;margin-top:6px}.iz-zentrale .titelzeile{gap:8px;flex-wrap:wrap;align-items:center}
+.iz-zentrale{border-top:1px solid var(--linie);padding-top:6px;margin-top:6px}.iz-zentrale .titelzeile{gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-start}
 .iz-datei{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}
 /* Einstellungen in Gruppen (20.12.2026): lange Seitenleiste bleibt am Rechner ganz erreichbar (eigene Bildlaufleiste statt abgeschnitten) */
 @media (min-width:961px),(min-width:821px) and (min-height:481px){.seitenmenue{max-height:calc(100vh - 76px);overflow-y:auto}}
@@ -1800,3 +1790,13 @@ textarea.wachs{display:block;width:100%;box-sizing:border-box;min-height:0;resiz
 @media (max-width:1180px),(pointer:coarse){.ck-block table.liste:not(.karten) :is(th,td):nth-child(2){width:10rem}.ck-block table.liste:not(.karten) :is(th,td):nth-child(3){width:10rem}.ck-block table.liste:not(.karten) :is(th,td):nth-child(4){width:11.5rem}}
 table.karten td:has(>textarea.wachs){grid-column:1/-1}
 @media (min-width:701px) and (max-width:820px) and (min-height:481px){.kopf nav{flex-wrap:wrap;overflow:visible}.kopf nav a{padding:8px 6px}}
+/* Geführter Import der Steuerungen (30.12.2026) */
+.si-gr{margin:16px 0 0}.si-liste{list-style:none;margin:4px 0 0;padding:0}.si-liste>li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--linie)}
+.si-liste b,.si-liste small,.si-w span,.si-kopf h4{overflow-wrap:anywhere}.si-liste small{display:block;margin-top:2px}.si-wahl select{width:100%;min-width:0}
+.si-karte{border:1px solid var(--linie);border-radius:var(--radius);margin:12px 0 0;padding:12px}.si-kopf{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}.si-kopf h4{margin:0}
+.si-spalten,.si-feld{display:grid;grid-template-columns:8.5rem minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}.si-spalten{font-size:.88rem}.si-feld>b{align-self:center}
+.si-w{display:flex;gap:10px;align-items:flex-start;min-height:40px;padding:8px 12px;margin:0;border:1px solid var(--linie);border-radius:7px;cursor:pointer}.si-w input{flex:none;width:18px;height:18px;margin:1px 0 0}
+.si-w:has(input:checked){border-color:var(--akzent);background:var(--akzent-h)}.si-w:has(input:focus-visible){outline:2px solid var(--blau);outline-offset:2px}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){.si-liste>li{grid-template-columns:minmax(0,1fr)}.si-spalten,.si-feld{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.si-spalten>span:first-child{display:none}.si-feld>b{grid-column:1/-1}.si-w{min-height:44px}.si-alle{display:grid;grid-template-columns:1fr 1fr}.si-alle .b{width:100%;min-height:44px}}
+/* Vorschau „Melder importieren“ am Handy: Haken links, MG, Melder und Typ oben, Text mit Ring, Bestand darunter */
+#mi-tabelle.karten tbody>tr{grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:6px 10px}#mi-tabelle.karten td{grid-column:auto;align-self:start}#mi-tabelle.karten td:nth-child(1){grid-column:1;grid-row:1/4}#mi-tabelle.karten td:nth-child(1)::before{display:none}#mi-tabelle.karten td:nth-child(1) input{width:22px;height:22px;margin:11px}#mi-tabelle.karten td:nth-child(5){grid-column:2/4}#mi-tabelle.karten td:nth-child(7){grid-column:2/-1}

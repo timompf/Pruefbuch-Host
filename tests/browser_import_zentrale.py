@@ -30,6 +30,8 @@ try:
         L.pruefe("B9-PSU" in t and "B9-NET-FX4" in t and "✓" in t, "Baugruppen mit Katalogstatus", t[:500])
         pg.click('#iz-zentrale input[name="iz-haupt"][value="2"]'); warte(pg, "document.querySelector('#iz-zentrale input[name=\"iz-haupt\"][value=\"2\"]')?.checked")
         pg.wait_for_timeout(300); knopf = pg.locator('#iz-zentrale [data-a="izUebernehmen"]'); rel = lambda e: (lambda k, c: {"x": k["x"] - c["x"], "unten": round(c["y"] + c["height"] - k["y"] - k["height"])})(e.bounding_box(), pg.locator("#iz-zentrale").bounding_box()); box0 = rel(pg.locator('#iz-zentrale .iz-fuss'))   # Knopfzeile (bricht je nach Breite und Knopftext um – ihre Unterkante bleibt)
+        L.pruefe("Typ ES Line → Integral EvoxX CX" in " ".join(t.split()), "abweichender Typ der vorhandenen Zentrale steht zur Auswahl", t[:400])
+        pg.locator('#iz-zentrale [data-izk]').first.check()
         knopf.click(); warte(pg, "document.querySelector('#iz-zentrale .iz-fuss button')?.disabled")
         Z = zen(hol(pg, pid), pid)
         zentralen = [g for g in Z if g.get("unterart") != "Baugruppe" and not g.get("bestandteil")]; bg = [g for g in Z if g.get("unterart") == "Baugruppe"]

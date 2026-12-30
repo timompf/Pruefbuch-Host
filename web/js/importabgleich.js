@@ -39,12 +39,16 @@ export function abgleichen(bereich, bestand, neu, { felder = [] } = {}) {
   return out;
 }
 
-/** Ergebniszeile übernehmen → Eintrag: Bestand mit den neuen Werten (geschützte Felder bleiben); neue Zeilen unverändert */
-export function uebernehmen(r, nurFelder = null) {
+/** Unterschiede, über die der Benutzer entscheidet: am Bestand steht schon etwas anderes (Vorgabe: ein Import überschreibt nichts Eigenes) */
+export const konflikte = r => (r?.unterschiede || []).filter(u => !u.geschuetzt && u.alt !== '');
+/** Füllt der Import an dieser Zeile ein leeres Feld? */
+export const ergaenzbar = r => (r?.unterschiede || []).some(u => !u.geschuetzt && u.alt === '');
+/** Ergebniszeile übernehmen → Eintrag: leere Felder des Bestands gefüllt; abweichende Werte der Datei nur mit ausDatei (geschützte Felder bleiben immer); neue Zeilen unverändert */
+export function uebernehmen(r, ausDatei = false) {
   if (!r || r.status === 'fehlt') return r?.bestand || null;
   if (r.status === 'neu') return { ...r.neu };
   const e = { ...r.bestand };
-  for (const u of r.unterschiede || []) if (!u.geschuetzt && (!nurFelder || nurFelder.includes(u.feld))) e[u.feld] = r.neu[u.feld];
+  for (const u of r.unterschiede || []) if (!u.geschuetzt && (ausDatei || u.alt === '')) e[u.feld] = r.neu[u.feld];
   return e;
 }
 

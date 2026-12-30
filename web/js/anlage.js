@@ -22,6 +22,8 @@ import * as MX from './meldermatrix.js';
 import { alterUebersicht } from './melderalter.js';
 import { gruppenWahlHtml, gruppenWahlLesen } from './gruppenwahl.js';
 import { melderImportDialog, ereignisImportDialog } from './importe.js';
+import * as SI from './steuerimport.js';
+import * as IV from './importverlauf.js';
 import * as SMU from './steuermatrixui.js';
 import * as SMX from './steuermatrix.js';
 import { plausOffen, plausAnlage, plausNetz, plausHtml } from './plaus.js';
@@ -526,27 +528,22 @@ A.steuerWeg = async el => { const a = hol(AID), L = [...(a.steuer || [])], s = L
   if (!await frage('Steuergruppe löschen', `„${s.gruppe}“ löschen? Zuordnungen der Steuermatrix verlieren diese Steuerung.`, 'Löschen')) return;
   L.splice(+el.dataset.i, 1); speichere('anlage', AID, { steuer: L }); UI.neuZeichnen(); };
 // P2.4 (Spec P2): Steuergruppen-Vorschlag aus dem Melder-Import (a.sgv) – dieselbe Karte wie in der IBN (sgkarte.js). Die Anlage ist hier nicht gesperrt:
-// „Übernehmen“ schreibt a.steuer direkt (nur mit Schreibrecht) – ergänzte Gruppen nach Id (zuordnenAnwenden), neue mit steuerId angehängt, nicht genannte unverändert;
+// „Übernehmen“ schreibt a.steuer direkt (nur mit Schreibrecht) – zugeordnete Gruppen nach Id (steuerimport.js › umsetzen), neue angehängt, nicht genannte unverändert;
 // „ignorieren“ merkt die Teilnehmer in a.sgi. listenBasis (Zusammenführung je Id) setzt speicher.js.
-const sgZiel = a => ({ art: 'anlage', id: a.id || AID, vorhandene: x => x.steuer || [], uebernehmen: sgUebernehmen, ueGeraete: ueVon });
-function sgUebernehmen(a) {
+export const sgZiel = a => ({ art: 'anlage', id: a.id || AID, vorhandene: x => x.steuer || [], uebernehmen: sgUebernehmen, ueGeraete: ueVon });
+export const steuerFrei = a => technikEd(a);
+function sgUebernehmen(a, Z, W) {
   if (!technikEd(a)) { toast(F.darf(1) ? 'Steuergruppen ändert man über einen Vorgang (✎ Ändern).' : 'Keine Berechtigung, Steuergruppen zu ändern.', 'fehler'); return; }
   const v = a.sgv; if (!v?.gruppen?.length) return;
-  const { zuordnung } = SK.sgAbgleich(sgZiel(a), a), tn = v.tn || [], opt = { anzOrte: !!v.anzOrte }, B = a.steuer || [];
-  const belegt = new Map(B.filter(x => x && x.id != null).map(x => [String(x.id), x]));
-  const neueId = (g, tnk) => { const i = SG.steuerId(tnk, belegt); belegt.set(i, { tnk: tnk.join('\n') }); return i; };
-  const zu = new Map(), neu = [], ign = new Set((a.sgi || []).map(String)), sm = {}, matrix = (id, g) => { const m = SG.importZuordnung(id, g, tn); if (m) sm['sm_' + m.id] = m.z; }; let nZu = 0;   // Auslöser aus der Datei (29.12.2026)
-  for (const g of v.gruppen) {
-    const z = zuordnung.find(x => x.vid === g.id) || { wahl: 'neu' };
-    if (z.wahl === 'ignorieren') { g.mitglieder.forEach(k => ign.add(String(k))); continue; }
-    if (z.wahl === 'zu') { const h = B.find(x => String(x?.id) === z.ziel); if (h) { zu.set(z.ziel, SG.zuordnenAnwenden(zu.get(z.ziel) || h, g, tn, opt)); nZu++; if (!h.durch && !SMX.zuordnungenAus(a).some(m => (m.steuer || []).includes(h.id))) matrix(h.id, g); continue; } }
-    const [e] = SG.freigeben([g], tn, neueId).filter(x => x.anz > 0); if (e) { neu.push(e); matrix(e.id, g); }
-  }
-  const out = { sgv: null, ...sm };
-  if (zu.size || neu.length) out.steuer = [...B.map(x => zu.get(String(x?.id)) || x), ...neu];
-  if (ign.size !== (a.sgi || []).length) out.sgi = [...ign];
-  speichere('anlage', sgZiel(a).id, out);
-  toast([neu.length ? `${mehrzahl(neu.length, 'Steuergruppe', 'Steuergruppen')} angelegt` : '', nZu ? `${mehrzahl(nZu, 'Gruppe', 'Gruppen')} einer vorhandenen Steuergruppe zugeordnet` : ''].filter(Boolean).join(' · ') || 'Vorschlag übernommen.'); UI.neuZeichnen();
+  const M = IV.beginne(a.id), tn = v.tn || [], B = a.steuer || [], { neu, geaendert, ignoriert } = SI.umsetzen(v, B.filter(x => x?.id != null), Z, W, new Map(B.filter(x => x?.id != null).map(x => [String(x.id), x])));
+  const out = { sgv: null }, matrix = (id, g) => { const m = SG.importZuordnung(id, g, tn); if (m && !a['sm_' + m.id]) out['sm_' + m.id] = m.z; };   // Auslöser aus der Datei (29.12.2026)
+  for (const [e, g] of neu) matrix(e.id, g);
+  for (const [id, [h, , g]] of geaendert) if (!h.durch && !SMX.zuordnungenAus(a).some(m => (m.steuer || []).includes(id))) matrix(id, g);
+  if (geaendert.size || neu.length) out.steuer = [...B.map(x => geaendert.get(String(x?.id))?.[1] || x), ...neu.map(x => x[0])];
+  if (ignoriert.length) out.sgi = [...new Set([...(a.sgi || []).map(String), ...ignoriert])];
+  speichere('anlage', a.id, out);
+  const text = SI.ergebnisText(neu.length, geaendert.size); M.ende({ art: 'anlage', dateien: v.dateien || [], was: `Steuerungen: ${text}` });
+  toast(`Steuerungen: ${text}.`); UI.neuZeichnen();
 }
 /** Liste vom 14.12.2026 (D4): Gerät der Geräteaufstellung → ÜE der BMA (fwp/ÜE) und Steuergruppe der Anlage (Haken „als Steuergruppe anlegen“, keine Dublette) */
 // Liste vom 15.12.2026 (P1.5, D4): das Gerät merkt sich die Id seiner Steuergruppe (g.steuerId); Umbenennen ändert diese Gruppe, eine gelöschte

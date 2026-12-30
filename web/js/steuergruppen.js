@@ -271,17 +271,18 @@ const ortVon = t => s(t?.ort) || s(t?.adresse);
  *  → { zuordnung: [{ vid, wahl: 'neu'|'zu'|'ignorieren', ziel?, grund, wert }], nurAnlage: [id] } */
 export function gegenueberstellung(vorschlag, vorhandene, tn) {
   const V = nurObjekte(vorschlag), H = nurObjekte(vorhandene).filter(h => h.id != null && s(h.id) !== '').map(h => ({ ...h, id: String(h.id) })), alle = nurObjekte(tn), keys = schluessel(alle), ort = new Map(keys.map((k, i) => [k, ortVon(alle[i])])), nachT = new Map(keys.map((k, i) => [k, alle[i]]));
-  const zuordnung = [], ueber = new Set(), ziele = new Set();
+  const zuordnung = [], ueber = new Set(), ziele = new Set(), mehrfach = new Set(keys.filter(k => /#\d+$/.test(k)).map(k => k.replace(/#\d+$/, '')));
   for (const v of V) {
     const mk = (v.mitglieder || []).map(String), mset = new Set(mk);
-    let best = null;
-    for (const h of H) { const n = tnkListe(h).filter(k => mset.has(k)).length; if (n) ueber.add(h.id); if (n > (best?.n || 0) || (n && n === best.n && h.id < best.h.id)) best = { h, n }; }
+    let best = null; const vn = s(angabenVon(mk.map(k => nachT.get(k)).filter(Boolean)).nr);
+    for (const h of H) { const n = tnkListe(h).filter(k => mset.has(k) && !(s(h.nr) && vn && s(h.nr) !== vn && mehrfach.has(k.replace(/#\d+$/, '')))).length;   // „#2“ hängt an der Reihenfolge der Datei: dort entscheidet die Nummer
+      if (n) ueber.add(h.id); if (n > (best?.n || 0) || (n && n === best.n && h.id < best.h.id)) best = { h, n }; }
     if (best) { zuordnung.push({ vid: v.id, wahl: 'zu', ziel: best.h.id, grund: 'gleiche Teilnehmer', wert: best.n / mk.length }); ziele.add(best.h.id); continue; }
     // 29.12.2026: dieselbe Nummer an derselben Zentrale bzw. dieselbe Übertragung (nur, wenn es sie genau einmal gibt)
     const an = angabenVon(mk.map(k => nachT.get(k)).filter(Boolean)), eine = f => { const T = H.filter(f); return T.length === 1 ? T[0] : null; };
     const gn = an.nr && eine(h => s(h.nr) === an.nr && (s(h.znr) || '1') === (an.znr || '1'));
     const gu = !gn && Object.hasOwn(MELDUNG, v.art) && V.filter(x => x.art === v.art).length === 1 && eine(h => artVon(h) === v.art && !s(h.nr) && !ziele.has(h.id));
-    if (gn || gu) { const h = gn || gu; zuordnung.push({ vid: v.id, wahl: 'zu', ziel: h.id, grund: gn ? `gleiche Nummer: ${an.nr}` : 'gleiche Übertragung', wert: 1 }); ziele.add(h.id); continue; }
+    if (gn || gu) { const h = gn || gu; zuordnung.push({ vid: v.id, wahl: 'zu', ziel: h.id, grund: gn ? `gleiche Nr. ${an.nr}` : 'gleiche Übertragung', wert: 1 }); ziele.add(h.id); continue; }
     const a = { gruppe: v.gruppe, art: v.art, orte: mk.map(k => ort.get(k)).filter(Boolean) };
     let top = null;
     for (const h of H) {
@@ -316,9 +317,11 @@ const ortText = o => Array.isArray(o) ? o.join('\n') : String(o ?? '');
 export function ergaenzungAnwenden(gruppe, ez) {
   const neu = tnkListe(ez), mitAO = !!ez && typeof ez === 'object' && ('anz' in ez || 'orte' in ez);
   const F = ez?.felder && typeof ez.felder === 'object' ? ez.felder : null;
-  if (!neu.length && !mitAO && !F) return { ...gruppe };
+  const setzen = ez?.setzen && typeof ez.setzen === 'object' ? ez.setzen : null;   // 30.12.2026: Auswahl aus dem geführten Import { feld: [alt, neu] }
+  if (!neu.length && !mitAO && !F && !setzen) return { ...gruppe };
   const tnk = [...new Set([...tnkListe(gruppe), ...neu])], out = { ...gruppe, ...(tnk.length ? { tnk: tnk.join('\n') } : {}) };
   if (F) for (const k of FUELLBAR) if (s(F[k]) && feldLeer(gruppe, k)) out[k] = F[k];
+  if (setzen) for (const [k, w] of Object.entries(setzen)) if (Array.isArray(w) && ortText(gruppe?.[k]).trim() === s(w[0])) out[k] = w[1];   // inzwischen anders ausgefüllt: bleibt
   if (mitAO) {
     const text = ortText(gruppe?.orte), da = new Set(zeilen(text).map(o => o.toLowerCase())), neuO = [];
     for (const o of zeilen(ez.orte)) if (!da.has(o.toLowerCase())) { da.add(o.toLowerCase()); neuO.push(o); }

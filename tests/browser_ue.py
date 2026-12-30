@@ -3,7 +3,7 @@ jede Meldung wird eine Steuerung („ÜE <Name>: <Meldung>“), „Brand“ mit 
 Zusammenführen zweier ÜE-Steuerungen, Entfernen einer Meldung fragt nach dem Löschen der Steuerung. Aufruf: python tests/browser_ue.py"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import warte, Lauf, aufbauen, browser, hol, ok, ibn_starten, ibn_zu, sync_playwright, ruhe
+from ibn_helfer import steuer_uebernehmen, warte, Lauf, aufbauen, browser, hol, ok, ibn_starten, ibn_zu, sync_playwright, ruhe
 from ibn_helfer import reiter as reiter_klicken
 
 L = Lauf("ÜE-Meldungen")
@@ -53,7 +53,7 @@ try:
         L.pruefe(hm.get("art") == "Übertragung Brand", "Import schlägt „Hauptmelder Feuer zu …“ als Übertragung Brand vor", V)
         reiter_klicken(pg, '#ia-reiter [data-r="steuer"]'); pg.wait_for_selector("#sg-vorschlag")
         pg.select_option('#sg-vorschlag select[data-f="ue"][data-id="%s"]' % hm.get("id"), g["id"]); ruhe(pg)
-        pg.click('#sg-vorschlag [data-a="sgUebernehmen"]'); ruhe(pg)
+        steuer_uebernehmen(pg); ruhe(pg)
         ST4 = [v for v in aktiv(hol(pg, pid), "el_steuer_").values() if "Hauptmelder" in v.get("gruppe", "")]
         L.pruefe(len(ST4) == 1 and ST4[0].get("ue") == g["id"] and ST4[0].get("art") == "Übertragung Brand", "übernommene Steuerung gehört zur gewählten ÜE", ST4)
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)

@@ -5,6 +5,9 @@ import { UI, $, $$, esc, de, jetztIso, dialog, frage, toast, mehrzahl, bereiche 
 import { hol, liste, speichere, api } from './speicher.js';
 import * as F from './fach.js';
 import * as ENT from './entwurf.js';
+import * as MIM from './melderimport.js';
+import * as SI from './steuerimport.js';
+import { beginne } from './importverlauf.js';
 import * as SG from './steuergruppen.js';
 import * as DC from './datacenter.js';
 import * as IX from './integralxml.js';
@@ -411,7 +414,7 @@ const typNorm = t => { const x = String(t || '').toUpperCase().replace(/\s+/g, '
 /** Melderliste aus Text (Datei oder eingefügte Zellen, P3.2): Herstellerformate – zuerst die Tabulator-Fassung (hvTab) –, sonst allgemeine Tabelle.
  *  Tabelle mit Spur „Integral“ (Meldergruppen-Export des IntegralDataCenter) bekommt einen Hinweis. null = nicht erkannt (Meldung: importHinweis) */
 function melderAusText(t, wr = null) {
-  if (/^\s*(?:\uFEFF)?\s*<(\?xml|SlaveeepromDataModel)/.test(t)) { const x = IX.integralLesen(t); if (x) return x; }   // 16.12.2026 (4.2): Integral-Teilnehmerdaten (XML)
+  if (/^\s*(?:\uFEFF)?\s*<(\?xml|SlaveeepromDataModel)/.test(t)) { const x = IX.integralLesen(t); if (x) { for (const r of x.rows.slice(1)) r[2] = hvTypHekatron(r[2]) || r[2]; return x; } }   // 16.12.2026 (4.2): Integral-Teilnehmerdaten (XML)
   const dc = DC.datacenterLesen(DC.zeilenAusText(t)); if (dc) { if (dc.fehler) throw new Error(dc.fehler); return dc; }   // 16.12.2026 (4.1): DataCenter BMZ-Elemente (CSV oder Tabulator)
   const her = x => hvEsserCsv(x) || hvEsserMelderservice(x) || hvHekatron(x, wr) || hvHertekCsv(x) || hvHertekSemikolon(x);
   const tt = hvTab(t), HT = tt && her(tt); if (HT) return hvTabFmt(HT);   // K3.1: Vorschau nennt „(Tabulator)“
@@ -422,16 +425,15 @@ function melderAusText(t, wr = null) {
 }
 
 // ---------- Melder importieren (Anlagentechnik › Meldegruppen)
-/** Zeilen der Vorschau als Melderliste für den Entwurf der IBN: [{mg, nr, art, text, ring}] */
-function zeilenFuerEntwurf(P, std = 'ORM', aus = new Set()) {
-  const out = [];
-  for (const r of P.rows.slice(1)) {
-    const mg = +r[0]; if (!(mg >= 1) || aus.has(mg)) continue;
-    if (std === '-' && !typNorm(r[2])) continue;
-    const art = typNorm(r[2]) || std, nrs = P.einz ? [+r[1]].filter(n => n >= 1) : Array.from({ length: Math.max(1, Math.min(255, +r[1] || 1)) }, (_, i) => i + 1);
-    for (const nr of nrs) out.push({ mg, nr, art, text: String(r[3] || ''), ring: String(r[4] || '') });
-  }
-  return out;
+/** Auswahl in der Vorschau und was daraus folgt – eine Rechnung für Vorschau und Übernahme (30.12.2026): { std, aus, ersetzen, zeilen, ausgelassen, gruppen, U, abw } */
+function auswahl(d, P) {
+  const gleich = d._auswahlZu === P, W = f => new Set(gleich ? $$(`[data-${f}]`, d).filter(c => f === 'miaus' ? !c.checked : c.checked).map(c => +c.dataset[f]) : []);   // neue Datei: Auswahl beginnt neu
+  const std = (gleich && $('#mi-std', d)?.value) || (P.nurMelder ? '?' : '-'), aus = W('miaus');
+  const gruppen = d._pid ? Object.values(ENT.entwurfMitBestand(hol(d._pid), hol(d._aid)?.gruppen).gruppen) : hol(d._aid)?.gruppen || [], da = MIM.vorhandeneMelder(gruppen);
+  const { zeilen, ausgelassen } = MIM.importZeilen(P, { typ: typNorm, std, da, aus }), U = MIM.unterschiede(gruppen, MIM.importZeilen(P, { typ: typNorm, std, da }).zeilen);
+  // Im Vorgang zählen nur Text und Ring: Melder, die fehlen, stehen dort als „entfällt“
+  const abw = new Set(Object.keys(U).map(Number).filter(mg => U[mg].some(u => !u.leer && (!d._pid || u.feld === 'text' || u.feld === 'ring'))));
+  return { std, aus, zeilen, ausgelassen, gruppen, U, abw, ersetzen: new Set([...W('miab')].filter(mg => abw.has(mg))) };
 }
 /** Vorschlag aus einem Import (Liste 14.12.2026, E4; Abschluss E6): Steuergruppen aus Steuerungen/Signalgebern und Geräte aus Steckplätzen/Akkus.
  *  Feld sgv der Prüfung: { gruppen, tn (nur Steuerungen/Signalgeber, Grundlage der Schlüssel für die Freigabe), geraete, fmt, zeit } – null, wenn der Import nichts vorschlägt.
@@ -453,32 +455,34 @@ const vorhandeneGeraete = (p, a) => new Set([...(a?.geraeteliste || []).map(g =>
  *  „Behalten“ lässt die alten Gruppen stehen und ergänzt nur die Geräte des neuen Imports. ziel: { art: 'pruefung'|'anlage', id } */
 async function vorschlagSpeichern(ziel, { sgv, mitGruppen, text }) {
   const alt = hol(ziel.id)?.sgv;   // schlägt der neue Import nichts vor, bleibt ein offener Vorschlag unberührt
-  let v = sgv;
-  if (sgv && SG.ersetzenFragen(alt, sgv) && !await frage('Steuergruppen-Vorschlag', ['Zu dieser Anlage gibt es schon einen offenen Vorschlag für Steuergruppen.', ['anders', 'Ersetzen', 'Neuer Vorschlag aus dem Import', 'deine Änderungen am bisherigen gehen verloren'], ['bleibt', 'Behalten', 'Der bisherige Vorschlag bleibt', 'nur Geräte aus dem Import kommen dazu']], 'Ersetzen', 'Behalten')) v = SG.vorschlagBehalten(alt, sgv);
+  sgv = SI.handUebernehmen(alt, sgv); let v = sgv;
+  if (sgv && SG.ersetzenFragen(alt, sgv) && !await frage('Steuergruppen-Vorschlag', ['Zu dieser Anlage gibt es schon einen offenen Vorschlag für Steuergruppen.', ['anders', 'Ersetzen', 'Neuer Vorschlag aus dem Import', 'eigene Namen und Arten bleiben, zusammengelegte oder aufgeteilte Gruppen nicht'], ['bleibt', 'Behalten', 'Der bisherige Vorschlag bleibt', 'nur Geräte aus dem Import kommen dazu']], 'Ersetzen', 'Behalten')) v = SG.vorschlagBehalten(alt, sgv);
   if (v) speichere(ziel.art, ziel.id, { sgv: v });
   const teile = v ? [mitGruppen && v.gruppen.length ? mehrzahl(v.gruppen.length, 'Steuergruppe', 'Steuergruppen') : '', v.geraete.length ? mehrzahl(v.geraete.length, 'Gerät', 'Geräte') : ''].filter(Boolean) : [];
   toast(`${text}${teile.length ? ` · Vorschlag: ${teile.join(', ')} (Reiter ${mitGruppen ? 'Steuergruppen' : 'Ringe'})` : ''}`);
 }
+const dateinamen = d => d._dateien || [...($('#mi-datei', d)?.files || [])].map(f => f.name);
 /** Melder importieren; mit pid (seit 1.7.0) in den Entwurf der Inbetriebnahme: Vorschau „Bestand · neu · entfällt“, nie direkt in die Anlage */
-export async function melderImportDialog(aid, pid = '', P0 = null) {   // P0: schon gelesene Datei (Unterreiter „Import & Zentrale“) – Vorschau sofort
-  const a = hol(aid); setTimeout(() => { const d = $('dialog[open]'); if (d) { d._aid = aid; d._pid = pid; if (P0) vorschau(d, P0); } });
+export async function melderImportDialog(aid, pid = '', P0 = null, dateien = null) {   // P0: schon gelesene Datei (Unterreiter „Import & Zentrale“) – Vorschau sofort
+  const a = hol(aid); setTimeout(() => { const d = $('dialog[open]'); if (d) { d._aid = aid; d._pid = pid; d._dateien = dateien; if (P0) vorschau(d, P0); } });
   if (pid) {
     let nachher = null;
-    const ok = await dialog('Melder in den Entwurf importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen einfügen. Die Melder kommen in den Entwurf dieser Inbetriebnahme.</p>
-      <p><input type="file" id="mi-datei" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Melderalter aus der Betriebszeit berechnen</label></p>
-      <textarea id="mi-text" rows="3" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)"></textarea><div id="mi-vorschau"></div>`, {
-      breit: true, okText: 'In den Entwurf übernehmen', beiOk: d => {
-        const P = d._P; if (!P) throw new Error('Bitte zuerst eine Datei wählen oder Zellen einfügen.');
-        const std = $('#mi-std', d)?.value || 'ORM', aus = new Set($$('[data-miaus]', d).filter(c => !c.checked).map(c => +c.dataset.miaus));
-        const vorher = ENT.entwurfMitBestand(hol(pid), hol(aid).gruppen), r = ENT.importAbgleichen(vorher, zeilenFuerEntwurf(P, std, aus), { ausgenommen: [...aus] });
+    const ok = await dialog('Melder in den Entwurf importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">${P0 ? '' : 'Datei der Zentrale wählen oder Zellen einfügen. '}Die Melder kommen in den Entwurf dieser Inbetriebnahme.</p>
+      <div id="mi-quelle" ${P0 ? 'hidden' : ''}><p><input type="file" id="mi-datei" aria-label="Dateien der Zentrale wählen" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Melderalter aus der Betriebszeit berechnen</label></p>
+      <textarea id="mi-text" rows="3" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)" aria-label="Zellen einfügen"></textarea></div><div id="mi-vorschau"></div>`, {
+      breit: true, okText: 'In den Entwurf übernehmen', beiOk: async d => {
+        const P = d._P; if (!P?.rows) throw new Error('Bitte zuerst eine Datei wählen oder Zellen einfügen.');
+        const M = beginne(pid), W = auswahl(d, P), vorher = ENT.entwurfMitBestand(hol(pid), hol(aid).gruppen), r = ENT.importAbgleichen(vorher, W.zeilen, { ausgenommen: [...W.aus], ersetzen: W.ersetzen });
         const f = ENT.geaenderteFelder(vorher, r.entwurf); if (Object.keys(f).length) speichere('pruefung', pid, f);
         const AF = SMX.ausloeserFelder(P.ausloeser, 'el_aus_'); if (Object.keys(AF).length) speichere('pruefung', pid, AF);   // 4.5: Auslöser für die Steuermatrix (Übernahme beim Abschluss)
         const RT = SG.ringTeilnehmer(P.teilnehmer);   // Final-Review Paket E: nur mit Meldern als Teilnehmer und nur mit Ring (NF: Ringliste bleibt aus den Meldegruppen); Vorschlag nutzt alle
-        if (RT.length) import('./bsbeditor.js').then(m => { const b = m.teilnehmerSpeichern(pid, RT); if (b.length) toast(`Ringliste von Hand bearbeitet und nicht ersetzt: ${b.length} ${b.length === 1 ? 'Ring' : 'Ringe'}.`); });   // Ringliste für das Blockschaltbild
+        if (RT.length) { const b = (await import('./bsbeditor.js')).teilnehmerSpeichern(pid, RT); if (b.length) toast(`Ringliste von Hand bearbeitet und nicht ersetzt: ${b.length} ${b.length === 1 ? 'Ring' : 'Ringe'}.`); }   // Ringliste für das Blockschaltbild
         // Liste 14.12.2026 (E4/E6): Vorschlag Steuergruppen und Geräte – erst die Freigabe legt etwas an; Freigegebenes und Übernommenes nicht erneut
         const p = hol(pid), a = hol(aid), mitGruppen = !!F.typInfo(a.typ).steuer;
         nachher = { sgv: vorschlagVon(P, { mitGruppen, geraeteDa: vorhandeneGeraete(p, a), steuer: mitGruppen ? steuerVorhanden(p, a) : [], sgi: p.sgi }), mitGruppen,
           text: `${r.bestand.length} Bestand · ${r.neu.length} neu · ${r.entfaellt.length} entfällt${RT.length ? ` · ${RT.length} Teilnehmer in der Ringliste` : ''}` };
+        if (nachher.sgv) nachher.sgv.dateien = dateinamen(d);
+        M.ende({ art: 'pruefung', dateien: dateinamen(d), was: `Melder: ${nachher.text}` });
         return 'ok';
       }
     });
@@ -487,77 +491,63 @@ export async function melderImportDialog(aid, pid = '', P0 = null) {   // P0: sc
     return;
   }
   let nachher = null;
-  const ok = await dialog('Melder importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen aus Excel einfügen. Welche Datei je Hersteller passt, steht in der Hilfe.</p>
-    <p><input type="file" id="mi-datei" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Melderalter aus der Betriebszeit berechnen</label></p>
-    <textarea id="mi-text" rows="4" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)"></textarea>
+  const ok = await dialog('Melder importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}
+    <div id="mi-quelle" ${P0 ? 'hidden' : ''}><p class="mut">Datei der Zentrale wählen oder Zellen aus Excel einfügen. Welche Datei je Hersteller passt, steht in der Hilfe.</p><p><input type="file" id="mi-datei" aria-label="Dateien der Zentrale wählen" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Melderalter aus der Betriebszeit berechnen</label></p>
+    <textarea id="mi-text" rows="4" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)" aria-label="Zellen einfügen"></textarea></div>
     <div id="mi-vorschau"></div>`, {
     breit: true, okText: 'Übernehmen', beiOk: d => {
-      const P = d._P; if (!P) throw new Error('Bitte zuerst eine Datei wählen oder Zellen einfügen.');
-      const ersetzen = $('#mi-ersetzen', d)?.checked, aendern = $('#mi-aendern', d)?.checked, std = $('#mi-std', d)?.value || 'ORM', aus = new Set($$('[data-miaus]', d).filter(c => !c.checked).map(c => +c.dataset.miaus));
-      const G = new Map((ersetzen ? [] : (hol(aid).gruppen || [])).map(g => [g.mg, { ...g, melder: [...(g.melder || [])] }]));
-      const beruehrt = new Set();
-      let neuG = 0, neuM = 0;
-      if (aendern && !ersetzen) for (const mg of Object.keys(d._diff || {}).map(Number)) if (!aus.has(mg)) G.delete(mg);   // abweichende Gruppen aus der Datei neu aufbauen
-      for (const r of P.rows.slice(1)) {
-        const mg = +r[0]; if (!(mg >= 1) || aus.has(mg)) continue;
-        if (std === '-' && !typNorm(r[2])) continue;          // unbekannter Typ: auf Wunsch nicht übernehmen
-        if (!G.has(mg)) { G.set(mg, { id: 'g' + mg, mg, typ: 'auto', art: '', text: String(r[3] || ''), ring: String(r[4] || ''), melder: [] }); neuG++; }
-        const g = G.get(mg), typ = typNorm(r[2]) || std; beruehrt.add(mg);
-        if (!g.text && r[3]) g.text = String(r[3]); if (!g.ring && r[4]) g.ring = String(r[4]);
-        const nrs = P.einz ? [+r[1]].filter(n => n >= 1) : Array.from({ length: Math.max(1, Math.min(255, +r[1] || 1)) }, (_, i) => i + 1);
-        for (const nr of nrs) { if (g.melder.some(m => m.nr === nr)) continue; const m = { nr }; if (P.einz) { m.art = typ; if (r[5]) m.alter = String(r[5]); } g.melder.push(m); neuM++; }
-        if (!P.einz) { g.art = typ; if (r[5] && !g.alter) g.alter = String(r[5]); }
-      }
-      for (const g of G.values()) {                // häufigster Typ wird Gruppentyp, Abweichungen bleiben je Melder (nur importierte Gruppen)
-        if (!beruehrt.has(g.mg)) continue;
-        for (const m of g.melder) if (!m.art && g.art) m.art = g.art;   // vorhandene Melder behalten ihren bisherigen Typ
-        const z = {}; for (const m of g.melder) if (m.art) z[m.art] = (z[m.art] || 0) + 1;
-        const top = Object.entries(z).sort((x, y) => y[1] - x[1])[0]?.[0];
-        if (top) { g.art = top; for (const m of g.melder) if (m.art === top) delete m.art; }
-        g.typ = g.art === 'DKM' || g.art === 'FSE' ? 'hand' : g.art === 'TM' ? 'tech' : 'auto';
-        g.melder.sort((x, y) => x.nr - y.nr);
-      }
+      const P = d._P; if (!P?.rows) throw new Error('Bitte zuerst eine Datei wählen oder Zellen einfügen.');
+      const M = beginne(aid), W = auswahl(d, P), nurDatei = !!$('#mi-ersetzen', d)?.checked;
+      const { gruppen, neuG, neuM } = MIM.gruppenAbgleichen(hol(aid).gruppen || [], W.zeilen, { ersetzen: W.ersetzen, nurDatei, einz: !!P.einz });
       // Ringliste (Ring, Adresse, Reihenfolge) auch an der Anlage behalten – Grundlage für das Blockschaltbild Ringe ohne Inbetriebnahme (13.12.2026)
       const RT = SG.ringTeilnehmer(P.teilnehmer);   // wie in der IBN: NF-Importe lassen die Ringliste unberührt, Kanäle der Zentrale (ohne Ring) gehören nicht hinein
       // P1.11 (Spec P1.6.4): Verweise Netzteil → Modul, die sich mit der neuen Ringliste nicht mehr auflösen, still anpassen (nur eindeutige Fälle)
       // Review P1.11: Ringe, die es an der Anlage schon gab, behalten ihren Namen (_feld am Teilnehmer, wie die Felder tn_* in der IBN)
       const RTF = RT.length ? teilnehmerMitFeldern(RT, hol(aid).teilnehmer || []) : RT;
       const VA = RT.length ? verweiseAnpassen(hol(aid).netz || [], RTF) : { geaendert: 0 };
-      speichere('anlage', aid, { gruppen: [...G.values()].sort((x, y) => x.mg - y.mg), ...(RT.length ? { teilnehmer: RTF } : {}), ...(VA.geaendert ? { netz: VA.liste } : {}), ...SMX.ausloeserFelder(P.ausloeser) });
+      speichere('anlage', aid, { gruppen, ...(RT.length ? { teilnehmer: RTF } : {}), ...(VA.geaendert ? { netz: VA.liste } : {}), ...SMX.ausloeserFelder(P.ausloeser) });
       const text = `${mehrzahl(neuG, 'neue Gruppe', 'neue Gruppen')}, ${mehrzahl(neuM, 'neuer Melder', 'neue Melder')} übernommen.${RT.length ? ` Ringliste mit ${RT.length} Teilnehmern für das Blockschaltbild.` : ''}`;
+      M.ende({ art: 'anlage', dateien: dateinamen(d), was: text });
       // P2.4 (Spec P2): Steuergruppen-Vorschlag auch hier (a.sgv, Karte in Anlagentechnik › Steuergruppen), wenn der Anlagentyp Steuergruppen hat.
       // Nur Gruppen (Geräte-Vorschläge gibt es nur in der IBN); vorhandene Gruppen (tnk/Orte) und ignorierte Teilnehmer (a.sgi) nicht erneut.
       const an = hol(aid), sv = F.typInfo(an.typ).steuer ? vorschlagVon(P, { mitGruppen: true, steuer: an.steuer || [], sgi: an.sgi }) : null;
-      if (sv?.gruppen.length) nachher = { sgv: { ...sv, geraete: [] }, mitGruppen: true, text }; else toast(text);
+      if (sv?.gruppen.length) nachher = { sgv: { ...sv, geraete: [], dateien: dateinamen(d) }, mitGruppen: true, text }; else toast(text);
     }
   });
   if (ok && nachher) await vorschlagSpeichern({ art: 'anlage', id: aid }, nachher);
   if (ok) UI.neuZeichnen();
 }
 function vorschau(d, P, fehler) {
-  const v = $('#mi-vorschau', d); d._P = P;
+  const v = $('#mi-vorschau', d), nurDatei = !!$('#mi-ersetzen', d)?.checked && d._auswahlZu === P; d._P = P;
   if (!P) { v.innerHTML = `<p class="fehler">${esc(fehler || importHinweis('', ''))}</p>`; return; }
+  const W = auswahl(d, P);
   const gr = new Map(); for (const r of P.rows.slice(1)) { const mg = +r[0]; if (!gr.has(mg)) gr.set(mg, { n: 0, nrs: [], typen: new Set(), text: r[3], ring: r[4] }); const g = gr.get(mg); g.n += P.einz ? 1 : (+r[1] || 1); if (P.einz) g.nrs.push(+r[1]); if (r[2]) g.typen.add(String(r[2])); }
-  const unbekannt = [...new Set(P.rows.slice(1).map(r => String(r[2] || '')).filter(t => !typNorm(t)))];
-  const alt = new Map((hol(d._aid)?.gruppen || []).map(g => [g.mg, g])); d._diff = {};
-  for (const [mg, g] of gr) { const a = alt.get(mg); if (!a) continue; const dd = []; const na = (a.melder || []).length; if (na !== g.n) dd.push(`Melder ${na} → ${g.n}`);
-    const ty = [...g.typen].map(typNorm).filter(Boolean); if (ty.length && a.art && !ty.includes(a.art)) dd.push(`Typ ${a.art} → ${ty.join('/')}`); if (g.text && a.text && String(g.text) !== String(a.text)) dd.push('Text'); if (g.ring && String(g.ring) !== String(a.ring || '')) dd.push(`Ring ${a.ring || '–'} → ${g.ring}`); if (dd.length) d._diff[mg] = dd.join(', '); }
+  const unbekannt = [...new Set(P.rows.slice(1).map(r => String(r[2] || '')).filter(t => !typNorm(t)))], alt = new Set(W.gruppen.map(g => +g.mg));
+  const FN = { melder: 'Melder', art: 'Typ', text: 'Text', ring: 'Ring' }, uText = U => U.map(u => `${FN[u.feld]} ${u.alt || '–'} → ${u.neu}`).join(', ');
+  const bestand = mg => { if (!alt.has(mg)) return '<span class="marke blau">neu</span>'; const U = W.U[mg] || [], ab = W.abw.has(mg), offen = ab ? U.filter(u => !u.leer) : [], dazu = U.filter(u => u.leer);
+    return `${dazu.length ? `<small class="mut">wird ergänzt: ${esc(uText(dazu))}</small>` : ''}${offen.length ? `<label class="check klein"><input type="checkbox" data-miab="${mg}" ${W.ersetzen.has(mg) ? 'checked' : ''}> aus der Datei: ${esc(uText(offen))}</label>` : ''}` || '<span class="marke grau">gleich</span>'; };
   const T = P.tab, spaltenWahl = T ? Object.keys(SPALTEN_NAMEN).map(f => `<label class="feld"><span>${SPALTEN_NAMEN[f]}</span><select data-mimap="${f}"><option value="-1">– keine –</option>${Array.from({ length: T.n }, (_, i) => `<option value="${i}" ${T.map[f] === i ? 'selected' : ''}>Spalte ${String.fromCharCode(65 + i % 26)}${T.kopf ? ': ' + esc(String(T.rows[T.k][i] ?? '').slice(0, 24)) : ': ' + esc(String((T.rows[T.k] || [])[i] ?? '').slice(0, 18))}</option>`).join('')}</select></label>`).join('') : '';
-  const nGeaendert = Object.keys(d._diff).length;
+  const nGeaendert = W.abw.size;
   let ibn = '';
-  if (d._pid) { const aus = new Set($$('[data-miaus]', d).filter(c => !c.checked).map(c => +c.dataset.miaus)), r = ENT.importAbgleichen(ENT.entwurfMitBestand(hol(d._pid), hol(d._aid)?.gruppen), zeilenFuerEntwurf(P, $('#mi-std', d)?.value || 'ORM', aus), { ausgenommen: [...aus] }); ibn = `<p class="kennzahlen" id="mi-ibn"><span><b>${r.bestand.length}</b> Bestand</span> · <span><b>${r.neu.length}</b> neu</span> · <span class="${r.entfaellt.length ? 'rot' : ''}"><b>${r.entfaellt.length}</b> entfällt</span>${r.schon.length ? ` · <span><b>${r.schon.length}</b> schon im Entwurf</span>` : ''}</p>${r.entfaellt.length ? `<p class="mut klein">Entfällt: ${esc(r.entfaellt.slice(0, 40).join(', '))}${r.entfaellt.length > 40 ? ' …' : ''} – im Bestand, nicht in der Datei. Ob sie entfernt werden, entscheidest du beim Abschluss.</p>` : ''}`; }
+  if (d._pid) { const r = ENT.importAbgleichen(ENT.entwurfMitBestand(hol(d._pid), hol(d._aid)?.gruppen), W.zeilen, { ausgenommen: [...W.aus], ersetzen: W.ersetzen }); ibn = `<p class="kennzahlen" id="mi-ibn"><span><b>${r.bestand.length}</b> Bestand</span> · <span><b>${r.neu.length}</b> neu</span> · <span class="${r.entfaellt.length ? 'rot' : ''}"><b>${r.entfaellt.length}</b> entfällt</span>${r.schon.length ? ` · <span><b>${r.schon.length}</b> schon im Entwurf</span>` : ''}</p>${r.entfaellt.length ? `<p class="mut klein">Entfällt: ${esc(r.entfaellt.slice(0, 40).join(', '))}${r.entfaellt.length > 40 ? ' …' : ''} – im Bestand, nicht in der Datei. Ob sie entfernt werden, entscheidest du beim Abschluss.</p>` : ''}`; }
   v.innerHTML = `<h3>${esc(P.fmt)}</h3>${ibn}${(P.hin || []).map(h => `<p class="hinweis">${esc(h)}</p>`).join('')}
     ${T ? `<details ${T.kopf ? '' : 'open'}><summary>Spalten zuordnen${T.map.kombi ? ' (MG und Melder in einer Spalte, z. B. „3/12“)' : ''}</summary><div class="raster">${spaltenWahl}<label class="feld"><span>Eine Zeile ist</span><select data-mimap="modus"><option value="">automatisch</option><option value="einzeln" ${T.modus === 'einzeln' ? 'selected' : ''}>ein Melder</option><option value="gruppen" ${T.modus === 'gruppen' ? 'selected' : ''}>eine Meldegruppe</option></select></label></div></details>` : ''}
     ${P.skip?.length ? `<p class="mut">Nicht übernommen: ${P.skip.map(s => `${esc(s.t)} (${s.n}${s.mg.length ? ', MG ' + esc(bereiche(s.mg)) : ''})`).join('; ')}</p>` : ''}
-    ${unbekannt.length ? `<label class="feld"><span>Meldertyp für unbekannte Angaben (${esc(unbekannt.slice(0, 6).join(', '))})</span><select id="mi-std"><option value="-">– diese Zeilen nicht übernehmen (z. B. Signalgeber, Module) –</option>${F.MELDERTYPEN.map(([k, n]) => `<option value="${k}">${k} – ${esc(n)}</option>`).join('')}</select></label>` : ''}
-    ${d._pid ? '' : `<label class="check"><input type="checkbox" id="mi-ersetzen"> Alle vorhandenen Meldegruppen ersetzen</label>`}
-    ${nGeaendert && !d._pid ? `<label class="check"><input type="checkbox" id="mi-aendern"> ${mehrzahl(nGeaendert, 'Gruppe weicht', 'Gruppen weichen')} vom Bestand ab: aus der Datei neu aufbauen (sonst werden nur fehlende Melder ergänzt)</label>` : ''}
+    ${unbekannt.length ? `<label class="feld"><span>Neue Melder mit unbekanntem Typ (${esc(unbekannt.slice(0, 6).join(', ') || 'ohne Angabe')})</span><select id="mi-std">${[['-', 'nicht übernehmen (z. B. Signalgeber, Module)'], ['?', 'ohne Typ übernehmen'], ...F.MELDERTYPEN.map(([k, n]) => [k, `${k} – ${n}`])].map(([k, n]) => `<option value="${k}" ${W.std === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>${W.ausgelassen ? `<p class="hinweis" id="mi-ausgelassen">${mehrzahl(W.ausgelassen, 'neuer Melder wird', 'neue Melder werden')} nicht übernommen.</p>` : ''}` : ''}
+    ${d._pid ? '' : `<label class="check"><input type="checkbox" id="mi-ersetzen" ${nurDatei ? 'checked' : ''}> Meldegruppen entfernen, die nicht in der Datei stehen</label>`}
+    ${nGeaendert ? `<label class="check"><input type="checkbox" id="mi-aendern" ${W.ersetzen.size === nGeaendert ? 'checked' : ''}> ${mehrzahl(nGeaendert, 'Gruppe weicht', 'Gruppen weichen')} ab: überall die Angaben der Datei übernehmen</label><p class="mut klein">Ohne Haken bleiben deine Angaben. Einbauorte und Melderalter bleiben immer.</p>` : ''}
     <p>${mehrzahl(gr.size, 'Gruppe', 'Gruppen')}, ${[...gr.values()].reduce((s, g) => s + g.n, 0)} Melder</p>
-    <div class="tabelle-rahmen klein"><table class="liste eng breit"><thead><tr><th></th><th>MG</th><th>Melder</th><th>Typ</th><th>Text</th><th>Ring</th><th>Bestand</th></tr></thead><tbody>
-    ${[...gr.entries()].sort((x, y) => x[0] - y[0]).slice(0, 600).map(([mg, g]) => `<tr><td><input type="checkbox" data-miaus="${mg}" checked aria-label="MG ${mg} übernehmen"></td><td>${mg}</td><td>${g.n}${P.einz ? `<br><small class="mut">${esc(bereiche(g.nrs))}</small>` : ''}</td><td>${esc([...g.typen].map(t => typNorm(t) || t + ' (?)').join(', '))}</td><td>${esc(g.text || '')}</td><td>${esc(g.ring || '')}</td>
-      <td>${alt.has(mg) ? (d._diff[mg] ? `<span class="marke gelb">${esc(d._diff[mg])}</span>` : '<span class="marke grau">gleich</span>') : '<span class="marke blau">neu</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+    <div class="tabelle-rahmen klein"><table class="liste eng" id="mi-tabelle"><thead><tr><th><span class="nur-vorlesen">Übernehmen</span></th><th>MG</th><th>Melder</th><th>Typ</th><th>Text</th><th>Ring</th><th>Bestand</th></tr></thead><tbody>
+    ${[...gr.entries()].sort((x, y) => x[0] - y[0]).slice(0, 600).map(([mg, g]) => `<tr><td><input type="checkbox" data-miaus="${mg}" ${W.aus.has(mg) ? '' : 'checked'} aria-label="MG ${mg} übernehmen"></td><td>${mg}</td><td>${g.n}${P.einz ? `<br><small class="mut">${esc(bereiche(g.nrs))}</small>` : ''}</td><td>${esc([...g.typen].map(t => typNorm(t) || t + ' (?)').join(', '))}</td><td>${esc(g.text || '')}</td><td>${esc(g.ring || '')}</td>
+      <td>${bestand(mg)}</td></tr>`).join('')}</tbody></table></div>`;
+  d._auswahlZu = P;
 }
-document.addEventListener('change', e => { const c = e.target.closest?.('[data-miaus]'), d = c?.closest('dialog'); if (c && d?._pid && d._P) vorschau(d, d._P); });
+document.addEventListener('change', e => {
+  const c = e.target.closest?.('[data-miaus], [data-miab], #mi-std, #mi-aendern'), d = c?.closest('dialog'); if (!c || !d?._P?.rows) return;
+  if (c.id === 'mi-aendern') $$('[data-miab]', d).forEach(x => { x.checked = c.checked; });
+  const sel = c.id ? `#${c.id}` : c.dataset.miaus ? `[data-miaus="${c.dataset.miaus}"]` : `[data-miab="${c.dataset.miab}"]`, y = $('#mi-vorschau .tabelle-rahmen', d)?.scrollTop;
+  vorschau(d, d._P); const R = $('#mi-vorschau .tabelle-rahmen', d); if (R && y) R.scrollTop = y; $(sel, d)?.focus({ preventScroll: true });
+});
 document.addEventListener('change', e => {
   const el = e.target.closest?.('[data-mimap]'); if (!el) return;
   const d = el.closest('dialog'), T = d._P?.tab; if (!T) return;

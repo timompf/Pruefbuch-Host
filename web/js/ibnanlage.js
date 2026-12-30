@@ -30,6 +30,8 @@ import * as GTB from './geraetetabelle.js';
 import * as LU from './lautsprecherui.js';
 import * as LS from './lautsprecher.js';
 import { importZentraleAnsicht } from './importzentrale.js';
+import * as SI from './steuerimport.js';
+import * as IV from './importverlauf.js';
 
 let PID = '';
 const MOD = { reiter: '' };
@@ -300,39 +302,35 @@ A.iaListeBearb = el => listeDialog(el.dataset.l, el.dataset.id);
 // zu Bestandsgruppe → ez_steuer_<id> (nur die Ergänzung), ignorieren → sgi. Ein Import ändert keine vorhandene Steuergruppe.
 // „Übernehmen“ an einem Gerät legt ein Gerät (el_geraeteliste_<id>) bzw. Netzteil (el_netz_<id>) an.
 // P2.4: Karte und Aktionen gemeinsam mit Anlagentechnik in sgkarte.js; hier das Ziel „Prüfung“ (Bestand gesperrt, Entwurfsfelder) und die Geräte-Vorschläge
-const ZIEL = () => ({ art: 'pruefung', id: PID, vorhandene: p => listeEntwurf(p, 'steuer', hol(p.anlage)), uebernehmen: ibnUebernehmen, ueGeraete: p => ueImEntwurf(p, hol(p.anlage)) });
+export const sgZiel = () => ({ art: 'pruefung', id: PID, vorhandene: p => listeEntwurf(p, 'steuer', hol(p.anlage)), uebernehmen: ibnUebernehmen, ueGeraete: p => ueImEntwurf(p, hol(p.anlage)) });
 function vorschlagKarte(p, mitGruppen) {
   const v = p.sgv; if (SK.sgLeer(v)) return '';
   const ger = (v.geraete || []).length ? `<div id="sg-geraete"><div class="titelzeile"><h4>Geräte aus dem Import</h4><button class="b mini" data-a="sgGeraeteWeg" title="alle Geräte-Vorschläge verwerfen">alle verwerfen</button></div><ul class="knopfspalte">${v.geraete.map(g => `<li><span>${esc(g.bez || '–')} <small class="mut">${esc(g.ziel === 'netz' ? 'Netzteile und Akkus' : katName(g) + (g.unterart ? ' · ' + g.unterart : ''))}${g.typ ? ' · ' + esc(g.typ) : ''}${g.akkutyp ? ' · Akku ' + esc(g.akkutyp) : ''}${g.bem ? ' · ' + escz(g.bem) : ''}</small></span>
       <span class="knopfreihe"><button class="b mini" data-a="sgGeraet" data-id="${esc(g.id)}">Übernehmen</button><button class="b mini" data-a="sgGeraetWeg" data-id="${esc(g.id)}" aria-label="Vorschlag ${esc(g.bez)} verwerfen" title="Vorschlag verwerfen">×</button></span></li>`).join('')}</ul></div>` : '';
-  return SK.sgKarte(ZIEL(), p, { arten: SD.artWahl(), mitGruppen, geraeteHtml: ger });
+  return SK.sgKarte(sgZiel(), p, { arten: SD.artWahl(), mitGruppen, geraeteHtml: ger });
 }
 const sgSpeichern = SK.sgSpeichern;
-function ibnUebernehmen(p) {
+function ibnUebernehmen(p, Z, W) {
   const a = hol(p.anlage), v = p.sgv; if (!v?.gruppen?.length) return;
-  const { H, zuordnung } = SK.sgAbgleich(ZIEL(), p), tn = v.tn || [], opt = { anzOrte: !!v.anzOrte };
   // P1.11 (Spec P1.6.2): Id neuer Gruppen aus den Mitgliedern (steuerId) – zwei Geräte, die offline denselben Vorschlag übernehmen, schreiben dasselbe Feld el_steuer_sg….
-  // belegt: Bestand und alle Entwurfsfelder (auch entfernte); bei Kollision mit anderen Mitgliedern _2, _3 (R1). Gruppen von Hand bzw. aus Geräten behalten ihre Id.
+  // belegt: Bestand und alle Entwurfsfelder; die Id einer vorhandenen Steuerung wird nie neu vergeben (30.12.2026), die einer entfernten schon.
   const belegt = new Map([...(a?.steuer || []), ...Object.entries(p).filter(([k, x]) => k.startsWith('el_steuer_') && x).map(([k, x]) => ({ ...x, id: k.slice(10) }))].filter(x => x && x.id != null).map(x => [String(x.id), x]));
-  const neueId = (g, tnk) => { const i = SG.steuerId(tnk, belegt); belegt.set(i, { tnk: tnk.join('\n') }); return i; };
-  const out = {}, zu = new Map(), ign = new Set((p.sgi || []).map(String)), matrix = (id, g) => { const m = SG.importZuordnung(id, g, tn); if (m) out['el_sm_' + m.id] = m.z; }; let nNeu = 0, nZu = 0;   // Auslöser aus der Datei (29.12.2026)
-  for (const g of v.gruppen) {
-    const z = zuordnung.find(x => x.vid === g.id) || { wahl: 'neu' };
-    if (z.wahl === 'ignorieren') { g.mitglieder.forEach(k => ign.add(String(k))); continue; }
-    if (z.wahl === 'zu') { const h = H.find(x => String(x.id) === z.ziel); if (h) { zu.set(z.ziel, SG.zuordnenAnwenden(zu.get(z.ziel) || h, g, tn, opt)); nZu++; if (!h.durch && !SMU.zuordnungenVon(a, p).some(m => (m.steuer || []).includes(h.id))) matrix(h.id, g); continue; } }
-    const [e] = SG.freigeben([g], tn, neueId).filter(x => x.anz > 0); if (e) { out[`el_steuer_${e.id}`] = e; nNeu++; matrix(e.id, g); }
-  }
-  for (const [id, e] of zu) {
+  const M = IV.beginne(PID), H = listeEntwurf(p, 'steuer', a).filter(x => x?.id != null), tn = v.tn || [], { neu, geaendert, ignoriert } = SI.umsetzen(v, H, Z, W, belegt);
+  const out = {}, matrix = (id, g) => { const m = SG.importZuordnung(id, g, tn); if (m && !p['el_sm_' + m.id]) out['el_sm_' + m.id] = m.z; };   // Auslöser aus der Datei (29.12.2026)
+  for (const [e, g] of neu) { out[`el_steuer_${e.id}`] = e; matrix(e.id, g); }
+  for (const [id, [h, e, g]] of geaendert) {
+    if (!h.durch && !SMU.zuordnungenVon(a, p).some(m => (m.steuer || []).includes(h.id))) matrix(h.id, g);
     const ent = p[`el_steuer_${id}`];
-    if (ent && !ent.weg) { const { entwurf, bestand, ergaenzt, ...x } = e; out[`el_steuer_${id}`] = x; continue; }   // Gruppe im Entwurf: dasselbe Feld, ergänzt
-    // Gruppe im Bestand (gesperrt): nur die Ergänzung ez_steuer_<id> = { tnk, anz?, orte? }, beim Abschluss nach Id in a.steuer (listenUebernahme)
-    const b = (a?.steuer || []).find(x => String(x.id) === id), basis = b || {}, ez = SG.ergaenzungAus(basis, e);
+    if (ent && !ent.weg) { const { entwurf, bestand, ergaenzt, geaendert: _, ...x } = e; out[`el_steuer_${id}`] = { ...(ent.ersetzt ? { ersetzt: true } : {}), ...x }; continue; }   // im Entwurf: dasselbe Feld
+    // Bestand (gesperrt): nur die Ergänzung ez_steuer_<id> = { tnk, setzen: { feld: [alt, neu] } }, beim Abschluss nach Id in a.steuer (listenUebernahme)
+    const basis = (a?.steuer || []).find(x => String(x.id) === id) || {}, ez = SI.ergaenzung(basis, e);
     if (ez) out[`ez_steuer_${id}`] = { ...ez, name: String(basis.gruppe || '') };   // name nur für den Hinweis beim Abschluss, falls die Gruppe inzwischen gelöscht ist
   }
-  if (ign.size !== (p.sgi || []).length) out.sgi = [...ign];
+  if (ignoriert.length) out.sgi = [...new Set([...(p.sgi || []).map(String), ...ignoriert])];
   out.sgv = (v.geraete || []).length ? { ...v, gruppen: [], zuordnung: [] } : null;
   speichere('pruefung', PID, out);
-  toast([nNeu ? `${mehrzahl(nNeu, 'Steuergruppe', 'Steuergruppen')} im Entwurf angelegt` : '', nZu ? `${mehrzahl(nZu, 'Gruppe', 'Gruppen')} einer vorhandenen Steuergruppe zugeordnet` : ''].filter(Boolean).join(' · ') || 'Vorschlag übernommen.'); UI.neuZeichnen();
+  const text = SI.ergebnisText(neu.length, geaendert.size); M.ende({ art: 'pruefung', dateien: v.dateien || [], was: `Steuerungen: ${text}` });
+  toast(`Steuerungen im Entwurf: ${text}.`); UI.neuZeichnen();
 }
 /** Akku-Hersteller und Kapazität zu einem Akkutyp aus der Akkuliste */
 export function akkuVon(typ) {
