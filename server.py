@@ -162,11 +162,14 @@ def dauer_text(sek):
     return "%d Stunden" % -(-m // 60) if m > 90 else "1 Minute" if m == 1 else "%d Minuten" % m
 
 
-def schutz_beginnen(login, adresse, **k):
-    """Darf jetzt ein Passwort geprüft werden? → Versuch, sonst 429 mit der Restzeit"""
+def schutz_beginnen(h, login, konto=None, **k):
+    """Darf jetzt ein Passwort geprüft werden? h: Anfrage, konto: Zeile des Kontos oder None → Versuch, sonst 429 mit der Restzeit"""
+    adresse, lokal = h.anmelde_adresse()
     try:
-        return SCHUTZ.beginnen(login, adresse, lokal=adresse in ("127.0.0.1", "::1", "::ffff:127.0.0.1"), **k)
+        return SCHUTZ.beginnen(login, adresse, konto=konto["id"] if konto else "", lokal=lokal, **k)
     except AS.Warten as w:
+        if w.neu:
+            sperre_protokollieren(konto)
         if w.art == "gesperrt":
             t = "Zu viele Fehlversuche für diesen Anmeldenamen. Anmelden geht an einem Browser, an dem du schon angemeldet warst, nach Freigabe durch einen Administrator oder in %s." % dauer_text(w.sekunden)
         else:
@@ -174,12 +177,17 @@ def schutz_beginnen(login, adresse, **k):
         raise Fehler(429, t, {"warten": w.sekunden, "art": w.art})
 
 
+def sperre_protokollieren(konto):
+    if konto and konto["aktiv"]:
+        verlauf(konto["name"], "Anmeldung für unbekannte Browser gesperrt", "%d Fehlversuche in 24 Stunden, gesperrt bis zur Freigabe, längstens 24 Stunden" % AS.SPERRE_AB, "anmeldung")
+
+
 def schutz_falsch(v, login, adresse, konto=None, art=""):
     """Falsches Passwort am Server: zählen, protokollieren, ab 50 in 24 Stunden unbekannte Browser sperren."""
     e = v.falsch()
     fehlversuch(login, adresse, konto, e["wartet"], art)
-    if e["stufe"] == 4 and konto and konto["aktiv"]:
-        verlauf(konto["name"], "Anmeldung für unbekannte Browser gesperrt", "%d Fehlversuche in 24 Stunden, gesperrt bis zur Freigabe, längstens 24 Stunden" % AS.SPERRE_AB, "anmeldung")
+    if e["stufe"] == 4:
+        sperre_protokollieren(konto)
 
 
 def passwort_pruefen(pw, login="", name=""):
@@ -2730,6 +2738,17 @@ class Handler(BaseHTTPRequestHandler):
     def ip(self):
         return self.client_address[0]
 
+    def anmelde_adresse(self):
+        """→ (Adresse, am Server-PC selbst?) für die Zählung der Fehlversuche. Hinter einem Reverse-Proxy auf demselben Rechner zählt die Adresse, die
+        er zuletzt angehängt hat; solche Anfragen und die über Bluetooth gelten nie als „am Server-PC“."""
+        ip = self.ip()
+        if ip not in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+            return ip, False
+        fern = (self.headers.get("X-Forwarded-For") or self.headers.get("X-Real-IP") or "").split(",")[-1].strip()
+        if fern:
+            return (fern if AS.adresse_ok(fern) else ip), False
+        return ip, not (getattr(self, "bt", False) or any(self.headers.get(k) for k in ("X-Forwarded-Proto", "X-Forwarded-Host", "Forwarded", "Via")))
+
     # --- Anmeldung
     def ich(self, pflicht=True):
         t = self.headers.get("Authorization", "")
@@ -3158,7 +3177,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def anmelden(self):
         x = self.json_body(65536)
-        login, pw = str(x.get("login", "")).strip(), str(x.get("passwort", ""))
+        login, pw = str(x.get("login", "")).strip().encode("utf-8", "replace").decode(), str(x.get("passwort", "")).encode("utf-8", "replace").decode()
         d = db()
         if not cfg.get("geraet"):
             return self.anmelden_server(d, x, login, pw)
@@ -3192,14 +3211,14 @@ class Handler(BaseHTTPRequestHandler):
         """Anmeldung am Server (Browser): Wartezeiten und Sperre nach lib/anmeldeschutz.py; ein bekannter Browser schickt seine Kennung mit."""
         browser = str(x.get("browser") or "")
         r = d.execute("SELECT * FROM benutzer WHERE login=?", (login,)).fetchone()
-        v = schutz_beginnen(login, self.ip(), browser=browser, konto=r["id"] if r else "")
-        passt = pw_pruefen(r, pw) if r and r["hash"] and r["salz"] else blind_rechnen(self.ip(), pw)
+        v, adresse = schutz_beginnen(self, login, r, browser=browser), self.anmelde_adresse()[0]
+        passt = pw_pruefen(r, pw) if r and r["hash"] and r["salz"] else blind_rechnen(adresse, pw)
         if r and not r["aktiv"] and r["antrag"] and passt:
             v.zurueck()
             raise Fehler(403, "Deine Registrierung ist noch nicht freigegeben. Ein Administrator muss sie bestätigen.")
         if not r or not r["aktiv"] or not passt:
-            log.warning("Anmeldung fehlgeschlagen: %s von %s", login, self.ip())
-            schutz_falsch(v, login, self.ip(), r)
+            log.warning("Anmeldung fehlgeschlagen: %s von %s", login, adresse)
+            schutz_falsch(v, login, adresse, r)
             raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
         v.gelungen()
         pw_aufwerten(d, r, pw)
@@ -3216,7 +3235,8 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(403, "Dafür fehlt die Berechtigung.")
         d = db()
         if m == "POST" and was == "freigeben":
-            r = d.execute("SELECT login,name FROM benutzer WHERE login=?", (str(self.json_body(4096).get("login") or ""),)).fetchone()
+            login = str(self.json_body(4096).get("login") or "").lower()      # in Python: SQLite vergleicht Umlaute nicht ohne Groß- und Kleinschreibung
+            r = next((b for b in d.execute("SELECT login,name FROM benutzer") if b["login"].lower() == login), None)
             if not r:
                 raise Fehler(404, "Unbekannter Benutzer.")
             if SCHUTZ.freigeben(r["login"]):
@@ -3266,8 +3286,14 @@ class Handler(BaseHTTPRequestHandler):
         d = db()
         r = d.execute("SELECT * FROM benutzer WHERE id=?", (ich["id"],)).fetchone()
         gekoppelt = bool(cfg.get("geraet") and K.gekoppelt())
-        if not gekoppelt and not pw_pruefen(r, alt):          # gekoppeltes Gerät: das bisherige Passwort prüft der Server
-            raise Fehler(400, "Das bisherige Passwort stimmt nicht.")
+        if not gekoppelt:          # gekoppeltes Gerät: das bisherige Passwort prüft der Server
+            v = schutz_beginnen(self, r["login"], r, geraet="konto:" + r["id"]) if SCHUTZ else None
+            if not pw_pruefen(r, alt):
+                if v:
+                    schutz_falsch(v, r["login"], self.anmelde_adresse()[0], r, "Passwort ändern")
+                raise Fehler(400, "Das bisherige Passwort stimmt nicht.")
+            if v:
+                v.gelungen()
         if neu == alt:
             raise Fehler(400, "Das neue Passwort muss sich vom bisherigen unterscheiden.")
         passwort_pruefen(neu, r["login"], r["name"])
@@ -4117,8 +4143,6 @@ def admin_cli():
     except Fehler as e:
         print("Abgebrochen: " + e.text)
         return
-    if SCHUTZ:
-        SCHUTZ.freigeben(login)      # eine Sperre nach Fehlversuchen endet damit
     r = d.execute("SELECT id FROM benutzer WHERE login=?", (login,)).fetchone()
     if r:
         d.execute("UPDATE benutzer SET rolle='Administrator', aktiv=1, name=? WHERE id=?", (name, r["id"]))
@@ -4129,6 +4153,9 @@ def admin_cli():
         benutzer_anlegen(d, login, name, "Administrator", pw, wechseln=False)
         verlauf("Server (Befehlszeile)", "Benutzer angelegt", name, aend=[["Rolle", "", "Administrator"]])
         print("Administrator %s angelegt." % login)
+    if SCHUTZ:
+        SCHUTZ.freigeben(login)      # eine Sperre nach Fehlversuchen endet damit
+        print("Wartezeiten und Sperren für %s sind aufgehoben. Falls die Anmeldung trotzdem wartet: Server neu starten." % login)
 
 
 def vorbereiten(c):

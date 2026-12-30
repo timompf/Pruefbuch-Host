@@ -50,8 +50,8 @@ try:
         # der Server-PC selbst (127.0.0.1) ist ausgenommen, daher hier nur der Hinweis; die Sperre prüft server_test_anmeldeschutz
         an(p2, "tom", PW["tom"]); p2.wait_for_selector("dialog[open]"); t = p2.locator("dialog[open]").inner_text()
         L.pruefe("55 Fehlversuche" in t and "198.51.100.7" in t, "Hinweis nach der Anmeldung", t); bild(p2, "hinweis")
-        p2.click("dialog[open] button[value=pw]"); p2.wait_for_selector("#pwf"); L.pruefe("konto" in p2.url, "„Passwort ändern“ führt zu Mein Konto")
-        p2.fill("#f-alt", PW["tom"]); p2.fill("#f-neu", "tom"); p2.fill("#f-neu2", "tom"); p2.click("#pwf button.primaer, #pwf button"); p2.wait_for_function("() => document.querySelector('#pwf .fehler').textContent.includes('Zeichen')")
+        p2.click("dialog[open] button[value=pw]"); p2.wait_for_selector("#pwf"); p2.wait_for_timeout(800); L.pruefe("konto" in p2.url, "„Passwort ändern“ führt zu Mein Konto")
+        p2.fill("#f-alt", PW["tom"]); p2.fill("#f-neu", "tom"); p2.fill("#f-neu2", "tom"); p2.click("#pwf button.primaer, #pwf button"); p2.wait_for_function("() => (document.querySelector('#pwf .fehler')?.textContent || '').includes('Zeichen')")
         L.pruefe("12 Zeichen" in p2.locator("#pwf").inner_text(), "Länge steht am Feld"); L.pruefe(not p2.fehler, "keine Fehler im Browser", p2.fehler)
         # ---------------- Administrator: Zeile, Protokoll, Freigabe
         for n, w, h, touch in (("pc", 1300, 900, False), ("handy", 390, 844, True), ("quer", 844, 390, True)):

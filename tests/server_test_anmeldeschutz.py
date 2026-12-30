@@ -63,6 +63,19 @@ try:
     pruefe(an("127.0.0.10", "bob", "neues-Bob-1")[0] == 429 and an("127.0.0.10", "bob", "neues-Bob-1", bob_br)[0] == 200, "nach dem eigenen Passwortwechsel bleibt nur dieser Browser bekannt")
     req(H, "/api/benutzer/" + U.id["bob"], {"passwort": "start-Bob-2"}, A, "PUT"); pruefe(an("127.0.0.10", "bob", "start-Bob-2", bob_br)[0] == 429, "neues Startpasswort: Browser unbekannt")
 
+    # ---------------- Befunde der Durchsicht
+    e1, e2 = [von("127.0.0.21", "/api/anmelden", {"login": n, "passwort": "x", "browser": "\ud800"}) for n in ("tom", "gibtsnicht2")]
+    pruefe(e1 == e2 and e1[0] == 401, "unlesbare Browserkennung: gleiche Antwort", (e1, e2))
+    pruefe(req(H, "/api/benutzer", {"login": "Özlem", "name": "Oezlem Test", "rolle": "Techniker", "passwort": "start12345"}, A)[0] == 200, "Konto mit Umlaut")
+    versuche_eintragen("özlem", 55); an("127.0.0.22", "Özlem", "falsch"); x = [y for y in req(H, "/api/anmeldeschutz", None, A)[1]["liste"] if y["login"] == "özlem"]
+    pruefe(x and x[0]["bis"] and req(H, "/api/anmeldeschutz/freigeben", {"login": "özlem"}, A)[0] == 200 and an("127.0.0.22", "Özlem", "start12345")[0] == 200, "Freigabe bei Anmeldename mit Umlaut", x)
+    def proxy(xff, login, pw):      # Reverse-Proxy auf demselben Rechner
+        c = http.client.HTTPConnection("127.0.0.1", U.hp, timeout=30); c.request("POST", "/api/anmelden", json.dumps({"login": login, "passwort": pw}), {"Content-Type": "application/json", "X-Forwarded-For": xff}); r_ = c.getresponse(); y = json.loads(r_.read()); c.close(); return r_.status, y
+    pruefe([proxy("203.0.113.9, 198.51.100.77", "gibtsnicht3", "x")[0] for i in range(6)] == [401] * 5 + [429] and proxy("198.51.100.78", "gibtsnicht3", "x")[0] == 401, "Reverse-Proxy: es zählt die Adresse des Besuchers")
+    versuche_eintragen("gibtsnicht4", 55); proxy("198.51.100.79", "gibtsnicht4", "x"); pruefe(proxy("127.0.0.1", "gibtsnicht4", "x")[0] == 429, "Reverse-Proxy: gilt nicht als Server-PC")
+    t = an("127.0.0.22", "Özlem", "start12345")[1]["token"]
+    pruefe([von("127.0.0.22", "/api/passwort", {"alt": "geraten%d" % i, "neu": "neues-Passwort-9"}, t)[0] for i in range(6)] == [400] * 5 + [429], "bisheriges Passwort: dieselben Wartezeiten")
+
     # ---------------- Kopplungsanfrage und gekoppeltes Gerät
     anf = lambda adr, login, pw: von(adr, "/api/hub/anfrage", {"login": login, "passwort": pw, "name": "Handy"})
     pruefe([anf("127.0.0.11", "paula", "falsch")[0] for i in range(6)] == [401] * 5 + [429] and an("127.0.0.11", "paula", PW["paula"])[0] == 429, "Kopplungsanfrage: dieselbe Zählung wie die Anmeldung")

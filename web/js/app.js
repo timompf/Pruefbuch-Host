@@ -252,7 +252,7 @@ async function anmeldung(meldung = '', ohneServer = false, bioSofort = false) {
         toast('Ohne Verbindung angemeldet. Der Abgleich startet, sobald der Server erreichbar ist.');
       }
       document.body.className = '';
-      if (S.benutzer.wechseln) return passwortPflicht();
+      if (S.benutzer.wechseln) return passwortPflicht(versuche);
       appStarten();
       fehlversucheZeigen(versuche);
       if (g && bioAnbieten(await SP.geraetStatus())) bioFragen(x.passwort);
@@ -353,7 +353,7 @@ async function anfrageSeite(g, meldung = '') {
 }
 A.geraetKoppeln = async () => { const g = await SP.geraetStatus(); if (g) koppelSeite(g, '', true); };
 function geraetName() { const u = navigator.userAgent; return (/(iPhone|iPad|Android|Windows|Macintosh|Linux)/.exec(u) || ['Gerät'])[0] + ' · ' + (/(Edg|Chrome|Firefox|Safari)\//.exec(u) || ['Browser', 'Browser'])[1]; }
-async function passwortPflicht() {
+async function passwortPflicht(versuche = null) {
   document.body.className = 'anmeldeseite';
   document.body.innerHTML = `<main class="anmelden"><h1>Eigenes Passwort festlegen</h1><p>${esc(S.benutzer.name)}, bitte lege jetzt dein persönliches Passwort fest (mindestens 12 Zeichen, gut sind drei oder vier Wörter). Das Startpasswort gilt danach nicht mehr.</p>
     <form id="pw">${felder([['alt', 'Startpasswort', 'text', { pflicht: true }], ['neu', 'Neues Passwort', 'text', { pflicht: true }], ['neu2', 'Neues Passwort wiederholen', 'text', { pflicht: true }]])}<p class="fehler"></p><button class="b primaer">Speichern</button></form></main>`;
@@ -363,7 +363,7 @@ async function passwortPflicht() {
     try {
       pflicht(e.target); if (x.neu !== x.neu2) throw new Error('Die beiden neuen Passwörter stimmen nicht überein.');
       const r = await api('passwort', { methode: 'POST', daten: { alt: x.alt, neu: x.neu, geraet: geraetName(), browser: SP.browserKennung() } });
-      await SP.sitzungSetzen(r, S.benutzer.login, x.neu); document.body.className = ''; appStarten();
+      await SP.sitzungSetzen(r, S.benutzer.login, x.neu); document.body.className = ''; appStarten(); fehlversucheZeigen(versuche);
     } catch (err) { f.textContent = err.message; }
   });
 }

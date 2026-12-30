@@ -359,10 +359,10 @@ def host_hub(h, m, t, q, ich):
                                          and (nur is None or r["anlage"] in nur)]})
     if a == "schluessel" and m == "POST":      # Geheimnis zum Öffnen der Gerätedaten: nur gegen das Passwort des gebundenen Kontos (und nie für ein gesperrtes Gerät)
         x = h.json_body(4096)
-        v = S.schutz_beginnen(ich["login"], h.ip(), konto=ich["id"], geraet=ich["hub"])      # gekoppeltes Gerät: gilt wie ein bekannter Browser
+        v = S.schutz_beginnen(h, ich["login"], ich, geraet=ich["hub"])      # gekoppeltes Gerät: gilt wie ein bekannter Browser
         g = d.execute("SELECT schluessel FROM hubgeraete WHERE id=?", (ich["hub"],)).fetchone()
         if not S.pw_pruefen(ich, str(x.get("passwort", ""))):
-            S.schutz_falsch(v, ich["login"], h.ip(), ich, "am Gerät")
+            S.schutz_falsch(v, ich["login"], h.anmelde_adresse()[0], ich, "am Gerät")
             raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
         v.gelungen()
         aus = {"r": g["schluessel"] if g else None}
@@ -400,8 +400,11 @@ def host_hub(h, m, t, q, ich):
         x = h.json_body(65536)
         alt, neu = str(x.get("alt", "")), str(x.get("neu", ""))
         r = d.execute("SELECT * FROM benutzer WHERE id=?", (ich["id"],)).fetchone()
+        v = S.schutz_beginnen(h, r["login"], r, geraet=ich["hub"])
         if not S.pw_pruefen(r, alt):
+            S.schutz_falsch(v, r["login"], h.anmelde_adresse()[0], r, "am Gerät")
             raise Fehler(400, "Das bisherige Passwort stimmt nicht.")
+        v.gelungen()
         if neu == alt:
             raise Fehler(400, "Das neue Passwort muss sich vom bisherigen unterscheiden.")
         S.passwort_pruefen(neu, r["login"], r["name"])
@@ -594,10 +597,10 @@ def host_offen(h, m, was):
     if was == "anfrage" and m == "POST":
         login, pw = str(x.get("login", "")).strip(), str(x.get("passwort", ""))
         b = d.execute("SELECT * FROM benutzer WHERE login=?", (login,)).fetchone()
-        v = S.schutz_beginnen(login, h.ip(), konto=b["id"] if b else "")      # dieselbe Zählung wie die Anmeldung
+        v = S.schutz_beginnen(h, login, b)      # dieselbe Zählung wie die Anmeldung
         passt = S.pw_pruefen(b, pw) if b and b["hash"] and b["salz"] else S.blind_rechnen(h.ip(), pw)
         if not b or not b["aktiv"] or not passt:
-            S.schutz_falsch(v, login, h.ip(), b, "Kopplungsanfrage")
+            S.schutz_falsch(v, login, h.anmelde_adresse()[0], b, "Kopplungsanfrage")
             raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
         v.gelungen()
         abhol = secrets.token_urlsafe(24)

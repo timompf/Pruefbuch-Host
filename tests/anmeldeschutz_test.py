@@ -84,4 +84,35 @@ pruefe(versuch("neu", "2001:db8:1:2:ffff::1", 5001, True)[0] == "adresse" and ve
 S.schliessen(); d = os.path.join(ordner, "d.db"); open(d, "wb").write(b"kaputt" * 500); S = AS.Schutz(d)
 pruefe(versuch("neu", "192.0.2.7", 0, True) == "ja", "beschädigte Datei: neu angelegt, Anmelden geht")
 pruefe("neu" not in "".join(map(str, open(d, "rb").read()[:0])) and tok.encode() not in open(os.path.join(ordner, "c.db"), "rb").read(), "Kennung steht nicht im Klartext in der Datei")
+# ---- Befunde der Durchsicht
+S = AS.Schutz(os.path.join(ordner, "e.db"))
+pruefe(versuch("tom", "192.0.2.1", 0, konto="u1", browser="\ud800") == "falsch" and versuch("tom", "192.0.2.1", 0, konto="u1", browser="x" * 99999) == "falsch" and S._anzahl("tom", T0) == 2, "unlesbare Kennung gilt als unbekannt, der Versuch zählt")
+[versuch("uwe", "192.0.2.3", 3 * 86400) for i in range(5)]; a = versuch("uwe", "192.0.2.3", 0)
+pruefe(a == ("zeit", 60) and versuch("uwe", "192.0.2.3", 61, True) == "ja", "Uhr zurückgestellt: nach der genannten Zeit geht es weiter", a)
+[versuch("udo", "198.51.100.%d" % i, 9 * 86400) for i in range(50)]; a = versuch("udo", "192.0.2.4", 100)
+pruefe(a == ("gesperrt", 86400) and versuch("udo", "192.0.2.4", 100 + 86401, True) == "ja", "Uhr zurückgestellt: Sperre höchstens 24 Stunden", a)
+[versuch("m%d" % i, "192.0.2.5", 20 * 86400) for i in range(30)]; a = versuch("neu", "192.0.2.5", 19 * 86400)
+pruefe(a == ("adresse", 900) and versuch("neu", "192.0.2.5", 19 * 86400 + 901, True) == "ja", "Uhr zurückgestellt: Adresse", a)
+S = AS.Schutz(os.path.join(ordner, "f.db")); [versuch("ria", "198.51.100.%d" % i, 0) for i in range(49)]; zu, neu_ = 0, 0
+for i in range(150):
+    try: S.beginnen("ria", "203.0.113.%d" % i, jetzt=T0 + 1); zu += 1
+    except AS.Warten as w: neu_ += bool(w.neu)
+pruefe(zu == 1 and neu_ == 1, "gleichzeitig von vielen Adressen: nicht mehr als 50, Sperre einmal gemeldet", (zu, neu_))
+# Datei im Betrieb beschädigt bzw. nicht beschreibbar: alle Wege gehen weiter, danach wieder Datei
+g = os.path.join(ordner, "g.db"); S = AS.Schutz(g); tok, _ = S.browser_merken("u1", "", jetzt=T0); open(g, "wb").write(b"kaputt" * 4000)
+try: S.browser_vergessen("u1"); S.freigeben("x"); S.hinweis("u1"); S.uebersicht(); weiter = True
+except Exception as e: weiter = repr(e)
+pruefe(weiter is True, "beschädigt im Betrieb: Verwaltung geht weiter", weiter)
+S.browser_merken("u1", tok, jetzt=T0); S.schliessen(); S = AS.Schutz(g); pruefe(S.bekannt("u1", tok, jetzt=T0), "danach zählt wieder die Datei")
+import sqlite3
+class Voll:      # Datenträger voll: lesen geht, schreiben nicht
+    def __init__(s, d): s.d = d
+    def execute(s, q, *a):
+        if not q.startswith(("SELECT", "PRAGMA")): raise sqlite3.OperationalError("database or disk is full")
+        return s.d.execute(q, *a)
+    def close(s): s.d.close()
+echt = AS.sqlite3.connect; AS.sqlite3.connect = lambda d, *a, **k: echt(d, *a, **k) if d == ":memory:" else (_ for _ in ()).throw(sqlite3.OperationalError("unable to open")); S.d = Voll(S.d)
+pruefe([versuch("tom", "192.0.2.1", 0) for i in range(6)] == ["falsch"] * 5 + [("zeit", 60)] and S.bekannt("u1", tok, jetzt=T0), "Datenträger voll: zählt im Arbeitsspeicher, bekannte Browser bleiben")
+AS.sqlite3.connect = echt; versuch("tom", "192.0.2.9", 120); S.schliessen(); S = AS.Schutz(g)
+pruefe(S.bekannt("u1", tok, jetzt=T0) and S._anzahl("tom", T0 + 120) == 6, "Platz wieder da: Stand kommt in die Datei", S._anzahl("tom", T0 + 120))
 print("Anmeldeschutz: %d bestanden, %d Fehler" % (ok, len(fehler))); sys.exit(1 if fehler else 0)
