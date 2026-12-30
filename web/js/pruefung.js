@@ -679,7 +679,7 @@ export async function pruefprotokollAblegen(pid, { notiz = '', id: festeId = nul
 A.prProtokollAuf = async () => { const d = pruefprotokollVon(PID); if (d) location.hash = (await import('./dokumenteditor.js')).dokLink(d.id); };
 
 // ---------------------------------------------------------------- abgeschlossen / storniert
-/** Knöpfe einer abgeschlossenen Prüfung (Seite und Phasenkopf des Auftrags) */
+/** Knöpfe einer abgeschlossenen Prüfung (Kopf des Schritts) */
 export function abgeschlossenKnoepfe(p) { PID = p.id; return `<button class="b primaer" data-a="prDruck"${protokollSperre(p)}>Drucken / PDF</button><button class="b" data-a="mailProtokoll" data-art="pruefung" data-id="${p.id}"${protokollSperre(p)}>Per E-Mail …</button>${revKnopf('pruefung', p)}${F.darf(2) && !p.storno && !p.importiert && p.status === 'abgeschlossen' ? '<button class="b gefahr" data-a="prStorno">Stornieren</button>' : ''}`; }
 function abgeschlossenAnsicht(el, p, a) {
   el.innerHTML = `${revFassungen('pruefung', p)}${protokollNeuHinweis(p)}

@@ -21,6 +21,8 @@ U = aufbauen(weitere=(
     E("po", "pruefung", {**IBN, "anlage": "a2"}),
     E("px", "pruefung", {**IBN, "anlage": "a2", "auftrag": "fern", "status": "abgeschlossen", "protokoll": "<p>fertig</p>"}),
     E("pw", "pruefung", {"anlage": "a3", "auftrag": "auI", "art": "Wartung", "jahr": "2026", "quartal": "4", "datum": "2026-12-10", "status": "laufend", "techniker": ["Ada Admin"]}),
+    E("ee", "einsatz", {"anlage": "a2", "art": "errichtung", "titel": "Errichtung", "datum": "2026-12-10", "status": "laufend", "techniker": ["Ada Admin"]}),
+    E("ef", "einsatz", {"anlage": "a2", "auftrag": "fern", "art": "aufschaltung", "asZiel": "feuerwehr", "titel": "Aufschaltung", "datum": "2026-12-10", "status": "laufend", "techniker": ["Ada Admin"]}),
     E("pl1", "plan", {"anlage": "a1", "name": "Erdgeschoss", "seiten": [{"nr": 1, "b": 1200, "h": 700}], "ebenen": []}),
     E("pl2", "plan", {"anlage": "a2", "name": "Keller", "seiten": [{"nr": 1, "b": 1200, "h": 700}], "ebenen": []}),
     E("pl3", "plan", {"anlage": "a3", "name": "Süd", "seiten": [{"nr": 1, "b": 1200, "h": 700}], "ebenen": []}),
@@ -82,6 +84,18 @@ try:
         L.pruefe(pg.evaluate(STAND, "anlage") == "" and pg.evaluate(STAND, "maengel") == "", "Abschnitte ohne Zählung bleiben ohne Zahl")
         geh(SO, "#ph-inhalt > *"); L.pruefe(pg.evaluate(STAND, "pruefung") == "", "kein Melder im Prüfumfang: kein Haken an „Melder“", pg.evaluate(STAND, "pruefung"))
         geh(SF, "#ph-inhalt > *"); L.pruefe(pg.locator('.an-gruppe[data-gruppe="phase-pf"] .stand').count() == 0, "abgeschlossene Inbetriebnahme: keine offenen Punkte")
+        for k, feld in (("ueberblick", '#ph-inhalt [data-c="ibKopf"]'), ("bericht", "#ibab select")):      # ein Feld ausfüllen
+            geh(S1 + "/" + k, feld); n0 = pg.evaluate(STAND, k)
+            pg.evaluate("""s => { for (const i of document.querySelectorAll(s)) { if (i.value) continue; if (i.tagName === 'SELECT') i.selectedIndex = [...i.options].findIndex(o => o.value); else i.value = i.type === 'date' ? '2026-12-30' : i.type === 'number' ? '1' : 'Beispiel';
+              i.dispatchEvent(new Event('change', { bubbles: true })); } }""", feld)
+            ruhe(pg); n1 = pg.evaluate(STAND, k); geh(S1 + "/plaene", "#ph-inhalt > *"); n2 = pg.evaluate(STAND, k)
+            L.pruefe("offen" in n0 and n1 != n0 and n1 == n2, "Leiste: „%s“ zählt beim Ausfüllen mit" % k, [n0, n1, n2])
+        # Einsätze ohne geladenen Auftrag: keine Verweise in einen fehlenden Auftrag
+        geh("#/auftrag/-/phase-ee", "#ph-naechstes")
+        T = pg.evaluate("[...document.querySelectorAll('#haupt a[href]')].map(a => a.getAttribute('href')).filter(h => /^#\\/auftrag\\/-\\/(?!phase-)|\\/aufgaben$/.test(h))")
+        L.pruefe(not T and pg.locator("#ph-kennzahlen .kz").count() >= 3, "Einsatz ohne Auftrag: Kennzahlen führen nicht ins Leere", T)
+        geh("#/auftrag/-/phase-ef/checkliste", "#ck-voraus")
+        L.pruefe(pg.locator("#ck-voraus a").count() == 0 and "fehlt" not in pg.inner_text("#ck-voraus") and "nicht geladen" in pg.inner_text("#ck-voraus"), "Aufschaltung, Auftrag nicht geladen: keine falsche Aussage zur Einweisung", pg.inner_text("#ck-voraus"))
         # Prüfung der Oberfläche 30.12.2026
         geh(S1 + "/ueberblick", "#ph-inhalt h2, #ph-inhalt h3")
         N = pg.evaluate("[document.querySelector('#ph-inhalt :is(h2,h3)').textContent, document.querySelector('#au-ablauf a[aria-current=page]').firstChild.textContent]")
