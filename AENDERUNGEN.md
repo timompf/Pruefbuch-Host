@@ -25,6 +25,9 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Oberfläche im Browser lädt schneller:** Dateien der Oberfläche werden gepackt übertragen und bei einem erneuten Aufruf nur noch geholt, wenn sie sich geändert haben. Gemessen: erster Aufruf 3,7 MB → 1,3 MB, erneuter Aufruf 3,7 MB → 0,03 MB (`server.py`).
 - Tests: `tests/server_test_datenmenge.py`.
 
+- **Notifier-Datenbank (.mdb) importieren:** Eine beschädigte oder unvollständige Access-Datei führt jetzt zur Meldung „Die Access-Datei ist beschädigt oder unvollständig …“ statt zu „Interner Fehler am Server“ (`lib/mdb.py`, `lib/importe.py`).
+- Tests: `tests/importe_mdb_test.py` liest erstmals eine (erfundene) Access-Datei und prüft 1 500 beschädigte Fassungen; Erzeuger `tests/helfer/mdb_beispiel.py`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

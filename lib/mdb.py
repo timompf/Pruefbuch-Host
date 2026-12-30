@@ -14,6 +14,9 @@ class MdbFehler(Exception):
     pass
 
 
+BESCHAEDIGT = "Die Access-Datei ist beschädigt oder unvollständig und lässt sich nicht lesen. Bitte die Datenbank erneut aus der Programmiersoftware sichern."
+
+
 def _u16(b, o):
     return struct.unpack_from("<H", b, o)[0]
 
@@ -120,8 +123,10 @@ class Mdb:
             n += 1
         return out[:ln]
 
-    def _zeile(self, s, i):
+    def _zeile(self, s, i, tiefe=0):
         """Rohbytes der Zeile i einer Datenseite (None bei gelöscht)."""
+        if tiefe > 8 or len(s) < PG:      # Verweiskette ohne Ende bzw. Seite außerhalb der Datei: die Datei ist beschädigt
+            raise MdbFehler(BESCHAEDIGT)
         anz = _u16(s, 12)
         if i >= anz:
             return None
@@ -132,7 +137,7 @@ class Mdb:
         ende = PG if i == 0 else (_u16(s, 14 + 2 * (i - 1)) & 0x1FFF)
         if o & 0x4000:  # Verweis auf andere Zeile (Überlauf)
             ptr = _u32(s, start)
-            return self._zeile(self.seite(ptr >> 8), ptr & 0xFF)
+            return self._zeile(self.seite(ptr >> 8), ptr & 0xFF, tiefe + 1)
         return s[start:ende]
 
     def _wert(self, c, raw):
