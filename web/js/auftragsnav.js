@@ -15,17 +15,17 @@ const ARBEITEN = [['bericht', 'Bericht'], ['zeiten', 'Zeiten'], ['material', 'Ma
 /** Gruppen der Leiste.
  *  kette: Einträge der Auftragskette { id, art, name, stand, vorgang }; aktiv: geöffnete Gruppe ('uebersicht', 'arbeiten', 'phase-<id>', 'schritt-<id>', 'dokumente');
  *  abschnitt: geöffneter Abschnitt der Phase; reiter: geöffneter Reiter in Auftrag/Arbeiten; abschnitteVon(vorgangId) → { haupt, mehr };
- *  namen: Abschnittsnamen; hatDoku: Kette hat den Schritt „Dokumentation“; einzel: interner Auftrag mit einem Vorgang; mitAnlagen: mehrere Anlagen → Abschnitt „Je Anlage“; notizen: Anzahl am Punkt „Notizen“ (steht beim Auftrag, nicht in den Schritten; Auftraggeber 29.12.2026).
+ *  namen: Abschnittsnamen; hatDoku: Kette hat den Schritt „Dokumentation“; einzel: interner Auftrag mit einem Vorgang; mitAnlagen: mehrere Anlagen → Abschnitt „Je Anlage“; notizen: Anzahl am Punkt „Notizen“ (steht beim Auftrag, nicht in den Schritten; Auftraggeber 29.12.2026); anhaenge: Anzahl am Punkt „Anhänge“ (30.12.2026).
  *  → [{ key, name, href, stand, art, zeichen, aktiv, liste, abschnitte: [{ k, name, href, neben, aktiv, attr }] }] */
-export function gruppen({ auId = '', kette = [], aktiv = '', abschnitt = '', reiter = '', abschnitteVon = () => null, namen = {}, hatDoku = false, einzel = false, mitAnlagen = false, notizen = 0 } = {}) {
+export function gruppen({ auId = '', kette = [], aktiv = '', abschnitt = '', reiter = '', abschnitteVon = () => null, namen = {}, hatDoku = false, einzel = false, mitAnlagen = false, notizen = 0, anhaenge = 0 } = {}) {
   const basis = `#/auftrag/${auId}`, G = [];
   const leiste = (key, name, href, L, attr, extra = {}) => {
     const an = key === aktiv;
     return { key, name, href, stand: '', art: '', zeichen: '', aktiv: an, liste: an && attr === 'reiter' ? 'au-reiter' : '', ...extra,
-      abschnitte: L.map(([k, n, neben]) => ({ k, name: n, href: k === 'uebersicht' && !einzel ? basis : `${basis}/${k}`, neben: !!neben, aktiv: an && k === (reiter || L[0][0]), attr, zahl: k === 'notizen' ? notizen : 0 })) };
+      abschnitte: L.map(([k, n, neben]) => ({ k, name: n, href: k === 'uebersicht' && !einzel ? basis : `${basis}/${k}`, neben: !!neben, aktiv: an && k === (reiter || L[0][0]), attr, zahl: { notizen, anhaenge }[k] || 0 })) };
   };
-  const auftrag = () => leiste('uebersicht', 'Auftrag', basis, einzel ? [['uebersicht', 'Auftragsdaten'], ['notizen', 'Notizen'], ['dokumente', 'Dokumente'], ['termine', 'Termine']]
-    : [['uebersicht', 'Übersicht'], ['notizen', 'Notizen'], ...(hatDoku ? [] : [['dokumente', 'Dokumente']]), ['plaene', 'Pläne'], ['termine', 'Termine']], 'reiter');
+  const auftrag = () => leiste('uebersicht', 'Auftrag', basis, einzel ? [['uebersicht', 'Auftragsdaten'], ['notizen', 'Notizen'], ['anhaenge', 'Anhänge'], ['dokumente', 'Dokumente'], ['termine', 'Termine']]
+    : [['uebersicht', 'Übersicht'], ['notizen', 'Notizen'], ['anhaenge', 'Anhänge'], ...(hatDoku ? [] : [['dokumente', 'Dokumente']]), ['plaene', 'Pläne'], ['termine', 'Termine']], 'reiter');
   const arbeiten = s => leiste('arbeiten', s?.name || 'Arbeiten', `${basis}/bericht`, mitAnlagen ? [...ARBEITEN, ['anlagen', 'Je Anlage']] : ARBEITEN, 'reiter', s ? { stand: s.stand, art: s.art, zeichen: STAND_ZEICHEN[s.stand] || '○' } : {});
   const schritt = s => {
     const key = schrittReiter(s), z = { stand: s.stand, art: s.art, zeichen: STAND_ZEICHEN[s.stand] || '○' };

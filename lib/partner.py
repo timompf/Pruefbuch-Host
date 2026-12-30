@@ -358,6 +358,12 @@ def datei_eintragen(d, z, inhalt):
     return True
 
 
+def zuordnen(d, fid, f):
+    """Anlage und Schritt eines umgehängten Anhangs übernehmen (30.12.2026); ein älterer Partner schickt sie nicht mit"""
+    if isinstance(f.get("anlage"), str) and isinstance(f.get("bezug"), str) and (S._json(f.get("meta"), {}) or {}).get("zugeordnet"):
+        d.execute("UPDATE dateien SET anlage=?, bezug=? WHERE id=?", (f["anlage"][:64], f["bezug"][:120], fid))
+
+
 def hub_datei_partner(d, fid):
     """Diese Datei lädt der Partner auf den Server – hier nicht hochladen (kopplung.dateien_abgleichen überspringt fp 'partner')."""
     d.execute("INSERT INTO hub_datei(id,fp) VALUES(?,'partner') ON CONFLICT(id) DO NOTHING", (fid,))
@@ -398,6 +404,7 @@ def laptop_api_dateien(h, m, t, q, p):
             d.execute("UPDATE dateien SET kat=?, meta=?, weg=?, weg_am=? WHERE id=?",
                       (str(x.get("kat") or "")[:60], meta if isinstance(meta, str) and len(meta) <= 20000 else "{}", 1 if x.get("weg") else 0,
                        str(x.get("weg_am") or "")[:40] or None, fid))
+            zuordnen(d, fid, x)
         K.zustand["dateien"] = True
         return h.antwort(200, {"ok": True})
     if m == "POST" and t[2:] == ["abgegeben"]:          # die App lädt sie hoch
@@ -660,8 +667,9 @@ def dateien(server_ok):
         if lf != ff and (ff != sf or lf == sf):         # am Laptop geändert (auf beiden Seiten geändert: der Laptop gilt)
             with S.schreib_sperre:
                 d.execute("UPDATE dateien SET kat=?, meta=?, weg=?, weg_am=? WHERE id=?", (f.get("kat"), f.get("meta"), 1 if f.get("weg") else 0, f.get("weg_am"), fid))
+                zuordnen(d, fid, f)
         elif lf != ff:                                  # in der App geändert
-            anfrage("PUT", "/api/partner/dateien/" + quote(fid), {"kat": r["kat"], "meta": r["meta"], "weg": bool(r["weg"]), "weg_am": r["weg_am"]})
+            anfrage("PUT", "/api/partner/dateien/" + quote(fid), {"kat": r["kat"], "meta": r["meta"], "weg": bool(r["weg"]), "weg_am": r["weg_am"], "anlage": r["anlage"], "bezug": r["bezug"]})
         with S.schreib_sperre:
             merk(fid, K.datei_fp(d.execute("SELECT kat, meta, weg FROM dateien WHERE id=?", (fid,)).fetchone()))
     eigen = {r["id"] for r in d.execute("SELECT id FROM dateien")}

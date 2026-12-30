@@ -33,7 +33,7 @@ try:
             r = pg.locator("#au-ablauf a .al-name").all_inner_texts()
             L.pruefe(r == ["Auftrag", "Arbeiten", "Störungseinsatz", "Errichtung (alt)", "Errichtung (alt) 2", "Inbetriebnahme", "Dokumentation", "Unterweisung", "Abschluss"],
                      "Ablaufleiste in fachlicher Reihenfolge, gleiche Phasen mit laufender Nummer", r)
-            L.pruefe(pg.locator("#au-reiter a").all_inner_texts() == ["Übersicht", "Notizen", "Pläne", "Termine"] and pg.locator("#au-reiter a.aktiv").inner_text() == "Übersicht" and pg.locator("#au-inhalt #au-anlagen").count() == 1, "Übersicht ist Startreiter", pg.locator("#au-reiter a").all_inner_texts())
+            L.pruefe(pg.locator("#au-reiter a").all_inner_texts() == ["Übersicht", "Notizen", "Anhänge", "Pläne", "Termine"] and pg.locator("#au-reiter a.aktiv").inner_text() == "Übersicht" and pg.locator("#au-inhalt #au-anlagen").count() == 1, "Übersicht ist Startreiter", pg.locator("#au-reiter a").all_inner_texts())
             pg.click('#au-reiter a[data-reiter="termine"]'); pg.wait_for_selector("#au-termine")
             L.pruefe("Errichtung (alt) 2" in pg.inner_text("#au-termine"), "Termine mit Phase", pg.inner_text("#au-termine"))
             pg.click('#au-ablauf a[data-reiter="phase-e92"]'); warte(pg, "(document.querySelector('.phasenkopf h2') || {}).innerText?.startsWith('Errichtung (alt) 2')")
@@ -96,7 +96,7 @@ try:
             html = pg.evaluate("async () => { const m = await import('./js/protokoll.js'), s = await import('./js/speicher.js'); return m.einsatzHtml(s.hol('e91')); }")
             L.pruefe("Kabelweg geändert" in html and "Hausmeister" not in html and "Brandschott offen" in html, "Protokoll: Bemerkungen und Mängel der Phase, keine Notizen", None)
             pg.goto(B + "/dokumente"); pg.wait_for_selector("#ph-dokliste ul, #ph-dokliste .leer")
-            pg.set_input_files("#ph-datei", files=[{"name": "Foto-Schott.png", "mimeType": "image/png", "buffer": open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten", "plan_bild.png"), "rb").read()}])
+            pg.click('#ph-dokumente [data-a="ahNeu"]'); pg.set_input_files("dialog[open] #ah-wahl", files=[{"name": "Foto-Schott.png", "mimeType": "image/png", "buffer": open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten", "plan_bild.png"), "rb").read()}]); ok(pg)
             warte(pg, "document.querySelector('#ph-dokliste') && document.querySelector('#ph-dokliste').innerText.includes('Foto-Schott.png')", 15000)
             L.pruefe(True, "Dokument hochgeladen und in der Phase gelistet")
             pg.goto(U.host + "/#/auftrag/au9/phase-e94/bericht"); pg.wait_for_selector("#ph-inhalt #esf")

@@ -158,12 +158,12 @@ A.dkVorlage = async () => {
 /** Blockschaltbild einlesen, das BuildWatch aus den Kabeln des Plans erzeugt hat; danach im Editor änderbar wie jedes andere */
 A.dkBuildWatch = async () => {
   const { a, p } = DOK_KONTEXT, f = await dateiWahl('.json,application/json'); if (!f) return;
-  try {
-    let x; try { x = JSON.parse(await f.text()); } catch { throw new Error('Das ist keine Blockschaltbild-Datei aus BuildWatch.'); }
-    const au = p?.auftrag && hol(p.auftrag);
-    location.hash = dokLink((await import('./bsbeditor.js')).bsbAusDatei(a, p, kopfVon(a, au), x, auLink()));
-  } catch (e) { toast(e.message, 'fehler'); }
+  try { location.hash = dokLink(await bsbAusBuildWatch(a, p, p?.auftrag && hol(p.auftrag), f, auLink())); } catch (e) { toast(e.message, 'fehler'); }
 };
+export async function bsbAusBuildWatch(a, p, au, datei, mehr = au ? { auftrag: au.id } : {}) {
+  let x; try { x = JSON.parse(await datei.text()); } catch { throw new Error('Das ist keine Blockschaltbild-Datei aus BuildWatch.'); }
+  return (await import('./bsbeditor.js')).bsbAusDatei(a, p, kopfVon(a, au), x, mehr);
+}
 A.dkBsb = async el => {
   const { a, p, kontext } = DOK_KONTEXT, c = kontext(), M = await import('./bsbeditor.js'), art = el.dataset.art;   // an der Anlage: p = null, Daten der Anlage
   const rd = ringDaten(a, p, p ? c.entwurf : null), netz = p ? listeEntwurf(p, 'netz', a) : a.netz || [];

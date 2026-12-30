@@ -22,6 +22,7 @@ import * as TE from './termine.js';
 import * as PE from './planeditor.js';
 import * as OZ from './ohnezuweisung.js';
 import * as PT from './phasenteile.js';
+import * as AU from './anhaengeui.js';
 import * as NU from './notizenui.js';
 import * as ES from './einsatz.js';
 import * as IB from './ibn.js';
@@ -92,7 +93,7 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   // Navigationsleiste links (Entwurf 2026-12-20): Gruppen Auftrag · Arbeiten · Phasen · Schritte, darunter die Abschnitte
   const abschnitteVon = vid => { const p = P.find(x => x.id === vid); if (!p) return null; const T = PH.teilen(p.art);
     return T; };
-  const NG = AN.gruppen({ auId: id, kette: KE, aktiv: aktivG, abschnitt: ph ? PH.abschnittZiel(ph.art, r.abschnitt).aktiv || '' : '', reiter: r.reiter, abschnitteVon, namen: PH.ABSCHNITT_NAMEN, hatDoku, einzel, mitAnlagen: F.auftragAnlagen(au).length > 1, notizen: NU.zahl('auftrag', id) });
+  const NG = AN.gruppen({ auId: id, kette: KE, aktiv: aktivG, abschnitt: ph ? PH.abschnittZiel(ph.art, r.abschnitt).aktiv || '' : '', reiter: r.reiter, abschnitteVon, namen: PH.ABSCHNITT_NAMEN, hatDoku, einzel, mitAnlagen: F.auftragAnlagen(au).length > 1, notizen: NU.zahl('auftrag', id), anhaenge: AU.zahl(id) });
   AL.merken(id);
   HE.gesehenMerken(id);      // Kennzeichen „neu“ im Mein Bereich: dieser Auftrag wurde auf diesem Gerät geöffnet (sofort, nicht erst nach einem dynamischen Import)
   el.innerHTML = `<p class="pfad nurpc"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag ${esc(au.nummer || '')}</p>
@@ -101,12 +102,13 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
     <div class="au-rechts">${r.reiter === 'schritt-abschluss' ? '' : AA.zurueckZeile(au)}${OZ.hinweis(au.id)}<section class="inhalt" id="au-inhalt"></section></div></div>`;
   AL.inSichtHolen($('#au-ablauf', el), id);
   const NK = AN.kopf(NG); document.title = [...new Set([NK.abschnitt, NK.gruppe === 'Auftrag' ? '' : NK.gruppe, `Auftrag ${au.nummer || au.titel || ''}`.trim()])].filter(Boolean).join(' · ') + ' – BMA Servicebuch';
-  const c = $('#au-inhalt');
+  const c = $('#au-inhalt'); if (r.reiter !== 'anhaenge') AU.zahlLaden(au, P);
   if (eigen) return eigen(c, au);
   if (ph) return phaseZeichnen(c, au, ph, r.abschnitt, lauf, KE.find(s => s.vorgang === ph.id));
   if (r.schritt) return schrittZeichnen(c, au, KE.find(x => x.id === r.schritt), P);
   if (r.reiter === 'uebersicht') { uebersicht(c, au, P, AB); return; }
   if (r.reiter === 'notizen') { c.innerHTML = NU.karte('auftrag', id, 'alle', { eid: 'au-notizen', titel: 'Notizen', mitZiel: true, ziel: r.abschnitt }); return; }
+  if (r.reiter === 'anhaenge') return AU.anhaengeSeite(c, au, P);
   if (r.reiter === 'termine') { TE.termineZeichnen(c, au, P); return; }
   if (r.reiter === 'plaene') { planeZeichnen(c, au, PE); return; }
   if (['bericht', 'zeiten', 'material', 'aufgaben'].includes(r.reiter)) return auftragAbschnitt(c, au, P, r.reiter, r.abschnitt);
@@ -115,7 +117,7 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
 }
 
 /** Name der Stelle, an der man gerade ist – steht an einer dort eingetragenen Notiz („Netzteile und Akkus“) */
-const AUFTRAG_ORT = { bericht: 'Bericht', zeiten: 'Zeiten', material: 'Material', aufgaben: 'Aufgaben', dokumente: 'Dokumente', termine: 'Termine', plaene: 'Pläne', 'schritt-abschluss': 'Abschluss' };
+const AUFTRAG_ORT = { bericht: 'Bericht', zeiten: 'Zeiten', material: 'Material', aufgaben: 'Aufgaben', dokumente: 'Dokumente', termine: 'Termine', plaene: 'Pläne', anhaenge: 'Anhänge', 'schritt-abschluss': 'Abschluss' };
 function ortVon(ph, z) {
   const p = hol(ph.id), a = hol(ph.anlage);
   if (p && a && ph.quelle === 'pruefung' && ['schritte', 'pruefpunkte'].includes(z.aktiv)) {      // Schritte der Wartung bzw. Abschnitte der Prüfpunkte
@@ -246,7 +248,7 @@ function dokumenteZeichnen(c, au, P) {
   const ph = d => PN[d.pruefung] || PN[d.vorgang] || '';
   c.innerHTML = `${AA.revisionHinweis(au, ketteVon(au, P))}<h2>Dokumente <small class="mut">${D.length}</small></h2>
     ${D.length ? `<table class="liste eng" id="au-dokumente"><thead><tr><th>Dokument</th><th>Schritt</th><th>Stand</th></tr></thead><tbody>${D.map(d => `<tr><td><a href="#/dokument/${esc(d.id)}?zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/dokumente')}">${esc(d.titel || d.art || 'Dokument')}</a></td><td>${esc(ph(d))}</td><td>${d.fertig ? 'fertig ' + de(d.fertig) : 'in Bearbeitung'}</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine Dokumente.</p>'}
-    ${P.length ? `<p class="mut klein">Dateien (Fotos, Lieferscheine …) je Schritt: ${P.map(p => `<a href="#/auftrag/${esc(au.id)}/phase-${esc(p.id)}/dokumente">${esc(PN[p.id])}</a>`).join(' · ')}</p>` : ''}
+    <p class="mut klein">Fotos und hochgeladene Dateien stehen unter <a href="#/auftrag/${esc(au.id)}/anhaenge">Anhänge</a>.</p>
     <div id="au-dokbereich"></div>`;
   dokErstellen($('#au-dokbereich', c), au, P);
 }

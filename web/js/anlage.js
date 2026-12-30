@@ -8,7 +8,7 @@ import * as ZW from './zuweisung.js';
 import { zuweisungHtml, zuweisungLesen } from './zuweisungui.js';
 import * as AG from './angaben.js';
 import { anleitungLink } from './wiki.js';
-import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateienListe, api } from './speicher.js';
+import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateiBlob, dateienListe, api } from './speicher.js';
 import * as F from './fach.js';
 import * as VS from './vorschlaege.js';
 import { adressText } from './kunde.js';
@@ -1138,7 +1138,7 @@ A.laufzettelWord = async el => { const au = hol(el.dataset.id), a = hol(au.anlag
 A.auftragBearb = el => (!hol(el.dataset.id)?.intern && nichtFrei('auftraege')) || auftragDialog(el.dataset.id, hol(el.dataset.id)?.anlage || AID);
 
 // ---------------------------------------------------------------- Dokumente
-const DOKKAT = ['Plan', 'Feuerwehrlaufkarten', 'Steuermatrix', 'Brandschutzkonzept', 'TAB', 'Datenblatt', 'Programmierung', 'Prüfbericht', 'Protokoll', 'Foto', 'Angebot', 'Vertrag', 'Sonstiges'];
+const DOKKAT = ['Plan', 'Blockschaltbild', 'Meldegruppenverzeichnis', 'Lautsprecherverzeichnis', 'Zentralendatei', 'Feuerwehrlaufkarten', 'Steuermatrix', 'Brandschutzkonzept', 'TAB', 'Datenblatt', 'Programmierung', 'Prüfbericht', 'Protokoll', 'Foto', 'Lieferschein', 'Angebot', 'Vertrag', 'Dokumentation', 'Sonstiges'];
 const DOK = { alte: false, tab: 'dk' };   // Rückmeldung 13.12.2026: zuerst die Dokumentation (erstellen, auch ohne Vorgang), dann Dateien und Pläne
 export const PLANART = ['Plan', 'Feuerwehrlaufkarten'], PLAN_WARN = 5 * 1048576;
 const mb = n => komma(n / 1048576, n < 1048576 ? 2 : 1) + ' MB';
@@ -1230,7 +1230,7 @@ A.dokHoch = async () => {
   for (const f of fl) await dateiAblegen({ anlage: AID, name: f.name, kat: ok.kat, blob: f.type.startsWith('image/') && ok.kat === 'Foto' ? await verkleinern(f, 2400) : f, meta: ok.rev || ok.datum ? { rev: ok.rev, datum: ok.datum } : null });
   toast('Dateien werden hochgeladen.'); setTimeout(() => UI.neuZeichnen(), 1500);
 };
-A.dokOeffnen = async el => { try { const u = await dateiUrl(el.dataset.id); if (window.SBAndroid?.speichern) { const b = await (await fetch(u)).blob(); window.SBAndroid.speichern(el.dataset.name, await blobB64(b), b.type || 'application/octet-stream', true); return; } const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; if (!/\.(pdf|jpe?g|png|gif|webp|txt)$/i.test(el.dataset.name)) a.download = el.dataset.name; a.click(); } catch (e) { toast(e.message, 'fehler'); } };
+A.dokOeffnen = async el => { try { if (window.SBAndroid?.speichern) { const b = await dateiBlob(el.dataset.id); window.SBAndroid.speichern(el.dataset.name, await blobB64(b), b.type || 'application/octet-stream', true); return; } const u = await dateiUrl(el.dataset.id), a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; if (!/\.(pdf|jpe?g|png|gif|webp|txt)$/i.test(el.dataset.name)) a.download = el.dataset.name; a.click(); } catch (e) { toast(e.message, 'fehler'); } };
 A.dokWeg = async el => { if (!await frage('Datei löschen', 'Datei in den Papierkorb des Servers verschieben?', 'Löschen')) return; try { await api('dateien/' + el.dataset.id, { methode: 'DELETE' }); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
 
 // ---------------------------------------------------------------- Ereignisse (Mitschnitt der Schnittstelle, importierte Ereignisspeicher)

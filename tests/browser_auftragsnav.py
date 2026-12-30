@@ -55,7 +55,7 @@ try:
         h = pg.evaluate(HOEHEN)
         L.pruefe(pg.locator(".phasenkopf h2").count() == 0 and len(h) >= 2 and len(set(h)) == 1 and pg.locator(".pk-knoepfe .pk-neben #ph-kunde").count() == 1,
                  "Kopf (Rückmeldung 20.12.2026): Name nicht doppelt, eine Knopfzeile, alle Knöpfe gleich hoch", h)
-        L.pruefe(pg.locator('#au-ablauf .an-gruppe[data-gruppe="uebersicht"] a').evaluate_all("l => l.map(a => a.textContent.trim())")[1:] == ["Auftragsdaten", "Notizen", "Dokumente", "Termine"], "interner Auftrag: Auftragsdaten, Notizen, Dokumente, Termine", pg.locator('#au-ablauf .an-gruppe[data-gruppe="uebersicht"] a').all_text_contents())
+        L.pruefe(pg.locator('#au-ablauf .an-gruppe[data-gruppe="uebersicht"] a').evaluate_all("l => l.map(a => a.textContent.trim())")[1:] == ["Auftragsdaten", "Notizen", "Anhänge", "Dokumente", "Termine"], "interner Auftrag: Auftragsdaten, Notizen, Anhänge, Dokumente, Termine", pg.locator('#au-ablauf .an-gruppe[data-gruppe="uebersicht"] a').all_text_contents())
         # Handy: Schublade
         pg.set_viewport_size({"width": 390, "height": 800}); pg.goto(U.host + "/#/auftrag/auR/phase-pI/pruefung"); pg.wait_for_selector("#an-handy"); pg.wait_for_timeout(500)
         L.pruefe(pg.locator("#an-handy").is_visible() and not pg.locator("#au-ablauf").is_visible() and "Melder" in pg.inner_text("#an-handy") and "Inbetriebnahme" in pg.inner_text("#an-handy"),
