@@ -464,7 +464,7 @@ export async function melderImportDialog(aid, pid = '', P0 = null, dateien = nul
   const a = hol(aid); setTimeout(() => { const d = $('dialog[open]'); if (d) { d._aid = aid; d._pid = pid; if (P0) vorschau(d, P0); if (dateien) { for (const x of $$('#mi-datei, #mi-text', d)) x.hidden = true; dateienZeigen(d, dateien); } } });
   if (pid) {
     let nachher = null;
-    const ok = await dialog('Melder in den Entwurf importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen einfügen. Die Melder kommen in den Entwurf dieser Inbetriebnahme.</p>
+    const ok = await dialog('Melder in den Entwurf importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">${dateien?.length ? '' : 'Datei der Zentrale wählen oder Zellen einfügen. '}Die Melder kommen in den Entwurf dieser Inbetriebnahme.</p>
       <p><input type="file" id="mi-datei" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Melderalter aus der Betriebszeit berechnen</label></p>
       <textarea id="mi-text" rows="3" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)"></textarea><div id="mi-vorschau"></div>`, {
       breit: true, okText: 'In den Entwurf übernehmen', beiOk: d => {

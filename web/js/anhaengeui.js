@@ -172,7 +172,7 @@ export async function anhangDialog(au, P, { schritt = '', anlage = '', dateien =
     d.addEventListener('change', e => {
       if (e.target.type === 'file') { dazu([...e.target.files]); e.target.value = ''; return; }
       const x = von(e);
-      if (x && e.target.dataset.ah === 'art') { x.kat = e.target.value; x.ausw = true; e.target.removeAttribute('aria-invalid'); auffrischen(x); }
+      if (x && e.target.dataset.ah === 'art') { x.kat = e.target.value; x.ausw = true; e.target.removeAttribute('aria-invalid'); $('form > .fehler', d).textContent = ''; auffrischen(x); }
       else if (x?.eigen) { x.eigen = { ...x.eigen, ...zielLesen(li(x), 'ah-e' + x.i) }; if (!x.eigen.anlage) x.eigen.anlage = start.anlage; auffrischen(x); }
       else if (e.target.closest('#ah-ziel')) for (const y of Z) if (!y.eigen) auffrischen(y);
     });

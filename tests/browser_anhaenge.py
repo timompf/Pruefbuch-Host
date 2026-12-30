@@ -53,7 +53,7 @@ try:
         L.pruefe([art(n).input_value() for n in ("Meldegruppen", "scan0001", "IMG_1")] == ["Meldegruppenverzeichnis", "", "Foto"], "Art vorgeschlagen, Unklares bleibt offen")
         ok(pg); L.pruefe("scan0001.pdf" in pg.inner_text(D + "form > .fehler") and art("scan0001").get_attribute("aria-invalid") == "true", "ohne Art kein Hochladen", pg.inner_text(D + "form > .fehler"))
         art("scan0001").select_option("Plan"); sch = karte(pg, "scan0001").locator("[data-ah=ausw]"); L.pruefe(sch.get_attribute("aria-checked") == "true" and "Pläne" in karte(pg, "scan0001").locator(".ah-folge").inner_text(), "Plan: Auswerten an, Folge steht darunter")
-        art("scan0001").select_option("Lieferschein"); L.pruefe(sch.count() == 0, "Lieferschein: nichts auszuwerten")
+        art("scan0001").select_option("Lieferschein"); L.pruefe(sch.count() == 0 and not pg.inner_text(D + "form > .fehler"), "Lieferschein: nichts auszuwerten")
         pg.select_option(D + "#ah-z-schritt", "e2"); L.pruefe(pg.input_value(D + "#ah-z-anlage") == "a2" and karte(pg, "Meldegruppen").locator("[data-ah=ausw]").is_disabled() and "keine Meldegruppen" in karte(pg, "Meldegruppen").locator(".ah-folge").inner_text(), "Schritt gewählt: Anlage folgt; an der SAA keine Meldegruppen")
         k = karte(pg, "IMG_1"); k.locator("[data-ah=eigen]").click(); k.locator('select[id$="-schritt"]').select_option(""); k.locator('select[id$="-anlage"]').select_option("*")
         pg.select_option(D + "#ah-z-schritt", "p1"); L.pruefe(pg.input_value(D + "#ah-z-anlage") == "a1" and k.locator('select[id$="-anlage"]').input_value() == "*", "eigene Zuordnung einer Datei bleibt")
