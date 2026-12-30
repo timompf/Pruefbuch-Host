@@ -20,7 +20,6 @@ import { letzterTag } from './terminarten.js';
 import { terminZeitHtml, terminKurz, terminOrt, arbeitenHtml, kommende, folgen, folgeMarke } from './terminzeit.js';
 import { arbeitenVon, anlagenVon } from './arbeiten.js';
 import * as F from './fach.js';
-import * as AF from './abschlussanfrage.js';
 import * as ZW from './zuweisung.js';
 import { ungespeichert, verlassenFragen } from './ungespeichert.js';
 import * as LE from './leiste.js';

@@ -87,7 +87,7 @@ A.arVorzeitig = async el => {
 A.arZuruecknehmen = async el => { if (await frage('Löschung zurücknehmen', [['bleibt', 'Bleibt im Archiv', 'Alles, was dafür vorgemerkt war']], 'Zurücknehmen')) tun(() => post('zuruecknehmen', { lauf: +el.dataset.lauf }), 'Löschung zurückgenommen.'); };
 
 // ---------------------------------------------------------------- Export
-const kennwortFeld = '<label class="feld breit"><span>Kennwort für die ZIP-Datei${optMarke()}</span><input id="ar-kennwort" type="password" autocomplete="new-password" maxlength="100"><small class="mut">Mindestens 10 Zeichen. Öffnen mit 7-Zip oder WinRAR</small></label>';
+const kennwortFeld = `<label class="feld breit"><span>Kennwort für die ZIP-Datei${optMarke()}</span><input id="ar-kennwort" type="password" autocomplete="new-password" maxlength="100"><small class="mut">Mindestens 10 Zeichen. Öffnen mit 7-Zip oder WinRAR</small></label>`;
 const kennwort = d => { const k = $('#ar-kennwort', d).value; if (k && k.length < 10) throw new Error('Das Kennwort braucht mindestens 10 Zeichen.'); return k; };
 async function exportieren(daten, name = '') {
   toast('Export wird erstellt …');

@@ -282,7 +282,7 @@ function dokumenteZeichnen(c, au, P) {
   const ph = d => PN[d.pruefung] || PN[d.vorgang] || '';
   c.innerHTML = `${AA.revisionHinweis(au, ketteVon(au, P))}<h2>Dokumente <small class="mut">${D.length}</small></h2>
     ${D.length ? `<table class="liste eng" id="au-dokumente"><thead><tr><th>Dokument</th><th>Schritt</th><th>Stand</th><th><span class="nur-vorlesen">Aktion</span></th></tr></thead><tbody>${D.map(d => `<tr><td><a href="#/dokument/${esc(d.id)}?zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/dokumente')}">${esc(d.titel || d.art || 'Dokument')}</a></td><td>${esc(ph(d))}</td><td>${d.fertig ? 'fertig ' + de(d.fertig) : 'in Bearbeitung'} ${LO.antragMarke(d.id)}</td><td class="aktionen">${dokMenue(d)}</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine Dokumente.</p>'}
-    <p class="mut klein au-dateien">Fotos und hochgeladene Dateien stehen unter <a href="#/auftrag/${esc(au.id)}/anhaenge">Anhänge</a>.</p>
+    <p class="mut klein au-dateien">Fotos und hochgeladene Dateien stehen unter <a class="b imtext" href="#/auftrag/${esc(au.id)}/anhaenge">Anhänge</a>.</p>
     <div id="au-dokantraege">${LO.antraegeHtml(au.id)}</div><div id="au-dokbereich"></div><div id="au-korb"></div>`;
   LO.papierkorbZeigen($('#au-korb', c), au.id);
   dokErstellen($('#au-dokbereich', c), au, P);

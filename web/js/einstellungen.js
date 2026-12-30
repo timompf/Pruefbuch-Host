@@ -21,7 +21,7 @@ import { fristenAnsicht, firmaVorgabenHtml, wortVorlagenHtml, wortVorlagenLaden,
 import { mailEinstellungen, mailPostfach } from './mail.js';
 import { qrSvg } from './qr.js';
 import { REGELN as DATEIREGELN } from './abgleichtakt.js';
-import { anleitungLink } from './wiki.js';
+import { anleitungA, anleitungLink } from './wiki.js';
 import * as PE from './personen.js';
 import { HANDY as GRENZE } from './breite.js';
 import { handyZeile } from './auftragsnav.js';

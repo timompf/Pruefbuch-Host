@@ -52,20 +52,20 @@ try:
             L.pruefe(ist["aktiv"] == abschnitt and ist["alt"] == 0 and ist["h1"] == 1 and pg.locator("#ph-inhalt").locator(warten).count() == 1, name + ": Abschnitt der Herkunft markiert, Inhalt im Schritt, keine alte Leiste", ist)
             L.pruefe(ist["hash"] == ziel, name + ": Adresse bleibt", ist["hash"])
         S1, SF, SO, SW = "#/auftrag/au1/phase-p1", "#/auftrag/au1/phase-pf", "#/auftrag/-/phase-po", "#/auftrag/auI/phase-pw"
-        gleich("Plan aus der Inbetriebnahme", S1 + "/plaene", "#/plan/pl1" + VON("#/ibn/p1/plaene"), "#pl-svg", "plaene")
+        gleich("Plan aus der Inbetriebnahme", S1 + "/plaene", "#/plan/pl1" + VON("#/ibn/p1/plaene"), "#pl-flaeche", "plaene")
         L.pruefe(pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/ibn/p1/plaene", "„← Zurück“ führt weiter zu den Plänen der Inbetriebnahme")
-        gleich("Plan aus dem Schritt", S1 + "/ueberblick", "#/plan/pl1?vorgang=p1&zurueck=" + quote(S1, safe=""), "#pl-svg", "ueberblick")
+        gleich("Plan aus dem Schritt", S1 + "/ueberblick", "#/plan/pl1?vorgang=p1&zurueck=" + quote(S1, safe=""), "#pl-flaeche", "ueberblick")
         gleich("Dokument aus dem Schritt", S1 + "/dokumentation", "#/dokument/d1" + VON(S1 + "/dokumentation"), "#dk-bloecke", "dokumentation")
         gleich("Dokument ohne Herkunft", S1 + "/dokumentation", "#/dokument/d1", "#dk-bloecke", "dokumentation")
         gleich("Dokument einer abgeschlossenen Inbetriebnahme", SF + "/dokumentation", "#/dokument/df", "#dk-bloecke", "dokumentation")
-        gleich("Plan aus der Wartung", SW + "/melder", "#/plan/pl3" + VON("#/pruefung/pw/melder"), "#pl-svg", "schritte")
+        gleich("Plan aus der Wartung", SW + "/melder", "#/plan/pl3" + VON("#/pruefung/pw/melder"), "#pl-flaeche", "schritte")
         # Vorgang ohne Auftrag: derselbe Aufbau mit einer Gruppe, Öffnen schreibt nichts
         vor = pg.evaluate(ANZAHL)
         i = geh(SO + "/anlage", "#au-ohne")
         L.pruefe(i["alt"] == 0 and i["h1"] == 1 and i["pfad"] == 1 and i["kopf"] and i["aktiv"] == "anlage" and pg.locator("#au-ablauf .an-gruppe").count() == 1, "ohne Auftrag: Leiste mit einer Gruppe, Kopf des Schritts, ein Titel", i)
         L.pruefe([x.split("|")[0].split("/")[-1] for x in i["leiste"][1:]] == [x.split("|")[0].split("/")[-1] for x in geh(S1, "#ph-inhalt > *")["leiste"] if "phase-p1/" in x], "ohne Auftrag: dieselben Abschnitte in derselben Reihenfolge")
-        gleich("Plan, Vorgang ohne Auftrag", SO + "/plaene", "#/plan/pl2" + VON("#/ibn/po/plaene"), "#pl-svg", "plaene")
-        gleich("Plan, Herkunft „ohne Auftrag“", SO + "/plaene", "#/plan/pl2" + VON(SO + "/plaene"), "#pl-svg", "plaene")
+        gleich("Plan, Vorgang ohne Auftrag", SO + "/plaene", "#/plan/pl2" + VON("#/ibn/po/plaene"), "#pl-flaeche", "plaene")
+        gleich("Plan, Herkunft „ohne Auftrag“", SO + "/plaene", "#/plan/pl2" + VON(SO + "/plaene"), "#pl-flaeche", "plaene")
         gleich("Dokument, Vorgang ohne Auftrag", SO + "/dokumentation", "#/dokument/do", "#dk-bloecke", "dokumentation")
         for k in ("maengel", "bericht", "pruefpunkte", "pruefung", "ueberblick"):
             i = geh(SO + "/" + k, "#ph-inhalt > *"); L.pruefe(i["aktiv"] == k and i["kopf"], "ohne Auftrag: Abschnitt „%s“ öffnet" % k, i)
@@ -108,7 +108,7 @@ try:
         L.pruefe(pg.evaluate("[...document.querySelectorAll('#dk-bloecke [data-f=text], #dk-bloecke [data-f=titel]')].every(x => x.getAttribute('aria-label') || x.closest('label'))"), "Dokument: Felder der Textblöcke haben einen Namen")
         # Handy: dieselbe Leiste als Schublade, auch im Plan; kein Überlauf
         pg.set_viewport_size({"width": 390, "height": 844})
-        for n, z, w in (("Plan", "#/plan/pl1" + VON("#/ibn/p1/plaene"), "#pl-svg"), ("ohne Auftrag", SO + "/anlage", "#au-ohne")):
+        for n, z, w in (("Plan", "#/plan/pl1" + VON("#/ibn/p1/plaene"), "#pl-flaeche"), ("ohne Auftrag", SO + "/anlage", "#au-ohne")):
             geh(z, w)
             L.pruefe(pg.locator("#an-handy .an-auf").is_visible() and not pg.locator("#au-ablauf").is_visible() and pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Handy, %s: Leiste „Abschnitte“, kein Überlauf" % n)
             pg.click("#an-handy .an-auf"); L.pruefe(pg.locator("#ph-abschnitte a").first.is_visible(), "Handy, %s: Schublade zeigt die Abschnitte" % n); pg.keyboard.press("Escape")

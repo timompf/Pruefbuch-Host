@@ -71,14 +71,14 @@ try:
         # reine Funktionen: Rechte je Abschnitt, gekoppeltes Gerät, alte Adressen
         r = pg.evaluate("""async () => { const m = await import('/js/einstellungen.js');
           const n = (f, g) => m.einstellungenReiter(f, g).map(t => t[1]), a = (f, g, k) => m.einstellungenAbschnitte(m.einstellungenReiter(f, g).find(t => t[0] === k), f, g).map(x => x[1]);
-          const stufe = (s, R = []) => x => typeof x === 'string' ? R.includes(x) : s >= x, admin = stufe(3, ['kataloge', 'personen', 'geraete', 'sicherung']);
+          const stufe = (s, R = []) => x => typeof x === 'string' ? R.includes(x) : s >= x, admin = stufe(3, ['kataloge', 'personen', 'geraete', 'sicherung', 'protokoll']);
           return { leser: n(stufe(0), false), kat: n(stufe(1, ['kataloge']), false), pers: a(stufe(2, ['personen']), false, 'benutzer'), tech: a(stufe(1), false, 'abgleich'), pl: a(stufe(2), false, 'abgleich'), geraet: a(admin, true, 'abgleich'), server: a(admin, false, 'server'), sich: a(stufe(2, ['sicherung']), false, 'server'), sgeraet: n(admin, true) }; }""")
         L.pruefe(r["leser"] == ["Mein Konto", "Geräte & Abgleich", "Über das Programm"], "Benutzer: nur Konto, Abgleich und Über", r)
         L.pruefe(r["kat"] == ["Mein Konto", "Kataloge", "Geräte & Abgleich", "Über das Programm"], "Recht „Kataloge“ zeigt die Kataloge", r)
         L.pruefe(r["pers"] == ["Benutzer"], "Recht „Technikerliste“ zeigt Benutzer, nicht Rechte", r)
         L.pruefe(r["tech"] == ["Abgleich"] and r["pl"] == ["Abgleich", "Konflikte"], "Techniker: nur Abgleich, Projektleiter: dazu Konflikte", r)
         L.pruefe(r["geraet"] == ["Abgleich"], "gekoppeltes Gerät: nur der eigene Abgleich", r)
-        ohne = ["Zustand", "Sicherung", "Papierkorb", "Aufbewahrung", "Serverprotokoll"]; L.pruefe(len(r["server"]) == 6 and r["sich"] == ohne and "Server & Sicherung" not in r["sgeraet"], "Archiv nur für Administratoren, der ganze Punkt nur am Server", r)
+        ohne = ["Zustand", "Sicherung", "Papierkorb", "Aufbewahrung"]; L.pruefe(len(r["server"]) == 7 and r["sich"] == ohne and "Server & Sicherung" not in r["sgeraet"], "Archiv nur für Administratoren, der ganze Punkt nur am Server", r)
         z = pg.evaluate("async A => { const m = await import('/js/einstellungen.js'); return A.map(x => { const [t, a = ''] = x.split('/'); return m.einstellungenZiel(t, a).filter(Boolean).join('/'); }); }", list(ALT))
         falsch = [(a, i, s) for a, i, s in zip(ALT, z, ALT.values()) if i != s]; L.pruefe(not falsch, "alle %d früheren Adressen führen zur neuen Stelle" % len(ALT), falsch)
         z = pg.evaluate("async A => { const m = await import('/js/einstellungen.js'); return A.filter(x => { const [t, a = ''] = x.split('/'); return m.einstellungenZiel(t, a).filter(Boolean).join('/') !== x; }); }", sorted(set(ALT.values())))

@@ -8,7 +8,7 @@ NAMEN = "async () => (await import('./js/fach.js')).technikerSetzen(['Bob Bau', 
 T = "dialog[open] #te-techniker"
 kasten = lambda pg: pg.locator(".fl")
 texte = lambda pg: pg.locator(".fl [role=option] > span").all_inner_texts()
-dlg = lambda pg: (pg.evaluate(NAMEN), pg.evaluate("async () => { (await import('./js/termine.js')).terminDialog(null, { anlage: 'a1' }); }"), pg.wait_for_selector(T))
+dlg = lambda pg: (pg.evaluate(NAMEN), pg.evaluate("async () => { (await import('./js/terminfenster.js')).terminDialog(null, { anlage: 'a1' }); }"), pg.wait_for_selector(T))
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p); pg.set_default_timeout(8000)

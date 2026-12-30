@@ -36,7 +36,7 @@ try:
         b, pg0 = browser(U, p); pg0.close()
         pg = anmelden(b, 1300, 900); auf(pg)
         t = pg.inner_text("#spr-liste")
-        L.pruefe(pg.locator("#ein-abschnitte a").all_inner_texts() == ["Zustand & Sicherung", "Serverprotokoll"] and pg.locator("#ein-abschnitte a.aktiv").inner_text() == "Serverprotokoll", "Server & Sicherung hat zwei Abschnitte")
+        L.pruefe(pg.locator("#ein-abschnitte a").all_inner_texts() == ["Zustand", "Sicherung", "Papierkorb", "Archiv", "Aufbewahrung", "Mail-Postfach", "Serverprotokoll"] and pg.locator("#ein-abschnitte a.aktiv").inner_text() == "Serverprotokoll", "Server & Sicherung: sieben Seiten, Serverprotokoll zuletzt")
         L.pruefe("Benutzer geändert: Tom Tech" in t and "vorher" in t and "Projektleiter" in t and "durch" not in t, "Änderung mit vorher und nachher", t[:600])
         L.pruefe("„<b>tom</b>“" in t and "3-mal" in t and "127.0.0.1" in t and pg.locator(".spr-text small b").count() == 0, "Fehlversuche: eingetippter Name als Text, Anzahl, Adresse")
         L.pruefe("Person 1" not in t and pg.locator(".mehrzeilen").count() == 0, "zuerst die letzten 30 Tage")
