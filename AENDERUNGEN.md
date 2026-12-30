@@ -5,6 +5,18 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Oberfläche einheitlicher und am Handy besser lesbar (30.12.2026)
+- **Stand eines Schritts überall gleich:** geplant (grau), läuft (blau), pausiert (gelb), fertig (grün) – jetzt auch in den Listen der Einsätze, Prüfungen und Inbetriebnahmen, an der Anlage und im Auftragsbuch (`web/js/schrittstand.js`).
+- **Kopf eines Schritts am Handy kürzer:** Die Zeile mit dem Titel des Auftrags entfällt im Schritt. Die Auftragsnummer steht neben dem Namen des Schritts in der Leiste „Abschnitte“, „▶ Zeit“ neben „Notizen“. Titel, Frist und „dringend“ stehen auf der Seite des Auftrags. Am PC ändert sich nichts.
+- **„Hilfe“ steht immer an derselben Stelle:** rechts neben der Überschrift, in Fenstern neben dem Titel.
+- **Schmale Handys:** Auftragsliste und Notizen passen ohne seitliches Schieben auf den Bildschirm; lange Wörter in Karten werden getrennt.
+- **Vorgänge:** Auftragsnummer und Techniker bleiben in einer Zeile; eine leere Liste nennt ihre Art („Keine Aufschaltungen.“).
+- **„Als Nächstes“:** Aufgaben haben einen Haken zum Abhaken.
+- **Leiste im Auftrag:** Der rote Strich steht am linken Rand der Zeile. **Planeditor:** Die Knöpfe der Ebenen sind so breit wie ihr Name.
+- **Notdienst:** Antippen oder Darüberfahren zeigt den Namen des Feiertags. **Kataloge:** „＋ Eigener Anlagentyp“ steht rechts oben.
+- **Tastatur und Vorlesen:** Das Hauptmenü nennt den aktiven Punkt, der Fokus springt nach dem Wechsel in den Inhalt; ein fehlendes Pflichtfeld ist als fehlerhaft gekennzeichnet, bis etwas eingetragen ist.
+- Dateien: `web/app.css`, `web/js/app.js`, `web/js/kern.js`, `web/js/einsatz.js`, `web/js/anlage.js`, `web/js/auftrag.js`, `web/js/auftragsnav.js`, `web/js/auftragsbuch.js`, `web/js/phasenteile.js`, `web/js/notdienstseite.js`, `web/js/notdienstplan.js`, `web/js/katalogeditor.js`; Test: `tests/browser_befunde.py`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

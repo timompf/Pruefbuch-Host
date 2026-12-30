@@ -4,7 +4,7 @@
 // Speicherung fein: je Meldegruppe ein Feld eg_<mg>, je Listeneintrag ein Feld el_<liste>_<id> (zwei Geräte überschreiben sich nicht).
 import * as SMU from './steuermatrixui.js';
 import { A, UI, $, $$, esc, escz, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, jetztIso, uid } from './kern.js';
-import { anleitungA, anleitungLink } from './wiki.js';
+import { anleitungLink } from './wiki.js';
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as E from './entwurf.js';
@@ -75,8 +75,8 @@ export function ibnAnlageAnsicht(el, pid) {
   const akt = R.some(x => x[0] === MOD.reiter) ? MOD.reiter : mt && t.melder ? 'mg' : R[0][0];   // Vorgabe Timon 29.12.2026: zuerst die Geräte der Anlage; der Meldertausch beginnt bei den Meldern
   const weiter = R[R.findIndex(x => x[0] === akt) + 1];
   const anzahl = k => k === 'mg' ? G.length : k === 'steuermatrix' ? SMU.zuordnungenVon(a, p).length : LI.some(x => x[0] === k) ? listeEntwurf(p, k, a).filter(x => !x.entfernen).length : 0;   // 29.12.2026: wo ist schon etwas erfasst?
-  el.innerHTML = `<h2>Anlage <small class="mut">Entwurf der Inbetriebnahme</small></h2>
-    <p class="mut">Alles hier liegt im Entwurf und geht erst beim <b>Abschluss</b> in die Anlage. ${anleitungA('bedienung-inbetriebnahme')}</p>${melderHinweis(p, a)}
+  el.innerHTML = `<h2>Anlage <small class="mut">Entwurf der Inbetriebnahme</small></h2>${anleitungLink('bedienung-inbetriebnahme')}
+    <p class="mut">Alles hier liegt im Entwurf und geht erst beim <b>Abschluss</b> in die Anlage.</p>${melderHinweis(p, a)}
     <nav class="unterreiter" id="ia-reiter">${R.map(([k, n]) => `<a href="javascript:void 0" data-a="iaReiter" data-r="${esc(k)}"${anzahl(k) ? ` data-zahl="${anzahl(k)}"` : ''} class="${k === akt ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</nav><div id="ia-inhalt"></div>${weiter ? `<p class="ia-weiter"><button class="b" data-a="iaReiter" data-r="${esc(weiter[0])}">Weiter: ${esc(weiter[1])} →</button></p>` : ''}`;
   const c = $('#ia-inhalt', el);
   if (akt === 'import') importZentraleAnsicht(c, { art: 'pruefung', id: pid });
@@ -100,7 +100,7 @@ export function ibnAnlageAnsicht(el, pid) {
   } else {
     const [k, titel, FL] = LI.find(x => x[0] === akt), L = listeEntwurf(p, k, a), o = { key: p.id, stand: standMarke, bearb: x => standKnopf(k, x), klasse: x => x.entfernen ? 'sl-weg' : '', knoepfe: x => AL.MIT_MEHREREN.includes(k) && !x.entfernen ? `<button class="b klein" data-a="iaKopie" data-l="${k}" data-id="${esc(x.id)}">Kopieren</button>` : '' };
     const ls = LU.istLinien(k), LL = ls ? L.filter(x => !x.entfernen) : []; if (ls) Object.assign(o, LU.optionen());
-    c.innerHTML = `${k === 'steuer' ? vorschlagKarte(p, true) : ''}<div class="titelzeile"><h3>${esc(titel)}</h3>${k === 'geraeteliste' ? geraeteKnoepfe : kopfKnoepfe(k, ls ? LU.knoepfe('pruefung:' + p.id, LL, true) : k === 'steuer' && L.filter(x => SA.istUebertragung(x) && !x.entfernen).length > 1 ? '<button class="b" data-a="ueZusammen">Übertragungen zusammenführen</button>' : '')}</div>${k === 'geraeteliste' ? anleitungLink('bedienung-geraete') : ''}${ls ? LU.summe(LL) : ''}
+    c.innerHTML = `${k === 'steuer' ? vorschlagKarte(p, true) : ''}<div class="titelzeile"><h3>${esc(titel)}</h3>${k === 'geraeteliste' ? anleitungLink('bedienung-geraete') : LU.istLinien(k) ? anleitungLink('bedienung-lautsprecherverzeichnis') : ''}${k === 'geraeteliste' ? geraeteKnoepfe : kopfKnoepfe(k, ls ? LU.knoepfe('pruefung:' + p.id, LL, true) : k === 'steuer' && L.filter(x => SA.istUebertragung(x) && !x.entfernen).length > 1 ? '<button class="b" data-a="ueZusammen">Übertragungen zusammenführen</button>' : '')}</div>${ls ? LU.summe(LL) : ''}
       ${k === 'geraeteliste' ? glTabelle(L, { ...o, ...geraeteOpt(p, a) }) : !L.length ? '<p class="leer">Noch keine Einträge.</p>' : k === 'steuer' ? steuerUebersicht(p, a, L) : k === 'netz' ? AL.netzListe(L, { ...o, geraete: listeEntwurf(p, 'geraeteliste', a) }) : AL.seitenListe(L, F.typInfo(a.typ).felder.filter(f => f.bereich === k.slice(1)), k, o)}`;
   }
 }

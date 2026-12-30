@@ -17,7 +17,7 @@ import * as DST from './dokstand.js';
 import { dokStand } from './signatur.js';
 import { mithoerenPanel, mithoerenAktiv } from './mitlesen.js';
 import { ereignisImportDialog } from './importe.js';
-import { artikelZuPunkt, anleitungLink, anleitungA } from './wiki.js';
+import { artikelZuPunkt, anleitungLink } from './wiki.js';
 import { plausWartung, plausNetz, plausHtml, plausStand, sidVon } from './plaus.js';
 import * as MP from './melderpruefung.js';
 import { reihenfolgeKarte } from './reihenfolgeliste.js';
@@ -209,7 +209,7 @@ A.prUeZust = el => { setze({ ue: { ...(hol(PID).ue || {}), zustimmung: el.checke
 function maengel(c, p, a) {
   const L = liste('mangel', m => m.anlage === a.id && (F.istOffen(m) || m.behoben?.pruefung === p.id)).sort((x, y) => sortDe(x.datum, y.datum));
   const ab = p.abgestellt || {};
-  c.innerHTML = `<div class="titelzeile"><h2>Offene Mängel</h2><button class="b" data-a="prMangelNeu">＋ Neuer Mangel</button></div>${anleitungLink('bedienung-maengel')}
+  c.innerHTML = `<div class="titelzeile"><h2>Offene Mängel</h2>${anleitungLink('bedienung-maengel')}<button class="b" data-a="prMangelNeu">＋ Neuer Mangel</button></div>
     <p class="mut">Was du hier als abgestellt ankreuzt, wird beim Abschließen der Prüfung übernommen.</p>
     <table class="liste k-abstell"><thead><tr><th>Abgestellt</th><th>Ort</th><th>Mangel</th><th>Festgestellt</th><th>Bemerkung zur Abstellung</th></tr></thead><tbody>
     ${L.map(m => `<tr><td><input type="checkbox" data-c="prAbgestellt" data-id="${m.id}" ${ab[m.id] ? 'checked' : ''} aria-label="abgestellt"></td><td>${esc(F.mangelOrt(m))}</td><td>${escz(m.text)}${m.pruefung === p.id ? ' <span class="marke blau">neu</span>' : ''}</td>
@@ -263,13 +263,13 @@ export function matrixMelder(p, a, frueher = null) {
   const E = melderErg(p), G = new Map((p.art === 'Inbetriebnahme' || p.art === 'Meldertausch' ? Object.values(ENT.entwurfMitBestand(p, a.gruppen).gruppen || {}) : F.gruppenVon(a)).map(g => [+g.mg, g]));
   return melderListe(p, a).map(m => { const g = G.get(+m.mg) || {}, e = E[m.key]; const gm = (Array.isArray(g.melder) ? g.melder : Object.values(g.melder || {})).find(x => +x.nr === +m.nr) || {}; return { ...m, artName: F.melderTypName(m.art), text: g.text || '', ring: g.ring || '', zustand: MP.zustand(e, frueher?.get(m.key)), bem: e?.bem || '', lage: m.lage || gm.lage || '', fe: frueher?.get(m.key)?.e || '' }; });
 }
-const MATRIX_HINWEIS = () => `<p class="mut klein" id="mx-hinweis">Klick schaltet weiter: geprüft → Mangel → nicht möglich → offen. Alles Weitere per Rechtsklick (am Handy: lange drücken). ${anleitungA('bedienung-melderpruefung')}</p>`;
+const MATRIX_HINWEIS = () => `<p class="mut klein" id="mx-hinweis">Klick schaltet weiter: geprüft → Mangel → nicht möglich → offen. Alles Weitere per Rechtsklick (am Handy: lange drücken).</p>`;
 function melder(c, p, a) {
   const G = F.gruppenVon(a), E = melderErg(p), js = F.jahresStand(a.id, p.jahr, p.id), alle = F.melderVon(a), M = matrixMelder(p, a, js);
   const RV = reihenfolgeVon(p, a), RFK = new Map(RV.map(r => [`${r.mg}/${r.nr}`, r]));   // 16.12.2026 (2.1): Klicknummer und Reihenfolge je Melder
   const n = { ok: 0, mangel: 0, np: 0, pnm: 0 }; for (const m of alle) if (E[m.key]?.e) n[E[m.key].e]++;
   const nochJahr = alle.filter(m => !E[m.key]?.e && !js.has(m.key)).length;
-  c.innerHTML = `<div class="titelzeile"><h2>Melderprüfung</h2><div class="knopfreihe"><button class="b" data-a="prLogImport">Geprüfte Melder aus Ereignisspeicher</button></div></div>
+  c.innerHTML = `<div class="titelzeile"><h2>Melderprüfung</h2>${anleitungLink('bedienung-melderpruefung')}<div class="knopfreihe"><button class="b" data-a="prLogImport">Geprüfte Melder aus Ereignisspeicher</button></div></div>
     <div class="kennzahlen"><span><b>${n.ok}</b> geprüft</span><span><b class="rot">${n.mangel}</b> Mangel</span><span><b>${n.np + n.pnm}</b> nicht prüfbar</span><span><b>${alle.length}</b> Melder</span>
     <span class="${nochJahr && pflichtMelder(p) ? 'rot' : ''}"><b>${nochJahr}</b> im Jahr ${p.jahr} noch ungeprüft${pflichtMelder(p) ? ' (in dieser Prüfung fällig)' : ''}</span></div>
     ${mithoerenPanel(p, a)}

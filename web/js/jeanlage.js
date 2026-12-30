@@ -31,7 +31,7 @@ let AKT = null;      // gezeichnete Aufstellung für „Drucken“
 export function jeAnlageZeichnen(c, au, P, berichte) {
   const L = aufstellung(au, P, berichte), B = liste('buchung', b => b.auftrag === au.id && !b.weg), S = ZW.zahlen(B), basis = `#/auftrag/${au.id}`; AKT = { au, L };
   const zu = (r, x, t) => `<a class="b klein" href="${basis}/${r}/${ZW.FILTER}${esc(x.anlage)}">${t}</a>`;
-  c.innerHTML = `<div class="titelzeile"><h2>Je Anlage</h2><button type="button" class="b" data-a="jaDruck">Drucken / PDF</button></div>${anleitungLink('bedienung-zeiten')}
+  c.innerHTML = `<div class="titelzeile"><h2>Je Anlage</h2>${anleitungLink('bedienung-zeiten')}<button type="button" class="b" data-a="jaDruck">Drucken / PDF</button></div>
     <div class="karte" id="ja-summe"><h3>Ganzer Auftrag zusammen</h3><p><b>${komma(S.stunden, 2)} h</b> · ${mehrzahl(S.material.length, 'Material', 'Materialien')} · ${S.offen} noch nachzuweisen</p>
       <table class="liste eng" id="ja-uebersicht"><thead><tr><th>Anlage</th><th>Stunden</th><th>Material</th><th>Aufgaben offen</th><th>Nachzuweisen</th></tr></thead><tbody>${L.map(x => `<tr data-anlage="${esc(x.anlage)}"><td>${esc(name(x.anlage))}</td><td>${komma(x.stunden, 2)} h</td><td>${x.material.length}</td><td>${x.aufgaben.filter(y => !y.erledigt).length}</td><td>${x.offen}</td></tr>`).join('')}</tbody></table></div>
     ${L.map(x => { const offen = x.aufgaben.filter(y => !y.erledigt).length;

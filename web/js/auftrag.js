@@ -26,6 +26,7 @@ import * as NU from './notizenui.js';
 import * as ES from './einsatz.js';
 import * as IB from './ibn.js';
 import * as K from './kette.js';
+import { mitStand, zeitenVorOrt } from './schrittstand.js';
 import * as HE from './heute.js';
 import * as AL from './ablaufleiste.js';
 import * as AN from './auftragsnav.js';
@@ -43,9 +44,8 @@ export function phasenVon(auftragId) {
 }
 /** Phasen mit dem, was die Kette für ihren Stand braucht: aktiv (Zeit vor Ort oder Bericht erfasst), pausiert, ende */
 export function phasenMitStand(au, P = phasenVon(au.id)) {
-  const VO = Object.keys(au || {}).filter(k => k.startsWith('vo_') && au[k] && !au[k].weg).map(k => au[k]);
-  return P.map(p => { const v = hol(p.id) || {}, E = VO.filter(e => e.vorgang === p.id), offen = E.some(e => !e.bis);
-    return { ...p, aktiv: E.length > 0 || !!String(v.arbeiten || '').trim(), pausiert: !offen && (E.length > 0 || !!v.pausiert) && p.status !== 'abgeschlossen', ende: v.ende || v.abgeschlossen || '' }; });
+  const VO = zeitenVorOrt(au);
+  return P.map(p => mitStand(p, VO));
 }
 /** Kette des Auftrags aus den lokalen Daten; Einträge mit Vorgang heißen wie ihre Phase („Errichtung (alt) 2“) */
 export function ketteVon(au, P = phasenVon(au.id)) {
@@ -97,7 +97,7 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   HE.gesehenMerken(id);      // Kennzeichen „neu“ im Mein Bereich: dieser Auftrag wurde auf diesem Gerät geöffnet (sofort, nicht erst nach einem dynamischen Import)
   el.innerHTML = `<p class="pfad nurpc"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag ${esc(au.nummer || '')}</p>
     <div class="titelzeile auftragsseite-titel"><h1>${seitenName(titel, name)} ${einzel && ph ? '' : standMarke(au, P, 'au-stand') + fristMarken(au)}</h1><div class="knopfreihe">${ph || r.reiter === 'notizen' ? '' : NU.knopf('auftrag', id, AUFTRAG_ORT[r.reiter] || '')}${F.auftragFertig(au) ? '' : ph ? voKnopf(ph.quelle, ph.id) : voKnopf('auftrag', id)}</div></div>
-    <div class="auftragsseite mit-nav">${AN.html({ gruppen: NG, merk: AL.merk(id), neu: MIT_NEU, auId: id })}
+    <div class="auftragsseite mit-nav">${AN.html({ gruppen: NG, merk: AL.merk(id), neu: MIT_NEU, auId: id, nummer: ph && !einzel ? name.zuText : '' })}
     <div class="au-rechts">${r.reiter === 'schritt-abschluss' ? '' : AA.zurueckZeile(au)}${OZ.hinweis(au.id)}<section class="inhalt" id="au-inhalt"></section></div></div>`;
   AL.inSichtHolen($('#au-ablauf', el), id);
   const NK = AN.kopf(NG); document.title = [...new Set([NK.abschnitt, NK.gruppe === 'Auftrag' ? '' : NK.gruppe, `Auftrag ${au.nummer || au.titel || ''}`.trim()])].filter(Boolean).join(' · ') + ' – BMA Servicebuch';
@@ -149,7 +149,8 @@ async function phaseZeichnen(c, au, ph, abschnitt, lauf, s = null) {
 }
 // „Mehr“ schließen: siehe leiste.js
 
-/** Handy (21.12.2026): der Kopf des Schritts ist eine Zeile – Name und Stand links, „Notizen“ und „⋯“ rechts. Darunter liegen „Kunde“, „＋ Schritt“ und bei laufenden
+/** Handy (21.12.2026, Zeit seit 30.12.2026): der Kopf des Schritts ist eine Zeile – Stand links, „Zeit“, „Notizen“ und „⋯“ rechts. Name des Schritts und Nummer des
+ *  Auftrags nennt die Leiste „Abschnitte“ darüber; beide Überschriften bleiben zum Vorlesen (im internen Auftrag mit einem Vorgang bleibt der Seitentitel). Darunter liegen „Kunde“, „＋ Schritt“ und bei laufenden
  *  Schritten auch „Protokoll ansehen“; ist der Schritt fertig, bleiben Drucken und E-Mail als Knöpfe stehen. Dieselben Knöpfe wie am PC, nur umgehängt. */
 function kopfKompakt(kopf, laeuft) {
   const kn = $('#ph-knoepfe', kopf), folge = $('#ph-folge', kopf); let m = $(':scope > details.mehr.punkte', kn);
@@ -157,7 +158,9 @@ function kopfKompakt(kopf, laeuft) {
   $('summary', m).setAttribute('aria-label', 'Weitere Aktionen');
   const F1 = folge ? [...folge.querySelectorAll('.mehr-liste > *')] : []; F1.forEach(x => { x.textContent = '＋ ' + x.textContent; }); folge?.remove();
   $('.mehr-liste', m).prepend($('#ph-kunde', kopf), ...(laeuft ? kn.querySelectorAll(':scope > .b') : []), ...F1);
-  kopf.classList.add('kompakt'); $('.pk-kopf', kopf).append(...[$('.nz-knopf', kopf), m].filter(Boolean));
+  kopf.classList.add('kompakt'); 
+  const titel = EINZEL ? null : $('.auftragsseite-titel'); titel?.classList.add('nur-vorlesen'); $('h2', kopf)?.classList.add('nur-vorlesen');
+  $('.pk-kopf', kopf).append(...[titel && $('.vo-knopf', titel), $('.nz-knopf', kopf), m].filter(Boolean));
   if (!kn.children.length) $('.pk-knoepfe', kopf).remove();
 }
 if (typeof matchMedia === 'function') matchMedia(HANDY).addEventListener?.('change', () => { if ($('.phasenkopf,#au-stunden,#au-material')) UI.neuZeichnen(); });

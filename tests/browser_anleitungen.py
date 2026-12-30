@@ -55,9 +55,7 @@ try:
         for schritt, titel, wo in [("kopf", "Wartung und Inspektion durchführen", "Kopfdaten"), ("melder", "Melder prüfen mit der Melder-Matrix", "Melderprüfung"),
                                    ("maengel", "Mängel aufnehmen und abstellen", "Mängel"), ("abschluss", "Abschließen, Protokoll und Unterschrift", "Abschluss")]:
             pg.goto(U.host + "/" + basis + "/" + schritt)
-            if schritt == "melder":      # Melder-Matrix: Link am Ende des Hinweises, keine eigene Zeile (die Matrix rückt nicht nach unten)
-                pg.wait_for_selector("#mx-hinweis a.anleitung"); popup(pg, "#mx-hinweis a.anleitung", titel, "Wartung › " + wo); continue
-            pg.wait_for_selector("#haupt h2:has-text('%s') ~ .anleitung-zeile a.anleitung, #haupt .titelzeile:has(h2:has-text('%s')) ~ .anleitung-zeile a.anleitung" % (wo, wo))
+            pg.wait_for_selector("#haupt h2:has-text('%s') ~ .anleitung-zeile a.anleitung" % wo)
             popup(pg, "#haupt .anleitung-zeile a.anleitung", titel, "Wartung › " + wo)
         pg.evaluate("async () => { const m = await import('./js/speicher.js'); m.speichere('pruefung', %r, { status: 'abgebrochen', abgebrochen: { grund: 'Test' } }); }" % pid)
 

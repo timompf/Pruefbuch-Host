@@ -38,8 +38,8 @@ try:
         L.pruefe(y < 520, "erstes Eingabefeld der Prüfpunkte steht oben (vorher 827 px)", y)
         L.pruefe(not pg.is_visible("#haupt .pfad"), "Pfad am Handy ausgeblendet")
         h = pg.evaluate("document.querySelector('.phasenkopf').getBoundingClientRect().height"); L.pruefe(h <= 64, "Schrittkarte einzeilig", h)
-        t = pg.evaluate("(() => { const a = document.querySelector('.titelzeile h1').getBoundingClientRect(), k = document.querySelector('.titelzeile .b').getBoundingClientRect(); return k.top < a.bottom && k.left >= a.right - 1; })()")
-        L.pruefe(t, "„Starten“ steht neben dem Titel")
+        t = pg.evaluate("(() => { const m = document.querySelector('.pk-kopf > .marke').getBoundingClientRect(), k = document.querySelector('.pk-kopf > .vo-knopf').getBoundingClientRect(); return k.top < m.bottom && k.left >= m.right - 1; })()")
+        L.pruefe(t, "„Zeit“ steht im Kopf des Schritts neben dem Stand")      # 30.12.2026 (gewollt): der Titel des Auftrags entfällt im Schritt
         L.pruefe(not any(pg.locator(s).first.is_visible() for s in ("#ph-kunde", '[data-a="prVorschau"]', '[data-a="prAbbrechen"]')), "Kunde, Protokoll und Abbrechen liegen unter „⋯“")
         pg.click(".phasenkopf details.mehr.punkte > summary")
         L.pruefe(all(pg.locator(s).first.is_visible() for s in ("#ph-kunde", '[data-a="prVorschau"]', '[data-a="prAbbrechen"]')), "„⋯“ zeigt Kunde, Protokoll, Abbrechen")

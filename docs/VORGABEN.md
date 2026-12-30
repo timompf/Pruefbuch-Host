@@ -85,7 +85,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### Anleitungen (20.12.2026)
 - Wo eine Aufgabe Erklärung braucht, steht im Programm nur ein kurzer Hinweis und der Link **„Hilfe“** (`anleitungLink(id)` aus `web/js/wiki.js`, öffnet als Fenster über der Arbeit). Die Anleitung selbst steht im Wiki.
 - Im Wiki bekommt jede Anleitung eine **eigene Seite** in einer Unterkategorie von „Bedienung des Servicebuchs“; der Artikel „Anleitungen – Überblick“ (`bedienung-anleitungen`) verweist auf alle. Neue Seiten, Dialoge und Abläufe bekommen ihre Anleitung gleich mit.
-- Der Link zur Anleitung heißt überall **„Hilfe“** (20.12.2026, vorher „? Anleitung“).
+- Der Link zur Anleitung heißt überall **„Hilfe“** (20.12.2026, vorher „? Anleitung“). Er steht immer **rechts neben der Überschrift** (in Fenstern neben dem Titel): `anleitungLink(id)` direkt hinter die Überschrift setzen (30.12.2026).
 - **Keine großen Textblöcke in der Oberfläche** (20.12.2026): Längere Texte, die nur erklären (wie früher im Reiter „Import & Zentrale“), wandern in die Hilfe (Wiki-Artikel) – im Programm bleibt höchstens ein Satz plus „Hilfe“. Erklärungen, die niemand braucht, entfallen. Gilt programmweit, auch für neue Seiten und Dialoge.
 
 ### 20.12.2026
@@ -162,7 +162,8 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### 29.12.2026 – Darstellung der Aufträge
 - **Notizen liegen beim Auftrag,** nicht in einem seiner Schritte: ein Punkt „Notizen“ in der Gruppe „Auftrag“ für alle Einträge. Der Knopf „Notizen“ im Kopf jedes Schritts bleibt.
 - **Kein Material in den Kopfdaten der Übersicht;** es steht in der Kachel und im Abschnitt „Material“.
-- **Ein Stand, ein Wort, eine Farbe:** geplant (grau), läuft (blau), pausiert (gelb), fertig (grün). Rot nur für Überfälliges, Dringendes und Mängel. Umsetzung: `STAND_NAMEN`, `STAND_FARBE` in `web/js/kette.js`; keine eigenen Listen.
+- **Ein Stand, ein Wort, eine Farbe:** geplant (grau), läuft (blau), pausiert (gelb), fertig (grün). Rot nur für Überfälliges, Dringendes und Mängel. Umsetzung: `STAND_NAMEN`, `STAND_FARBE` in `web/js/kette.js`, für einzelne Schritte `standMarke` in `web/js/schrittstand.js`; keine eigenen Listen.
+- **Kopf eines Schritts am Handy** (30.12.2026): kein Titel des Auftrags; Nummer und Name des Schritts nennt die Leiste „Abschnitte“, darunter eine Zeile mit Stand, „Zeit“, „Notizen“ und „⋯“.
 - **Je Seite eine rote Hauptaktion:** in der Übersicht „Weiterarbeiten“, im Abschluss „Fertig melden“ bzw. „Auftrag abschließen“. Die Zeiterfassung ist eine Nebenaktion.
 ### 29.12.2026 – Geräte der Anlage
 - **Geräte erfassen wie im Geräteverzeichnis:** eine Tabelle, in jede Spalte lässt sich tippen, die anderen Spalten bieten dann nur Passendes an. Am Handy eine Auswahl über die ganze Höhe mit Name, Hersteller und Beschreibung. Umsetzung: `web/js/geraetetabelle.js`, `web/js/geraetewahl.js`.

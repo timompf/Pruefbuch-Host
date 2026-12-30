@@ -48,7 +48,7 @@ export async function erkennen(planId, kontext) {
   const zaehlen = d => { for (const li of $$('.pe-gruppen li', d)) { const M = $$('[data-pe="melder"]', li), an = M.filter(x => x.checked).length, g = $('[data-pe="gruppe"]', li); g.checked = an > 0; g.indeterminate = an > 0 && an < M.length; }
     const z = $('#pe-anzahl', d); if (z) z.textContent = `${$$('[data-pe="melder"]:checked', d).length} von ${$$('[data-pe="melder"]', d).length} gewählt`; };
   const fuellen = d => { $('#pe-inhalt', d).innerHTML = inhalt(V); PB.unsicherBinden(d, planId, V.unsicher); zaehlen(d); };
-  return !!await dialog('Melder erkennen', `<p class="mut">Nichts wird ohne „Übernehmen“ gespeichert. ${anleitungLink('bedienung-plaene')}</p>
+  return !!await dialog('Melder erkennen', `<p class="mut">Nichts wird ohne „Übernehmen“ gespeichert.</p>${anleitungLink('bedienung-plaene')}
     <div class="raster"><label class="feld"><span>Schreibweise im Plan (MG/Nr.)</span><select id="pe-stil">${stile.map(s => `<option value="${s.stil}" ${s.stil === stil ? 'selected' : ''}>${esc(E.STILE[s.stil])} (${s.n})</option>`).join('')}</select></label>
     <label class="feld"><span>Darstellung der Marker</span><select id="pe-darstellung">${Object.entries(P.DARSTELLUNG).map(([k, t]) => `<option value="${k}" ${k === 'original' ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div><div id="pe-inhalt"></div>`, {
     breit: true, okText: 'Übernehmen', beiOk: d => {
