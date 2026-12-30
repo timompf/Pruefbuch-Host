@@ -176,6 +176,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Handy, „‹ ›“ unten:** geht jetzt durch jeden Prüfschritt und jeden Abschnitt der Prüfpunkte, statt sie zu überspringen (`web/js/wischen.js`). Bei großer Schrift passt „Bauliche Änderungen“ in die Breite.
 - **Handy:** aufklappbare Zeilen und sortierbare Spaltenköpfe in Daumengröße (`web/app.css`). Textblöcke im Dokument haben Namen für Vorlesehilfen (`web/js/dokumenteditor.js`).
 
+- **Klarere Namen in der Leiste:** In Inbetriebnahme, Meldertausch und Anlagenänderung heißt „Anlage“ jetzt „Anlagendaten erfassen“ und „Melder“ jetzt „Melder prüfen“. Hinweise und Hilfe nennen die neuen Namen (`web/js/phasen.js`, `web/js/ibn.js`, `web/wiki.json`).
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).
