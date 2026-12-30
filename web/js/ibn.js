@@ -33,7 +33,8 @@ import * as KA from './katalogauto.js';
 import { kontrollBlock, klNurSetzen } from './kontrollliste.js';
 import { ibnAnlageAnsicht, melderHinweis, listeEntwurf, entwurfGruppen, listenUebernahme, ergaenzungVerwaist } from './ibnanlage.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
-import { voKnopf, zeitenFuer, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig, termineZeile, termineErledigen } from './vorortui.js';
+import { zeitenFuer, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig, termineZeile, termineErledigen } from './vorortui.js';
+import { standText } from './auftragsnav.js';
 import { inZukunft, mangelWiderspruch } from './angaben.js';
 import { folgenHtml, zeilenListe } from './folgen.js';
 
@@ -190,29 +191,38 @@ export function listenEintraege(a, liste_, p = null) {
 }
 const feld = id => 'i_' + id;
 
-export function ibnAnsicht(el, id, seite, { eingebettet = false, eigen = null } = {}) {
+/** Abschnitt der Inbetriebnahme im Schritt des Auftrags (auftrag.js zeichnet Leiste und Kopf; die eigenständige Seite entfiel am 30.12.2026) */
+export function ibnAnsicht(el, id, seite) {
   let p = hol(id); PID = id;
   if (!p) { el.innerHTML = '<h1>Inbetriebnahme nicht gefunden</h1>'; return; }
   const a = hol(p.anlage);
   if (!a) return import('./pruefung.js').then(m => m.verwaist(el, p));      // Anlage gelöscht: beenden lassen statt Fehler
-  if (p.status !== 'laufend') return abgeschlossen(el, p, a, eingebettet);
+  if (p.status !== 'laufend') return abgeschlossen(el, p, a);
   autoAbgleich(p, a); const p0 = p; p = hol(id) || p0;   // Matrix und Messung können sich seit dem letzten Aufbau geändert haben
-  const L = reiter(p, a);
+  const L = reiter(p, a), K = katalogVon(p, a);
   if (netzIn(katalog(a))?.id === seite) seite = 'energie';   // alter Link auf „Netzteile und Akkus“
-  const akt = L.find(x => x[0] === seite) ? seite : 'kopf';
-  const knoepfe = eingebettet ? ibnKnoepfe(p) : `${voKnopf('pruefung', p.id)}<button class="b" data-a="ibVorschau">Protokoll ansehen</button>${inRev(p) ? '' : '<button class="b gefahr" data-a="ibVerwerfen">Abbrechen</button>'}`;
-  const ids = new Set(katalogVon(p, a).abschnitte.map(s => s.id)), punkte = eingebettet && ids.has(akt);
-  const M = eingebettet ? (punkte ? L.filter(x => ids.has(x[0])) : []) : L, ix = M.findIndex(x => x[0] === akt);   // im Auftrag: Seitenleiste nur in den Prüfpunkten (Spec 2026-12-11, B2)
-  const menue = M.length && !punkte ? `<nav class="seitenmenue">${M.map(([k, n, gr]) => { const o = offen(p, a, k); return `${gr && !eingebettet ? `<span class="menuegruppe">${esc(gr)}</span>` : ''}<a href="#/ibn/${id}/${k}" data-reiter="${k}" class="${k === akt ? 'aktiv' : ''}">${n}<span class="stand">${standText(o)}</span></a>`; }).join('')}</nav>` : '';
-  // Prüfpunkte im Auftrag (29.12.2026): Abschnitt oben wählen statt in einer dritten Spalte – die Punkte bekommen die ganze Breite
-  const wahl = punkte ? abschnittWahl(p, a, M, ix, id) : '';
-  el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a> › ${esc(p.art)}</p>
-    <div class="titelzeile"><h1>${esc(p.art)} <small class="mut">${esc(F.anlageTitel(a, true))} · ${de(p.datum)}</small></h1><div class="knopfreihe">${knoepfe}</div></div>`}
-    ${revZeile('pruefung', p)}${menue ? `<div class="seitenlayout">${menue}<section class="inhalt" id="iinhalt"></section></div>` : wahl + '<section class="inhalt voll" id="iinhalt"></section>'}
-    ${M.length && !eigen ? `<div class="weiterleiste">${ix > 0 ? `<a class="b" href="#/ibn/${id}/${M[ix - 1][0]}">← Zurück</a>` : '<span></span>'}${ix < M.length - 1 ? `<a class="b primaer" href="#/ibn/${id}/${M[ix + 1][0]}">Weiter →</a>` : ''}</div>` : ''}`;
-  const c = $('#iinhalt'), K = katalogVon(p, a), r = REITER[akt];
-  if (eigen) return eigen(c, p, a);   // Plan, Blockschaltbild oder Dokument im Rahmen der Inbetriebnahme (Liste 13.12.2026)
+  const akt = L.find(x => x[0] === seite) ? seite : 'kopf', ids = new Set(K.abschnitte.map(s => s.id)), M = ids.has(akt) ? L.filter(x => ids.has(x[0])) : [], ix = M.findIndex(x => x[0] === akt);
+  // Prüfpunkte (29.12.2026): Abschnitt oben wählen statt in einer dritten Spalte – die Punkte bekommen die ganze Breite
+  el.innerHTML = `${revZeile('pruefung', p)}${M.length ? abschnittWahl(p, a, M, ix, id) : ''}<section class="inhalt voll" id="iinhalt"></section>
+    ${M.length ? `<div class="weiterleiste">${ix > 0 ? `<a class="b" href="#/ibn/${id}/${M[ix - 1][0]}">← Zurück</a>` : '<span></span>'}${ix < M.length - 1 ? `<a class="b primaer" href="#/ibn/${id}/${M[ix + 1][0]}">Weiter →</a>` : ''}</div>` : ''}`;
+  const c = $('#iinhalt'), r = REITER[akt];
   if (r) r(c, p, a, K); else abschnitt(c, p, a, K.abschnitte.find(s => s.id === akt));
+  leisteStand(p, a);      // der Abgleich mit Matrix und Messung oben kann Punkte beantwortet haben
+}
+/** Offene Punkte eines Abschnitts der Auftragsleiste (Schlüssel aus phasen.js); null: zählt nicht */
+export function offenImAbschnitt(p, a, k) {
+  if (k === 'pruefpunkte') { const S_ = punkteStand(p, a); return S_.alle ? S_.offen : null; }
+  if (k === 'pruefung' && !melderListe(p, a).length) return null;      // kein Melder im Prüfumfang: nichts erledigt, nichts offen
+  const r = { ueberblick: 'kopf', pruefung: 'pruefung', bericht: 'abschluss' }[k];
+  return r && reiter(p, a).some(x => x[0] === r) ? offen(p, a, r) : null;
+}
+/** Zahlen der Auftragsleiste nachführen, ohne sie neu zu zeichnen */
+function leisteStand(p, a) {
+  for (const l of $$('#ph-abschnitte a[data-abschnitt]')) {
+    const t = standText(offenImAbschnitt(p, a, l.dataset.abschnitt)); let st = $('.stand', l);
+    if (!st && t) { st = document.createElement('span'); st.className = 'stand'; l.append(st); }
+    if (st && st.textContent !== t) st.textContent = t;
+  }
 }
 /** Abschnitt der Prüfpunkte wählen: ‹ Auswahl ›, daneben der Fortschritt über alle Abschnitte */
 function abschnittWahl(p, a, M, ix, id) {
@@ -247,7 +257,6 @@ export const ZUSATZ = [['plaene', 'Pläne', p => p.art !== 'Meldertausch'], ['an
 export const ZUSATZ_HINTEN = [['schallmessung', 'Schallmessung', (p, a) => p.art !== 'Meldertausch' && (F.typInfo(a.typ).melder || katalog(a).abschnitte.some(s => s.liste === 'schall' || s.p.some(x => KA.istSchall(a.typ, s.id, x[0]))))], ['dokumentation', 'Dokumentation', p => p.art !== 'Meldertausch']];
 /** offene Punkte je Zusatzreiter: Schlüssel → (p, a) => Zahl|null */
 export const OFFEN = { pruefung: (p, a) => { const E = melderErg(p); return melderListe(p, a).filter(m => !E[m.key]?.e).length; } };
-const standText = o => o === null ? '' : o ? ` · ${o} offen` : ' ✓';
 function beantwortet(x, w) { if (!w) return false; if (x[2] === 'w' || x[2] === 't' || x[2] === 'x') return String(w.wert ?? w.e ?? '').trim() !== ''; return !!String(w.e || '').trim(); }
 function offen(p, a, k) {
   const K = katalogVon(p, a);
@@ -435,7 +444,7 @@ function sanft() {
     $$('button,input,select,textarea', z).forEach((f, j) => { const g = $$('button,input,select,textarea', n)[j]; if (!g || g.tagName !== f.tagName) return; f.className = g.className; if (f !== ae && f.tagName !== 'BUTTON' && f.type !== 'checkbox') f.value = g.value; });
   });
   R0.forEach((r, i) => { if (r.outerHTML !== R1[i].outerHTML) r.replaceWith(R1[i]); });
-  for (const l of $$('.seitenmenue a[data-reiter]')) { const st = $('.stand', l); if (st) st.textContent = standText(offen(p, a, l.dataset.reiter)); }
+  leisteStand(p, a);
   const w = $('#pp-abschnitt');      // im Auftrag: Auswahl und Fortschritt oben nachführen
   if (w) { for (const o of w.options) o.textContent = o.textContent.replace(/( · \d+ offen| ✓)?$/, standText(offen(p, a, o.value))); const S_ = punkteStand(p, a), n = S_.alle - S_.offen; $('#pp-text').textContent = `${n} von ${S_.alle} beantwortet`; $('.pp-stand progress').value = n; }
 }
@@ -602,10 +611,8 @@ A.ibAbschliessen = async () => {
   const NP = ENT.neupruefungEmpfohlen(w, melderErg(p));
   toast(`${p.art} abgeschlossen.${NP.length ? ` Neuprüfung empfohlen: ${NP.slice(0, 6).join(', ')}${NP.length > 6 ? ' …' : ''}` : ''}`); UI.neuZeichnen();
 };
-function abgeschlossen(el, p, a, eingebettet = false) {
-  el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}/pruefungen">${esc(F.anlageTitel(a))}</a> › ${esc(p.art || 'Inbetriebnahme')}</p>
-    <div class="titelzeile"><h1>${esc(p.art || 'Inbetriebnahme')} <small class="mut">${de(p.datum)}</small></h1><div class="knopfreihe">${abgeschlossenKnoepfe(p)}</div></div>`}
-    ${revFassungen('pruefung', p)}${protokollNeuHinweis(p)}    ${p.status === 'abgebrochen' ? `<p class="hinweis">Abgebrochen: ${esc(p.abgebrochen?.grund || '')}</p>` : ''}${p.storno ? `<p class="hinweis">Storniert am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</p>` : ''}${eingebettet ? '' : zeitenFuer('pruefung', p.id, true)}<iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
+function abgeschlossen(el, p, a) {
+  el.innerHTML = `${revFassungen('pruefung', p)}${protokollNeuHinweis(p)}    ${p.status === 'abgebrochen' ? `<p class="hinweis">Abgebrochen: ${esc(p.abgebrochen?.grund || '')}</p>` : ''}${p.storno ? `<p class="hinweis">Storniert am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</p>` : ''}${hol(p.auftrag || '') ? '' : zeitenFuer('pruefung', p.id, true)}<iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
   if (p.art === F.AENDERUNG) { const f = $('iframe.protokoll'); f?.insertAdjacentHTML('beforebegin', `<p class="mut" id="ae-fertig">Anlagenänderung abgeschlossen${p.abgeschlossen ? ' am ' + de(p.abgeschlossen) : ''}. Die Änderungen stehen in der Anlage; ein Protokoll gibt es dafür nicht.</p>`); f?.remove(); return; }
   if (p.protokoll || p.status !== 'abgeschlossen' || p.art !== 'Inbetriebnahme') { const f = $('iframe.protokoll'); if (f) f.srcdoc = p.protokoll || ibnHtml(p); }   // ältere IBN: altes Protokoll schreibgeschützt
   else protokollKarte(p);   // Lastenheft 16.12.2026 (2.6, E1): Protokoll ist das Dokument der IBN

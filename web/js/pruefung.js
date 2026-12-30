@@ -25,7 +25,7 @@ import * as MX from './meldermatrix.js';
 import * as SA from './steuerarten.js';
 import * as SMX from './steuermatrix.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revName, revNr, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
-import { zeitenFuer, voKnopf, startenBeimAnlegen, vorgangBeenden, vorgangAlleBeenden, internerAuftragFertig, termineZeile, termineErledigen } from './vorortui.js';
+import { zeitenFuer, startenBeimAnlegen, vorgangBeenden, vorgangAlleBeenden, internerAuftragFertig, termineZeile, termineErledigen } from './vorortui.js';
 
 let PID = '';
 const ART = () => F.listen().art;
@@ -91,25 +91,23 @@ A.prVerwaistBeenden = async () => {
   if (!await frage('Prüfung beenden', 'Die Prüfung ohne Anlage als „abgebrochen“ beenden?', 'Beenden')) return;
   speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: 'Anlage gelöscht', zeit: jetztIso(), von: S.benutzer.name } }); location.hash = '#/';
 };
-/** Knöpfe der laufenden Prüfung (Seite und Phasenkopf des Auftrags) */
-export function pruefungKnoepfe(p, kopf = false) { PID = p.id; const ab = F.darf(1) && !inRev(p);
-  return `${kopf ? '' : voKnopf('pruefung', p.id)}<button class="b" data-a="prVorschau">Protokoll ansehen</button>${!ab ? '' : kopf ? '<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="prAbbrechen">Prüfung abbrechen</a></div></details>' : '<button class="b gefahr" data-a="prAbbrechen">Prüfung abbrechen</button>'}`; }
-export function pruefungAnsicht(el, id, schritt, { eingebettet = false, eigen = null } = {}) {   // eigen: Plan, Blockschaltbild oder Dokument im Rahmen der Wartung (Liste 13.12.2026)
+/** Knöpfe der laufenden Prüfung (Kopf des Schritts) */
+export function pruefungKnoepfe(p) { PID = p.id; const ab = F.darf(1) && !inRev(p);
+  return `<button class="b" data-a="prVorschau">Protokoll ansehen</button>${ab ? '<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="prAbbrechen">Prüfung abbrechen</a></div></details>' : ''}`; }
+/** Prüfschritte im Schritt des Auftrags (auftrag.js zeichnet Leiste und Kopf; die eigenständige Seite entfiel am 30.12.2026) */
+export function pruefungAnsicht(el, id, schritt) {
   const p = hol(id); PID = id;
   if (!p) { el.innerHTML = '<h1>Prüfung nicht gefunden</h1>'; return; }
   const a = hol(p.anlage);
   if (!a) return verwaist(el, p);
-  if (p.status !== 'laufend') return abgeschlossenAnsicht(el, p, a, eingebettet);
+  if (p.status !== 'laufend') return abgeschlossenAnsicht(el, p, a);
   const L = schritte(p, a), akt = L.find(s => s[0] === schritt) ? schritt : L[0][0], ix = L.findIndex(s => s[0] === akt);
   const nurLesen = !F.darf(1);
-  const M = eingebettet ? L.filter(s => s[0] !== 'maengel' && s[0] !== 'abschluss') : L, ix2 = M.findIndex(s => s[0] === akt);   // im Auftrag: Mängel und Abschluss sind Abschnitte der Phase (Spec 2026-12-11, B2)
-  el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a> › ${esc(p.art)} Q${p.quartal}/${p.jahr}</p>
-    <div class="titelzeile"><h1>${esc(p.art)} <small class="mut">Q${p.quartal}/${p.jahr} · ${esc(F.anlageTitel(a, true))}</small></h1><div class="knopfreihe">${pruefungKnoepfe(p)}</div></div>`}
-    ${revZeile('pruefung', p)}<div class="seitenlayout"><nav class="seitenmenue" aria-label="Schritte">${(M.some(s => s[0] === akt) ? M : []).map(([k, n], i) => `<a href="#/pruefung/${id}/${k}" class="${k === akt ? 'aktiv' : ''}">${i + 1}. ${n}<span class="stand">${standText(p, a, k)}</span></a>`).join('')}</nav>
+  const M = L.filter(s => s[0] !== 'maengel' && s[0] !== 'abschluss'), ix2 = M.findIndex(s => s[0] === akt);   // im Auftrag: Mängel und Abschluss sind Abschnitte der Phase (Spec 2026-12-11, B2)
+  el.innerHTML = `${revZeile('pruefung', p)}<div class="seitenlayout"><nav class="seitenmenue" aria-label="Schritte">${(M.some(s => s[0] === akt) ? M : []).map(([k, n], i) => `<a href="#/pruefung/${id}/${k}" class="${k === akt ? 'aktiv' : ''}">${i + 1}. ${n}<span class="stand">${standText(p, a, k)}</span></a>`).join('')}</nav>
     <section class="inhalt" id="pinhalt"></section></div>
-    ${eigen ? '' : `<div class="weiterleiste">${ix2 > 0 ? `<a class="b" href="#/pruefung/${id}/${M[ix2 - 1][0]}">← Zurück</a>` : '<span></span>'}${ix2 >= 0 && ix2 < M.length - 1 ? `<a class="b primaer" href="#/pruefung/${id}/${M[ix2 + 1][0]}">Weiter →</a>` : ''}</div>`}`;
+    <div class="weiterleiste">${ix2 > 0 ? `<a class="b" href="#/pruefung/${id}/${M[ix2 - 1][0]}">← Zurück</a>` : '<span></span>'}${ix2 >= 0 && ix2 < M.length - 1 ? `<a class="b primaer" href="#/pruefung/${id}/${M[ix2 + 1][0]}">Weiter →</a>` : ''}</div>`;
   const c = $('#pinhalt');
-  if (eigen) return eigen(c, p, a);
   ({ kopf, maengel, punkte, melder, netz, steuer, bau, geraete, abschluss }[akt])(c, p, a);
   if (nurLesen) $$('#pinhalt input,#pinhalt select,#pinhalt textarea,#pinhalt button.mz').forEach(x => { x.disabled = true; });
 }
@@ -683,14 +681,11 @@ A.prProtokollAuf = async () => { const d = pruefprotokollVon(PID); if (d) locati
 // ---------------------------------------------------------------- abgeschlossen / storniert
 /** Knöpfe einer abgeschlossenen Prüfung (Seite und Phasenkopf des Auftrags) */
 export function abgeschlossenKnoepfe(p) { PID = p.id; return `<button class="b primaer" data-a="prDruck"${protokollSperre(p)}>Drucken / PDF</button><button class="b" data-a="mailProtokoll" data-art="pruefung" data-id="${p.id}"${protokollSperre(p)}>Per E-Mail …</button>${revKnopf('pruefung', p)}${F.darf(2) && !p.storno && !p.importiert && p.status === 'abgeschlossen' ? '<button class="b gefahr" data-a="prStorno">Stornieren</button>' : ''}`; }
-function abgeschlossenAnsicht(el, p, a, eingebettet = false) {
-  el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}/pruefungen">${esc(F.anlageTitel(a))}</a> › Protokoll</p>
-    <div class="titelzeile"><h1>${esc(p.art)} ${p.quartal ? `Q${p.quartal}/${p.jahr}` : ''} <small class="mut">${de(p.datum)}</small></h1>
-    <div class="knopfreihe">${abgeschlossenKnoepfe(p)}</div></div>`}
-    ${revFassungen('pruefung', p)}${protokollNeuHinweis(p)}
+function abgeschlossenAnsicht(el, p, a) {
+  el.innerHTML = `${revFassungen('pruefung', p)}${protokollNeuHinweis(p)}
     ${p.storno ? `<p class="hinweis">Storniert am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</p>` : ''}
     ${p.status === 'abgebrochen' ? `<p class="hinweis">Abgebrochen am ${de(p.abgebrochen?.zeit)} von ${esc(p.abgebrochen?.von || '')}: ${esc(p.abgebrochen?.grund || '')}. Der Stand ist nur zur Ansicht und zählt nicht.</p>` : ''}
-    ${eingebettet ? '' : zeitenFuer('pruefung', p.id, true)}
+    ${hol(p.auftrag || '') ? '' : zeitenFuer('pruefung', p.id, true)}
     <iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
   const d = p.status !== 'abgeschlossen' ? null : pruefprotokollVon(p.id), f = $('iframe.protokoll');
   if (d && f) {   // Lastenheft 16.12.2026 (2.8): Protokoll ist das Dokument

@@ -1225,6 +1225,7 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
 .an-name[aria-current=page]{background:var(--akzent-h);color:var(--akzent);box-shadow:inset 3px 0 0 var(--akzent)}
 .an-abschnitte{padding:2px 0 4px}.an-abschnitte>a{display:block;padding:5px 8px 5px 34px;border-radius:6px;color:var(--text);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .an-abschnitte>a:hover{background:var(--grund)}.an-abschnitte>a.neben{color:var(--mut)}
+.an-abschnitte .stand{color:var(--mut);font-size:.8rem;font-weight:400}.an-abschnitte>a.aktiv .stand{color:inherit}
 .an-abschnitte>a.aktiv{background:var(--akzent-h);color:var(--akzent);font-weight:600;box-shadow:inset 3px 0 0 var(--akzent)}
 .an-trenner{border:0;border-top:1px solid var(--linie);margin:4px 8px 4px 34px}
 .an-neu{display:block;width:100%;margin-top:6px;min-height:36px;padding:6px 10px;border:1px dashed var(--akzent);border-radius:6px;background:none;color:var(--akzent);font:inherit;text-align:left;cursor:pointer}.an-neu:hover{background:var(--akzent-h)}
@@ -1451,7 +1452,6 @@ small{font-size:max(.8rem,.85em)}
 /* Auftragsliste: Trennlinie und Hintergrund der Knopfspalte über die ganze Zeilenhöhe */
 table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}table.k-auftrag:not(.karten) td.aktionen>.b{display:flex;width:100%;box-sizing:border-box;margin:0 0 4px}
 /* Vorgang ohne Auftrag: Pfad und Titel stehen im Rahmen, die eingebettete Seite zeigt nur ihre Knöpfe */
-.ohne-auftrag>.pfad,.ohne-auftrag>.titelzeile>:is(h1,h2,h3),.ohne-auftrag>.esauftrag{display:none}.ohne-auftrag>.titelzeile{justify-content:flex-end;margin-bottom:10px}
 /* Abschluss: Hinweise mit Abstand zu Feldern, Unterschriften und Knöpfen */
 .hinweis+.sigs,.sigs+*,.feld+.hinweis,.plaus+.hinweis,div.hinweis{margin-top:14px}div.hinweis{margin-bottom:14px}
 .hinweis>ul{margin:6px 0}

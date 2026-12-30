@@ -40,4 +40,12 @@ const HK = H.split('id="au-ablauf"')[0];
 t(/<button[^>]*class="[^"]*an-auf[^"]*"[^>]*>[\s\S]*class="an-wo"[\s\S]*<\/button>/.test(HK) && !HK.includes('☰') && HK.includes('<svg') && /Inbetriebnahme<\/small> <b>Melder<\/b><\/span> <span class="an-mehr">Abschnitte/.test(HK) && HK.includes('data-stand="laeuft"'),
   'Handy: ganze Zeile ist der Knopf, Symbol statt ☰, sprechender Name, Stand für die Farbe', HK);
 t(/data-reiter="notizen"[^>]*>Notizen <span class="nz-zahl">3</.test(N.html({ gruppen: N.gruppen({ auId: 'a1', kette: KE, aktiv: 'uebersicht', abschnitteVon: () => null, notizen: 3 }), auId: 'a1' })), 'Zahl am Punkt „Notizen“');
+// Offene Punkte je Abschnitt (30.12.2026): „· 17 offen“, erledigt „✓“, sonst nichts
+const OFF = { p1: { ueberblick: 0, pruefung: 17 } };
+const GO = N.gruppen({ auId: 'a1', kette: KE, aktiv: 'phase-p1', abschnitt: 'pruefung', abschnitteVon: id => AB[id], namen: NAMEN, hatDoku: true, offenVon: (v, k) => OFF[v]?.[k] ?? null });
+t(JSON.stringify(GO[2].abschnitte.map(a => a.offen)) === '[0,null,17,null,null,null]' && GO[3].abschnitte.every(a => a.offen === null) && GO[0].abschnitte.every(a => a.offen === null), 'offene Punkte je Abschnitt eines Vorgangs', GO[2].abschnitte);
+const HO = N.html({ gruppen: GO, auId: 'a1' });
+t(/data-abschnitt="pruefung"[^>]*>Melder<span class="stand"> · 17 offen<\/span><\/a>/.test(HO) && /data-abschnitt="ueberblick"[^>]*>Angaben<span class="stand"> ✓<\/span><\/a>/.test(HO) && /data-abschnitt="anlage"[^>]*>Anlage<\/a>/.test(HO), 'HTML: Zahl, Haken oder nichts', HO.slice(0, 200));
+t(N.kopf(GO).abschnitt === 'Melder' && (HO.match(/class="stand"/g) || []).length === 2, 'Kopfzeile am Handy ohne Zahl');
+t(N.standText(null) === '' && N.standText(undefined) === '' && N.standText(0) === ' ✓' && N.standText(3) === ' · 3 offen', 'standText');
 console.log(`auftragsnav: ${ok} ok, ${nok} Fehler`); if (nok) process.exit(1);
