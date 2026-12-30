@@ -70,6 +70,12 @@ try:
             pg.evaluate("() => { document.querySelector('dialog[open] #f-c').required = true; }"); pg.wait_for_timeout(80)
             L.pruefe(pg.evaluate(KOEPFE) == ["Pflicht", "Frei"] and pg.evaluate(NAMEN)[-2:] == ["Drei *", "Wahl optional"], "ändert sich das Formular, zieht die Kennzeichnung nach", (pg.evaluate(NAMEN), pg.evaluate(KOEPFE)))
             L.pruefe(pg.get_by_label("Zwei optional").count() == 1, "Vorlesegerät: Zusatz gehört zum Namen des Feldes"); zu(pg)
+            pg.evaluate("""() => import('./js/kern.js').then(K => { K.dialog('Probe', '<fieldset><legend>Auswahl *</legend><label class="check"><input type="checkbox"> x</label><div class="raster">' + K.felder([['a', 'Eins'], ['b', 'Zwei']]) + '</div></fieldset>'); })"""); pg.wait_for_selector(D + "#f-a")
+            L.pruefe(pg.locator(D + ".opt-alle").count() == 0 and pg.evaluate(NAMEN) == ["Eins optional", "Zwei optional"], "Pflicht am Abschnitt: freie Felder darin einzeln, nicht „Alle Angaben“", pg.evaluate(NAMEN)); zu(pg)
+            pg.evaluate("""() => import('./js/kern.js').then(K => { K.dialog('Probe', '<div class="raster">' + K.felder([['a', 'Eins'], ['b', 'Zwei']]) + '</div>'); })"""); pg.wait_for_selector(D + "#f-a")
+            pg.evaluate("() => { const e = document.querySelector('dialog[open] #f-a'); e.dataset.auto = '1'; e.required = true; }"); pg.wait_for_timeout(80)
+            L.pruefe(pg.locator(D + "#f-a").count() == 1, "Nachziehen entfernt nur die eigene Kennzeichnung, nie ein Feld"); zu(pg)
+            auf(pg, ["objekt.js:verbindenDialog", [{"oid": "o1"}]]); hat(pg, "Kunde *", "Rolle leer: Sonstiges"); zu(pg)
         b.close()
 finally:
     U.ende()

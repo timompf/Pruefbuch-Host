@@ -1063,7 +1063,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
         const ep = g('ep'), pid = tr.dataset.pid || 'p' + Date.now().toString(36) + pos.length; pos.push({ pid, anz: String(anz), einheit: g('einheit'), artikel: art, ...(ep ? { ep: true, ep_ok: ep === 'ok' } : {}) });
       }
       if (!id && F.auftragFertig({ status: x.status })) bestaetigen(d, `Der neue Auftrag wird gleich als „${x.status}“ angelegt und steht damit nicht bei den offenen Aufträgen.`);
-      if (!zuw.techniker.length && (!id || ZW.namen(w.techniker).length)) bestaetigen(d, 'Kein Techniker eingetragen: Der Auftrag steht bei niemandem im Kalender und in „Mein Bereich“.');
+      if (!zuw.techniker.length && !F.auftragFertig({ status: x.status }) && (!id || ZW.namen(w.techniker).length)) bestaetigen(d, 'Kein Techniker eingetragen: Der Auftrag steht bei niemandem im Kalender und in „Mein Bereich“.');
       const verlauf = [...(w.verlauf || [])];
       if (!id || x.status !== w.status) verlauf.push({ stand: x.status, zeit: jetztIso(), von: S.benutzer.name });
       sc = SC ? SC.schritteLesen(d, w) : null; if (sc) sc.anlage = ziel;

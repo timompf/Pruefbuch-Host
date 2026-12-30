@@ -77,7 +77,7 @@ try:
             auf(pg, ["anlage.js:auftragDialog", [None, "a1"]]); fuell(pg, titel="Nachgetragen", nummer="T-9", status="Abgeschlossen")
             f = fehler(pg); L.pruefe("Abgeschlossen" in f and "Stimmt das" in f, "Rückfrage beim Anlegen", f)
             ok(pg); weg(pg); L.pruefe([x["status"] for x in liste(pg, "auftrag") if x["nummer"] == "T-9"] == ["Abgeschlossen"], "zweiter Klick legt ihn an")
-            auf(pg, ["anlage.js:auftragDialog", [None, "a1"]]); fuell(pg, titel="Normal", nummer="T-10"); ok(pg); weg(pg)
+            auf(pg, ["anlage.js:auftragDialog", [None, "a1"]]); fuell(pg, titel="Normal", nummer="T-10"); pg.locator("dialog[open] [data-zuwname]").first.fill("Tom Tech"); ok(pg); weg(pg)
             L.pruefe(any(x["nummer"] == "T-10" for x in liste(pg, "auftrag")), "sonst ohne Rückfrage")
         L.pruefe(not pg.fehler, "keine Fehler im Browser", pg.fehler[:3])
         b.close()

@@ -1,6 +1,6 @@
 // BMA Servicebuch – Lautsprecherverzeichnis der Sprachalarmanlage (29.12.2026): die Liste „Lautsprecherlinien“ mit den einzelnen Lautsprechern je Linie,
 // einlesen (Word, Excel, CSV, eingefügte Zellen), als Word ausgeben, Blockschaltbild. Dieselben Bausteine für die Anlage und für den Entwurf eines Vorgangs. Rechnen: lautsprecher.js.
-import { A, UI, $, $$, esc, dialog, toast, mehrzahl, uid, herunterladen } from './kern.js';
+import { A, UI, $, $$, esc, dialog, toast, mehrzahl, uid, herunterladen, optMarke } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
@@ -54,8 +54,8 @@ const vorschauHtml = (T, linien) => {
 A.lvEinlesen = async el => {
   const Q = await quelle(el.dataset.q); let T = null;
   const ok = await dialog('Lautsprecherverzeichnis einlesen', `<p class="mut">Vorhandenes bleibt, nur leere Angaben werden ergänzt.${Q.p ? ' Alles geht in den Entwurf dieses Vorgangs.' : ''} ${anleitungLink('bedienung-lautsprecherverzeichnis')}</p>
-    <label class="feld breit"><span>Datei (Word, Excel oder CSV)</span><input type="file" id="lv-datei" accept=".docx,.xlsx,.csv,.txt"></label>
-    <label class="feld breit"><span>oder Zellen aus Excel einfügen</span><textarea id="lv-text" rows="3" placeholder="Linie, Anzahl, A/B, Typ, Etage, Ort, Verstärker"></textarea></label><div id="lv-vorschau"></div>`, {
+    <label class="feld breit"><span>Datei (Word, Excel oder CSV)${optMarke('eine der beiden Angaben nötig')}</span><input type="file" id="lv-datei" accept=".docx,.xlsx,.csv,.txt"></label>
+    <label class="feld breit"><span>oder Zellen aus Excel einfügen${optMarke('eine der beiden Angaben nötig')}</span><textarea id="lv-text" rows="3" placeholder="Linie, Anzahl, A/B, Typ, Etage, Ort, Verstärker"></textarea></label><div id="lv-vorschau"></div>`, {
     breit: true, okText: 'Übernehmen', beiOk: async () => {
       if (!T) throw new Error('Bitte zuerst eine Datei wählen oder Zellen einfügen.');
       const N = await quelle(el.dataset.q), u = L.uebernehmenLs(N.linien, T.L, () => 'r' + uid()); if (u.neu || u.ergaenzt || u.linienNeu || u.linienErgaenzt) N.schreiben(u.linien); return u;   // neu holen: der Abgleich kann inzwischen etwas gebracht haben

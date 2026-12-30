@@ -1,7 +1,7 @@
 // BMA Servicebuch – Objektseite (seit 1.8.0, Spec A4): Kunden mit Rolle und Haken „erhält Protokolle“ verbinden, ändern, lösen;
 // Anlagen zuordnen; Ansprechpartner vor Ort. Verbindungen liegen als Felder kr_<kunde> am Objekt (stamm.js).
 import { seitenName } from './appleiste.js';
-import { A, UI, $, esc, de, heute, dialog, frage, toast, mehrzahl, sortDe, karteKnopf } from './kern.js';
+import { A, UI, $, esc, de, heute, dialog, frage, toast, mehrzahl, sortDe, karteKnopf, optMarke } from './kern.js';
 import * as TZ from './terminzeit.js';
 import { hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
@@ -15,7 +15,7 @@ import { kachel, listeDetail, kontaktEintrag, kontaktNeuKnopf, punkteMenue } fro
 
 let OID = '';
 /** Eingabe der Rolle: frei, mit Vorschlägen aus der Liste „Kundenrollen“; dazu immer der Haken „erhält Protokolle“ */
-export const rollenFeld = (rolle = '', protokolle = false) => `<label class="feld"><span>Rolle</span><input id="ob-rolle" list="ob-rollen" maxlength="60" value="${esc(rolle)}" placeholder="z. B. Betreiber"><datalist id="ob-rollen">${F.listen().kundenrolle.map(r => `<option value="${esc(r)}">`).join('')}</datalist></label>
+export const rollenFeld = (rolle = '', protokolle = false) => `<label class="feld"><span>Rolle${optMarke('leer: Sonstiges')}</span><input id="ob-rolle" list="ob-rollen" maxlength="60" value="${esc(rolle)}" placeholder="z. B. Betreiber"><datalist id="ob-rollen">${F.listen().kundenrolle.map(r => `<option value="${esc(r)}">`).join('')}</datalist></label>
   <label class="check"><input type="checkbox" id="ob-protokolle" ${protokolle ? 'checked' : ''}> erhält Protokolle</label>`;
 /** Rolle und Haken aus einem Dialog lesen */
 export const rolleLesen = d => ({ rolle: $('#ob-rolle', d).value.trim() || 'Sonstiges', protokolle: $('#ob-protokolle', d).checked });
@@ -66,7 +66,7 @@ export function objektAnsicht(el, oid) {
 
 /** Kunde mit einem Objekt verbinden (Dialog mit Auswahl, Rolle, Haken) – auch von der Kundenseite aus (kid fest, Objekt wählbar) */
 export async function verbindenDialog({ oid = '', kid = '' } = {}) {
-  const r = await dialog(oid ? 'Kunde verbinden' : 'Objekt verbinden', `<div class="raster">${oid ? `<div class="feld breit"><span>Kunde</span>${wahlFeld('ob-kunde', 'kunde', kid)}</div>` : `<div class="feld breit"><span>Objekt</span>${wahlFeld('ob-objekt', 'objekt', '')}</div>`}${rollenFeld('Betreiber', true)}</div>`, {
+  const r = await dialog(oid ? 'Kunde verbinden' : 'Objekt verbinden', `<div class="raster">${oid ? `<div class="feld breit"><span>Kunde *</span>${wahlFeld('ob-kunde', 'kunde', kid)}</div>` : `<div class="feld breit"><span>Objekt *</span>${wahlFeld('ob-objekt', 'objekt', '')}</div>`}${rollenFeld('Betreiber', true)}</div>`, {
     beiOk: d => {
       const k = oid ? $('#ob-kunde', d).value : kid, o = oid || $('#ob-objekt', d).value;
       if (!k || !o) throw new Error(oid ? 'Bitte einen Kunden auswählen.' : 'Bitte ein Objekt auswählen.');

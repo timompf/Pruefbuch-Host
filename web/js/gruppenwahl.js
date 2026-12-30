@@ -11,7 +11,7 @@ const anzahlText = n => (n ? `${n} gewählt` : 'keine gewählt');
 export function gruppenWahlHtml(alle = [], gewaehlt = [], o = {}) {
   const K = gruppenKacheln(alle, o.frei ? gewaehlt : (gewaehlt || []).filter(n => alle.some(g => +g.mg === +n)));
   return `<fieldset class="feld breit gruppenwahl" id="gw" data-max="${o.max || 9999}"${o.frei ? ' data-frei="1"' : ''}${o.bereiche ? ` data-bereiche="${esc(JSON.stringify(o.bereiche))}"` : ''}>
-    <legend>${esc(o.titel || 'Meldegruppen')} <small class="mut" id="gw-anz">${anzahlText(K.filter(k => k.an).length)}</small></legend>
+    <legend>${esc(o.titel || 'Meldegruppen')}${o.pflicht ? ' *' : ''} <small class="mut" id="gw-anz">${anzahlText(K.filter(k => k.an).length)}</small></legend>
     <div class="gw-chips" id="gw-chips">${K.map(kachel).join('')}</div>${alle.length ? '' : `<p class="leer gw-leer">${o.frei ? 'Noch keine Meldegruppen angelegt – Nummern lassen sich über „von – bis“ vormerken.' : 'Keine Meldegruppen vorhanden.'}</p>`}
     <div class="gw-reihe"><span class="gw-vb"><label>Gruppe von <input id="gw-von" inputmode="numeric" maxlength="4"></label><label>bis <input id="gw-bis" inputmode="numeric" maxlength="4"></label></span>
       <span class="gw-vb"><button type="button" class="b klein" data-gwplus>Auswählen</button>${alle.length > 1 ? '<button type="button" class="b klein" data-gwalle>Alle</button>' : ''}<button type="button" class="b klein" data-gwkeine>Keine</button></span></div>

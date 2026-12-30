@@ -169,8 +169,8 @@ A.iaHolen = async () => {   // Rückmeldung 13.12.2026: Gruppen antippen, Melder
   const G = Object.values(w0.gruppen).filter(g => g.bestand).map(g => ({ mg: g.mg, text: g.text }));
   if (!G.length) { toast('Die Anlage hat noch keine Meldegruppen im Bestand.'); return; }
   const ok = await dialog('In Inbetriebnahme holen', `<p class="mut">Für Bestandsmelder, die umgebaut oder versetzt werden. Einen Tausch kennzeichnest du gesondert.</p>
-    <div class="raster">${B.length ? felder([['bereich', 'Gruppen eines Bereichs wählen', 'wahl', { werte: B.map(b => [b.id, b.name]), breit: true }]]) : ''}
-    ${gruppenWahlHtml(G, [], { bereiche: Object.fromEntries(B.map(b => [b.id, b.mg])) })}
+    <div class="raster">${B.length ? felder([['bereich', 'Gruppen eines Bereichs wählen', 'wahl', { optional: 'nur Auswahlhilfe', werte: B.map(b => [b.id, b.name]), breit: true }]]) : ''}
+    ${gruppenWahlHtml(G, [], { pflicht: true, bereiche: Object.fromEntries(B.map(b => [b.id, b.mg])) })}
     <fieldset class="feld breit ih-melder"><legend>Melder</legend>
       <label class="check"><input type="radio" name="ih-melder" value="alle" checked> alle Melder der gewählten Gruppen</label>
       <div class="ih-nur"><label class="check"><input type="radio" name="ih-melder" value="nur"> nur Melder Nr.</label><span class="gw-vb"><label>von <input id="ih-von" inputmode="numeric" maxlength="3" disabled></label><label>bis <input id="ih-bis" inputmode="numeric" maxlength="3" disabled></label></span></div></fieldset>

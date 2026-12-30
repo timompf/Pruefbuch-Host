@@ -1,7 +1,7 @@
 // BMA Servicebuch – Auftrag als Kette, Stufe 1 (Entwurf 18.12.2026, Abschnitt 1): Auftragsart und Schritte im Auftragsdialog, „＋ Schritt“.
 // Das Büro (wer „Aufträge anlegen und ändern“ darf) legt die Schritte fest. Je Schritt ein Feld sch_<id> am Auftrag; gestrichen wird mit weg = true,
 // der Vorgang eines gestrichenen Schritts bleibt bestehen.
-import { A, UI, $, $$, esc, uid, dialog, felder, lesen, pflicht, frage, toast } from './kern.js';
+import { A, UI, $, $$, esc, uid, dialog, felder, lesen, pflicht, frage, toast, optMarke } from './kern.js';
 import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as ZW from './zuweisung.js';
@@ -30,7 +30,7 @@ const startArt = auftrag => auftrag?.art || (auftrag?.id ? '' : 'sonstiges');   
 /** Auswahl „Auftragsart“ – steht im Auftragsdialog ganz oben (20.12.2026: geführtes Anlegen), weil Titel, Grund des Besuches und Schritte daraus folgen */
 export function artFeld(auftrag) {
   const a = startArt(auftrag);
-  return `<label class="feld"><span>Auftragsart${auftrag?.id && !auftrag.art ? '' : ' *'}</span><select id="f-auart" data-c="scArt">${auftrag?.id && !auftrag.art ? '<option value="">– keine (bisheriger Auftrag) –</option>' : ''}
+  return `<label class="feld"><span>Auftragsart${auftrag?.id && !auftrag.art ? optMarke('fehlt noch') : ' *'}</span><select id="f-auart" data-c="scArt">${auftrag?.id && !auftrag.art ? '<option value="">– keine (bisheriger Auftrag) –</option>' : ''}
       ${Object.entries(K.AUFTRAGSARTEN).map(([k, n]) => `<option value="${k}" ${k === a ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
 }
 /** Abschnitt „Schritte“ im Auftragsdialog (Vorschläge der Auftragsart) */

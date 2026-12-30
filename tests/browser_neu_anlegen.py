@@ -76,7 +76,7 @@ try:
         # „＋ Neuer Auftrag“ im Einsatzdialog
         pg.evaluate("async () => { const m = await import('./js/einsatz.js'); window._en = m.einsatzNeu('a1'); }"); pg.wait_for_selector("dialog[open] #es-auftrag")
         pg.fill("dialog[open] #f-titel", "Störung Halle"); pg.click('dialog[open] [data-a="auNeuInWahl"]'); pg.wait_for_selector("dialog[open] #f-nummer")
-        d = pg.locator("dialog[open]").last; d.locator("#f-nummer").fill("A-500"); d.locator("#f-titel").fill("Neuer Auftrag aus Einsatz"); d.locator('button[value="ok"]').last.click()
+        d = pg.locator("dialog[open]").last; d.locator("#f-nummer").fill("A-500"); d.locator("#f-titel").fill("Neuer Auftrag aus Einsatz"); d.locator('button[value="ok"]').last.click(); pg.wait_for_timeout(300); d.locator('button[value="ok"]').last.click()   # zweiter Klick: Rückfrage „Kein Techniker eingetragen“
         warte(pg, "document.querySelectorAll('dialog[open]').length === 1")
         aid = pg.input_value("dialog[open] #es-auftrag"); au = hol(pg, aid) if aid else None
         L.pruefe(au and au["nummer"] == "A-500" and pg.input_value("dialog[open] #f-titel") == "Störung Halle", "Auftrag angelegt und gewählt, Einsatzdialog behält Titel", au)

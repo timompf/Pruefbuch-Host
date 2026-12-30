@@ -29,7 +29,7 @@ try:
         h = pg.evaluate("async () => { const m = await import('./js/protokoll.js'), s = await import('./js/speicher.js'); return m.pruefungHtml(s.hol('w1')); }")
         L.pruefe("erste Zeile<br>zweite Zeile" in h, "Wartungsprotokoll behält den Umbruch")
         # ---------------- Dialog: Enter macht einen Umbruch und schließt nicht (Notiz an einer weiteren Adresse des Kunden)
-        pg.goto(U.host + "/#/kunde/k1n"); pg.locator('[data-a="kdAdresse"]').first.click(); pg.fill("dialog[open] [data-k=name]", "Beispiel Buchhaltung"); tippen(pg, "dialog[open] textarea[data-k=notiz]")
+        pg.goto(U.host + "/#/kunde/k1n"); pg.locator('[data-a="kdAdresse"]').first.click(); pg.fill("dialog[open] [data-k=name]", "Beispiel Buchhaltung"); [pg.fill("dialog[open] [data-k=%s]" % k, w) for k, w in (("strasse", "Musterweg 1"), ("plz", "12345"), ("ort", "Musterstadt"))]; tippen(pg, "dialog[open] textarea[data-k=notiz]")
         L.pruefe(pg.locator("dialog[open]").count() == 1, "Enter in der Notiz schließt den Dialog nicht"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
         L.pruefe((hol(pg, "k1n").get("adressen") or [{}])[-1].get("notiz") == Z, "Notiz mit Umbruch gespeichert", hol(pg, "k1n").get("adressen"))
         L.pruefe("erste Zeile<br>zweite Zeile" in pg.inner_html("#haupt"), "Anzeige am Kunden behält den Umbruch")
