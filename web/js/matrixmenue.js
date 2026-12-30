@@ -39,7 +39,8 @@ function menueAuf(el, x, y) {
   if (el.closest('#ia-matrix')) {   // Entwurf der Inbetriebnahme (Antwort vom 13.12.2026): Stand des Melders statt Prüfergebnis
     if (p.status !== 'laufend' || !F.darf(1)) return false;
     const st = el.dataset.status;
-    if (st === 'neu') h += '<small class="mut bem">neuer Melder – bearbeiten über „Melder bearbeiten“</small>';
+    if (el.dataset.ersetzt) h += '<small class="mut bem">vom Import als neu erkannt</small>' + punkt('s:bestand', 'zurück in den Bestand');
+    else if (st === 'neu') h += '<small class="mut bem">neuer Melder – bearbeiten über „Melder bearbeiten“</small>';
     else h += ENTWURF.map(([v, t]) => punkt('s:' + v, t, { an: st === v, aus: v === 'bestand' && st === 'entfaellt' })).join('');
     h += '<hr>' + punkt('mb', 'Melder der Gruppe bearbeiten …') + punkt('plan', 'Auf Plan zeigen');
     zeigen(h, { k, mg: k.split('/')[0] }, el, x, y); return true;

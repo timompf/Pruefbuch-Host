@@ -6,6 +6,7 @@ import { hol, liste, speichere, api } from './speicher.js';
 import * as F from './fach.js';
 import * as ENT from './entwurf.js';
 import * as MIM from './melderimport.js';
+import * as NE from './neuerkennung.js';
 import * as SI from './steuerimport.js';
 import { beginne } from './importverlauf.js';
 import * as SG from './steuergruppen.js';
@@ -433,8 +434,28 @@ function auswahl(d, P) {
   const { zeilen, ausgelassen } = MIM.importZeilen(P, { typ: typNorm, std, da, aus }), U = MIM.unterschiede(gruppen, MIM.importZeilen(P, { typ: typNorm, std, da }).zeilen);
   // Im Vorgang zählen nur Text und Ring: Melder, die fehlen, stehen dort als „entfällt“
   const abw = new Set(Object.keys(U).map(Number).filter(mg => U[mg].some(u => !u.leer && (!d._pid || u.feld === 'text' || u.feld === 'ring'))));
-  return { std, aus, zeilen, ausgelassen, gruppen, U, abw, ersetzen: new Set([...W('miab')].filter(mg => abw.has(mg))) };
+  return { std, aus, zeilen, ausgelassen, gruppen, U, abw, ersetzen: new Set([...W('miab')].filter(mg => abw.has(mg))), ...(d._pid ? neuesIm(d, P, zeilen, W('mineu')) : {}) };
 }
+/** Was an bekannter Stelle neu ist (Vorgabe Timon 30.12.2026, neuerkennung.js): erkannt über Seriennummer, Alter und Bestand vor Beginn des Auftrags, dazu die
+ *  Gruppen mit Haken „als neu holen“ (wahl) → { neuHier, unklar, je: { mg: { neu, rest, unklar } }, wahl }. Die Anlagenänderung prüft keine Melder: dort bleibt alles Bestand. */
+function neuesIm(d, P, zeilen, wahl) {
+  const p = hol(d._pid), a = hol(d._aid), je = {}; if (p.art === F.AENDERUNG) return { neuHier: new Set(), unklar: new Set(), je, wahl: new Set() };
+  const w = ENT.entwurfMitBestand(p, a?.gruppen), { neu, unklar } = NE.einstufen(w, zeilen, { einz: !!P.einz, beginn: p.datum, sn: NE.seriennummern(P.teilnehmer),
+    snAlt: NE.seriennummern([...(a?.teilnehmer || []), ...Object.entries(a || {}).filter(([k, v]) => k.startsWith('tn_') && Array.isArray(v)).flatMap(([, v]) => v)]), dazu: NE.seitBeginn(a, NE.auftragsBeginn(hol(p.auftrag), p)).melder });
+  const neuHier = new Set(neu), rest = [];
+  for (const z of zeilen) {
+    const k = ENT.schluessel(z.mg, z.nr), m = w.gruppen[String(+z.mg)]?.melder[String(+z.nr)]; if (!m || (m.status !== 'bestand' && m.status !== 'entfaellt')) continue;
+    const g = je[z.mg] = je[z.mg] || { neu: 0, rest: 0, unklar: 0 }; if (neu.has(k)) { g.neu++; continue; }
+    g.rest++; if (unklar.has(k)) g.unklar++; rest.push([+z.mg, k]);
+  }
+  if (d._auswahlZu === P && $('#mi-neu', d)?.checked) for (const [mg, g] of Object.entries(je)) if (g.unklar && !$(`[data-mineu="${mg}"]`, d)) wahl.add(+mg);   // Gruppen, die die Tabelle nicht mehr zeigt
+  for (const [mg, k] of rest) if (wahl.has(mg)) neuHier.add(k);
+  return { neuHier, unklar, je, wahl };
+}
+/** Vorgaben für importAbgleichen aus der Auswahl – dieselben für Vorschau und Übernahme */
+const abgleichWahl = (d, P, W) => ({ ausgenommen: [...W.aus], ersetzen: W.ersetzen, neuHier: W.neuHier, als: hol(d._pid).art === 'Meldertausch' ? 'getauscht' : 'neu', ts: jetztIso(), einz: !!P.einz });
+/** Zahlen des Abgleichs: Neues an bekannter Stelle heißt im Meldertausch „getauscht“ */
+const abgleichZahlen = (d, r) => { const mt = hol(d._pid).art === 'Meldertausch', e = r.ersetzt.length; return [[r.bestand.length, 'Bestand'], [r.neu.length - (mt ? e : 0), 'neu', !mt && e ? `davon ${e} an bekannter Stelle` : ''], ...(mt && e ? [[e, 'getauscht']] : []), [r.entfaellt.length, 'entfällt']]; };
 /** Vorschlag aus einem Import (Liste 14.12.2026, E4; Abschluss E6): Steuergruppen aus Steuerungen/Signalgebern und Geräte aus Steckplätzen/Akkus.
  *  Feld sgv der Prüfung: { gruppen, tn (nur Steuerungen/Signalgeber, Grundlage der Schlüssel für die Freigabe), geraete, fmt, zeit } – null, wenn der Import nichts vorschlägt.
  *  o: { geraeteDa, mitGruppen, steuer } wie steuergruppen.js › importVorschlag (bereits Übernommenes bzw. Freigegebenes nicht erneut vorschlagen) */
@@ -472,7 +493,7 @@ export async function melderImportDialog(aid, pid = '', P0 = null, dateien = nul
       <textarea id="mi-text" rows="3" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)" aria-label="Zellen einfügen"></textarea></div><div id="mi-vorschau"></div>`, {
       breit: true, okText: 'In den Entwurf übernehmen', beiOk: async d => {
         const P = d._P; if (!P?.rows) throw new Error('Bitte zuerst eine Datei wählen oder Zellen einfügen.');
-        const M = beginne(pid), W = auswahl(d, P), vorher = ENT.entwurfMitBestand(hol(pid), hol(aid).gruppen), r = ENT.importAbgleichen(vorher, W.zeilen, { ausgenommen: [...W.aus], ersetzen: W.ersetzen });
+        const M = beginne(pid), W = auswahl(d, P), vorher = ENT.entwurfMitBestand(hol(pid), hol(aid).gruppen), r = ENT.importAbgleichen(vorher, W.zeilen, abgleichWahl(d, P, W));
         const f = ENT.geaenderteFelder(vorher, r.entwurf); if (Object.keys(f).length) speichere('pruefung', pid, f);
         const AF = SMX.ausloeserFelder(P.ausloeser, 'el_aus_'); if (Object.keys(AF).length) speichere('pruefung', pid, AF);   // 4.5: Auslöser für die Steuermatrix (Übernahme beim Abschluss)
         const RT = SG.ringTeilnehmer(P.teilnehmer);   // Final-Review Paket E: nur mit Meldern als Teilnehmer und nur mit Ring (NF: Ringliste bleibt aus den Meldegruppen); Vorschlag nutzt alle
@@ -480,7 +501,7 @@ export async function melderImportDialog(aid, pid = '', P0 = null, dateien = nul
         // Liste 14.12.2026 (E4/E6): Vorschlag Steuergruppen und Geräte – erst die Freigabe legt etwas an; Freigegebenes und Übernommenes nicht erneut
         const p = hol(pid), a = hol(aid), mitGruppen = !!F.typInfo(a.typ).steuer;
         nachher = { sgv: vorschlagVon(P, { mitGruppen, geraeteDa: vorhandeneGeraete(p, a), steuer: mitGruppen ? steuerVorhanden(p, a) : [], sgi: p.sgi }), mitGruppen,
-          text: `${r.bestand.length} Bestand · ${r.neu.length} neu · ${r.entfaellt.length} entfällt${RT.length ? ` · ${RT.length} Teilnehmer in der Ringliste` : ''}` };
+          text: `${abgleichZahlen(d, r).map(([n, t]) => `${n} ${t}`).join(' · ')}${RT.length ? ` · ${RT.length} Teilnehmer in der Ringliste` : ''}` };
         if (nachher.sgv) nachher.sgv.dateien = dateinamen(d);
         M.ende({ art: 'pruefung', dateien: dateinamen(d), was: `Melder: ${nachher.text}` });
         return 'ok';
@@ -524,18 +545,25 @@ function vorschau(d, P, fehler) {
   const gr = new Map(); for (const r of P.rows.slice(1)) { const mg = +r[0]; if (!gr.has(mg)) gr.set(mg, { n: 0, nrs: [], typen: new Set(), text: r[3], ring: r[4] }); const g = gr.get(mg); g.n += P.einz ? 1 : (+r[1] || 1); if (P.einz) g.nrs.push(+r[1]); if (r[2]) g.typen.add(String(r[2])); }
   const unbekannt = [...new Set(P.rows.slice(1).map(r => String(r[2] || '')).filter(t => !typNorm(t)))], alt = new Set(W.gruppen.map(g => +g.mg));
   const FN = { melder: 'Melder', art: 'Typ', text: 'Text', ring: 'Ring' }, uText = U => U.map(u => `${FN[u.feld]} ${u.alt || '–'} → ${u.neu}`).join(', ');
+  const holen = mg => { const g = W.je?.[mg]; if (!g) return ''; const als = hol(d._pid).art === 'Meldertausch' ? 'getauscht' : 'neu';
+    return `${g.neu ? `<span class="marke gruen">${g.neu} ${als}</span>` : ''}${g.rest ? `<label class="check klein"><input type="checkbox" data-mineu="${mg}" ${W.wahl.has(mg) ? 'checked' : ''} aria-label="MG ${mg}: ${g.rest} Melder aus dem Bestand als ${als} holen"> ${g.rest} Bestand als ${als} holen</label>` : ''}`; };
   const bestand = mg => { if (!alt.has(mg)) return '<span class="marke blau">neu</span>'; const U = W.U[mg] || [], ab = W.abw.has(mg), offen = ab ? U.filter(u => !u.leer) : [], dazu = U.filter(u => u.leer);
-    return `${dazu.length ? `<small class="mut">wird ergänzt: ${esc(uText(dazu))}</small>` : ''}${offen.length ? `<label class="check klein"><input type="checkbox" data-miab="${mg}" ${W.ersetzen.has(mg) ? 'checked' : ''}> aus der Datei: ${esc(uText(offen))}</label>` : ''}` || '<span class="marke grau">gleich</span>'; };
+    return `${dazu.length ? `<small class="mut">wird ergänzt: ${esc(uText(dazu))}</small>` : ''}${offen.length ? `<label class="check klein"><input type="checkbox" data-miab="${mg}" ${W.ersetzen.has(mg) ? 'checked' : ''}> aus der Datei: ${esc(uText(offen))}</label>` : ''}${holen(mg)}` || '<span class="marke grau">gleich</span>'; };
   const T = P.tab, spaltenWahl = T ? Object.keys(SPALTEN_NAMEN).map(f => `<label class="feld"><span>${SPALTEN_NAMEN[f]}</span><select data-mimap="${f}"><option value="-1">– keine –</option>${Array.from({ length: T.n }, (_, i) => `<option value="${i}" ${T.map[f] === i ? 'selected' : ''}>Spalte ${String.fromCharCode(65 + i % 26)}${T.kopf ? ': ' + esc(String(T.rows[T.k][i] ?? '').slice(0, 24)) : ': ' + esc(String((T.rows[T.k] || [])[i] ?? '').slice(0, 18))}</option>`).join('')}</select></label>`).join('') : '';
   const nGeaendert = W.abw.size;
   let ibn = '';
-  if (d._pid) { const r = ENT.importAbgleichen(ENT.entwurfMitBestand(hol(d._pid), hol(d._aid)?.gruppen), W.zeilen, { ausgenommen: [...W.aus], ersetzen: W.ersetzen }); ibn = `<p class="kennzahlen" id="mi-ibn"><span><b>${r.bestand.length}</b> Bestand</span> · <span><b>${r.neu.length}</b> neu</span> · <span class="${r.entfaellt.length ? 'rot' : ''}"><b>${r.entfaellt.length}</b> entfällt</span>${r.schon.length ? ` · <span><b>${r.schon.length}</b> schon im Entwurf</span>` : ''}</p>${r.entfaellt.length ? `<p class="mut klein">Entfällt: ${esc(r.entfaellt.slice(0, 40).join(', '))}${r.entfaellt.length > 40 ? ' …' : ''} – im Bestand, nicht in der Datei. Ob sie entfernt werden, entscheidest du beim Abschluss.</p>` : ''}`; }
+  if (d._pid) {
+    const r = ENT.importAbgleichen(ENT.entwurfMitBestand(hol(d._pid), hol(d._aid)?.gruppen), W.zeilen, abgleichWahl(d, P, W)), GU = Object.entries(W.je).filter(([, g]) => g.unklar).map(([mg]) => +mg), nU = Object.values(W.je).reduce((s, g) => s + g.unklar, 0), als = hol(d._pid).art === 'Meldertausch' ? 'getauscht' : 'neu';
+    ibn = `<p class="kennzahlen" id="mi-ibn">${abgleichZahlen(d, r).map(([n, t, zu]) => `<span class="${t === 'entfällt' && n ? 'rot' : ''}"><b>${n}</b> ${t}${zu ? ` <small class="mut">(${zu})</small>` : ''}</span>`).join(' · ')}${r.schon.length ? ` · <span><b>${r.schon.length}</b> schon im Entwurf</span>` : ''}</p>
+      ${GU.length ? `<label class="check"><input type="checkbox" id="mi-neu" ${GU.every(mg => W.wahl.has(mg)) ? 'checked' : ''}> ${nU} Melder ohne Vergleich als ${als} in den Vorgang holen</label><p class="mut klein" id="mi-neu-hilfe">Die Datei nennt für sie weder Alter noch bekannte Seriennummer. Ohne Haken bleiben sie Bestand. Einzelne Gruppen wählst du in der Tabelle.</p>` : ''}
+      ${r.entfaellt.length ? `<p class="mut klein">Entfällt: ${esc(r.entfaellt.slice(0, 40).join(', '))}${r.entfaellt.length > 40 ? ' …' : ''} – im Bestand, nicht in der Datei. Ob sie entfernt werden, entscheidest du beim Abschluss.</p>` : ''}`;
+  }
   v.innerHTML = `<h3>${esc(P.fmt)}</h3>${ibn}${(P.hin || []).map(h => `<p class="hinweis">${esc(h)}</p>`).join('')}
     ${T ? `<details ${T.kopf ? '' : 'open'}><summary>Spalten zuordnen${T.map.kombi ? ' (MG und Melder in einer Spalte, z. B. „3/12“)' : ''}</summary><div class="raster">${spaltenWahl}<label class="feld"><span>Eine Zeile ist</span><select data-mimap="modus"><option value="">automatisch</option><option value="einzeln" ${T.modus === 'einzeln' ? 'selected' : ''}>ein Melder</option><option value="gruppen" ${T.modus === 'gruppen' ? 'selected' : ''}>eine Meldegruppe</option></select></label></div></details>` : ''}
     ${P.skip?.length ? `<p class="mut">Nicht übernommen: ${P.skip.map(s => `${esc(s.t)} (${s.n}${s.mg.length ? ', MG ' + esc(bereiche(s.mg)) : ''})`).join('; ')}</p>` : ''}
     ${unbekannt.length ? `<label class="feld"><span>Neue Melder mit unbekanntem Typ (${esc(unbekannt.slice(0, 6).join(', ') || 'ohne Angabe')})</span><select id="mi-std">${[['-', 'nicht übernehmen (z. B. Signalgeber, Module)'], ['?', 'ohne Typ übernehmen'], ...F.MELDERTYPEN.map(([k, n]) => [k, `${k} – ${n}`])].map(([k, n]) => `<option value="${k}" ${W.std === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>${W.ausgelassen ? `<p class="hinweis" id="mi-ausgelassen">${mehrzahl(W.ausgelassen, 'neuer Melder wird', 'neue Melder werden')} nicht übernommen.</p>` : ''}` : ''}
     ${d._pid ? '' : `<label class="check"><input type="checkbox" id="mi-ersetzen" ${nurDatei ? 'checked' : ''}> Meldegruppen entfernen, die nicht in der Datei stehen</label>`}
-    ${nGeaendert ? `<label class="check"><input type="checkbox" id="mi-aendern" ${W.ersetzen.size === nGeaendert ? 'checked' : ''}> ${mehrzahl(nGeaendert, 'Gruppe weicht', 'Gruppen weichen')} ab: überall die Angaben der Datei übernehmen</label><p class="mut klein">Ohne Haken bleiben deine Angaben. Einbauorte und Melderalter bleiben immer.</p>` : ''}
+    ${nGeaendert ? `<label class="check"><input type="checkbox" id="mi-aendern" ${W.ersetzen.size === nGeaendert ? 'checked' : ''}> ${mehrzahl(nGeaendert, 'Gruppe weicht', 'Gruppen weichen')} ab: überall die Angaben der Datei übernehmen</label><p class="mut klein">Ohne Haken bleiben deine Angaben. Einbauorte bleiben immer.</p>` : ''}
     <p>${mehrzahl(gr.size, 'Gruppe', 'Gruppen')}, ${[...gr.values()].reduce((s, g) => s + g.n, 0)} Melder</p>
     <div class="tabelle-rahmen klein"><table class="liste eng" id="mi-tabelle"><thead><tr><th><span class="nur-vorlesen">Übernehmen</span></th><th>MG</th><th>Melder</th><th>Typ</th><th>Text</th><th>Ring</th><th>Bestand</th></tr></thead><tbody>
     ${[...gr.entries()].sort((x, y) => x[0] - y[0]).slice(0, 600).map(([mg, g]) => `<tr><td><input type="checkbox" data-miaus="${mg}" ${W.aus.has(mg) ? '' : 'checked'} aria-label="MG ${mg} übernehmen"></td><td>${mg}</td><td>${g.n}${P.einz ? `<br><small class="mut">${esc(bereiche(g.nrs))}</small>` : ''}</td><td>${esc([...g.typen].map(t => typNorm(t) || t + ' (?)').join(', '))}</td><td>${esc(g.text || '')}</td><td>${esc(g.ring || '')}</td>
@@ -543,9 +571,10 @@ function vorschau(d, P, fehler) {
   d._auswahlZu = P;
 }
 document.addEventListener('change', e => {
-  const c = e.target.closest?.('[data-miaus], [data-miab], #mi-std, #mi-aendern'), d = c?.closest('dialog'); if (!c || !d?._P?.rows) return;
+  const c = e.target.closest?.('[data-miaus], [data-miab], [data-mineu], #mi-std, #mi-aendern, #mi-neu'), d = c?.closest('dialog'); if (!c || !d?._P?.rows) return;
   if (c.id === 'mi-aendern') $$('[data-miab]', d).forEach(x => { x.checked = c.checked; });
-  const sel = c.id ? `#${c.id}` : c.dataset.miaus ? `[data-miaus="${c.dataset.miaus}"]` : `[data-miab="${c.dataset.miab}"]`, y = $('#mi-vorschau .tabelle-rahmen', d)?.scrollTop;
+  if (c.id === 'mi-neu') { const je = auswahl(d, d._P).je; $$('[data-mineu]', d).forEach(x => { if (je[x.dataset.mineu]?.unklar) x.checked = c.checked; }); }
+  const feld = ['miaus', 'miab', 'mineu'].find(f => c.dataset[f]), sel = c.id ? `#${c.id}` : `[data-${feld}="${c.dataset[feld]}"]`, y = $('#mi-vorschau .tabelle-rahmen', d)?.scrollTop;
   vorschau(d, d._P); const R = $('#mi-vorschau .tabelle-rahmen', d); if (R && y) R.scrollTop = y; $(sel, d)?.focus({ preventScroll: true });
 });
 document.addEventListener('change', e => {

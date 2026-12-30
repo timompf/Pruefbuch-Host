@@ -56,6 +56,28 @@ t(behalten.find(x => x.mg === 1).melder.some(m => m.nr === 3), 'entfällt ohne A
 const w4 = E.holeInUmbau(w0, ['1/1']); w4.gruppen['1'].melder['1'].ort = 'Neu Raum 5';
 t(E.uebernehmen(bestand, w4, { ts: 'x' })[0].melder.find(m => m.nr === 1).ort === 'Neu Raum 5', 'Umbau ersetzt Daten');
 
+// 30.12.2026: Neues aus dem Import direkt in die Inbetriebnahme – auch an bekannter Stelle, Alter aus der Datei
+{ const TS = '2026-12-30 09:00:00', best = [{ id: 'g1', mg: 1, art: 'ORM', melder: [{ nr: 1, ort: 'Raum 1', lage: 'zd' }, { nr: 2, alter: '03.15', ort: 'Raum 2', lage: 'zd' }, { nr: 3 }] }], b0 = E.entwurfAusAnlage(best);
+  const Z = [{ mg: 1, nr: 1 }, { mg: 1, nr: 2, art: 'O/T', alter: '11.26' }, { mg: 1, nr: 3 }, { mg: 1, nr: 4, alter: '10.26' }], neuHier = new Set(['1/2']);
+  const r = E.importAbgleichen(b0, Z, { neuHier, ts: TS, einz: true }), m = r.entwurf.gruppen['1'].melder;
+  t(gleich(r.neu, ['1/2', '1/4']) && gleich(r.ersetzt, ['1/2']) && gleich(r.bestand, ['1/1', '1/3']), 'erkannter Melder ist neu, der Rest Bestand', r);
+  t(m['2'].status === 'neu' && m['2'].alter === '11.26' && m['2'].art === 'O/T' && m['2'].ort === 'Raum 2' && m['2'].lage === 'zd', 'neu: Alter und Typ aus der Datei, Ort und Lage bleiben', m['2']);
+  t(m['4'].alter === '10.26', 'neue Nummer: Alter aus der Datei', m['4']);
+  t(gleich(E.pruefumfang(r.entwurf), ['1/2', '1/4']), 'im Prüfumfang');
+  const r2 = E.importAbgleichen(r.entwurf, Z, { neuHier, ts: 'später', einz: true }); t(gleich(r2.entwurf, r.entwurf) && gleich(r2.schon, ['1/2', '1/4']), 'zweiter Import ändert nichts');
+  const u = E.uebernehmen(best, r.entwurf, { ts: '2026-12-31 10:00:00' })[0].melder;
+  t(gleich(u.find(x => x.nr === 2), { nr: 2, alter: '11.26', ort: 'Raum 2', lage: 'zd', tauschTs: TS, art: 'O/T' }), 'Übernahme ohne Vermerke, frühere Prüfungen zählen nicht', u.find(x => x.nr === 2));
+  t(u.find(x => x.nr === 4).alter === '10.26' && !u.find(x => x.nr === 4).tauschTs, 'Übernahme neue Nummer');
+  const zur = E.zurueckInBestand(r.entwurf, ['1/2', '1/4']), zm = zur.gruppen['1'].melder;
+  t(zm['2'].status === 'bestand' && zm['2'].alter === '03.15' && !zm['2'].art && !zm['2'].tauschTs && !zm['2'].ersetzt && zm['2'].nichtNeu, 'zurück: alter Stand', zm['2']);
+  t(zm['4'].status === 'neu', 'wirklich neue Nummer lässt sich nicht in den Bestand setzen');
+  t(!E.uebernehmen(best, E.holeInUmbau(zur, ['1/2']), { ts: TS })[0].melder.find(x => x.nr === 2).nichtNeu, 'Vermerk geht nicht in die Anlage');
+  const mt = E.importAbgleichen(b0, Z, { neuHier, als: 'getauscht', ts: TS, einz: true }).entwurf, mu = E.uebernehmen(best, mt, { ts: TS })[0].melder.find(x => x.nr === 2);
+  t(mt.gruppen['1'].melder['2'].status === 'getauscht' && mu.alter === '11.26' && mu.tauschTs === TS && !mu.alterDatei, 'Meldertausch: getauscht, Alter aus der Datei', mu);
+  t(E.zurueckInBestand(mt, ['1/2']).gruppen['1'].melder['2'].alterDatei === undefined, 'Meldertausch zurück');
+  t(E.importAbgleichen(b0, [{ mg: 1, nr: 9, alter: '10.26' }], {}).entwurf.gruppen['1'].melder['9'].alter === undefined, 'Gruppenzeilen: kein Alter je Melder');
+}
+
 // A5: Zählung geprüfter Melder je Typ (Typ des Melders, sonst der Gruppe)
 { const w = E.importAbgleichen(w0, [...zeilen, { mg: 1, nr: 5, art: 'O/T' }]).entwurf;
   const z = E.typZaehlung(w, { '1/4': { e: 'ok' }, '1/5': { e: 'ok' }, '1/1': { e: 'mangel' }, '1/2': { e: 'ok' } });
