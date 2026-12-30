@@ -67,7 +67,7 @@ try:
     U.sync(U.host, U.A, {"id": "ag6", "art": "aufgabe", "basis": 0, "felder": {"auftrag": "au1", "titel": "ohne Phase"}})
     pruefe(alle(U, U.A).get("ag6", {}).get("d", {}).get("anlage") in ("a1", "a9"), "Aufgabe ohne Phase: Anlage aus dem Auftrag", alle(U, U.A).get("ag6"))
     st, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "ag1", "art": "aufgabe", "basis": 999, "weg": True, "felder": {}}]}, U.tok["tom"])
-    pruefe(code(st, x) == 200 and "ag1" not in sichtbar(U, U.A, "aufgabe"), "Techniker darf eine Aufgabe löschen", (st, x))
+    pruefe(code(st, x) == 403 and "ag1" in sichtbar(U, U.A, "aufgabe"), "Techniker löscht eine fremde Aufgabe nicht selbst (30.12.2026, server_test_loeschen)", (st, x))
     # ---------------- Terminserie (B5)
     st, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "ts1", "art": "terminserie", "basis": 0, "felder": {"auftrag": "au1", "anlage": "a1", "ab": "2027-01-04", "techniker": "Tom Tech", "regel": {"art": "woechentlich", "ende": {"anzahl": 3}}}},
                                                        {"id": "tm1", "art": "termin", "basis": 0, "felder": {"auftrag": "au1", "anlage": "a1", "serie": "ts1", "serieDatum": "2027-01-04", "datum": "2027-01-04", "art": "Montage", "techniker": "Tom Tech"}}]}, U.tok["tom"])   # eigener Termin (Vorgabe Techniker seit 21.12.2026: nur eigene planen)

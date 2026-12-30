@@ -75,6 +75,15 @@ try:
         a, c, n, tm = y(".ag-pos"), y(".ag-menge"), y('[data-a="agTerminNeu"]'), y("#ag-termin")
         L.pruefe(abs(a[0] - c[0]) < 3 and c[2] > a[2], "Position und Menge in einer Zeile", [a, c]); L.pruefe(n[0] < tm[1] and n[1] > tm[0], "„＋ Neuer Termin“ steht neben dem Termin", [n, tm])
         d.locator("#ag-titel").fill("Unterlagen drucken"); d.locator("footer .primaer").click(); expect(pg.locator("#ag-liste .sl-zeile")).to_have_count(1); L.gut("angelegt")
+        # ---------------- Löschen, Papierkorb
+        pg.goto(H); pg.reload(); pg.wait_for_selector("#ag-liste"); ruhe(pg); L.pruefe(pg.locator('#ag-liste [data-a="agWeg"]:visible').count() == 0, "„Löschen“ steht nicht in der Zeile, erst in den Einzelheiten")
+        zeile("g3").locator(".sl-kopf").click(); w = zeile("g3").locator('[data-a="agWeg"]'); L.pruefe(w.get_attribute("aria-label") == "Löschen: Laufkarten senden", "Knopf nennt die Aufgabe", w.get_attribute("aria-label"))
+        w.click(); t = pg.inner_text("dialog[open]"); L.pruefe("Aufgabe löschen" in t and "Laufkarten senden" in t and "Papierkorb" in t and "30 Tage" in t, "Rückfrage nennt Aufgabe, Papierkorb und Frist", t)
+        L.pruefe(pg.evaluate("document.activeElement.textContent") == "Abbrechen", "Fokus auf „Abbrechen“"); pg.keyboard.press("Escape"); L.pruefe(zeile("g3").count() == 1, "abgebrochen: Aufgabe bleibt")
+        w.click(); pg.click("dialog[open] footer .primaer"); expect(zeile("g3")).to_have_count(0); expect(pg.locator("#ag-korb summary")).to_contain_text("1")
+        L.pruefe(pg.evaluate("document.activeElement.closest('.sl-zeile')?.dataset.id") in ("g4", "g6"), "Fokus auf der nächsten Aufgabe", pg.evaluate("document.activeElement.outerHTML")[:200])
+        L.pruefe("Papierkorb" in pg.inner_text("#toasts"), "Meldung", pg.inner_text("#toasts")); pg.click("#ag-korb summary"); t = pg.inner_text("#ag-korb"); L.pruefe("Laufkarten senden" in t and "Aufgabe, gelöscht" in t, "Papierkorb unter der Liste", t)
+        pg.click('#ag-korb [data-a="loZurueck"]'); expect(zeile("g3")).to_have_count(1); expect(pg.locator("#lo-papierkorb")).to_have_count(0); L.gut("wiederhergestellt")
         # ---------------- Handy
         for breite in (390, 320):
             pg.set_viewport_size({"width": breite, "height": 844}); pg.goto(H); pg.reload(); pg.wait_for_selector("#ag-liste"); ruhe(pg); m = pg.evaluate(MASSE)
@@ -83,7 +92,8 @@ try:
         pg.set_viewport_size({"width": 390, "height": 844}); z = zeile("g2"); L.pruefe(z.locator('[data-a="agBearb"]:visible').count() == 0, "Handy: „Bearbeiten“ erst in den Einzelheiten")
         z.locator(".sl-kopf").click(); z.locator('[data-a="agBearb"]:visible').click(); d.locator("#ag-titel").wait_for()
         L.pruefe(d.locator("h2").inner_text() == "Aufgabe bearbeiten" and d.locator("#ag-titel").input_value() == "Melder bereitlegen", "Handy: Bearbeiten öffnet das Fenster")
-        L.pruefe(d.evaluate("e => e.scrollWidth <= e.clientWidth"), "Fenster ohne Überbreite")
+        L.pruefe(d.evaluate("e => e.scrollWidth <= e.clientWidth"), "Fenster ohne Überbreite"); pg.keyboard.press("Escape")
+        L.pruefe(z.locator('[data-a="agWeg"]').evaluate("e => e.offsetHeight") >= 44, "Handy: „Löschen“ ab 44 px hoch")
         L.pruefe(not pg.fehler, "keine Fehler auf der Seite", pg.fehler)
         b.close()
 finally:

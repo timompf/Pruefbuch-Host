@@ -43,7 +43,7 @@ export const FOTOFRIST_STD = [0, 1, 4, 24, 72, 168];
 export const FOTOFRIST_VORGABE = 24;
 export const fotofristText = h => !h ? 'nie' : h < 24 ? `${h} Stunde${h === 1 ? '' : 'n'}` : h === 24 ? '1 Tag' : `${h / 24} Tage`;
 const fotoOk = h => Number.isInteger(h) && FOTOFRIST_STD.includes(h);
-/** Im laufenden Auftrag Anhänge und Dokumente löschen (30.12.2026); ohne Wert: alle mit dem Recht „dateien“, sonst eigene */
+/** Im laufenden Auftrag Anhänge, Dokumente und Aufgaben löschen (30.12.2026); ohne Wert: alle mit dem Recht „dateien“, sonst eigene */
 export const ANHAENGE = { alle: 'alle', eigene: 'eigene, andere auf Antrag', keine: 'nichts' };
 /** Sperrfrist je Rolle bzw. Konto (Tage ohne Kontakt zum Server; 0 = unbegrenzt); ohne Wert gilt die allgemeine Vorgabe bzw. die des Geräts */
 export const SPERRFRIST_TAGE = [0, 1, 3, 7, 14, 30, 60, 90];

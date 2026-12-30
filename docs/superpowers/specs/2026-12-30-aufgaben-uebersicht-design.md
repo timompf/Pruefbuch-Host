@@ -33,3 +33,10 @@ Neue Felder, Zuständige je Aufgabe, Löschen von Aufgaben, „Mein Bereich“ u
 
 ## Vorgaben
 Aus `docs/VORGABEN.md`: Klick zeigt, „Bearbeiten“ ist ein eigener Knopf; Tippflächen am Handy 44 px; Schrift nie unter 12 px; ein Datum bricht nie um; Rot nur für Überfälliges; „Schritt“, nicht „Phase“; Texte über `esc()`.
+
+## Nachtrag: Aufgaben löschen (Timon, 30.12.2026)
+
+- „Löschen“ steht in den Einzelheiten der Aufgabe, nicht in der Zeile. Rückfrage mit Fokus auf „Abbrechen“.
+- Regeln wie bei Anhängen und Dokumenten (`docs/superpowers/specs/2026-12-30-loeschen-geraetespeicher-design.md`), samt Einstellung „Im laufenden Auftrag löschen“, Löschantrag und Papierkorb unter der Liste.
+- Den Ersteller (`von`) setzt der Server beim Anlegen. Ältere Aufgaben haben keinen und gelten als fremd.
+- Ist der Schritt inzwischen gelöscht, kommt eine Aufgabe ohne Schritt aus dem Papierkorb zurück.

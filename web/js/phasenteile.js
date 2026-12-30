@@ -16,7 +16,7 @@ import * as ASU from './aufschaltungui.js';
 import * as TB from './tab.js';
 import * as PE from './planeditor.js';
 import * as AH from './anhaenge.js';
-import { menuepunkt, antragMarke } from './loeschen.js';
+import { menuepunkt, antragMarke, antraegeHtml, papierkorbZeigen, loeschen } from './loeschen.js';
 import { kontext as anhangKontext } from './anhaengeui.js';
 
 let PH_ = null;
@@ -106,10 +106,10 @@ function aufgabeZeile(x, { ed, P, pos, h, auId, anlageName }) {
   const benoetigt = [x.benoetigt && esc(x.benoetigt), ...(x.material || []).map(m => `${esc(pos[m.pos]?.artikel || m.pos)}: ${komma(m.menge, 3)}`)].filter(Boolean).map(z => `<span class="ag-teil">${z}</span>`).join('');
   const zeile1 = String(x.text || '').trim().split('\n')[0], anfang = zeile1.length > 120 ? zeile1.slice(0, 119) + '…' : zeile1;   // nur der Anfang: Vorlesehilfen lesen die Zeile ganz
   const zelle = (name, html) => html ? [name, html] : ['', ''], daten = datenHtml([['Beschreibung', x.text ? escz(x.text) : ''], ['Termin', t ? esc([terminZeit(t), artText(t)].filter(Boolean).join(' · ')) : ''], ['Frist', st === 'erledigt' && x.frist ? esc(de(x.frist)) : '']]);
-  return zeileHtml({ k: `${auId}|aufgabe|${x.id}`, did: `ag-mehr-${esc(x.id)}`, id: x.id, klasse: `ag-${st}`, titel: esc(x.titel), unter: anfang ? esc(anfang) : '',
+  return zeileHtml({ k: `${auId}|aufgabe|${x.id}`, did: `ag-mehr-${esc(x.id)}`, id: x.id, klasse: `ag-${st}`, titel: esc(x.titel), unter: [anfang && esc(anfang), antragMarke(x.id)].filter(Boolean).join(' '),
     vor: `<label class="ag-haken"><input type="checkbox" data-c="agErledigt" data-id="${esc(x.id)}" ${x.erledigt ? 'checked' : ''} ${ed ? '' : 'disabled'} aria-label="Erledigt: ${esc(x.titel)}"></label>`,
     zellen: [st === 'erledigt' ? zelle('Erledigt', fertig) : zelle('Frist', frist), P[x.vorgang] || !anlageName ? zelle('Schritt', esc(P[x.vorgang] || '')) : zelle('Anlage', esc(anlageName(x))), zelle('Benötigt', benoetigt)],
-    mehr: `${daten || '<p class="mut">Keine weiteren Angaben.</p>'}<div class="knopfreihe sl-knoepfe">${bearb ? `<span class="ag-schmal">${bearb}</span>` : ''}${P[x.vorgang] ? `<a class="b klein" href="#/auftrag/${esc(auId)}/phase-${esc(x.vorgang)}">Zum Schritt</a>` : ''}</div>`, bearb });
+    mehr: `${daten || '<p class="mut">Keine weiteren Angaben.</p>'}<div class="knopfreihe sl-knoepfe">${bearb ? `<span class="ag-schmal">${bearb}</span>` : ''}${P[x.vorgang] ? `<a class="b klein" href="#/auftrag/${esc(auId)}/phase-${esc(x.vorgang)}">Zum Schritt</a>` : ''}${menuepunkt(x, 'aufgabe', 'b klein ag-weg', 'agWeg')}</div>`, bearb });
 }
 /** Aufgaben des Auftrags; filter: '' alle, 'auftrag' ohne Schritt, ein Schritt oder eine Anlage (zuweisung.js › passt) */
 export function aufgabenListe(d, au, ed, filter = '') {
@@ -122,7 +122,8 @@ export function aufgabenListe(d, au, ed, filter = '') {
   d.insertAdjacentHTML('beforeend', `<div id="ph-aufgaben"><div class="titelzeile"><p id="ag-stand">${n ? `<b>${n} offen</b>${ueber ? `, <b class="rot">${ueber} überfällig</b>` : ''}` : L.length ? 'Alles erledigt' : ''}</p>${ed ? `<button type="button" class="b" data-a="agNeu" data-vorgang="${esc(AG_VORGABE)}">＋ Aufgabe</button>` : ''}</div>
     ${L.length ? `<div class="sl ag" id="ag-liste">${offen.length ? kopf('Frist') : ''}${offen.map(g => `<section class="sl-gruppe" data-gruppe="${g.key}"><h3>${g.name} <small>${g.aufgaben.length}</small></h3>${zeilen(g)}</section>`).join('')}
       ${fertig ? `<details class="sl-gruppe" id="ag-erledigt" data-gruppe="erledigt"><summary>${fertig.aufgaben.length} erledigt</summary>${kopf('Erledigt')}${zeilen(fertig)}</details>` : ''}</div>`
-    : `<p class="leer">${filter ? (ZW.filterAnlage(filter) !== null ? 'Für diese Auswahl gibt es keine Aufgaben.' : filter === 'auftrag' ? 'Es gibt keine Aufgaben ohne Schritt.' : 'Zu diesem Schritt gibt es keine Aufgaben.') : 'Noch keine Aufgaben.'}</p>`}</div>`);
+    : `<p class="leer">${filter ? (ZW.filterAnlage(filter) !== null ? 'Für diese Auswahl gibt es keine Aufgaben.' : filter === 'auftrag' ? 'Es gibt keine Aufgaben ohne Schritt.' : 'Zu diesem Schritt gibt es keine Aufgaben.') : 'Noch keine Aufgaben.'}</p>`}${antraegeHtml(au.id, 'aufgabe')}<div id="ag-korb"></div></div>`);
+  papierkorbZeigen($('#ag-korb', d), au.id, 'aufgabe');
 }
 const matZeile = (P, m = {}) => `<div class="ag-mat"><select class="ag-pos" aria-label="Position"><option value="">– Position –</option>${P.map(p => `<option value="${esc(p.pid)}" ${p.pid === m.pos ? 'selected' : ''}>${esc(p.artikel)}</option>`).join('')}</select><input class="ag-menge" aria-label="Menge" inputmode="decimal" size="6" placeholder="Menge" value="${esc(m.menge ?? '')}"></div>`;
 async function aufgabeDialog(x) {
@@ -139,12 +140,18 @@ async function aufgabeDialog(x) {
       const w = lesen(d), material = $$('.ag-mat', d).map(r => ({ pos: $('.ag-pos', r).value, menge: $('.ag-menge', r).value })).filter(m => m.pos || String(m.menge).trim());
       const vorgang = Object.keys(PN).length ? (w.vorgang || '') : (x.vorgang || ''), ziel = ZW.zielAnlage(vorgang || !w.anlage || w.anlage === '-' ? '' : w.anlage, vorgang && hol(vorgang)?.anlage, AN);
       const a = { ...AG.aufgabeBilden({ ...w, auftrag: AU_, vorgang, anlage: ziel.anlage || '', material, erledigt: !!x.erledigt }, pids), ...(ziel.ohneAnlage || x.ohneAnlage ? { ohneAnlage: !!ziel.ohneAnlage } : {}) };
-      speichere('aufgabe', x.id || null, a); return true;
+      speichere('aufgabe', x.id || null, x.id ? a : { ...a, von: S.benutzer?.name || '' }); return true;
     } });
 }
 A.agMatZeile = () => $('#ag-material').insertAdjacentHTML('beforeend', matZeile(F.positionen(hol(AU_)) || []));
 A.agNeu = async el => { if (await aufgabeDialog({ vorgang: el.dataset.vorgang || '', anlage: AG_ANLAGE })) UI.neuZeichnen(); };
 A.agBearb = async el => { const x = hol(el.dataset.id); if (x && await aufgabeDialog(x)) UI.neuZeichnen(); };
+/** Löschen (30.12.2026) nach den Regeln des laufenden Auftrags (loeschen.js); danach weiter mit der nächsten Zeile */
+A.agWeg = async el => {
+  const Z = () => $$('#ag-liste .sl-zeile').filter(z => z.checkVisibility()), nr = Z().indexOf(el.closest('.sl-zeile'));
+  if (!await loeschen({ id: el.dataset.id }, 'aufgabe')) return;
+  UI.neuZeichnen(); const R = Z(); (R[Math.min(nr, R.length - 1)]?.querySelector('.sl-kopf') || $('#ph-aufgaben [data-a="agNeu"]'))?.focus({ preventScroll: true });
+};
 A.agErledigt = el => {
   const id = el.dataset.id, an = el.checked, inListe = !!el.closest('#ag-liste'), OFFEN = () => $$('#ag-liste section [data-c="agErledigt"]'), nr = OFFEN().indexOf(el);
   speichere('aufgabe', id, an ? { erledigt: true, erledigtAm: heute(), erledigtVon: S.benutzer.name } : { erledigt: false, erledigtAm: '', erledigtVon: '' }); UI.neuZeichnen();
