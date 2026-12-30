@@ -118,6 +118,18 @@ try:
     setze("a1", "anlage", imp_1767090000={"zeit": "2026-12-30T10:00:00", "von": "Ada Admin", "dateien": ["melder.csv"], "was": ["12 Melder neu"]})
     e = ein("Anlagendaten importiert"); pruefe(len(e) == 1 and "BMZ Halle" in e[0]["ziel"] and aend(e[0])["Dateien"][1] == "melder.csv" and e[0]["bereich"] == "import", "Anlagenimport", e)
 
+    # ---------------- Ungewöhnliche Werte halten die Änderung nicht auf; 0, Löschen der Vorgaben, Notdienst lesbar
+    r = U.sync(H, A, {"id": "rollenrechte", "art": "einstellung", "basis": 10**9, "felder": {"Techniker": {"termine": ["a"]}}}, {"id": "kx", "art": "kunde", "basis": 0, "felder": {"name": "Beifang GmbH"}})
+    pruefe(any(x["id"] == "kx" for x in r.get("ergebnisse", r.get("antworten", []))) or "Beifang GmbH" in json.dumps(req(H, "/api/sync?seit=0", None, A)[1], ensure_ascii=False), "ungewöhnlicher Wert: die übrigen Änderungen kommen an", r)
+    setze("importlog", "einstellung", liste=5); n = len(ein("Kundenliste importiert")); setze("importlog", "einstellung", liste=[dict(z, datei="drei.xlsx")])
+    pruefe(len(ein("Kundenliste importiert")) == n + 1, "Importprotokoll nach ungewöhnlichem Stand", ein("Kundenliste importiert"))
+    setze("rollenrechte", "einstellung", Techniker={"abmelden": 30}); setze("rollenrechte", "einstellung", Techniker={"abmelden": 0})
+    e = ein("Vorgaben der Rolle geändert"); pruefe(aend(e[0]).get("Automatisch abmelden (Minuten)") == ("30", "0"), "0 steht als 0 da", e[0])
+    setze("notdienst", "einstellung", vorlauf=0, az_1={"von": "08:00", "bis": "17:00"}); setze("notdienst", "einstellung", vorlauf=5, az_1={"von": "", "bis": ""})
+    e = ein("Einstellung geändert: Arbeitszeit & Notdienst"); pruefe(aend(e[0]) == {"Erinnerung (Tage vorher)": ("0", "5"), "Arbeitszeit Montag": ("08:00–17:00", "keine")}, "Notdienst lesbar", e[0])
+    setze("rollenrechte", "einstellung", Techniker={"abmelden": 60}); n = len(ein("Vorgaben der Rolle geändert")); U.sync(H, A, {"id": "rollenrechte", "art": "einstellung", "basis": 10**9, "felder": {}, "weg": True})
+    pruefe(len(ein("Vorgaben der Rolle geändert")) > n, "gelöschte Rollenvorgaben stehen im Protokoll")
+
     # ---------------- Geräte, Server
     U.koppeln("g1", "tom"); gid = req(H, "/api/kopplung/geraete", None, A)[1]["liste"][0]["id"]
     req(H, "/api/kopplung/geraete/" + gid, {"name": "Handy Tom", "frist": 7}, A, "PUT")

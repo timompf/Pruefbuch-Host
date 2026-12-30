@@ -28,7 +28,7 @@ def frist_ok(art, tage):
 
 
 def _rein(t, n):
-    return re.sub(r"[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]+", " ", str(t or "")).strip()[:n]
+    return re.sub(r"[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]+", " ", "" if t is None else str(t)).strip()[:n]
 
 
 # ---------------------------------------------------------------- vorher/nachher
@@ -95,20 +95,23 @@ def schreiben(d, zeit, wer, aktion, ziel="", bereich=None, adresse="", aend=None
 
 class Fehlversuche:
     """Fehlgeschlagene Anmeldungen: je eingetipptem Namen und Adresse ein Eintrag je 10 Minuten mit Anzahl. Damit das Protokoll begrenzt bleibt, fassen
-    ab 20 Namen einer Adresse bzw. ab 200 Einträgen insgesamt (im selben Zeitraum) Sammeleinträge zusammen."""
+    ab 20 Namen einer Adresse bzw. ab 200 Einträgen insgesamt (im selben Zeitraum) Sammeleinträge zusammen. Bestehende Konten (bekannt) werden dabei
+    immer genannt; für sie fasst der Sammeleintrag nur die Adressen zusammen."""
     FENSTER, JE_ADRESSE, GESAMT = 600, 20, 200
 
     def __init__(self):
         self.offen, self.sperre = {}, threading.Lock()      # (Art, Name, Adresse) -> [Eintrag, Beginn]
 
-    def melden(self, d, zeit, name, adresse, ziel="", art=""):
+    def melden(self, d, zeit, name, adresse, ziel="", art="", bekannt=False):
         jetzt = datetime.datetime.fromisoformat(zeit).timestamp()
         aktion = FEHLVERSUCH + (" (%s)" % art if art else "")
         name = _rein(name, 80) or "ohne Namen"
         with self.sperre:
             self.offen = {k: v for k, v in self.offen.items() if 0 <= jetzt - v[1] < self.FENSTER}
             key = (art, name.lower(), adresse)
-            if key not in self.offen:
+            if bekannt and key not in self.offen and len(self.offen) >= self.GESAMT:
+                key, adresse = (art, name.lower(), None), "verschiedene Adressen"
+            elif not bekannt and key not in self.offen:
                 if sum(1 for k in self.offen if k[2] == adresse) >= self.JE_ADRESSE:
                     key, name, ziel = (art, None, adresse), "verschiedene Namen", ""
                 elif len(self.offen) >= self.GESAMT:
@@ -146,12 +149,13 @@ def aend_text(aend):
 
 
 def csv_text(eintraege):
-    """CSV für Tabellenprogramme (Semikolon, BOM). Werte, die wie eine Formel beginnen, bekommen ein ' davor."""
+    """CSV für Tabellenprogramme (Semikolon, BOM). Jeder Wert steht in Anführungszeichen; was wie eine Formel beginnt, bekommt ein ' davor – auch nach
+    einem Komma oder Semikolon im Wert, weil manche Programme dort trennen."""
     def feld(v):
         v = _rein(v, 5000)
-        v = "'" + v if v[:1] in ("=", "+", "-", "@") else v
-        return '"%s"' % v.replace('"', '""') if re.search(r'[";]', v) else v
+        v = re.sub(r"""(^|[,;])(["'\s]*)([=+\-@])""", r"\1\2'\3", v)
+        return '"%s"' % v.replace('"', '""') if v else ""
     zeit = lambda z: "%s.%s.%s %s" % (z[8:10], z[5:7], z[:4], z[11:19]) if z else ""
     aus = [["Zeit", "Bereich", "Person", "Ereignis", "Betrifft", "Änderungen", "Anzahl", "Zuletzt", "Adresse"]]
     aus += [[zeit(e["zeit"]), BEREICHE.get(e["bereich"], ""), e["wer"], e["aktion"], e["ziel"], aend_text(e["aend"]), e["anzahl"] or "", zeit(e["bis"]), e["adresse"] or ""] for e in eintraege]
-    return "\ufeff" + "".join(";".join(feld(x) for x in z) + "\r\n" for z in aus)
+    return "\ufeff" + ";".join(aus[0]) + "\r\n" + "".join(";".join(feld(x) for x in z) + "\r\n" for z in aus[1:])

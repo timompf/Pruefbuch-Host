@@ -21,7 +21,7 @@ Nachvollziehen, wer am Server wann was verwaltet hat, mit vorher und nachher. Le
 | Server | 2 Jahre | Sicherung (auch fehlgeschlagen), neue Version, Updates, Export, Mail gesendet, Einsicht ins Protokoll |
 
 - Gekürzt wird nachts. Die Fristen stellt nur ein Administrator ein; die Änderung steht im Protokoll.
-- Fehlversuche: je eingetipptem Namen und Adresse ein Eintrag je 10 Minuten mit Anzahl. Bei sehr vielen verschiedenen Namen einer Adresse ein Sammeleintrag.
+- Fehlversuche: je eingetipptem Namen und Adresse ein Eintrag je 10 Minuten mit Anzahl. Bei sehr vielen verschiedenen Namen einer Adresse ein Sammeleintrag; bestehende Konten werden immer genannt.
 - Lange Listen: nur wie viele Einträge dazukamen und wegfielen.
 - Mail: Betreff und Anzahl der Empfänger.
 - **Nicht im Protokoll:** Passwörter, Schlüssel, Codes, Lesezugriffe, einzelne Prüf- und Auftragseingaben, Inhalte von Notizen, Standorte, normale Abgleiche.

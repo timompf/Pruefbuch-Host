@@ -286,9 +286,9 @@ def fehlversuch(name, adresse, konto=None, gesperrt=False, art=""):
         return
     ziel = "Konto von %s%s" % (konto["name"], "" if konto["aktiv"] else " (nicht aktiv)") if konto else "kein Konto mit diesem Namen"
     try:
-        FEHLVERSUCHE.melden(db(), jetzt(), name, adresse, ziel, art)
+        FEHLVERSUCHE.melden(db(), jetzt(), name, adresse, ziel, art, bool(konto))
         if gesperrt:
-            FEHLVERSUCHE.melden(db(), jetzt(), name, adresse, "nach 5 Fehlversuchen 1 Minute gesperrt; " + ziel, "gesperrt")
+            FEHLVERSUCHE.melden(db(), jetzt(), name, adresse, "nach 5 Fehlversuchen 1 Minute gesperrt; " + ziel, "gesperrt", bool(konto))
     except sqlite3.Error:
         pass
 
@@ -1792,6 +1792,9 @@ EINST_FELDER = {"firma": "Firma", "nachweis": "Nachweis", "registrierung": "Regi
                 "punkt": "Ergebnisse der Prüfpunkte", "zustand": "Anlagenzustände", "frist": "Austauschfristen", "din": "Überbrückungszeiten BMA", "emaDin": "Überbrückungszeiten EMA",
                 "faktor": "Bemessungsfaktor", "auftragstatus": "Auftragsstatus", "vertrag": "Vertragsarten", "terminart": "Terminarten", "zone": "Fahrzonen", "kundenrolle": "Kundenrollen",
                 "emaAlarm": "EMA Alarmtypen", "emaMelder": "EMA Meldertypen", "kabel": "Kabeltypen", "steuerart": "Steuerungsarten", "geraetetypen": "Gerätetypen", "symbole": "Symbole",
+                "startTag": "Dienst beginnt (Wochentag, 1 = Montag)", "startZeit": "Dienst beginnt (Uhrzeit)", "endeTag": "Dienst endet (Wochentag, 1 = Montag)", "endeZeit": "Dienst endet (Uhrzeit)",
+                "vorlauf": "Erinnerung (Tage vorher)", "kurz": "Zweite Erinnerung (Tage vorher)", "land": "Bundesland",
+                **{"az_%d" % i: "Arbeitszeit " + t for i, t in enumerate(("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"), 1)},
                 "hersteller": "Hersteller BMA", "emaHersteller": "Hersteller EMA", "ueHersteller": "Hersteller ÜE", "akkus": "Akkus", "liste": "Liste"}
 IMPORT_ZAHLEN = {"kundenNeu": "Kunden neu", "kundenGeaendert": "Kunden geändert", "kundenUmbenannt": "Kunden umbenannt", "objekteNeu": "Objekte neu", "objekteGeaendert": "Objekte geändert",
                  "anlagenNeu": "Anlagen neu", "anlagenGeaendert": "Anlagen geändert", "kuendigungenDatei": "Kündigungen laut Datei", "kuendigungenVorschlag": "Kündigungen (fehlt in der Liste)",
@@ -1828,23 +1831,39 @@ def rechte_unterschied(d, alt, neu, vorgabe="Vorgabe der Rolle"):
     return aus
 
 
+def notdienst_lesbar(x):
+    """Arbeitszeiten und eigene Feiertage der Einstellung „notdienst“ als Text."""
+    def text(k, v):
+        if k.startswith("az_") and isinstance(v, dict):
+            return "%s–%s" % (v.get("von"), v.get("bis")) if v.get("von") or v.get("bis") else "keine"
+        if k.startswith("ft_") and isinstance(v, dict):
+            return "%s %s" % (".".join(reversed(str(v.get("datum") or "")[:10].split("-"))), v.get("name") or "")
+        return v
+    return {k: text(k, v) for k, v in x.items()}
+
+
 def aenderung_protokollieren(d, wer, art, rid, alt, neu, war_weg, ist_weg, angelegt):
     """Nach einer übernommenen Änderung: Einstellungen, Importe, Gelöschtes, Wiederhergestelltes und Zusammengeführtes. Alles andere bleibt draußen."""
     if art == "einstellung":
         if rid == "rollenrechte":
+            objekt = lambda v: v if isinstance(v, dict) else {}
+            alt, neu = {} if war_weg else alt, {} if ist_weg else neu
             for rolle in dict.fromkeys(list(alt) + list(neu)):
                 std = dict(ROLLEN_VORGABE.get(rolle) or {}, abmelden=0, fotofrist=FOTOFRIST_VORGABE)
-                u = rechte_unterschied(d, dict(std, **(alt.get(rolle) or {})), dict(std, **(neu.get(rolle) or {})), "allgemeine Vorgabe") if alt.get(rolle) != neu.get(rolle) else []
+                u = rechte_unterschied(d, dict(std, **objekt(alt.get(rolle))), dict(std, **objekt(neu.get(rolle))), "allgemeine Vorgabe") if alt.get(rolle) != neu.get(rolle) else []
                 if u:
                     verlauf(wer, "Vorgaben der Rolle geändert", rolle, "konten", aend=u)
         elif rid == IMPORTPROTOKOLL:
             for e in neu.get("liste") if isinstance(neu.get("liste"), list) else []:
-                if isinstance(e, dict) and e not in (alt.get("liste") or []):
+                if isinstance(e, dict) and e not in (alt["liste"] if isinstance(alt.get("liste"), list) else []):
                     z = e.get("zahlen") if isinstance(e.get("zahlen"), dict) else {}
                     verlauf(wer, "Kundenliste importiert", str(e.get("datei") or ""), "import", aend=[[t, "", z[k]] for k, t in IMPORT_ZAHLEN.items() if z.get(k)])
         else:
             weg = lambda x: {k: v for k, v in x.items() if not (rid == "darstellung" and k.startswith("b_"))}      # Darstellung des eigenen Kontos
-            u = PK.unterschied(weg(alt), {} if ist_weg else weg(neu), EINST_FELDER)
+            alt, neu = weg(alt), {} if ist_weg else weg(neu)
+            if rid == "notdienst":
+                alt, neu = notdienst_lesbar(alt), notdienst_lesbar(neu)
+            u = PK.unterschied(alt, neu, dict(EINST_FELDER, **{k: "Eigener Feiertag" for k in list(alt) + list(neu) if k.startswith("ft_")}))
             if u:
                 verlauf(wer, "Einstellung geändert: " + EINST_NAMEN.get(rid, rid), "", "einstellungen", aend=u)
         return
@@ -2138,7 +2157,10 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
                 alt.add(schl(e))
                 verlauf(wer, "Klärungsfall", "%s: %s" % (dd.get("grund") or rid, str(e.get("was") or "")))
     if not cfg.get("geraet") and not umzug:
-        aenderung_protokollieren(d, wer, art, rid, alt_d, dd, bool(row and row["weg"]), bool(weg or (row and row["weg"] and not wieder)), not row)
+        try:
+            aenderung_protokollieren(d, wer, art, rid, alt_d, dd, bool(row and row["weg"]), bool(weg or (row and row["weg"] and not wieder)), not row)
+        except Exception:      # ungewöhnliche Werte: die Änderung selbst gilt trotzdem
+            log.exception("Serverprotokoll: Eintrag zu %s nicht möglich", rid)
     if cfg.get("geraet"):
         # gekoppeltes Gerät: dieselbe Änderung später dem Server vorlegen (je Id geführte Listen zusammengeführt, siehe weiter_lb)
         weiter = dict(aend, felder=dict(aend.get("felder") or {}, **{k: dd.get(k) for k in weiter_lb}), listenBasis=weiter_lb) if weiter_lb else aend

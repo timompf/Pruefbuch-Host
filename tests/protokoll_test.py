@@ -84,10 +84,26 @@ pruefe(PR.suchen(d, {"suche": "übel"}, 100)["gesamt"] == 1 and PR.suchen(d, {"s
 pruefe(PR.suchen(d, {"suche": "100%"}, 100)["gesamt"] == 0 and PR.suchen(d, {"suche": "_"}, 100)["gesamt"] == 0, "Suche nimmt % und _ wörtlich")
 pruefe(PR.suchen(d, {"person": "Ada Admin"}, 100)["gesamt"] == 1 and PR.suchen(d, {"von": "2026-12-31"}, 100)["gesamt"] == 0 and PR.suchen(d, {"bis": "2026-12-30"}, 100)["gesamt"] == 152, "Person, von, bis (Tag eingeschlossen)")
 
+# ---- 0 ist ein Wert, nicht leer
+pruefe([[PR._rein(x, 200) for x in z_] for z_ in PR.unterschied({"a": 0, "b": 30}, {"a": 30, "b": 0})] == [["a", "0", "30"], ["b", "30", "0"]], "0 steht als 0 im Protokoll", PR.unterschied({"a": 0, "b": 30}, {"a": 30, "b": 0}))
+# ---- bestehende Konten bleiben einzeln sichtbar, auch bei sehr vielen Namen
+d2 = sqlite3.connect(":memory:"); d2.row_factory = sqlite3.Row
+d2.execute("CREATE TABLE verlauf(id INTEGER PRIMARY KEY AUTOINCREMENT, zeit TEXT, wer TEXT, aktion TEXT, ziel TEXT)"); PR.spalten(d2); F2 = PR.Fehlversuche()
+for i in range(230):
+    F2.melden(d2, z(1), "erfunden%d" % i, "192.0.2.%d" % (i // 15), "")
+for i in range(40):
+    F2.melden(d2, z(2), "admin", "192.0.2.1" if i < 6 else "198.51.100.%d" % i, "Konto von Ada Admin", bekannt=True)
+r = d2.execute("SELECT adresse, anzahl, ziel FROM verlauf WHERE wer='admin'").fetchall()
+pruefe(sum(x["anzahl"] for x in r) == 40 and len(r) <= 2 and all("Ada" in x["ziel"] for x in r), "angegriffenes Konto wird genannt, Einträge begrenzt", [tuple(x) for x in r])
+
 # ---- CSV
 c = PR.csv_text(PR.suchen(d, {}, 0)["eintraege"])
 zeilen = c.split("\r\n")
 pruefe(c.startswith("\ufeffZeit;Bereich;Person;Ereignis;Betrifft;") and len(zeilen) == 154, "CSV: Kopf, alle Zeilen", (zeilen[0], len(zeilen)))
+import csv, io
+for name in ("x,=1+1,y", 'x",=1+1', "=1+1", 'a;"=1+1'):
+    t = PR.csv_text([{"zeit": z(0), "bereich": "anmeldung", "wer": name, "aktion": "A", "ziel": "", "aend": [], "anzahl": 1, "bis": None, "adresse": ""}])[1:]
+    pruefe(not any(f.lstrip('" ')[:1] in ("=", "+", "-", "@") for tr in ",;\t" for ze in csv.reader(io.StringIO(t), delimiter=tr) for f in ze if f) and not any(f.lstrip('" ')[:1] == "=" for f in t.replace(";", ",").split(",")), "CSV: keine Formel, egal welches Trennzeichen: " + name, t)
 pruefe(not any(f.lstrip('"').startswith(("=", "+", "-", "@")) for z_ in zeilen for f in z_.split(";")), "CSV: keine Formeln")
 pruefe("Rolle: Techniker → Projektleiter" in c and "30.12.2026 08:00:00" in c, "CSV: Änderungen und Zeit lesbar")
 
