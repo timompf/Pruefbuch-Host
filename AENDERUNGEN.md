@@ -5,6 +5,15 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Schaltflächen im Text (30.12.2026)
+- **Gleichmäßige Zeilen:** Schaltflächen in einem Satz (z. B. „Karte“, „Zum Vorgang“, „Foto des Zettels“, „Beleg ansehen“) sind nicht mehr höher als die Textzeile. Am Handy bleibt die Fläche zum Antippen gleich groß.
+- **Eigene Zeile:** Stehen mehrere Aktionen im Hinweis (interner Auftrag, Mail-Empfänger) oder ist es die wichtigste (Kopplungscode, „Mithören beenden“), stehen sie jetzt unter dem Text.
+- **Untereinander in einer Spalte:** „Öffnen“ bei Terminen ohne Datum, Dateien eines Schritts, Verlauf im Wiki, Wechsel im Notdienst.
+- **Plan, Blockschaltbild und Dokument:** Eine lange Überschrift bricht neben „← Zurück“ um statt darunter.
+- „Hilfe“ und die Schritte in der Auftragsübersicht sind leichter zu treffen, die Zeilen bleiben gleich hoch.
+- Tests: Der Rundgang durch alle Seiten meldet Schaltflächen, die höher als ihre Textzeile sind (`tests/layout_pruefer.py`, `tests/browser_knopf_im_text.py`).
+- Dateien: `web/app.css` und die Seiten unter `web/js` (u. a. `anlage.js`, `auftragsblatt.js`, `kern.js`, `mail.js`, `listen.js`, `notdienstseite.js`, `phasenteile.js`, `planeditor.js`, `dokumenteditor.js`, `pruefung.js`, `wiki.js`).
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

@@ -43,6 +43,6 @@ export async function auftragAblegen(auId) {
 /** Zeile für die Übersicht des Auftrags */
 export function ablageZeile(au, ed) {
   const ab = au.ablage, P_ = new Set(liste('pruefung', p => p.auftrag === au.id).map(p => p.id)), offen = liste('dokument', d => d.pruefung && P_.has(d.pruefung) && !d.fertig && !d.weg).length;
-  return `<span id="au-ablage">${ab ? `abgelegt am ${de(String(ab.zeit).slice(0, 10))} von ${esc(ab.von || '')}: ${mehrzahl((ab.dokumente || []).length, 'Dokument', 'Dokumente')}, ${mehrzahl((ab.planstand || []).length, 'Planstand', 'Planstände')}${ab.notizen ? ' (mit Notizen)' : ''}${offen ? ` · ${mehrzahl(offen, 'Dokument', 'Dokumente')} noch offen` : ''}` : 'noch nicht an der Anlage abgelegt'}</span>${ed ? ` <button class="b mini" data-a="auAblage" data-id="${esc(au.id)}">${ab ? 'Erneut ablegen …' : 'An der Anlage ablegen …'}</button>` : ''}`;
+  return `<span id="au-ablage">${ab ? `abgelegt am ${de(String(ab.zeit).slice(0, 10))} von ${esc(ab.von || '')}: ${mehrzahl((ab.dokumente || []).length, 'Dokument', 'Dokumente')}, ${mehrzahl((ab.planstand || []).length, 'Planstand', 'Planstände')}${ab.notizen ? ' (mit Notizen)' : ''}${offen ? ` · ${mehrzahl(offen, 'Dokument', 'Dokumente')} noch offen` : ''}` : 'noch nicht an der Anlage abgelegt'}</span>${ed ? ` <button class="b mini imtext" data-a="auAblage" data-id="${esc(au.id)}">${ab ? 'Erneut ablegen …' : 'An der Anlage ablegen …'}</button>` : ''}`;
 }
 A.auAblage = el => auftragAblegen(el.dataset.id);

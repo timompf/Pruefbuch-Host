@@ -23,7 +23,7 @@ function auswerten(p, zeile) {
 export function mithoerenPanel(p, a) {
   const hier = M.an && M.pid === p.id;
   return `<details class="karte mithoeren" ${hier ? 'open' : ''}><summary>Schnittstelle der Zentrale mithören ${hier ? `<span class="marke gruen">läuft (${esc(M.weg)})</span>` : ''}</summary>
-    ${hier ? `<p><label class="check"><input type="checkbox" data-c="mhLive" ${M.live ? 'checked' : ''}> Feuer-/Testalarme sofort als geprüft setzen</label> <button class="b" data-a="mhStopp">Mithören beenden</button></p>
+    ${hier ? `<div class="knopfreihe links"><label class="check"><input type="checkbox" data-c="mhLive" ${M.live ? 'checked' : ''}> Feuer-/Testalarme sofort als geprüft setzen</label><button class="b" data-a="mhStopp">Mithören beenden</button></div>
       <div class="tabelle-rahmen klein"><table class="liste eng" id="mh-liste"><tbody>${M.letzte.slice(-12).reverse().map(zeileHtml).join('')}</tbody></table></div>`
       : `<p class="mut">Liest die Protokoll-/Druckerschnittstelle (nur lesen). Profil: <b>${esc(a.profil || 'beispiel')}</b> (Anlage bearbeiten › Schnittstellenprofil).
         Direkt im Browser geht es mit Chrome oder Edge über https; sonst den Schnittstellen-Helfer „mitlesen.py“ auf diesem Rechner starten.</p>

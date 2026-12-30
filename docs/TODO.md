@@ -4,6 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
+- Schaltflächen im Text (30.12.2026, Plan `docs/superpowers/plans/2026-12-30-schaltflaechen-im-text-plan.md`, Branch `claude/project-thread-89k9mx`): umgesetzt – **Claude**, Durchsicht – **Timon**.
 - Auftragsdarstellung: Übersicht, Liste, Notizen, Abschluss, Handy (29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-auftragsdarstellung-design.md`): umgesetzt mit Version 1.32.0 – **Claude**, Durchsicht – **Timon**. Möglicher Ausbau: Dialog „Auftrag bearbeiten“ (44 Felder) gliedern.
 - Geräte wie im Geräteverzeichnis erfassen, Prüfpunkte nach Geräten (29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-geraetetabelle-design.md`): umgesetzt mit Version 1.32.0 – **Claude**, Durchsicht – **Timon**.
 - Lautsprecherverzeichnis und Nummern aus Planbildern (29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-lautsprecherverzeichnis-design.md`): umgesetzt mit Version 1.32.0 – **Claude**. Mit eigenen Plänen als JPEG und PDF am Gerät ausprobieren – **Timon**.
@@ -36,6 +37,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Leiste links (wie im Auftrag) auch für die Einstellungen? – mit dem Auftraggeber klären. (Anlage: entschieden am 25.12.2026, Reiterzeile oben.)
 - Seiten Kunde, Objekt, Anlage, möglicher Ausbau: „Liste links, Einzelheiten rechts“ für Mängel, Netzteile und Akkus, Übertragungsgeräte und Dokumente; einen Ansprechpartner einer Adresse zuordnen (neues Datenfeld) – mit dem Auftraggeber klären.
 - Barrierefreiheit, Befunde vom 25.12.2026, offen: Kontrast der kleinen Beschriftung in den Wartungsfeldern (4,37:1 hell, 4,05:1 dunkel, nötig 4,5:1; Arbeitselement, deshalb nur nach Freigabe), Kontrast der Feldrahmen (1,4:1).
+- Barrierefreiheit, Befund vom 30.12.2026, offen: Auf der Objektseite sind die Marken „4 Mängel“ und „1 Auftrag“ am PC 19 px hoch (WCAG 2.2 empfiehlt 24 px; am Handy erfüllt).
 - Barrierefreiheit, Befunde vom 25.12.2026, offen: Kontrast der Feldrahmen (1,4:1), Seitentitel im Browser immer „BMA Servicebuch“.
 - Gefunden am 25.12.2026: Wechsel aus „Nebeneinander“ auf eine Kundenseite während eines Abgleichs lässt die Seite etwa 2,5 s lang viel zu hoch (Mindesthöhe in `zeichnen()`, `web/js/app.js`); besteht auch in 1.26.0.
 - Ereignisspeicher von Notifier INSPIRE (Excel mit „Datum & Uhrzeit“, „Ereignisdetails“) im Ereignisspeicher-Import auswerten.

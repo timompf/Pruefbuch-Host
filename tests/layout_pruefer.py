@@ -75,7 +75,7 @@ def pruefe(pg):
 
 def befunde(e):
     """Anzahl der echten Befunde (Überlappung, Überlauf, abgeschnitten)."""
-    return len(e["ueber"]) + (1 if e["breit"] else 0) + len(e["abgeschnitten"]) + (len(e["raus"]) if e["dialog"] else 0) + len(e.get("abst", [])) + len(e.get("doppelt", []))
+    return len(e["ueber"]) + (1 if e["breit"] else 0) + len(e["abgeschnitten"]) + (len(e["raus"]) if e["dialog"] else 0) + len(e.get("abst", [])) + len(e.get("doppelt", [])) + len(e.get("zeilen", []))
 
 
 
@@ -197,7 +197,44 @@ def doppelte_knoepfe(pg, ausnahmen=AUSNAHMEN):
     return pg.evaluate(DOPPELT_JS, sorted(ausnahmen))
 
 
+# Schaltflächen im Text (30.12.2026): Steht ein Knopf im selben Absatz wie Text, darf er dessen Zeile nicht höher machen – sonst werden die
+# Zeilenabstände ungleich. Dafür gibt es `.b.imtext` (web/app.css); Hauptaktionen stehen in einer eigenen Zeile unter dem Text.
+ZEILEN_JS = r"""
+() => {
+  const dlg = [...document.querySelectorAll('dialog[open]')].pop(), wurzel = dlg || document.body, out = [];
+  const KN = 'button, .b, summary, a, input[type=submit], input[type=button]';
+  const block = el => { let e = el.parentElement; while (e && ['inline', 'contents'].includes(getComputedStyle(e).display)) e = e.parentElement; return e; };
+  const name = el => { let n = el.tagName.toLowerCase(); if (el.id) n += '#' + el.id; if (el.classList.length) n += '.' + [...el.classList].slice(0, 3).join('.'); return n; };
+  for (const k of wurzel.querySelectorAll(KN)) {
+    if (!dlg && k.closest('dialog')) continue;
+    if (k.closest('svg, .mehr-liste, .toast') || k.parentElement.closest(KN) || !k.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    const s = getComputedStyle(k); if (!s.display.startsWith('inline') || s.display === 'inline' && k.tagName !== 'BUTTON' || ['absolute', 'fixed'].includes(s.position) || s.float !== 'none') continue;
+    const b = block(k); if (!b) continue;
+    // nur Text derselben Zeilenfolge: ein Absatz oder Kasten dazwischen trennt; bei schlichten Verweisen nur Text neben dem Verweis (nicht nach <br>)
+    let lauf = 0, meiner = -1; const T = [], w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: n => {
+      if (n === k) { meiner = lauf; return NodeFilter.FILTER_REJECT; }
+      if (n.nodeType === 3) return NodeFilter.FILTER_ACCEPT;
+      const d = getComputedStyle(n).display; if (d === 'none') return NodeFilter.FILTER_REJECT;
+      if (d === 'inline' || d === 'contents') return n.matches('script, style, select, textarea, ' + KN) && !n.matches('a:not(.b)') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      if (!d.startsWith('inline')) lauf++; return NodeFilter.FILTER_REJECT; } });
+    for (let t; (t = w.nextNode());) if (t.nodeType === 3 && /[\p{L}\d]/u.test(t.data)) T.push([lauf, t]);
+    const q = k.getBoundingClientRect(), neben = t => { const r = document.createRange(); r.selectNodeContents(t); return [...r.getClientRects()].some(x => x.width > 1 && x.top < q.bottom - 2 && x.bottom > q.top + 2); };
+    const text = T.filter(([l, t]) => l === meiner && (k.matches('button, .b') || neben(t))).map(x => x[1].data).join('');
+    if (!text) continue;
+    const sb = getComputedStyle(b), zeile = parseFloat(sb.lineHeight) || parseFloat(sb.fontSize) * 1.2, hoch = k.getBoundingClientRect().height + parseFloat(s.marginTop) + parseFloat(s.marginBottom);
+    if (hoch > zeile + 1) out.push(`ZEILE ${name(b.parentElement || b)} > ${name(b)}: „${(k.innerText || k.getAttribute('aria-label') || '').trim().slice(0, 30)}“ (${k.dataset.a || name(k)}) ${Math.round(hoch)} px in Zeile von ${Math.round(zeile)} px, Text „${text.trim().replace(/\s+/g, ' ').slice(0, 60)}“`);
+  }
+  return [...new Set(out)];
+}
+"""
+
+
+def zeilen(pg):
+    """Schaltflächen, die im Fließtext die Zeile höher machen → Liste von Texten."""
+    return pg.evaluate(ZEILEN_JS)
+
+
 def messen(pg):
-    """Layoutprüfung und Abstände der Schaltflächen in einem Ergebnis (Feld „abst“)."""
-    e = pruefe(pg); e["abst"] = abstaende(pg); e["doppelt"] = doppelte_knoepfe(pg)
+    """Layoutprüfung, Abstände der Schaltflächen („abst“) und Schaltflächen im Text („zeilen“) in einem Ergebnis."""
+    e = pruefe(pg); e["abst"] = abstaende(pg); e["doppelt"] = doppelte_knoepfe(pg); e["zeilen"] = zeilen(pg)
     return e
