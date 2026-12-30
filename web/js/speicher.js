@@ -420,7 +420,7 @@ async function senden() {
     const paket = ausstehend(300);
     if (!paket.length) return;
     if (S.geraet) abschluesseMerken(paket);   // ein gekoppeltes Gerät reicht sie später an den Server weiter
-    const x = await api(S.umfang === 'zugewiesen' ? 'sync?umfang=zugewiesen' : 'sync', { methode: 'POST', daten: { aenderungen: paket } });   // Umfang nennen: Server nimmt dann keine Klärungsfälle an
+    const x = await api(S.umfang === 'zugewiesen' ? 'sync?umfang=zugewiesen' : 'sync', { methode: 'POST', daten: { aenderungen: paket, stand: { kennung: S.kennung, seit: S.seq } } });   // Umfang nennen: Server nimmt dann keine Klärungsfälle an
     const snap = new Map(paket.map(p => [p.id, { ...p, _snap: JSON.stringify(p.felder) }])), geaenderte = [];
     for (const e of x.ergebnisse) {
       const r = alle.get(e.id), p = snap.get(e.id); if (!r) continue;
