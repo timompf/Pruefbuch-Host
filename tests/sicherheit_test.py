@@ -44,7 +44,7 @@ class Umgebung:
         shutil.copy(ZEIT, os.path.join(self.tmp, "zeit_hilfe.py"))
         shutil.copy(os.path.join(HIER, "app_hilfe.py"), os.path.join(self.tmp, "app_hilfe.py"))
         self.hp = frei(); self.host = "http://127.0.0.1:%d" % self.hp
-        cfg = {"adresse": "127.0.0.1", "port": self.hp, "https_port": 0}
+        cfg = {"adresse": "127.0.0.1", "port": self.hp, "https_port": 0, "passwortregeln": "einfach"}
         cfg.update(einstellungen or {})
         json.dump(cfg, open(os.path.join(self.tmp, "einstellungen.json"), "w"))
         self.procs, self.ger, self.tok, self.id = {}, {}, {}, {}

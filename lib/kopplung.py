@@ -359,19 +359,12 @@ def host_hub(h, m, t, q, ich):
                                          and (nur is None or r["anlage"] in nur)]})
     if a == "schluessel" and m == "POST":      # Geheimnis zum Öffnen der Gerätedaten: nur gegen das Passwort des gebundenen Kontos (und nie für ein gesperrtes Gerät)
         x = h.json_body(4096)
-        key = ("hub", ich["hub"])
-        with S.versuche_sperre:
-            n, bis = S.versuche.get(key, (0, 0))
-            if bis > time.time():
-                raise Fehler(429, "Zu viele Fehlversuche. Bitte in einer Minute erneut versuchen.")
+        v = S.schutz_beginnen(ich["login"], h.ip(), konto=ich["id"], geraet=ich["hub"])      # gekoppeltes Gerät: gilt wie ein bekannter Browser
         g = d.execute("SELECT schluessel FROM hubgeraete WHERE id=?", (ich["hub"],)).fetchone()
         if not S.pw_pruefen(ich, str(x.get("passwort", ""))):
-            with S.versuche_sperre:
-                S.versuche[key] = (0, time.time() + 60) if n + 1 >= 5 else (n + 1, 0)
-            S.fehlversuch(ich["login"], h.ip(), ich, n + 1 >= 5, "am Gerät")
+            S.schutz_falsch(v, ich["login"], h.ip(), ich, "am Gerät")
             raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
-        with S.versuche_sperre:
-            S.versuche.pop(key, None)
+        v.gelungen()
         aus = {"r": g["schluessel"] if g else None}
         if x.get("dtoken_neu"):          # das Gerät hat (noch) kein Daten-Kennwort – nur gegen das Passwort des gebundenen Kontos
             with S.schreib_sperre:
@@ -409,8 +402,9 @@ def host_hub(h, m, t, q, ich):
         r = d.execute("SELECT * FROM benutzer WHERE id=?", (ich["id"],)).fetchone()
         if not S.pw_pruefen(r, alt):
             raise Fehler(400, "Das bisherige Passwort stimmt nicht.")
-        if len(neu) < 8 or neu == alt or neu.strip().lower() == (r["login"] or "").lower():
-            raise Fehler(400, "Das neue Passwort braucht mindestens 8 Zeichen, muss sich vom bisherigen unterscheiden und darf nicht der Anmeldename sein.")
+        if neu == alt:
+            raise Fehler(400, "Das neue Passwort muss sich vom bisherigen unterscheiden.")
+        S.passwort_pruefen(neu, r["login"], r["name"])
         n = S.anmeldungen(d, ich["id"])
         S.pw_setzen(d, ich["id"], neu, False)
         S.verlauf(ich["name"], "Passwort geändert", ich["hub_name"])
@@ -599,17 +593,13 @@ def host_offen(h, m, was):
     x = h.json_body(8192)
     if was == "anfrage" and m == "POST":
         login, pw = str(x.get("login", "")).strip(), str(x.get("passwort", ""))
-        key = (h.ip(), "anfrage:" + login.lower())
-        with S.versuche_sperre:
-            n, bis = S.versuche.get(key, (0, 0))
-            if bis > time.time():
-                raise Fehler(429, "Zu viele Fehlversuche. Bitte in einer Minute erneut versuchen.")
         b = d.execute("SELECT * FROM benutzer WHERE login=?", (login,)).fetchone()
-        if not b or not b["aktiv"] or not S.pw_pruefen(b, pw):
-            with S.versuche_sperre:
-                S.versuche[key] = (0, time.time() + 60) if n + 1 >= 5 else (n + 1, 0)
-            S.fehlversuch(login, h.ip(), b, n + 1 >= 5, "Kopplungsanfrage")
+        v = S.schutz_beginnen(login, h.ip(), konto=b["id"] if b else "")      # dieselbe Zählung wie die Anmeldung
+        passt = S.pw_pruefen(b, pw) if b and b["hash"] and b["salz"] else S.blind_rechnen(h.ip(), pw)
+        if not b or not b["aktiv"] or not passt:
+            S.schutz_falsch(v, login, h.ip(), b, "Kopplungsanfrage")
             raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
+        v.gelungen()
         abhol = secrets.token_urlsafe(24)
         with S.schreib_sperre:
             aid, st = anfrage_neu(d, b, x.get("name"), x.get("bemerkung"), abhol)

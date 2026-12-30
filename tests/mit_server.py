@@ -19,7 +19,7 @@ def main():
     shutil.copytree(BASIS, ziel, ignore=shutil.ignore_patterns(".git", "daten", ".superpowers", "__pycache__", "*.pyc"))
     port = frei()
     with open(os.path.join(ziel, "einstellungen.json"), "w", encoding="utf-8") as f:
-        json.dump({"port": port, "https_port": 0, "daten": "daten"}, f)
+        json.dump({"port": port, "https_port": 0, "daten": "daten", "passwortregeln": "einfach"}, f)
     log = open(os.path.join(tmp, "server.log"), "w")
     srv = subprocess.Popen([sys.executable, "server.py"], cwd=ziel, stdout=log, stderr=subprocess.STDOUT)
     url = "http://localhost:%d" % port
