@@ -70,7 +70,7 @@ t(N.standText(null) === '' && N.standText(undefined) === '' && N.standText(0) ==
   const h = N.html({ gruppen: M, anlagen: AL, neu: true, auId: 'a1' }), n = h.split('id="au-ablauf"')[1];
   t((n.match(/class="an-anlage/g) || []).length === 4 && n.includes('RWA &lt;4712&gt;') && !n.includes('RWA <4712>') && h.split('id="au-ablauf"')[0].includes('RWA &lt;4712&gt;'), 'HTML: ein Block je Anlage, Namen maskiert, Handyzeile mit Anlage');
   t((n.match(/data-a="auVorgang"[^>]*data-anlage="/g) || []).length === 3 && !/data-anlage="x"[^>]*data-a="auVorgang"|data-a="auVorgang"[^>]*data-anlage="x"/.test(n), '„＋“ je Anlage, nicht bei fremder', n.match(/data-a="auVorgang"[^>]*>/g));
-  t(n.includes('nicht im Auftrag') && n.includes('Noch kein Schritt') && n.includes('1 von 2 Schritten fertig'), 'Zusätze: fremd, leer, Zähler zum Vorlesen');
+  t(n.includes('nicht im Auftrag') && n.includes('Noch kein Schritt') && n.includes('1 von 2 fertig'), 'Zusätze: fremd, leer, Zähler zum Vorlesen');
   const E = [AL[0]]; t(!N.html({ gruppen: mach({ anlagen: E }), anlagen: E, auId: 'a1' }).includes('an-anlage') && mach({ anlagen: E }).map(g => g.key).join() === N.gruppen({ auId: 'a1', kette: KM, aktiv: 'phase-e2', abschnitteVon: id => AB[id], namen: NAMEN, hatDoku: true }).map(g => g.key).join(), 'eine Anlage: keine Blöcke, Reihenfolge der Kette');
   t(N.reihenfolge(M).indexOf('#/auftrag/a1/schritt-s3') < N.reihenfolge(M).indexOf('#/auftrag/a1/phase-e2/bericht'), 'Blättern folgt der Leiste'); }
 console.log(`auftragsnav: ${ok} ok, ${nok} Fehler`); if (nok) process.exit(1);

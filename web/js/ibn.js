@@ -34,7 +34,7 @@ import { kontrollBlock, klNurSetzen } from './kontrollliste.js';
 import { ibnAnlageAnsicht, melderHinweis, listeEntwurf, entwurfGruppen, listenUebernahme, ergaenzungVerwaist } from './ibnanlage.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
 import { zeitenFuer, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig, termineZeile, termineErledigen } from './vorortui.js';
-import { abschnittWahl, wahlNachfuehren, leisteNachfuehren } from './auftragsnav.js';
+import { abschnittWahl, wahlGetroffen, wahlFokus, wahlNachfuehren, leisteNachfuehren } from './auftragsnav.js';
 import { inZukunft, mangelWiderspruch } from './angaben.js';
 import { folgenHtml, zeilenListe } from './folgen.js';
 
@@ -207,6 +207,7 @@ export function ibnAnsicht(el, id, seite) {
     ${M.length ? `<div class="weiterleiste">${ix > 0 ? `<a class="b" href="#/ibn/${id}/${M[ix - 1][0]}">← Zurück</a>` : '<span></span>'}${ix < M.length - 1 ? `<a class="b primaer" href="#/ibn/${id}/${M[ix + 1][0]}">Weiter →</a>` : ''}</div>` : ''}`;
   const c = $('#iinhalt'), r = REITER[akt];
   if (r) r(c, p, a, K); else abschnitt(c, p, a, K.abschnitte.find(s => s.id === akt));
+  wahlFokus(el);
   leisteStand(p, a);      // der Abgleich mit Matrix und Messung oben kann Punkte beantwortet haben
 }
 /** Offene Punkte eines Abschnitts der Auftragsleiste (Schlüssel aus phasen.js); null: zählt nicht */
@@ -220,7 +221,7 @@ export function offenImAbschnitt(p, a, k) {
 const leisteStand = (p, a) => leisteNachfuehren($('#ph-abschnitte'), k => offenImAbschnitt(p, a, k));
 /** Abschnitt der Prüfpunkte wählen: ‹ Auswahl ›, daneben der Fortschritt über alle Abschnitte */
 const punkteWahl = (p, a, M, ix, id) => abschnittWahl({ M: M.map(([k, n]) => [k, n, offen(p, a, k)]), ix, id, basis: `#/ibn/${id}`, aktion: 'ibAbschnitt', label: 'Abschnitt der Prüfpunkte', stand: punkteStand(p, a), wort: 'beantwortet' });
-A.ibAbschnitt = el => { location.hash = `#/ibn/${el.dataset.id}/${el.value}`; };
+A.ibAbschnitt = el => { wahlGetroffen(el); location.hash = `#/ibn/${el.dataset.id}/${el.value}`; };
 /** Prüfpunkte aller Abschnitte, die oben zur Wahl stehen: { alle, offen } */
 export function punkteStand(p, a) {
   const K = katalogVon(p, a), S_ = { alle: 0, offen: 0 }, zahlVon = s => s.p.length * (s.liste ? listenEintraege(a, s.liste, p).length : 1);

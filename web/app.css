@@ -1241,8 +1241,7 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
 .an-akopf{display:flex;align-items:stretch;background:var(--grau-h)}
 .an-anl{flex:1;min-width:0;display:flex;align-items:center;gap:6px;min-height:38px;padding:5px 4px 5px 6px;border:0;background:none;color:var(--text);font:inherit;font-weight:700;text-align:left;cursor:pointer}
 .an-apf{flex:none;display:grid;color:var(--mut);transition:transform .12s ease}.an-anl[aria-expanded=true] .an-apf{transform:rotate(90deg)}
-.an-aname{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.25}.an-aname small{display:block;font-weight:400;color:var(--mut)}
-.an-zahl{flex:none;font-size:.82rem;font-weight:600;color:var(--mut);white-space:nowrap}.an-zahl.fertig{color:var(--gruen)}
+.an-aname{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.25}.an-aname small{display:block;font-weight:400;font-size:.8rem;color:var(--mut)}.an-aname small.fertig{color:var(--gruen);font-weight:600}
 .an-plus{flex:none;width:34px;border:0;border-left:1px solid var(--linie);background:none;color:var(--akzent);font:inherit;font-size:1.05rem;cursor:pointer}.an-anl:hover,.an-plus:hover{background:color-mix(in srgb,var(--text) 6%,transparent)}
 .an-schritte{padding:4px}.an-leer{margin:0;padding:6px 8px;color:var(--mut);font-size:.88rem}
 @media (prefers-reduced-motion:reduce){.an-apf{transition:none}}
@@ -1259,6 +1258,7 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
   .auftragsnav{position:fixed;top:0;bottom:0;left:0;width:min(84vw,340px);max-height:none;z-index:60;border-radius:0;border-width:0 1px 0 0;padding:10px 8px;transform:translateX(-102%);visibility:hidden;transition:transform .18s ease,visibility 0s linear .18s}
   body.nav-offen .auftragsnav{transform:none;visibility:visible;transition:transform .18s ease}
   body.nav-offen .an-schleier{display:block;position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.4)}
+  .an-wo.umbruch small{white-space:normal;overflow-wrap:anywhere}
   .an-anl,.an-plus{min-height:48px}.an-plus{width:48px}
   .an-pf{width:40px;min-height:44px}.an-name{min-height:44px}.an-abschnitte>a{padding:11px 10px 11px 46px}.an-trenner{margin-left:46px}.an-neu{min-height:44px}
 }

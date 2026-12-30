@@ -100,7 +100,7 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   const abschnitteVon = vid => { const p = P.find(x => x.id === vid); if (!p) return null; const T = PH.teilen(p.art);
     return T; };
   const NAL = einzel ? [] : anlagenDerKette(au, KE);
-  const NG = AN.gruppen({ auId: id, kette: KE, anlagen: NAL, aktiv: aktivG, abschnitt: ph ? PH.abschnittZiel(ph.art, r.abschnitt).aktiv || '' : '', reiter: r.reiter, abschnitteVon, offenVon, namen: PH.ABSCHNITT_NAMEN, hatDoku, einzel, mitAnlagen: F.auftragAnlagen(au).length > 1, notizen: NU.zahl('auftrag', id) });
+  const NG = AN.gruppen({ auId: id, kette: KE, anlagen: NAL, aktiv: aktivG, abschnitt: ph ? PH.abschnittZiel(ph.art, r.abschnitt).aktiv || '' : '', reiter: r.reiter, abschnitteVon, offenVon, letzterVon, namen: PH.ABSCHNITT_NAMEN, hatDoku, einzel, mitAnlagen: F.auftragAnlagen(au).length > 1, notizen: NU.zahl('auftrag', id) });
   AL.merken(id);
   HE.gesehenMerken(id);      // Kennzeichen „neu“ im Mein Bereich: dieser Auftrag wurde auf diesem Gerät geöffnet (sofort, nicht erst nach einem dynamischen Import)
   el.innerHTML = `<p class="pfad nurpc"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag ${esc(au.nummer || '')}</p>
@@ -128,6 +128,12 @@ const offenVon = (vid, k) => {
   const p = hol(vid), a = p && hol(p.anlage); if (!a || p.status === 'abgeschlossen' || p.status === 'abgebrochen') return null;
   if (p.art === 'aufschaltung') return k === 'checkliste' && F.ckListeVon(p) ? F.ckStand(p).flatMap(g => g.punkte).filter(x => !x.an).length : null;
   return p.status !== 'laufend' ? null : F.ibnArt(p.art) ? IB.offenImAbschnitt(p, a, k) : PR.offenImAbschnitt(p, a, k);
+};
+
+/** Letzter Schritt eines Abschnitts mit mehreren Schritten (Prüfschritte der Wartung, Prüfpunkte der Inbetriebnahme): dort beginnt das Blättern rückwärts */
+const letzterVon = (vid, k) => {
+  const p = hol(vid), a = p && hol(p.anlage); if (!a || p.status !== 'laufend' || k !== 'schritte' && k !== 'pruefpunkte') return null;
+  return (k === 'schritte' ? PR.schritte(p, a).filter(s => s[0] !== 'maengel' && s[0] !== 'abschluss') : IB.reiter(p, a).filter(x => x[2] === 'Prüfpunkte')).at(-1)?.slice(0, 2) || null;
 };
 
 /** Name der Stelle, an der man gerade ist – steht an einer dort eingetragenen Notiz („Netzteile und Akkus“) */
@@ -293,7 +299,7 @@ function ohneAuftrag(el, reiter, abschnitt, eigen = null) {
   const ph = { id: vid, quelle, art: PH.phasenArt(e, quelle), titel: e.titel || '', datum: e.datum || (e.tage || [])[0] || '', status: e.status || '', techniker: e.techniker || '', anlage: e.anlage || '', nr: 1 };
   const a = hol(e.anlage), o = a?.objekt ? hol(a.objekt) : null, zu = ['abgeschlossen', 'abgebrochen'].includes(e.status), T = PH.teilen(ph.art), stand = K.phasenStand(ph), name = PH.reiterName(ph);
   const klein_ = [quelle === 'pruefung' && e.quartal ? `Q${e.quartal}/${e.jahr}` : '', quelle === 'einsatz' ? e.titel : '', de(ph.datum)].filter(Boolean).join(' · ');
-  const z = PH.abschnittZiel(ph.art, abschnitt), NG = AN.gruppen({ auId: '-', kette: [{ id: vid, art: ph.art, name, stand, vorgang: vid }], aktiv: 'phase-' + vid, abschnitt: z.aktiv || '', abschnitteVon: () => T, offenVon, namen: PH.ABSCHNITT_NAMEN }).filter(g => g.key === 'phase-' + vid);
+  const z = PH.abschnittZiel(ph.art, abschnitt), NG = AN.gruppen({ auId: '-', kette: [{ id: vid, art: ph.art, name, stand, vorgang: vid }], aktiv: 'phase-' + vid, abschnitt: z.aktiv || '', abschnitteVon: () => T, offenVon, letzterVon, namen: PH.ABSCHNITT_NAMEN }).filter(g => g.key === 'phase-' + vid);
   EINZEL = true; MIT_NEU = false; AL.merken('-');
   el.innerHTML = `<p class="pfad nurpc"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Vorgang ohne Auftrag</p>
     <div class="titelzeile auftragsseite-titel"><h1>${seitenName(`${esc(name)} <small class="mut">${esc(klein_)}</small>`, { titel: name, unter: [F.vertragskundeVon(a)?.name, o?.name].filter(Boolean).join(' · '), zu: '#/vorgaenge', zuText: 'Vorgänge' })}</h1><div class="knopfreihe">${zu ? '' : voKnopf(quelle, vid)}</div></div>

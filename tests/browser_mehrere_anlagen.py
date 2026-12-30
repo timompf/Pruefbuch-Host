@@ -59,7 +59,7 @@ try:
         A2 = '#au-ablauf .an-anlage[data-anlage="a2"]'; namen = lambda sel: [x.strip() for x in pg.locator(sel).all_text_contents()]
         n = pg.evaluate("[...document.querySelectorAll('#au-ablauf > *')].map(x => x.dataset.anlage || x.dataset.gruppe?.replace(/schritt-(?!abschluss).*/, 'schritt') || x.id)")
         L.pruefe(n == ["uebersicht", "arbeiten", "a1", "a2", "dokumente", "schritt-abschluss", "al-neu"], "Leiste: Anlagen als obere Ebene zwischen Arbeiten und Dokumentation", n); bild(pg, "uebersicht")
-        L.pruefe(namen('#au-ablauf .an-anlage[data-anlage="a1"] .al-name') == ["Inbetriebnahme", "Übergabe an den Betreiber"] and namen(A2 + " .al-name") == ["Inbetriebnahme"] and "0/2" in pg.inner_text('#au-ablauf .an-anlage[data-anlage="a1"] .an-anl'), "Schritte stehen unter ihrer Anlage, mit Zähler")
+        L.pruefe(namen('#au-ablauf .an-anlage[data-anlage="a1"] .al-name') == ["Inbetriebnahme", "Übergabe an den Betreiber"] and namen(A2 + " .al-name") == ["Inbetriebnahme"] and "0 von 2" in pg.inner_text('#au-ablauf .an-anlage[data-anlage="a1"] .an-anl'), "Schritte stehen unter ihrer Anlage, mit Zähler")
         K = lambda k: namen('#au-phasen [data-karte="%s"] tbody a' % k)
         L.pruefe(K("a1") == ["Inbetriebnahme", "Übergabe an den Betreiber"] and K("a2") == ["Inbetriebnahme"] and K("") == ["Arbeiten", "Dokumentation", "Abschluss"] and pg.locator("#au-phasen th", has_text="Anlage").count() == 0, "Übersicht: je Anlage eine Karte, ganzer Auftrag getrennt", (K("a1"), K("a2"), K("")))
         pg.click(A2 + " .an-plus"); L.pruefe(pg.input_value("#vg-anlage") == "a2", "„＋“ in der Leiste belegt die Anlage vor"); pg.keyboard.press("Escape"); zu(pg)

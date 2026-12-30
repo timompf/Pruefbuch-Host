@@ -14,7 +14,7 @@ W = {"datum": "2026-12-10", "tage": ["2026-12-10"], "techniker": ["Ada Admin"], 
 AU = lambda i, a, **f: E(i, "auftrag", {"anlage": a, "anlagen": [a], "nummer": i.upper(), "titel": "Service", "datum": "2026-12-01", "status": "Beauftragt", "positionen": [], **f})
 U = aufbauen(weitere=(
     *(E("b%d" % n, "anlage", {**AN, "name": "BMZ %d" % n, "anr": "480%d" % n}) for n in range(1, 7)),
-    AU("aw", "b1"), AU("ai", "b2", intern=True), AU("ae", "b3"),
+    AU("aw", "b1"), E("bm", "anlage", {**AN, "typ": "EMA", "name": "EMZ", "anr": "4900"}), AU("am", "bm"), E("pm", "pruefung", {**W, "anlage": "bm", "auftrag": "am", "art": "Wartung"}), AU("ai", "b2", intern=True), AU("ae", "b3"),
     E("pw", "pruefung", {**W, "anlage": "b1", "auftrag": "aw", "art": "Wartung"}),
     E("pi", "pruefung", {**W, "anlage": "b2", "auftrag": "ai", "art": "Inspektion", "quartal": 1}),
     E("po", "pruefung", {**W, "anlage": "b4", "art": "Wartung"}),
@@ -62,6 +62,15 @@ try:
         geh("#/auftrag/ai/phase-pi/melder", "#pp-abschnitt"); t = pg.locator("#pp-abschnitt option:checked").text_content()
         L.pruefe(t.endswith("Melderprüfung") and pg.evaluate(STAND, "schritte") == " · %d offen" % pg.evaluate(OFFEN), "Inspektion im 1. Quartal: Melder sind noch keine Pflicht und zählen nicht", t)
         geh("#/auftrag/-/phase-po", "#pp-abschnitt"); L.pruefe(pg.evaluate(STAND, "schritte") == " · %d offen" % pg.evaluate(OFFEN) and pg.evaluate(SPALTEN) == 0, "Wartung ohne Auftrag: derselbe Aufbau")
+        # Zahlen auf der Seite laufen mit, ohne Neuzeichnen
+        geh(S1 + "punkte", "#pinhalt details.block"); Z = "document.querySelector('#pinhalt details.block:last-of-type > summary .mut').textContent"; v = pg.evaluate(Z)
+        pg.locator("#pinhalt details.block").last.locator("select[data-c=prPunkt]").last.select_option("Geprüft"); n = pg.evaluate(Z)
+        L.pruefe(int(n.split("/")[0]) == int(v.split("/")[0]) + 1, "Prüfpunkte: Zähler in der Überschrift des Blocks zählt mit", [v, n])
+        geh("#/auftrag/am/phase-pm/abschluss", "#absf"); pg.select_option('#absf [data-k="zustand"]', index=1); ruhe(pg); f = pg.locator("#zu-ema-hinw, [data-zusatz=abschluss] input, [data-zusatz=abschluss] textarea").first
+        f.fill("keine"); f.blur(); ruhe(pg); L.pruefe(pg.evaluate(STAND, "abschluss") == " ✓" and "Abschluss:" not in pg.inner_text("#noch-offen"), "Abschluss: Liste „Noch offen“ und Leiste stimmen nach einem Zusatzfeld überein", [pg.evaluate(STAND, "abschluss"), pg.inner_text("#noch-offen")])
+        # Tastatur: nach dem Wechsel bleibt der Fokus auf der Wahl; mit der Maus gewählt, beginnt er am Inhalt
+        geh(S1 + "kopf", "#pp-abschnitt"); pg.focus("#pp-abschnitt"); pg.keyboard.press("2"); pg.wait_for_function("() => location.hash.endsWith('/punkte')"); ruhe(pg)
+        L.pruefe(pg.evaluate("document.activeElement?.id") == "pp-abschnitt", "Tastatur: Fokus bleibt nach dem Wechsel auf der Wahl", pg.evaluate("document.activeElement?.outerHTML.slice(0, 80)"))
         # Übrige Vorgänge
         geh("#/auftrag/ae/phase-eau/checkliste", "#ph-checkliste"); n = pg.locator("#ph-checkliste input[type=checkbox]:not(:checked)").count()
         L.pruefe(n > 5 and pg.evaluate(STAND, "checkliste") == " · %d offen" % n, "Aufschaltung: offene Punkte der Checkliste in der Leiste", [n, pg.evaluate(STAND, "checkliste")])
@@ -85,6 +94,8 @@ try:
             pg.evaluate("document.activeElement.blur()"); pg.wait_for_selector("#wechsel:not([hidden]) .wz-vor:not([hidden])"); weg.append(pg.inner_text("#wechsel .wz-vor")); h = pg.evaluate("location.hash")
             pg.click("#wechsel .wz-vor"); pg.wait_for_function("h => location.hash !== h", arg=h); ruhe(pg); pg.wait_for_timeout(150)
         L.pruefe(weg == ["Prüfpunkte ›", "Melderprüfung ›", "Netzteile und Akkus ›", "Steuergruppen ›", "Bauliche Änderungen ›", "Mängel ›"], "Handy: „›“ geht durch alle Prüfschritte, danach zu den Mängeln", weg)
+        zur = pg.inner_text("#wechsel .wz-zurueck"); pg.click("#wechsel .wz-zurueck"); pg.wait_for_selector("#pp-abschnitt"); ruhe(pg)
+        L.pruefe(zur == "‹ Bauliche Änderungen" and pg.evaluate("location.hash") == S1 + "bau", "Handy: „‹“ von den Mängeln zurück in den letzten Prüfschritt", [zur, pg.evaluate("location.hash")])
         geh("#/auftrag/ae/phase-pn/pruefpunkte", "#pp-abschnitt"); pg.wait_for_timeout(200); z = pg.locator("#pp-abschnitt option").nth(1).text_content()
         L.pruefe(pg.inner_text("#wechsel .wz-vor").removesuffix(" ›") in z, "Handy, Inbetriebnahme: „›“ geht zum nächsten Abschnitt der Prüfpunkte", [pg.inner_text("#wechsel .wz-vor"), z])
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
