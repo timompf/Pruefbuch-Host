@@ -28,7 +28,7 @@ export function gruppen({ auId = '', kette = [], aktiv = '', abschnitt = '', rei
     : [['uebersicht', 'Übersicht'], ['notizen', 'Notizen'], ...(hatDoku ? [] : [['dokumente', 'Dokumente']]), ['plaene', 'Pläne'], ['termine', 'Termine']], 'reiter');
   const arbeiten = s => leiste('arbeiten', s?.name || 'Arbeiten', `${basis}/bericht`, mitAnlagen ? [...ARBEITEN, ['anlagen', 'Je Anlage']] : ARBEITEN, 'reiter', s ? { stand: s.stand, art: s.art, zeichen: STAND_ZEICHEN[s.stand] || '○' } : {});
   const schritt = s => {
-    const key = schrittReiter(s), z = { stand: s.stand, art: s.art, zeichen: STAND_ZEICHEN[s.stand] || '○' };
+    const key = schrittReiter(s), z = { stand: s.stand, art: s.art, zeichen: STAND_ZEICHEN[s.stand] || '○', ...(s.ort ? { ort: s.ort } : {}) };
     if (s.art === 'arbeiten') return arbeiten(s);
     const T = s.stand !== 'fehlt' && s.vorgang ? abschnitteVon(s.vorgang) : null, an = key === aktiv;
     if (!T) return { key, name: s.name, href: `${basis}/${schrittZiel(s)}`, aktiv: an, liste: '', abschnitte: [], ...z };
@@ -67,9 +67,9 @@ export function html({ gruppen: G = [], merk = {}, neu = false, auId = '' } = {}
   const k = kopf(G);
   const teile = G.map((g, i) => {
     const auf = offen(g, merk), mit = g.abschnitte.length > 0, lid = g.liste || `an-ab-${i}`;
-    const blatt = !mit && g.aktiv, titel = g.stand ? `${g.name} – ${STAND_TEXT[g.stand] || g.stand}` : g.name;
+    const blatt = !mit && g.aktiv, titel = g.stand ? `${g.name}${g.ort ? `, ${g.ort}` : ''} – ${STAND_TEXT[g.stand] || g.stand}` : g.name;
     const kopfLink = `<a href="${esc(g.href)}" data-reiter="${esc(g.key)}" class="an-name${g.aktiv ? ' aktiv' : ''}"${g.stand ? ` data-stand="${esc(g.stand)}" data-art="${esc(g.art)}"` : ''}${mit ? '' : ' data-lin="1"'}${blatt ? ' aria-current="page"' : ''} title="${esc(titel)}"${g.stand ? ` aria-label="${esc(titel)}"` : ''}>`
-      + `${g.zeichen ? `<span class="al-z" aria-hidden="true">${esc(g.zeichen)}</span>` : ''}<span class="al-name">${esc(g.name)}</span></a>`;
+      + `${g.zeichen ? `<span class="al-z" aria-hidden="true">${esc(g.zeichen)}</span>` : ''}<span class="al-name">${esc(g.name)}${g.ort ? `<small class="an-ort">${esc(g.ort)}</small>` : ''}</span></a>`;
     const pf = mit ? `<button type="button" class="an-pf" data-a="navKlappen" data-gruppe="${esc(g.key)}" aria-expanded="${auf}" aria-controls="${esc(lid)}" aria-label="${esc(g.name)} ${auf ? 'einklappen' : 'aufklappen'}">${auf ? '▾' : '▸'}</button>` : '<span class="an-pf leer" aria-hidden="true"></span>';
     let trenner = false;
     const ab = mit ? `<div class="an-abschnitte" id="${esc(lid)}"${auf ? '' : ' hidden'}>${g.abschnitte.map(a => {

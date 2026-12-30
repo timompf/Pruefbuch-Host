@@ -1211,6 +1211,13 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
 #au-schritte .sc-zeile{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 8px;border:1px solid var(--linie);border-radius:6px;background:var(--flaeche)}
 #au-schritte .sc-zeile>.check{flex:1 1 auto;min-width:0;margin:0}#au-schritte .sc-knoepfe{display:flex;gap:4px;flex:none}
 #au-schritte .sc-weitere>summary{cursor:pointer;color:var(--mut);padding:4px 0}
+/* Mehrere Anlagen im Auftragsdialog (30.12.2026): Liste der weiteren Anlagen, je Schritt ein Haken je Anlage in einer eigenen Zeile */
+#au-schritte .sc-zeile{flex-wrap:wrap}#au-schritte .sc-zeile>.check{flex:1 1 0}#au-schritte .sc-zeile[hidden]{display:none}#au-schritte .sc-anlagen{flex:1 0 100%;padding-left:26px}#au-schritte .sc-anlagen:empty{display:none}
+#au-schritte .sc-anlagen>span{display:flex;flex-wrap:wrap;gap:2px 16px}#au-schritte .sc-anlagen .check{margin:0;min-width:0;overflow-wrap:anywhere}#au-schritte .sc-zeile:has(>.check [data-schritt]:not(:checked)) .sc-anlagen{display:none}
+.au-weitere{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}.au-weitere:empty{display:none}
+.au-weitere>li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border:1px solid var(--linie);border-radius:7px;background:var(--flaeche)}.au-weitere>li>span{min-width:0;overflow-wrap:anywhere}#au-anlageplus{align-self:flex-start;justify-self:start;width:fit-content;margin-top:6px}
+.an-name .an-ort{display:block;font-weight:400;font-size:.8em;color:var(--mut);overflow:hidden;text-overflow:ellipsis}
+@media(max-width:700px){.au-weitere .b,#au-anlageplus{min-height:44px;min-width:44px}}
 /* Navigationsleiste links im Auftrag (Entwurf 2026-12-20-vorgangsnavigation-design.md); am Handy Schublade mit ☰ */
 .auftragsseite.mit-nav{display:grid;grid-template-columns:minmax(200px,236px) minmax(0,1fr);gap:14px;align-items:start}
 .au-rechts{min-width:0}.an-handy,.an-schleier{display:none}
@@ -1714,6 +1721,7 @@ table.nd-jahr{border-collapse:collapse;table-layout:fixed;width:100%;min-width:1
 .ja-anlage>.knopfreihe{margin-top:10px}
 .ja-tabellen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
 @media(max-width:700px){.zuw-zeile .b,#au-anlagen li.mit-zuw .b{min-height:44px;min-width:44px}.ja-tabellen{grid-template-columns:1fr}}
+@media(max-width:700px){#au-anlagen li.mit-zuw{grid-template-columns:minmax(0,1fr)}}
 
 /* ===== Auftragsdarstellung (29.12.2026, Entwurf 2026-12-29-auftragsdarstellung-design.md) ===== */
 /* Ein Stand, eine Farbe: „läuft“ ist überall blau, Rot heißt überfällig, Mangel oder dringend */

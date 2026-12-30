@@ -5,6 +5,13 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Mehrere Anlagen je Auftrag (30.12.2026)
+- **Schon beim Anlegen:** „Auftrag anlegen“ und „Auftrag bearbeiten“ haben „＋ Weitere Anlage“. Bisher ließ sich dort nur eine Anlage wählen. Anlagen desselben Objekts und Kunden stehen im Suchfenster oben, auch ohne Wartungsvertrag.
+- **Schritte je Anlage:** Bei mehreren Anlagen wird je Schritt angehakt, für welche er gilt; jede Anlage bekommt ihren eigenen Schritt. Leiste, „Als Nächstes“ und Abschluss nennen die Anlage dazu.
+- **„＋ Anlage“ ist in der Übersicht des Auftrags immer sichtbar.** Bei nur einer Anlage lag der Knopf im zugeklappten Bereich „Auftragsdaten“. Ab zwei Anlagen hat jede Zeile „＋ Schritt“.
+- **Behoben:** Den Knopf „＋ Anlage“ sahen auch Konten, die Aufträge nicht ändern dürfen; der Server lehnte die Änderung dann ab. Geplante Schritte bleiben bei ihrer Anlage, wenn eine weitere dazukommt, und entfallen, wenn ihre Anlage aus dem Auftrag genommen wird.
+- Dateien: `web/js/anlage.js`, `web/js/schritte.js`, `web/js/auftragsbuch.js`, `web/js/auftrag.js`, `web/js/auftragsnav.js`, `web/js/kette.js`, `web/js/suchwahl.js`, `web/app.css`, `web/wiki.json`; Test `tests/browser_mehrere_anlagen.py`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

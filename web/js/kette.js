@@ -137,7 +137,7 @@ export function pruefliste({ kette: KE = [], aufgaben = [], tageOhneStunden = []
   const L = [], G = { gruppe: 'arbeit', knopf: 'Öffnen' };
   for (const s of (KE || []).filter(x => x && x.art !== 'arbeiten' && x.art !== 'abschluss')) {
     const ziel = s.art === 'doku' ? 'dokumente' : s.vorgang && s.stand !== 'fehlt' ? 'phase-' + s.vorgang : 'schritt-' + s.id, ok = s.stand === 'fertig';
-    L.push({ art: s.art === 'doku' ? 'doku' : 'schritt', ok, text: ok ? `${s.name}: abgeschlossen` : `${s.name}: ${s.art === 'doku' && s.stand !== 'revision' ? 'noch nicht fertig' : STAND_NAMEN[s.stand] || s.stand}`, ziel, gruppe: 'schritte', titel: s.name, zusatz: s.stand === 'revision' ? 'nach der Abnahme prüfen, ob sie noch stimmt' : STAND_NAMEN[s.stand] || '', knopf: 'Öffnen' });
+    L.push({ art: s.art === 'doku' ? 'doku' : 'schritt', ok, text: ok ? `${s.name}: abgeschlossen` : `${s.name}: ${s.art === 'doku' && s.stand !== 'revision' ? 'noch nicht fertig' : STAND_NAMEN[s.stand] || s.stand}`, ziel, gruppe: 'schritte', titel: s.name, zusatz: s.stand === 'revision' ? 'nach der Abnahme prüfen, ob sie noch stimmt' : [s.ort, STAND_NAMEN[s.stand]].filter(Boolean).join(' · '), knopf: 'Öffnen' });
   }
   if (!L.some(x => x.art === 'schritt')) L.unshift({ art: 'schritt', ok: true, text: 'Keine offenen Schritte', ziel: '' });
   if (!L.some(x => x.art === 'doku')) L.push({ art: 'doku', ok: true, text: 'Keine Dokumentation vorgesehen', ziel: 'dokumente' });

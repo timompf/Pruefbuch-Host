@@ -4,6 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
+- Mehrere Anlagen je Auftrag beim Anlegen, Schritte je Anlage (30.12.2026, Branch `claude/project-thread-as17rj`) – **Claude**, Durchsicht – **Timon**.
 - Auftragsdarstellung: Übersicht, Liste, Notizen, Abschluss, Handy (29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-auftragsdarstellung-design.md`): umgesetzt mit Version 1.32.0 – **Claude**, Durchsicht – **Timon**. Möglicher Ausbau: Dialog „Auftrag bearbeiten“ (44 Felder) gliedern.
 - Geräte wie im Geräteverzeichnis erfassen, Prüfpunkte nach Geräten (29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-geraetetabelle-design.md`): umgesetzt mit Version 1.32.0 – **Claude**, Durchsicht – **Timon**.
 - Lautsprecherverzeichnis und Nummern aus Planbildern (29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-lautsprecherverzeichnis-design.md`): umgesetzt mit Version 1.32.0 – **Claude**. Mit eigenen Plänen als JPEG und PDF am Gerät ausprobieren – **Timon**.

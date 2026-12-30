@@ -17,7 +17,7 @@ try:
         b, pg = browser(U, p)
         # 12.12.2026: die Karte „Verknüpft“ ist in der Phasenliste aufgegangen (gleiche Vorgänge, gleiche Aktion) – Anlage steht als Spalte
         pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-phasen")
-        L.pruefe(pg.locator("#au-verknuepft").count() == 0 and pg.locator('[data-a="auVorgang"]').count() == 1, "Übersicht: eine Liste der Vorgänge (Phasen), ein Knopf zum Anlegen")
+        L.pruefe(pg.locator("#au-verknuepft").count() == 0 and pg.locator('[data-a="auVorgang"]:not([data-anlage])').count() == 1 and pg.locator('#au-anlagen [data-a="auVorgang"][data-anlage]').count() == 2, "Übersicht: eine Liste der Vorgänge (Phasen), ein Knopf zum Anlegen, dazu je Anlage einer (30.12.2026)")
         L.pruefe(pg.locator('#au-phasen tr[data-anlage="a1"]').inner_text().count("Inbetriebnahme") == 1 and "4711" in pg.locator('#au-phasen tr[data-anlage="a1"] td').nth(1).inner_text(), "IBN mit Anlage 1 (Spalte Anlage bei mehreren Anlagen)", pg.inner_text("#au-phasen"))
         L.pruefe("Unterweisung" in pg.locator('#au-phasen tr[data-anlage="a2"]').inner_text() and "09.12.2026" in pg.locator('#au-phasen tr[data-anlage="a2"]').inner_text(), "Unterweisung mit Anlage 2 und Datum")
         pg.click('#au-phasen [data-vg="eu1"]'); warte(pg, "location.hash.includes('/phase-eu1')"); L.gut("Klick öffnet den Vorgang als Phasenreiter")
