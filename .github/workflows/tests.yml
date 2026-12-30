@@ -34,7 +34,7 @@ jobs:
         run: bash tests/alle.sh
       - name: Protokolle
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with: { name: testprotokolle, path: tests/ergebnisse/ }
   browser:
     name: Browsertests
@@ -58,10 +58,10 @@ jobs:
         run: PARALLEL=2 bash tests/alle.sh --nur-browser
       - name: Protokolle
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with: { name: browserprotokolle, path: tests/ergebnisse/ }
       - name: Protokolle wackeliger Tests (erster, roter Versuch)
         # 20.12.2026: ohne dieses Protokoll ließ sich die Ursache eines erst im 2. Versuch grünen Tests nicht finden
         if: success() && hashFiles('tests/ergebnisse/*.1.log') != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with: { name: wackelig, path: "tests/ergebnisse/*.1.log", retention-days: 14 }
