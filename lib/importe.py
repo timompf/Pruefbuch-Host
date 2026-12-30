@@ -7,7 +7,7 @@ Melderquellen (liefern eine Tabelle für die vorhandene Melder-Import-Vorschau):
   Notifier Export (Tabulator-Text, „.xls“) · Notifier Datenbank (.mdb) · Notifier Inspire Export (.zip, zusätzlich Teilnehmer, Geräte, Akkus)
 Erkannt wird immer am Inhalt, nie am Dateinamen. Was nicht eindeutig zuordenbar oder fehlerhaft ist, wird gekennzeichnet und nicht still verworfen.
 """
-import re, json, hashlib, io, zipfile
+import re, json, hashlib, io, struct, zipfile
 from datetime import datetime
 import xml.etree.ElementTree as ET
 
@@ -911,6 +911,9 @@ def melderquelle(b: bytes, name=""):
             P = notifier_mdb(b)
         except mdb.MdbFehler as e:
             raise ImportFehler(str(e))
+        except (struct.error, IndexError, KeyError, ValueError, TypeError, OverflowError, RecursionError, AttributeError):
+            # Zeiger ins Leere, Spalten ohne Namen, Text statt Zahl: die Datei ist beschädigt – klare Meldung statt „Interner Fehler“
+            raise ImportFehler(mdb.BESCHAEDIGT)
         if not P:
             raise ImportFehler("Die Notifier-Datenbank enthält keine Melder.")
         return P
