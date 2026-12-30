@@ -601,7 +601,7 @@ def _sicht_rechnen(d, ich, geraet=None):
             x = _json(r["d"], {})
             tech = x.get("techniker")
             techs = tech if isinstance(tech, list) else [tech]
-            if any(isinstance(t, str) and ST.schluessel(t) in namen for t in techs) and (x.get("status") == "laufend" or von <= str(x.get("datum") or "") <= bis):
+            if any(isinstance(t, str) and ST.schluessel(t) in namen for t in techs) and (x.get("status") == "laufend" or x.get("datum") and str(x["datum"]) <= bis and max(str(x["datum"]), str(x.get("bisDatum") or "")) >= von):   # mehrtägig: bis zum letzten Tag
                 nahe.add(r["anlage"])
         # offene Aufträge und offene Einsätze mit mir als Techniker (Spec C, Abschluss-Review): ihre Anlagen gehören dazu, unabhängig vom Datum
         mein = lambda t: isinstance(t, str) and ST.schluessel(t) in namen

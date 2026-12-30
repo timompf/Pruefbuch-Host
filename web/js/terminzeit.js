@@ -4,6 +4,7 @@ import { $, $$, esc, de, heute, felder, bestaetigen, mehrzahl, komma, jahrVon, q
 import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as N from './notdienst.js';
+import { anleitungA } from './wiki.js';
 import * as PE from './personen.js';
 import * as TP from './terminplan.js';
 import { letzterTag, abwesend, artenOrdnen, artText, artenVon, bisFrage } from './terminarten.js';
@@ -17,6 +18,8 @@ export function terminZeit(t) {
   if (!t?.datum) return '';
   return `${de(t.datum)}${letzterTag(t) > t.datum ? ' bis ' + de(t.bisDatum) : ''}${t.zeit ? ' ' + zeitBereich(t.zeit, t.bis) : ''}`;
 }
+/** wie terminZeit(), als HTML: Die Uhrzeit bricht nicht um */
+export const terminZeitHtml = t => !t?.datum ? '<i class="mut">ohne Datum</i>' : `${esc(terminZeit({ ...t, zeit: '' }))}${t.zeit ? ` <span class="tz-uhr">${esc(zeitBereich(t.zeit, t.bis))}</span>` : ''}`;
 const laeuftUeber = t => letzterTag(t) > t.datum;
 /** Nächster Tag eines offenen Termins ab heute mit seiner Uhrzeit → { ...t, datum, zeit, bis }; eintägige Termine und vergangene unverändert */
 export function amNaechstenTag(t, E = arbeitsEinstellung()) {
@@ -42,7 +45,7 @@ function pflichtSetzen(el, an) {
   if (an) { o?.remove(); if (!s.firstChild.data.includes('*')) s.firstChild.data = s.firstChild.data.trim() + ' *'; }
   else { s.firstChild.data = s.firstChild.data.replace(' *', '').trim() + ' '; if (!o) s.firstChild.after(Object.assign(document.createElement('small'), { className: 'opt', textContent: 'optional' })); }
 }
-const zeitFelder = k => `<label class="feld"><span>Tag *</span><input type="date" class="${k}-datum"></label><label class="feld"><span>Letzter Tag <small class="opt">optional</small></span><input type="date" class="${k}-bisdatum"></label>
+const zeitFelder = k => `<label class="feld"><span>Tag *</span><input type="date" class="${k}-datum" aria-required="true"></label><label class="feld"><span>Letzter Tag <small class="opt">optional</small></span><input type="date" class="${k}-bisdatum"></label>
   <label class="feld"><span>Uhrzeit von <small class="opt">optional</small></span><input type="time" class="${k}-von"></label><label class="feld"><span>Uhrzeit bis <small class="opt">optional</small></span><input type="time" class="${k}-bis"></label>`;
 
 /** pre = Vorsatz der Feldkennungen; w = Werte; t = bestehender Termin oder null; ort = 'anlage' | 'eigen'; artTyp = 'wahl' | 'liste';
@@ -54,7 +57,7 @@ export function terminTeil(pre, w, { t = null, ort = 'anlage', artTyp = 'wahl', 
   const weitere = v => `<div class="tz-art"><label class="feld"><span>Weitere Art</span>${artTyp === 'liste' ? `<input class="tz-weitere" list="${pre}art-l" maxlength="200" value="${esc(v)}">`
     : `<select class="tz-weitere"><option value="">– bitte wählen –</option>${[...new Set([...arten, v].filter(Boolean))].map(a => `<option ${a === v ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>`}</label><button type="button" class="b tz-artweg" aria-label="Diese Art entfernen">×</button></div>`;
   const artHtml = `<div class="tz-arten">${felder([['art', 'Art', artTyp, { werte: arten, pflicht: true }]], w, pre)}${artenVon(w).slice(1).map(weitere).join('')}<button type="button" class="b klein tz-artplus">＋ Weitere Art</button></div>`;
-  const zeitHtml = `<h3 class="tz-titel">Zeit</h3><div class="raster tz-zeit">${felder([['datum', 'Erster Tag', 'datum', { pflicht: true }], ['bisDatum', 'Letzter Tag', 'datum', { optional: true }], ['zeit', 'Uhrzeit von', 'zeit', { optional: true }], ['bis', 'Uhrzeit bis', 'zeit', { optional: true }]], w, pre)}</div><div class="tz-plan"></div>`;
+  const zeitHtml = `<div class="tz-kopf"><h3>Zeit</h3>${anleitungA('bedienung-termine')}</div><div class="raster tz-zeit">${felder([['datum', 'Erster Tag', 'datum', { pflicht: true }], ['bisDatum', 'Letzter Tag', 'datum', { optional: true }], ['zeit', 'Uhrzeit von', 'zeit', { optional: true }], ['bis', 'Uhrzeit bis', 'zeit', { optional: true }]], w, pre)}</div><div class="tz-plan"></div>`;
   const folgeHtml = `<div class="tz-folgen"><h3 class="tz-titel">Folgetermine <small class="opt">optional</small></h3>
     ${gruppe.length > 1 ? `<ol class="tz-gruppe">${gruppe.map(x => `<li${x.id === t.id ? ' aria-current="true"' : ''}>${esc(terminZeit(x) || 'ohne Datum')}${x.id === t.id ? ' (dieser Termin)' : x.erledigt ? ' (erledigt)' : ''}</li>`).join('')}</ol>` : ''}
     <ul class="tz-folge"></ul><button type="button" class="b klein tz-folgeplus">＋ Folgetermin</button></div>`;
@@ -69,7 +72,7 @@ export function terminTeil(pre, w, { t = null, ort = 'anlage', artTyp = 'wahl', 
     const tech = wert(d, 'techniker'), ende = letzterTag(r); if (!tech || !r.datum) return () => '';
     const s = PE.schluessel(tech), L = liste('termin', x => x.datum && !x.erledigt && x.id !== t?.id && x.techniker && x.datum <= ende && letzterTag(x) >= r.datum && PE.schluessel(x.techniker) === s);
     return x => TP.belegt(L, { techniker: tech, tag: x.tag, von: x.von, bis: x.bis }, E, PE.schluessel)
-      .map(b => `<span>⚠ Auch eingetragen: ${esc([zeitBereich(b.von, b.bis), artText(b.t)].filter(Boolean).join(' '))}${hol(b.t.anlage) ? ', ' + esc(F.anlageTitel(hol(b.t.anlage), true)) : b.t.titel ? ', ' + esc(b.t.titel) : ''}</span>`).join('');
+      .map(b => `<span>⚠ Auch eingetragen: ${esc([zeitBereich(b.von, b.bis), hol(b.t.anlage) ? `${artText(b.t)}, ${F.anlageTitel(hol(b.t.anlage), true)}` : b.t.titel || artText(b.t)].filter(Boolean).join(' '))}</span>`).join('');
   }
   const inhalt = (x, r, hin) => {
     const n = TP.tagKurz(x.tag), v = TP.vorgabeTag(r, x.tag, E), h = x.an ? hin(x) : '';

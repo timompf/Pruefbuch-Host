@@ -22,7 +22,7 @@ Stand 30.12.2026. Auftrag des Auftraggebers vom selben Tag, Entwurf mit Bildern 
 - `tg_<JJJJMMTT>`: Abweichung eines Tages, `{ frei: true }` oder `{ von, bis }`. Je Tag ein Feld, damit zwei Geräte verschiedene Tage ändern können.
 - `weitereArten`: Liste. `art` bleibt die führende Art; ● Wartung oder Inspektion führt immer, damit Quartal, Startrecht, Server und ältere App-Stände den Termin weiter erkennen.
 - `folge`: gemeinsame Kennung der Termine, die zusammengehören (Kennung des ersten).
-- Der Server braucht keine Änderung. Ältere Apps zeigen Zeitraum und führende Art und lassen die neuen Felder stehen.
+- Der Server prüft bei der Termin-Vorschau den letzten statt des ersten Tages, sonst ändert sich dort nichts. Ältere Apps zeigen Zeitraum und führende Art und lassen die neuen Felder stehen.
 
 ## Regeln
 - Zeit eines Tages: Abweichung, sonst `zeit`/`bis` des Termins, sonst Arbeitszeit aus „Arbeitszeit & Notdienst“. ● Ändern sich die Arbeitszeiten, ziehen Termine ohne eigene Uhrzeit mit. Arbeitsfreie Tage bei „Alle Tage“: übliche Arbeitszeit eines Werktags.

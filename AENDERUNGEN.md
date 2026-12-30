@@ -5,6 +5,18 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Termine über mehrere Tage, Uhrzeit von–bis, Folgetermine (30.12.2026)
+- **Mehrere Tage:** Jeder Termin kann einen letzten Tag haben. Das Fenster zeigt jeden Tag mit der Arbeitszeit aus den Einstellungen; Wochenenden und Feiertage sind abgewählt. Tage und Uhrzeiten lassen sich einzeln anpassen, „Alle Tage“ nimmt freie Tage dazu.
+- **Uhrzeit von–bis** bei allen Terminen, auch an der Anlage und ohne Anlage.
+- **Folgetermine** beim selben Kunden mit Abstand, in einem Schritt angelegt. In den Listen steht „Termin 2 von 3“.
+- **Mehrere Arten je Termin**, z. B. Inbetriebnahme und Wartung. Ein solcher Termin bleibt nach dem Abschluss eines Schritts oder der Wartung offen, bis man ihn abhakt oder der Auftrag endet.
+- **Hinweis bei Überschneidung** mit einem anderen Termin oder einer Abwesenheit des Technikers.
+- **Pflicht und optional** sind in den Termin-Fenstern an jedem Feld gekennzeichnet.
+- **Laufende Termine** gelten bis zu ihrem letzten Tag als kommend: in Kalender, Listen, „Mein Bereich“, Auftrag, Kunde, Objekt und Anlage, bei fälligen Wartungen und bei den Anlagen, die ein Gerät bekommt.
+- Der gewählte Knopf der Umschalter („nach Datum“, „nach Schritt“) ist jetzt hervorgehoben.
+- Anleitung „Termine planen“ (Link „Hilfe“ im Fenster).
+- Dateien: `web/js/terminplan.js` (neu), `web/js/terminzeit.js` (neu), `web/js/terminarten.js`, `web/js/fach.js`, `web/js/angaben.js`, `web/js/app.js`, `web/js/termine.js`, `web/js/listen.js`, `web/js/meinbereich.js`, `web/js/meinliste.js`, `web/js/anlage.js`, `web/js/objekt.js`, `web/js/kunde.js`, `web/js/auftrag.js`, `web/js/auftragsblatt.js`, `web/js/phasenteile.js`, `web/js/kern.js`, `server.py`, `web/app.css`, `web/sw.js`, `web/wiki.json`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

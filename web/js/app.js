@@ -13,7 +13,7 @@ import { S, hol, liste, speichere, loesche, api, beobachte } from './speicher.js
 import { suchwort, tippen, ZEILEN, mehrZeilen, neueZahl } from './suche.js';
 import { istDringend } from './meinliste.js';
 import { letzterTag, artText } from './terminarten.js';
-import { terminTeil, terminSpeichern, terminZeit, terminKurz, kommende, folgen, folgeMarke } from './terminzeit.js';
+import { terminTeil, terminSpeichern, terminZeitHtml, terminKurz, kommende, folgen, folgeMarke } from './terminzeit.js';
 import * as F from './fach.js';
 import * as ZW from './zuweisung.js';
 import { ungespeichert, verlassenFragen } from './ungespeichert.js';
@@ -872,7 +872,7 @@ function termineListe(el) {
     <select data-c="teTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === TE.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <label class="check"><input type="checkbox" data-c="teErl" ${TE.erledigt ? 'checked' : ''}> erledigte zeigen</label></div>
     <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Anlage</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
-    ${l.map(t => { const a = hol(t.anlage); return `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${esc(terminZeit(t)) || '<i class="mut">ohne Datum</i>'}</td><td>${esc(F.terminQuartal(t))}</td><td>${esc(artText(t))}${folgeMarke(t, FO)}${t.serie ? ' <span title="Serientermin" class="mut">↻</span>' : ''}</td>
+    ${l.map(t => { const a = hol(t.anlage); return `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${terminZeitHtml(t)}</td><td>${esc(F.terminQuartal(t))}</td><td>${esc(artText(t))}${folgeMarke(t, FO)}${t.serie ? ' <span title="Serientermin" class="mut">↻</span>' : ''}</td>
       <td>${a ? `<a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a>` : `<b>${esc(t.titel || '')}</b> <span class="mut">(ohne Anlage)</span>`}${(() => { const au = t.auftrag && hol(t.auftrag), v = t.vorgang && hol(t.vorgang); return au ? '<br><small class="te-auftrag">Auftrag ' + `<a href="#/auftrag/${esc(au.id)}/${v ? 'phase-' + esc(v.id) : 'termine'}">${esc(au.nummer || '')}</a>${v ? ` <small class="mut">${esc(PH.PHASENARTEN[PH.phasenArt(v, liste('einsatz', x => x.id === v.id).length ? 'einsatz' : 'pruefung')] || '')}</small>` : ''}` + '</small>' : ''; })()}</td><td>${esc(t.techniker || '')}</td><td title="${esc(t.notiz || '')}">${esc(String(t.notiz || '').length > 60 ? String(t.notiz).slice(0, 57) + '…' : t.notiz || '')}</td>
       <td class="aktionen">${F.darfTermin(t) ? `<button class="b klein" data-a="${t.auftrag ? 'teBearbZentral' : a ? 'terminBearbeiten' : 'terminEigen'}" data-id="${t.id}">Bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>${l.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
 }

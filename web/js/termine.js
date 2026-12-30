@@ -7,7 +7,7 @@ import * as F from './fach.js';
 import * as ZW from './zuweisung.js';
 import * as PH from './phasen.js';
 import * as SE from './serie.js';
-import { terminTeil, terminSpeichern, terminZeit, folgen, folgeMarke } from './terminzeit.js';
+import { terminTeil, terminSpeichern, terminZeitHtml, folgen, folgeMarke } from './terminzeit.js';
 import { letzterTag, artText } from './terminarten.js';
 
 let ANSICHT = 'datum';
@@ -16,12 +16,12 @@ const WT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 export function termineZeichnen(c, au, P) {
   const T = liste('termin', t => t.auftrag === au.id).sort((x, y) => String(x.datum || '').localeCompare(String(y.datum || '')) || String(x.zeit || '').localeCompare(String(y.zeit || '')));
   const h = heute(), ed = F.darf(1), FO = folgen(), pn = id => { const p = P.find(x => x.id === id); return p ? PH.reiterName(p) : ''; };
-  const zeile = t => `<tr data-termin="${esc(t.id)}" class="${t.erledigt ? 'erledigt' : ''}"><td>${esc(terminZeit(t))}</td><td>${esc(artText(t))}${folgeMarke(t, FO)}${t.serie ? ' <span class="marke grau" title="Serientermin">↻ Serie</span>' : ''}</td>
+  const zeile = t => `<tr data-termin="${esc(t.id)}" class="${t.erledigt ? 'erledigt' : ''}"><td>${terminZeitHtml(t)}</td><td>${esc(artText(t))}${folgeMarke(t, FO)}${t.serie ? ' <span class="marke grau" title="Serientermin">↻ Serie</span>' : ''}</td>
     <td>${pn(t.vorgang) ? esc(pn(t.vorgang)) : '<span class="mut">ohne Schritt</span>'}</td><td>${esc(t.techniker || '')}</td><td>${escz(t.notiz || '')}</td><td>${ed && F.darfTermin(t) ? `<button class="b mini" data-a="teBearb" data-id="${esc(t.id)}">Bearbeiten</button>` : ''}</td></tr>`;
   const tabelle = (L, id) => L.length ? `<table class="liste eng" id="${id}"><thead><tr><th>Datum</th><th>Zweck</th><th>Schritt</th><th>Techniker</th><th>Bemerkung</th><th></th></tr></thead><tbody>${L.map(zeile).join('')}</tbody></table>` : '<p class="leer">Keine Termine.</p>';
   const gruppen = ANSICHT === 'phase' ? [...P.map(p => [PH.reiterName(p), T.filter(t => t.vorgang === p.id)]), ['Ohne Schritt', T.filter(t => !t.vorgang || !P.some(p => p.id === t.vorgang))]].filter(([, L]) => L.length)
     : [['Kommend', T.filter(t => letzterTag(t) >= h)], ['Vergangen', T.filter(t => letzterTag(t) < h).reverse()]];
-  c.innerHTML = `<div class="titelzeile"><h2>Termine</h2><div class="knopfreihe"><div class="umschalter" role="group"><button class="b klein ${ANSICHT === 'datum' ? 'aktiv' : ''}" data-a="teAnsicht" data-v="datum">nach Datum</button><button class="b klein ${ANSICHT === 'phase' ? 'aktiv' : ''}" data-a="teAnsicht" data-v="phase">nach Schritt</button></div>${ed && F.darfTermin() ? `<button class="b primaer klein" data-a="teNeu" data-auftrag="${esc(au.id)}">＋ Termin</button>` : ''}</div></div>
+  c.innerHTML = `<div class="titelzeile"><h2>Termine</h2><div class="knopfreihe"><div class="umschalter" role="group"><button class="b klein ${ANSICHT === 'datum' ? 'aktiv' : ''}" aria-pressed="${ANSICHT === 'datum'}" data-a="teAnsicht" data-v="datum">nach Datum</button><button class="b klein ${ANSICHT === 'phase' ? 'aktiv' : ''}" aria-pressed="${ANSICHT === 'phase'}" data-a="teAnsicht" data-v="phase">nach Schritt</button></div>${ed && F.darfTermin() ? `<button class="b primaer klein" data-a="teNeu" data-auftrag="${esc(au.id)}">＋ Termin</button>` : ''}</div></div>
     <div id="au-termine">${gruppen.length ? gruppen.map(([n, L], i) => `<h3>${esc(n)} <small class="mut">${L.length}</small></h3>${tabelle(L, 'te-g' + i)}`).join('') : '<p class="leer">Noch keine Termine.</p>'}</div>`;
 }
 A.teAnsicht = el => { ANSICHT = el.dataset.v; UI.neuZeichnen(); };
@@ -33,11 +33,11 @@ export async function terminDialog(t = null, vor = {}) {
   const AN = au ? F.auftragAnlagen(au) : (vor.anlage ? [vor.anlage] : []);
   // Vorgabe 19.12.2026 (22:20): Zweck aus dem Schritt, aus dem der Termin angelegt wird; die Anlage, wenn der Auftrag nur eine hat
   const ph0 = vor.vorgang ? P.find(p => p.id === vor.vorgang) : null, zweck = VB.terminZweck(ph0?.art, F.terminArten('anlage'));
-  const w = { art: zweck || 'Sonstiges', datum: heute(), techniker: ZW.vorschlag(au, vor.anlage || hol(vor.vorgang)?.anlage || (AN.length === 1 ? AN[0] : ''), S.benutzer?.name), ...(AN.length === 1 ? { anlage: AN[0] } : {}), ...(vor.vorgang && !vor.anlage && hol(vor.vorgang)?.anlage ? { anlage: hol(vor.vorgang).anlage } : {}), ...vor, ...(t || {}), wdh: '' };   // aus einer Phase: deren Anlage
+  const w = { art: zweck || 'Sonstiges', datum: heute(), techniker: ZW.vorschlag(au, vor.anlage || hol(vor.vorgang)?.anlage || (AN.length === 1 ? AN[0] : ''), S.benutzer?.name), ...(AN.length ? { anlage: AN[0] } : {}), ...(vor.vorgang && !vor.anlage && hol(vor.vorgang)?.anlage ? { anlage: hol(vor.vorgang).anlage } : {}), ...vor, ...(t || {}), wdh: '' };   // aus einer Phase: deren Anlage
   let id = null;
   const T = terminTeil('te-', w, { t, artTyp: 'liste', einzeln: d => !!t?.serie || !!$('#te-wdh', d)?.value });   // Serientermine: ein Tag, ohne Folgetermine
   const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin', `<div class="raster">${T.artHtml}${felder([['techniker', 'Techniker', 'liste', { werte: F.techniker, optional: true }],
-      ['anlage', 'Anlage', 'wahl', { optional: true, werte: AN.map(a => [a, hol(a) ? F.anlageTitel(hol(a), true) : a]) }], ['vorgang', 'Schritt', 'wahl', { optional: true, werte: P.map(p => [p.id, PH.reiterName(p) + (p.titel ? ' · ' + p.titel : '')]) }],
+      ['anlage', 'Anlage', 'wahl', { optional: true, werte: AN.map(a => [a, hol(a) ? F.anlageTitel(hol(a), true) : a]) }], ['vorgang', 'Schritt', 'wahl', { optional: true, leer: 'ohne Schritt', werte: P.map(p => [p.id, PH.reiterName(p) + (p.titel ? ' · ' + p.titel : '')]) }],
       ], w, 'te-')}</div>${T.zeitHtml}${T.folgeHtml}
     <div class="raster tz-ende">${felder([['notiz', 'Bemerkung', 'textlang', { zeilen: 2, max: 2000, optional: true }], ...(t ? [['erledigt', 'erledigt', 'check']] : [['wdh', 'Wiederholung', 'wahl', { optional: true, werte: [['', 'keine'], ...Object.entries(SE.REGELN)] }]])], w, 'te-')}
     ${t ? '' : `<div class="feld breit" id="te-serie" hidden><span>Serie</span><div class="knopfreihe" id="te-tage">${WT.map((n, i) => `<label class="check"><input type="checkbox" value="${i + 1}"> ${n}</label>`).join('')}</div>

@@ -97,7 +97,7 @@ export function meinBereichAnsicht(el) {
   const D = daten();
   const FO = TZ.folgen(), offenT = new Set(D.termineOffen), TE = [...D.termineOffen, ...D.termine];
   const termine = TE.length ? `<ul class="mein-liste">${TE.map(t => { const a = hol(t.anlage), au = t.auftrag && hol(t.auftrag);
-    return zeile(`<b>${esc(TZ.terminZeit(t))}</b> <a href="${terminZiel(t)}">${esc(artText(t) || 'Termin')}</a>${TZ.folgeMarke(t, FO)}${offenT.has(t) ? ' <span class="marke gelb">nicht erledigt</span>' : ''}
+    return zeile(`<b>${TZ.terminZeitHtml(t)}</b> <a href="${terminZiel(t)}">${esc(artText(t) || 'Termin')}</a>${TZ.folgeMarke(t, FO)}${offenT.has(t) ? ' <span class="marke gelb">nicht erledigt</span>' : ''}
       <br><small class="mut">${a ? esc(F.anlageTitel(a)) : esc(t.titel || '')}${au ? ' · Auftrag ' + esc(au.nummer || '') : ''}</small>`, `data-termin="${esc(t.id)}"`); }).join('')}</ul>` : leer('Keine Termine ab heute.');
   const [dl, dk] = begrenzt('dringend', D.dringend), [wl, wk] = begrenzt('wartungen', D.wartungen);
   const dringend = D.dringend.length ? `<ul class="mein-liste">${dl.map(d => { const b = d.bezug || {}, W = d.art === 'wartung';

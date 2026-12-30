@@ -98,6 +98,7 @@ try:
             gehe("/mein", '[data-termin="lauf"]'); m = pg.inner_text("#haupt")
             L.pruefe("nicht erledigt" not in pg.inner_text('[data-termin="lauf"]') and "09:30" in pg.inner_text('[data-teil="heute"]'), "Mein Bereich: läuft heute mit heutiger Uhrzeit", m)
             gehe("/anlage/a1", "#haupt"); m = pg.inner_text("#haupt"); L.pruefe("heute 09:30–11:00" in m, "Anlage: nächster Termin ist heute", m[:900])
+            gehe("/auftrag/auM", "#haupt"); m = pg.inner_text("#haupt"); L.pruefe("Geplant\theute 09:30–11:00" in m.replace("\n", "\t") or ("heute 09:30–11:00" in m and T0(20)[8:] + "." + T0(20)[5:7] not in m), "Auftrag: überall derselbe nächste Termin", m[:900])
             gehe("/auftrag/auM/termine", "#au-termine"); L.pruefe(pg.locator('#te-g0 tr[data-termin]').count() == 2, "Auftrag: laufender Termin zählt als kommend", pg.inner_text("#au-termine"))
             for h in ("/termine", "/anlage/a1/termine"): gehe(h, "table.k-termin"); m = pg.inner_text("table.k-termin"); L.pruefe("Termin 1 von 2" in m and "07:00–15:00" in m and "Montage, Unterweisung" in m, h + ": von–bis, Arten, Folgemarke", m)
             pg.evaluate("import('./js/speicher.js').then(S => S.loesche('folgt'))"); gehe("/anlage/a1/termine", "table.k-termin"); pg.reload(); pg.wait_for_selector("table.k-termin"); L.pruefe("Termin 1 von" not in pg.inner_text('table.k-termin tr:has-text("Unterweisung")'), "letzter Folgetermin gelöscht: keine Marke", pg.inner_text("table.k-termin"))
