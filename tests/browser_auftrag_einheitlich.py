@@ -32,7 +32,7 @@ try:
         vo = {k: v for k, v in hol(pg, au).items() if k.startswith("vo_")}
         L.pruefe(len(vo) == 1 and list(vo.values())[0].get("vorgang") == pid and list(vo.values())[0].get("bis"), "Zeit vor Ort am Auftrag trägt die Phase, Pausieren behält sie", vo)
         pg.goto(U.host + "/#/auftrag/%s/zeiten" % au); pg.wait_for_selector("#vo-zeiten-karte"); ruhe(pg)
-        L.pruefe("Inbetriebnahme" in pg.inner_text("#vo-zeiten-karte table.vo-zeiten tbody") and "Inbetriebnahme" in pg.inner_text("#au-stundenliste"), "Auftrag › Zeiten: Eintrag und gebuchte Stunden mit Phase „Inbetriebnahme“",
+        L.pruefe("Inbetriebnahme" in pg.inner_text("#vo-zeiten-karte .sl-liste") and "Inbetriebnahme" in pg.inner_text("#au-stundenliste"), "Auftrag › Zeiten: Eintrag und gebuchte Stunden mit Phase „Inbetriebnahme“",
                  pg.inner_text("#au-abschnitt")[:300])
         # ---------- Störung als Phase desselben Auftrags, Material in der Phase erfassen
         pg.evaluate("async au => { const e = await import('./js/einsatz.js'); e.einsatzNeu('a1', { art: 'stoerung', auftrag: au, titel: 'Melder klemmt' }); }", au)   # nicht warten: der Dialog bleibt offen

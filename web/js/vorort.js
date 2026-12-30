@@ -56,6 +56,22 @@ export function zeilen(v, buchungen, heute, gleich = GLEICH) {
     return { ...e, dauerMin, stunden: schon ? null : gebucht, stundenSiehe: schon && gebucht !== null, offen, endeFehlt: offen && e.datum < h, fehlerhaft };
   });
 }
+/** Zeilen (aus zeilen()) je Tag und Techniker zusammengefasst (30.12.2026) → [{ datum, techniker, eintraege, minuten (null: noch keine abgeschlossene Zeit), stunden (gebucht, null ohne),
+ *  offen (läuft heute), fehler (erster Eintrag mit fehlendem Ende oder Ende vor Beginn, sonst null), vorgaenge (Schritte ohne Dopplung) }] */
+export function tage(z, gleich = GLEICH) {
+  const L = [];
+  for (const e of z || []) {
+    let g = L.find(x => x.datum === e.datum && gleich(x.techniker, e.techniker));
+    if (!g) L.push(g = { datum: e.datum, techniker: e.techniker, eintraege: [], minuten: null, stunden: null, offen: false, fehler: null, vorgaenge: [] });
+    g.eintraege.push(e);
+    if (e.dauerMin != null) g.minuten = (g.minuten || 0) + e.dauerMin;
+    if (e.stunden != null) g.stunden = e.stunden;
+    if (e.offen && !e.endeFehlt) g.offen = true;
+    if (!g.fehler && (e.endeFehlt || e.fehlerhaft)) g.fehler = e;
+    if (e.vorgang && !g.vorgaenge.includes(e.vorgang)) g.vorgaenge.push(e.vorgang);
+  }
+  return L;
+}
 /** Summe der abgeschlossenen Einträge; offene (auch „Ende fehlt“) zählen nicht */
 export function summe(z) {
   const m = (z || []).reduce((s, e) => s + (e.offen || e.dauerMin == null ? 0 : e.dauerMin), 0);

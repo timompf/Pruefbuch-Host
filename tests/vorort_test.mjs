@@ -159,4 +159,14 @@ t(V.tageNachtragen(null, 'au', '2026-12-14', ich).length === 0 && V.tageNachtrag
   const b = V.beenden(v, { jetzt: '2026-12-14T11:30', techniker: 'Hans Müller' });
   t(b.vo_a?.bis === '11:30' && b.pausiert === false, 'beenden schließt den Eintrag, nicht pausiert', b);
   t(JSON.stringify(V.beenden({ pausiert: true }, { jetzt: '2026-12-14T11:30', techniker: 'Hans Müller' })) === '{"pausiert":false}', 'beenden ohne offenen Eintrag: nur pausiert zurücksetzen'); }
+{ // Vorgabe 30.12.2026: Zeiten vor Ort je Tag und Techniker zusammengefasst
+  const q = { vo_1: { datum: '2026-12-14', von: '07:30', bis: '12:00', techniker: 'Tom', vorgang: 'p1' }, vo_2: { datum: '2026-12-14', von: '07:45', bis: '12:00', techniker: 'Bert', vorgang: 'p1' },
+    vo_3: { datum: '2026-12-14', von: '12:30', bis: '16:10', techniker: ' Tom', vorgang: 'p2' }, vo_4: { datum: '2026-12-15', von: '08:00', bis: '', techniker: 'Bert' }, vo_5: { datum: '2026-12-16', von: '08:00', bis: '', techniker: 'Tom' }, vo_6: { datum: '2026-12-16', von: '07:00', bis: '06:00', techniker: 'Tom' } };
+  const G = V.tage(V.zeilen(q, [{ typ: 'stunde', datum: '2026-12-14', techniker: 'Tom', std: 8 }], '2026-12-16'));
+  t(G.length === 4 && G.map(g => g.datum.slice(8) + g.techniker).join() === '14Tom,14Bert,15Bert,16Tom', 'tage: eine Zeile je Tag und Techniker, nach der Zeit', G);
+  t(G[0].eintraege.map(e => e.id).join() === '1,3' && G[0].minuten === 490 && G[0].stunden === 8 && G[0].vorgaenge.join() === 'p1,p2', 'tage: Zeiten summiert, Buchung einmal, Schritte ohne Dopplung', G[0]);
+  t(G[1].stunden === null && G[1].fehler === null && !G[1].offen, 'tage: ohne Buchung null');
+  t(G[2].fehler?.id === '4' && !G[2].offen && G[2].minuten === null, 'tage: vergessenes Ende ist der Fehler des Tages, keine Dauer', G[2]);
+  t(G[3].offen && G[3].fehler?.id === '6' && G[3].minuten === null, 'tage: laufender und fehlerhafter Eintrag am selben Tag', G[3]);
+}
 console.log(`vorort_test: ${ok} bestanden, ${nok} Fehler`); process.exit(nok ? 1 : 0);
