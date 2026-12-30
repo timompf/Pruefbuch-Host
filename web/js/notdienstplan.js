@@ -16,11 +16,11 @@ const nameVon = (id, ST) => techniker().find(t => t[0] === id)?.[1] || ST.name(i
 const besetzt = (d, ST) => `Überschneidet sich mit dem Dienst von ${ST.name(d.person)} (${N.spanne(d.von, d.bis, ST.E)}).`;
 
 // ---------- einzelner Dienst
-export async function dienstDialog(D, s = null) {
+export async function dienstDialog(D, s = null, feiertag = '') {
   const ST = stand(), T = techniker(), w = D || s, akt = D && (T.find(([id]) => ST.K(id) === ST.K(D.person))?.[0] || D.person);
   if (D && !T.some(t => t[0] === akt)) T.push([akt, ST.name(D.person)]);
   const wechsel = D && ST.T.some(x => ['offen', 'angenommen'].includes(x.stand) && x.teile.some(t => t.von < D.bis && t.bis > D.von));
-  const erg = await dialog(D ? 'Notdienst bearbeiten' : 'Notdienst vergeben', `<div class="raster">${felder([['person', 'Techniker', 'auswahl', { werte: [['', '– bitte wählen –'], ...T], pflicht: true, breit: true }]], { person: akt || '' })}
+  const erg = await dialog(D ? 'Notdienst bearbeiten' : 'Notdienst vergeben', `${feiertag ? `<p class="mut">${esc(feiertag)}</p>` : ''}<div class="raster">${felder([['person', 'Techniker', 'auswahl', { werte: [['', '– bitte wählen –'], ...T], pflicht: true, breit: true }]], { person: akt || '' })}
       ${[['von', 'Beginn'], ['bis', 'Ende']].map(([k, n]) => `<label class="feld"><span>${n} *</span><input type="date" data-k="${k}" required value="${w[k].slice(0, 10)}"></label>`).join('')}
       <p class="feld breit nd-auswahl" id="nd-spanne" aria-live="polite">${esc(N.spanne(w.von, w.bis, ST.E))}</p><details class="feld breit nd-genau"><summary>Uhrzeiten ändern</summary><div class="raster">${[['vonUhr', 'Beginn', w.von], ['bisUhr', 'Ende', w.bis]].map(([k, n, v]) => `<label class="feld"><span>${n}: Uhrzeit</span><input type="time" data-k="${k}" required value="${v.slice(11)}"></label>`).join('')}</div></details>
       ${felder([['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 500 }]], D || {})}</div>${wechsel ? '<p class="hinweis">Für diesen Zeitraum gibt es einen Tausch oder eine Anfrage. Er gilt nur weiter, wenn Techniker und Zeitraum dazu passen.</p>' : ''}`, {

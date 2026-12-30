@@ -4,7 +4,7 @@
 // ziel = { art: 'pruefung'|'anlage', id, vorhandene: r => [Steuergruppen mit id], uebernehmen: (r, zuordnung, wahl) => … }.
 // Das Modul merkt sich das zuletzt gezeichnete Ziel in ZIEL – es gibt je Seite nur eine Karte.
 import { A, UI, $$, esc, frage, toast } from './kern.js';
-import { anleitungA } from './wiki.js';
+import { anleitungLink } from './wiki.js';
 import { hol, speichere } from './speicher.js';
 import * as SG from './steuergruppen.js';
 import * as SA from './steuerarten.js';
@@ -31,8 +31,8 @@ export function sgKarte(ziel, r, { arten = [], mitGruppen = true, geraeteHtml = 
       <select data-c="sgGruppe" data-id="${esc(g.id)}" data-f="art" aria-label="Steuerungsart">${artOptionen(arten, g.art)}</select>
       <span class="marke grau" title="Teilnehmer">${g.mitglieder.length}</span>${SA.istUebertragung(g) && UE.length ? ueWahl(g) : ''}</div>${angaben(g)}<ul class="sg-mitglieder">${g.mitglieder.map(k => tnZeile(g, k)).join('')}</ul></li>`).join('')}</ul>
     <div class="knopfreihe"><button class="b" data-a="sgZusammen" title="angehakte Gruppen zu einer zusammenlegen">Zusammenlegen</button><button class="b" data-a="sgAufteilen" title="angehakte Teilnehmer einer Gruppe in eine neue Gruppe">Aufteilen</button><button class="b primaer" data-a="sgUebernehmen">Übernehmen …</button><button class="b gefahr" data-a="sgVerwerfen">Verwerfen</button></div>` : '';
-  return `<div class="karte" id="sg-vorschlag"><h3>${G.length ? 'Steuerungen aus dem Import' : 'Vorschlag aus dem Import'} <small class="mut">${esc(v.fmt || 'Import')}</small></h3>
-    ${G.length ? `<p class="mut klein">Gruppen bei Bedarf ordnen. Bei „Übernehmen …“ siehst du je Steuerung, was sich ändert. ${anleitungA('bedienung-import')}</p>` : ''}${gruppen}${geraeteHtml}</div>`;
+  return `<div class="karte" id="sg-vorschlag"><h3>${G.length ? 'Steuerungen aus dem Import' : 'Vorschlag aus dem Import'} <small class="mut">${esc(v.fmt || 'Import')}</small></h3>${anleitungLink('bedienung-import')}
+    ${G.length ? `<p class="mut klein">Gruppen bei Bedarf ordnen. Bei „Übernehmen …“ siehst du je Steuerung, was sich ändert.</p>` : ''}${gruppen}${geraeteHtml}</div>`;
 }
 /** Vorschlag des Ziels speichern (leer → null) und neu zeichnen */
 export const sgSpeichern = v => { if (!ZIEL) return; speichere(ZIEL.art, ZIEL.id, { sgv: sgLeer(v) ? null : v }); UI.neuZeichnen(); };

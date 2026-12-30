@@ -58,7 +58,7 @@ export async function erkennen(planId) {
     $('#pe-inhalt', d).innerHTML = inhalt(V); PB.unsicherBinden(d, planId, V.unsicher); zaehlen(d);
   };
   const mitAB = treffer(p, false).length, alle = treffer(p, true).length;
-  const ok = await dialog('Lautsprecher erkennen', `<p class="mut">Entwurf für das Lautsprecherverzeichnis. Nichts wird ohne „Übernehmen“ gespeichert. ${anleitungLink('bedienung-lautsprecherverzeichnis')}</p>
+  const ok = await dialog('Lautsprecher erkennen', `<p class="mut">Entwurf für das Lautsprecherverzeichnis. Nichts wird ohne „Übernehmen“ gespeichert.</p>${anleitungLink('bedienung-lautsprecherverzeichnis')}
     <div class="raster">${AN.length > 1 ? `<label class="feld"><span>Sprachalarmanlage</span><select id="lp-anlage">${AN.map(a => `<option value="${esc(a.id)}">${esc([a.bez, a.anr].filter(Boolean).join(' · ') || F.typName(a.typ))}</option>`).join('')}</select></label>` : ''}
     <label class="feld"><span>Schreibweise im Plan</span><select id="lp-stil">${mitAB ? `<option value="ab">K 3A/2 (${mitAB})</option>` : ''}${alle > mitAB || !mitAB ? `<option value="alle" ${ohneAB ? 'selected' : ''}>auch 3/2 ohne A oder B (${alle})</option>` : ''}</select></label>
     <label class="feld"><span>Etage der neuen Lautsprecher</span><input type="text" id="lp-etage" maxlength="40" value="${esc(etageAus(p.name))}"></label></div><div id="pe-inhalt"></div>`, {

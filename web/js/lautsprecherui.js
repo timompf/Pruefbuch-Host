@@ -19,7 +19,7 @@ async function quelle(ref) {
 }
 /** Knöpfe über der Liste */
 export const knoepfe = (ref, linien, ed) => `${ed ? `<button class="b" data-a="lvEinlesen" data-q="${esc(ref)}">Verzeichnis einlesen</button>` : ''}${linien.length ? `<button class="b" data-a="lvWord" data-q="${esc(ref)}">Als Word</button>${F.darf(1) ? `<button class="b" data-a="lvBild" data-q="${esc(ref)}">Blockschaltbild</button>` : ''}` : ''}`;
-export const summe = linien => linien.length ? `<p class="mut" id="lv-summe">${mehrzahl(linien.length, 'Linie', 'Linien')} · ${zahl(L.geraeteZahl(linien))} ${anleitungLink('bedienung-lautsprecherverzeichnis')}</p>` : `<p class="mut">Linien anlegen, ein Verzeichnis einlesen oder die Nummern im Plan erkennen lassen (Reiter „Pläne“). ${anleitungLink('bedienung-lautsprecherverzeichnis')}</p>`;
+export const summe = linien => linien.length ? `<p class="mut" id="lv-summe">${mehrzahl(linien.length, 'Linie', 'Linien')} · ${zahl(L.geraeteZahl(linien))}</p>` : `<p class="mut">Linien anlegen, ein Verzeichnis einlesen oder die Nummern im Plan erkennen lassen (Reiter „Pläne“).</p>`;
 /** Zusätze für die Übersicht (eintragsliste.js): zweiter Kreis in der Zeile, einzelne Lautsprecher beim Aufklappen */
 export const optionen = () => ({
   unter: l => { const g = L.gegenKreise(l); return g.length ? `auch auf ${esc(g.join(', '))}` : ''; },
@@ -55,7 +55,7 @@ A.lvEinlesen = el => einlesen(el.dataset.q);
 /** Vorschau und Übernahme; datei: schon gewählt (Anhang im Auftrag) → true, wenn übernommen */
 export async function einlesen(ref, datei = null) {
   const Q = await quelle(ref); let T = null;
-  const ok = await dialog('Lautsprecherverzeichnis einlesen', `<p class="mut">Vorhandenes bleibt, nur leere Angaben werden ergänzt.${Q.p ? ' Alles geht in den Entwurf dieses Vorgangs.' : ''} ${anleitungLink('bedienung-lautsprecherverzeichnis')}</p>
+  const ok = await dialog('Lautsprecherverzeichnis einlesen', `${anleitungLink('bedienung-lautsprecherverzeichnis')}<p class="mut">Vorhandenes bleibt, nur leere Angaben werden ergänzt.${Q.p ? ' Alles geht in den Entwurf dieses Vorgangs.' : ''}</p>
     ${datei ? '' : `<label class="feld breit"><span>Datei (Word, Excel oder CSV)${optMarke('eine der beiden Angaben nötig')}</span><input type="file" id="lv-datei" accept=".docx,.xlsx,.csv,.txt"></label>
     <label class="feld breit"><span>oder Zellen aus Excel einfügen${optMarke('eine der beiden Angaben nötig')}</span><textarea id="lv-text" rows="3" placeholder="Linie, Anzahl, A/B, Typ, Etage, Ort, Verstärker"></textarea></label>`}<div id="lv-vorschau"></div>`, {
     breit: true, okText: 'Übernehmen', beiOk: async () => {

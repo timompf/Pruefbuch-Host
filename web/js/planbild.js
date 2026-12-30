@@ -54,7 +54,7 @@ export async function texteHolen(planId, titel) {
   const p = hol(planId), n = (p.seiten || []).length, schon = !!p.texteBild;
   const w = await dialog(titel, `<p>${schon ? 'Im Bild dieses Plans wurden keine passenden Nummern erkannt.' : 'Im Text dieses Plans stehen keine passenden Nummern. Sie lassen sich aus dem Bild lesen.'}</p>
     <fieldset class="feld"><legend>Lesen aus</legend><label class="check"><input type="radio" name="pb-q" value="bild" checked> Bild des Plans</label><label class="check"><input type="radio" name="pb-q" value="pdf"> PDF des Plans (noch einmal wählen)</label></fieldset>
-    <label class="feld" id="pb-pdf" hidden><span>PDF des Plans</span><input type="file" id="pe-datei" accept=".pdf,application/pdf"></label><p class="mut klein">Plan und Marker bleiben unverändert. ${anleitungLink('bedienung-plaene')}</p>`, {
+    <label class="feld" id="pb-pdf" hidden><span>PDF des Plans</span><input type="file" id="pe-datei" accept=".pdf,application/pdf"></label><p class="mut klein">Plan und Marker bleiben unverändert.</p>${anleitungLink('bedienung-plaene')}`, {
     okText: schon ? 'Noch einmal lesen' : 'Lesen', beiOk: async d => {
       if ($('[name="pb-q"]:checked', d).value === 'bild') return 'bild';
       const f = $('#pe-datei', d).files[0]; if (!f) throw new Error('Bitte eine PDF-Datei wählen.');

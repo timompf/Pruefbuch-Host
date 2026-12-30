@@ -12,6 +12,7 @@ import { mehrZeilen } from './suche.js';
 import * as F from './fach.js';
 import * as NU from './notizenui.js';
 import * as PH from './phasen.js';
+import * as SST from './schrittstand.js';
 import { sigHtml, hatSig, sigBinden, ohneUnterschrift } from './signatur.js';
 import { einsatzHtml, drucken } from './protokoll.js';
 import * as CL from './checklisten.js';
@@ -77,17 +78,17 @@ export async function einsatzNeu(aid, vor = {}) {
   return id;
 }
 
-const standMarke = e => e.status === 'abgeschlossen' ? `<span class="marke gruen">abgeschlossen</span>${revMarke(e)}` : inRev(e) ? revMarke(e) : '<span class="marke gelb">offen</span>';
+const standMarke = e => inRev(e) ? revMarke(e) : SST.standMarke(e) + (e.status === 'abgeschlossen' ? revMarke(e) : '');
 /** Tabelle der Einsätze aller Anlagen; filter(e) grenzt ein (Reiter der Auftragsseite), suche = Suchtext */
 /** max: höchstens so viele Zeilen; der Rest über den Knopf mit data-a = mehr */
-export function einsaetzeTabelle(filter = null, suche = '', { max = Infinity, mehr = '' } = {}) {
+export function einsaetzeTabelle(filter = null, suche = '', { max = Infinity, mehr = '', leer = 'Keine Einsätze.' } = {}) {
   const w = suche.toLowerCase().split(/\s+/).filter(Boolean);
   const L = liste('einsatz', filter || undefined).map(e => ({ e, a: hol(e.anlage), au: e.auftrag && hol(e.auftrag) }))
     .filter(({ e, a, au }) => { if (!w.length) return true; const text = [e.art === 'aufschaltung' ? AS.name(e) : EARTEN[e.art], e.titel, e.techniker, F.anlageTitel(a), au?.nummer].join(' ').toLowerCase(); return w.every(t => text.includes(t)); })
     .sort((x, y) => (x.e.status === 'abgeschlossen') - (y.e.status === 'abgeschlossen') || sortDe(y.e.datum, x.e.datum));
   return `<table class="liste k-einsatz"><thead><tr><th>Datum</th><th>Art</th><th>Titel</th><th>Anlage</th><th>Auftrag</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>
-    ${L.slice(0, max).map(({ e, a, au }) => `<tr><td>${de(e.datum)}</td><td>${esc(e.art === 'aufschaltung' ? AS.name(e) : EARTEN[e.art] || e.art)}</td><td><a href="#/einsatz/${e.id}">${esc(e.titel || '(ohne Titel)')}</a></td><td>${esc(F.anlageTitel(a))}</td><td>${esc(auftragText(au))}</td><td>${esc(e.techniker || '')}</td>
-    <td>${standMarke(e)}</td></tr>`).join('')}</tbody></table>${mehrZeilen(L.length, max, mehr, 'Einsätzen')}${L.length ? '' : '<p class="leer">Keine Einsätze.</p>'}`;
+    ${L.slice(0, max).map(({ e, a, au }) => `<tr><td>${de(e.datum)}</td><td>${esc(e.art === 'aufschaltung' ? AS.name(e) : EARTEN[e.art] || e.art)}</td><td><a href="#/einsatz/${e.id}">${esc(e.titel || '(ohne Titel)')}</a></td><td>${esc(F.anlageTitel(a))}</td><td class="ganz">${esc(auftragText(au))}</td><td class="ganz">${esc(e.techniker || '')}</td>
+    <td>${standMarke(e)}</td></tr>`).join('')}</tbody></table>${mehrZeilen(L.length, max, mehr, 'Einsätzen')}${L.length ? '' : `<p class="leer">${esc(leer)}</p>`}`;
 }
 
 /** 1.9.0: Arbeitszeit, Material und „Neue Mängel“ werden in den Abschnitten Zeiten, Material und Mängel erfasst; Altwerte bleiben sichtbar */

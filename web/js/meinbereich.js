@@ -131,7 +131,7 @@ export function meinBereichAnsicht(el) {
       <br><small class="mut">${esc([g.kunde, g.von, g.zeit ? de(g.zeit.slice(0, 10)) : ''].filter(Boolean).join(' · '))}</small>${g.hinweis ? `<br><small>${esc(g.hinweis)}</small>` : ''}`, `data-auftrag="${esc(g.id)}"`)).join('')}</ul></section>` : '';
   const LA = LO.meineAntraege(), la = [...LA.entscheiden, ...LA.eigene];      // Löschanträge (30.12.2026): entscheiden bzw. Ergebnis sehen
   const antraege = la.length ? `<section class="karte mein-teil" data-teil="loeschantraege" id="mein-loeschantraege"><div class="mein-kopf"><h2>Löschanträge${LA.entscheiden.length ? ` <span class="zaehler">${LA.entscheiden.length}</span>` : ''}</h2></div><ul class="lo-liste">${la.map(x => LO.antragZeile(x, true)).join('')}</ul></section>` : '';
-  el.innerHTML = `<div class="titelzeile"><h1>Mein Bereich</h1></div>${anleitungLink('bedienung-mein-bereich')}${updateKarte()}${sicherungKarte()}${schutzKarte()}
+  el.innerHTML = `<div class="titelzeile"><h1>Mein Bereich</h1>${anleitungLink('bedienung-mein-bereich')}</div>${updateKarte()}${sicherungKarte()}${schutzKarte()}
     <div class="mein-raster">${heuteHtml(D)}${meinNotdienstHtml()}${gemeldet}${ANF.meinBereichKarten()}${antraege}${archivKarte()}
     ${abschnitt('termine', 'Meine nächsten Termine', termine, '<a class="b klein" href="#/kalender">alle</a>')}
     ${abschnitt('dringend', `Dringend${D.dringend.length ? ` <span class="zaehler">${D.dringend.length}</span>` : ''}`, dringend)}

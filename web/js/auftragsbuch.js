@@ -8,6 +8,7 @@ import * as F from './fach.js';
 import * as BU from './buchung.js';
 import { aufmassZeilen } from './aufmass.js';
 import * as VO from './vorort.js';
+import { standMarke } from './schrittstand.js';
 import * as PE from './personen.js';
 import * as ZW from './zuweisung.js';
 import { istHandy } from './breite.js';
@@ -17,7 +18,6 @@ import { termineNachziehen } from './terminzeit.js';
 let AUID = '';
 const VG_NAME = v => v.typ === 'pruefung' ? v.art : ({ instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', errichtung: 'Errichtung (alt)', abnahme: 'Begleitung Sachverständigenabnahme', uebergabe: 'Übergabe', aufschaltung: 'Aufschaltung', unterweisung: 'Unterweisung', sv: 'Begleitung Sachverständigenabnahme' }[v.art] || v.art);
 const VG_HREF = v => v.typ === 'pruefung' ? `#/${F.ibnArt(v.art) ? 'ibn' : 'pruefung'}/${v.id}` : `#/einsatz/${v.id}`;
-const STAND = v => v.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : v.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : '<span class="marke gelb">offen</span>';
 /** Abschnitte der Auftragsseite nach den Vorgängen (Stunden, Material …): (el, au) */
 export const ABSCHNITTE = [];
 
@@ -50,8 +50,8 @@ export function auftragAnsicht(el, id, { ohneBuch = false } = {}) {
       <ul class="schlicht">${AN.map((aid, i) => { const a = hol(aid); const kn = `${neuS ? `<button class="b mini" data-a="auVorgang" data-au="${esc(id)}" data-anlage="${esc(aid)}" title="Schritt an dieser Anlage anlegen">＋ Schritt</button> ` : ''}${zuwEd ? `<button class="b mini" data-a="auAnlageTechniker" data-id="${esc(aid)}" title="Techniker dieser Anlage zuweisen">Techniker</button>` : ''}${zuwEd ? ` <button class="b mini" data-a="auAnlageWeg" data-id="${esc(aid)}" title="Anlage aus dem Auftrag entfernen" aria-label="Anlage aus dem Auftrag entfernen">×</button>` : ''}`;
         return `<li data-anlage="${esc(aid)}"${kn ? ' class="mit-zuw"' : ''}><span><a href="#/anlage/${esc(aid)}">${a ? esc(F.anlageTitel(a)) : 'Anlage nicht verfügbar'}</a>${i === 0 && zuw ? ' <small class="mut">(erste Anlage)</small>' : ''}${zuw ? technikerZeile(ZW.fuerAnlage(au, aid)) : ''}</span>${kn ? `<span class="knopfreihe">${kn}</span>` : ''}</li>`; }).join('')}</ul></div>
     <div class="karte" id="au-verknuepft"><div class="titelzeile"><h2>Verknüpft</h2>${ed ? '<button class="b primaer klein" data-a="auVorgang">＋ Vorgang</button>' : ''}</div>
-      ${AN.map(aid => { const L = V.filter(v => v.anlage === aid), a = hol(aid); return `<div class="vk-gruppe" data-anlage="${esc(aid)}"><h3>${a ? esc(F.anlageTitel(a)) : esc(aid)}</h3>${L.length ? `<ul class="schlicht">${L.map(v => `<li><a href="${VG_HREF(v)}" data-vg="${esc(v.id)}">${de(v.datum)} · ${esc(VG_NAME(v))}</a> ${STAND(v)}</li>`).join('')}</ul>` : '<p class="mut klein">keine Vorgänge</p>'}</div>`; }).join('')}
-      ${(() => { const fremd = V.filter(v => !AN.includes(v.anlage)); return fremd.length ? `<div class="vk-gruppe"><h3>Andere Anlagen</h3><ul class="schlicht">${fremd.map(v => `<li><a href="${VG_HREF(v)}">${de(v.datum)} · ${esc(VG_NAME(v))}</a> ${STAND(v)}</li>`).join('')}</ul></div>` : ''; })()}
+      ${AN.map(aid => { const L = V.filter(v => v.anlage === aid), a = hol(aid); return `<div class="vk-gruppe" data-anlage="${esc(aid)}"><h3>${a ? esc(F.anlageTitel(a)) : esc(aid)}</h3>${L.length ? `<ul class="schlicht">${L.map(v => `<li><a href="${VG_HREF(v)}" data-vg="${esc(v.id)}">${de(v.datum)} · ${esc(VG_NAME(v))}</a> ${standMarke(v)}</li>`).join('')}</ul>` : '<p class="mut klein">keine Vorgänge</p>'}</div>`; }).join('')}
+      ${(() => { const fremd = V.filter(v => !AN.includes(v.anlage)); return fremd.length ? `<div class="vk-gruppe"><h3>Andere Anlagen</h3><ul class="schlicht">${fremd.map(v => `<li><a href="${VG_HREF(v)}">${de(v.datum)} · ${esc(VG_NAME(v))}</a> ${standMarke(v)}</li>`).join('')}</ul></div>` : ''; })()}
       <p class="mut klein">Diese Vorgänge entstehen an der Anlage und sind hier nur verknüpft.</p></div>
     <div id="au-buch"></div>`;
   if (!ohneBuch) for (const f of ABSCHNITTE) f($('#au-buch', el), au);

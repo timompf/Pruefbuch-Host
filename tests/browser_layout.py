@@ -306,7 +306,7 @@ UEBERLAUF_JS = """() => { const D = document.documentElement, W = D.clientWidth,
     if (b.width > 0 && b.right > W + 1 && !rollt(e)) r.push('ragt über den Rand: ' + name(e) + ' rechts ' + Math.round(b.right));
     if (cs.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && !e.closest('.kopf') && !e.title) r.push('Text abgeschnitten: ' + name(e));
   }
-  for (const e of document.querySelectorAll('#haupt h1, #haupt h2, #haupt h3, dialog[open] h2, dialog[open] h3')) { if (e.offsetParent && (e.textContent || '').trim().length > 10 && e.offsetWidth < 70) r.push('Überschrift zusammengedrückt: ' + name(e) + ' ' + e.offsetWidth + ' px'); }
+  for (const e of document.querySelectorAll('#haupt h1, #haupt h2, #haupt h3, dialog[open] h2, dialog[open] h3')) { if (e.offsetParent && !e.closest('.nur-vorlesen') && (e.textContent || '').trim().length > 10 && e.offsetWidth < 70) r.push('Überschrift zusammengedrückt: ' + name(e) + ' ' + e.offsetWidth + ' px'); }
   return [...new Set(r)].slice(0, 8); }"""
 
 

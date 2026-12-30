@@ -17,6 +17,7 @@ import { adressText } from './kunde.js';
 import * as SS from './stammseite.js';
 import { kachel, listeDetail, marken, kontaktZeilen, kontaktNeuKnopf, punkteMenue, telLink, mailLink } from './stammbausteine.js';
 import * as PH from './phasen.js';
+import * as SST from './schrittstand.js';
 import * as START from './startknopf.js';
 import * as WA from './wiederaufnahmeui.js';
 import * as BER from './bereiche.js';
@@ -525,8 +526,8 @@ function steuer(z, a) {
   const L = a.steuer || [], ed = technikEd(a), Z = SMX.zuordnungenAus(a), ZA = Z.length ? Z : SMX.ausAlterMatrix(a.matrix || {}, L);
   // Vorgabe Timon 29.12.2026: Übersicht als Liste, Klick klappt die Einzelheiten auf (steuerliste.js)
   const knoepfe = s => { const i = L.indexOf(s); return `${ed ? `<button class="b klein" data-a="steuerKopie" data-i="${i}">Kopieren</button>` : ''}<a class="b klein" data-a="sgMatrix" href="#/anlage/${esc(a.id)}/technik/steuermatrix">Steuermatrix</a>${ed ? `<button class="b klein gefahr" data-a="steuerWeg" data-i="${i}">Löschen</button>` : ''}`; };
-  z.innerHTML = `${ed ? SK.sgKarte(sgZiel(a), a, { arten: SD.artWahl() }) : (SK.sgLeer(a.sgv) ? '' : `<p class="mut klein" id="sg-nur-lesen">${esc('Offener Steuergruppen-Vorschlag aus dem Import – Übernehmen nur mit Schreibrecht')}</p>`)}<div class="titelzeile"><h2>Steuergruppen</h2>${ed ? `<div class="knopfreihe">${L.filter(SA.istUebertragung).length > 1 ? '<button class="b" data-a="ueZusammenAnlage">Übertragungen zusammenführen</button>' : ''}<button class="b" data-a="anMehrere" data-l="steuer">Mehrere anlegen</button><button class="b primaer" data-a="steuerNeu">＋ Steuergruppe</button></div>` : ''}</div>
-    ${L.length ? SL.steuerListeHtml(L, { key: a.id, kf: s => SMX.kurzfassung(s.id, ZA), stand: SL.steuerStand(a.id), knoepfe, bearb: s => bearbKnopf(ed, 'steuerBearb', L.indexOf(s), [SA.nrVon(s), SA.nameVon(s)].filter(Boolean).join(' ')), ue: ueVon(a), mehrere: SD.znrFragen({}, a.geraeteliste, L) }) : '<p class="leer">Keine Steuergruppen.</p>'}${anleitungLink('bedienung-steuergruppen')}`;
+  z.innerHTML = `${ed ? SK.sgKarte(sgZiel(a), a, { arten: SD.artWahl() }) : (SK.sgLeer(a.sgv) ? '' : `<p class="mut klein" id="sg-nur-lesen">${esc('Offener Steuergruppen-Vorschlag aus dem Import – Übernehmen nur mit Schreibrecht')}</p>`)}<div class="titelzeile"><h2>Steuergruppen</h2>${anleitungLink('bedienung-steuergruppen')}${ed ? `<div class="knopfreihe">${L.filter(SA.istUebertragung).length > 1 ? '<button class="b" data-a="ueZusammenAnlage">Übertragungen zusammenführen</button>' : ''}<button class="b" data-a="anMehrere" data-l="steuer">Mehrere anlegen</button><button class="b primaer" data-a="steuerNeu">＋ Steuergruppe</button></div>` : ''}</div>
+    ${L.length ? SL.steuerListeHtml(L, { key: a.id, kf: s => SMX.kurzfassung(s.id, ZA), stand: SL.steuerStand(a.id), knoepfe, bearb: s => bearbKnopf(ed, 'steuerBearb', L.indexOf(s), [SA.nrVon(s), SA.nameVon(s)].filter(Boolean).join(' ')), ue: ueVon(a), mehrere: SD.znrFragen({}, a.geraeteliste, L) }) : '<p class="leer">Keine Steuergruppen.</p>'}`;
 }
 const ueVon = a => (a.geraeteliste || []).filter(istUeGeraet);
 /** Angaben für den Dialog „Steuergruppe“ */
@@ -678,7 +679,7 @@ function seite(z, a, s, t) {
     return;
   }
   const L = (a.geraete || {})[s.id] || [], ls = LU.istLinien(s.id);
-  z.innerHTML = `<div class="titelzeile"><h2>${esc(s.titel)}</h2><div class="knopfreihe">${ls ? LU.knoepfe('anlage:' + a.id, L, ed) : ''}${ed ? `<button class="b primaer" data-a="geraetNeu" data-s="${s.id}">＋ ${esc(s.eintrag || 'Eintrag')}</button>` : ''}</div></div>${ls ? LU.summe(L) : ''}
+  z.innerHTML = `<div class="titelzeile"><h2>${esc(s.titel)}</h2>${ls ? anleitungLink('bedienung-lautsprecherverzeichnis') : ''}<div class="knopfreihe">${ls ? LU.knoepfe('anlage:' + a.id, L, ed) : ''}${ed ? `<button class="b primaer" data-a="geraetNeu" data-s="${s.id}">＋ ${esc(s.eintrag || 'Eintrag')}</button>` : ''}</div></div>${ls ? LU.summe(L) : ''}
     ${L.length ? AL.seitenListe(L, fl, 's' + s.id, { ...(ls ? LU.optionen() : {}), key: a.id, bearb: (r, i) => bearbKnopf(ed, 'geraetBearb', i, r[(fl.find(f => f.haupt) || fl[0])?.id], ` data-s="${esc(s.id)}"`) }) : '<p class="leer">Noch keine Einträge.</p>'}${s.pruefen ? '<p class="mut klein">Diese Liste wird in der Wartung Zeile für Zeile geprüft.</p>' : ''}`;
 }
 A.seiteSpeichern = () => { const a = hol(AID), x = lesen($('#seitef')); speichere('anlage', AID, { seiten: { ...(a.seiten || {}), ...x } }); toast('Gespeichert.'); UI.neuZeichnen(); };
@@ -861,7 +862,7 @@ export function glReihe(L) {
 }
 function geraeteliste(z, a) {
   const L = a.geraeteliste || [], ed = technikEd(a), V = Object.entries(a).filter(([k, v]) => k.startsWith('gv_') && v);
-  z.innerHTML = `<div class="titelzeile"><h2>${GT.reiterTitel(F.typInfo(a.typ))}</h2><div class="knopfreihe">${L.length ? '<button class="b" data-a="glWord">Geräteaufstellung (Word)</button>' : ''}${ed ? '<button class="b" data-a="glEinlesen">Aus Word/Excel einlesen</button><button class="b" data-a="anMehrere" data-l="geraeteliste">Mehrere anlegen</button><button class="b gt-einzeln" data-a="glNeu"><span class="gt-pc">Mit Einzelheiten …</span><span class="gt-handy">＋ Gerät</span></button>' : ''}</div></div>${anleitungLink('bedienung-geraete')}
+  z.innerHTML = `<div class="titelzeile"><h2>${GT.reiterTitel(F.typInfo(a.typ))}</h2>${anleitungLink('bedienung-geraete')}<div class="knopfreihe">${L.length ? '<button class="b" data-a="glWord">Geräteaufstellung (Word)</button>' : ''}${ed ? '<button class="b" data-a="glEinlesen">Aus Word/Excel einlesen</button><button class="b" data-a="anMehrere" data-l="geraeteliste">Mehrere anlegen</button><button class="b gt-einzeln" data-a="glNeu"><span class="gt-pc">Mit Einzelheiten …</span><span class="gt-handy">＋ Gerät</span></button>' : ''}</div></div>
     ${glTabelle(L, { key: 'a:' + a.id, anlage: a, netz: a.netz, bearb: g => bearbKnopf(ed, 'glBearb', L.indexOf(g), g.bez), knoepfe: g => ed ? `<button class="b klein" data-a="anKopie" data-l="geraeteliste" data-i="${L.indexOf(g)}">Kopieren</button>` : '',
       ...(ed ? { anlegen: geraetAnlegen, dialog: vor => listenDialog('geraeteliste', 'Gerät anlegen', GLF, -1, vor), keine: (g, an) => { speichere('anlage', a.id, { ['glk_' + g]: an ? true : null }); UI.neuZeichnen(); } } : {}) })}
     ${V.length ? `<div class="karte" id="gl-vorgemerkt"><h3>Aus dem Plan vorgemerkt <small class="mut">${V.length}</small></h3><p class="mut klein">Symbole ohne MG/Nr., die im Planeditor „übernommen“ wurden. Sie stehen erst nach „Übernehmen …“ in der Geräteaufstellung.</p>
@@ -902,14 +903,14 @@ function pruefungen(c, a) {
   c.innerHTML = `<div class="titelzeile"><h2>Prüfungen und Protokolle</h2></div>
     <table class="liste k-pruef"><thead><tr><th>Art</th><th>Quartal</th><th>Datum</th><th>Techniker</th><th>Stand</th><th></th></tr></thead><tbody>
     ${L.map(p => `<tr class="${p.storno ? 'storno' : ''}"><td>${esc(p.art)}${p.importiert ? ' <small class="mut">(übernommen)</small>' : ''}</td><td>${p.quartal ? `Q${p.quartal}/${p.jahr}` : ''}</td><td>${de(p.datum || p.tage?.[0])}</td>
-      <td>${esc(Array.isArray(p.techniker) ? p.techniker.join(', ') : p.techniker || '')}</td><td>${p.storno ? '<span class="marke grau">storniert</span>' : p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(p) : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : inRev(p) ? revMarke(p) : AF.offen(p) ? AF.MARKE : '<span class="marke blau">läuft</span>'}</td>
+      <td>${esc(Array.isArray(p.techniker) ? p.techniker.join(', ') : p.techniker || '')}</td><td>${p.storno ? '<span class="marke grau">storniert</span>' : inRev(p) ? revMarke(p) : SST.standMarke(p) + (p.status === 'abgeschlossen' ? revMarke(p) : '')}</td>
       <td><a class="b mini" href="${esc(PH.vorgangLink({ id: p.id, auftrag: p.auftrag && hol(p.auftrag) ? p.auftrag : '' }))}">${p.status === 'laufend' ? 'Weiter' : 'Ansehen'}</a>${WA.zeilenKnopf(p)}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Noch keine Prüfungen.</p>'}`;
 }
 
 // ---------------------------------------------------------------- Mängel
 function maengel(c, a) {
   const L = liste('mangel', m => m.anlage === a.id).sort((x, y) => (!F.istOffen(x)) - (!F.istOffen(y)) || sortDe(x.datum, y.datum)), ed = F.darf(1);
-  c.innerHTML = `<div class="titelzeile"><h2>Mängel</h2>${ed ? '<button class="b primaer" data-a="mangelNeu">＋ Mangel</button>' : ''}</div>${anleitungLink('bedienung-maengel')}
+  c.innerHTML = `<div class="titelzeile"><h2>Mängel</h2>${anleitungLink('bedienung-maengel')}${ed ? '<button class="b primaer" data-a="mangelNeu">＋ Mangel</button>' : ''}</div>
     <p class="mut">Offene Mängel erscheinen in jeder neuen Prüfung, bis sie abgestellt sind.</p>
     <table class="liste k-mangel"><thead><tr><th>Ort</th><th>Mangel</th><th>Art</th><th>Festgestellt</th><th>Fotos</th><th>Status</th><th></th></tr></thead><tbody>
     ${L.map(m => `<tr class="${F.istOffen(m) ? '' : 'erledigt'}"><td>${esc(F.mangelOrt(m))}</td><td>${escz(m.text)}</td><td>${esc(m.art || '')}${m.quelle && m.quelle !== 'Eigene Prüfung' ? `<br><small class="marke blau">${esc(m.quelle)}</small>` : ''}</td><td>${de(m.datum)}<br><small class="mut">${esc(m.von || '')}</small></td>
@@ -988,7 +989,7 @@ function einsaetze(c, a) {
   c.innerHTML = `<div class="titelzeile"><h2>Einsätze</h2></div>
     <p class="mut">Instandsetzung, Störungseinsatz, Sachverständigenabnahme, Übergabe und Unterweisung, jeweils mit Unterschrift.</p>
     <table class="liste k-einsatz"><thead><tr><th>Datum</th><th>Art</th><th>Titel</th><th>Auftrag</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>
-    ${L.map(e => `<tr><td>${de(e.datum)}</td><td>${esc(PH.PHASENARTEN[PH.phasenArt(e, 'einsatz')] || e.artName || e.art)}</td><td><a href="${esc(PH.vorgangLink({ id: e.id, auftrag: e.auftrag && hol(e.auftrag) ? e.auftrag : '' }))}">${esc(e.titel || '(ohne Titel)')}</a></td><td>${esc(hol(e.auftrag)?.nummer || '')}</td><td>${esc(e.techniker || '')}</td><td>${e.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(e) : inRev(e) ? revMarke(e) : '<span class="marke gelb">offen</span>'}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Einsätze.</p>'}`;
+    ${L.map(e => `<tr><td>${de(e.datum)}</td><td>${esc(PH.PHASENARTEN[PH.phasenArt(e, 'einsatz')] || e.artName || e.art)}</td><td><a href="${esc(PH.vorgangLink({ id: e.id, auftrag: e.auftrag && hol(e.auftrag) ? e.auftrag : '' }))}">${esc(e.titel || '(ohne Titel)')}</a></td><td class="ganz">${esc(hol(e.auftrag)?.nummer || '')}</td><td class="ganz">${esc(e.techniker || '')}</td><td>${inRev(e) ? revMarke(e) : SST.standMarke(e) + (e.status === 'abgeschlossen' ? revMarke(e) : '')}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Einsätze.</p>'}`;
 }
 
 // ---------------------------------------------------------------- Notizen und Aufträge
@@ -1023,7 +1024,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
   // Stufe 1 der Auftragskette: Auftragsart und Schritte legt fest, wer Aufträge anlegen darf (das Büro); interne Aufträge haben keine Kette
   const SC = !w.intern && F.darfTaetig('auftraege') ? await import('./schritte.js') : null; let sc = null;
   // Vorgänge im Auftrag: verknüpfte Einsätze öffnen, weitere im selben Auftrag anlegen (Folgeschritte entstehen hier, nicht als neuer Auftrag)
-  const vorgaenge = !id ? '' : `<h3>Vorgänge</h3><div id="auvg">${VG.length ? `<ul class="schlicht">${VG.map(e => `<li><a href="#/einsatz/${e.id}" data-zu>${de(e.datum)} · ${esc(E.EARTEN[e.art] || e.art)}: ${esc(e.titel || '')}</a> <span class="marke ${e.status === 'abgeschlossen' ? 'gruen' : 'gelb'}">${e.status === 'abgeschlossen' ? 'abgeschlossen' : 'offen'}</span></li>`).join('')}</ul>` : '<p class="mut">Noch keine Vorgänge in diesem Auftrag.</p>'}
+  const vorgaenge = !id ? '' : `<h3>Vorgänge</h3><div id="auvg">${VG.length ? `<ul class="schlicht">${VG.map(e => `<li><a href="#/einsatz/${e.id}" data-zu>${de(e.datum)} · ${esc(E.EARTEN[e.art] || e.art)}: ${esc(e.titel || '')}</a> ${SST.standMarke(e)}</li>`).join('')}</ul>` : '<p class="mut">Noch keine Vorgänge in diesem Auftrag.</p>'}
     ${anlVg && F.darf(1) ? `<div class="knopfreihe">${['unterweisung', 'abnahme', 'aufschaltung', 'uebergabe', 'instandsetzung'].filter(k => F.darfStarten(F.EINSATZ_TAET[k], anlVg, id)).map(k => `<button type="button" class="b klein" data-auvgneu="${k}">＋ ${esc(E.EARTEN[k])}</button>`).join('')}</div>` : ''}</div>`;
   // 20.12.2026 (Timon): Anlegen geführt – Abschnitte in der Reihenfolge, in der die Angaben voneinander abhängen. Zuerst Anlage und Auftragsart
   // (daraus folgen Techniker, Fahrzone, Ansprechpartner, Rechnungsadresse, Titel, Grund des Besuches und Schritte), dann was den Auftrag beschreibt, wer beteiligt ist, die Planung.
@@ -1177,6 +1178,7 @@ async function dokumente(c, a) {
   if (erst) {   // Dokumente aus den Daten der Anlage – ohne laufenden Vorgang und im Nachhinein (Rückmeldung 13.12.2026)
     const [DE, IB] = await Promise.all([import('./dokumenteditor.js'), import('./ibn.js')]), z = $('#dokl'); if (!z) return;
     const k = IB.anlageDokKontext(a, DE); DE.dokListe(z, a, { p: null, daten: k.daten, kontext: k.kontext });
+    const hilfe = z.querySelector('.anleitung-zeile'); if (hilfe) c.querySelector('.titelzeile>h2').after(hilfe);      // die Überschrift steht schon über den Reitern, „Hilfe“ daneben
     z.querySelector('h2')?.remove(); return;
   }
   let L = [];

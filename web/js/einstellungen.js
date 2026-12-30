@@ -21,7 +21,7 @@ import { fristenAnsicht, firmaVorgabenHtml, wortVorlagenHtml, wortVorlagenLaden,
 import { mailEinstellungen, mailPostfach } from './mail.js';
 import { qrSvg } from './qr.js';
 import { REGELN as DATEIREGELN } from './abgleichtakt.js';
-import { anleitungLink, anleitungA } from './wiki.js';
+import { anleitungLink } from './wiki.js';
 import * as PE from './personen.js';
 import { HANDY as GRENZE } from './breite.js';
 import { handyZeile } from './auftragsnav.js';
@@ -79,7 +79,7 @@ export function einstellungenAnsicht(el, tab, ab = '') {
 
 // ---------- Checklisten (1.9.0, Spec B10): Vorgabelisten für Unterweisung und Übergabe je Anlagenart (Administrator)
 function checklistenAnsicht(c) {
-  c.innerHTML = `<h2>Checklisten &amp; TAB</h2><p class="mut">Punkte zum Abhaken in den Vorgängen. Im Dokument erscheinen nur abgehakte Punkte.</p>${anleitungLink('bedienung-checklisten')}
+  c.innerHTML = `<h2>Checklisten &amp; TAB</h2>${anleitungLink('bedienung-checklisten')}<p class="mut">Punkte zum Abhaken in den Vorgängen. Im Dokument erscheinen nur abgehakte Punkte.</p>
     ${checklistenKarte()}${tabZuordnung()}`;
   wachsen(c);
 }
@@ -103,7 +103,7 @@ function vorlagenAnsicht(c) {
   wortVorlagenLaden();
 }
 async function logoAnsicht(c) {
-  c.innerHTML = `<h2>Logo</h2><p class="mut">Womit sich die Firma auf Dokumenten, Protokollen und Anlagenschildern zeigt.</p>${anleitungLink('bedienung-firma')}
+  c.innerHTML = `<h2>Logo</h2>${anleitungLink('bedienung-firma')}<p class="mut">Womit sich die Firma auf Dokumenten, Protokollen und Anlagenschildern zeigt.</p>
     <div class="karte" id="logo-karte"><h3>Firmenlogo</h3><p class="mut klein">Steht links in der Kopfleiste aller Dokumente (drei Kacheln: Logo · Titel · Seite n / m). PNG oder SVG, höchstens 512 KB.</p>
       <div id="logo-vorschau" class="mut">Lade …</div><p class="knopfreihe links"><input type="file" id="logo-datei" aria-label="Datei mit dem Firmenlogo" accept="image/png,image/svg+xml,.png,.svg"> <button class="b primaer" data-a="logoHoch">Hochladen</button></p></div>
     ${firmaVorgabenHtml()}`;
@@ -154,7 +154,7 @@ async function konto(c) {
 
 /** Rechte (Administrator): eigene Rechte einzelner Konten, darunter die Vorgaben der Rollen */
 async function rechteAnsicht(c) {
-  c.innerHTML = `<h2>Rechte</h2><p class="mut">Jedes Konto darf, was seine Rolle vorgibt; abweichende Rechte gelten nur für das einzelne Konto.</p>${anleitungLink('bedienung-benutzer')}
+  c.innerHTML = `<h2>Rechte</h2>${anleitungLink('bedienung-benutzer')}<p class="mut">Jedes Konto darf, was seine Rolle vorgibt; abweichende Rechte gelten nur für das einzelne Konto.</p>
     <h3>Rechte je Benutzer</h3><div id="re-konten"><p class="mut">Lade …</p></div>${rollenVorgabenHtml()}`;
   let x; try { x = await api('benutzer'); } catch (e) { const z = $('#re-konten'); if (z) z.innerHTML = `<p class="hinweis">${esc(e.message)} – die Konten brauchen eine Verbindung zum Server.</p>`; return; }
   const z = $('#re-konten'); if (!z) return;
@@ -245,8 +245,8 @@ A.bnRegistrierung = el => { speichere('einstellung', 'vorgaben', { registrierung
 const kopplungsZiel = b => F.stufe() >= 3 || b.rolle !== 'Administrator';
 /** Kopplung (Recht „geraete“): Einmal-Code erzeugen, Anfragen freigeben, Bluetooth-Brücke des Servers */
 function kopplungAnsicht(c) {
-  c.innerHTML = `<div class="titelzeile"><h2>Kopplung</h2><div class="knopfreihe"><button class="b primaer" data-a="bnZugang">Gerät koppeln …</button></div></div>
-    <p class="mut">Nur für Geräte mit der App. Im Browser ist kein Koppeln nötig.</p>${anleitungLink('bedienung-koppeln')}
+  c.innerHTML = `<div class="titelzeile"><h2>Kopplung</h2>${anleitungLink('bedienung-koppeln')}<div class="knopfreihe"><button class="b primaer" data-a="bnZugang">Gerät koppeln …</button></div></div>
+    <p class="mut">Nur für Geräte mit der App. Im Browser ist kein Koppeln nötig.</p>
     <h3>Kopplungsanfragen</h3><div id="hubanfragen" data-nur-freigabe="1"><p class="mut">Lade …</p></div>
     <h3>Abgleich über Bluetooth</h3><p class="mut klein">Für Geräte ohne Netzwerk; PC vorher im Betriebssystem und in Android koppeln.</p><div id="hubbt"><p class="mut">Lade …</p></div>`;
   hubAnfragen(); hubBt();
@@ -254,7 +254,7 @@ function kopplungAnsicht(c) {
 /** Geräte (Recht „geraete“): gekoppelte und angemeldete Geräte aller Konten, Vorgaben für alle Geräte */
 async function geraeteVerwaltung(c) {
   const v = F.vorgaben();
-  c.innerHTML = `<h2>Geräte</h2><p class="mut">Alle Geräte nach Art; je Person stehen sie unter <a href="#/einstellungen/benutzer">Benutzer</a>, ein neues Gerät kommt über <a href="#/einstellungen/abgleich/kopplung">Kopplung</a> dazu.</p>${anleitungLink('bedienung-koppeln')}
+  c.innerHTML = `<h2>Geräte</h2>${anleitungLink('bedienung-koppeln')}<p class="mut">Alle Geräte nach Art; je Person stehen sie unter <a href="#/einstellungen/benutzer">Benutzer</a>, ein neues Gerät kommt über <a href="#/einstellungen/abgleich/kopplung">Kopplung</a> dazu.</p>
     <h3>Gekoppelte Geräte</h3><p class="mut klein">Konto umstellen, sperren, Daten löschen; die Sperrfrist je Gerät überschreibt die Vorgabe unten.</p><div id="hubgeraete"><p class="mut">Lade …</p></div>
     <h3>Angemeldete Browser und Geräte</h3><div id="bn-geraete"><p class="mut">Lade …</p></div>
     <h3>Vorgaben für alle Geräte</h3><div class="karte" data-sichern="Geräte"><div class="raster">
@@ -313,8 +313,8 @@ async function benutzer(c) {
       : e.person?.konto && !admin ? sperre : `${bearb(i, 'Bearbeiten')}${admin ? ` <button class="b mini" data-a="peKontoNeu" data-i="${i}">Konto anlegen</button>` : ''}`}</td></tr>`;
   const alle = PE_LISTE.map((e, i) => [e, i]), mitK = alle.filter(([e]) => e.konto).sort(([a], [b]) => a.name.localeCompare(b.name, 'de')), ohneK = alle.filter(([e]) => !e.konto);
   const tabelle = (L, mit) => `<table class="liste k-benutzer k-techniker"><thead><tr><th>Name</th>${mit ? `<th>Konto</th>${G ? '<th>Geräte</th>' : ''}` : ''}<th>Als Techniker in</th><th></th></tr></thead><tbody>${L.map(zeile(mit)).join('')}</tbody></table>`;
-  c.innerHTML = `<div class="titelzeile"><h2>Benutzer</h2><div class="knopfreihe"><button class="b" data-a="peZusammen">Ausgewählte zusammenführen …</button><button class="b" data-a="peNeu">＋ Techniker</button>${admin ? '<button class="b primaer" data-a="bnNeu">＋ Benutzer</button>' : ''}</div></div>
-    <p class="mut">Je Person eine Zeile: Konto, Geräte und unter welchen Namen sie als Techniker in den Daten steht.</p>${anleitungLink('bedienung-benutzer')}${off}${offene}${vorschlaege}
+  c.innerHTML = `<div class="titelzeile"><h2>Benutzer</h2>${anleitungLink('bedienung-benutzer')}<div class="knopfreihe"><button class="b" data-a="peZusammen">Ausgewählte zusammenführen …</button><button class="b" data-a="peNeu">＋ Techniker</button>${admin ? '<button class="b primaer" data-a="bnNeu">＋ Benutzer</button>' : ''}</div></div>
+    <p class="mut">Je Person eine Zeile: Konto, Geräte und unter welchen Namen sie als Techniker in den Daten steht.</p>${off}${offene}${vorschlaege}
     ${mitK.length ? `<h3>Mit Konto (${mitK.length})</h3>${tabelle(mitK, true)}` : ''}
     ${ohneK.length || off ? `<h3>Techniker ohne Konto (${ohneK.length})</h3>${tabelle(ohneK, false)}` : ''}
     ${admin ? `<h3>Selbst registrieren</h3><p><label class="check"><input type="checkbox" id="vg-reg" data-c="bnRegistrierung" ${F.vorgaben().registrierung ? 'checked' : ''}> Neue Kolleginnen und Kollegen dürfen sich selbst registrieren</label> <small class="mut">(gilt erst nach Freigabe durch einen Administrator)</small></p>` : ''}`;
@@ -406,7 +406,7 @@ async function hubAnfragen() {
     : `${zuletzt ? `<p class="mut">Deine letzte Anfrage wurde abgelehnt (${esc(zuletzt.von || '')}).</p>` : ''}<button class="b" data-a="kcNeu">Kopplungscode für die App anfordern …</button>`}</div>`}`;
 }
 A.kcNeu = async () => {
-  const w = await dialog('Kopplungscode anfordern', `<p class="mut">${F.stufe() >= 3 ? 'Als Administrator bekommst du den Code sofort.' : 'Nach der Freigabe holst du den Code hier ab und gibst ihn in der App ein.'} Er gilt 15 Minuten. ${anleitungA('bedienung-koppeln')}</p>
+  const w = await dialog('Kopplungscode anfordern', `<p class="mut">${F.stufe() >= 3 ? 'Als Administrator bekommst du den Code sofort.' : 'Nach der Freigabe holst du den Code hier ab und gibst ihn in der App ein.'} Er gilt 15 Minuten.</p>${anleitungLink('bedienung-koppeln')}
     <div class="raster">${felder([['name', 'Welches Gerät?', 'text', { pflicht: true, platz: 'z. B. Diensthandy' }], ['bemerkung', 'Bemerkung', 'textlang', { zeilen: 2 }]])}</div>`, { okText: 'Anfordern', beiOk: d => { pflicht(d); return lesen(d.querySelector('form')); } });
   if (!w) return;
   let x; try { x = await api('kopplung/anfragen', { methode: 'POST', daten: w }); } catch (e) { toast(e.message, 'fehler'); return hubAnfragen(); }
@@ -522,7 +522,7 @@ document.addEventListener('click', e => {
 /** Gerät koppeln: Einmal-Code für ein Konto erzeugen und als QR-Code (Adresse des Servers + Code) anzeigen. Der Code gilt einmal und 15 Minuten. */
 A.bnZugang = async el => {
   let z, B; try { z = await zugang(); B = (await api('benutzer')).liste.filter(b => b.aktiv && !b.antrag && kopplungsZiel(b)); } catch (e) { toast(e.message, 'fehler'); return; }
-  await dialog('Gerät koppeln', `<p>Der Code gilt <b>einmal</b> und <b>15 Minuten</b>. Am Gerät kann sich danach nur das gewählte Konto anmelden. ${anleitungA('bedienung-koppeln')}</p>
+  await dialog('Gerät koppeln', `<p>Der Code gilt <b>einmal</b> und <b>15 Minuten</b>. Am Gerät kann sich danach nur das gewählte Konto anmelden.</p>${anleitungLink('bedienung-koppeln')}
     <div class="raster"><label class="feld"><span>Konto für das Gerät</span><select id="kp-b">${B.map(b => `<option value="${esc(b.id)}" ${b.id === el?.dataset.id ? 'selected' : ''}>${esc(b.name)} (${esc(b.rolle)})</option>`).join('')}</select></label>
     <div class="feld"><span>&nbsp;</span><button type="button" class="b primaer" id="kp-los">Code erzeugen</button></div></div><div id="kp-aus" aria-live="polite"></div>`,
   { breit: true, knoepfe: '<button class="b" value="ok">Schließen</button>' }, d => {
@@ -647,11 +647,11 @@ function listen(c, teil = LE?.teil || 'listen') {
         <p class="knopfreihe links">${knopf('leA', 'neu', 'Neu')}${knopf('leA', 'um', 'Umbenennen', !!y)}${knopf('leA', 'weg', 'Entfernen', !!y)}</p></div>
       <div><b>Typen${y ? ' von ' + esc(y.n) : ''}</b>${wahl('le-at', 'Akku-Typen', (y ? y.t : []).map((t, i) => [i, t.t + (t.kap ? ` – ${String(t.kap).replace('.', ',')} Ah` : '')]))}
         <p class="knopfreihe links">${knopf('leA', 'tneu', 'Neu', !!y)}${knopf('leA', 'tum', 'Ändern', !!(y && y.t.length))}${knopf('leA', 'tweg', 'Entfernen', !!(y && y.t.length))}</p></div></div>${fuss('a')}</div>`,
-    l: `<div class="karte" id="le-l"><h3>Listen nach Thema</h3><p class="mut klein">„Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ bitte behalten: Sie legen Mängel an. ${anleitungA('bedienung-listen')}</p>
+    l: `<div class="karte" id="le-l"><h3>Listen nach Thema</h3>${anleitungLink('bedienung-listen')}<p class="mut klein">„Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ bitte behalten: Sie legen Mängel an.</p>
       <div class="hed"><div><b>Liste</b>${wahl('le-ll', 'Liste', LISTEN_GRUPPEN.flatMap(([g, K]) => [{ gruppe: g }, ...K.map(k => [k, `${LISTEN_NAMEN[k]} (${LE.l[k].length})`])]), LE.ls, 'ls')}</div>
       <div><b>Einträge</b>${wahl('le-le', 'Einträge', E.map((t, i) => [i, t]))}
         <p class="knopfreihe links">${knopf('leL', 'neu', 'Neu')}${knopf('leL', 'um', 'Umbenennen', !!E.length)}${knopf('leL', 'weg', 'Entfernen', !!E.length)}${auf('leL', 'auf', 'ab', E.length > 1)}</p></div></div>${fuss('l')}</div>`,
-    s: `<div class="karte" id="le-s"><h3>Symbole in Plänen und Blockschaltbild</h3><p class="mut klein">Gruppen, Reihenfolge und ausgeblendete Symbole in „Symbol wählen“. ${anleitungA('bedienung-listen')}</p>
+    s: `<div class="karte" id="le-s"><h3>Symbole in Plänen und Blockschaltbild</h3>${anleitungLink('bedienung-listen')}<p class="mut klein">Gruppen, Reihenfolge und ausgeblendete Symbole in „Symbol wählen“.</p>
       <div class="hed"><div><b>Gruppen</b>${wahl('le-sg', 'Gruppen', LE.sy.map((g, i) => [i, `${g.name} (${g.werte.filter(w => !w[2]).length}${g.werte.some(w => w[2]) ? ' + ' + g.werte.filter(w => w[2]).length + ' ausgeblendet' : ''})`]), LE.sg, 'sg')}
         <p class="knopfreihe links">${knopf('leS', 'gneu', 'Neu')}${knopf('leS', 'gum', 'Umbenennen', !!SG)}${knopf('leS', 'gweg', 'Entfernen', !!SG && !SW.length)}${auf('leS', 'gauf', 'gab', LE.sy.length > 1)}</p></div>
       <div><b>Symbole${SG ? ' in „' + esc(SG.name) + '“' : ''}</b>${wahl('le-ss', 'Symbole', SW.map(([k, t, aus], i) => [i, `${k} – ${t}${aus ? ' (ausgeblendet)' : ''}`]), LE.ss, 'ss')}
@@ -815,7 +815,7 @@ async function konflikte(c) {
   // Zu einem inzwischen gelöschten Datensatz (z.weg, P1.2): „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“, nur mit Löschrecht für die Art
   const knopf = z => z.archiv ? '<span class="mut klein">im Archiv</span> ' : z.weg ? (F.darfLoeschen(z.art) ? `<button class="b mini" data-a="kfWiederherstellen" data-ds="${esc(z.datensatz)}">Eintrag wiederherstellen</button> ` : '<span class="mut klein">gelöscht</span> ')
     : `<button class="b mini" data-a="kfUebernehmen" data-z='${esc(JSON.stringify(z))}'>Verworfenen übernehmen</button> `;
-  c.innerHTML = `<h2>Konflikte (${k.liste.length})</h2><p class="mut">Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Der verworfene Wert lässt sich hier übernehmen.</p>${anleitungLink('bedienung-abgleich')}
+  c.innerHTML = `<h2>Konflikte (${k.liste.length})</h2>${anleitungLink('bedienung-abgleich')}<p class="mut">Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Der verworfene Wert lässt sich hier übernehmen.</p>
     ${k.liste.length ? '' : '<p class="leer">Keine offenen Konflikte.</p>'}<table class="liste eng" ${k.liste.length ? '' : 'hidden'}><thead><tr><th>Zeit</th><th>Datensatz</th><th>Feld</th><th>Verworfen</th><th>Behalten</th><th></th></tr></thead><tbody>
     ${k.liste.map(z => `<tr data-kf="${z.id}"><td>${de(z.zeit)}</td><td>${esc([artLesbar(z.art), titelVon(z)].filter(Boolean).join(': '))}</td><td title="${esc(z.feld)}">${esc(feldLesbar(z.feld))}</td><td><small>${esc(wertLesbar(z.verworfen, z.feld))}</small></td><td><small>${esc(wertLesbar(z.behalten, z.feld))}</small></td>
     <td>${knopf(z)}<button class="b mini" data-a="kfErledigt" data-id="${z.id}">Erledigt</button></td></tr>`).join('')}</tbody></table>`;
@@ -926,7 +926,7 @@ async function geraetTeile() {
       return `<h3>Fotos und Dateien über mobile Daten</h3><p><label>Senden: <select data-c="gtDateiregel" id="gt-dateiregel" aria-label="Fotos und Dateien über mobile Daten">${DATEIREGELN.map(([v, t]) => `<option value="${v}" ${regel === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></p>
     <p class="mut klein" id="gt-dateiregel-info">Änderungen an Daten gehen immer gleich an den Server.${n ? ` ${mehrzahl(n, 'Datei wartet', 'Dateien warten')} auf WLAN.` : ''}</p>`; })() : '',
     darstellung: `<div class="raster">${(() => { const d = designAnwenden(); const w = (k, t, L) => `<label class="feld"><span>${t}</span><select data-c="gtDesign" data-k="${k}">${L.map(([v, x]) => `<option value="${v}" ${(d[k] || '') === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
-      return w('modus', 'Farbmodus', [['', 'Automatisch (wie das Gerät)'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]) + w('farbe', 'Design', [['', 'Standard (Mattrot)'], ['marine', 'Marine (Mattblau)'], ['gruen', 'Mattgrün'], ['apricot', 'Apricot'], ['papier', 'Papier (eckig)']]) + w('form', 'Form', [['', 'Wie das Design'], ['rund', 'Rund'], ['eckig', 'Eckig']]) + w('aufbau', 'Aufbau', [['', 'Klassisch'], ['app', 'Wie die App']]); })()}</div><p class="mut klein" id="ds-aufbau-hinweis">„Wie die App“: Hauptmenü am PC und Tablet links, am Handy unten.</p>${anleitungLink('bedienung-ansicht')}`,
+      return w('modus', 'Farbmodus', [['', 'Automatisch (wie das Gerät)'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]) + w('farbe', 'Design', [['', 'Standard (Mattrot)'], ['marine', 'Marine (Mattblau)'], ['gruen', 'Mattgrün'], ['apricot', 'Apricot'], ['papier', 'Papier (eckig)']]) + w('form', 'Form', [['', 'Wie das Design'], ['rund', 'Rund'], ['eckig', 'Eckig']]) + w('aufbau', 'Aufbau', [['', 'Klassisch'], ['app', 'Wie die App']]); })()}</div><p class="mut klein" id="ds-aufbau-hinweis">„Wie die App“: Hauptmenü am PC und Tablet links, am Handy unten.</p>`,
     abmelden: (() => { const ab = F.abmeldenWirksam(), g = sperreMin();   // Vorgabe des Administrators (Konto bzw. Rolle) = Obergrenze (21.12.2026)
       return `<h3>Automatisch abmelden</h3><p><label>Nach <select data-c="gtSperre" aria-label="Automatisch abmelden">${F.ABMELDEN_MIN.filter(m => !ab.vorgabe || m < ab.vorgabe).map(m => `<option value="${m}" ${m === (ab.vorgabe && (!g || g >= ab.vorgabe) ? 0 : g) ? 'selected' : ''}>${m ? F.abmeldenText(m) : ab.vorgabe ? F.abmeldenText(ab.vorgabe) + ' (Vorgabe)' : 'nie'}</option>`).join('')}</select> ohne Eingabe abmelden</label>
         <small class="mut">${ab.vorgabe ? `(Vorgabe des Administrators: spätestens nach ${F.abmeldenText(ab.vorgabe)}; hier geht nur kürzer)` : '(gilt nur für dieses Gerät, empfohlen für gemeinsam genutzte Tablets)'}</small></p>`; })(),
@@ -957,14 +957,14 @@ async function geraet(c) {
 async function darstellung(c) {
   const { T } = await geraetTeile(), g = designGilt();
   if (!c.isConnected) return;
-  c.innerHTML = `<h2>Darstellung</h2><fieldset class="feld" id="ds-gilt"><legend>Gilt für</legend><label class="radio"><input type="radio" name="ds-gilt" value="konto" data-c="gtDesignGilt" ${g === 'konto' ? 'checked' : ''}> mein Konto (alle Geräte)</label>
+  c.innerHTML = `<h2>Darstellung</h2>${anleitungLink('bedienung-ansicht')}<fieldset class="feld" id="ds-gilt"><legend>Gilt für</legend><label class="radio"><input type="radio" name="ds-gilt" value="konto" data-c="gtDesignGilt" ${g === 'konto' ? 'checked' : ''}> mein Konto (alle Geräte)</label>
     <label class="radio"><input type="radio" name="ds-gilt" value="geraet" data-c="gtDesignGilt" ${g === 'geraet' ? 'checked' : ''}> nur dieses Gerät</label></fieldset>${T.darstellung}`;
 }
 /** Abgleich dieses Geräts: Stand, Verbindung zum Server (App), Datenumfang und Bereinigen, Abgleich ohne Netz */
 async function abgleich(c) {
   const { T, gd } = await geraetTeile();
   if (!c.isConnected) return;
-  c.innerHTML = `<h2>Abgleich</h2><p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darfVerw('geraete') && !gd ? ' Vorgaben für alle Geräte stehen unter <a href="#/einstellungen/abgleich/geraete">Geräte</a>.' : ''}</p>${anleitungLink('bedienung-abgleich')}${gd ? T.hub : T.stand}${hintergrundHtml(gd)}${gd && (!gd.app || window.SBAndroid?.updateStand) ? geraetUpdateHtml() : ''}${T.dateien}${SPU.speicherHtml(gd)}${T.partner}${T.umfang}${T.ohnenetz}`;
+  c.innerHTML = `<h2>Abgleich</h2>${anleitungLink('bedienung-abgleich')}<p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darfVerw('geraete') && !gd ? ' Vorgaben für alle Geräte stehen unter <a href="#/einstellungen/abgleich/geraete">Geräte</a>.' : ''}</p>${gd ? T.hub : T.stand}${hintergrundHtml(gd)}${gd && (!gd.app || window.SBAndroid?.updateStand) ? geraetUpdateHtml() : ''}${T.dateien}${SPU.speicherHtml(gd)}${T.partner}${T.umfang}${T.ohnenetz}`;
   SPU.speicherZeigen();
   geraetNach(gd);
   geraetUpdateHolen();
@@ -974,7 +974,7 @@ function partnerHtml(gd) {
   if (!gd?.gekoppelt || !gd.partner) return '';
   const p = gd.partner, zl = p.zuletzt ? de(p.zuletzt) : 'noch keiner';
   if (p.rolle === 'app' || btListe() && !(p.rolle === 'laptop' && p.verbunden)) {
-    const kopf = `<div id="pt-partner"><h3>Laptop per Bluetooth</h3><p class="mut">Gleicht diese App direkt mit deinem Laptop ab, auch ohne Server.</p>${anleitungLink('bedienung-laptop-app')}`;
+    const kopf = `<div id="pt-partner"><h3>Laptop per Bluetooth</h3>${anleitungLink('bedienung-laptop-app')}<p class="mut">Gleicht diese App direkt mit deinem Laptop ab, auch ohne Server.</p>`;
     if (p.verbunden) return `${kopf}<dl class="daten"><dt>Verbunden</dt><dd>Verbunden mit Laptop „${esc(p.name)}“</dd><dt>Letzter Abgleich mit dem Laptop</dt><dd>${zl}</dd>
       <dt>Noch nicht beim Laptop</dt><dd>${p.offen} Änderung${p.offen === 1 ? '' : 'en'}</dd>${p.fehler ? `<dt>Hinweis</dt><dd class="fehler">${esc(p.fehler)}</dd>` : ''}</dl>
       <p><button class="b" data-a="partnerJetzt">Jetzt abgleichen</button> <button class="b" data-a="partnerTrennen">Trennen</button></p></div>`;
@@ -983,7 +983,7 @@ function partnerHtml(gd) {
       <p><button class="b" data-a="partnerKoppeln">Verbinden</button></p></div>`;
   }
   const br = p.bruecke || {};
-  return `<div id="pt-partner"><h3>App per Bluetooth</h3><p class="mut">Deine Android-App gleicht direkt mit diesem Laptop ab, auch ohne Server.</p>${anleitungLink('bedienung-laptop-app')}
+  return `<div id="pt-partner"><h3>App per Bluetooth</h3>${anleitungLink('bedienung-laptop-app')}<p class="mut">Deine Android-App gleicht direkt mit diesem Laptop ab, auch ohne Server.</p>
     <dl class="daten"><dt>Bluetooth für die App</dt><dd><button class="b mini imtext" data-a="partnerBt" aria-pressed="${p.bt_an ? 'true' : 'false'}">${p.bt_an ? 'ein' : 'aus'}</button>${p.bt_an && br.fehler ? ` <span class="fehler">${esc(br.fehler)}</span>` : ''}${!p.moeglich && !p.bt_an ? ' <span class="mut">(Bluetooth an diesem Laptop nicht verfügbar)</span>' : ''}</dd>
     <dt>Verbunden</dt><dd>${p.verbunden ? `App „${esc(p.name)}“ · zuletzt ${zl}` : 'keine App verbunden'}</dd>${p.verbunden ? `<dt>Noch nicht bei der App</dt><dd>${p.offen} Änderung${p.offen === 1 ? '' : 'en'}</dd>` : ''}</dl>
     <p><button class="b" data-a="partnerCode">${p.verbunden ? 'Andere App verbinden …' : 'App verbinden …'}</button>${p.verbunden ? ' <button class="b" data-a="partnerTrennen">Trennen</button>' : ''}</p></div>`;

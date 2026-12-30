@@ -76,6 +76,7 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
     d.innerHTML = `<form method="dialog" novalidate><header><h2 id="${tid}">${esc(titel)}</h2>${schliessbar ? '<button type="button" class="x" aria-label="Schließen" data-zu>×</button>' : ''}</header>
       <div class="dlg-inhalt">${UI.dialogHinweis ? `<p class="mut klein dlg-lauf">${esc(UI.dialogHinweis)}</p>` : ''}${inhalt}</div><p class="fehler" aria-live="polite"></p>
       <footer>${knoepfe ?? `${abbrechen ? `<button type="button" class="b" data-zu>${esc(abbrechen)}</button>` : ''}<button class="b primaer" value="ok">${esc(okText)}</button>`}</footer></form>`;
+    const hilfe = d.querySelector('.dlg-inhalt>.anleitung-zeile'); if (hilfe) d.querySelector('header h2').after(hilfe);      // „Hilfe“ steht rechts neben dem Titel (30.12.2026)
     document.body.append(d); offen.push(d);
     // Aus einem Menü „⋯“ geöffnet: Der Eintrag ist beim Schließen verborgen, der Fokus ginge verloren – zurück auf „⋯“ (30.12.2026)
     const menue = document.activeElement?.closest?.('details.mehr')?.querySelector('summary');
@@ -329,8 +330,14 @@ export function lesen(bereich) {
   for (const m of $$('[data-mehrfach]', bereich)) o[m.dataset.mehrfach] = $$('input', m).map(i => i.value.trim()).filter(Boolean);
   return o;
 }
+/** Feld als fehlerhaft kennzeichnen (sichtbar und für Vorleseprogramme), bis es geändert wird */
+export function feldFalsch(el) {
+  el.setAttribute('aria-invalid', 'true');
+  const weg = () => { el.removeAttribute('aria-invalid'); el.removeEventListener('input', weg); el.removeEventListener('change', weg); };
+  el.addEventListener('input', weg); el.addEventListener('change', weg);
+}
 export function pflicht(bereich) {
-  for (const el of $$('[required]', bereich)) if (!el.value.trim()) { el.focus(); throw new Error(`Bitte „${el.closest('label,.feld')?.querySelector('span')?.textContent.replace(' *', '') || 'Pflichtfeld'}“ ausfüllen.`); }
+  for (const el of $$('[required]', bereich)) if (!el.value.trim()) { feldFalsch(el); el.focus(); throw new Error(`Bitte „${el.closest('label,.feld')?.querySelector('span')?.textContent.replace(' *', '') || 'Pflichtfeld'}“ ausfüllen.`); }
 }
 
 // ---------- SHA-256 (für Prüfreihenfolge und Offline-Anmeldung; läuft auch ohne https)

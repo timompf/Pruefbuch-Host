@@ -267,7 +267,7 @@ input.kurz{width:4.5em}
   table.liste.karten>tbody{display:block}
   table.liste.karten>tbody>tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;align-items:start;background:var(--flaeche);
     border:1px solid var(--linie);border-radius:var(--radius);padding:10px 12px;margin:0 0 8px;box-shadow:var(--schatten)}
-  table.liste.karten>tbody>tr>td,table.liste.karten>tbody>tr>th{display:block;padding:0;border:0;min-width:0;text-align:left;overflow-wrap:anywhere;background:none}
+  table.liste.karten>tbody>tr>td,table.liste.karten>tbody>tr>th{display:block;padding:0;border:0;min-width:0;text-align:left;overflow-wrap:anywhere;hyphens:auto;background:none}
   table.liste.karten>tbody>tr>:first-child,table.liste.karten .aktion,table.liste.karten .voll{grid-column:1/-1}
   table.liste.karten>tbody>tr>:first-child{font-weight:600}
   table.liste.karten td[data-l]:not([data-l=""]):not(.voll):not(:first-child)::before{content:attr(data-l);display:block;font-size:.8rem;font-weight:600;color:var(--mut);margin-bottom:1px}
@@ -586,7 +586,7 @@ table.liste.karten.k-klzeilen>tbody>tr{grid-template-columns:repeat(3,minmax(0,1
 tr.gesperrt td{color:var(--mut)}
 .notizliste{list-style:none;padding:0;margin:.4rem 0}.notizliste li{padding:4px 0;border-bottom:1px solid var(--linie)}
 /* Notizen und Bemerkungen in jedem Schritt (29.12.2026, notizenui.js) */
-.nz h3{margin-top:0}.nz h4{margin:var(--a3) 0 0}.nz-neu{display:grid;gap:var(--a2);margin-bottom:var(--a3)}.nz-neu textarea{width:100%;box-sizing:border-box}
+.nz h3{margin-top:0}.nz h4{margin:var(--a3) 0 0}.nz-neu{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--a2);margin-bottom:var(--a3)}.nz-neu textarea{width:100%;box-sizing:border-box}
 .nz-wahl{display:flex;flex-wrap:wrap;gap:var(--a1) var(--a3)}.nz-wahl label{display:inline-flex;align-items:center;gap:6px;min-height:32px;cursor:pointer}
 .nz-fuss{display:flex;align-items:center;justify-content:space-between;gap:var(--a3)}.nz-fuss .b{flex:none}
 .nz-liste{list-style:none;padding:0;margin:0}.nz-liste>li{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:var(--a2);align-items:start;padding:var(--a2) 0;border-bottom:1px solid var(--linie)}.nz-liste>li:last-child{border-bottom:0}
@@ -888,8 +888,12 @@ table.mx-tab.karten>caption{display:block;padding-left:2px}table.mx-tab.mx-ring.
 .melder-matrix.raster .mrechts>[data-s="art"],.melder-matrix.raster .mrechts>[data-s="alter"]{width:6.2rem;white-space:normal;line-height:1.15;font-size:.8rem}
 /* Liste 13.12.2026 – Plan als Popup */
 dialog.zoomfenster{width:min(1500px,96vw);max-width:96vw}dialog.zoomfenster .dlg-inhalt{padding-top:4px}
-/* Link „Hilfe“ zur Anleitung: eine kleine Zeile, die nichts verschiebt (Kurzanleitungen 20.12.2026) */
+/* Link „Hilfe“ zur Anleitung: rechts neben der Überschrift, zu der er gehört (30.12.2026) – in der Titelzeile, im Kopf eines Fensters oder direkt hinter h1–h3 */
 .anleitung-zeile{margin:.15rem 0 .6rem;font-size:.875rem;line-height:1.3}.anleitung-zeile>a{display:inline-block;padding:4px 0;margin:-4px 0}
+:is(h1,h2,h3):has(+.anleitung-zeile){display:inline-block;margin-right:12px;vertical-align:baseline}:is(h1,h2,h3)+.anleitung-zeile{display:inline-block;margin:0;vertical-align:baseline}
+.titelzeile>:is(h1,h2,h3):has(+.anleitung-zeile){flex:0 1 auto;min-width:0;margin-right:0}.titelzeile>.anleitung-zeile{flex:1 0 auto;margin:0;padding-top:.2em}
+.titelzeile>h2+.anleitung-zeile{margin-top:var(--a4)}.titelzeile>h3+.anleitung-zeile{margin-top:var(--a3)}:is(.karte,#ia-inhalt)>.titelzeile:first-child>.anleitung-zeile{margin-top:0}
+dialog.dlg header>.anleitung-zeile{flex:1 0 auto;margin:0 12px;padding-top:.15em}
 dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wikitext table{display:block;overflow-x:auto;max-width:100%}
 /* Zoomen und Bewegen (30.12.2026, web/js/zoomflaeche.js): ein Finger rollt, zwei Finger zoomen, die Maus zieht. Die Fläche behält ihre Höhe. */
 .zoomleiste{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px}.zoomleiste .zoomwert{min-width:3.6em;text-align:center;font-variant-numeric:tabular-nums}
@@ -982,7 +986,7 @@ dialog.vorschau .zoomleiste{padding:8px 16px 0}
 /* Planeditor: alle Felder der Leiste in einem einheitlichen Raster (Auftraggeber 13.12.2026, 19:59) – jede Zeile hat dieselben Spalten (--pe breit, --pg Abstand), jedes Feld füllt eine oder mehrere Spalten und ist gleich hoch */
 .planleiste{--pe:9rem;--pg:8px;--ph:2.25rem}.pv-felder{display:contents}
 @media (min-width:961px),(min-width:821px) and (min-height:481px){
-  .planleiste>.werkzeug,.planleiste>#pl-ebenen,.planleiste .pv-felder{display:grid;grid-template-columns:repeat(auto-fill,var(--pe));grid-auto-rows:minmax(var(--ph),auto);gap:var(--pg);align-items:stretch;justify-content:start;min-height:0}
+  .planleiste>.werkzeug:not(#pl-ebenen),.planleiste .pv-felder{display:grid;grid-template-columns:repeat(auto-fill,var(--pe));grid-auto-rows:minmax(var(--ph),auto);gap:var(--pg);align-items:stretch;justify-content:start;min-height:0}
   .planleiste .pv-zeile{display:flex;flex-wrap:nowrap;gap:var(--pg);align-items:flex-start;position:static;padding-left:0}
   .planleiste .planvor[open] .planvor-felder{display:block!important}.planleiste .pv-zeile+.pv-zeile,.planleiste .pv-zeile+.pw-breit{margin-top:var(--pg)}   /* als Spalten-Flex nähme jede Zeile die Höhe ihrer schmalsten Fassung an */
   .planleiste .pv-name{position:static;flex:none;width:var(--pe);line-height:var(--ph)}.planleiste .pv-felder{flex:1 1 0;min-width:0}
@@ -992,8 +996,9 @@ dialog.vorschau .zoomleiste{padding:8px 16px 0}
   .planleiste .zoomwahl.pw-feld{grid-template-columns:max-content 2rem 3.4rem 2rem minmax(0,1fr)}.planleiste .zoomwahl.pw-feld>.b{padding-left:0;padding-right:0;justify-content:center;height:100%}
   .planleiste .pw-feld>select,.planleiste .pw-feld>input:not([type=range]){width:100%;min-width:0;max-width:none!important;height:100%;box-sizing:border-box}.planleiste .pw-feld>input[type=range]{width:100%;min-width:0}
   .planleiste .b.schalter{width:100%;justify-content:center;overflow:hidden;text-overflow:ellipsis}
+  .planleiste>#pl-ebenen{display:flex;flex-wrap:wrap;gap:var(--pg);align-items:stretch}.planleiste>#pl-ebenen>*{width:auto;min-width:var(--pe)}      /* so breit wie der Name der Ebene, mindestens eine Spalte */
   .planleiste .ebenenwahl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px;align-items:stretch}.planleiste .ebenenwahl>.b.schalter{justify-content:flex-start}
-  .planleiste [data-a="plEbeneNeu"]{width:100%;justify-content:center;display:inline-flex;align-items:center}
+  .planleiste [data-a="plEbeneNeu"]{justify-content:center;display:inline-flex;align-items:center}
   .planleiste .pw-feld:has(#pl-dunkel),.planleiste .zoomwahl,#pl-adrhinweis,.planleiste .pw-feld:has(#pl-ebene),.planleiste .pw-feld:has(#pl-vtyp),.planleiste .pw-feld:has(#pl-darstellung),.planleiste .pw-feld:has(#pl-vzusatz),#pl-vdirekt,#pl-vmdirekt,.planleiste .pw-feld:has(#pl-vmart),.planleiste .pw-feld:has(#pl-mg),.planleiste .pw-feld:has(#pl-vzaehlen){grid-column:span 2}
   .planleiste .pw-feld:has(#pl-vtyp){grid-column:span 3}
 }
@@ -1229,7 +1234,7 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
 .an-name[data-stand=geplant],.an-name[data-stand=fehlt]{color:var(--mut)}.an-gruppe.hier .an-name{color:var(--text)}
 .an-name .al-z{flex:none;width:1em;text-align:center;line-height:1}
 .an-name[data-stand=fertig] .al-z{color:var(--gruen)}.an-name[data-stand=laeuft] .al-z{color:var(--akzent)}.an-name[data-stand=pausiert] .al-z,.an-name[data-stand=angefragt] .al-z,.an-name[data-stand=revision] .al-z{color:var(--gelb)}
-.an-name[aria-current=page]{background:var(--akzent-h);color:var(--akzent);box-shadow:inset 3px 0 0 var(--akzent)}
+.an-name[aria-current=page]{color:var(--akzent)}.an-kopf:has(>.an-name[aria-current=page]){background:var(--akzent-h);box-shadow:inset 3px 0 0 var(--akzent)}
 .an-abschnitte{padding:2px 0 4px}.an-abschnitte>a{display:block;padding:5px 8px 5px 34px;border-radius:6px;color:var(--text);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .an-abschnitte>a:hover{background:var(--grund)}.an-abschnitte>a.neben{color:var(--mut)}
 .pk-nr{white-space:nowrap}.an-abschnitte .stand{color:var(--mut);font-size:.8rem;font-weight:400}.an-abschnitte>a.aktiv .stand{color:inherit}
@@ -1412,6 +1417,9 @@ table.liste:not(.karten) .marke{white-space:nowrap;overflow-wrap:normal}
   .phasenkopf.kompakt h2{flex:0 1 auto;min-width:0;font-size:1rem}.phasenkopf.kompakt h2,.phasenkopf.kompakt .pk-kopf>.mut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.phasenkopf.kompakt .pk-kopf>.mut{flex:1 1 0;min-width:0;font-size:.85rem}
   .phasenkopf.kompakt .pk-kopf>.marke{flex:none}.phasenkopf.kompakt .pk-tab,.phasenkopf.kompakt .pk-wer{display:none}
   .phasenkopf.kompakt .pk-kopf>details.mehr{position:absolute;right:4px;top:4px}.phasenkopf.kompakt .pk-kopf>.nz-knopf{flex:none;margin-left:auto;min-height:44px;padding:6px 10px}
+  .phasenkopf.kompakt .pk-kopf>.vo-knopf{flex:none;width:auto;margin-left:auto;min-height:44px;padding:6px 12px;white-space:nowrap}.phasenkopf.kompakt .pk-kopf>.vo-knopf+.nz-knopf{margin-left:0}
+  @media (max-width:360px){.phasenkopf.kompakt .pk-kopf{gap:6px}.phasenkopf.kompakt .pk-kopf>.vo-knopf,.phasenkopf.kompakt .pk-kopf>.nz-knopf{padding:6px 7px}}
+  :root[data-aufbau=app] .an-auftrag{display:none}
   .nz-wahl label,.nz-liste .check{min-height:44px}.nz-liste>li{grid-template-columns:minmax(0,1fr)}
   .phasenkopf.kompakt .pk-kopf>details.mehr>summary{display:grid;place-items:center;width:44px;height:44px;padding:0;font-size:1.2rem;box-sizing:border-box}
   .phasenkopf.kompakt .pk-knoepfe{margin:4px 0;padding-top:8px}.phasenkopf.kompakt .pk-neben{display:none}
@@ -1703,7 +1711,7 @@ body.nb-an .sk{grid-template-columns:repeat(4,minmax(0,1fr))}body.nb-an .sk-id{g
 .nd-kopf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 14px;margin-top:10px}.nd-kopf h2{font-size:1rem;color:var(--mut);margin:0 0 4px}.nd-kopf p{margin:0 0 8px}.nd-gross{font-size:1.25rem}
 .nd-anfrage{padding-block:8px}.nd-anfrage p{margin:0 0 4px}.nd-teile{margin:0 0 6px;padding-left:1.2em}.nd-neu ul{margin:0 0 6px;padding-left:1.2em}
 table.nd-jahr{border-collapse:collapse;table-layout:fixed;width:100%;min-width:1080px;font-size:.8rem}.nd-jahr th{padding:5px 4px;text-align:left;color:var(--mut)}
-.nd-jahr td{border:1px solid var(--linie);background:var(--flaeche);height:27px;padding:0 3px;white-space:nowrap;overflow:hidden;cursor:pointer}.nd-jahr td:hover{outline:2px solid var(--linie);outline-offset:-2px}.nd-jahr td.leer{background:none;border-color:transparent;cursor:default;outline:0}
+.nd-jahr td{text-overflow:ellipsis;border:1px solid var(--linie);background:var(--flaeche);height:27px;padding:0 3px;white-space:nowrap;overflow:hidden;cursor:pointer}.nd-jahr td:hover{outline:2px solid var(--linie);outline-offset:-2px}.nd-jahr td.leer{background:none;border-color:transparent;cursor:default;outline:0}
 .nd-jahr td.we,.nd-jahr td.ft{background:var(--grau-h)}.nd-jahr td.ft .t,.nd-jahr td.ft .w,.kz.ft{color:var(--rot);font-weight:700}.nd-jahr td.nd-d0{box-shadow:inset 4px 0 0 var(--blau)}.nd-jahr td.nd-d1{box-shadow:inset 4px 0 0 var(--gruen)}
 .nd-jahr td.mein{background:var(--gelb-h);box-shadow:inset 4px 0 0 var(--gelb)}.nd-jahr td.heute{outline:2px solid var(--akzent);outline-offset:-2px}
 .nd-jahr .t{display:inline-block;width:1.6em;text-align:right;margin-right:3px;font-variant-numeric:tabular-nums}.nd-jahr .w{display:inline-block;width:1.95em;color:var(--mut)}.nd-jahr small{color:var(--mut);font-size:.8rem}
@@ -1960,3 +1968,7 @@ input:is([data-liste],[data-cb]):not(:disabled){padding-right:28px;background-im
 @container (max-width:20.5rem){.tz-tage>li{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 44px}.tz-tage>li>.check{grid-column:1/-1}.tz-tage>li>.check:has(+.grund){grid-column:1/3}.tz-tage>li>.grund{grid-column:3/-1;text-align:right}}
 .raster.raster>.zuw.ohne-haupt{align-self:start;align-content:start}
 .zuw.ohne-haupt>span{margin-bottom:-3px}
+/* Befunde der Oberfläche (30.12.2026) */
+table.liste:not(.karten) td.ganz{white-space:nowrap}
+@media (max-width:400px){.za-schritt .heute-kette{white-space:normal}}
+[aria-invalid=true]{border-color:var(--rot)!important;box-shadow:0 0 0 1px var(--rot)}

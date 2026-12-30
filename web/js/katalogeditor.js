@@ -5,7 +5,7 @@ import { arbeitskopie } from './ungespeichert.js';
 import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
 import { typKey } from './kundenplan.js';
-import { anleitungA } from './wiki.js';
+import { anleitungLink } from './wiki.js';
 
 const ED = { key: '', typ: null, geaendert: false };
 arbeitskopie(() => ED.typ && ED.geaendert ? `Anlagentyp ${ED.typ.name}` : '', () => { ED.typ = null; ED.geaendert = false; });
@@ -18,8 +18,7 @@ export function anlagentypenAnsicht(c) {
   if (!F.darfVerw('kataloge')) { c.innerHTML = '<p class="hinweis">Dafür fehlt dir das Recht „Auswahllisten, Anlagentypen … pflegen“ (Einstellungen › Benutzer &amp; Rechte › Rechte).</p>'; return; }
   const T = F.KAT.typen, benutzt = t => liste('anlage', a => a.typ === t).length, kat = hol('katalog') || {};
   if (!ED.typ) {
-    c.innerHTML = `<h2>Anlagentypen und Prüfpunkte</h2><p class="mut">Prüfpunkte der Anlagentypen anpassen und eigene Anlagentypen anlegen; abgeschlossene Protokolle bleiben unverändert. ${anleitungA('bedienung-pruefvorgaben')}</p>
-      <p><button class="b primaer" data-a="keNeu">＋ Eigener Anlagentyp</button></p>
+    c.innerHTML = `<div class="titelzeile"><h2>Anlagentypen und Prüfpunkte</h2>${anleitungLink('bedienung-pruefvorgaben')}<button class="b primaer" data-a="keNeu">＋ Eigener Anlagentyp</button></div><p class="mut">Prüfpunkte der Anlagentypen anpassen und eigene Anlagentypen anlegen; abgeschlossene Protokolle bleiben unverändert.</p>
       <table class="liste"><thead><tr><th>Anlagentyp</th><th>Kürzel</th><th>Prüfpunkte</th><th>Anlagen</th><th>Stand</th><th></th></tr></thead><tbody>
       ${Object.entries(T).map(([k, t]) => `<tr><td><b>${esc(t.name)}</b></td><td>${esc(t.kurz || k)}</td><td>${t.bloecke.reduce((s, b) => s + b.punkte.length, 0)}</td><td>${benutzt(k)}</td>
         <td>${t.eigen ? '<span class="marke blau">eigener Typ</span>' : t.geaendert ? '<span class="marke gelb">angepasst</span>' : '<span class="marke grau">Auslieferung</span>'}</td>

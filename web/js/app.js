@@ -31,6 +31,7 @@ import { pruefungAnsicht, pruefungStarten } from './pruefung.js';
 import { ibnAnsicht } from './ibn.js';
 import { auftragAnsicht } from './auftragsbuch.js';
 import * as PH from './phasen.js';
+import { standMarke as schrittMarke } from './schrittstand.js';
 import { auftragSeite, phasenVon, ketteVon, standMarke, ablaufstandVon, fristMarken } from './auftrag.js';
 import { schrittZiel } from './auftragsnav.js';
 import { aktuellerSchritt } from './heute.js';
@@ -400,6 +401,8 @@ const menueSymbol = d => `<svg class="mi" aria-hidden="true" width="22" height="
 const inhaltAnfang = () => $('#au-inhalt') || haupt();
 const zumInhalt = opt => { const z = inhaltAnfang(); if (!z) return; z.tabIndex = -1; z.focus(opt); };
 A.zumInhalt = () => zumInhalt();
+/** Menüpunkt der offenen Seite: sichtbar (Farbe) und für Vorleseprogramme (aria-current) */
+const menueAktiv = ziel => $$('[data-nav]').forEach(a => { const an = a.dataset.nav === ziel; a.classList.toggle('aktiv', an); if (an) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 function rahmen() {
   document.body.innerHTML = `<a class="sprung" href="#haupt" data-a="zumInhalt">Zum Inhalt</a><header class="kopf"><a class="marke" href="#/mein">BMA Servicebuch</a><a id="kopf-zurueck" href="#/" aria-label="Zurück">‹</a><span id="kopf-titel" aria-hidden="true"><b></b><small></small></span>
     <button type="button" class="b menueknopf" id="menue-knopf" aria-expanded="false" aria-controls="menue-feld" aria-label="Menü" data-a="menueUmschalten">☰<span class="nurpc"> Menü</span></button>
@@ -521,7 +524,7 @@ function zeichnen(el, still) {
     if (z) { location.replace(z + '/' + (unter || ({ einsatz: 'bericht', pruefung: 'schritte' })[seite] || '')); return; } }   // 1.9.0/16.12.2026 (1.0b): nur noch die Auftragsansicht
   if (seite === 'vorgaenge' && !VG_ARTEN.hasOwnProperty(id || '')) { location.replace('#/vorgaenge/' + AU.tab); return; }
   const navZiel = '#/' + ({ einsatz: 'vorgaenge', auftrag: 'vorgaenge', kunde: '' }[seite] ?? seite ?? '');
-  $$('[data-nav]').forEach(a => a.classList.toggle('aktiv', a.dataset.nav === navZiel)); menueZahl();
+  menueAktiv(navZiel); menueZahl();
   // Wechsel nur des Unterreiters einer Anlage (z. B. Anlagentechnik › Netzteile): Position halten wie beim Neuzeichnen (seit 1.5.4)
   const pfad = [seite, id, unter].join('/');
   if (!still && seite === 'anlage' && pfad === letzterPfad && teile[3] !== undefined) still = true;
@@ -537,7 +540,7 @@ function zeichnen(el, still) {
     if (!['anlage', 'auftrag'].includes(seite)) NB_ALLEIN = false;      // „Seite allein öffnen“ gilt, bis man die Anlage bzw. den Auftrag verlässt
     const art = NB.art({ an: nbAn(), breit: NB_MQ.matches, allein: NB_ALLEIN, seite, id, unter }), neu = art !== NB_ART;
     NB_ART = art; NB_WAHL = art ? NB.gewaehlt(seite, id) : ''; document.body.classList.toggle('nb-an', !!art); L.hidden = !art; $('#nb-allein').hidden = !NB_WAHL; document.body.classList.toggle('nb-wahl-da', !!NB_WAHL);
-    if (art === 'uebersicht') $$('[data-nav]').forEach(a => a.classList.toggle('aktiv', a.dataset.nav === '#/'));      // die Liste links gehört zur Übersicht: Menüpunkt bleibt markiert, solange eine Anlage offen ist
+    if (art === 'uebersicht') menueAktiv('#/');      // die Liste links gehört zur Übersicht: Menüpunkt bleibt markiert, solange eine Anlage offen ist
     if (!art) L.innerHTML = '';
     else { if (neu || still || !L.firstChild) { const y = neu ? 0 : L.scrollTop; nbListeZeichnen(L); L.scrollTop = y; } nbMarkieren(L); if (neu) L.querySelector('a[aria-current]')?.scrollIntoView({ block: 'nearest' }); }
   }
@@ -573,7 +576,7 @@ function zeichnen(el, still) {
   if (still) { scrollTo(0, pos); hoeheTimer = setTimeout(() => { el.style.minHeight = ''; }, 2500); } else { scrollTo(0, pos); if (pos) rollNachfassen(pos); }
   aktuelleAnsicht = seite;
   // Tastatur und Vorlesen (29.12.2026): Der gewählte Link ist nach dem Wechsel weg – der Fokus beginnt am neuen Inhalt statt oben auf der Seite. Der Fenstertitel nennt die Stelle.
-  if ((fokusInhalt || !still && pfadAlt !== null && pfadAlt !== pfad) && (!document.activeElement || document.activeElement === document.body) && !$('dialog[open]')) zumInhalt({ preventScroll: true });
+  if ((fokusInhalt || !still && pfadAlt !== null && pfadAlt !== pfad) && (!document.activeElement || document.activeElement === document.body || document.activeElement.closest('[data-nav]')) && !$('dialog[open]')) zumInhalt({ preventScroll: true });
   if (seite !== 'auftrag') { const h = $('h1', el), t = (h?.querySelector('.h1-text') || h)?.textContent.trim().replace(/\s+/g, ' ').slice(0, 80); document.title = t ? `${t} – BMA Servicebuch` : 'BMA Servicebuch'; }
   AP.leisteNeu();
   einblenden(el, NB.effekt({ an: !!NB_ART || document.documentElement.dataset.aufbau === 'app', still, alt: pfadAlt ? pfadAlt.split('/') : null, neu: pfad.split('/') }));
@@ -879,8 +882,8 @@ const VGTAB = [['auftraege', 'Aufträge'], ['instandsetzung', 'Instandsetzung'],
 // Teil F (19.12.2026): kein Reiter „Errichtung“ mehr; frühere SV-Begleitungen stehen bei der Sachverständigenabnahme, neu anlegbar ist nur diese (VG_NEU)
 const VG_ARTEN = { auftraege: null, instandsetzung: ['instandsetzung', 'stoerung'], ibn: [], abnahme: ['abnahme', 'sv'], aufschaltung: ['aufschaltung'], uebergabe: ['uebergabe', 'unterweisung'], klaerung: [], vorschlaege: [] };
 const VG_KURZ = { instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', abnahme: 'Sachverständigenabnahme', aufschaltung: 'Aufschaltung', uebergabe: 'Übergabe', unterweisung: 'Unterweisung' };
+const VG_LEER = { instandsetzung: 'Keine Instandsetzungen.', abnahme: 'Keine Sachverständigenabnahmen.', aufschaltung: 'Keine Aufschaltungen.', uebergabe: 'Keine Übergaben und Unterweisungen.' };
 const VG_NEU = k => VG_ARTEN[k].filter(a => a !== 'sv');
-const IBN_STAND = p => p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : AF.offen(p) ? AF.MARKE : '<span class="marke blau">läuft</span>';
 function vorgaengeAnsicht(el, unter, fall = '') {
   if (AU.tab !== unter) { AU.suche = ''; AU.max = ZEILEN; }
   AU.tab = unter;
@@ -901,13 +904,13 @@ function vorgaengeAnsicht(el, unter, fall = '') {
     const ibn = liste('pruefung', p => p.art === 'Inbetriebnahme').map(p => ({ p, a: hol(p.anlage) })).filter(({ p, a }) => passt(() => ['Inbetriebnahme', F.anlageTitel(a), (p.techniker || []).join(' ')])).sort((x, y) => sortDe(y.p.datum, x.p.datum));
     el.innerHTML = `${kopf}<div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen ab 2 Zeichen: Anlage, Techniker …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen"></div>
       <p class="mut">Beginnen: an der Anlage über „＋ Vorgang“, oben mit Anlagensuche oder im Auftrag, in dem du stehst.</p>
-      <h2>Inbetriebnahme-Prüfungen</h2>${ibn.length ? `<table class="liste k-pruef"><thead><tr><th>Anlage</th><th>Datum</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>${ibn.slice(0, AU.max).map(({ p, a }) => `<tr><td><a href="#/ibn/${p.id}">${esc(F.anlageTitel(a))}</a></td><td>${de(p.datum || p.tage?.[0])}</td><td>${esc((p.techniker || []).join(', '))}</td><td>${IBN_STAND(p)}</td></tr>`).join('')}</tbody></table>${mehrZeilen(ibn.length, AU.max, 'auMehr', 'Prüfungen')}` : '<p class="leer">Keine Inbetriebnahme-Prüfungen.</p>'}`;
+      <h2>Inbetriebnahme-Prüfungen</h2>${ibn.length ? `<table class="liste k-pruef"><thead><tr><th>Anlage</th><th>Datum</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>${ibn.slice(0, AU.max).map(({ p, a }) => `<tr><td><a href="#/ibn/${p.id}">${esc(F.anlageTitel(a))}</a></td><td>${de(p.datum || p.tage?.[0])}</td><td>${esc((p.techniker || []).join(', '))}</td><td>${schrittMarke(p)}</td></tr>`).join('')}</tbody></table>${mehrZeilen(ibn.length, AU.max, 'auMehr', 'Prüfungen')}` : '<p class="leer">Keine Inbetriebnahme-Prüfungen.</p>'}`;
     return;
   }
   if (AU.tab !== 'auftraege') {      // Einsätze aller Anlagen dieser Art; sie bleiben an der Anlage, hier nur die Liste
     const arten = VG_ARTEN[AU.tab];
     el.innerHTML = `${kopf}<div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen ab 2 Zeichen: Art, Titel, Anlage, Techniker, Auftrag …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen"></div>
-      ${einsaetzeTabelle(e => arten.includes(e.art), suchwort(AU.suche), { max: AU.max, mehr: 'auMehr' })}<p class="mut klein vg-hinweis">Neue Vorgänge legst du oben, an der Anlage über „＋ Vorgang“ oder in einem Auftrag an.</p>`;
+      ${einsaetzeTabelle(e => arten.includes(e.art), suchwort(AU.suche), { max: AU.max, mehr: 'auMehr', leer: VG_LEER[AU.tab] })}<p class="mut klein vg-hinweis">Neue Vorgänge legst du oben, an der Anlage über „＋ Vorgang“ oder in einem Auftrag an.</p>`;
     return;
   }
   const l = liste('auftrag', x => x.zusammengefuehrt ? false : AU.filter === 'intern' ? !!x.intern : !x.intern && (AU.filter === 'alle' || (AU.filter === 'offen' ? !F.auftragFertig(x) : AU.filter === 'archiv' ? !!x.archiv : F.auftragFertig(x) && !x.archiv))).map(x => ({ x, a: hol(x.anlage) }))

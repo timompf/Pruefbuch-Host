@@ -5,7 +5,7 @@ import * as F from './fach.js';
 import * as PERG from './pruefergebnis.js';
 import { KOPF, NAMEN } from './kundenplan.js';
 import { VORLAGEN } from './word.js';
-import { anleitungLink, anleitungA } from './wiki.js';
+import { anleitungLink } from './wiki.js';
 import * as IBG from './importbegriffe.js';
 import { arbeitskopie, gespeichert } from './ungespeichert.js';
 
@@ -36,7 +36,7 @@ export function fristenAnsicht(c) {
     <div id="vg-ml">${vgZeilen()}</div><p><button type="button" class="b mini" data-a="vgMlNeu">＋ Zeile</button></p>
     <div class="raster"><label class="feld"><span>Rauchmelder ohne Verschmutzungskompensation (Jahre)</span><input id="vg-ohne" data-i="vgZahl" data-f="ohne" type="number" min="1" max="40" step="1" inputmode="numeric" value="${esc(VG.ohne)}"></label>
       <label class="feld"><span>Akkus: Austausch nach (Jahre ab Einbau)</span><input id="vg-akku" data-i="vgZahl" data-f="akku" type="number" min="1" max="20" step="1" inputmode="numeric" value="${esc(VG.akku)}"></label></div>
-    <h3>Prüfergebnisse der Melder</h3><p class="mut klein">Vorschläge in der Melder-Matrix; die Kategorie bestimmt, wie ein Ergebnis zählt. ${anleitungA('bedienung-pruefvorgaben')}</p>
+    <h3>Prüfergebnisse der Melder</h3>${anleitungLink('bedienung-pruefvorgaben')}<p class="mut klein">Vorschläge in der Melder-Matrix; die Kategorie bestimmt, wie ein Ergebnis zählt.</p>
     <div id="vg-pe">${peZeilen()}</div><p class="knopfreihe links"><button type="button" class="b mini" data-a="vgPeNeu">＋ Zeile</button><button type="button" class="b mini" data-a="vgPeStd">Vorgabe wiederherstellen</button></p>
     <p class="knopfreihe links"><button class="b primaer" data-a="vgSpeichern">Speichern</button> <span id="vg-m" class="mut">${esc(VG.m)}</span></p></div>`;
   VG.m = '';
@@ -104,8 +104,8 @@ const ibZeilen = B => B.gruppen.map(g => {
   return (g.name ? `<tr class="ib-gruppe"><th colspan="3">${esc(g.name)}</th></tr>` : '') + z;
 }).join('');
 export function importvorlagenAnsicht(c) {
-  c.innerHTML = `<div class="titelzeile"><h2>Import</h2><button class="b primaer" data-a="ivSpeichern">Speichern</button></div>
-    <p class="mut">Woran die Importe Spalten und Werte erkennen. Je Feld ein eigener Begriff; „＋“ gibt ein weiteres Feld.</p>${anleitungLink('bedienung-importbegriffe')}
+  c.innerHTML = `<div class="titelzeile"><h2>Import</h2>${anleitungLink('bedienung-importbegriffe')}<button class="b primaer" data-a="ivSpeichern">Speichern</button></div>
+    <p class="mut">Woran die Importe Spalten und Werte erkennen. Je Feld ein eigener Begriff; „＋“ gibt ein weiteres Feld.</p>
     <label class="feld" id="ib-suche"><span>Begriff oder Bedeutung suchen</span><input type="search" data-i="ibSuche" value="${esc(IB.such)}" placeholder="z. B. Debitor, Rauchmelder"></label>
     <div data-sichern="Import">${ibBereiche().map(B => `<div class="karte" id="ib-${B.id}"><h3>${esc(B.titel)}</h3><p class="mut klein">${esc(B.hinweis)}</p>
       ${B.gruppen.some(g => g.zeilen.length) ? `<table class="liste ib-tabelle"><thead><tr><th>Bedeutung</th><th>Erkennt das Programm schon</th><th>Eigene Begriffe</th></tr></thead><tbody>${ibZeilen(B)}</tbody></table>` : '<p class="mut">Noch keine Einträge.</p>'}</div>`).join('')}</div>`;
@@ -119,7 +119,7 @@ A.ibSuche = el => {
     let n = g.nextElementSibling, sicht = false; while (n && !n.classList.contains('ib-gruppe')) { if (!n.hidden) sicht = true; n = n.nextElementSibling; } g.hidden = !sicht; }
 };
 /** Karte „Word-Vorlagen“ unter Einstellungen › Dokumente › Vorlagen; den Stand je Vorlage lädt wortVorlagenLaden() nach */
-export const wortVorlagenHtml = () => `<div class="karte" id="iv-wortkarte"><h3>Word-Vorlagen</h3><p class="mut klein">Vorlagen für Meldegruppenverzeichnis, Geräteaufstellung und Laufzettel. ${anleitungA('bedienung-firma')}</p>
+export const wortVorlagenHtml = () => `<div class="karte" id="iv-wortkarte"><h3>Word-Vorlagen</h3>${anleitungLink('bedienung-firma')}<p class="mut klein">Vorlagen für Meldegruppenverzeichnis, Geräteaufstellung und Laufzettel.</p>
     <table class="liste"><tbody id="iv-wort">${Object.entries(VORLAGEN).map(([k, x]) => `<tr><td><b>${esc(x.name)}</b></td><td id="iv-st-${k}" class="mut">…</td><td class="aktionen"><button class="b mini" data-a="ivStd" data-k="${k}">Mitgelieferte herunterladen</button> <button class="b mini" data-a="ivHoch" data-k="${k}">Eigene Vorlage hochladen</button> <button class="b mini" data-a="ivWeg" data-k="${k}" hidden>Eigene entfernen</button></td></tr>`).join('')}</tbody></table></div>`;
 export async function wortVorlagenLaden() {
   for (const k of Object.keys(VORLAGEN)) {

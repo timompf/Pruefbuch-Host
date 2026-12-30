@@ -133,7 +133,7 @@ with sync_playwright() as p:
     pg.select_option("#es-svErgebnis", "ohne Mängel"); pg.wait_for_timeout(200)
     pg.locator('[data-a="esAbschluss"]').click(); ok(pg); toast(pg, "Einsatz abgeschlossen")
     pg.goto(URL + "/#/auftraege"); pg.locator("tr", has_text="2026-0815").locator(".za-mehr summary").click(); pg.locator("tr", has_text="2026-0815").locator('[data-a="auftragBearb"]').click()
-    expect(pg.locator("dialog[open] #auvg li")).to_have_count(1); expect(pg.locator("dialog[open] #auvg")).to_contain_text("abgeschlossen"); pg.locator("dialog[open] [data-zu]").first.click()
+    expect(pg.locator("dialog[open] #auvg li")).to_have_count(1); expect(pg.locator("dialog[open] #auvg")).to_contain_text("fertig"); pg.locator("dialog[open] [data-zu]").first.click()
     # Übergabe verweist auf die Abnahme
     pg.goto(URL + "/#/anlage/a1/einsaetze"); pg.click("#an-vorgang > summary"); pg.click('#an-vorgang [data-art="instandsetzung"]'); d = pg.locator("dialog[open]")
     d.locator("#f-art").select_option("uebergabe"); d.locator("#f-titel").fill("Übergabe Lager"); d.locator("#es-auftrag").select_option(label="2026-0815 · Erweiterung Lager"); ok(pg)
