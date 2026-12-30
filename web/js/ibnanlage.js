@@ -32,6 +32,7 @@ import * as LS from './lautsprecher.js';
 import { importZentraleAnsicht } from './importzentrale.js';
 import * as SI from './steuerimport.js';
 import * as IV from './importverlauf.js';
+import * as UF from './ibnumfang.js';
 
 let PID = '';
 const MOD = { reiter: '' };
@@ -58,6 +59,24 @@ export function listeEntwurf(p, liste, a = hol(p.anlage)) {
     if (e) return e.weg ? { ...x, bestand: true, entfernen: true } : { ...e, entwurf: true, geaendert: true };
     return ez(x) ? { ...SG.ergaenzungAnwenden(x, ez(x)), bestand: true, ergaenzt: true } : { ...x, bestand: true }; }), ...neu];
 }
+/** Umfang der Inbetriebnahme einer Liste mit eigenen Prüfpunkten (ibnumfang.js): { drin, draussen, W }; null für Listen ohne Prüfpunkte und andere Vorgänge */
+export function umfangVon(p, a, k) {
+  const s = p?.art === 'Inbetriebnahme' && a && (F.KAT.ibn[a.typ] || F.KAT.ibn.ALLG).abschnitte.find(x => UF.listeVon(x.liste) === k); if (!s) return null;
+  const W = p['i_' + s.id] || {}; return { ...UF.umfang(p, k, listeEntwurf(p, k, a), { W, dazu: UF.dazuVon(p, a, hol(p.auftrag)) }), W };
+}
+/** Knopf an einem Bestandseintrag: in die Inbetriebnahme holen bzw. zurück (nicht, solange er beantwortete Prüfpunkte hat) */
+export function umfangKnopf(p, k, x, U, name) {
+  const el = p[`el_${k}_${x.id}`]; if (!U || x.id == null || x.entfernen || UF.voll(p) || (el && !el.ersetzt)) return '';
+  const drin = U.drin.some(y => String(y.id) === String(x.id)); if (drin && UF.beantwortet(U.W[x.id])) return '';
+  return `<button class="b klein" data-a="iaUmfang" data-l="${esc(k)}" data-id="${esc(x.id)}" data-an="${drin ? '' : 1}" aria-label="${esc(name)}: ${drin ? 'zurück in den Bestand' : 'in die Inbetriebnahme holen'}">${drin ? 'Zurück in den Bestand' : 'In die Inbetriebnahme holen'}</button>`;
+}
+A.iaUmfang = el => {   // ohne data-id: alle Einträge der Liste, die noch draußen sind
+  const pid = el.closest('[data-pid]')?.dataset.pid || PID, p = hol(pid), k = el.dataset.l, U = umfangVon(p, hol(p.anlage), k); if (!U) return;
+  const ids = el.dataset.id ? [el.dataset.id] : U.draussen.map(x => x.id); if (!ids.length) return;
+  if (!el.dataset.an && UF.beantwortet(U.W[ids[0]])) return toast('Dafür sind schon Prüfpunkte beantwortet, der Eintrag bleibt in der Inbetriebnahme.', 'fehler');
+  speichere('pruefung', pid, Object.fromEntries(ids.map(id => [UF.feldName(k, id), !!el.dataset.an])));
+  toast(el.dataset.an ? `${mehrzahl(ids.length, 'Eintrag', 'Einträge')} in die Inbetriebnahme geholt.` : 'Zurück in den Bestand gesetzt.'); UI.neuZeichnen();
+};
 /** Entwurf der Prüfung; noch ohne Felder (z. B. IBN von vor 1.7.0) aus dem Bestand der Anlage */
 export const entwurfVon = (p, a = hol(p.anlage)) => E.entwurfMitBestand(p, a?.gruppen);
 const speichereGruppe = (w, mg, pid = PID) => speichere('pruefung', pid, E.gruppenFeld(w, mg));
@@ -100,10 +119,10 @@ export function ibnAnlageAnsicht(el, pid) {
       <p class="mut klein">Bereiche lassen sich verschachteln (Gebäude › Geschoss › Raum).</p>
       ${L.length ? AL.bereichListe(L, geraeteImEntwurf(p, a), t.melder, { key: p.id, stand: standMarke, bearb: x => x.bestand ? '' : standKnopf('bereiche', x), knoepfe: x => `<button class="b klein" data-a="iaListeNeu" data-l="bereiche" data-eltern="${esc(x.id)}" title="Unterbereich von „${esc(x.name)}“ anlegen">＋ Unterbereich</button>` }) : '<p class="leer">Noch keine Bereiche.</p>'}`;
   } else {
-    const [k, titel, FL] = LI.find(x => x[0] === akt), L = listeEntwurf(p, k, a), o = { key: p.id, stand: standMarke, bearb: x => standKnopf(k, x), klasse: x => x.entfernen ? 'sl-weg' : '', knoepfe: x => AL.MIT_MEHREREN.includes(k) && !x.entfernen ? `<button class="b klein" data-a="iaKopie" data-l="${k}" data-id="${esc(x.id)}">Kopieren</button>` : '' };
+    const [k, titel, FL] = LI.find(x => x[0] === akt), L = listeEntwurf(p, k, a), U = umfangVon(p, a, k), o = { key: p.id, stand: standIn(p, k, U), bearb: x => standKnopf(k, x), klasse: x => x.entfernen ? 'sl-weg' : '', knoepfe: x => `${umfangKnopf(p, k, x, U, standName(k, x))}${AL.MIT_MEHREREN.includes(k) && !x.entfernen ? `<button class="b klein" data-a="iaKopie" data-l="${k}" data-id="${esc(x.id)}">Kopieren</button>` : ''}` };
     const ls = LU.istLinien(k), LL = ls ? L.filter(x => !x.entfernen) : []; if (ls) Object.assign(o, LU.optionen());
-    c.innerHTML = `${k === 'steuer' ? vorschlagKarte(p, true) : ''}<div class="titelzeile"><h3>${esc(titel)}</h3>${k === 'geraeteliste' ? anleitungLink('bedienung-geraete') : LU.istLinien(k) ? anleitungLink('bedienung-lautsprecherverzeichnis') : ''}${k === 'geraeteliste' ? geraeteKnoepfe : kopfKnoepfe(k, ls ? LU.knoepfe('pruefung:' + p.id, LL, true) : k === 'steuer' && L.filter(x => SA.istUebertragung(x) && !x.entfernen).length > 1 ? '<button class="b" data-a="ueZusammen">Übertragungen zusammenführen</button>' : '')}</div>${ls ? LU.summe(LL) : ''}
-      ${k === 'geraeteliste' ? glTabelle(L, { ...o, ...geraeteOpt(p, a) }) : !L.length ? '<p class="leer">Noch keine Einträge.</p>' : k === 'steuer' ? steuerUebersicht(p, a, L) : k === 'netz' ? AL.netzListe(L, { ...o, geraete: listeEntwurf(p, 'geraeteliste', a) }) : AL.seitenListe(L, F.typInfo(a.typ).felder.filter(f => f.bereich === k.slice(1)), k, o)}`;
+    c.innerHTML = `${k === 'steuer' ? vorschlagKarte(p, true) : ''}<div class="titelzeile"><h3>${esc(titel)}</h3>${k === 'geraeteliste' ? anleitungLink('bedienung-geraete') : LU.istLinien(k) ? anleitungLink('bedienung-lautsprecherverzeichnis') : ''}${k === 'geraeteliste' ? geraeteKnoepfe : kopfKnoepfe(k, ls ? LU.knoepfe('pruefung:' + p.id, LL, true) : k === 'steuer' && L.filter(x => SA.istUebertragung(x) && !x.entfernen).length > 1 ? '<button class="b" data-a="ueZusammen">Übertragungen zusammenführen</button>' : '')}</div>${ls ? LU.summe(LL) : ''}${U?.draussen.length && !UF.voll(p) ? `<p class="mut klein" id="ia-umfang">Geprüft wird nur Neues. ${mehrzahl(U.draussen.length, 'Eintrag aus dem Bestand bleibt', 'Einträge aus dem Bestand bleiben')} außen vor; aufgeklappt lässt er sich in die Inbetriebnahme holen.</p>` : ''}
+      ${k === 'geraeteliste' ? glTabelle(L, { ...o, ...geraeteOpt(p, a) }) : !L.length ? '<p class="leer">Noch keine Einträge.</p>' : k === 'steuer' ? steuerUebersicht(p, a, L, U) : k === 'netz' ? AL.netzListe(L, { ...o, geraete: listeEntwurf(p, 'geraeteliste', a) }) : AL.seitenListe(L, F.typInfo(a.typ).felder.filter(f => f.bereich === k.slice(1)), k, o)}`;
   }
 }
 /** Geräte im Vorgang (Entwurf 29.12.2026, Gerätetabelle): Eingabezeile, Ergänzungen und „keine vorhanden“ liegen im Entwurf */
@@ -131,14 +150,16 @@ A.iaGruppenSchnell = async () => {
     speichere('pruefung', PID, f); })) UI.neuZeichnen(); };
 /** Stand eines Eintrags im Vorgang und der passende Knopf */
 const standMarke = x => x.ergaenzt ? '<span class="marke blau" title="Bestand, durch den Import um Teilnehmer ergänzt – geht beim Abschluss in die Anlage">Bestand · ergänzt</span>' : x.entfernen ? '<span class="marke rot">Bestand · wird entfernt</span>' : x.geaendert ? '<span class="marke gelb">Bestand · geändert</span>' : x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>';
+/** Stand im Vorgang, bei Bestand mit dem Hinweis, dass er mitgeprüft wird */
+const standIn = (p, k, U) => { const drin = new Set((UF.voll(p) ? [] : U?.drin || []).map(x => String(x.id))); return x => `${standMarke(x)}${x.id != null && drin.has(String(x.id)) && (x.bestand || x.geaendert) ? ' <span class="marke blau">wird geprüft</span>' : ''}`; };
 const standName = (k, x) => k === 'steuer' ? [SA.nrVon(x), SA.nameVon(x)].filter(Boolean).join(' ') : x.ort || x.bez || x.name || 'Eintrag';
 const standKnopf = (k, x) => x.ergaenzt ? '' : x.bestand && x.id != null ? `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}" data-bestand="1" aria-label="${x.entfernen ? 'Zurückholen' : 'Ändern'}: ${esc(standName(k, x))}">${x.entfernen ? 'Zurückholen' : 'Ändern'}</button>` : x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}" aria-label="Bearbeiten: ${esc(standName(k, x))}">Bearbeiten</button>`;
 const ueImEntwurf = (p, a) => listeEntwurf(p, 'geraeteliste', a).filter(x => istUeGeraet(x) && !x.entfernen);
 /** Steuergruppen im Vorgang: dieselbe Übersicht wie in der Anlagentechnik, statt der letzten Prüfung der Stand (29.12.2026) */
-function steuerUebersicht(p, a, L) {
+function steuerUebersicht(p, a, L, U = null) {
   const ZM = SMU.zuordnungenVon(a, p), Z = ZM.length ? ZM : SMX.ausAlterMatrix(a.matrix || {}, L);
-  return SL.steuerListeHtml(L, { key: p.id, kf: s => SMX.kurzfassung(s.id, Z), marke: standMarke, ue: ueImEntwurf(p, a), mehrere: SD.znrFragen({}, listeEntwurf(p, 'geraeteliste', a), L),
-    bearb: s => standKnopf('steuer', s), knoepfe: s => `${s.entfernen ? '' : `<button class="b klein" data-a="iaSteuerKopie" data-id="${esc(s.id)}">Kopieren</button>`}<button class="b klein" data-a="iaReiter" data-r="steuermatrix">Steuermatrix</button>` });
+  return SL.steuerListeHtml(L, { key: p.id, kf: s => SMX.kurzfassung(s.id, Z), marke: standIn(p, 'steuer', U), ue: ueImEntwurf(p, a), mehrere: SD.znrFragen({}, listeEntwurf(p, 'geraeteliste', a), L),
+    bearb: s => standKnopf('steuer', s), knoepfe: s => `${umfangKnopf(p, 'steuer', s, U, standName('steuer', s))}${s.entfernen ? '' : `<button class="b klein" data-a="iaSteuerKopie" data-id="${esc(s.id)}">Kopieren</button>`}<button class="b klein" data-a="iaReiter" data-r="steuermatrix">Steuermatrix</button>` });
 }
 A.iaSteuerKopie = el => { const p = hol(PID), s = listeEntwurf(p, 'steuer', hol(p.anlage)).find(x => String(x.id) === el.dataset.id); return s && listeDialog('steuer', '', null, SD.steuerKopie(s)); };
 /** Geräte für die Zuordnung zu Bereichen: Bestand der Anlage plus Einträge im Entwurf */
@@ -264,7 +285,7 @@ export async function listeDialog(liste, id, el = null, vor = {}) {   // vor: Vo
       if (st?.id && !p[`el_steuer_${st.id}`]) st = null;   // gemerkte Gruppe aus dem Bestand: im Entwurf nicht umbenennen
       const sid = st?.id || 's' + Date.now().toString(36) + 'g', neu = { ...alt, ...x, id: nid, ...(st ? { steuerId: sid } : {}) };
       if (liste === 'geraeteliste' && !id) GTB.eingabeLeeren('p:' + PID);
-      speichere('pruefung', PID, { [`el_${liste}_${nid}`]: neu, ...(st ? { [`el_steuer_${sid}`]: { ...st, id: sid } } : {}), ...(liste === 'geraeteliste' && !id ? ergaenzenEntwurf(p, a, neu).felder : {}) }); gespeichert = neu; }
+      speichere('pruefung', PID, { [`el_${liste}_${nid}`]: neu, ...(neu.ersetzt && umfangVon(p, a, liste) ? { [UF.feldName(liste, nid)]: true } : {}), ...(st ? { [`el_steuer_${sid}`]: { ...st, id: sid } } : {}), ...(liste === 'geraeteliste' && !id ? ergaenzenEntwurf(p, a, neu).felder : {}) }); gespeichert = neu; }
   }, liste === 'geraeteliste' ? geraetSichtbar : st0 ? SD.steuerBinden : liste === 'netz' ? d => ND.netzBinden(d, GR) : ls ? LU.dialogBinden : null);
   if (ok === 'weg') speichere('pruefung', PID, { [feld]: { ...alt, weg: true }, ...(liste === 'geraeteliste' ? Object.fromEntries(listeEntwurf(p, 'netz', a).filter(n => n.entwurf && !n.geaendert && n.zentrale === id && PG.netzteilLeer(n)).map(({ entwurf, ...n }) => [`el_netz_${n.id}`, { ...n, weg: true }])) : {}) });   // von selbst ergänztes, leeres Netzteil geht mit
   if (gespeichert && liste === 'geraeteliste') await ueSteuerungEntwurf(gespeichert, alt);

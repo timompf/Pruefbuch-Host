@@ -3,6 +3,13 @@
 Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste Version oben.
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
+## Unveröffentlicht
+
+- **Import in der Inbetriebnahme: Neues ist sofort dabei.** Melder an bekannter Stelle erkennt der Import über Seriennummer und Melderalter als neu. Sie müssen nicht mehr als getauscht gekennzeichnet werden. Bestand bleibt draußen; ohne Vergleichsangaben wählt man im Importfenster, was mit soll. Ein Klick setzt einen erkannten Melder zurück (`web/js/neuerkennung.js`, `web/js/entwurf.js`, `web/js/importe.js`, `web/js/ibnanlage.js`, `web/js/matrixmenue.js`).
+- **Prüfpunkte nur für Neues:** Netzteile, Steuergruppen und die übrigen Listen stehen nur noch in den Prüfpunkten und im Protokoll, wenn sie neu sind, von Hand geändert oder geholt wurden. Der übrige Bestand steht darunter mit „holen“. Beantwortete Punkte und schon abgeschlossene Inbetriebnahmen bleiben, wie sie sind (`web/js/ibnumfang.js`, `web/js/ibn.js`, `web/js/protokoll.js`).
+- **Behoben – Melderalter:** Im Vorgang ging das Melderalter aus der Datei verloren; neue Melder bekamen das Datum des Abschlusses. Jetzt gilt die Angabe der Datei (`web/js/entwurf.js`).
+- Tests: `tests/neuerkennung_test.mjs`, `tests/ibnumfang_test.mjs`, `tests/browser_ibn_umfang.py`, `tests/browser_ibn_import.py`.
+
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.
