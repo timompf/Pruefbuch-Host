@@ -5,6 +5,9 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Neu – Abgleich im Hintergrund (Android-App):** Ist die App im Hintergrund geöffnet oder das Handy gesperrt, gleicht sie etwa alle 15 Minuten ab. Nicht, wenn sie geschlossen oder niemand angemeldet ist. Dafür wird kein Schlüssel und kein Passwort gespeichert; das automatische Abmelden gilt auch im Hintergrund. Schalter und Zeit des letzten Laufs unter Einstellungen › Geräte & Abgleich › Abgleich. Braucht die gleichzeitige Version von pruefbuch-android (`lib/kopplung.py`, `web/js/hintergrund.js` neu, `web/js/einstellungen.js`, `web/js/app.js`, `web/sw.js`, `web/wiki.json`, Tests `hintergrund_test.py`, `browser_hintergrund.py`).
+- **App geschlossen heißt abgemeldet:** Beim Schließen der Android-App verschließt sie die Daten; nach jedem Neustart des Gerätedienstes ist eine neue Anmeldung nötig (`lib/kopplung.py`, `server.py`).
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

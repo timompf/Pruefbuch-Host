@@ -3772,6 +3772,7 @@ def geraet_start(daten, web, port, app=False, takt=10):
     c.update(adresse="127.0.0.1", port=int(port), daten=os.path.abspath(daten), web=os.path.abspath(web), geraet=True, app=bool(app), hub_takt=takt,
              lokal_token=secrets.token_urlsafe(24) if app else "")      # Android-App: nur die eigene Oberfläche darf den Dienst ansprechen (seit 1.5.2)
     vorbereiten(c)
+    db().execute("DELETE FROM sitzungen")         # frühere Anmeldungen gelten nach einem Neustart nicht mehr (siehe Handler.ich)
     srv = Server(("127.0.0.1", int(port)), Handler)
     cfg["port"] = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()

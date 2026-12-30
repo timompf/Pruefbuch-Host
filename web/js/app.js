@@ -1,4 +1,5 @@
 // BMA Servicebuch – Start, Anmeldung, Navigation, Übersicht (Wartungsverzeichnis), Kunden/Objekte/Anlagen, Termine, Vorgänge (Aufträge und Einsätze)
+import { hintergrundStarten } from './hintergrund.js';
 import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen, eingabenSichern, eingabenHerstellen, designVomKonto, bestaetigen } from './kern.js';
 import * as AG from './angaben.js';
 import * as SP from './speicher.js';
@@ -175,6 +176,7 @@ async function technikerHolen() {
 // Automatisch abmelden nach einer einstellbaren Zeit ohne Eingabe (je Gerät unter Mein Konto; der Administrator gibt je Rolle oder Konto eine Obergrenze vor)
 let letzteEingabe = Date.now();
 function sperreStarten() {
+  hintergrundStarten(() => letzteEingabe);
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { letzteEingabe = Date.now(); }, { passive: true, capture: true });
   setInterval(async () => {
     const ab = S.benutzer ? F.abmeldenWirksam() : { min: 0 }, min = ab.min;    // Gerät, höchstens so lange wie die Vorgabe des Administrators (Konto bzw. Rolle, 21.12.2026)

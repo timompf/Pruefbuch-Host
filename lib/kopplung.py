@@ -155,7 +155,13 @@ def bt_status():
     return dict(btbruecke.ZUSTAND, moeglich=ok, grund=grund, an=m_hol("bt_an") == "1", kanal=int(m_zahl("bt_kanal", 22)), pc=socket.gethostname())
 schluessel_sperre = threading.RLock()      # Öffnen samt Serverkontakt und Prüfen der Sperrfrist schließen sich aus
 sync_sperre = threading.Lock()
-zustand = {"laeuft": False, "versuch": 0.0, "netz": True, "erste": 0.0, "letzte": 0.0}   # erste/letzte: Zeit der ersten bzw. letzten noch nicht gesendeten Änderung (kurzes Sammeln)
+zustand = {"laeuft": False, "versuch": 0.0, "netz": True, "erste": 0.0, "letzte": 0.0,
+           "app_zu": False, "abmelden_um": 0.0}
+#   app_zu: App geschlossen; abmelden_um: Zeit des automatischen Abmeldens, während die App nicht zu sehen ist; erste/letzte: Zeit der ersten bzw. letzten noch nicht gesendeten Änderung (kurzes Sammeln)
+HINTERGRUND = {"moeglich": False}          # setzt die Android-App (android_main.py), wenn sie den Abgleich im Hintergrund anstoßen kann
+HINTERGRUND_MAX = 480                      # Sekunden: Android beendet eine Hintergrundaufgabe nach 10 Minuten – vorher selbst aufhören
+lauf = threading.local()                   # Hintergrundlauf dieses Threads: hg = True, ende = spätestens, abbruch
+hg_stopp = threading.Event()
 BREMSE_MAX, BREMSE_GLOBAL = 5, 30          # Fehlversuche je Adresse bzw. insgesamt je Minute (Kopplungscode, Abholschein)
 bremse_stand, bremse_global = {}, []
 
@@ -189,6 +195,10 @@ def bremse_fehler(k):
 
 class Netz(Exception):
     """Server nicht erreichbar – kein Fehler, das Gerät arbeitet weiter."""
+
+
+class Abbruch(Exception):
+    """Der Hintergrundlauf muss enden (Zeit um oder Zeichen von Android). Was noch vorgemerkt ist, geht beim nächsten Abgleich."""
 
 
 class HostFehler(Exception):
@@ -760,6 +770,8 @@ NUR_HTTP = ("Der Server ist unter %s nur unverschlüsselt (http) erreichbar. Das
 
 def anfrage(m, p, daten=None, roh=None, timeout=30, basis=None, fp=None, token=None):
     """Anfrage an den gekoppelten Server – über das Netzwerk oder über Bluetooth (ziel). Netz = nicht erreichbar, HostFehler = der Server hat abgelehnt."""
+    if getattr(lauf, "hg", False) and (hg_stopp.is_set() or time.time() > lauf.ende):
+        raise Abbruch()                  # nur hier, also nie zwischen Antwort und Vermerk
     if not basis:
         w, basis, fp0 = ziel()
         fp = fp0 if fp is None else fp
@@ -1223,7 +1235,7 @@ def status():
             "abgelehnt": int(m_zahl("hub_abgelehnt")), "hinweis": m_hol("hub_hinweis"), "offen_daten": T.offen(), "verfahren": "AES-256-GCM" if T.AES else "SHAKE-256 mit HMAC-SHA-256", "anfrage": bool(m_hol("hub_anfrage")),
             "datensaetze": d.execute("SELECT COUNT(*) FROM daten WHERE weg=0").fetchone()[0],
             "dateien": d.execute("SELECT COUNT(*) FROM dateien WHERE weg=0").fetchone()[0], "runde": m_hol("hub_runde", "0"), "partner": P.status(),
-            "bio": bio_konto()}
+            "bio": bio_konto(), "hintergrund": hg_status()}
 
 
 EXTRA = ("wiederherstellen", "listenBasis", "zweiterAbschluss")      # Kennzeichen neben den Feldern, die das Gerät unverändert an den Server weiterreicht
@@ -1903,17 +1915,82 @@ def nebenbei():
         m_setz("hub_mail_lokal", "")
 
 
+# ---------------------------------------------------------------- Abgleich im Hintergrund (Android-App, 30.12.2026)
+# Entwurf: docs/superpowers/specs/2026-12-30-hintergrundabgleich-design.md. Solange die App geöffnet, aber nicht zu sehen ist (andere App vorn, Bildschirm
+# gesperrt), stößt sie hintergrund_lauf() etwa alle 15 Minuten an. Gespeichert wird dafür nichts: Der Schlüssel der Daten steht wie immer nur im
+# Arbeitsspeicher und nur, solange jemand angemeldet ist.
+def hg_an():
+    return m_hol("hub_hintergrund") != "aus"
+
+
+def hg_status():
+    x = S._json(m_hol("hub_hg"), {})
+    return {"moeglich": HINTERGRUND["moeglich"], "an": hg_an(), "gut": x.get("gut") or "", "zeit": x.get("zeit") or "", "grund": x.get("grund") or ""}
+
+
+def hg_abmelden():
+    """Alle Sitzungen beenden und den Schlüssel aus dem Arbeitsspeicher nehmen (App geschlossen, Zeit ohne Eingabe um)."""
+    with schluessel_sperre:
+        S.db().execute("DELETE FROM sitzungen")
+        T.schluessel = None
+        zustand["abmelden_um"] = 0.0
+
+
+def app_offen():
+    zustand["app_zu"] = False
+
+
+def app_zu():
+    """Die App wurde geschlossen: kein Abgleich mehr, Daten verschließen."""
+    zustand["app_zu"] = True
+    hg_stopp.set()
+    hg_abmelden()
+
+
+def hintergrund_stopp():
+    """Zeichen von Android: vor der nächsten Anfrage aufhören."""
+    hg_stopp.set()
+
+
+def hintergrund_lauf():
+    """Ein Abgleich im Hintergrund. → "aus" (abgeschaltet, nicht gekoppelt oder App geschlossen: die App streicht die Aufgabe), "aktuell", "ok", "netz",
+    "zu" (niemand angemeldet: nur Konten und Sperren abgefragt), "zeit" (abgebrochen, Rest beim nächsten Mal), "fehler"."""
+    if zustand["app_zu"] or not gekoppelt() or not hg_an():
+        return "aus"
+    if zustand["abmelden_um"] and time.time() > zustand["abmelden_um"]:
+        hg_abmelden()                    # automatisches Abmelden gilt auch, während Android die Oberfläche anhält
+    if T.offen() and zustand["netz"] and not zustand["laeuft"] and time.time() - zustand["versuch"] < 120 and not m_hol("hub_fehler") and not offen_daten():
+        erg = "aktuell"                  # der gewöhnliche Takt läuft noch und hat gerade abgeglichen
+    else:
+        hg_stopp.clear()
+        lauf.hg, lauf.ende, lauf.abbruch = True, time.time() + HINTERGRUND_MAX, True
+        try:
+            sync()
+        finally:
+            lauf.hg = False
+        if zustand["app_zu"] or not gekoppelt():
+            return "aus"
+        erg = "zeit" if lauf.abbruch else "netz" if not zustand["netz"] else "fehler" if m_hol("hub_fehler") else "ok" if T.offen() else "zu"
+    t, gut = S.jetzt(), erg in ("ok", "aktuell")
+    m_setz("hub_hg", json.dumps({"zeit": t, "gut": t if gut else hg_status()["gut"], "grund": "" if gut else erg}))
+    return erg
+
+
 def sync(voll=False):
     """Ein Abgleich mit dem Server über den gerade erreichbaren Weg. Über das Netzwerk alles; über Bluetooth Stammdaten, die eigenen Änderungen
     und angeforderte Anlagen. Sind die Daten verschlossen (niemand angemeldet), werden nur Konten und Sperren abgefragt."""
     if not gekoppelt():
         return status()
-    if not sync_sperre.acquire(timeout=600):
+    hg = getattr(lauf, "hg", False)
+    if not sync_sperre.acquire(timeout=120 if hg else 600):
         return status()
     zustand.update(laeuft=True, versuch=time.time(), dateien=False)
+    lauf.abbruch = False
     try:
         frist_pruefen()
         bt = ziel(frisch=True)[0] == "bt"
+        if hg and bt:
+            raise Netz("Bluetooth nutzt der Abgleich im Hintergrund nicht.")
         st = stamm_holen()
         zustand["netz"] = True
         if not bt:
@@ -1948,13 +2025,16 @@ def sync(voll=False):
             S.log.warning("Abgleich mit dem Server: %s %s", e.code, e.text)
     except T.TresorZu:
         pass
+    except Abbruch:
+        lauf.abbruch = True
     except Exception:
         S.log.exception("Fehler beim Abgleich mit dem Server")
         m_setz("hub_fehler", "Interner Fehler beim Abgleich (siehe server.log auf dem Gerät).")
     finally:
         try:
             # Partnerabgleich (21.12.2026): nach dem Server-Versuch, ob erreichbar oder nicht; server_ok bestimmt die Richtung der Weitergabe
-            P.sitzung(bool(zustand.get("netz")) and not m_hol("hub_fehler"))
+            if not hg:
+                P.sitzung(bool(zustand.get("netz")) and not m_hol("hub_fehler"))
         except Exception:
             S.log.exception("Fehler beim Abgleich mit dem Laptop")
         zustand["laeuft"] = False
@@ -2020,7 +2100,7 @@ def schleife():
     while True:
         time.sleep(min(2.0, float(S.cfg.get("hub_takt", 10))))
         try:
-            if not gekoppelt() or zustand["laeuft"]:
+            if zustand["app_zu"] or not gekoppelt() or zustand["laeuft"]:
                 continue
             frist_pruefen()
             if T.offen() and time.time() - zustand.get("uhr", 0) > 60:
@@ -2074,6 +2154,16 @@ def geraet_api(h, m, t, q, ich):
     if a == "dateiregel":      # Fotos und Dateien über mobile Daten: "" (nur WLAN, spätestens nach einem Tag), "wlan", "sofort"
         m_setz("hub_dateiregel", AT.regel_rein(x.get("regel")))
         return h.antwort(200, sync() if gekoppelt() else status())
+    if a == "hintergrund" and m == "POST":     # Abgleich im Hintergrund ein- oder ausschalten (Android-App)
+        if not HINTERGRUND["moeglich"]:
+            raise Fehler(409, "Den Abgleich im Hintergrund gibt es nur in der Android-App.")
+        m_setz("hub_hintergrund", "" if x.get("an") else "aus")
+        m_setz("hub_hg", "")
+        return h.antwort(200, status())
+    if a == "abmelden_in" and m == "POST":     # die Oberfläche ist nicht mehr zu sehen: Sekunden bis zum automatischen Abmelden (0 = nie bzw. wieder vorn)
+        n = x.get("sek")
+        zustand["abmelden_um"] = time.time() + n if isinstance(n, (int, float)) and not isinstance(n, bool) and n > 0 else 0.0
+        return h.antwort(200, {"ok": True})
     if a == "bio":             # Entsperren per Fingerabdruck oder Gesicht einrichten bzw. ausschalten (Android-App)
         return h.antwort(200, bio_einrichten(ich, str(x.get("passwort") or "")))
     if a == "bio_aus":

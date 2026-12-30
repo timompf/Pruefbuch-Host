@@ -178,6 +178,10 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Übersicht geht vor Fensterhöhe:** Ein Fenster darf etwas höher werden, wenn sich die Punkte dafür schneller überfliegen lassen. Jeder Punkt hat eine eigene Zeile, der Zusatz steht gedämpft darunter.
 - **Reihenfolge nach der Zeit:** zuerst, was vorher zu erledigen ist, dann, was geschieht, zuletzt, was danach zu beachten ist.
 
+## Abgleich im Hintergrund (30.12.2026)
+- **Nur bei geöffneter App:** Die Android-App gleicht im Hintergrund oder bei gesperrtem Handy ab, nie, wenn sie geschlossen ist. „Achte dabei vor allem auf Sicherheit und Datenschutz.“
+- **Der Schlüssel der Gerätedaten wird dafür nicht gespeichert** (Entscheidung vom 30.12.2026). Umsetzung: `lib/kopplung.py` (`hintergrund_lauf`), `web/js/hintergrund.js`.
+
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.
