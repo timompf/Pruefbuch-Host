@@ -77,7 +77,8 @@ try:
         # ---------------- Rückfrage nur nach einem Abschluss dazwischen
         speichere(pg, "pruefung", pid, {"status": "abgebrochen", "abgebrochen": {"grund": "–", "zeit": "2026-01-05 10:00:00", "von": "Ada Admin"}})
         speichere(pg, "pruefung", "pw1", {"anlage": "a1", "art": "Wartung", "quartal": "1", "jahr": 2026, "datum": "2026-01-09", "status": "abgeschlossen", "abgeschlossen": "2026-01-09 12:00:00", "techniker": ["Ada Admin"]})
-        pg.goto(U.host + "/#/auftrag/%s/phase-%s" % (au, pid)); pg.wait_for_selector("#ib-abgebrochen"); pg.click("#ib-abgebrochen button"); pg.wait_for_selector("dialog[open]")
+        pg.goto(U.host + "/#/auftrag/%s/phase-%s" % (au, pid)); pg.wait_for_selector("#ib-abgebrochen")
+        pg.click("#ib-abgebrochen button"); pg.wait_for_selector("dialog[open]")
         t = pg.inner_text("dialog[open]"); L.pruefe("Wartung" in t and "09.01.2026" in t, "Rückfrage nennt, was seither abgeschlossen wurde", t)
         bild(pg, "4-rueckfrage-seither-pc"); zu(pg); L.pruefe(hol(pg, pid)["status"] == "abgebrochen", "Escape: bleibt abgebrochen")
 
@@ -108,6 +109,16 @@ try:
         N = [x for x in liste(pg, "pruefung") if x.get("titel") == "Neue Änderung"]; L.pruefe(len(N) == 1 and hol(pg, "pa1")["status"] == "abgebrochen", "„Neu beginnen“ legt neu an, die alte bleibt")
         speichere(pg, "pruefung", N[0]["id"], {"status": "abgebrochen", "abgebrochen": {"grund": "–", "zeit": jetzt, "von": "Ada Admin"}})
         speichere(pg, "pruefung", "pw2", {"anlage": "a1", "art": "Wartung", "quartal": "2", "jahr": 2026, "datum": HEUTE, "tage": [HEUTE], "status": "abgebrochen", "abgebrochen": {"grund": "–", "zeit": jetzt, "von": "Ada Admin"}, "techniker": ["Ada Admin"]})
+        # ---------------- Funde der Oberflächenprüfung (30.12.2026)
+        speichere(pg, "auftrag", "auT", {"nummer": "2026-0900", "titel": "Erweiterung", "anlage": "a1", "anlagen": ["a1"], "status": "offen", "datum": "2026-01-02"})
+        speichere(pg, "pruefung", "pT", {"anlage": "a1", "art": "Inbetriebnahme", "jahr": 2026, "datum": "2026-01-03", "techniker": ["Ada Admin"], "auftrag": "auT", "status": "abgebrochen", "abgebrochen": {"grund": "–", "zeit": "2026-01-04 10:00:00", "von": "Ada Admin"}})
+        pg.goto(U.host + "/#/auftrag/auT/phase-pT"); pg.wait_for_selector(".phasenkopf h2")
+        L.pruefe(pg.evaluate("(() => { const h = document.querySelector('.phasenkopf h2'); return h.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(h).fontSize); })()"), "PC: „Inbetriebnahme“ im Kopf des Schritts wird nicht umbrochen")
+        speichere(pg, "pruefung", "pw9", {"anlage": "a1", "art": "Wartung", "quartal": "2", "jahr": 2026, "datum": "2026-05-05", "status": "laufend", "techniker": ["Ada Admin"]})
+        speichere(pg, "anlage", "a1", {"bez": ""}); pg.goto(U.host + "/#/anlage/a1/pruefungen"); pg.wait_for_selector("table.k-pruef"); pg.wait_for_timeout(300); t = pg.inner_text(".titelzeile h1").split()
+        L.pruefe(len(t) == len(set(t)), "Anlage ohne eigenen Namen: Typ steht nur einmal im Titel", t)
+        L.pruefe(pg.locator("table.k-pruef .marke.gelb", has_text="läuft").count() == 0 and pg.locator("table.k-pruef .marke.blau", has_text="läuft").count() > 0, "„läuft“ ist überall blau (Vorgabe 29.12.2026)")
+        speichere(pg, "pruefung", "pw9", {"status": "abgebrochen", "abgebrochen": {"grund": "–", "zeit": "2026-05-05 10:00:00", "von": "Ada Admin"}})
         pg.goto(U.host + "/#/pruefung/pw2"); pg.wait_for_timeout(600); L.pruefe(pg.locator("[data-a=ibFortsetzen]").count() == 0, "Wartung: kein Fortsetzen")
 
         # ---------------- Handy

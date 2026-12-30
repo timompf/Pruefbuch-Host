@@ -103,8 +103,8 @@ function artikelHtml(a) {
       : darfVorschlagen() ? `<button class="b" data-a="wkBearb" data-id="${a.id}">Änderung vorschlagen</button>` : ''}<button class="b" data-a="wkDruck">Drucken</button></div></div>
     <p><span class="marke ${f}">${esc(t)}</span> <small class="mut">Version ${a.version || 1} · ${de(a.geaendert)} · ${esc(a.autor || '')}</small></p>
     <article class="wikitext">${markdown(a.inhalt)}</article>
-    ${(a.quellen || []).length ? `<h4>Quellen</h4><ul>${a.quellen.map(q => `<li>${esc(q.titel)}${q.stelle ? ', ' + esc(q.stelle) : ''}</li>`).join('')}</ul>` : ''}
-    ${bez.length ? `<h4>Gehört zu</h4><ul class="schlicht">${bez.map(b => `<li>${b}</li>`).join('')}</ul>` : ''}
+    ${(a.quellen || []).length ? `<h4 aria-level="3">Quellen</h4><ul>${a.quellen.map(q => `<li>${esc(q.titel)}${q.stelle ? ', ' + esc(q.stelle) : ''}</li>`).join('')}</ul>` : ''}
+    ${bez.length ? `<h4 aria-level="3">Gehört zu</h4><ul class="schlicht">${bez.map(b => `<li>${b}</li>`).join('')}</ul>` : ''}
     ${(a.schlagworte || []).length ? `<p class="mut">Schlagworte: ${a.schlagworte.map(esc).join(', ')}</p>` : ''}
     ${(a.verlauf || []).length ? `<details><summary>Verlauf (${a.verlauf.length})</summary><ul>${a.verlauf.slice().reverse().map((v, i) => `<li>Version ${v.version} · ${de(v.datum)} · ${esc(v.autor || '')}${v.kommentar ? ' – ' + escz(v.kommentar) : ''} ${darfBearbeiten() ? `<button class="b mini" data-a="wkAlt" data-id="${a.id}" data-i="${a.verlauf.length - 1 - i}">Diese Fassung wiederherstellen</button>` : ''}</li>`).join('')}</ul></details>` : ''}`;
 }
