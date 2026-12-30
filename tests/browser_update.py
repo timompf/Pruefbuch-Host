@@ -47,6 +47,15 @@ def popup(pg, text, bild="", wahl="Später"):
     d.get_by_role("button", name=wahl, exact=True).click(); expect(d).to_have_count(0)
 
 
+def was_ist_neu(pg, name, bild, neu="<b>Neu</b>"):
+    """Karte in „Mein Bereich“: Änderungen erst nach „Was ist neu?“ im Popup"""
+    m = pg.locator("#mein-update"); L.pruefe(m.locator("li").count() == 0, name + ": Karte ohne Liste der Änderungen")
+    if os.environ.get("BILDER"):
+        pg.wait_for_timeout(500); pg.screenshot(path="%s/karte-%s.png" % (os.environ["BILDER"], bild))
+    m.get_by_role("button", name="Was ist neu?").click(); d = pg.locator("dialog[open]"); expect(d).to_contain_text("Neu in Version"); expect(d.locator("li")).to_have_text([neu])
+    d.get_by_role("button", name="Schließen", exact=True).last.click(); expect(d).to_have_count(0); L.gut(name + ": Änderungen im Popup, nur als Text")
+
+
 U = Umgebung()
 try:
     vorbereiten(U); U.start_host(); U.einrichten()
@@ -69,7 +78,7 @@ try:
                 L.pruefe(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), bild + ": nichts läuft über den Rand")
                 if os.environ.get("BILDER"):
                     pg.locator("#updates").scroll_into_view_if_needed(); pg.screenshot(path="%s/updates-%s.png" % (os.environ["BILDER"], bild))
-                pg.goto(U.host + "/#/mein"); expect(pg.locator("#mein-update")).to_contain_text("Version 99.0.0 ist verfügbar"); L.gut(bild + ": Karte in „Mein Bereich“")
+                pg.goto(U.host + "/#/mein"); expect(pg.locator("#mein-update")).to_contain_text("Version 99.0.0 ist verfügbar"); L.gut(bild + ": Karte in „Mein Bereich“"); was_ist_neu(pg, bild, "server-" + bild)
                 if os.environ.get("BILDER"):
                     pg.screenshot(path="%s/mein-%s.png" % (os.environ["BILDER"], bild))
             else:
@@ -117,7 +126,7 @@ try:
             pg.goto(W + "/#/einstellungen/abgleich"); u = pg.locator("#geraet-update"); expect(u).to_contain_text("Installiert: 1.0.0")
             if bild == "pc":
                 pg.select_option('[data-c="guModus"]', "melden"); pg.click('[data-a="guSuchen"]'); expect(u).to_contain_text("Version %s ist verfügbar" % hv); L.gut("Laptop: nur melden, Hinweis auf die Version des Servers")
-                pg.goto(W + "/#/mein"); expect(pg.locator("#mein-update")).to_contain_text("Neue Version " + hv); L.gut("Laptop: Karte in „Mein Bereich“ auch für Techniker")
+                pg.goto(W + "/#/mein"); expect(pg.locator("#mein-update")).to_contain_text("Neue Version " + hv); L.gut("Laptop: Karte in „Mein Bereich“ auch für Techniker"); was_ist_neu(pg, "Laptop", "laptop", "Neu")
                 pg.goto(W + "/#/einstellungen/abgleich"); pg.click('#geraet-update [data-a="guLaden"]')
             expect(u).to_contain_text("eingespielt, sobald du das Servicebuch schließt", timeout=20000); L.gut(bild + ": Laptop, Version geladen")
             L.pruefe(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), bild + ": Laptop, nichts läuft über den Rand")

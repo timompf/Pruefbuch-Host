@@ -3,6 +3,12 @@
 Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste Version oben.
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
+## Unveröffentlicht
+
+### Neue Version in „Mein Bereich“ kleiner (30.12.2026)
+- Die Karte zeigt nur noch die Version und die Knöpfe. Die Liste der Änderungen öffnet sich über **Was ist neu?** in einem Popup, am Server, am Laptop und in der App (`web/js/updates.js`).
+- Tests: `tests/browser_update.py`.
+
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.
