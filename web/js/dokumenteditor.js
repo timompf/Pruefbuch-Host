@@ -244,7 +244,7 @@ const BN = { kopfdaten: 'Kopfdaten', text: 'Textabschnitt', tabelle: 'Tabelle', 
 function blockEditor(b, i, ed) {
   const dis = ed ? '' : 'disabled', kn = ed ? `<span class="knopfreihe"><button class="b mini" data-a="dkHoch" data-i="${i}" title="nach oben">↑</button><button class="b mini" data-a="dkRunter" data-i="${i}" title="nach unten">↓</button><button class="b mini" data-a="dkBlockWeg" data-i="${i}" title="Block entfernen">×</button></span>` : '';
   let f = '';
-  if (b.art === 'text') f = `<input placeholder="Überschrift (optional)" value="${esc(b.titel || '')}" data-c="dkFeld" data-i="${i}" data-f="titel" ${dis}><textarea rows="4" data-c="dkFeld" data-i="${i}" data-f="text" ${dis}>${esc(b.text || '')}</textarea>`;
+  if (b.art === 'text') f = `<input placeholder="Überschrift (optional)" value="${esc(b.titel || '')}" data-c="dkFeld" data-i="${i}" data-f="titel" aria-label="Überschrift" ${dis}><textarea rows="4" data-c="dkFeld" data-i="${i}" data-f="text" aria-label="Text" ${dis}>${esc(b.text || '')}</textarea>`;
   else if (b.art === 'tabelle') {   // Liste 13.12.2026: Zellen als einzelne Felder statt einer mit ; getrennten Textliste
     const K = (b.kopf || []).length ? b.kopf : [''], Z = b.zeilen || [], n = Math.max(1, K.length, ...Z.map(z => z.length)), S_ = Array.from({ length: n }, (_, c) => c);
     const zelle = (v, r, c, platz) => `<input value="${esc(v ?? '')}" data-c="dkZelle" data-i="${i}" data-r="${r}" data-s="${c}" ${dis} placeholder="${platz}" aria-label="${r < 0 ? 'Spaltenüberschrift' : 'Zeile ' + (r + 1)}, Spalte ${c + 1}">`;

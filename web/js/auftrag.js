@@ -243,7 +243,7 @@ A.auBerichtNeu = async el => {
   if (ok) UI.neuZeichnen();
 };
 /** Reiter Dokumente: erzeugte Dokumente des Auftrags und seiner Phasen; Dateien liegen je Phase (Abschnitt „Dokumente“) */
-const dokMenue = d => { const m = LO.menuepunkt(d, 'dokument'); return m ? `<details class="mehr punkte"><summary title="Weitere Aktionen" aria-label="Weitere Aktionen zu ${esc(d.titel || 'Dokument')}">⋯</summary><div class="mehr-liste">${m}</div></details>` : ''; };
+const dokMenue = d => { const m = LO.menuepunkt(d, 'dokument'); return m ? `<div class="knopfreihe"><details class="mehr punkte"><summary title="Weitere Aktionen" aria-label="Weitere Aktionen zu ${esc(d.titel || 'Dokument')}">⋯</summary><div class="mehr-liste">${m}</div></details></div>` : ''; };
 function dokumenteZeichnen(c, au, P) {
   const I = new Set(P.map(p => p.id)), PN = phasenNamen(P);
   const D = liste('dokument', d => d.auftrag === au.id || I.has(d.pruefung) || I.has(d.vorgang)).sort((x, y) => String(y.zeit || y.datum || '').localeCompare(String(x.zeit || x.datum || '')));

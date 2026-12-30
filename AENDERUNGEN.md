@@ -13,6 +13,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Dateien vom Gerät entfernen:** App und Laptop entfernen lange nicht geöffnete Dateien, nur bei sich. Beim Öffnen laden sie neu. Nicht Hochgeladenes und Dateien laufender Aufträge bleiben. Mitgeliefert: App 30 Tage, Laptop nie.
 - **Einstellbar:** Löschrecht je Rolle und Konto, Frist des Papierkorbs, Gerätespeicher als Vorgabe für alle, je Konto und je Gerät, dazu „Jetzt aufräumen …“ mit Vorschau.
 - **Hilfe:** zwei neue Artikel, „Anhänge und Dokumente löschen, Papierkorb“ und „Speicherplatz auf dem Gerät“.
+- **Oberfläche geprüft:** Nach einem Fenster aus „⋯“ steht der Fokus wieder dort; Fehlermeldungen sind im dunklen Modus lesbar (`web/js/kern.js`, Bericht `docs/befunde/2026-12-30-loeschen-oberflaeche.md`).
 - **Zuerst den Server aktualisieren,** danach App und Laptops.
 - Dateien: `web/js/loeschregeln.js`, `web/js/loeschen.js`, `web/js/speicherui.js`, `lib/loeschen.py`, `lib/geraetespeicher.py` (neu), `server.py`, `lib/kopplung.py`, `web/js/fach.js`, `web/js/rollenrechte.js`, `web/js/anhaengeui.js`, `web/js/phasenteile.js`, `web/js/anlage.js`, `web/js/auftrag.js`, `web/js/dokumenteditor.js`, `web/js/kette.js`, `web/js/abschlussauftrag.js`, `web/js/meinbereich.js`, `web/js/einstellungen.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `LIES MICH.txt`; Tests `server_test_loeschen`, `loeschregeln_test`, `geraetespeicher_test`, `browser_loeschen`, `browser_geraetespeicher`
 
