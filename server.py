@@ -747,7 +747,10 @@ def auftrag_fertig_regel(d):
                 _KATALOG_STATUS[pf] = []
         l = _KATALOG_STATUS[pf]
     letzter = l[-1] if l else None
-    return lambda x: bool(x.get("archiv")) or (letzter is not None and x.get("status") == letzter) or str(x.get("status") or "").lower() == "abgeschlossen"
+    def fertig(x):
+        return bool(x.get("archiv")) or (letzter is not None and x.get("status") == letzter) or str(x.get("status") or "").lower() == "abgeschlossen"
+    fertig.stand = letzter or "abgeschlossen"      # damit wird ein Auftrag fertig (wie F.listen().auftragstatus.at(-1))
+    return fertig
 
 
 # ---------------------------------------------------------------- Zwischenspeicher für sicht()/sicht_filter() (P1.3 vom 15.12.2026)
@@ -2081,6 +2084,82 @@ def storno_pruefen(alt, felder, text, fv=None, basis=None):
         raise Fehler(409, "Ein Storno braucht eine Begründung.")
 
 
+WIEDER_ARTEN = ("Inbetriebnahme", "Meldertausch", "Anlagenänderung")      # wie ARTEN in web/js/wiederaufnahme.js
+
+
+def wiederaufnahme(alt, felder):
+    """Nimmt diese Änderung eine abgebrochene Inbetriebnahme (Meldertausch, Anlagenänderung) wieder auf (30.12.2026)? Erkennbar am neuen Eintrag in
+    „abbrueche“, der den bisherigen Abbruch festhält. Ohne Verbindung kann der Vorgang danach schon abgeschlossen oder erneut abgebrochen sein."""
+    if alt.get("status") != "abgebrochen" or alt.get("art") not in WIEDER_ARTEN:
+        return False
+    bisher, neu, ab = alt.get("abbrueche") or [], felder.get("abbrueche"), alt.get("abgebrochen") or {}
+    if not isinstance(neu, list) or len(neu) <= len(bisher) or neu[:len(bisher)] != bisher or not isinstance(ab, dict):
+        return False
+    if not all(isinstance(e, dict) and str(e.get("weiterVon") or "").strip() and str(e.get("weiterZeit") or "").strip() for e in neu[len(bisher):]):
+        return False
+    if any(neu[len(bisher)].get(k) != ab.get(k) for k in ("grund", "zeit", "von")):
+        return False
+    status = felder.get("status", "abgebrochen")
+    if status == "abgebrochen":
+        return isinstance(felder.get("abgebrochen"), dict)
+    return status in ("laufend", "abgeschlossen") and "abgebrochen" in felder and not felder["abgebrochen"]
+
+
+def wiederaufnahme_pruefen(d, ich, rid, alt, felder):
+    """Sperren wie sperre() in web/js/wiederaufnahme.js. Fertige Arbeit (ohne Verbindung fortgesetzt und beendet) scheitert nicht mehr an einem anderen
+    laufenden Vorgang oder am Auftrag. Abgelehntes steht unter Konflikte."""
+    def nein(code, text):
+        raise Fehler(code, text, {"ablegen": True})
+    if alt.get("storno"):
+        nein(409, "Der Vorgang ist storniert und lässt sich nicht fortsetzen.")
+    aid = alt.get("anlage")
+    if not d.execute("SELECT 1 FROM daten WHERE id=? AND art='anlage' AND weg=0", (aid,)).fetchone():
+        nein(409, "Die Anlage gibt es nicht mehr.")
+    t = vorgang_taetigkeit("pruefung", alt.get("art"))
+    if not darf_taetig(ich, t, anlage_daten(d, aid)):
+        nein(403, "Die Tätigkeit „%s“ ist für dich nicht freigegeben." % TAETIGKEITEN[t])
+    if felder.get("status") != "laufend":
+        return
+    for r in d.execute("SELECT d FROM daten WHERE anlage=? AND art='pruefung' AND weg=0 AND id<>?", (aid, rid)):
+        x = _json(r["d"], {})
+        if x.get("status") == "laufend":
+            nein(409, "An der Anlage läuft schon ein anderer Vorgang (%s)." % (x.get("art") or "Prüfung"))
+    r = d.execute("SELECT d FROM daten WHERE id=? AND art='auftrag' AND weg=0", (alt.get("auftrag"),)).fetchone() if alt.get("auftrag") else None
+    au = _json(r["d"], {}) if r else {}
+    if au.get("archiv") or (not au.get("intern") and auftrag_fertig_regel(d)(au)):
+        nein(409, "Der Auftrag ist abgeschlossen.")
+
+
+def interne_wieder_schliessen(d, wer, ich, abgelehnt):
+    """Wiederaufnahme abgelehnt: Den internen Auftrag hat das Gerät dafür schon geöffnet und eine Zeit begonnen (eigener Datensatz, angenommen). Ohne
+    anderen offenen Vorgang schließt er sich hier wieder, sonst bliebe er mit laufender Zeit unbemerkt offen. abgelehnt = Änderungen dieses Pakets."""
+    fertig = None
+    for a in abgelehnt:
+        if not (isinstance(a, dict) and a.get("art") == "pruefung" and isinstance(a.get("felder"), dict) and a["felder"].get("abbrueche")):
+            continue
+        r = d.execute("SELECT d FROM daten WHERE id=? AND art='pruefung' AND weg=0", (a.get("id"),)).fetchone()
+        p = _json(r["d"], {}) if r else {}
+        au = d.execute("SELECT d,v FROM daten WHERE id=? AND art='auftrag' AND weg=0", (p.get("auftrag"),)).fetchone() if p.get("status") == "abgebrochen" and p.get("auftrag") else None
+        A = _json(au["d"], {}) if au else {}
+        fertig = fertig or auftrag_fertig_regel(d)
+        if not A.get("intern") or fertig(A):
+            continue
+        offen = [x for x in (_json(z["d"], {}) for z in d.execute("SELECT d FROM daten WHERE art IN ('pruefung','einsatz') AND weg=0 AND d LIKE ?", ("%" + p["auftrag"] + "%",)))
+                 if x.get("auftrag") == p["auftrag"] and x.get("status") not in ("abgeschlossen", "abgebrochen", "storniert")]
+        if offen:
+            continue
+        zeit = jetzt()
+        felder = {"status": fertig.stand, "pausiert": False, "verlauf": (A.get("verlauf") or []) + [{"stand": fertig.stand, "zeit": zeit, "von": wer}]}
+        for k, v in A.items():
+            if k.startswith("vo_") and isinstance(v, dict) and not v.get("bis"):
+                heute_auf = v.get("datum") == zeit[:10] and str(v.get("von") or "") <= zeit[11:16]
+                felder[k] = dict(v, bis=zeit[11:16] if heute_auf else v.get("von"))
+        try:
+            zusammenfuehren(d, wer, {"id": p["auftrag"], "art": "auftrag", "basis": au["v"], "felder": felder}, ich)
+        except Fehler:
+            pass      # z. B. fehlendes Recht: dann bleibt er offen wie bisher
+
+
 ZUSAMMEN_GRUND = "Zusammenführung zweier Abschlüsse"
 ZUSAMMEN_VON = "zweiter Abschluss"      # „von“ der Konflikte: verworfen/behalten sind Teilwerte ({nr: …} bzw. {schlüssel: …}) des Felds
 ZUSAMMEN_IBN = " Anlagendaten aus zwei Abschlüssen – bitte prüfen"
@@ -2537,8 +2616,10 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
         dok_pruefen(_json(row["d"], {}) if row else {}, felder, ich)     # Lastenheft 16.12.2026 (2.6 E)
     if art == "pruefung" and row and not weg:
         alt = json.loads(row["d"])
-        # abgeschlossene Prüfungen sind unveränderlich; erlaubt ist nur das Stornieren (mit Begründung)
-        if alt.get("status") in ("abgeschlossen", "abgebrochen") and "rev" not in vom_server and zusammen is None:
+        # abgeschlossene Prüfungen sind unveränderlich; erlaubt ist nur das Stornieren (mit Begründung), bei abgebrochenen die Wiederaufnahme
+        if wiederaufnahme(alt, felder):
+            wiederaufnahme_pruefen(d, ich, rid, alt, felder)
+        elif alt.get("status") in ("abgeschlossen", "abgebrochen") and "rev" not in vom_server and zusammen is None:
             storno_pruefen(alt, felder, "Die Prüfung ist abgeschlossen bzw. abgebrochen und kann nicht mehr geändert werden.", json.loads(row["fv"] or "{}"), basis)
     if art in ("kunde", "objekt", "anlage") and row and weg and not row["weg"]:
         jung = juengstes_protokoll(d, art, rid)
@@ -4116,7 +4197,7 @@ class Handler(BaseHTTPRequestHandler):
         st = x.get("stand")              # neuere Geräte nennen beim Senden ihren Stand: so fällt eine zurückgespielte Datenbank auf, bevor ihre Änderungen den Zähler erhöhen
         if isinstance(st, dict):
             rueckstand_pruefen(str(st.get("kennung") or ""), st.get("seit"))
-        erg, fehler = [], []
+        erg, fehler, abgel = [], [], []
         d = db()
         with schreib_sperre:
             d.execute("BEGIN IMMEDIATE")
@@ -4135,7 +4216,7 @@ class Handler(BaseHTTPRequestHandler):
                         for u in uids:
                             d.execute("INSERT OR IGNORE INTO hub_uid(uid,zeit) VALUES(?,?)", (u, time.time()))
                     except Fehler as e:
-                        fehler.append({"id": a.get("id") if isinstance(a, dict) else None, "code": e.code, "fehler": e.text})
+                        fehler.append({"id": a.get("id") if isinstance(a, dict) else None, "code": e.code, "fehler": e.text}); abgel.append(a)
                         # Revision und Abgleich: Hat ein Gerät an einem Protokoll weitergearbeitet, das am Server inzwischen abgeschlossen ist
                         # (oder umgekehrt), bleibt der Stand des Servers; die Fassung des Geräts wird als Konflikt aufgehoben statt verworfen.
                         # Seit 1.5.2 gilt das für jede abgelehnte Änderung eines gekoppelten Geräts (z. B. Rechte inzwischen geändert): nichts geht verloren.
@@ -4145,6 +4226,7 @@ class Handler(BaseHTTPRequestHandler):
                         if protokoll_konflikt or vom_hub or e.extra.get("ablegen"):
                             von = ich["name"] if not vom_hub else ("%s · %s (nicht übernommen: %s)" % (ich["name"], ich.get("hub_name") or "Gerät", e.text))[:300]
                             konflikt_ablegen(d, a, e, von, ohne_datensatz=vom_hub)
+                interne_wieder_schliessen(d, ich["name"], ich, abgel)
                 if ich.get("hub"):
                     d.execute("DELETE FROM hub_uid WHERE zeit<?", (time.time() - 60 * 86400,))      # Kennungen 60 Tage merken
                 d.execute("COMMIT")
@@ -4899,7 +4981,7 @@ class Handler(BaseHTTPRequestHandler):
         if x.get("kennung") and x["kennung"] != meta("kennung"):
             raise Fehler(409, "Die Abgleichsdatei stammt von einem Gerät, das mit einem anderen Server verbunden war.")
         wer = "%s (Abgleichsdatei von %s)" % (ich["name"], str(x.get("von", "?"))[:60])
-        erg, fehler = 0, []
+        erg, fehler, abgel = 0, [], []
         d = db()
         with schreib_sperre:
             d.execute("BEGIN IMMEDIATE")
@@ -4909,10 +4991,11 @@ class Handler(BaseHTTPRequestHandler):
                         zusammenfuehren(d, wer, a_, ich)
                         erg += 1
                     except Fehler as e:
-                        fehler.append({"id": a_.get("id") if isinstance(a_, dict) else None, "code": e.code, "fehler": e.text})
+                        fehler.append({"id": a_.get("id") if isinstance(a_, dict) else None, "code": e.code, "fehler": e.text}); abgel.append(a_)
                         protokoll_konflikt = e.code == 409 and isinstance(a_, dict) and a_.get("art") in ("pruefung", "einsatz")
                         if protokoll_konflikt or e.extra.get("ablegen"):
                             konflikt_ablegen(d, a_, e, wer)       # wie beim Abgleich: abgelehnte Felder unter Einstellungen › Geräte & Abgleich › Konflikte (P1.2)
+                interne_wieder_schliessen(d, wer, ich, abgel)
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")

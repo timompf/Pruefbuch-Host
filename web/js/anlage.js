@@ -18,6 +18,7 @@ import * as SS from './stammseite.js';
 import { kachel, listeDetail, marken, kontaktZeilen, kontaktNeuKnopf, punkteMenue, telLink, mailLink } from './stammbausteine.js';
 import * as PH from './phasen.js';
 import * as START from './startknopf.js';
+import * as WA from './wiederaufnahmeui.js';
 import * as BER from './bereiche.js';
 import * as MP from './melderpruefung.js';
 import * as MX from './meldermatrix.js';
@@ -56,7 +57,8 @@ function startknoepfe(a) {
   if (!F.darf(1)) return '</div>';
   const laufend = F.laufende().find(p => p.anlage === a.id) || null, taet = s => s.art === 'ibn' ? 'inbetriebnahme' : F.EINSATZ_TAET[s.art] || s.art;
   const AU = laufend ? [] : liste('auftrag', x => F.auftragHat(x, a.id) && !F.auftragFertig(x) && F.zugewiesen(x)).map(au => ({ id: au.id, nummer: au.nummer, intern: !!au.intern,
-    schritte: UI.ketteVon(au).filter(s => { const an = hol(s.vorgang)?.anlage || au['sch_' + s.id]?.anlage; return (!an || an === a.id) && (s.art === 'arbeiten' || !!F.startStand(taet(s), a)); }) }));
+    schritte: UI.ketteVon(au).filter(s => { const an = hol(s.vorgang)?.anlage || au['sch_' + s.id]?.anlage; return (!an || an === a.id) && (s.art === 'arbeiten' || !!F.startStand(taet(s), a)) && (hol(s.vorgang)?.status !== 'abgebrochen' || WA.moeglich(hol(s.vorgang))); })
+      .map(s => hol(s.vorgang)?.status === 'abgebrochen' ? { ...s, abgebrochen: true } : s) }));
   const wartung = F.darfStarten('wartung', a) || F.darfStarten('inspektion', a), h = START.hauptknopf({ laufend, auftraege: AU, wartung });
   const M = START.menue({ selbst: v => F.darfSelbst(v, a), melder: !!F.typInfo(a.typ).melder, auftrag: F.darfTaetig('auftraege', a), laufend });
   return `<div class="knopfreihe an-start"><button type="button" class="b primaer" id="an-haupt" data-a="anHaupt" data-ziel="${h.ziel}" data-id="${esc(h.id)}" data-au="${esc(h.auftrag)}" data-art="${esc(h.schritt)}" data-anlage="${esc(a.id)}"${h.ziel ? '' : ' disabled title="Kein offener Auftrag mit deinem Namen an dieser Anlage"'}>${esc(h.text)}</button>
@@ -88,7 +90,7 @@ export function anlageAnsicht(el, id, reiter, unter, eigen = null) {
   const reiterListe = REITER;
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › ${a.kunde && hol(a.kunde) ? `<a href="#/kunde/${a.kunde}">${esc(hol(a.kunde).name)}</a> › ` : ''}${F.objektVon(a)?.name ? `<a href="#/objekt/${esc(F.objektVon(a).id)}">${esc(F.objektVon(a).name)}</a> › ` : ''}${esc(a.bez || F.typName(a.typ))}</p>
     ${a.zusammengefuehrt ? `<p class="hinweis" id="an-zusammengefuehrt">Diese Anlage wurde ${a.zusammengefuehrt.datum ? `am ${esc(de(a.zusammengefuehrt.datum))} ` : ''}in der Klärungsliste in <a href="#/anlage/${esc(a.zusammengefuehrt.in)}">${esc(hol(a.zusammengefuehrt.in) ? F.anlageTitel(hol(a.zusammengefuehrt.in)) : 'eine andere Anlage')}</a> zusammengeführt. Sie ist ausgeblendet und bleibt nur für Verweise erhalten.</p>` : ''}
-    <div class="titelzeile"><h1>${seitenName(`${esc(a.bez || F.typName(a.typ))} <small class="mut">${esc(F.typName(a.typ))}</small>`, { titel: a.bez || F.typName(a.typ), unter: [F.kundeVon(a)?.name, F.objektVon(a)?.name].filter(Boolean).join(' · ') })}</h1>
+    <div class="titelzeile"><h1>${seitenName(`${esc(a.bez || F.typName(a.typ))}${a.bez && a.bez !== F.typName(a.typ) ? ` <small class="mut">${esc(F.typName(a.typ))}</small>` : ''}`, { titel: a.bez || F.typName(a.typ), unter: [F.kundeVon(a)?.name, F.objektVon(a)?.name].filter(Boolean).join(' · ') })}</h1>
     ${startknoepfe(a)}
     <div class="seitenlayout oben"><nav class="seitenmenue" aria-label="Bereiche der Anlage">${reiterListe.map(([k, n]) => `<a href="#/anlage/${id}/${k}" class="${k === reiter ? 'aktiv' : ''}">${n}${k === 'maengel' && mg ? ` <span class="marke rot">${mg}</span>` : ''}</a>`).join('')}</nav>
     <section class="inhalt" id="ainhalt"></section></div>`;
@@ -899,8 +901,8 @@ function pruefungen(c, a) {
   c.innerHTML = `<div class="titelzeile"><h2>Prüfungen und Protokolle</h2></div>
     <table class="liste k-pruef"><thead><tr><th>Art</th><th>Quartal</th><th>Datum</th><th>Techniker</th><th>Stand</th><th></th></tr></thead><tbody>
     ${L.map(p => `<tr class="${p.storno ? 'storno' : ''}"><td>${esc(p.art)}${p.importiert ? ' <small class="mut">(übernommen)</small>' : ''}</td><td>${p.quartal ? `Q${p.quartal}/${p.jahr}` : ''}</td><td>${de(p.datum || p.tage?.[0])}</td>
-      <td>${esc(Array.isArray(p.techniker) ? p.techniker.join(', ') : p.techniker || '')}</td><td>${p.storno ? '<span class="marke grau">storniert</span>' : p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(p) : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : inRev(p) ? revMarke(p) : '<span class="marke gelb">läuft</span>'}</td>
-      <td><a class="b mini" href="${esc(PH.vorgangLink({ id: p.id, auftrag: p.auftrag && hol(p.auftrag) ? p.auftrag : '' }))}">${p.status === 'laufend' ? 'Weiter' : 'Ansehen'}</a></td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Noch keine Prüfungen.</p>'}`;
+      <td>${esc(Array.isArray(p.techniker) ? p.techniker.join(', ') : p.techniker || '')}</td><td>${p.storno ? '<span class="marke grau">storniert</span>' : p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(p) : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : inRev(p) ? revMarke(p) : '<span class="marke blau">läuft</span>'}</td>
+      <td><a class="b mini" href="${esc(PH.vorgangLink({ id: p.id, auftrag: p.auftrag && hol(p.auftrag) ? p.auftrag : '' }))}">${p.status === 'laufend' ? 'Weiter' : 'Ansehen'}</a>${WA.zeilenKnopf(p)}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Noch keine Prüfungen.</p>'}`;
 }
 
 // ---------------------------------------------------------------- Mängel

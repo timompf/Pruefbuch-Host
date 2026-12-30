@@ -909,7 +909,7 @@ const VGTAB = [['auftraege', 'Aufträge'], ['instandsetzung', 'Instandsetzung'],
 const VG_ARTEN = { auftraege: null, instandsetzung: ['instandsetzung', 'stoerung'], ibn: [], abnahme: ['abnahme', 'sv'], aufschaltung: ['aufschaltung'], uebergabe: ['uebergabe', 'unterweisung'], klaerung: [], vorschlaege: [] };
 const VG_KURZ = { instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', abnahme: 'Sachverständigenabnahme', aufschaltung: 'Aufschaltung', uebergabe: 'Übergabe', unterweisung: 'Unterweisung' };
 const VG_NEU = k => VG_ARTEN[k].filter(a => a !== 'sv');
-const IBN_STAND = p => p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : '<span class="marke gelb">läuft</span>';
+const IBN_STAND = p => p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : '<span class="marke blau">läuft</span>';
 function vorgaengeAnsicht(el, unter, fall = '') {
   if (AU.tab !== unter) { AU.suche = ''; AU.max = ZEILEN; }
   AU.tab = unter;

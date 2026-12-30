@@ -155,6 +155,15 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Zuerst den Server aktualisieren:** Ein älterer Server nennt den Grund nicht, dann heißt es nur „konnte nicht geladen werden“.
 - Dateien: `web/js/zoomflaeche.js`, `web/js/dokzoom.js`, `web/js/dateifenster.js`, `web/js/bildladen.js`, `web/js/ladehinweis.js` (neu), `web/js/planpopup.js`, `web/js/planeditor.js`, `web/js/bsbeditor.js`, `web/js/anlage.js`, `web/js/phasenteile.js`, `web/js/auftragsbuch.js`, `web/js/dokumenteditor.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `server.py`, `lib/kopplung.py`.
 
+### Inbetriebnahme unterbrechen und wieder aufnehmen (30.12.2026)
+- **Abgebrochenes fortsetzen:** Eine abgebrochene Inbetriebnahme, ein Meldertausch oder eine Anlagenänderung lässt sich mit allen Eingaben wieder aufnehmen: auf der Seite des Vorgangs, unter Anlage › Prüfungen oder beim Starten. Abbruch und Wiederaufnahme bleiben mit Name, Zeit und Grund stehen. Geht es gerade nicht (anderer Vorgang läuft, Auftrag abgeschlossen), steht der Grund am Knopf. Wartung und Inspektion bleiben endgültig abgebrochen (`web/js/wiederaufnahme.js`, `web/js/wiederaufnahmeui.js`, `server.py`).
+- **Eindeutige Rückfrage:** „Inbetriebnahme abbrechen?“ bietet „Weiter bearbeiten“, „Später fortsetzen“ und „Inbetriebnahme abbrechen“ mit je einer Zeile zur Folge. „Später fortsetzen“ steht auch im Menü „⋯“ (`web/js/ibn.js`).
+- **Behoben:** Ein abgebrochener Schritt mit erfasster Zeit stand im Auftrag als „läuft“ oder „fertig“, eine abgebrochene Anlagenänderung hieß „abgeschlossen“ (`web/js/kette.js`, `web/js/ibn.js`).
+- **App und Laptop ohne Verbindung:** Wer dort fortsetzt und fertig wird, dessen Abschluss nimmt der Server auch an, wenn an der Anlage inzwischen etwas anderes läuft (`lib/kopplung.py`). Lehnt der Server ein Fortsetzen ab, schließt sich der dafür geöffnete interne Auftrag wieder (`server.py`).
+- **Hauptknopf der Anlage:** Ein abgebrochener Schritt heißt „fortsetzen“ statt „beginnen“; eine abgebrochene Wartung gilt nicht mehr als nächster Schritt (`web/js/startknopf.js`, `web/js/anlage.js`).
+- **Oberfläche geprüft (PC, Handy, dunkel):** Titel im Kopf eines Schritts wird nicht mehr im Wort umbrochen, „läuft“ ist überall blau, der Anlagentyp steht nicht mehr doppelt im Titel, größere Klickflächen in der Statistik. Bericht und offene Vorschläge: `docs/befunde/2026-12-30-oberflaeche.md`.
+- **Zuerst den Server aktualisieren:** Ein älterer Server lehnt das Fortsetzen ab.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

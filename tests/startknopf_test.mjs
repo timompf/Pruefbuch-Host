@@ -12,6 +12,8 @@ k = SK.hauptknopf({ auftraege: [auf([S('stoerung', 'fertig'), S('ibn', 'geplant'
 t(k.text === 'Inbetriebnahme beginnen' && k.zeile === 'Zugewiesen: Auftrag 2026-100' && k.ziel === 'schritt' && k.schritt === 'ibn' && k.auftrag === 'au1', 'zugewiesener Schritt: erster nicht fertiger', k);
 k = SK.hauptknopf({ auftraege: [auf([S('instandsetzung', 'geplant', { vorgang: 'e1' })])], wartung: true });
 t(k.text === 'Instandsetzung beginnen' && k.ziel === 'vorgang' && k.id === 'e1', 'angelegter Einsatz wird geöffnet', k);
+k = SK.hauptknopf({ auftraege: [auf([S('ibn', 'geplant', { vorgang: 'pa', abgebrochen: true })])] });
+t(k.text === 'Inbetriebnahme fortsetzen', 'abgebrochener Schritt: fortsetzen, nicht beginnen', k);
 k = SK.hauptknopf({ auftraege: [auf([S('instandsetzung', 'pausiert', { vorgang: 'e1' })])], wartung: true });
 t(k.text === 'Instandsetzung fortsetzen', 'begonnener Schritt: fortsetzen', k);
 k = SK.hauptknopf({ auftraege: [auf([S('arbeiten', 'geplant'), S('abschluss', 'geplant')])], wartung: true });

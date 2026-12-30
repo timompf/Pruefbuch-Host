@@ -458,6 +458,19 @@ try:
     s, x = req(GER, "/api/geraet/laden", {"anlage": "a2"}, TP); pruefe(s == 200, "Gerät holt (ohne zu senden) den Stand mit Z", x)
     jetzt(TP)
     pruefe(sids(HOST, A) == ["sX", "sY", "sZ"], "Änderung zwischen Senden und Holen: Z bleibt", sids(HOST, A))
+    # ---------------------------------------------------------------- Wiederaufnahme (30.12.2026): ohne Verbindung fortgesetzt, weitergearbeitet und
+    # abgeschlossen bzw. erneut abgebrochen, am Server läuft inzwischen etwas anderes: geht als eine Änderung hin, fertige Arbeit wird angenommen
+    AB = {"grund": "Melder fehlen", "zeit": "2026-12-05T09:00:00", "von": "Paula"}; WEITER = dict(AB, weiterVon="Paula", weiterZeit="2026-12-06T08:00:00")
+    pg_ = lambda rid, f: req(GER, "/api/sync", {"aenderungen": [{"id": rid, "art": "pruefung", "basis": hol(GER, TP, rid)["v"], "felder": f}]}, TP)[1]["fehler"]
+    for rid in ("ibF", "ibA"):
+        sync(HOST, A, {"id": rid, "art": "pruefung", "basis": 0, "felder": {"anlage": "a2", "art": "Inbetriebnahme", "status": "abgebrochen", "abgebrochen": AB, "datum": "2026-12-05", "tage": ["2026-12-05"], "techniker": ["Paula"]}})
+    jetzt(TP); sync(HOST, A, {"id": "ibX", "art": "pruefung", "basis": 0, "felder": {"anlage": "a2", "art": "Wartung", "status": "laufend", "datum": "2026-12-06", "techniker": ["Ada Admin"]}})
+    for rid, ende in (("ibF", {"status": "abgeschlossen", "abgeschlossen": "2026-12-06T10:00:00", "protokoll": "<p>IBN</p>"}), ("ibA", {"status": "abgebrochen", "abgebrochen": dict(AB, zeit="2026-12-06T10:00:00")})):
+        F = [pg_(rid, f) for f in ({"status": "laufend", "abgebrochen": None, "abbrueche": [WEITER]}, {"bem": "nachgeholt"}, ende)]
+        pruefe(not any(F), "Gerät: ohne Verbindung fortgesetzt und beendet (%s)" % ende["status"], F)
+    jetzt(TP)
+    for rid, st in (("ibF", "abgeschlossen"), ("ibA", "abgebrochen")):
+        p = hol(HOST, A, rid)["d"]; pruefe(p["status"] == st and p.get("bem") == "nachgeholt" and p.get("abbrueche") == [WEITER], "Server: Wiederaufnahme samt Ende angenommen (%s)" % st, p)
     stopp("geraet"); start("geraet")
     s, x = req(GER, "/api/anmelden", {"login": "paula", "passwort": "paulageheim1"}); TP = x["token"]
     s, x = req(GER, "/api/geraet/leeren", {}, TP); pruefe(s == 200, "Gerät leeren", x)
