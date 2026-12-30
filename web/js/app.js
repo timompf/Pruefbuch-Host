@@ -58,6 +58,7 @@ import { vorgangBeenden } from './vorortui.js';
 import { meinBereichAnsicht, ketteHtml } from './meinbereich.js';
 import { notdienstAnsicht } from './notdienstseite.js';
 import { menueZahl } from './notdiensthinweise.js';
+import { updatePopup } from './updates.js';
 import { bioBereit, bioAnmelden, bioAnbieten, bioAbgelehnt, bioEinrichten, bioLaeuft } from './biometrie.js';      // Fingerabdruck/Gesicht in der Android-App (25.12.2026)
 import * as NB from './nebeneinander.js';      // Ansicht „Liste | Nebeneinander“ (22.12.2026)
 import * as AP from './appleiste.js';      // Aufbau „Wie die App“ am Handy: Hauptmenü unten, Zurück-Pfeil und Name oben (22.12.2026)
@@ -140,6 +141,7 @@ async function appStarten() {
   SP.abgleich();
   konflikteLaden(true);
   technikerHolen();
+  updatePopup();
   // Administrator und Projektleiter: auf wartende Kopplungsanfragen hinweisen (Freigabe unter Einstellungen › Mein Konto › Meine Geräte bzw. Geräte & Abgleich › Kopplung)
   if (!S.geraet && F.stufe() >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › ${F.darfVerw('geraete') ? 'Geräte & Abgleich › Kopplung' : 'Mein Konto › Meine Geräte'}).`); }).catch(() => {});
 }

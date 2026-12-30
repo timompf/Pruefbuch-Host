@@ -1,6 +1,6 @@
 // BMA Servicebuch – Hinweis auf neue Versionen (28.12.2026). Der Server sucht täglich bei GitHub und prüft die Unterschrift (lib/aktualisierung.py);
 // hier wird nur angezeigt, für Administratoren mit dem Recht „Datensicherung“: Abschnitt in „Server & Sicherung“ und eine Karte in „Mein Bereich“.
-import { A, UI, $, esc, de, toast, frage } from './kern.js';
+import { A, UI, $, esc, de, toast, frage, dialog } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { S, api } from './speicher.js';
 import * as F from './fach.js';
@@ -91,8 +91,43 @@ A.guInstallieren = async () => {
 /** Laptop: in „Mein Bereich“ nur, was der Benutzer wissen oder tun muss */
 const geraetKarte = u => u.neu && u.lage !== 'laedt' && u.lage !== 'laeuft' ? `<section class="karte mein-teil" data-teil="update"><div class="mein-kopf"><h2>Neue Version ${esc(u.neu.version)}</h2></div>${geraetLage(u)}<p><a class="b" href="#/einstellungen/abgleich">Einstellungen</a></p></section>` : '';
 
+// ---- Popup bei jedem Start (Vorgabe 30.12.2026), solange eine neue Version bereitsteht; zusätzlich zur Karte in „Mein Bereich“
+const betrifft = () => (S.geraet ? !S.geraet.app || !!huelle() : F.darfVerw('sicherung'));
+const ANMELDESEITE = () => !S.token || document.body.classList.contains('anmeldeseite');
+/** Was das Popup sagt und welche Aktion es anbietet: [Satz, Aktion, Beschriftung] */
+function popupInhalt(u) {
+  if (!S.geraet) return ['ist verfügbar.', u.einspielen && !u.wartet ? 'upJetzt' : '', 'Jetzt aktualisieren'];
+  const h = u.art === 'apk' && u.lage === 'bereit' ? huelleStand() : null;
+  if (h) return [appBereit(u)[0], h.erlaubt ? 'guInstallieren' : 'guErlauben', h.erlaubt ? 'Jetzt installieren' : 'Installieren erlauben …'];
+  return { laedt: ['wird gerade geladen. Du kannst weiterarbeiten.', '', ''], bereit: ['ist geladen und wird eingespielt, sobald du das Servicebuch schließt.', 'guNeustart', 'Jetzt neu starten'] }[u.lage]
+    || ['ist verfügbar.', u.art && u.lage !== 'paket' ? 'guLaden' : '', u.lage === 'fehler' ? 'Noch einmal versuchen' : 'Laden'];
+}
+let popupOffen = false;
+export async function updatePopup() {
+  if (popupOffen || !betrifft()) return;
+  popupOffen = true;
+  try {
+    let u; try { u = stand = await api(S.geraet ? 'geraet/update' : 'update'); } catch { return; }      // ohne Verbindung zum Server: nächster Start
+    while (document.querySelector('dialog[open]')) await new Promise(r => setTimeout(r, 400));      // z. B. „Schneller entsperren“ nach der Anmeldung
+    if (!u.neu || u.lage === 'laeuft' || ANMELDESEITE()) return;
+    const [satz, tun, text] = popupInhalt(u), laden = !tun && u.lage !== 'laedt' && !u.wartet && u.art !== 'apk';
+    const w = await dialog('Neue Version', `<div id="update-popup"><p><b>Version ${esc(u.neu.version)}</b> ${satz}</p>${neuHtml(u.neu)}${S.geraet ? (u.text ? `<p class="hinweis">${esc(u.text)}</p>` : '') : plan(u)}</div>`, {
+      knoepfe: `<button type="button" class="b" data-zu>${tun || laden ? 'Später' : 'Schließen'}</button>${tun ? `<button class="b primaer" value="ok">${esc(text)}</button>`
+        : laden ? `<a class="b primaer" href="${esc(u.seite)}" target="_blank" rel="noopener noreferrer">Neue Version laden</a>` : ''}` });
+    if (w !== 'ok') return;
+    await A[tun]({});
+    if (tun === 'guLaden') toast(stand?.lage === 'fehler' ? stand.text || 'Laden fehlgeschlagen.' : 'Die neue Version wird geladen.', stand?.lage === 'fehler' ? 'fehler' : '');
+  } finally { popupOffen = false; }
+}
+// Android beendet die App selten: Wer sie nach einer halben Stunde wieder öffnet, startet sie aus seiner Sicht neu
+let verdeckt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { verdeckt = Date.now(); return; }
+  if (huelle() && verdeckt && Date.now() - verdeckt > STUNDE / 2 && !ANMELDESEITE()) updatePopup();
+});
+
 /** Karte in „Mein Bereich“: erst Platzhalter, dann füllen – ohne Verbindung oder ohne neue Version bleibt sie weg */
-export const updateKarte = () => (S.geraet ? !S.geraet.app || !!huelle() : F.darfVerw('sicherung')) ? `<div id="mein-update">${karte()}</div>` : '';
+export const updateKarte = () => betrifft() ? `<div id="mein-update">${karte()}</div>` : '';
 const karte = () => S.geraet ? (stand ? geraetKarte(stand) : '') : stand?.neu ? `<section class="karte mein-teil" data-teil="update"><div class="mein-kopf"><h2>Version ${esc(stand.neu.version)} ist verfügbar</h2></div>${neuHtml(stand.neu)}${plan(stand)}<p>${ladenKnopf(stand)} <a class="b" href="#/einstellungen/server">Einstellungen</a></p></section>` : '';
 export async function updateHolen() {
   if (!$('#mein-update') || Date.now() - geholt < STUNDE) return;

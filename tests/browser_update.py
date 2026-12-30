@@ -6,6 +6,17 @@ from ibn_helfer import *
 from server_test_update import vorbereiten, anbieten
 
 L = Lauf("browser_update")
+
+
+def popup(pg, text, bild="", wahl="Später"):
+    """Popup beim Start abwarten, prüfen und schließen"""
+    d = pg.locator("dialog[open]:has(#update-popup)"); expect(d).to_contain_text(text)
+    L.pruefe(d.evaluate("e => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth"), "Popup beim Start: " + text)
+    if bild and os.environ.get("BILDER"):
+        pg.wait_for_timeout(800); pg.screenshot(path="%s/popup-%s.png" % (os.environ["BILDER"], bild))
+    d.get_by_role("button", name=wahl, exact=True).click(); expect(d).to_have_count(0)
+
+
 U = Umgebung()
 try:
     vorbereiten(U); U.start_host(); U.einrichten()
@@ -21,7 +32,7 @@ try:
                     pg.goto(U.host + "/#/einstellungen/server"); expect(pg.locator("#updates")).to_contain_text("Noch nicht gesucht"); anbieten(U, "99.0.0")
                     pg.click('[data-a="upSuchen"]')
                 else:
-                    pg.goto(U.host + "/#/einstellungen/server")
+                    popup(pg, "Version 99.0.0 ist verfügbar", "server"); pg.goto(U.host + "/#/einstellungen/server")
                 expect(pg.locator("#updates")).to_contain_text("Version 99.0.0"); L.gut(bild + ": neue Version unter „Updates“")
                 L.pruefe(pg.locator("#updates ul b").count() == 0 and "<b>Neu</b>" in pg.inner_text("#updates ul"), bild + ": Neuerungen nur als Text")
                 a = pg.locator("#updates a.primaer"); L.pruefe(a.get_attribute("href") == "https://github.com/timompf/Pruefbuch-Host/releases/tag/v99.0.0", bild + ": Link zum Release")
@@ -32,7 +43,7 @@ try:
                 if os.environ.get("BILDER"):
                     pg.screenshot(path="%s/mein-%s.png" % (os.environ["BILDER"], bild))
             else:
-                pg.goto(U.host + "/#/mein"); pg.wait_for_selector("#mein-heute"); pg.wait_for_timeout(500); L.pruefe(pg.locator("#mein-update").count() == 0, "Techniker: keine Karte")
+                pg.goto(U.host + "/#/mein"); pg.wait_for_selector("#mein-heute"); pg.wait_for_timeout(500); L.pruefe(pg.locator("#mein-update, #update-popup").count() == 0, "Techniker: keine Karte, kein Popup")
             if bild == "handy":
                 pg.goto(U.host + "/#/einstellungen/server"); pg.uncheck('[data-c="upAn"]'); pg.wait_for_timeout(500)
                 L.pruefe(req(U.host, "/api/update", None, U.A)[1]["suchen"] is False, "Suche abgeschaltet")
@@ -43,7 +54,7 @@ try:
         for breite, bild in ((1300, "pc"), (390, "handy")):
             pg = b.new_page(viewport={"width": breite, "height": 850}); pg.fehler = []; pg.on("pageerror", lambda e: pg.fehler.append(str(e)))
             pg.goto(U.host); pg.fill("#f-login", "admin"); pg.fill("#f-passwort", PW["admin"]); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt h1")
-            pg.goto(U.host + "/#/einstellungen/server"); u = pg.locator("#updates"); expect(u.locator('[data-a="upJetzt"]')).to_be_visible()
+            popup(pg, "Version 99.0.0 ist verfügbar"); pg.goto(U.host + "/#/einstellungen/server"); u = pg.locator("#updates"); expect(u.locator('[data-a="upJetzt"]')).to_be_visible()
             if bild == "pc":
                 L.pruefe("Wird automatisch" not in u.inner_text() and pg.locator("#up-von").count() == 0, "nur melden: kein Zeitfenster")
                 pg.select_option('[data-c="upModus"]', "auto"); expect(u).to_contain_text("Wird automatisch zwischen 02:00 und 04:00 Uhr eingespielt")
@@ -71,6 +82,8 @@ try:
         for breite, bild in ((1300, "pc"), (390, "handy")):
             pg = b.new_page(viewport={"width": breite, "height": 850}); pg.fehler = []; pg.on("pageerror", lambda e: pg.fehler.append(str(e)))
             pg.goto(W); pg.fill("#f-login", "tom"); pg.fill("#f-passwort", PW["tom"]); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt h1")
+            if bild == "handy":
+                popup(pg, "sobald du das Servicebuch schließt", "laptop"); pg.reload(); popup(pg, "sobald du das Servicebuch schließt")       # jeder Start
             pg.goto(W + "/#/einstellungen/abgleich"); u = pg.locator("#geraet-update"); expect(u).to_contain_text("Installiert: 1.0.0")
             if bild == "pc":
                 pg.select_option('[data-c="guModus"]', "melden"); pg.click('[data-a="guSuchen"]'); expect(u).to_contain_text("Version %s ist verfügbar" % hv); L.gut("Laptop: nur melden, Hinweis auf die Version des Servers")
@@ -94,6 +107,13 @@ try:
         pg.goto(W + "/#/einstellungen/abgleich"); u = pg.locator("#geraet-update"); expect(u).to_contain_text("Installiert: 1.0.0"); pg.click('[data-a="guSuchen"]')
         expect(u.locator('[data-a="guErlauben"]')).to_be_visible(timeout=20000); L.pruefe(u.locator("a[target]").count() == 0, "App: kein Link nach außen, den die App nicht öffnet"); pg.click('[data-a="guErlauben"]')
         expect(u).to_contain_text("wenn die App eine halbe Stunde nicht benutzt wird"); L.gut("App: nach der Erlaubnis automatisch")
+        pg.reload(); popup(pg, "Android fragt vor der Installation einmal um Erlaubnis", "app"); pg.reload(); popup(pg, "Android fragt", "", "Installieren erlauben …")
+        pg.evaluate("rufe.length=1"); u = pg.locator("#geraet-update"); expect(u.locator('[data-a="guInstallieren"]')).to_be_visible()
+        # wieder nach vorn geholt: erst nach einer halben Stunde
+        vor = """min => { const jetzt = Date.now; Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange'));
+          Date.now = () => jetzt() + min * 60000; Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); Date.now = jetzt; }"""
+        pg.evaluate(vor, 5); pg.wait_for_timeout(700); L.pruefe(pg.locator("#update-popup").count() == 0, "App: kurz weg, kein Popup")
+        pg.evaluate(vor, 31); popup(pg, "eine halbe Stunde nicht benutzt")
         if os.environ.get("BILDER"):
             pg.wait_for_timeout(800); u.scroll_into_view_if_needed(); pg.screenshot(path="%s/app.png" % os.environ["BILDER"])
         pg.click('#geraet-update [data-a="guInstallieren"]'); pg.click('dialog[open] button:has-text("Installieren")'); pg.wait_for_timeout(300)

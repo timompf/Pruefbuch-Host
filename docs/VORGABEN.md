@@ -177,6 +177,8 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Knapp, aber ohne Vorwissen verständlich:** Was eine Aktion bewirkt, steht als Liste statt in Sätzen. Das Stichwort sagt, was geschieht („Wird übertragen“), die Angabe nennt die Sache. Umsetzung: `web/js/folgen.js`, Rückfragen über `frage()` in `web/js/kern.js`.
 - **Übersicht geht vor Fensterhöhe:** Ein Fenster darf etwas höher werden, wenn sich die Punkte dafür schneller überfliegen lassen. Jeder Punkt hat eine eigene Zeile, der Zusatz steht gedämpft darunter.
 - **Reihenfolge nach der Zeit:** zuerst, was vorher zu erledigen ist, dann, was geschieht, zuletzt, was danach zu beachten ist.
+### 30.12.2026 – Neue Versionen
+- **Popup bei jedem Start:** Solange eine neue Version bereitsteht, zeigt das Programm sie bei jedem Start als Popup, zusätzlich zur Karte in „Mein Bereich“. Umsetzung: `updatePopup` in `web/js/updates.js`.
 
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.

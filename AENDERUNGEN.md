@@ -5,6 +5,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Neue Version: Popup bei jedem Start (30.12.2026)
+- Steht eine neue Version bereit, erscheint sie **bei jedem Start als Popup**, zusätzlich zur Karte in „Mein Bereich“: in der App und am Laptop für alle, im Browser am Server für Administratoren mit dem Recht „Datensicherung“. Von dort geht es direkt weiter, z. B. „Jetzt installieren“; „Später“ schließt es bis zum nächsten Start.
+- In der App zählt als Start auch, wenn sie nach mehr als einer halben Stunde wieder geöffnet wird.
+- Dateien: `web/js/updates.js`, `web/js/app.js`, `web/wiki.json`, `docs/VORGABEN.md`. Test: `browser_update`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).
