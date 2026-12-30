@@ -9,7 +9,7 @@ L = Lauf("browser_update")
 # statt GitHub: netz.zip in kleinen Stücken; „netz.zip.langsam“ bremst, „netz.zip.weg“ trennt mitten im Laden
 NETZ_ERSATZ = """
 _info = oeffnen
-warten = lambda s: time.sleep(0.3)
+warten = lambda s: time.sleep(1.5)      # länger als der Sekundentakt der Oberfläche, sonst verpasst ein langsamer Rechner die Anzeige
 
 
 class _Stueck:
