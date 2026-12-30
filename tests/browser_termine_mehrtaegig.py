@@ -87,6 +87,14 @@ try:
             auf(pg, ["listen.js:eigenerTermin", []]); fuell(pg, titel="Urlaub", art="Urlaub / Abwesenheit", datum="2027-07-05", bisDatum="2027-07-16")
             L.pruefe("Durchgehend" in pg.inner_text(D + ".tz-plan") and not pg.is_visible(D + ".tz-folgen"), "Urlaub: durchgehend, ohne Tagesliste und Folgetermine"); ok(pg); weg(pg); t = neu(pg, "Urlaub / Abwesenheit")[0]; L.pruefe(t["tage"] == "" and t["bisDatum"] == "2027-07-16", "Urlaub gespeichert", t)
             auf(pg, ["termine.js:terminDialog", [None, {"auftrag": "auM"}]]); pg.select_option(D + "#te-wdh", "woechentlich"); L.pruefe(not pg.is_visible(D + "#te-bisDatum") and not pg.is_visible(D + ".tz-folgen"), "Wiederholung: eintägig, ohne Folgetermine"); zu(pg)
+            auf(pg, ["termine.js:terminDialog", [None, {"anlage": "a1"}]]); fuell(pg, art="Besprechung", datum="2027-08-02", bisDatum="2027-08-04"); pg.click(D + ".tz-artplus"); pg.locator(D + ".tz-weitere").last.fill("Unterweisung")
+            pg.click(D + ".tz-folgeplus"); pg.fill(D + ".tz-f-datum", "2027-08-20"); pg.select_option(D + "#te-wdh", "woechentlich"); pg.fill(D + "#te-anzahl", "2"); m = fehler(pg)
+            L.pruefe(all(x in m for x in ("Wiederholung", "letzte Tag (04.08.2027)", "weitere Art (Unterweisung)", "1 Folgetermin")) and not neu(pg, "Besprechung"), "Wiederholung: Rückfrage nennt, was entfällt; noch nichts gespeichert", m)
+            if m:
+                pg.select_option(D + "#te-wdh", ""); L.pruefe(pg.input_value(D + "#te-bisDatum") == "2027-08-04" and pg.locator(D + ".tz-weitere").input_value() == "Unterweisung" and pg.input_value(D + ".tz-f-datum") == "2027-08-20", "Wiederholung zurückgenommen: alles steht noch da")
+                pg.select_option(D + "#te-wdh", "woechentlich"); ok(pg); weg(pg); L.pruefe(len(neu(pg, "Besprechung")) == 2, "nach Bestätigung angelegt", neu(pg, "Besprechung"))
+            auf(pg, ["listen.js:eigenerTermin", []]); fuell(pg, titel="Frei", art="Sonstiges", datum="2027-09-01"); pg.click(D + ".tz-folgeplus"); pg.fill(D + ".tz-f-datum", "2027-09-20"); fuell(pg, art="Urlaub / Abwesenheit"); m = fehler(pg)
+            L.pruefe("1 Folgetermin" in m, "Abwesenheit: Rückfrage vor dem Verwerfen von Folgeterminen", m); zu(pg)
         with abschnitt(pg, "Kalender und Listen"):
             speichere(pg, "termin", "lauf", {"anlage": "a1", "auftrag": "auM", "art": "Montage", "weitereArten": ["Unterweisung"], "techniker": "Ada Admin", "datum": T0(-2), "bisDatum": T0(4), "tage": "alle", "zeit": "07:00", "bis": "15:00", tg(0): {"von": "09:30", "bis": "11:00"}, tg(1): {"frei": True}, "folge": "lauf", "jahr": HEUTE.year, "quartal": "", "erledigt": False})
             speichere(pg, "termin", "folgt", {"anlage": "a1", "auftrag": "auM", "art": "Montage", "techniker": "Ada Admin", "datum": T0(20), "folge": "lauf", "jahr": HEUTE.year, "quartal": "", "erledigt": False})

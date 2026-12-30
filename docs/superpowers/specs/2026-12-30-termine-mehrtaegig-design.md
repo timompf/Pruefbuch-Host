@@ -31,7 +31,7 @@ Stand 30.12.2026. Auftrag des Auftraggebers vom selben Tag, Entwurf mit Bildern 
 - ● Mit einem Schritt oder einer Wartung endet ein Termin nur, wenn er keinen weiteren Grund hat; mit dem Auftrag endet er immer.
 - Überschneidung mit einem anderen Termin desselben Technikers: Hinweis, keine Sperre. Termine ohne Uhrzeit zählen nur bei Abwesenheit.
 - Folgetermin: eigener Termin mit Anlage, Auftrag, Schritt, Arten, Techniker und Notiz des Termins; bei Wartung dasselbe Quartal. Er liegt nicht vor dem Termin.
-- Wiederholung und Folgetermine oder mehrere Tage schließen sich aus.
+- Wiederholung und Folgetermine oder mehrere Tage schließen sich aus. Schon Eingetragenes entfällt erst nach Rückfrage.
 
 ## Techniker (Ergänzung 30.12.2026)
 Auftrag: „Wenn in Aufträgen Termine eingeplant werden, sollen diese für den betroffenen Techniker in den Kalender übernommen werden“. Gemeint ist der Kalender im Programm.

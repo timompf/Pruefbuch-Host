@@ -140,10 +140,20 @@ export function terminTeil(pre, w, { t = null, ort = 'anlage', artTyp = 'wahl', 
     });
     zeichnen(d);
   }
+  /** Rückfrage, bevor Eingetragenes entfällt: Wiederholungen sind eintägig mit einer Art, eine Abwesenheit hat keine Folgetermine */
+  function entfaellt(d) {
+    const ein = einzeln(d) && !t?.serie; if (!ein && !durchgehend(d)) return '';
+    const L = [], bisTag = wert(d, 'bisDatum'), W = $$('.tz-weitere', d).map(x => x.value.trim()).filter(Boolean), n = $$('.tz-f-datum', d).filter(x => x.value).length;
+    if (ein && bisTag > wert(d, 'datum')) L.push(`der letzte Tag (${de(bisTag)})`);
+    if (ein && W.length) L.push(`${W.length === 1 ? 'die weitere Art' : 'die weiteren Arten'} (${W.join(', ')})`);
+    if (n) L.push(mehrzahl(n, 'Folgetermin', 'Folgetermine'));
+    return L.length ? `${ein ? 'Eine Wiederholung gilt nur für einzelne Tage mit einer Art.' : 'Eine Abwesenheit hat keine Folgetermine.'} Es ${L.length > 1 || n > 1 || W.length > 1 ? 'entfallen' : 'entfällt'}: ${L.join(', ')}.` : '';
+  }
   /** geprüft → { felder, folgen }; wirft mit Meldung */
   function werte(d) {
     const r = roh(d), a = artenOrdnen(artenJetzt(d)), leer = Object.fromEntries(Object.keys(t || {}).filter(k => /^tg_\d{8}$/.test(k)).map(k => [k, null]));
     if (!r.datum && r.bisDatum) { $(id('datum'), d).focus(); throw new Error('Bitte auch den ersten Tag eintragen.'); }
+    bestaetigen(d, entfaellt(d));
     const P = TP.planFelder(r, E); for (const k of Object.keys(P)) if (P[k] === null) delete P[k];
     if (P.datum !== (t?.datum || '') || P.bisDatum !== (t?.bisDatum || '')) bestaetigen(d, bisFrage(P.datum, P.bisDatum));
     const f = einzeln(d) || durchgehend(d) ? [] : $$('.tz-folge>li', d).map((li, i) => {
