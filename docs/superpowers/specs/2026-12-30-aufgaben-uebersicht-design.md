@@ -1,7 +1,7 @@
 # Aufgaben im Auftrag übersichtlicher – Entwurf
 
 **Auftrag:** Timon, 30.12.2026: „Prüf den Abschnitt Aufgaben und gestalte ihn übersichtlicher.“ Gemeint ist der Abschnitt **Auftrag › Arbeiten › Aufgaben** samt Fenster „Aufgabe“.
-**Stand:** Die Gliederung (Weg A) ist dem Auftraggeber zur Wahl vorgelegt. Umgesetzt wird der empfohlene Weg, ein Wechsel ist klein (`gruppieren()`).
+**Entscheidung:** Timon, 30.12.2026: Gliederung „Nach Fälligkeit“ (Weg A).
 
 ## Befund
 - Handy: Die Regeln der Karte suchen die Spalte „Phase“, sie heißt aber „Schritt“. Der Schritt bricht deshalb Buchstabe für Buchstabe um, eine Aufgabe ist über 500 px hoch, acht Aufgaben über 4 000 px.
@@ -18,7 +18,7 @@ Neue Felder, Zuständige je Aufgabe, Löschen von Aufgaben, „Mein Bereich“ u
 ## Wege
 | Weg | Folge |
 |---|---|
-| **A Gruppen nach Fälligkeit** (empfohlen) | Dringendes steht immer oben; ein Schritt lässt sich über den vorhandenen Filter ansehen |
+| **A Gruppen nach Fälligkeit** (gewählt) | Dringendes steht immer oben; ein Schritt lässt sich über den vorhandenen Filter ansehen |
 | B Gruppen nach Schritt | wie die Leiste links, Überfälliges kann unten stehen, viele kleine Gruppen |
 | C eine Liste ohne Gruppen | am kürzesten, wird ab etwa zehn Aufgaben unübersichtlich |
 

@@ -102,10 +102,11 @@ export const phasenNamenVon = auId => { const AK = F.anlagenKennung(auId), je = 
 /** Eine Aufgabe als Zeile der gemeinsamen Übersicht (eintragsliste.js): Haken, Titel, Frist, Schritt, Benötigt; Klick zeigt Beschreibung und Termin */
 function aufgabeZeile(x, { ed, P, pos, h, auId, anlageName }) {
   const t = x.termin && hol(x.termin), st = AG.aufgabeStatus(x, h), abstand = st === 'erledigt' ? '' : AG.fristAbstand(x.frist, h), bearb = ed ? `<button type="button" class="b klein" data-a="agBearb" data-id="${esc(x.id)}" aria-label="Bearbeiten: ${esc(x.titel)}">Bearbeiten</button>` : '';
-  const frist = x.frist ? `<span class="ag-datum">${de(x.frist)}</span>${abstand ? `<small>${esc(abstand)}</small>` : ''}` : '', fertig = `${x.erledigtAm ? `<span class="ag-datum">${de(x.erledigtAm)}</span>` : ''}${x.erledigtVon ? `<small>${esc(x.erledigtVon)}</small>` : ''}`;
+  const frist = x.frist ? `<span class="ag-datum">${esc(de(x.frist))}</span>${abstand ? `<small>${esc(abstand)}</small>` : ''}` : '', fertig = `${x.erledigtAm ? `<span class="ag-datum">${esc(de(x.erledigtAm))}</span>` : ''}${x.erledigtVon ? `<small>${esc(x.erledigtVon)}</small>` : ''}`;
   const benoetigt = [x.benoetigt && esc(x.benoetigt), ...(x.material || []).map(m => `${esc(pos[m.pos]?.artikel || m.pos)}: ${komma(m.menge, 3)}`)].filter(Boolean).map(z => `<span class="ag-teil">${z}</span>`).join('');
-  const zelle = (name, html) => html ? [name, html] : ['', ''], daten = datenHtml([['Beschreibung', x.text ? escz(x.text) : ''], ['Termin', t ? esc(`${terminZeit(t)} · ${artText(t)}`) : ''], ['Frist', st === 'erledigt' && x.frist ? de(x.frist) : '']]);
-  return zeileHtml({ k: `${auId}|aufgabe|${x.id}`, did: `ag-mehr-${esc(x.id)}`, id: x.id, klasse: `ag-${st}`, titel: esc(x.titel), unter: x.text ? esc(x.text) : '',
+  const zeile1 = String(x.text || '').trim().split('\n')[0], anfang = zeile1.length > 120 ? zeile1.slice(0, 119) + '…' : zeile1;   // nur der Anfang: Vorlesehilfen lesen die Zeile ganz
+  const zelle = (name, html) => html ? [name, html] : ['', ''], daten = datenHtml([['Beschreibung', x.text ? escz(x.text) : ''], ['Termin', t ? esc([terminZeit(t), artText(t)].filter(Boolean).join(' · ')) : ''], ['Frist', st === 'erledigt' && x.frist ? esc(de(x.frist)) : '']]);
+  return zeileHtml({ k: `${auId}|aufgabe|${x.id}`, did: `ag-mehr-${esc(x.id)}`, id: x.id, klasse: `ag-${st}`, titel: esc(x.titel), unter: anfang ? esc(anfang) : '',
     vor: `<label class="ag-haken"><input type="checkbox" data-c="agErledigt" data-id="${esc(x.id)}" ${x.erledigt ? 'checked' : ''} ${ed ? '' : 'disabled'} aria-label="Erledigt: ${esc(x.titel)}"></label>`,
     zellen: [st === 'erledigt' ? zelle('Erledigt', fertig) : zelle('Frist', frist), P[x.vorgang] || !anlageName ? zelle('Schritt', esc(P[x.vorgang] || '')) : zelle('Anlage', esc(anlageName(x))), zelle('Benötigt', benoetigt)],
     mehr: `${daten || '<p class="mut">Keine weiteren Angaben.</p>'}<div class="knopfreihe sl-knoepfe">${bearb ? `<span class="ag-schmal">${bearb}</span>` : ''}${P[x.vorgang] ? `<a class="b klein" href="#/auftrag/${esc(auId)}/phase-${esc(x.vorgang)}">Zum Schritt</a>` : ''}</div>`, bearb });
@@ -145,11 +146,11 @@ A.agMatZeile = () => $('#ag-material').insertAdjacentHTML('beforeend', matZeile(
 A.agNeu = async el => { if (await aufgabeDialog({ vorgang: el.dataset.vorgang || '', anlage: AG_ANLAGE })) UI.neuZeichnen(); };
 A.agBearb = async el => { const x = hol(el.dataset.id); if (x && await aufgabeDialog(x)) UI.neuZeichnen(); };
 A.agErledigt = el => {
-  const id = el.dataset.id, an = el.checked, inListe = !!el.closest('#ag-liste'), IDS = () => $$('#ag-liste [data-c="agErledigt"]').filter(e => !e.closest('details:not([open])')), nr = IDS().findIndex(e => e.dataset.id === id);
+  const id = el.dataset.id, an = el.checked, inListe = !!el.closest('#ag-liste'), OFFEN = () => $$('#ag-liste section [data-c="agErledigt"]'), nr = OFFEN().indexOf(el);
   speichere('aufgabe', id, an ? { erledigt: true, erledigtAm: heute(), erledigtVon: S.benutzer.name } : { erledigt: false, erledigtAm: '', erledigtVon: '' }); UI.neuZeichnen();
   if (!inListe) return;
   toast(`${an ? 'Erledigt' : 'Wieder offen'}: ${hol(id)?.titel || 'Aufgabe'}`);
-  const R = IDS(); if (!R.some(e => e.dataset.id === id)) (R[Math.min(nr, R.length - 1)] || $('#ag-erledigt > summary'))?.focus({ preventScroll: true });      // die Zeile liegt jetzt im eingeklappten Block: weiter mit der nächsten
+  if (an) { const R = OFFEN(); (R[Math.min(nr, R.length - 1)] || $('#ag-erledigt > summary'))?.focus({ preventScroll: true }); }      // die Zeile steht jetzt unter „Erledigt“: weiter mit der nächsten
 };
 A.agTerminNeu = async el => {   // 1.9.0 (B11): Termin aus dem Aufgabendialog anlegen, Phase vorbelegt; der Aufgabendialog behält seine Eingaben
   const d = el.closest('dialog'), s = d && $('#ag-termin', d); if (!s) return;

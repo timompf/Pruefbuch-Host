@@ -25,6 +25,7 @@ t(G.gruppieren([], H).length === 0 && G.gruppieren([A_('x')], H).map(g => g.key)
 const FA = (f, h = H) => G.fristAbstand(f, h);
 t(FA('2026-12-29') === 'seit 1 Tag überfällig' && FA('2026-12-22') === 'seit 8 Tagen überfällig' && FA(H) === 'heute' && FA('2026-12-31') === 'morgen' && FA('2027-01-04') === 'in 5 Tagen' && FA('2027-01-13') === 'in 14 Tagen', 'Abstand über den Jahreswechsel');
 t(FA('2027-01-14') === '' && FA('') === '' && FA(undefined) === '' && FA('2027-03-29', '2027-03-27') === 'in 2 Tagen', 'weit weg oder ohne Frist: kein Zusatz; Zeitumstellung');
+t(['05.12.2026', '2027-13-40', 20261230, {}, true, null].every(f => G.gruppieren([A_('x', f)], H)[0].key === 'ohne' && FA(f) === '' && G.aufgabeStatus({ frist: f }, H) === 'offen'), 'unlesbare Frist aus dem Abgleich: ohne Frist, kein Abbruch');
 // Umstellung: To-dos eines Vorgangs mit Auftrag → Aufgaben; Notizfeld wird null; andere Notizen bleiben
 const v = { id: 'e1', auftrag: 'au1', anlage: 'a1', no_n1: { id: 'n1', art: 'todo', text: 'Melder tauschen', ts: '2026-12-01 10:00:00', erledigt: false, von: 'Anna' },
   no_n2: { id: 'n2', art: 'todo', text: 'Abnahme anmelden', ts: '2026-12-02 10:00:00', erledigt: true, erledigtTs: '2026-12-03 09:00:00' },

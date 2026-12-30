@@ -20,6 +20,8 @@ W = (satz("auG", "auftrag", anlage="a1", anlagen=["a1"], nummer="G-1", titel="Er
      aufg("g3", titel="Laufkarten senden", frist=tag(40)),
      aufg("g4", titel="Schlüssel <b>holen</b> beim Hausmeister im Verwaltungsgebäude, zweites Obergeschoss, Donaudampfschifffahrtsgesellschaftszimmer", benoetigt="Ausweis"),
      aufg("g5", titel="Kabelweg prüfen", vorgang="eG1", erledigt=True, erledigtAm=tag(-5), erledigtVon="Ada Admin"),
+     aufg("g6", titel="Anlage reinigen", frist="<i id=fremd>bald</i>", termin="tG2", text="Erste Zeile " + "lang " * 60),
+     satz("tG2", "termin", anlage="a1", objekt="o1", auftrag="auG", vorgang="eG2", jahr=2027, quartal=1, art="Wartung", techniker="Ada Admin"),
      satz("a2", "anlage", objekt="o1", typ="BMA", name="BMZ Büro", anr="4712", hersteller="Hekatron", modell="Integral"),
      satz("auM", "auftrag", anlage="a1", anlagen=["a1", "a2"], nummer="G-2", titel="Zwei Anlagen", datum=tag(-2), status="In Arbeit", techniker="Ada Admin"),
      satz("m1", "aufgabe", auftrag="auM", anlage="a2", vorgang="", titel="Akku bestellen", material=[], erledigt=False),
@@ -34,14 +36,16 @@ try:
         zeile = lambda i: pg.locator('#ag-liste .sl-zeile[data-id="%s"]' % i)
         # ---------------- PC: Gruppen und Zeilen
         pg.goto(H); pg.wait_for_selector("#ag-liste"); ruhe(pg)
-        L.pruefe(gruppen() == ["ueberfaellig:g1", "bald:g2", "spaeter:g3", "ohne:g4", "erledigt:g5"], "Gruppen nach Fälligkeit", gruppen())
-        L.pruefe(pg.inner_text("#ag-stand").split() == ["4", "offen,", "1", "überfällig"], "Kopf nennt offene und überfällige", pg.inner_text("#ag-stand"))
+        L.pruefe(gruppen() == ["ueberfaellig:g1", "bald:g2", "spaeter:g3", "ohne:g4,g6", "erledigt:g5"], "Gruppen nach Fälligkeit", gruppen())
+        L.pruefe(pg.inner_text("#ag-stand").split() == ["5", "offen,", "1", "überfällig"], "Kopf nennt offene und überfällige", pg.inner_text("#ag-stand"))
         t = zeile("g1").locator(".sl-kopf").inner_text(); L.pruefe("seit 8 Tagen überfällig" in t and "Instandsetzung · Melder setzen" in t and "Schilder" in t, "Zeile: Frist mit Abstand, Schritt, Anfang der Beschreibung", t)
         t = zeile("g2").locator(".sl-kopf").inner_text(); L.pruefe("in 3 Tagen" in t and "Rauchmelder: 4" in t and "weg: 1" in t, "Material steht unter Benötigt, auch ohne Position im Auftrag", t)
         L.pruefe("<b>holen</b>" in zeile("g4").inner_text(), "Titel wird als Text gezeigt")
         L.pruefe(pg.locator("#ag-liste .marke.blau").count() == 0 and zeile("g5").is_hidden(), "keine Marke „offen“, Erledigtes eingeklappt")
         L.pruefe(pg.locator("#au-inhalt :is(h2,h3)").all_inner_texts().count("Aufgaben") == 1, "Überschrift nur einmal")
+        L.pruefe(pg.locator("#fremd").count() == 0 and "<i id=fremd>" in zeile("g6").inner_text() and len(zeile("g6").locator(".sl-name small").text_content()) <= 121, "unlesbare Frist als Text, lange Beschreibung gekürzt", zeile("g6").inner_text())
         # ---------------- Einzelheiten
+        t = zeile("g6").locator(".sl-daten").text_content(); L.pruefe("Wartung" in t and "Termin ·" not in t and "Termin · " not in t, "Termin ohne Datum: kein loser Punkt", t)
         L.pruefe(zeile("g1").locator(".sl-mehr").is_hidden(), "Einzelheiten zuerst zu")
         zeile("g1").locator(".sl-kopf").click(); t = zeile("g1").locator(".sl-mehr").inner_text()
         L.pruefe("Zwei je Melder." in t and "09:00" in t and pg.locator("dialog[open]").count() == 0, "Klick zeigt Beschreibung und Termin, bearbeitet nicht", t)
@@ -52,7 +56,9 @@ try:
         L.pruefe("Beschriftung drucken" in pg.inner_text("#toasts"), "Meldung nennt die Aufgabe", pg.inner_text("#toasts"))
         L.pruefe(pg.evaluate("document.activeElement.dataset.id") == "g2", "Fokus auf der nächsten Aufgabe", pg.evaluate("document.activeElement.outerHTML"))
         pg.click("#ag-erledigt > summary"); L.pruefe("Ada Admin" in zeile("g5").inner_text(), "Erledigt: wer und wann")
-        zeile("g1").locator("input").uncheck(); expect(pg.locator('#ag-liste .sl-gruppe[data-gruppe="ueberfaellig"] .sl-zeile')).to_have_count(1)
+        zeile("g2").locator("input").focus(); pg.keyboard.press("Space"); expect(pg.locator('#ag-liste .sl-gruppe[data-gruppe="erledigt"] .sl-zeile')).to_have_count(3); pg.wait_for_timeout(300)
+        L.pruefe(pg.evaluate("document.activeElement.dataset.id") == "g3", "auch bei aufgeklapptem „Erledigt“ weiter mit der nächsten Aufgabe", pg.evaluate("document.activeElement.outerHTML"))
+        zeile("g2").locator("input").uncheck(); zeile("g1").locator("input").uncheck(); expect(pg.locator('#ag-liste .sl-gruppe[data-gruppe="ueberfaellig"] .sl-zeile')).to_have_count(1)
         L.pruefe(hol(pg, "g1")["erledigt"] is False and pg.locator("#ag-erledigt").get_attribute("open") is not None, "zurücknehmen; „Erledigt“ bleibt aufgeklappt")
         # ---------------- Filter
         pg.goto(H + "/eG1"); expect(pg.locator("#ag-liste .sl-zeile")).to_have_count(3); L.gut("Filter nach Schritt")

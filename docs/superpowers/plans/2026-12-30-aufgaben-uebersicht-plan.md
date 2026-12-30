@@ -24,5 +24,5 @@
 - [x] Umsetzen.
 
 ## Aufgabe 4: Abschluss
-- [x] `tests/browser_auftrag_phasen.py` an die Zeilen anpassen (gewollte Änderung), Hilfe „Aufträge, Schritte und Stand“, `AENDERUNGEN.md`, `docs/TODO.md`, `docs/VORGABEN.md`.
+- [x] `tests/browser_auftrag_phasen.py` an die Zeilen anpassen (gewollte Änderung), Hilfe „Aufträge, Schritte und Stand“, `AENDERUNGEN.md`, `docs/TODO.md`.
 - [x] Prüfung der Oberfläche (hell, dunkel, Handy, breite Schrift, Tastatur, Kontrast), `bash tests/alle.sh --browser`.
