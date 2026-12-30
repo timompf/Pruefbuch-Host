@@ -110,9 +110,19 @@ async function boot() {
   if (S.benutzer.wechseln) return passwortPflicht();
   appStarten();
 }
+/** Doppelklick (30.12.2026): Läuft eine Aktion noch (ihr Fenster lädt oder steht offen), löst der zweite Klick eines Doppelklicks sie nicht erneut aus –
+ *  sonst öffnete sich das Fenster zweimal übereinander. Einzelne Klicks, die Tastatur und Aktionen, die sofort fertig sind (Umschalter, Zähler), bleiben unberührt. */
+const laufend = new Set();
 function klick(e) {
   const a = e.target.closest('[data-a]');
-  if (a && A[a.dataset.a]) { e.preventDefault(); A[a.dataset.a](a, e); return; }
+  if (a && A[a.dataset.a]) {
+    e.preventDefault();
+    const n = a.dataset.a;
+    if (e.detail > 1 && laufend.has(n)) return;
+    const r = A[n](a, e);
+    if (r && typeof r.then === 'function') { laufend.add(n); Promise.resolve(r).finally(() => laufend.delete(n)); }   // finally: ein Fehler der Aktion bleibt gemeldet
+    return;
+  }
   zeileOeffnen(e);
 }
 /** Lastenheft 16.12.2026 (1.3, Zeilenklick): Klick in eine Zeile öffnet sie wie ihr Knopf „Bearbeiten“ – außer auf eigenen Bedienelementen der Zeile.

@@ -5,6 +5,9 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Doppelklick öffnet ein Fenster nur noch einmal:** Bei „Bearbeiten“ (Kunde, Objekt, Anlage), „＋ Ansprechpartner“, „Objekt verbinden“ und „＋ Auftrag“ lag nach einem Doppelklick dasselbe Fenster zweimal übereinander; wer beide bestätigte, legte den Eintrag doppelt an. Der zweite Klick eines Doppelklicks löst eine noch laufende Aktion nicht mehr erneut aus. Einzelne Klicks, die Tastatur und sofort wirkende Schaltflächen bleiben wie bisher (`web/js/app.js`).
+- Tests: `tests/browser_doppelklick.py`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).
