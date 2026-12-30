@@ -3,7 +3,7 @@
   ohne Fenster (headless). Windows hat Edge immer. Eigener Pfad: einstellungen.json "pdf_browser" (oder Umgebungsvariable SB_PDF_BROWSER).
 - Pläne verkleinern: Ghostscript, wenn installiert. Eigener Pfad: einstellungen.json "ghostscript" (oder Umgebungsvariable SB_GS).
 """
-import html, os, re, shutil, subprocess, sys, tempfile, threading
+import html, http.server, os, re, secrets, shutil, subprocess, sys, tempfile, threading
 from pathlib import Path
 
 ZEITLIMIT = 90
@@ -46,17 +46,23 @@ _GEFAHR_TAGS = r"script|iframe|frame|frameset|object|embed|applet|link|base|form
 CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:"
 
 
+_TAG = re.compile(r"<[a-zA-Z/!?][^<>\"']*(?:(?:\"[^\"]*\"|'[^']*')[^<>\"']*)*>")
+
+
 def html_bereinigen(html):
     """HTML aus dem Browser für die PDF (Dokumente, 1.7.0): keine Skripte, Frames, eingebetteten Objekte, Weiterleitungen, Ereignis-Attribute,
-    Datei- oder Netzadressen (nur data:-Bilder); dazu eine Content-Security-Policy. Der Wandler öffnet die Seite als Datei – sonst ließe sich
-    über <iframe src="file:///…"> eine Datei des Servers in die PDF holen."""
+    Datei- oder Netzadressen (nur data:-Bilder); dazu eine Content-Security-Policy. Attribute entfallen nur in Tags – Text wie „data =5“ bleibt.
+    Die Bereinigung ist die zweite Sicherung: Was die Seite laden und ausführen darf, legt html_zu_pdf über die Kopfzeilen fest."""
     import re
     h = str(html or "")
     h = re.sub(r"<(%s)\b[^>]*>.*?</\1\s*>" % _GEFAHR_TAGS, "", h, flags=re.I | re.S)
     h = re.sub(r"</?(%s)\b[^>]*>" % _GEFAHR_TAGS, "", h, flags=re.I)
     h = re.sub(r"<meta\b(?![^>]*\bcharset=)[^>]*>", "", h, flags=re.I)
-    h = re.sub(r"\son[a-z]+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", "", h, flags=re.I)
-    h = re.sub(r"\s(src|href|xlink:href|srcset|poster|background|data|action|formaction)\s*=\s*(\"(?!data:image/|#)[^\"]*\"|'(?!data:image/|#)[^']*'|(?![\"']|data:image/|#)[^\s>]+)", "", h, flags=re.I)
+
+    def attribute(m):
+        t = re.sub(r"\son[a-z]+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", "", m.group(0), flags=re.I)
+        return re.sub(r"\s(src|href|xlink:href|srcset|poster|background|data|action|formaction)\s*=\s*(\"(?!data:image/|#)[^\"]*\"|'(?!data:image/|#)[^']*'|(?![\"']|data:image/|#)[^\s>]+)", "", t, flags=re.I)
+    h = _TAG.sub(attribute, h)
     h = re.sub(r"url\(\s*(?![\"']?data:)[^)]*\)", "none", h, flags=re.I)
     h = re.sub(r"@import[^;]*;", "", h, flags=re.I)
     meta = '<meta http-equiv="Content-Security-Policy" content="%s">' % CSP
@@ -67,9 +73,52 @@ def html_bereinigen(html):
     return h
 
 
+class _Ausgabe:
+    """Liefert dem Wandler genau ein Dokument, und zwar nur über 127.0.0.1. Die Kopfzeilen legen fest, was die Seite darf: keine Skripte,
+    keine Rahmen, keine Weiterleitung, nichts nachladen außer Bildern und Schriften, die im Dokument selbst stehen (data:). Das gilt für die
+    ganze Seite, gleich wie ihr HTML aufgebaut ist. Jede andere Anfrage – der Wandler bekommt diese Adresse auch als Proxy – wird abgelehnt:
+    So erreicht er weder das Netz noch andere Dienste."""
+
+    def __init__(self, daten):
+        pfad = "/" + secrets.token_urlsafe(24) + ".html"
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path != pfad:
+                    return self.send_error(403)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(daten)))
+                self.send_header("Content-Security-Policy", CSP + "; sandbox")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(daten)
+
+            def do_CONNECT(self):
+                self.send_error(403)
+            do_POST = do_PUT = do_HEAD = do_CONNECT
+
+            def log_message(self, *a):
+                pass
+
+        self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.srv.daemon_threads = True
+        self.basis = "http://127.0.0.1:%d" % self.srv.server_port
+        self.adresse = self.basis + pfad
+
+    def __enter__(self):
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        return self
+
+    def __exit__(self, *a):
+        self.srv.shutdown()
+        self.srv.server_close()
+
+
 def html_zu_pdf(html, sicher=False):
     """HTML (vollständiges Dokument) → PDF-Bytes. RuntimeError, wenn kein Wandler da ist oder die Umwandlung scheitert.
-    sicher=True: HTML aus dem Browser – bereinigen (Content-Security-Policy ohne Skripte, Frames und Ladevorgänge)."""
+    Die Seite zeigt nur, was im Dokument selbst steht (siehe _Ausgabe). sicher=True: HTML zusätzlich bereinigen."""
     if sicher:
         html = html_bereinigen(html)
     w = verfuegbar()
@@ -77,13 +126,13 @@ def html_zu_pdf(html, sicher=False):
         raise RuntimeError("Kein PDF-Wandler gefunden – bitte Microsoft Edge, Google Chrome oder Chromium installieren "
                            "am Server installieren (oder den Pfad in einstellungen.json unter \"pdf_browser\" angeben).")
     with tempfile.TemporaryDirectory(prefix="sb_pdf_") as d:
-        quelle, ziel = Path(d) / "dok.html", Path(d) / "dok.pdf"
-        quelle.write_text(html, encoding="utf-8")
-        if True:
+        ziel = Path(d) / "dok.pdf"
+        with _Ausgabe(str(html or "").encode("utf-8")) as aus:
             args = [w, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
-                    *(["--disable-remote-fonts"] if sicher else []),   # Skripte, Frames und Ladevorgänge sperrt die CSP der bereinigten Seite
+                    "--disable-remote-fonts", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--disable-default-apps",
+                    "--disable-domain-reliability", "--no-pings", f"--proxy-server={aus.basis}",
                     "--hide-scrollbars", f"--user-data-dir={Path(d) / 'profil'}", "--no-pdf-header-footer", "--print-to-pdf-no-header",
-                    f"--print-to-pdf={ziel}", quelle.as_uri()]
+                    f"--print-to-pdf={ziel}", aus.adresse]
             with _lock:
                 try:
                     r = subprocess.run(args, capture_output=True, timeout=ZEITLIMIT,
