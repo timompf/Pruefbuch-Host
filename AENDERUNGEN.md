@@ -105,6 +105,25 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Automatisches Abmelden** greift bei der Rückkehr in die App oder zum Browser sofort (`web/js/app.js`).
 - **App geschlossen heißt abgemeldet:** Beim Schließen der Android-App verschließt sie die Daten; nach jedem Neustart des Gerätedienstes ist eine neue Anmeldung nötig (`lib/kopplung.py`, `server.py`).
 
+### „Server & Sicherung“ in sechs Seiten aufgeteilt (30.12.2026)
+- **Je Seite ein Thema:** Zustand (mit Updates), Sicherung, Papierkorb, Archiv, Aufbewahrung und Serverprotokoll statt einer langen Seite. Die sechs Punkte der Einstellungen bleiben, alte Links führen weiter ans Ziel.
+- **Aufbewahrung:** alle Fristen für Papierkorb, Archiv und endgültiges Löschen stehen beieinander.
+- Der Hinweis in „Mein Bereich“ führt direkt ins Archiv.
+- **Behoben – Anhänge:** „Zur Liste“, „Zum Plan“ und „Zum Schaltbild“ reagierten gleich nach dem Auswerten manchmal nicht, wenn eine ältere Abfrage verspätet ankam (`web/js/anhaengeui.js`, Test `browser_anhaenge`).
+- **Behoben:** Auf einem gekoppelten Gerät erschien „Server & Sicherung“ und zeigte nur eine Fehlermeldung. Der Punkt steht jetzt nur noch am Server.
+- Dateien: `web/js/einstellungen.js`, `web/js/speicherui.js`, `web/js/archivui.js`, `web/js/updates.js`, `web/app.css`, `web/wiki.json`, `server.py`; Tests `browser_einstellungen`, `browser_archiv`, `browser_geraetespeicher`, `browser_layout`
+
+### Archiv für Gelöschtes, endgültig löschen nach Bestätigung (30.12.2026)
+- **Papierkorb für alles:** Unter „Server & Sicherung › Papierkorb“ stehen jetzt alle gelöschten Einträge, auch Termine, Aufträge, Lieferscheine und Kunden. Nach der Frist kommen sie **ins Archiv**, statt endgültig zu verschwinden. Auch früher Gelöschtes kommt mit dem Update ins Archiv.
+- **Archiv** nur für Administratoren: suchen, wiederherstellen, exportieren, Löschsperre setzen. Handys und Laptops verlieren den Inhalt beim nächsten Abgleich.
+- **Aufbewahrung nach Gesetz:** Protokolle 10, Lieferscheine, Stunden und Material 8, Aufträge und Schriftverkehr 6 Jahre, alles andere 1 Jahr. Länger ist wählbar, kürzer als vorgeschrieben nicht.
+- **Endgültig löschen nur nach Bestätigung:** Ist eine Frist abgelaufen, schlägt das Programm die Löschung vor, höchstens einmal im Monat in „Mein Bereich“. Der Administrator wählt Gruppen und Tag (empfohlen in 30 Tagen) und kann bis dahin zurücknehmen. Danach bringen weder Geräte noch Importe oder eine zurückgespielte Sicherung die Einträge zurück.
+- **Export als ZIP** mit Übersicht, Tabelle, allen Angaben und Dateien im Original, auf Wunsch mit Kennwort.
+- **Vorzeitig löschen** mit Grund, nur ohne gesetzliche Frist. „Endgültig löschen“ im Papierkorb entfällt dafür.
+- Nachweise gesendeter Mails werden nach 6 Jahren zur Löschung vorgeschlagen, erledigte Konflikte verschwinden nach 90 Tagen.
+- **Hilfe:** neuer Artikel „Archiv und endgültiges Löschen“.
+- Dateien: `lib/archiv.py`, `lib/archivdienst.py`, `lib/archivexport.py`, `lib/zipkennwort.py`, `web/js/archivui.js` (neu), `server.py`, `web/js/speicherui.js`, `web/js/loeschen.js`, `web/js/einstellungen.js`, `web/js/meinbereich.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`; Tests `archiv_test`, `server_test_archiv`, `browser_archiv`
+
 ### Löschen im laufenden Auftrag, Papierkorb, Speicher auf dem Gerät (30.12.2026)
 - **Anhänge und Dokumente löschen,** solange der Auftrag läuft, auch fertige Protokolle. Nach dem Abschluss löscht niemand mehr etwas, auch nicht der Administrator.
 - **Löschung beantragen:** Wer fremde Einträge nicht selbst löschen darf, stellt einen Antrag. Der Projektleiter des Auftrags oder wer den Eintrag hochgeladen hat, bestätigt oder lehnt ab. Anträge stehen im Auftrag und in „Mein Bereich“.

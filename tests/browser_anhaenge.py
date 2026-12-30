@@ -69,6 +69,18 @@ try:
         expect(z).to_contain_text("nicht ausgewertet"); L.gut("Vorschau abgebrochen: bleibt „nicht ausgewertet“")
         z.locator('[data-a="ahAuswerten"]').click(); pg.wait_for_selector(D + "#mi-vorschau table"); ok(pg); expect(z.locator(".marke.gruen")).to_have_text("ausgewertet")
         L.pruefe("eg_5" in hol(pg, "p1") and not any(g["mg"] == 5 for g in hol(pg, "a1")["gruppen"]), "Meldegruppen im Entwurf, nicht in der Anlage", [k for k in hol(pg, "p1") if k.startswith("eg_")])
+        # ---- eine verspätete ältere Antwort (vor dem Auswerten abgefragt) ersetzt den neueren Stand nicht: der Knopf führt trotzdem zum Ziel
+        alt = []
+        def spaet(r):
+            if alt: return r.continue_()
+            x = r.fetch(); d = x.json(); alt.append((r, d)); [f["meta"].pop("ziel", None) for f in d["liste"]]
+        NZ = "async () => (await import('/js/kern.js')).UI.neuZeichnen()"
+        pg.wait_for_timeout(1500); pg.route("**/api/dateien?bezuege=*", spaet); pg.evaluate(NZ)
+        for _ in range(50):
+            if alt: break
+            pg.wait_for_timeout(100)
+        with pg.expect_response("**/api/dateien?bezuege=*"): pg.evaluate(NZ)
+        pg.wait_for_timeout(300); alt[0][0].fulfill(json=alt[0][1]); pg.wait_for_timeout(300); pg.unroute("**/api/dateien?bezuege=*")
         z.locator('[data-a="ahZiel"]').click(); pg.wait_for_selector('#ia-reiter a.aktiv[data-r="mg"]'); L.gut("„Zur Liste“ öffnet den Entwurf bei den Meldegruppen")
         # ---- beim Hochladen auswerten: zwei Dateien nacheinander
         auf(pg); neu(pg, dat("Grundriss EG.png", lies("plan_bild.png"), "image/png"), dat("Schema.json", lies("buildwatch_blockschaltbild.json")))

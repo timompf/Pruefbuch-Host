@@ -14,6 +14,7 @@ import * as TB from './tab.js';
 import { anlagentypenAnsicht } from './katalogeditor.js';
 import { checklistenKarte } from './checklisteneditor.js';
 import * as SPU from './speicherui.js';
+import * as AU from './archivui.js';
 import { notdienstEinstellungen } from './notdienstplan.js';
 import { serverprotokollAnsicht } from './serverprotokoll.js';
 import { fristenAnsicht, firmaVorgabenHtml, wortVorlagenHtml, wortVorlagenLaden, importvorlagenAnsicht } from './vorgaben.js';
@@ -40,7 +41,8 @@ const TABS = [
   ['kataloge', 'Kataloge', 'kataloge', false, [['', 'Anlagentypen', 'kataloge'], ['hersteller', 'Hersteller & Typen', 'kataloge'], ['symbole', 'Symbole', 'kataloge'], ['listen', 'Auswahllisten', 'kataloge'],
     ['pruefregeln', 'Prüfregeln', 'kataloge'], ['checklisten', 'Checklisten & TAB', 'kataloge'], ['notdienst', 'Arbeitszeit & Notdienst', 'notdienst'], ['import', 'Import', 'kataloge']]],
   ['abgleich', 'Geräte & Abgleich', 0, false, [['', 'Abgleich', 0], ['konflikte', 'Konflikte', 2, true], ['kopplung', 'Kopplung', 'geraete', true], ['geraete', 'Geräte', 'geraete', true]]],
-  ['server', 'Server & Sicherung', 'sicherung', false, [['', 'Zustand & Sicherung', 'sicherung'], ['protokoll', 'Serverprotokoll', 'protokoll', true]]],
+  ['server', 'Server & Sicherung', 'sicherung', false, [['', 'Zustand', 'sicherung', true], ['sicherung', 'Sicherung', 'sicherung', true], ['papierkorb', 'Papierkorb', 'sicherung', true], ['archiv', 'Archiv', 3, true],
+    ['aufbewahrung', 'Aufbewahrung', 'sicherung', true], ['postfach', 'Mail-Postfach', 3, true], ['protokoll', 'Serverprotokoll', 'protokoll', true]]],
   ['info', 'Über das Programm', 0, true]];
 /** frühere Adressen → heutiger Reiter bzw. [Reiter, Abschnitt] (Lesezeichen, Verweise in älteren Hinweisen) */
 const ALT = { '': 'konto', mail: ['konto', 'mail'], geraet: ['konto', 'geraete'], dieses: ['konto', 'darstellung'], darstellung: ['konto', 'darstellung'], 'abgleich/darstellung': ['konto', 'darstellung'],
@@ -62,7 +64,8 @@ const menueHtml = (T, akt) => `<b class="ein-kopf">Einstellungen</b>` + T.map(t 
 const ANSICHT = { konto, 'konto/mail': mailEinstellungen, 'konto/geraete': geraet, 'konto/darstellung': darstellung, dokumente: logoAnsicht, 'dokumente/vorlagen': vorlagenAnsicht, benutzer, 'benutzer/rechte': rechteAnsicht,
   kataloge: anlagentypenAnsicht, 'kataloge/hersteller': c => listen(c, 'hersteller'), 'kataloge/symbole': c => listen(c, 'symbole'), 'kataloge/listen': c => listen(c, 'listen'), 'kataloge/pruefregeln': fristenAnsicht,
   'kataloge/checklisten': checklistenAnsicht, 'kataloge/notdienst': notdienstEinstellungen, 'kataloge/import': c => { importvorlagenAnsicht(c); klaerungHinweis(c); },
-  abgleich, 'abgleich/konflikte': konflikteAnsicht, 'abgleich/kopplung': kopplungAnsicht, 'abgleich/geraete': geraeteVerwaltung, server, 'server/protokoll': serverprotokollAnsicht, info };
+  abgleich, 'abgleich/konflikte': konflikteAnsicht, 'abgleich/kopplung': kopplungAnsicht, 'abgleich/geraete': geraeteVerwaltung,
+  server, 'server/sicherung': sicherungAnsicht, 'server/papierkorb': SPU.papierkorbAnsicht, 'server/archiv': AU.archivAnsicht, 'server/aufbewahrung': AU.aufbewahrungAnsicht, 'server/postfach': mailPostfachAnsicht, 'server/protokoll': serverprotokollAnsicht, info };
 
 export function einstellungenAnsicht(el, tab, ab = '') {
   const T = einstellungenReiter(F.darfReiter, !!S.geraet);
@@ -765,36 +768,40 @@ A.leSpeichern = el => {
   toast('Auswahllisten gespeichert.'); leNeu({ [el.dataset.k]: 'Gespeichert.' });
 };
 
+// ---------- Server & Sicherung: je Abschnitt ein Thema (30.12.2026); Papierkorb in speicherui.js, Archiv und Aufbewahrung in archivui.js
+/** Überschrift sofort, Inhalt nach der Antwort des Servers; ohne Antwort steht der Grund da */
+async function vomServer(c, titel, holen, html) {
+  c.innerHTML = `<h2>${titel}</h2><div><p class="mut">Lade …</p></div>`; const z = c.lastElementChild;
+  let x; try { x = await holen(); } catch (e) { z.innerHTML = `<p class="hinweis">${esc(e.message)}</p>`; return; }
+  z.innerHTML = html(x);
+}
+function server(c) {
+  return vomServer(c, 'Zustand', () => Promise.all([api('serverinfo'), api('update')]), ([x, u]) => `<dl class="daten"><dt>Version</dt><dd>${esc(x.version)}</dd><dt>Datensätze</dt><dd>${x.datensaetze}</dd><dt>Dateien</dt><dd>${x.dateien[0]} (${komma(x.dateien[1] / 1073741824, 2)} GB)</dd><dt>Freier Platz</dt><dd>${komma(x.frei / 1073741824, 1)} GB</dd><dt>Änderungsstand</dt><dd>${x.seq}</dd></dl>
+    ${updatesHtml(u)}`);
+}
 /** Zweiter Ablageort der Sicherung (30.12.2026): eine Zeile zum letzten Lauf */
 const zielStand = z => !z.ordner ? 'Kein zweiter Ablageort eingetragen: Dateien und Zertifikat liegen nur im Datenordner des Servers.'
   : z.stand?.laeuft ? 'Die Sicherung an den zweiten Ablageort läuft …'
     : !z.stand ? 'Noch keine Sicherung dorthin. Sie folgt heute Nacht oder gleich mit „Jetzt sichern“.'
       : z.stand.ok ? `Zuletzt ${de(z.stand.zeit)}: ${z.stand.text}.` : `Letzter Versuch ${de(z.stand.zeit)} fehlgeschlagen${z.stand.zuletzt_ok ? `, zuletzt gelungen ${de(z.stand.zuletzt_ok)}` : ''}.`;
-async function server(c) {
-  c.innerHTML = '<h2>Server &amp; Sicherung</h2><p class="mut">Lade …</p>';
-  let x, s, u; try { [x, s, u] = await Promise.all([api('serverinfo'), api('sicherung'), api('update')]); } catch (e) { c.innerHTML = `<h2>Server &amp; Sicherung</h2><p class="hinweis">${esc(e.message)}</p>`; return; }
-  const z = s.ziel || { ordner: '', stand: null, warnung: '', hinweis: '' };
-  c.innerHTML = `<h2>Server &amp; Sicherung</h2><h3>Zustand</h3><dl class="daten"><dt>Version</dt><dd>${esc(x.version)}</dd><dt>Datensätze</dt><dd>${x.datensaetze}</dd><dt>Dateien</dt><dd>${x.dateien[0]} (${komma(x.dateien[1] / 1073741824, 2)} GB)</dd><dt>Freier Platz</dt><dd>${komma(x.frei / 1073741824, 1)} GB</dd><dt>Änderungsstand</dt><dd>${x.seq}</dd></dl>
-    ${updatesHtml(u)}
-    <h3>Sicherung</h3><p class="mut">Der Server sichert die Datenbank jede Nacht in seinen Datenordner. ${z.ordner ? 'Danach legt er Sicherungen, Dateien und Zertifikat am zweiten Ablageort ab.' : 'Mit einem zweiten Ablageort legt er Sicherungen, Dateien und Zertifikat zusätzlich dort ab.'} ${anleitungA('bedienung-wiederherstellen')}</p>
-    ${z.warnung ? `<p class="hinweis" id="sv-ziel-warn">${esc(z.warnung)}</p>` : ''}
-    <div class="raster" data-sichern="Server &amp; Sicherung"><label class="feld breit"><span>Zweiter Ablageort (Ordner auf einem anderen Laufwerk des Servers)</span><input id="sv-ziel" value="${esc(z.ordner)}" maxlength="500" autocomplete="off" spellcheck="false" placeholder="z. B. /mnt/sicherung oder E:\\Servicebuch"></label></div>
+function sicherungAnsicht(c) {
+  return vomServer(c, 'Sicherung', () => api('sicherung'), s => { const z = s.ziel || { ordner: '', stand: null, warnung: '', hinweis: '' }; return `<p class="mut">Der Server sichert die Datenbank jede Nacht in seinen Datenordner. ${z.ordner ? 'Danach legt er Sicherungen, Dateien und Zertifikat am zweiten Ablageort ab.' : 'Mit einem zweiten Ablageort legt er Sicherungen, Dateien und Zertifikat zusätzlich dort ab.'} ${anleitungA('bedienung-wiederherstellen')}</p>
+    <p><button class="b primaer" data-a="svSichern">Jetzt sichern</button></p>
+    <h3>Zweiter Ablageort</h3>${z.warnung ? `<p class="hinweis" id="sv-ziel-warn">${esc(z.warnung)}</p>` : ''}
+    <div class="raster" data-sichern="Sicherung"><label class="feld breit"><span>Zweiter Ablageort (Ordner auf einem anderen Laufwerk des Servers)</span><input id="sv-ziel" value="${esc(z.ordner)}" maxlength="500" autocomplete="off" spellcheck="false" placeholder="z. B. /mnt/sicherung oder E:\\Servicebuch"></label></div>
     <p class="knopfreihe links"><button class="b" data-a="svZiel">Ablageort speichern</button></p>
     <p class="mut klein" id="sv-ziel-stand">${esc(zielStand(z))}${z.hinweis ? ' ' + esc(z.hinweis) : ''}</p>
-    <p><button class="b" data-a="svSichern">Jetzt sichern</button> <button class="b" data-a="svExport">Alle Daten als JSON exportieren</button></p><p class="mut klein">Der JSON-Export enthält alle Datensätze lesbar (ohne Dokumente und Fotos), z. B. zur Ablage oder Auswertung.</p>
-    <table class="liste eng"><tbody>${s.liste.slice(0, 10).map(f => `<tr><td>${esc(f.name)}</td><td>${komma(f.groesse / 1048576, 1)} MB</td></tr>`).join('')}</tbody></table>
-    ${F.stufe() >= 3 && !S.geraet ? '<div id="sv-postfach"></div>' : ''}
-    ${SPU.papierkorbHtml()}
-    ${S.geraet ? `<h3>Verlauf</h3><p class="mut klein">Die letzten Verwaltungsschritte auf diesem Gerät (wer, was, wann).</p><table class="liste eng"><tbody>${x.verlauf.map(v => `<tr><td>${de(v.zeit)}</td><td>${esc(v.wer)}</td><td>${esc(v.aktion)}</td><td><small>${esc(v.ziel || '')}</small></td></tr>`).join('')}</tbody></table>` : ''}`;
-  const pf = c.querySelector('#sv-postfach'); if (pf) mailPostfach(pf);
-  SPU.papierkorbLaden();
+    <h3>Letzte Sicherungen</h3>${s.liste.length ? `<table class="liste eng"><thead><tr><th>Datei</th><th>Größe</th></tr></thead><tbody>${s.liste.slice(0, 10).map(f => `<tr><td>${esc(f.name)}</td><td>${komma(f.groesse / 1048576, 1)} MB</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine Sicherung.</p>'}
+    <h3>Alle Daten exportieren</h3><p class="mut">Alle Datensätze lesbar als JSON-Datei, ohne Dokumente und Fotos, z. B. zur Ablage oder Auswertung.</p><p><button class="b" data-a="svExport">Als JSON exportieren</button></p>`; });
 }
+/** Allgemeines Mail-Postfach (nur Administrator, nur am Server): Inhalt in mail.js */
+function mailPostfachAnsicht(c) { c.innerHTML = '<div id="sv-postfach"></div>'; mailPostfach(c.firstElementChild); }
 /** Konflikte = gleichzeitige Änderungen (seit 1.5.4 unter Abgleich) */
 async function konflikte(c) {
   if (!c) return;
   let k; try { k = await api('konflikte'); } catch (e) { c.innerHTML = `<h2>Konflikte</h2><p class="hinweis">${esc(e.message)} – die Liste liegt am Server.</p>`; return; }
   // Zu einem inzwischen gelöschten Datensatz (z.weg, P1.2): „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“, nur mit Löschrecht für die Art
-  const knopf = z => z.weg ? (F.darfLoeschen(z.art) ? `<button class="b mini" data-a="kfWiederherstellen" data-ds="${esc(z.datensatz)}">Eintrag wiederherstellen</button> ` : '<span class="mut klein">gelöscht</span> ')
+  const knopf = z => z.archiv ? '<span class="mut klein">im Archiv</span> ' : z.weg ? (F.darfLoeschen(z.art) ? `<button class="b mini" data-a="kfWiederherstellen" data-ds="${esc(z.datensatz)}">Eintrag wiederherstellen</button> ` : '<span class="mut klein">gelöscht</span> ')
     : `<button class="b mini" data-a="kfUebernehmen" data-z='${esc(JSON.stringify(z))}'>Verworfenen übernehmen</button> `;
   c.innerHTML = `<h2>Konflikte (${k.liste.length})</h2><p class="mut">Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Der verworfene Wert lässt sich hier übernehmen.</p>${anleitungLink('bedienung-abgleich')}
     ${k.liste.length ? '' : '<p class="leer">Keine offenen Konflikte.</p>'}<table class="liste eng" ${k.liste.length ? '' : 'hidden'}><thead><tr><th>Zeit</th><th>Datensatz</th><th>Feld</th><th>Verworfen</th><th>Behalten</th><th></th></tr></thead><tbody>

@@ -44,9 +44,10 @@ try:
         pg.goto(H + "/#/einstellungen/abgleich/geraete"); expect(pg.locator("#vg-sp-app")).to_have_value("30"); expect(pg.locator("#vg-sp-laptop")).to_have_value("0"); expect(pg.locator("#vg-sp-laufend")).to_be_checked()
         pg.select_option("#vg-sp-laptop", "90"); bild(pg, "22-vorgaben-geraete-pc"); pg.click('[data-a="abFrist"]'); v = hol(pg, "vorgaben"); L.pruefe((v["speicherApp"], v["speicherLaptop"], v["speicherLaufend"]) == (30, 90, True), "Vorgabe App und Laptop getrennt gespeichert", v)
         # ---- Papierkorb unter „Server & Sicherung“
-        pg.goto(H + "/#/einstellungen/server"); expect(pg.locator("#pk-tage")).to_have_value("30"); expect(pg.locator("#pk-liste")).to_contain_text("Lieferschein.pdf"); pg.select_option("#pk-tage", "90"); wann(lambda: hol(pg, "vorgaben")["papierkorbTage"] == 90, "Frist des Papierkorbs gespeichert")
+        pg.goto(H + "/#/einstellungen/server/aufbewahrung"); expect(pg.locator("#pk-tage")).to_have_value("30"); pg.select_option("#pk-tage", "90"); wann(lambda: hol(pg, "vorgaben")["papierkorbTage"] == 90, "Frist des Papierkorbs gespeichert")
+        pg.goto(H + "/#/einstellungen/server/papierkorb"); expect(pg.locator("#pk-liste")).to_contain_text("Lieferschein.pdf"); expect(pg.locator("#einh")).to_contain_text("90 Tage lang wiederherstellen")
         pg.locator("#pk-liste").scroll_into_view_if_needed(); bild(pg, "23-papierkorb-pc")
-        pg.click('#pk-liste [data-a="loEndgueltig"]'); L.pruefe("endgültig" in pg.inner_text(D).lower(), "endgültig löschen fragt nach"); ok(pg); expect(pg.locator("#pk-liste")).to_contain_text("Der Papierkorb ist leer"); L.gut("Liste danach leer")
+        L.pruefe(pg.locator('#pk-liste [data-a="arVorzeitig"]').count() == 0, "Lieferschein: Aufbewahrungsfrist, kein vorzeitiges Löschen"); pg.click('#pk-liste [data-a="loZurueck"]'); expect(pg.locator("#pk-liste")).to_contain_text("Der Papierkorb ist leer"); L.gut("wiederhergestellt, Liste danach leer")
         pg.evaluate(SYNC); pg.wait_for_timeout(500)
         # ---- gekoppeltes Gerät
         U.start_geraet("g1"); G = U.koppeln("g1", "tom"); g = U.url("g1"); U.jetzt("g1", G)

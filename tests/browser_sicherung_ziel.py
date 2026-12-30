@@ -18,7 +18,7 @@ try:
             return pg
 
         pg = seite("admin", 1300)
-        pg.goto(U.host + "/#/einstellungen/server")
+        pg.goto(U.host + "/#/einstellungen/server/sicherung")
         expect(pg.locator("#sv-ziel-stand")).to_contain_text("Kein zweiter Ablageort eingetragen"); L.gut("ohne Ablageort: Hinweis, dass Dateien nur im Datenordner liegen")
         L.pruefe(pg.locator("label:has(#sv-ziel) span").inner_text().startswith("Zweiter Ablageort"), "Feld hat eine Beschriftung")
         # Ordner, den es nicht gibt: Meldung, nichts gespeichert
@@ -75,7 +75,7 @@ try:
         L.pruefe(not pg.fehler, "Techniker: keine Skriptfehler", pg.fehler); pg.close()
 
         # Ablageort entfernen
-        pg = seite("admin", 1300); pg.goto(U.host + "/#/einstellungen/server"); pg.fill("#sv-ziel", ""); pg.click('[data-a="svZiel"]')
+        pg = seite("admin", 1300); pg.goto(U.host + "/#/einstellungen/server/sicherung"); pg.fill("#sv-ziel", ""); pg.click('[data-a="svZiel"]')
         expect(pg.locator("#sv-ziel-stand")).to_contain_text("Kein zweiter Ablageort eingetragen"); L.gut("Ablageort entfernt")
         L.pruefe(pg.locator("#sv-ziel-warn").count() == 0, "… danach keine Warnung mehr"); pg.close()
         b.close()

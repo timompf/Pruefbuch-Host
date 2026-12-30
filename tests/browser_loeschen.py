@@ -48,7 +48,7 @@ try:
         auf(tom); z = zeile(tom, "Lieferschein.pdf"); expect(z).to_be_visible(); L.pruefe("Löschen" in menue(z), "Techniker: eigener Anhang hat „Löschen“"); bild(tom, "1-anhaenge-menue-pc")
         z.locator('[data-a="loWeg"]').click(); t = tom.inner_text(D); L.pruefe("Papierkorb" in t and "30 Tage" in t, "Rückfrage nennt Papierkorb und Frist", t); bild(tom, "2-loeschen-pc")
         tom.keyboard.press("Escape"); L.pruefe("Lieferschein.pdf" in (tom.evaluate("document.activeElement.getAttribute('aria-label')") or ""), "abgebrochen: Fokus wieder auf „⋯“"); menue(z); z.locator('[data-a="loWeg"]').click(); ok(tom); expect(z).to_have_count(0)
-        expect(tom.locator("#lo-papierkorb summary")).to_contain_text("1"); tom.click("#lo-papierkorb summary"); t = tom.inner_text("#lo-papierkorb"); L.pruefe("Lieferschein.pdf" in t and "von Tom Tech" in t and "endgültig weg am" in t, "Papierkorb: was, wer, bis wann", t)
+        expect(tom.locator("#lo-papierkorb summary")).to_contain_text("1"); tom.click("#lo-papierkorb summary"); t = tom.inner_text("#lo-papierkorb"); L.pruefe("Lieferschein.pdf" in t and "von Tom Tech" in t and "ins Archiv am" in t, "Papierkorb: was, wer, bis wann", t)
         tom.click('[data-a="loZurueck"]'); expect(zeile(tom, "Lieferschein.pdf")).to_be_visible(); expect(tom.locator("#lo-papierkorb")).to_have_count(0); L.gut("wiederhergestellt, leerer Papierkorb verschwindet")
         # ---- Techniker: fremdes nur beantragen; Projektleiter entscheidet
         z = zeile(tom, "Datenblatt.pdf"); M = menue(z); L.pruefe("Löschung beantragen" in M and "Löschen" not in M, "fremder Anhang: „Löschung beantragen“", M)

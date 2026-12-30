@@ -108,7 +108,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Tippflächen** auf Handy und Touch-Tablet mindestens 44 px hoch (Ausnahme: Felder der Melder-Matrix und des Plans). Die bei der Abschlussprüfung vom 30.12.2026 gemessenen kleineren Flächen (`docs/befunde/2026-12-30-abschlusspruefung-oberflaeche.md`, Listen A und B) bleiben nach Entscheidung des Auftraggebers unverändert.
 - **Abschließen ans Ende, Löschen ins Menü:** Die abschließende Aktion steht hinter dem letzten Eingabeschritt; Löschen und Abbrechen liegen unter „⋯“, nie direkt neben „Abschließen“.
 - **Kopf am Handy knapp:** Name, Stand, Hauptaktion; alles Weitere unter „⋯“, damit die Eingabe ohne Rollen beginnt. Am PC bleiben häufige Aktionen sichtbar.
-- **Einstellungen: Gliederung vom Auftraggeber vorgegeben** (22.12.2026): *Mein Konto* (Anmeldung · E-Mail · Meine Geräte · Darstellung), *Dokumente* (Logo · Vorlagen), *Benutzer & Rechte* (Benutzer · Rechte), *Kataloge* (Anlagentypen · Hersteller & Typen · Symbole · Auswahllisten · Prüfregeln · Checklisten & TAB · Import), *Geräte & Abgleich* (Abgleich · Konflikte · Kopplung · Geräte), *Server & Sicherung*; „Über das Programm“ steht abgesetzt am Ende. Neue Einstellungen kommen als Abschnitt in einen vorhandenen Reiter, nicht als neuer Reiter.
+- **Einstellungen: Gliederung vom Auftraggeber vorgegeben** (22.12.2026): *Mein Konto* (Anmeldung · E-Mail · Meine Geräte · Darstellung), *Dokumente* (Logo · Vorlagen), *Benutzer & Rechte* (Benutzer · Rechte), *Kataloge* (Anlagentypen · Hersteller & Typen · Symbole · Auswahllisten · Prüfregeln · Checklisten & TAB · Import), *Geräte & Abgleich* (Abgleich · Konflikte · Kopplung · Geräte), *Server & Sicherung* (Zustand · Sicherung · Papierkorb · Archiv · Aufbewahrung · Serverprotokoll, seit 30.12.2026: je Seite ein Thema, keine überladenen Seiten); „Über das Programm“ steht abgesetzt am Ende. Neue Einstellungen kommen als Abschnitt in einen vorhandenen Reiter, nicht als neuer Reiter.
 - **Benutzer und Techniker gehören zusammen** (22.12.2026): je Person eine Zeile mit Konto, Verknüpfung als Techniker und Geräten.
 - **Darstellung** (Farbmodus, Design, Form) gilt wahlweise für das Konto auf allen Geräten oder nur für dieses Gerät (22.12.2026).
 - **Schrift nie unter 12 px** (`.8rem`); ausgenommen Zeichnungen, Pläne und Ausdrucke.
@@ -201,7 +201,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### 30.12.2026 – Löschen und Speicher
 - **Im laufenden Auftrag lässt sich löschen, nach dem Abschluss nichts mehr.** Was zum Abschluss nötig ist, muss vorher neu erstellt werden. Umsetzung: `web/js/loeschregeln.js`, `lib/loeschen.py`.
 - **Fremdes nur auf Antrag:** Es bestätigt der Projektleiter des Auftrags oder wer den Eintrag hochgeladen hat.
-- **Gelöschtes liegt eine Zeit im Papierkorb,** bevor es endgültig weg ist.
+- **Gelöschtes liegt eine Zeit im Papierkorb,** bevor es ins Archiv kommt. Endgültig gelöscht wird erst nach der gesetzlichen Aufbewahrung und nur, wenn ein Administrator zustimmt; vorher lässt es sich exportieren (30.12.2026).
 - **„Löschen“ und „vom Gerät entfernen“ sind zweierlei:** Löschen betrifft alle, Entfernen nur die Kopie auf dem Gerät. Die Wörter nie mischen. Umsetzung: `lib/geraetespeicher.py`, `web/js/speicherui.js`.
 
 ## Arbeitsweise

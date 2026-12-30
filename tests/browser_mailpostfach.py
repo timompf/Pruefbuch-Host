@@ -31,11 +31,11 @@ try:
         # Techniker vorher: eigener Ausgangsserver wie bisher, kein Abschnitt für das allgemeine Postfach
         pg = seite("tom", 1300); pg.goto(U.host + "/#/einstellungen/konto/mail"); pg.wait_for_selector("#mlf")
         L.pruefe(pg.locator("#ml-server").count() == 1 and pg.locator("#ml-allgemein").count() == 0, "ohne allgemeines Postfach: eigener Ausgangsserver wie bisher")
-        pg.goto(U.host + "/#/einstellungen/server"); pg.wait_for_timeout(500)
+        pg.goto(U.host + "/#/einstellungen/server/postfach"); pg.wait_for_timeout(500)
         L.pruefe(pg.locator("#sv-postfach").count() == 0, "Techniker sieht den Abschnitt des Administrators nicht"); pg.close()
 
         # Administrator trägt das Postfach ein
-        pg = seite("admin", 1300); pg.goto(U.host + "/#/einstellungen/server"); pg.wait_for_selector("#mpf")
+        pg = seite("admin", 1300); pg.goto(U.host + "/#/einstellungen/server/postfach"); pg.wait_for_selector("#mpf")
         expect(pg.locator("#sv-postfach")).to_contain_text("Ohne Eintrag sendet jeder über seinen eigenen Ausgangsserver"); L.gut("Administrator: Abschnitt „Allgemeines Mail-Postfach“ mit Erklärung")
         L.pruefe(pg.locator('[data-a="mpTest"]').count() == 0 and pg.locator('[data-a="mpWeg"]').count() == 0, "ohne Eintrag: weder Testmail noch Entfernen")
         pg.click("#mpf button.primaer"); L.pruefe(pg.locator("#mp-absender:invalid").count() == 1 and req(U.host, "/api/mail/allgemein", None, U.A)[1]["aktiv"] is False, "leeres Formular: Pflichtfeld gemeldet, nichts gespeichert")
@@ -81,7 +81,7 @@ try:
             L.pruefe(not pg.fehler, bild + ": keine Skriptfehler", pg.fehler); pg.close()
 
         # Administrator entfernt es wieder
-        pg = seite("admin", 1300); pg.goto(U.host + "/#/einstellungen/server"); pg.wait_for_selector("#mpf")
+        pg = seite("admin", 1300); pg.goto(U.host + "/#/einstellungen/server/postfach"); pg.wait_for_selector("#mpf")
         pg.click('[data-a="mpWeg"]'); d = pg.locator("dialog[open]"); expect(d).to_contain_text("Eigene Ausgangsserver der Benutzer"); d.locator("button[value=ok]").last.click(); toast(pg, "entfernt")
         expect(pg.locator("#sv-postfach")).to_contain_text("Ohne Eintrag sendet jeder"); L.gut("Entfernen mit Rückfrage, danach wieder der Ausgangszustand")
         L.pruefe(req(U.host, "/api/mail/allgemein", None, U.A)[1]["aktiv"] is False, "am Server ist es entfernt"); pg.close()

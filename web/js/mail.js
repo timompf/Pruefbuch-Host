@@ -28,11 +28,11 @@ export async function mailEinstellungen(c) {
     try { pflicht(ev.target); const x = lesen(ev.target); await api('mail/einstellungen', { methode: 'PUT', daten: x }); toast('E-Mail-Einstellungen gespeichert.'); UI.neuZeichnen(); } catch (err) { f.textContent = err.message; }
   });
 }
-/** Einstellungen › Server & Sicherung › Allgemeines Mail-Postfach (nur Administrator, nur am Server): füllt den Platzhalter c */
+/** Einstellungen › Server & Sicherung › Mail-Postfach (nur Administrator, nur am Server): füllt den Platzhalter c */
 export async function mailPostfach(c) {
-  let e; try { e = await api('mail/allgemein'); } catch (err) { c.innerHTML = `<h3>Allgemeines Mail-Postfach</h3><p class="hinweis">${esc(err.message)}</p>`; return; }
+  let e; try { e = await api('mail/allgemein'); } catch (err) { c.innerHTML = `<h2>Allgemeines Mail-Postfach</h2><p class="hinweis">${esc(err.message)}</p>`; return; }
   if (!c.isConnected) return;
-  c.innerHTML = `<h3>Allgemeines Mail-Postfach</h3><p class="mut">${e.aktiv ? `Alle Mails gehen über <b>${esc(e.absender)}</b> hinaus. Eigene Ausgangsserver der Benutzer ruhen.` : 'Ohne Eintrag sendet jeder über seinen eigenen Ausgangsserver (Mein Konto › E-Mail). Mit Eintrag gehen alle Mails über dieses Postfach hinaus.'}
+  c.innerHTML = `<h2>Allgemeines Mail-Postfach</h2><p class="mut">${e.aktiv ? `Alle Mails gehen über <b>${esc(e.absender)}</b> hinaus. Eigene Ausgangsserver der Benutzer ruhen.` : 'Ohne Eintrag sendet jeder über seinen eigenen Ausgangsserver (Mein Konto › E-Mail). Mit Eintrag gehen alle Mails über dieses Postfach hinaus.'}
     Jeder Benutzer bekommt eine Blindkopie seiner Mails an die eigene Adresse, die er unter Mein Konto › E-Mail angibt.</p>
     <form id="mpf" class="raster karte" data-sichern="Allgemeines Mail-Postfach">${felder([['absender', 'Adresse des Postfachs', 'email', { pflicht: true, hilfe: 'Von dieser Adresse kommen alle Mails.' }], ['absender_name', 'Absendername', 'text', { max: 100, hilfe: 'Gilt, wenn ein Benutzer keinen eigenen Namen angibt.' }],
       ['server', 'Ausgangsserver (SMTP)', 'text', { pflicht: true, platz: 'z. B. smtp.firma.de' }], ['port', 'Port', 'zahl', { platz: '587' }],

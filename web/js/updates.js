@@ -27,7 +27,7 @@ const DOCKER = '<p id="up-docker">Von selbst einspielen: Zeitplan nach docker/LI
 const wahl = u => !u.einspielen ? (u.docker ? DOCKER : '') : `<p><label>Neue Versionen <select data-c="upModus" ${u.suchen ? '' : 'disabled'}><option value="auto" ${u.wunsch.modus === 'auto' ? 'selected' : ''}>automatisch einspielen</option><option value="melden" ${u.wunsch.modus === 'melden' ? 'selected' : ''}>nur melden</option></select></label></p>
     ${auto(u) ? `<p>Zeitfenster: <label>von <input type="time" id="up-von" data-c="upZeit" value="${esc(u.wunsch.von)}"></label> <label>bis <input type="time" id="up-bis" data-c="upZeit" value="${esc(u.wunsch.bis)}"></label></p>` : ''}`;
 
-/** Abschnitt „Updates“ unter Einstellungen › Server & Sicherung */
+/** Abschnitt „Updates“ unter Einstellungen › Server & Sicherung › Zustand */
 export function updatesHtml(u) {
   if (!u.bereit) return '<h3>Updates</h3><p class="mut">Die Suche nach Updates ist in dieser Version noch nicht eingerichtet.</p>';
   const lage = u.neu ? `<p><b>Version ${esc(u.neu.version)}</b> vom ${esc(de(u.neu.datum))} ist verfügbar.</p>${neuHtml(u.neu)}${plan(u)}` : u.fehler ? '' : `<p>${u.geprueft ? 'Keine neuere Version verfügbar.' : 'Noch nicht gesucht.'}</p>`;
