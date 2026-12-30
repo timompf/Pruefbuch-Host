@@ -874,7 +874,7 @@ export async function kontaktDialog(oid, i = -1) {
 }
 
 // ---------------------------------------------------------------- Termine (Kalender)
-const TE = { ab: heute().slice(0, 8) + '01', tech: '', erledigt: false };
+const TE = { ab: heute().slice(0, 8) + '01', tech: '', erledigt: false, max: ZEILEN };      // max: wie Übersicht und Auftragsliste zuerst nur ZEILEN Zeilen (30.12.2026)
 function termineListe(el) {
   const l = liste('termin', t => (TE.erledigt || !t.erledigt) && (!TE.tech || t.techniker === TE.tech) && (!t.datum || letzterTag(t) >= TE.ab)).sort((a, b) => sortDe(a.datum || `${a.jahr}-${(a.quartal || 1) * 3 - 2}`, b.datum || `${b.jahr}-${(b.quartal || 1) * 3 - 2}`));
   const tech = [...new Set(liste('termin').map(t => t.techniker).filter(Boolean))].sort(sortDe);
@@ -882,14 +882,15 @@ function termineListe(el) {
     <select data-c="teTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === TE.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <label class="check"><input type="checkbox" data-c="teErl" ${TE.erledigt ? 'checked' : ''}> erledigte zeigen</label></div>
     <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Anlage</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
-    ${l.map(t => { const a = hol(t.anlage); return `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) + (letzterTag(t) > t.datum ? ` bis ${de(t.bisDatum)}` : '') : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${esc(F.terminQuartal(t))}</td><td>${esc(t.art || t.titel || '')}${t.serie ? ' <span title="Serientermin" class="mut">↻</span>' : ''}</td>
+    ${l.slice(0, TE.max).map(t => { const a = hol(t.anlage); return `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) + (letzterTag(t) > t.datum ? ` bis ${de(t.bisDatum)}` : '') : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${esc(F.terminQuartal(t))}</td><td>${esc(t.art || t.titel || '')}${t.serie ? ' <span title="Serientermin" class="mut">↻</span>' : ''}</td>
       <td>${a ? `<a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a>` : `<b>${esc(t.titel || '')}</b> <span class="mut">(ohne Anlage)</span>`}${(() => { const au = t.auftrag && hol(t.auftrag), v = t.vorgang && hol(t.vorgang); return au ? '<br><small class="te-auftrag">Auftrag ' + `<a href="#/auftrag/${esc(au.id)}/${v ? 'phase-' + esc(v.id) : 'termine'}">${esc(au.nummer || '')}</a>${v ? ` <small class="mut">${esc(PH.PHASENARTEN[PH.phasenArt(v, liste('einsatz', x => x.id === v.id).length ? 'einsatz' : 'pruefung')] || '')}</small>` : ''}` + '</small>' : ''; })()}</td><td>${esc(t.techniker || '')}</td><td title="${esc(t.notiz || '')}">${esc(String(t.notiz || '').length > 60 ? String(t.notiz).slice(0, 57) + '…' : t.notiz || '')}</td>
-      <td class="aktionen">${F.darfTermin(t) ? `<button class="b klein" data-a="${t.auftrag ? 'teBearbZentral' : a ? 'terminBearbeiten' : 'terminEigen'}" data-id="${t.id}">Bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>${l.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
+      <td class="aktionen">${F.darfTermin(t) ? `<button class="b klein" data-a="${t.auftrag ? 'teBearbZentral' : a ? 'terminBearbeiten' : 'terminEigen'}" data-id="${t.id}">Bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>${mehrZeilen(l.length, TE.max, 'teMehr', 'Terminen')}${l.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
 }
 A.terminEigen = el => eigenerTermin(hol(el.dataset.id));
-A.teAb = el => { TE.ab = el.value || '0000'; termineListe(haupt()); };
-A.teTech = el => { TE.tech = el.value; termineListe(haupt()); };
-A.teErl = el => { TE.erledigt = el.checked; termineListe(haupt()); };
+A.teAb = el => { TE.ab = el.value || '0000'; TE.max = ZEILEN; termineListe(haupt()); };
+A.teTech = el => { TE.tech = el.value; TE.max = ZEILEN; termineListe(haupt()); };
+A.teErl = el => { TE.erledigt = el.checked; TE.max = ZEILEN; termineListe(haupt()); };
+A.teMehr = el => { TE.max = neueZahl(el); neuZeichnen(); };
 
 // ---------------------------------------------------------------- Vorgänge: Aufträge und Einsätze aller Anlagen (seit 1.5.3 ein Reiter)
 const AU = { max: ZEILEN, suche: '', filter: 'offen', tab: 'auftraege', stand: '', tech: '' };      // stand = Ablaufstand (Auftragskette Stufe 1), tech = Techniker des Auftrags

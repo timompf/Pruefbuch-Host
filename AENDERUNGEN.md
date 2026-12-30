@@ -45,6 +45,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Handy:** Die Auswahl „Status“ in der Übersicht des Auftrags ist 44 px hoch.
 - Befunde und offene Vorschläge (Tippflächen am Handy): `docs/befunde/2026-12-30-abschlusspruefung-oberflaeche.md`. Test: `tests/browser_feldrahmen.py`; `tests/browser_design_papier.py` erwartet die neue Linienfarbe des Designs „Papier“.
 
+- **Terminliste bei vielen Terminen schneller:** Die Seite „Termine“ zeigt wie Übersicht und Auftragsliste zuerst 100 Termine ab dem gewählten Datum; „weitere 100 anzeigen“ und „alle anzeigen“ holen den Rest. Ein anderer Filter beginnt wieder vorn (`web/js/app.js`). Test: `tests/browser_terminliste.py`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).
