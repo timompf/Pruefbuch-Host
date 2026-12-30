@@ -5,6 +5,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Sitzungen am Server (30.12.2026)
+- **Der Server meldet selbst ab:** Gilt für ein Konto oder seine Rolle eine Vorgabe „Automatisch abmelden“, beendet der Server eine Anmeldung im Browser auch selbst, sobald sie so lange keinen Kontakt zum Server hatte – etwa nach geschlossenem Browser oder ausgeschaltetem Gerät. Bisher meldete nur die geöffnete Oberfläche ab, am Server galt die Anmeldung bis zu 30 Tage. Ohne Vorgabe bleibt es bei 30 Tagen.
+- **Gesperrt wird nichts:** Konto und Daten bleiben, neu anmelden genügt; nicht abgeglichene Eingaben bleiben auf dem Gerät. Gekoppelte Geräte (App, Laptop) gleichen unverändert weiter ab.
+- Zu beachten: Wer im Browser länger als die Vorgabe ohne Verbindung arbeitet, meldet sich nach der Rückkehr ins Netz neu an (`server.py`, Hinweis in `web/js/einstellungen.js`). Test: `tests/server_test_sitzung.py`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

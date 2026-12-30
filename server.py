@@ -332,7 +332,8 @@ ROLLEN_VORGABE = {
                       "termine": "alle"},
 }
 # Automatisch abmelden nach Minuten ohne Eingabe (21.12.2026): je Rolle (rollenrechte[Rolle].abmelden) und je Konto (rechte.abmelden); 0 = keine Vorgabe.
-# Das Abmelden selbst übernimmt die Oberfläche (web/js/app.js); die Vorgabe ist eine Obergrenze für die Wahl auf dem Gerät.
+# Die Oberfläche meldet nach dieser Zeit ohne Eingabe ab (web/js/app.js); die Vorgabe ist eine Obergrenze für die Wahl auf dem Gerät.
+# Der Server beendet eine Sitzung außerdem selbst, wenn sie so lange keinen Kontakt hatte (30.12.2026, siehe ich()) – etwa nach geschlossenem Browser.
 ABMELDEN_MIN = [0, 5, 15, 30, 60, 120, 240, 480]
 # Anlagendaten im Sinn des Stammdaten-Rechts: was „Anlage bearbeiten“, „Vertragskunde“ und „Objekt der Anlage“ ändern. Die Technik (Meldegruppen,
 # Netzteile, Steuergruppen, Ringe, Firmware, Schnittstelle …) pflegen Prüfung, Inbetriebnahme und Einsätze mit – sie bleibt frei.
@@ -969,6 +970,18 @@ def kunde_verweise(d, kid):
 
 def _abmelden_ok(m):
     return isinstance(m, int) and not isinstance(m, bool) and m in ABMELDEN_MIN
+
+
+def abmelden_min(ich):
+    """Vorgabe „Automatisch abmelden“ in Minuten für ein Konto: eigener Wert (rechte.abmelden, auch 0 = „ohne Vorgabe“), sonst der Wert der Rolle; 0 = keine.
+    Dieselbe Regel wie abmeldenVorgabe in web/js/rollenrechte.js."""
+    k = _json(ich["rechte"], {}).get("abmelden")
+    return k if _abmelden_ok(k) else rollen_vorgabe(ich["rolle"])["abmelden"]
+
+
+def abmelden_text(m):
+    """„15 Minuten“, „1 Stunde“, „2 Stunden“ – wie abmeldenText in web/js/rollenrechte.js"""
+    return "%d Minuten" % m if m < 60 else ("1 Stunde" if m == 60 else "%d Stunden" % (m // 60))
 
 
 def taetig_ergaenzen(tl):
@@ -2499,8 +2512,17 @@ class Handler(BaseHTTPRequestHandler):
                 verlauf(r["name"], "Gerät gelöscht (Fernlöschung ausgeführt)", "")
                 raise Fehler(410, "Dieses Gerät wurde vom Administrator abgemeldet. Die Daten auf diesem Gerät werden gelöscht.", {"loeschen": True})
             if r and r["ablauf"] > time.time() and r["aktiv"]:
-                if (r["zuletzt"] or "") < (datetime.datetime.now() - datetime.timedelta(minutes=10)).isoformat():
-                    d.execute("UPDATE sitzungen SET zuletzt=?, ablauf=? WHERE h=?", (jetzt(), time.time() + int(cfg["sitzung_tage"]) * 86400, h))
+                dauer = int(cfg["sitzung_tage"]) * 86400
+                ruht = time.time() - (r["ablauf"] - dauer)        # Sekunden seit dem gemerkten letzten Kontakt (der Ablauf wird mit jedem Kontakt neu gesetzt)
+                m = 0 if cfg.get("geraet") else abmelden_min(r)   # Vorgabe „Automatisch abmelden“ gilt auch am Server (30.12.2026); auf dem Gerät übernimmt das die Oberfläche
+                if m and ruht > m * 60:
+                    # Nur diese Sitzung endet: Konto und Daten bleiben, neu anmelden genügt; gekoppelte Geräte (Anmeldung „Geraet“) betrifft das nicht.
+                    d.execute("DELETE FROM sitzungen WHERE h=?", (h,))
+                    if pflicht:
+                        raise Fehler(401, "Nach %s ohne Kontakt zum Server abgemeldet (Vorgabe des Administrators). Bitte neu anmelden." % abmelden_text(m), {"leerlauf": m})
+                    return None
+                if ruht > (30 if m else 600):                     # mit Vorgabe den Kontakt öfter merken, sonst wie bisher alle 10 Minuten
+                    d.execute("UPDATE sitzungen SET zuletzt=?, ablauf=? WHERE h=?", (jetzt(), time.time() + dauer, h))
                 return dict(r)
         if pflicht:
             raise Fehler(401, "Bitte anmelden.")
