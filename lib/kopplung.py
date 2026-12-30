@@ -1862,6 +1862,8 @@ def dateien_abgleichen(bt=False):
                 try:
                     if r["weg"] and not f.get("weg"):
                         anfrage("DELETE", "/api/dateien/" + quote(fid))
+                    elif f.get("weg") and not r["weg"]:         # am Gerät aus dem Papierkorb geholt
+                        anfrage("PUT", "/api/dateien/" + quote(fid), {"weg": False})
                     elif not r["weg"]:
                         am = S._json(r["meta"], {})
                         anfrage("PUT", "/api/dateien/" + quote(fid), dict({k: am[k] for k in ("titel", "rev", "datum", "notiz", "planart", "gueltig", "ausgewertet", "ziel", "ganzerAuftrag") if k in am}, kat=r["kat"],

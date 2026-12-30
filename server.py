@@ -41,6 +41,7 @@ BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
 import notdienst as ND  # noqa: E402  Notdienst: wirksamer Dienst, Prüfungen (27.12.2026)
+import loeschen as LOE  # noqa: E402  Löschen im laufenden Auftrag, Papierkorb (30.12.2026)
 import listen as LI  # noqa: E402  Listenfelder je Id zusammenführen (P2.2)
 import phasen as PHS  # noqa: E402  Auftrag mit Phasen (1.9.0)
 import revision2 as R2  # noqa: E402  zweiter Abschluss wird Revision (P4)
@@ -79,13 +80,14 @@ SCHREIBEN = {
     "terminserie": 1,                 # Regel einer Terminserie; Vorkommen sind Termine (1.9.0)
     "einstellung": 3,
     "stammvorschlag": 1,              # Änderungsvorschläge zu Kunden-, Objekt- und Anlagendaten (21.12.2026), bestätigt von jemandem mit dem Stammdaten-Recht
+    "loeschantrag": 1,                # „Löschung beantragen“ bei fremden Anhängen und Dokumenten (30.12.2026), siehe loeschantrag_pruefen
     "notdienst": 2,                   # Notdienst, Grundplan (27.12.2026): Schreiben nach dem Recht „notdienst“ (VERW_SCHREIBEN), sehen dürfen alle
     "notdiensttausch": 1,             # Tausch, Übernahme, Vertretung: Anfrage und Antwort der Techniker (notdiensttausch_pruefen)
     "person": 2,                      # Technikerverwaltung: Personen (Name, Schreibweisen, Zusammenführung), ohne Anlagenbezug wie `wiki` (Liste 14.12.2026)
 }
 IMPORTPROTOKOLL = "importlog"         # Einstellung „Importprotokoll“: schreibt schon der Projektleiter (Import ab Projektleiter), löschen nur der Administrator
 LOESCHEN = {"kunde": 2, "objekt": 2, "anlage": 2, "pruefung": 2, "mangel": 2, "wiki": 2, "klaerung": 2, "einstellung": 3,
-           "buchung": 1, "lieferschein": 1, "plan": 2, "marker": 1, "messpunkt": 1, "dokument": 2, "aufgabe": 1, "terminserie": 1, "person": 3}   # Mängel werden als „gelöscht“ vermerkt, nicht entfernt
+           "buchung": 1, "lieferschein": 1, "plan": 2, "marker": 1, "messpunkt": 1, "dokument": 2, "aufgabe": 1, "terminserie": 1, "person": 3, "loeschantrag": 3}   # Mängel werden als „gelöscht“ vermerkt, nicht entfernt
 ARTEN = set(SCHREIBEN)
 ID_OK = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 FELD_OK = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")     # keine internen Felder mit „_“ am Anfang
@@ -315,12 +317,15 @@ VERW_LOESCHEN = {"kunde": "loeschen", "objekt": "loeschen", "anlage": "loeschen"
 EINST_VERW = {"listen": "kataloge", "katalog": "kataloge", "checklisten": "kataloge", "importvorlagen": "kataloge", "tabzuordnung": "kataloge",
               "wikikat": "wiki", "technikerverschieden": "personen", "notdienst": "notdienst", IMPORTPROTOKOLL: "import"}
 VORGABEN_VERW = {"akkuJahre": "kataloge", "ohneKomp": "kataloge", "lebensdauer": "kataloge", "pruefergebnisse": "kataloge",
-                 "umfang": "geraete", "vorschauTage": "geraete", "sperrfristTage": "geraete"}
+                 "umfang": "geraete", "vorschauTage": "geraete", "sperrfristTage": "geraete",
+                 "speicherApp": "geraete", "speicherLaptop": "geraete", "speicherLaufend": "geraete", "papierkorbTage": "sicherung"}
 # Termine planen je Rolle bzw. Konto (rollenrechte[Rolle].termine, rechte.termine); sehen dürfen alle
 TERMINE = {"alle": "alle Termine planen", "eigene": "nur eigene Termine planen", "keine": "keine Termine planen"}
 # Eigene Fotos selbst löschen: Stunden nach dem Hochladen (0 = nie), je Rolle bzw. Konto (fotofrist); mit Recht „dateien“ jederzeit alle
 FOTOFRIST_STD = [0, 1, 4, 24, 72, 168]
 FOTOFRIST_VORGABE = 24
+# Im laufenden Auftrag Anhänge und Dokumente löschen (30.12.2026), je Rolle bzw. Konto (anhaenge); ohne Wert: alle mit dem Recht „dateien“, sonst eigene
+ANHAENGE = ("alle", "eigene", "keine")
 # Sperrfrist je Rolle (rollenrechte[Rolle].sperrfrist) und Konto (rechte.sperrfrist) in Tagen, 0 = unbegrenzt; ohne Wert gilt die allgemeine Vorgabe
 SPERRFRIST_TAGE = [0, 1, 3, 7, 14, 30, 60, 90]
 ROLLEN_VORGABE = {
@@ -783,7 +788,7 @@ def dok_pruefen(alt, felder, ich):
                 raise Fehler(400, "Die Unterschrift „%s“ passt nicht zum Stand des Dokuments (inzwischen geändert). Bitte neu unterschreiben." % k[3:])
 
 
-TECHNIKER_VORSILBEN_AUFTRAG = ("vo_", "be_", "no_")
+TECHNIKER_VORSILBEN_AUFTRAG = ("vo_", "be_", "no_")      # dw_<id> (gelöschtes Protokoll) setzt nur der Server
 TECHNIKER_FELDER_AUFTRAG = ("pausiert", "gemeldet", "dokuRev")
 
 
@@ -999,7 +1004,7 @@ def rollen_vorgabe(rolle):
     v = ROLLEN_VORGABE.get(rolle) or {"taetig": [], "selbst": [], "stamm": [], "dok": list(DOK_RECHTE) if adm else [], "verw": list(VERW_RECHTE) if adm else [],
                                       "termine": "alle" if adm else "keine"}
     out = {"taetig": list(v["taetig"]), "selbst": list(v["selbst"]), "stamm": list(v["stamm"]), "dok": list(v["dok"]), "abmelden": 0, "verw": list(v["verw"]), "sperrfrist": None,
-           "termine": v["termine"], "fotofrist": FOTOFRIST_VORGABE}
+           "termine": v["termine"], "fotofrist": FOTOFRIST_VORGABE, "anhaenge": ""}
     r = db().execute("SELECT d FROM daten WHERE id='rollenrechte' AND art='einstellung' AND weg=0").fetchone()
     e = _json(r["d"], {}).get(rolle) if r else None
     if isinstance(e, dict):
@@ -1020,6 +1025,8 @@ def rollen_vorgabe(rolle):
             out["termine"] = e["termine"]
         if _foto_ok(e.get("fotofrist")):
             out["fotofrist"] = e["fotofrist"]
+        if e.get("anhaenge") in ANHAENGE:
+            out["anhaenge"] = e["anhaenge"]
     return out
 
 
@@ -1046,6 +1053,15 @@ def fotofrist(ich):
     """Stunden, in denen ein Konto eigene Fotos selbst löschen darf (Konto vor Rolle, 0 = nie)."""
     k = _json(ich.get("rechte"), {}).get("fotofrist")
     return k if _foto_ok(k) else rollen_vorgabe(ich["rolle"])["fotofrist"]
+
+
+def anhaenge_recht(ich, dok=False):
+    """Im laufenden Auftrag löschen: "alle" | "eigene" | "keine" – Konto vor Rolle, ohne Wert alle mit dem Recht „dateien“, bei Dokumenten auch mit „Dokumente löschen“. Wie anhaengeRecht in web/js/rollenrechte.js."""
+    st = STUFE.get(ich["rolle"], 0)
+    if st >= 3 or st < 1:
+        return "alle" if st >= 3 else "keine"
+    k = _json(ich.get("rechte"), {}).get("anhaenge")
+    return k if k in ANHAENGE else rollen_vorgabe(ich["rolle"])["anhaenge"] or ("alle" if darf_verw(ich, "dateien") or (dok and darf_dok(ich, "dok_loeschen")) else "eigene")
 
 
 def _namen(v):
@@ -1123,6 +1139,184 @@ def auftrag_zustaendig(d, ich, aid, nur_vorgaenge=False, ausser=None):
         if p["id"] != ausser and pd.get("auftrag") == aid and _namen(pd.get("techniker")) & meine:
             return True
     return False
+
+
+# ---------------------------------------------------------------- Löschen im laufenden Auftrag, Papierkorb (30.12.2026, Regeln in lib/loeschen.py)
+ZU_TEXT = "Der Auftrag ist abgeschlossen. Anhänge und Dokumente lassen sich nicht mehr löschen."
+
+
+def _satz(d, rid):
+    """Datensatz als dict mit id; Gelöschtes nur bei Dokumenten (ihre PDF liegt mit im Papierkorb)."""
+    r = d.execute("SELECT id,art,d,weg FROM daten WHERE id=?", (rid,)).fetchone() if rid and isinstance(rid, str) else None
+    return dict(_json(r["d"], {}), id=r["id"], art_=r["art"]) if r and (not r["weg"] or r["art"] == "dokument") else None
+
+
+def _phasen(d, aid):
+    return [p for p in (_json(r["d"], {}) for r in d.execute("SELECT d FROM daten WHERE art IN ('einsatz','pruefung') AND weg=0")) if p.get("auftrag") == aid]
+
+
+def loesch_stand(d, x):
+    """→ (stand, (auftrag, vorgang)) einer Datei bzw. eines Datensatzes."""
+    ort = LOE.ort_von(x, lambda i: _satz(d, i))
+    return LOE.stand(ort, auftrag_fertig_regel(d), lambda i: _phasen(d, i)), ort
+
+
+def foto_frei(ich, r):
+    """Eigenes Foto innerhalb der Frist (Fotofrist, Stunden nach dem Hochladen)."""
+    h = fotofrist(ich)
+    try:
+        alter = (datetime.datetime.now() - datetime.datetime.fromisoformat(str(r.get("zeit") or "")[:19])).total_seconds() / 3600
+    except ValueError:
+        return False
+    return bool(r.get("kat") == "Foto" and h and r.get("von") == ich["name"] and alter <= h)
+
+
+def loesch_urteil(d, ich, art, x, antrag=None):
+    """Was darf das Konto mit dieser Datei (art „datei“) bzw. diesem Dokument? → 'loeschen' | 'antrag' | 'zu' | ''."""
+    st, ort = loesch_stand(d, x)
+    dok = art == "dokument"
+    eigen = x.get("von") == ich["name"] or (dok and x.get("ersteller") == ich["name"])
+    if antrag is None:
+        antrag = st == "laufend" and eigen and bool(antraege_offen(d, x["id"]))
+    return LOE.urteil(stand=st, stufe=STUFE.get(ich["rolle"], 0), recht=anhaenge_recht(ich, dok), eigen=eigen, antrag=antrag,
+                      pl=bool(st == "laufend" and ort[0] and _namen(ort[0].get("projektleiter")) & meine_namen(d, ich)),
+                      alt=darf_dok(ich, "dok_loeschen") if dok else darf_verw(ich, "dateien") or foto_frei(ich, x))
+
+
+def antraege_offen(d, ziel=None, auftrag=None):
+    """Offene Löschanträge zu einem Eintrag bzw. in einem Auftrag → [(id, Inhalt)]."""
+    L = [(r["id"], _json(r["d"], {})) for r in d.execute("SELECT id,d FROM daten WHERE art='loeschantrag' AND weg=0")]
+    return [(i, x) for i, x in L if x.get("status") == "offen" and (ziel is None or x.get("ziel") == ziel) and (auftrag is None or x.get("auftrag") == auftrag)]
+
+
+def felder_vom_server(d, rid, felder):
+    """Felder eines Datensatzes setzen, ohne sie als Änderung des Geräts vorzumerken: Der Server zieht denselben Schluss selbst."""
+    r = d.execute("SELECT d,fv FROM daten WHERE id=?", (rid,)).fetchone()
+    seq, fv = naechste_seq(d), _json(r["fv"], {})
+    fv.update({k: seq for k in felder})
+    d.execute("UPDATE daten SET d=?, fv=?, v=? WHERE id=?", (json.dumps(dict(_json(r["d"], {}), **felder), ensure_ascii=False), json.dumps(fv), seq, rid))
+
+
+def antraege_schliessen(d, status, wer, ziel=None, auftrag=None):
+    for i, _ in antraege_offen(d, ziel, auftrag):
+        felder_vom_server(d, i, {"status": status, "durch": wer, "erledigt": jetzt()})
+
+
+def loeschantrag_pruefen(d, ich, row, felder, weg):
+    """„Löschung beantragen“: anlegen für einen fremden Anhang im laufenden Auftrag; ablehnen, wer ihn löschen dürfte (Projektleiter, Hochladender);
+    zurückziehen, wer beantragt hat. „angenommen“ und „verfallen“ setzt nur der Server (Löschen bzw. Abschluss). → bereinigte Felder"""
+    alt = _json(row["d"], {}) if row and not row["weg"] else {}
+    if weg:
+        return felder
+    if alt:
+        felder = {k: v for k, v in felder.items() if k in ("status", "antwort")}
+        if alt.get("status") != "offen" or not felder:
+            return {}            # inzwischen entschieden: nichts mehr zu ändern
+    x = dict(alt, **felder)
+    if x.get("ziel_art") not in ("datei", "dokument") or not isinstance(x.get("ziel"), str) or not ID_OK.match(x["ziel"]):
+        raise Fehler(400, "Löschantrag ohne gültiges Ziel.")
+    z = d.execute("SELECT * FROM dateien WHERE id=? AND weg=0", (x["ziel"],)).fetchone() if x["ziel_art"] == "datei" else d.execute("SELECT * FROM daten WHERE id=? AND art='dokument' AND weg=0", (x["ziel"],)).fetchone()
+    if z:
+        z = dict(z) if x["ziel_art"] == "datei" else dict(_json(z["d"], {}), id=z["id"], anlage=z["anlage"])
+        V = sicht(d, ich)
+        if V is not None and z.get("anlage") and z["anlage"] not in V:
+            raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")
+    if not alt:
+        if not z:
+            raise Fehler(409, "Diesen Eintrag gibt es nicht mehr.")
+        u = loesch_urteil(d, ich, x["ziel_art"], z, antrag=False)
+        if u == "zu":
+            raise Fehler(409, ZU_TEXT)
+        if x.get("status") != "offen" or u not in ("antrag", "loeschen"):
+            raise Fehler(403, "Löschungen beantragen ist für dich nicht freigegeben.")
+        au, v = loesch_stand(d, z)[1]
+        return {"ziel": x["ziel"], "ziel_art": x["ziel_art"], "status": "offen", "titel": str(z.get("name") or z.get("titel") or z.get("art") or "Dokument")[:200], "anlage": z.get("anlage") or "",
+                "auftrag": (au or {}).get("id", ""), "vorgang": (v or {}).get("id", ""), "eigner": z.get("von") or z.get("ersteller") or "", "von": ich["name"], "zeit": jetzt(), "grund": str(x.get("grund") or "")[:500]}
+    if x["status"] == "zurueckgezogen" and alt.get("von") == ich["name"]:
+        return {"status": "zurueckgezogen", "erledigt": jetzt()}
+    if x["status"] == "abgelehnt" and (not z or loesch_urteil(d, ich, x["ziel_art"], z, antrag=True) == "loeschen"):
+        return {"status": "abgelehnt", "durch": ich["name"], "erledigt": jetzt(), "antwort": str(x.get("antwort") or "")[:500]}
+    raise Fehler(403, "Über diesen Antrag entscheidet der Projektleiter oder wer den Anhang hochgeladen hat.")
+
+
+def nach_dokument_weg(d, ich, x, wer):
+    """Dokument gelöscht: abgelegte PDF mit in den Papierkorb, fertiges Protokoll am Auftrag vermerken (dw_<id>), offene Anträge schließen."""
+    for r in d.execute("SELECT * FROM dateien WHERE bezug=? AND weg=0", ("dokument:" + x["id"],)).fetchall():
+        datei_weg(d, r, wer)
+    st, (au, _) = loesch_stand(d, x)
+    if x.get("fertig") and x.get("art") in LOE.PROTOKOLL_ARTEN and st == "laufend" and au and not au.get("intern"):
+        felder_vom_server(d, au["id"], {"dw_" + x["id"][:36]: {"art": x["art"], "titel": str(x.get("titel") or "")[:200], "schritt": LOE.schritt_von(x), "zeit": jetzt(), "von": wer}})
+    antraege_schliessen(d, "angenommen", wer, ziel=x["id"])
+
+
+def datei_weg(d, r, wer):
+    d.execute("UPDATE dateien SET weg=1, weg_am=?, meta=? WHERE id=?", (jetzt(), json.dumps(dict(_json(r["meta"], {}), geloeschtVon=wer), ensure_ascii=False), r["id"]))
+
+
+def datei_zurueck(d, r):
+    d.execute("UPDATE dateien SET weg=0, weg_am=NULL, meta=? WHERE id=?", (json.dumps({k: v for k, v in _json(r["meta"], {}).items() if k != "geloeschtVon"}, ensure_ascii=False), r["id"]))
+
+
+def protokolle_fehlen(d, aid, au):
+    if not any(k.startswith("dw_") for k in au):
+        return []
+    P = {r["id"] for r in d.execute("SELECT id,d FROM daten WHERE art IN ('einsatz','pruefung') AND weg=0") if _json(r["d"], {}).get("auftrag") == aid}
+    D = [_json(r["d"], {}) for r in d.execute("SELECT d FROM daten WHERE art='dokument' AND weg=0")]
+    return LOE.fehlende_protokolle(au, [x for x in D if x.get("auftrag") == aid or LOE.schritt_von(x) in P])
+
+
+def papierkorb_tage(d):
+    t = vorgaben_server(d).get("papierkorbTage")
+    return t if t in LOE.PAPIERKORB_TAGE else int(cfg["papierkorb_tage"])
+
+
+def zurueck_darf(d, ich, art, x, geloescht_von):
+    """Wiederherstellen: wer löschen dürfte oder selbst gelöscht hat; nach dem Abschluss mit dem Recht „dateien“."""
+    if STUFE.get(ich["rolle"], 0) < 1:
+        return False
+    u = loesch_urteil(d, ich, art, x)
+    return darf_verw(ich, "dateien") if u == "zu" else u == "loeschen" or geloescht_von == ich["name"]
+
+
+def papierkorb_liste(d, ich, auftrag=""):
+    """Gelöschte Dateien und Dokumente, die sich noch wiederherstellen lassen. Ersetzte PDF und die PDF gelöschter Dokumente erscheinen nicht eigens."""
+    V, tage, L = sicht(d, ich), papierkorb_tage(d), []
+    sichtbar = lambda a: V is None or not a or a in V
+    weg_dok = {r["id"]: r for r in d.execute("SELECT * FROM daten WHERE art='dokument' AND weg=1")}
+
+    def dazu(art, x, name, kat, von, am):
+        au, v = loesch_stand(d, x)[1]
+        if auftrag and auftrag not in ((au or {}).get("id"), (v or {}).get("id")):
+            return
+        try:
+            bis = (datetime.datetime.fromisoformat(am[:19]) + datetime.timedelta(days=tage)).date().isoformat()
+        except ValueError:
+            bis = ""
+        L.append({"art": art, "id": x["id"], "name": name, "kat": kat, "anlage": x.get("anlage") or "", "auftrag": (au or {}).get("id", ""), "nummer": (au or {}).get("nummer", ""), "am": am, "von": von, "bis": bis, "darf": zurueck_darf(d, ich, art, x, von)})
+    for r in d.execute("SELECT * FROM dateien WHERE weg=1 AND weg_am IS NOT NULL"):
+        b = str(r["bezug"] or "")
+        if sichtbar(r["anlage"]) and not b.startswith("vorlage:") and not (b.startswith("dokument:") and b[9:] in weg_dok):
+            dazu("datei", dict(r), r["name"], r["kat"], _json(r["meta"], {}).get("geloeschtVon") or "", str(r["weg_am"]))
+    for r in weg_dok.values():
+        x = _json(r["d"], {})
+        g = x.get("geloescht") or {}
+        if x and sichtbar(r["anlage"]):
+            dazu("dokument", dict(x, id=r["id"], anlage=r["anlage"]), x.get("titel") or "Dokument", x.get("art") or "", g.get("von") or r["von"] or "", str(g.get("zeit") or r["zeit"] or ""))
+    return sorted(L, key=lambda x: x["am"], reverse=True)
+
+
+def endgueltig_datei(d, fid):
+    p = datei_pfad(fid)
+    if os.path.exists(p):
+        os.remove(p)
+    d.execute("DELETE FROM dateien WHERE id=?", (fid,))
+
+
+def endgueltig_dokument(d, rid):
+    """Inhalt entfernen; die Kennung bleibt gelöscht stehen, damit kein Gerät das Dokument zurückbringt."""
+    d.execute("UPDATE daten SET d='{}', fv='{}', v=? WHERE id=? AND art='dokument' AND weg=1", (naechste_seq(d), rid))
+    for r in d.execute("SELECT id FROM dateien WHERE bezug=? AND weg=1", ("dokument:" + rid,)).fetchall():
+        endgueltig_datei(d, r["id"])
 
 
 def buchung_erlaubt(d, ich, b):
@@ -1745,8 +1939,10 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
     if art == "person" and not weg:
         schreib = 1 if darf_verw(ich, "personen") or darf_verw(ich, "import") else 99    # Kundenlisten-Import legt Personen an
     if weg and art == "dokument" and stufe >= schreib:   # Lastenheft 16.12.2026 (2.6 E): Recht „Dokumente löschen“ (Rolle oder Einzelrecht)
-        if not darf_dok(ich, "dok_loeschen"):
-            raise Fehler(403, "Dokumente löschen ist für dich nicht freigegeben.")
+        if not row["weg"] if row else not darf_dok(ich, "dok_loeschen"):
+            u = loesch_urteil(d, ich, "dokument", dict(_json(row["d"], {}), id=rid)) if row else ""
+            if u != "loeschen":
+                raise Fehler(403, ZU_TEXT if u == "zu" else "Das Dokument hat jemand anders erstellt. Du kannst die Löschung beantragen." if u == "antrag" else "Dokumente löschen ist für dich nicht freigegeben.")
     elif stufe < schreib or (weg and stufe < noetig):
         raise Fehler(403, "Dafür fehlt die Berechtigung (Rolle %s)." % ich["rolle"] if stufe < 1 or (99 not in (schreib, noetig if weg else 0)) else "Dafür fehlt dir das Recht (Einstellungen › Benutzer & Rechte › Rechte).")
     if art in STAMM_RECHTE and not darf_stamm(ich, art):
@@ -1755,6 +1951,13 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             raise Fehler(403, "%s ist für dich nicht freigegeben." % STAMM_RECHTE[art], {"ablegen": True} if row and felder and not weg else None)
     if art == "stammvorschlag":
         stammvorschlag_pruefen(d, ich, row, felder, weg, sicht(d, ich))
+    if art == "loeschantrag":
+        felder = loeschantrag_pruefen(d, ich, row, felder, weg)
+    if art == "plan" and weg and row and loesch_stand(d, dict(_json(row["d"], {}), id=rid))[0] == "zu":
+        raise Fehler(403, ZU_TEXT)
+    if art == "dokument" and row and not weg and any(k in felder and _json(row["d"], {}).get(k) and felder[k] != _json(row["d"], {})[k] for k in ("auftrag", "vorgang", "pruefung")) \
+            and loesch_stand(d, dict(_json(row["d"], {}), id=rid))[0] == "zu":
+        raise Fehler(403, "Der Auftrag ist abgeschlossen. Das Dokument bleibt bei ihm.")
     if art == "einstellung" and rid == "notdienst" and not weg and not all(ND.einstellung_ok(k, v) for k, v in felder.items()):
         raise Fehler(400, "Ungültige Angabe in den Einstellungen zum Notdienst.")
     if art == "notdienst" and not weg:
@@ -1818,7 +2021,14 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             datum = ".".join(reversed(z.split("-"))) if z else "?"
             raise Fehler(409, "Dieser Eintrag wurde inzwischen gelöscht (am %s von %s). Deine Änderung wurde nicht übernommen; "
                               "sie ist unter Einstellungen › Geräte & Abgleich › Konflikte aufgehoben." % (datum, row["von"] or "?"), {"ablegen": True, "geloescht": True})
-        if stufe < loesch_stufe(ich, art):
+        if art == "dokument":
+            x = _json(row["d"], {})
+            if not x:
+                raise Fehler(410, "Das Dokument ist endgültig gelöscht.")
+            if not zurueck_darf(d, ich, art, dict(x, id=rid), (x.get("geloescht") or {}).get("von") or row["von"]):
+                raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.", {"ablegen": True})
+            felder = dict(felder, geloescht=None)
+        elif stufe < loesch_stufe(ich, art):
             raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.", {"ablegen": True})
     if V is not None and not weg:
         if art not in ("anlage", "objekt", "kunde", "einstellung", "wiki", "wikivorschlag", "person") and felder.get("anlage") and felder["anlage"] not in V:
@@ -1918,6 +2128,20 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
         alt = json.loads(row["d"])
         if alt.get("status") == "abgeschlossen" and "rev" not in vom_server and zusammen is None:
             storno_pruefen(alt, felder, "Der Einsatz ist abgeschlossen und kann nicht mehr geändert werden.", json.loads(row["fv"] or "{}"), basis)
+    if art == "auftrag" and row and not weg and "status" in felder and not _json(row["d"], {}).get("intern"):
+        fertig, alt_a = auftrag_fertig_regel(d), _json(row["d"], {})
+        if not fertig(alt_a) and fertig(dict(alt_a, status=felder["status"], archiv=None)):
+            fehlt = protokolle_fehlen(d, rid, alt_a)
+            if fehlt:
+                raise Fehler(409, "Für den Abschluss fehlt: %s. Es wurde gelöscht und muss neu erstellt werden." % ", ".join(x.get("titel") or x["art"] for x in fehlt), {"ablegen": True})
+            nach_schluss = True
+        else:
+            nach_schluss = False
+    else:
+        nach_schluss = art == "auftrag" and bool(felder.get("archiv")) and not weg
+    if art == "dokument" and weg and row and not row["weg"]:
+        felder = dict(felder, geloescht={"von": ich["name"], "zeit": jetzt()})
+        vom_server.add("geloescht")
     seq = naechste_seq(d)
     konflikt = []
     # gekoppeltes Gerät (P2.2): je Id geführte Listen gehen in der hier zusammengeführten Fassung an den Server, mit der Basis = Stand vor
@@ -1956,6 +2180,13 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
         anlage = dd.get("anlage") if art != "anlage" else rid
         d.execute("INSERT INTO daten(id,art,d,v,fv,weg,anlage,von,zeit) VALUES(?,?,?,?,?,?,?,?,?)",
                   (rid, art, json.dumps(dd, ensure_ascii=False), seq, json.dumps(fv), 1 if weg else 0, anlage, wer, jetzt()))
+    if art == "dokument" and weg and row and not row["weg"]:
+        nach_dokument_weg(d, ich, dict(dd, id=rid), ich["name"])
+    if art == "dokument" and wieder:
+        for r in d.execute("SELECT * FROM dateien WHERE bezug=? AND weg=1 AND weg_am IS NOT NULL ORDER BY zeit DESC LIMIT 1", ("dokument:" + rid,)).fetchall():
+            datei_zurueck(d, r)
+    if nach_schluss:
+        antraege_schliessen(d, "verfallen", ich["name"], auftrag=rid)
     if art == "klaerung" and not weg and isinstance(felder.get("verlauf"), list):
         # Klärungsliste (1.6.0, Spec 4.5): jede Entscheidung (Eintrag mit „aktion“) auch im Verlauf des Servers – wer, wann, was; nur neue Einträge
         # neu = Einträge, die im bisherigen Stand noch nicht stehen (Vergleich der Einträge, nicht der Position: Geräte mit älterem Stand)
@@ -2046,13 +2277,13 @@ def sicherung_machen():
 
 
 def papierkorb_leeren():
-    grenze = (datetime.datetime.now() - datetime.timedelta(days=int(cfg["papierkorb_tage"]))).isoformat(timespec="seconds")
     d = db()
+    grenze = (datetime.datetime.now() - datetime.timedelta(days=papierkorb_tage(d))).isoformat(timespec="seconds")
     for r in d.execute("SELECT id FROM dateien WHERE weg=1 AND weg_am<?", (grenze,)).fetchall():
-        p = datei_pfad(r["id"])
-        if os.path.exists(p):
-            os.remove(p)
-        d.execute("DELETE FROM dateien WHERE id=?", (r["id"],))
+        endgueltig_datei(d, r["id"])
+    with schreib_sperre:
+        for r in d.execute("SELECT id FROM daten WHERE art='dokument' AND weg=1 AND zeit<? AND d<>'{}'", (grenze,)).fetchall():
+            endgueltig_dokument(d, r["id"])
     d.execute("DELETE FROM sitzungen WHERE ablauf<?", (time.time(),))
     d.execute("DELETE FROM verlauf WHERE zeit<?", ((datetime.datetime.now() - datetime.timedelta(days=730)).isoformat(timespec="seconds"),))
 
@@ -2741,6 +2972,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.antwort(200, {"liste": [dict(r) for r in rows]})
         if a == "benutzer":
             return self.benutzer(m, teile[1] if len(teile) > 1 else "", ich)
+        if a == "papierkorb":
+            return self.papierkorb(m, q, ich)
         if a == "dateien":
             return self.dateien(m, teile[1] if len(teile) > 1 else "", q, ich)
         if a == "plan" and len(teile) > 1 and teile[1] == "seiten" and m == "POST":
@@ -3140,6 +3373,8 @@ class Handler(BaseHTTPRequestHandler):
                     sauber["termine"] = rc["termine"]
                 if _foto_ok(rc.get("fotofrist")):       # eigene Fotos löschen bis … Stunden (21.12.2026)
                     sauber["fotofrist"] = rc["fotofrist"]
+                if rc.get("anhaenge") in ANHAENGE:      # im laufenden Auftrag löschen (30.12.2026)
+                    sauber["anhaenge"] = rc["anhaenge"]
                 d.execute("UPDATE benutzer SET rechte=? WHERE id=?", (json.dumps(sauber, ensure_ascii=False), bid))
             if "antrag" in x and not x.get("antrag"):
                 d.execute("UPDATE benutzer SET antrag=NULL WHERE id=?", (bid,))
@@ -3284,6 +3519,49 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(422, "Die PDF konnte nicht gelesen werden (%s)." % e)
         return self.antwort(200, {"texte": pdfwandler.pdf_texte(inhalt, [(b * 2, h * 2) for b, h in map(pdfwandler.png_groesse, bilder)])})
 
+    def papierkorb(self, m, q, ich):
+        """Papierkorb (30.12.2026): GET ?auftrag=… bzw. alles (Recht „dateien“ oder „sicherung“); POST {art, id, was: zurueck|endgueltig}."""
+        d = db()
+        if m == "GET":
+            au = (q.get("auftrag") or [""])[0]
+            if not au and not (darf_verw(ich, "dateien") or darf_verw(ich, "sicherung")):
+                raise Fehler(403, "Der Papierkorb ist für dich nicht freigegeben.")
+            return self.antwort(200, {"liste": papierkorb_liste(d, ich, au), "tage": papierkorb_tage(d)})
+        if m != "POST":
+            raise Fehler(405, "Nicht erlaubt.")
+        self.darf(ich, 1)
+        x = self.json_body(4096)
+        art, rid, was = x.get("art"), str(x.get("id") or ""), x.get("was")
+        e = next((y for y in papierkorb_liste(d, ich) if y["art"] == art and y["id"] == rid), None)
+        if not e:
+            raise Fehler(404, "Der Eintrag liegt nicht mehr im Papierkorb.")
+        if was == "endgueltig":
+            self.darf(ich, 3)
+            if cfg.get("geraet"):
+                raise Fehler(409, "Endgültig löschen geht nur am Server.")
+            with schreib_sperre:
+                (endgueltig_datei if art == "datei" else endgueltig_dokument)(d, rid)
+        elif was == "zurueck":
+            if not e["darf"]:
+                raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.")
+            with schreib_sperre:
+                if art == "datei":
+                    datei_zurueck(d, d.execute("SELECT * FROM dateien WHERE id=?", (rid,)).fetchone())
+                else:
+                    r = d.execute("SELECT * FROM daten WHERE id=?", (rid,)).fetchone()
+                    d.execute("BEGIN IMMEDIATE")
+                    try:
+                        zusammenfuehren(d, ich["name"], {"id": rid, "art": art, "basis": r["v"], "felder": {"titel": _json(r["d"], {}).get("titel") or ""}, "wiederherstellen": True}, ich)
+                        d.execute("COMMIT")
+                    except Exception:
+                        d.execute("ROLLBACK")
+                        raise
+            K.zustand["dateien"] = True
+        else:
+            raise Fehler(400, "Unbekannte Aktion.")
+        verlauf(ich["name"], "Endgültig gelöscht" if was == "endgueltig" else "Aus dem Papierkorb geholt", e["name"])
+        return self.antwort(200, {"ok": True})
+
     def datei_umhaengen(self, d, V, r, anlage, bezug):
         """Anhang einer anderen Anlage oder einem anderen Schritt zuordnen: nur Dateien an Auftrag oder Schritt, nur im Sichtbereich des Benutzers.
         Ein Vorgang, den der Server noch nicht kennt (offline angelegt), bleibt möglich."""
@@ -3380,6 +3658,14 @@ class Handler(BaseHTTPRequestHandler):
         if m == "PUT":
             self.darf(ich, 1)
             x = self.json_body(65536)
+            if r["weg"]:
+                if x.get("weg") is not False:
+                    raise Fehler(409, "Die Datei liegt im Papierkorb.")
+                if not zurueck_darf(d, ich, "datei", dict(r), _json(r["meta"], {}).get("geloeschtVon")):
+                    raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.")
+                datei_zurueck(d, r)
+                verlauf(ich["name"], "Datei wiederhergestellt", r["name"])
+                return self.antwort(200, {"ok": True})
             am = _json(r["meta"], {})
             for k in ("titel", "rev", "datum", "notiz", "planart"):
                 if k in x:
@@ -3394,23 +3680,25 @@ class Handler(BaseHTTPRequestHandler):
             kat = x.get("kat") if x.get("kat") in KATEGORIEN else r["kat"]
             anlage, bezug = str(x.get("anlage", r["anlage"]) or "")[:64], str(x.get("bezug", r["bezug"]) or "")[:120]
             if (anlage, bezug) != (r["anlage"] or "", r["bezug"] or ""):
+                if loesch_stand(d, dict(r))[0] == "zu":
+                    raise Fehler(403, "Der Auftrag ist abgeschlossen. Seine Anhänge bleiben bei ihm.")
                 self.datei_umhaengen(d, V, r, anlage, bezug)
                 am["zugeordnet"] = jetzt() + " " + uuid.uuid4().hex[:6]        # eindeutig; die Angaben ändern sich mit: Geräte erkennen das Umhängen am Fingerabdruck (kopplung.datei_fp)
             d.execute("UPDATE dateien SET meta=?, kat=?, anlage=?, bezug=? WHERE id=?", (json.dumps(am, ensure_ascii=False), kat, anlage, bezug, fid))
             return self.antwort(200, {"ok": True})
         if m == "DELETE":
             self.darf(ich, 1)
-            if not darf_verw(ich, "dateien"):
-                # ohne Recht „dateien“ (21.12.2026): nur eigene Fotos innerhalb der Frist (rollenrechte.fotofrist bzw. rechte.fotofrist, Stunden)
+            if r["weg"]:
+                return self.antwort(200, {"ok": True})
+            u = loesch_urteil(d, ich, "datei", dict(r))
+            if u != "loeschen":
                 h = fotofrist(ich)
-                try:
-                    alter = (datetime.datetime.now() - datetime.datetime.fromisoformat(str(r["zeit"] or "")[:19])).total_seconds() / 3600
-                except ValueError:
-                    alter = None
-                if not (r["kat"] == "Foto" and h and r["von"] == ich["name"] and alter is not None and alter <= h):
-                    raise Fehler(403, "Löschen darfst du nur eigene Fotos, bis %s nach dem Hochladen (Einstellungen › Benutzer & Rechte › Rechte)." % fotofrist_text(h)
-                                 if h else "Dateien löschen ist für dich nicht freigegeben (Einstellungen › Benutzer & Rechte › Rechte).")
-            d.execute("UPDATE dateien SET weg=1, weg_am=? WHERE id=?", (jetzt(), fid))
+                raise Fehler(403, ZU_TEXT if u == "zu" else "Den Anhang hat jemand anders hochgeladen. Du kannst die Löschung beantragen." if u == "antrag"
+                             else "Löschen darfst du nur eigene Fotos, bis %s nach dem Hochladen (Einstellungen › Benutzer & Rechte › Rechte)." % fotofrist_text(h)
+                             if h else "Dateien löschen ist für dich nicht freigegeben (Einstellungen › Benutzer & Rechte › Rechte).")
+            with schreib_sperre:
+                datei_weg(d, r, ich["name"])
+                antraege_schliessen(d, "angenommen", ich["name"], ziel=fid)
             verlauf(ich["name"], "Datei gelöscht", r["name"])
             return self.antwort(200, {"ok": True})
         raise Fehler(405, "Nicht erlaubt.")

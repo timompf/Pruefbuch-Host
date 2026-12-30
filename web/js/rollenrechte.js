@@ -39,6 +39,8 @@ export const FOTOFRIST_STD = [0, 1, 4, 24, 72, 168];
 export const FOTOFRIST_VORGABE = 24;
 export const fotofristText = h => !h ? 'nie' : h < 24 ? `${h} Stunde${h === 1 ? '' : 'n'}` : h === 24 ? '1 Tag' : `${h / 24} Tage`;
 const fotoOk = h => Number.isInteger(h) && FOTOFRIST_STD.includes(h);
+/** Im laufenden Auftrag Anhänge und Dokumente löschen (30.12.2026); ohne Wert: alle mit dem Recht „dateien“, sonst eigene */
+export const ANHAENGE = { alle: 'alle', eigene: 'eigene, andere auf Antrag', keine: 'nichts' };
 /** Sperrfrist je Rolle bzw. Konto (Tage ohne Kontakt zum Server; 0 = unbegrenzt); ohne Wert gilt die allgemeine Vorgabe bzw. die des Geräts */
 export const SPERRFRIST_TAGE = [0, 1, 3, 7, 14, 30, 60, 90];
 const sperrOk = t => Number.isInteger(t) && SPERRFRIST_TAGE.includes(t);
@@ -86,6 +88,7 @@ export function vorgabe(rolle, einstellung = null) {
     sperrfrist: sperrOk(e?.sperrfrist) ? e.sperrfrist : null,
     termine: e?.termine in TERMINE ? e.termine : v.termine,
     fotofrist: fotoOk(e?.fotofrist) ? e.fotofrist : FOTOFRIST_VORGABE,
+    anhaenge: e?.anhaenge in ANHAENGE ? e.anhaenge : '',
   };
 }
 /** Gespeicherte Liste je Hersteller bzw. Fabrikat auf dem heutigen Stand (für den Rechte-Dialog) */
@@ -144,6 +147,13 @@ export function termineRecht(ich, einstellung = null) {
 export function fotofrist(ich, einstellung = null) {
   const k = ich?.rechte?.fotofrist;
   return fotoOk(k) ? k : vorgabe(ich?.rolle, einstellung).fotofrist;
+}
+/** Im laufenden Auftrag löschen: 'alle' | 'eigene' | 'keine' (Konto vor Rolle; ohne Wert alle mit dem Recht „dateien“, bei Dokumenten auch mit „Dokumente löschen“) – wie anhaenge_recht in server.py */
+export function anhaengeRecht(ich, einstellung = null, dok = false) {
+  if (stufeVon(ich?.rolle) >= 3) return 'alle';
+  if (stufeVon(ich?.rolle) < 1) return 'keine';
+  const k = ich?.rechte?.anhaenge;
+  return k in ANHAENGE ? k : vorgabe(ich?.rolle, einstellung).anhaenge || (darfVerw(ich, 'dateien', einstellung) || dok && darfDok(ich, 'dok_loeschen', einstellung) ? 'alle' : 'eigene');
 }
 /** Namen eines Felds (Text mit Kommas oder Liste) als Schlüssel; schl = Schlüsselfunktion (personen.js bzw. stamm.py) */
 export const namenVon = (v, schl) => [].concat(v ?? []).flatMap(x => String(x ?? '').split(',')).map(x => schl(x.trim())).filter(Boolean);

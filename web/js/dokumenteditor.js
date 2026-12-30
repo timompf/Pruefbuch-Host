@@ -5,6 +5,7 @@ import { anleitungLink } from './wiki.js';
 import * as RA from './rahmen.js';
 import { S, hol, liste, speichere, loesche, api, dateiUrl, dateiAblegen, dateienListe } from './speicher.js';
 import * as F from './fach.js';
+import { PROTOKOLL_ARTEN } from './loeschregeln.js';
 import * as D from './dokument.js';
 import * as G from './signatur.js';
 import * as DS from './dokstand.js';
@@ -49,7 +50,7 @@ export function kopfVon(a, auftrag = null, art = '') {
 }
 // ---------------------------------------------------------------- Lastenheft 16.12.2026 (2.6, E): Siegel, Unterschrift je Rolle (us_<schlüssel>), Nachholen, PDF ersetzen
 /** Protokolle: Fertigstellen fragt nach der Unterschrift; Verzeichnisse, Steuermatrix, Blockschaltbild und Pläne nicht */
-export const PROTOKOLL_ARTEN = ['ibnprotokoll', 'schallmessung', 'uebergabe', 'unterweisung', 'abnahme', 'maengelbericht', 'pruefprotokoll'];
+export { PROTOKOLL_ARTEN };
 const rollenDes = d => [...new Set((d.bloecke || []).filter(b => b.art === 'unterschrift').flatMap(b => b.rollen || ['Errichter', 'Betreiber']))];
 export const istProtokoll = d => PROTOKOLL_ARTEN.includes(d.art) || (d.art === 'frei' && rollenDes(d).length > 0);
 /** Feldschlüssel je Rolle: us_errichter, us_betreiber … */
