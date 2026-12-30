@@ -347,6 +347,8 @@ def host_hub(h, m, t, q, ich):
         if ich["hub_art"] != "status":      # Mail-Einstellungen ohne Passwort (es verlässt den Server nicht), nur mit dem Daten-Kennwort
             km = d.execute("SELECT d FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
             aus["kontomail"] = {"d": km["d"]} if km else None
+            allg = S.mail_allgemein(d)[0]             # allgemeines Postfach: nur Adresse und Name; gesendet wird über den Server (/api/hub/mail)
+            aus["mail_allgemein"] = {"absender": allg["absender"], "absender_name": allg.get("absender_name") or ""} if allg else None
         return h.antwort(200, aus)
     if a == "token_neu" and m == "POST":      # Bestand aus 1.5.1 bzw. Tausch: neues Status- und Daten-Kennwort (das alte gilt bis zur ersten Verwendung der neuen)
         if ich["hub_art"] == "status":
@@ -404,6 +406,8 @@ def host_hub(h, m, t, q, ich):
                 d.execute("INSERT INTO mailversand(anlage,zeit,wer,an,betreff,anhaenge,dateien,status) VALUES(?,?,?,?,?,?,?,?)",
                           tuple(str(v.get(k) or "")[:4000] for k in ("anlage", "zeit", "wer", "an", "betreff", "anhaenge", "dateien", "status")))
         return h.antwort(200, {"ok": True})
+    if a == "mail" and m == "POST":           # Mail des Geräts über das allgemeine Postfach senden
+        return h.antwort(200, S.mail_vom_geraet(d, ich, h.json_body(48 * 1048576)))
     if a == "kontomail" and m == "POST":
         x = h.json_body(65536)
         if x.get("d") is None:
@@ -1565,6 +1569,8 @@ def stamm_holen(timeout=20):
                     d.execute("INSERT INTO kontomail(benutzer,d,pw) VALUES(?,?,'')", (x["gebunden"], km["d"]))      # Passwort des Mail-Kontos gibt man am Gerät einmal selbst ein
                 else:
                     d.execute("DELETE FROM g_kontomail WHERE benutzer=?", (x.get("gebunden") or "",))
+            if "mail_allgemein" in x:
+                m_setz("hub_mail_allgemein", json.dumps(x.get("mail_allgemein") or {}))
             m_setz("hub_cfg", json.dumps(x.get("cfg") or {}))
             m_setz("hub_gebunden", x.get("gebunden") or "")
             m_setz("hub_name", x.get("geraet") or m_hol("hub_name"))

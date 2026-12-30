@@ -6,6 +6,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 ## In Arbeit
 - Gesamtprüfung Sicherheit, Effizienz, Fehler, Betrieb (30.12.2026): Korrekturen in kleinen Pull Requests, Branches `claude/project-thread-k5f998-…` – **Claude**
 - Sitzungen enden am Server nach der Vorgabe „Automatisch abmelden“ (30.12.2026): umgesetzt, Durchsicht – **Timon**. Branch `claude/project-thread-k5f998-sitzung` – **Claude**.
+- Allgemeines Mail-Postfach durch den Administrator, Blindkopie an die eigene Adresse (30.12.2026): umgesetzt, Durchsicht – **Timon**. Branch `claude/project-thread-k5f998-mailpostfach` (baut auf `claude/project-thread-k5f998-mailkennwort` auf) – **Claude**. Geräte senden über den Server, das Kennwort bleibt dort (Wahl des Auftraggebers vom 30.12.2026). Nicht geprüft: echter Mailserver.
 - Kennwort des Mail-Kontos am Server verschlüsselt ablegen (30.12.2026): umgesetzt, Durchsicht – **Timon**. Branch `claude/project-thread-k5f998-mailkennwort` – **Claude**. Danach: Hinweis auf `daten/mail.schluessel` in die Anleitung zum Wiederherstellen aufnehmen, sobald diese in `main` ist.
 - Rechte am Datenordner unter Linux und macOS nur für das eigene Konto (30.12.2026): umgesetzt, Durchsicht – **Timon**. Branch `claude/project-thread-k5f998-dateirechte` – **Claude**.
 - Grenzen für Importdateien am Server: 100 MB, XML höchstens 100 Ebenen und 2 000 000 Elemente, bemessen an Anlagen mit 16 000 Meldern (30.12.2026): umgesetzt, Durchsicht – **Timon**. Branch `claude/project-thread-k5f998-importgrenze` – **Claude**.
