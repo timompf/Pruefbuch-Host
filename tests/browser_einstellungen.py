@@ -67,7 +67,7 @@ try:
             for h in pg.evaluate("[...document.querySelectorAll('#ein-abschnitte a')].map(a => a.getAttribute('href'))") or ["#/einstellungen/" + k]:
                 geh(pg, h); pg.wait_for_timeout(300); n += 1; u = pg.evaluate("document.documentElement.scrollWidth - innerWidth")
                 if u > 1 or pg.fehler: L.pruefe(False, "Handy: %s" % h, [u, pg.fehler])
-        L.pruefe(n == 22 and not pg.fehler, "alle 22 Seiten am Handy ohne Überbreite und Fehler", [n, pg.fehler])
+        L.pruefe(n == 23 and not pg.fehler, "alle 23 Seiten am Handy ohne Überbreite und Fehler", [n, pg.fehler])
         # reine Funktionen: Rechte je Abschnitt, gekoppeltes Gerät, alte Adressen
         r = pg.evaluate("""async () => { const m = await import('/js/einstellungen.js');
           const n = (f, g) => m.einstellungenReiter(f, g).map(t => t[1]), a = (f, g, k) => m.einstellungenAbschnitte(m.einstellungenReiter(f, g).find(t => t[0] === k), f, g).map(x => x[1]);
