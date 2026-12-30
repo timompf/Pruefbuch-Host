@@ -3,7 +3,17 @@
 Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste Version oben.
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
-## Unveröffentlicht
+## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
+
+**Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.
+
+Vor und nach dem Aktualisieren wichtig:
+- **Neue Passwörter brauchen 12 Zeichen.** Bestehende gelten weiter.
+- **Beim Umzug des Servers** auch `daten/mail.schluessel` mitnehmen; ohne die Datei gibt jeder sein Mail-Kennwort neu ein.
+- **Gelöschtes:** In der ersten Nacht kommt auch früher Gelöschtes ins Archiv. Endgültig gelöscht wird nur nach Bestätigung durch einen Administrator.
+- **Serverprotokoll:** Anmeldungen, die älter als 90 Tage sind, und andere Einträge, die älter als 2 Jahre sind, löscht der Server in der ersten Nacht. Wer sie länger braucht, stellt noch am Tag der Aktualisierung unter „Aufbewahrung“ eine längere Frist ein oder speichert sie im Serverprotokoll als CSV.
+- **Einstellungen › Server & Sicherung** hat sieben Seiten: Zustand, Sicherung, Papierkorb, Archiv, Aufbewahrung, Mail-Postfach, Serverprotokoll.
+
 - **Wartungsfelder: Datum in einer Zeile.** Das Datum im Feld („30.12.“) bricht nicht mehr um – in der Übersicht (Tabelle, Karten am Handy, Liste „Nebeneinander“) und auf Kunden- und Objektseite. In der Liste „Nebeneinander“ wird die Beschriftung („Mai–Aug“, „1. Halbjahr“) nicht mehr gekürzt. Die Ziffern im Datum sind gleich breit, jedes Datum braucht also denselben Platz; die Felder sind nie schmaler als ihr Inhalt und in jeder Zeile gleich breit, ob ein Datum darin steht oder nicht. In den Karten stehen Mängel und Aufträge weiter in jeder Karte an derselben Stelle (`web/app.css`, `tests/browser_wartungsfeld.py`, Plan `docs/superpowers/plans/2026-12-30-wartungsfeld-datum-plan.md`).
 
 - **PDF-Erzeugung am Server:** Der Wandler (Chrome, Edge, Chromium) bekommt das Dokument jetzt über eine eigene Adresse auf dem Server selbst, mit festen Regeln für die ganze Seite: Sie zeigt nur, was im Dokument steht, und lädt nichts nach. Das gilt auch für Protokolle im Mail-Anhang. Der Wandler fragt dabei nicht mehr im Internet nach eigenen Aktualisierungen (`lib/pdfwandler.py`).
@@ -22,12 +32,12 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Hinweis nach der Anmeldung:** „Fehlversuche mit deinem Anmeldenamen“ mit Anzahl, Zeit und Adresse.
 - **Neue Passwörter ab 12 Zeichen**, ohne häufige Passwörter und ohne den eigenen Namen. Bestehende gelten weiter. Mit `"passwortregeln": "einfach"` in `einstellungen.json` gelten die bisherigen 8 Zeichen (`lib/passwortregeln.py`). Hilfe: „Anmelden: Passwort, Fehlversuche und Sperre“.
 - Tests: `tests/anmeldeschutz_test.py`, `tests/passwortregeln_test.py`, `tests/server_test_anmeldeschutz.py`, `tests/browser_anmeldeschutz.py`; Testserver laufen mit den einfachen Passwortregeln.
-- **Serverprotokoll:** Einstellungen › Server & Sicherung hat zwei Abschnitte. „Serverprotokoll“ ersetzt den bisherigen Verlauf und zeigt Anmeldungen, Konten und Rechte, Geräte, Einstellungen, Importe, Gelöschtes und den Server, bei Änderungen mit vorher und nachher. Filter nach Zeitraum, Bereich und Person, Suche ab 2 Zeichen, „Als CSV speichern“ (`lib/protokoll.py`, `server.py`, `lib/kopplung.py`, `web/js/serverprotokoll.js`, `web/js/einstellungen.js`).
+- **Serverprotokoll:** „Serverprotokoll“ unter Einstellungen › Server & Sicherung ersetzt den bisherigen Verlauf und zeigt Anmeldungen, Konten und Rechte, Geräte, Einstellungen, Importe, Gelöschtes und den Server, bei Änderungen mit vorher und nachher. Filter nach Zeitraum, Bereich und Person, Suche ab 2 Zeichen, „Als CSV speichern“ (`lib/protokoll.py`, `server.py`, `lib/kopplung.py`, `web/js/serverprotokoll.js`, `web/js/einstellungen.js`).
 - **Aufbewahrung:** Anmeldungen 90 Tage, alles andere 2 Jahre; Administratoren stellen das unter „Aufbewahrung“ ein. **Nach dem Update löscht der Server in der ersten Nacht Anmeldeeinträge, die älter als 90 Tage sind.**
 - **Neues Recht „Serverprotokoll ansehen“:** mitgeliefert nur für Administratoren, einstellbar je Rolle und Konto (`web/js/rollenrechte.js`). Hilfe: „Serverprotokoll: wer hat was verwaltet?“ (`web/wiki.json`).
 - Gesendete Mails stehen im Protokoll mit Betreff und Anzahl der Empfänger; die Adressen stehen weiter im Versandnachweis der Anlage.
 - Tests: `tests/protokoll_test.py`, `tests/server_test_protokoll.py`, `tests/browser_serverprotokoll.py`.
-- **Anmeldung:** Fehlversuche werden an einer Stelle gezählt; das Entsperren per Fingerabdruck oder Gesicht zählt mit. Die Sperre bleibt: fünf Fehlversuche, dann eine Minute (`server.py`).
+- **Anmeldung:** Fehlversuche werden an einer Stelle gezählt; das Entsperren per Fingerabdruck oder Gesicht zählt mit (`server.py`).
 - **Verbindungen:** Ungenutzte offene Verbindungen schließt der Server nach 30 Sekunden (einstellbar: `wartezeit_kopf` in `einstellungen.json`). Hochladen und Herunterladen großer Dateien über langsame Leitungen bleiben wie bisher möglich (`server.py`).
 - Tests: `tests/server_test_anmeldung.py`.
 
@@ -106,8 +116,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Automatisches Abmelden** greift bei der Rückkehr in die App oder zum Browser sofort (`web/js/app.js`).
 - **App geschlossen heißt abgemeldet:** Beim Schließen der Android-App verschließt sie die Daten; nach jedem Neustart des Gerätedienstes ist eine neue Anmeldung nötig (`lib/kopplung.py`, `server.py`).
 
-### „Server & Sicherung“ in sechs Seiten aufgeteilt (30.12.2026)
-- **Je Seite ein Thema:** Zustand (mit Updates), Sicherung, Papierkorb, Archiv, Aufbewahrung und Serverprotokoll statt einer langen Seite. Die sechs Punkte der Einstellungen bleiben, alte Links führen weiter ans Ziel.
+### „Server & Sicherung“ in sieben Seiten aufgeteilt (30.12.2026)
+- **Je Seite ein Thema:** Zustand (mit Updates), Sicherung, Papierkorb, Archiv, Aufbewahrung, Mail-Postfach und Serverprotokoll statt einer langen Seite. Die sechs Punkte der Einstellungen bleiben, alte Links führen weiter ans Ziel.
 - **Aufbewahrung:** alle Fristen für Papierkorb, Archiv und endgültiges Löschen stehen beieinander.
 - Der Hinweis in „Mein Bereich“ führt direkt ins Archiv.
 - **Behoben – Anhänge:** „Zur Liste“, „Zum Plan“ und „Zum Schaltbild“ reagierten gleich nach dem Auswerten manchmal nicht, wenn eine ältere Abfrage verspätet ankam (`web/js/anhaengeui.js`, Test `browser_anhaenge`).
