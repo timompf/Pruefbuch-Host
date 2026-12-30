@@ -74,7 +74,8 @@ try:
         auf(pg); neu(pg, dat("Grundriss EG.png", lies("plan_bild.png"), "image/png"), dat("Schema.json", lies("buildwatch_blockschaltbild.json")))
         L.pruefe([karte(pg, n).locator("[data-ah=ausw]").get_attribute("aria-checked") for n in ("Grundriss", "Schema")] == ["true", "true"], "Plan und BuildWatch: Auswerten vorgewählt")
         ok(pg); warte(pg, "document.querySelectorAll('#ah-liste .marke.gruen').length === 3 || document.querySelector('dialog[open]')", 90000)
-        while pg.locator("dialog[open]").count(): pg.locator(D + "footer [data-zu]").last.click(); pg.wait_for_timeout(300)
+        # Das Fortschrittsfenster schließt sich selbst: in einem Zug suchen und schließen, sonst verschwindet der Knopf vor dem Klick
+        while pg.evaluate("(() => { const k = [...document.querySelectorAll('dialog[open] footer [data-zu]')].at(-1); k?.click(); return !!k || !!document.querySelector('dialog[open]'); })()"): pg.wait_for_timeout(300)
         expect(pg.locator("#ah-liste .marke.gruen")).to_have_count(3, timeout=60000)
         PL = liste(pg, "plan"); L.pruefe([(x["name"], x["anlage"], x.get("objekt")) for x in PL] == [("Grundriss EG", "a1", "o1")] and len(PL[0]["seiten"]) == 1, "Plan steht unter „Pläne“", PL)
         DK = [d for d in liste(pg, "dokument") if d["art"] == "blockschaltbild"]; L.pruefe(len(DK) == 1 and DK[0]["auftrag"] == "au1" and DK[0]["bild"]["knoten"], "änderbares Blockschaltbild im Auftrag", len(DK)); bild(pg, "1-anhaenge-pc")
