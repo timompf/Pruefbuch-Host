@@ -1243,7 +1243,7 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
 .an-apf{flex:none;display:grid;color:var(--mut);transition:transform .12s ease}.an-anl[aria-expanded=true] .an-apf{transform:rotate(90deg)}
 .an-aname{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.25}.an-aname small{display:block;font-weight:400;font-size:.8rem;color:var(--mut)}.an-aname small.fertig{color:var(--gruen);font-weight:600}
 .an-plus{flex:none;width:34px;border:0;border-left:1px solid var(--linie);background:none;color:var(--akzent);font:inherit;font-size:1.05rem;cursor:pointer}.an-anl:hover,.an-plus:hover{background:color-mix(in srgb,var(--text) 6%,transparent)}
-.an-schritte{padding:4px}.an-leer{margin:0;padding:6px 8px;color:var(--mut);font-size:.88rem}
+.an-schritte{padding:4px}.an-gruppe.hier>.an-kopf:has([aria-current=page]){background:none}.an-leer{margin:0;padding:6px 8px;color:var(--mut);font-size:.88rem}
 @media (prefers-reduced-motion:reduce){.an-apf{transition:none}}
 @media (max-width:820px),(max-width:960px) and (max-height:480px){
   .auftragsseite.mit-nav{grid-template-columns:minmax(0,1fr);gap:0}
@@ -1774,7 +1774,7 @@ table.k-auftrag.zeilen{border:1px solid var(--linie);border-radius:var(--radius)
 #ab-liste li.ok i{font-style:normal;color:var(--gruen)}#ab-erledigt{margin-top:12px}#ab-erledigt>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--mut)}
 #ab-aktionen{justify-content:space-between}
 /* Notizen beim Auftrag */
-.nz-ziel{display:flex;align-items:center;gap:8px}.nz-ziel select{min-height:44px;max-width:100%;min-width:0}.an-abschnitte .nz-zahl{margin-left:6px}
+.nz-ziel{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}.nz-ziel select{flex:1 1 auto;min-height:44px;max-width:100%;min-width:0;width:auto}.an-abschnitte .nz-zahl{margin-left:6px}
 /* Stunden und Material am Handy: eine Buchung ist eine Zeile */
 .bu-kopf{text-align:right;margin:2px 0 0}.bu-zeilen{list-style:none;margin:0;padding:0}.bu-zeilen>li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--linie)}
 .bu-auf{flex:1;min-width:0;min-height:52px;padding:6px 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}.bu-auf>b,.bu-auf>small{display:block;overflow-wrap:anywhere}.bu-auf>b{font-weight:600}.bu-menge{white-space:nowrap}
@@ -1791,7 +1791,7 @@ table.k-auftrag.zeilen{border:1px solid var(--linie);border-radius:var(--radius)
   table.zeilen thead{display:none}table.zeilen,table.zeilen>tbody{display:block}table.zeilen>tbody>tr{display:grid}table.zeilen>tbody>tr>td{border:0;padding:0}table.zeilen td.leerwert{display:none!important}
   table.k-phasen.zeilen>tbody>tr{grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:6px 0;border-top:1px solid var(--linie);min-height:48px;box-sizing:border-box}table.k-phasen.zeilen>tbody>tr:first-child{border-top:0}
   table.k-phasen.zeilen>tbody>tr>td{grid-column:1/-1;font-size:.86rem;color:var(--mut)}table.k-phasen.zeilen>tbody>tr>td:first-child{grid-column:1;grid-row:1;font-size:1rem}table.k-phasen.zeilen>tbody>tr>td:has(>.marke){grid-column:2;grid-row:1}
-  table.k-phasen.zeilen tr.jetzt{box-shadow:inset 3px 0 0 var(--blau);padding-left:10px}table.k-phasen.zeilen tr.jetzt>td{background:none}table.k-phasen.zeilen tr.jetzt>td:first-child{box-shadow:none}table.k-phasen td>a{padding:6px 0}
+  table.k-phasen.zeilen tr.jetzt{box-shadow:inset 3px 0 0 var(--blau);padding-left:10px}table.k-phasen.zeilen tr.jetzt>td{background:none}table.k-phasen.zeilen tr.jetzt>td:first-child{box-shadow:none}table.k-phasen td>a{padding:11px 0}
   table.k-auftrag.zeilen{background:none;border:0}table.k-auftrag.zeilen>tbody>tr{grid-template-columns:minmax(0,1fr) auto 44px;grid-template-areas:"t s m" "p p p" "d d d";gap:2px 8px;align-items:center;margin:0 0 8px;padding:8px 8px 8px 12px;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius)}
   .za-titel{grid-area:t}.za-stand{grid-area:s}.za-mehr{grid-area:m;width:auto}.za-schritt{grid-area:p;font-size:.92rem}.za-tech{display:none}
   table.k-auftrag.zeilen>tbody>tr>.za-termin,table.k-auftrag.zeilen>tbody>tr>.za-frist{font-size:.86rem;color:var(--mut);grid-row:3}.za-termin{grid-column:1}.za-frist{grid-column:2/-1}.za-termin::before{content:"Termin "}.za-frist::before{content:"Frist "}
@@ -1803,11 +1803,11 @@ table.k-auftrag.zeilen{border:1px solid var(--linie);border-radius:var(--radius)
 #ab-erledigt>summary,.bu-fahrt>summary,#au-details>summary{list-style:none}#ab-erledigt>summary::-webkit-details-marker,.bu-fahrt>summary::-webkit-details-marker,#au-details>summary::-webkit-details-marker{display:none}
 #au-anlagen .b{white-space:nowrap;overflow-wrap:normal}
 /* Übersicht mit mehreren Anlagen: je Anlage eine Karte mit eigenem Kopf */
-.au-gliederung .titelzeile{margin:4px 0 8px}.au-anlage{padding-top:0;overflow:hidden}
+.au-anlage>.leer{margin:0;padding:4px 0 6px}.au-gliederung .titelzeile{margin:4px 0 8px}.au-anlage{padding-top:0;overflow:hidden}
 .au-akopf{display:flex;justify-content:space-between;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:0 calc(-1*var(--kp,16px)) 6px;padding:10px var(--kp,16px);background:var(--grau-h);border-bottom:1px solid var(--linie)}
 .au-akopf>div:first-child{flex:1 1 220px;min-width:0}.au-akopf h4{margin:0;font-size:1.08rem;overflow-wrap:anywhere}.au-akopf small{display:block}.au-akopf .knopfreihe{margin:0;flex-wrap:nowrap}
 .au-gliederung table.k-phasen{table-layout:fixed}.au-gliederung table.k-phasen th:nth-child(1){width:42%}.au-gliederung table.k-phasen th:nth-child(2){width:16%}.au-gliederung table.k-phasen th:nth-child(3){width:20%}
-@media(max-width:700px){.au-akopf{--kp:var(--a3)}.au-akopf .b,.au-gliederung .titelzeile .b{min-height:44px;min-width:44px}}
+@media(max-width:700px){.ja-anlage h3 a,.ja-anlage dd a{display:inline-block;padding:12px 0}.ja-anlage dd br{display:none}.ja-anlage dd a{display:block}.au-akopf{--kp:var(--a3)}.au-akopf h4 a{display:block;padding:11px 0;margin:-11px 0}.au-akopf [data-a=auAnlageWeg]{flex:0 0 44px}.au-dateien a{display:inline-block;padding:13px 2px}.kf-marke.kf-kopf{min-height:44px}.phasenkopf .kennzahlen .kz{min-height:44px;align-items:center}.au-akopf .b,.au-gliederung .titelzeile .b{min-height:44px;min-width:44px}}
 @media (max-width:700px),(max-width:960px) and (max-height:480px){.pp-wahl{flex-flow:row wrap}.pp-wahl>select{flex:1 1 0;width:0}.pp-wahl>.pp-stand{flex:1 1 100%}.pp-hier{display:inline}.pp-wahl>.pp-pfeil{order:0}.phasenkopf.kompakt .pk-info{display:none}}
 /* Prüfung der Oberfläche 29.12.2026: Schließen im Dialog und Marken mit Verweis am Handy gut antippbar */
 @media (max-width:700px),(max-width:960px) and (max-height:480px){dialog.dlg header{padding-block:6px}dialog.dlg header .x{min-width:44px;min-height:44px;margin-right:-10px}a.marke:not(.kopf a){display:inline-block;padding-top:5px;padding-bottom:5px}}

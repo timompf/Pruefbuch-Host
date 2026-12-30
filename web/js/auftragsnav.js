@@ -52,7 +52,7 @@ export function wahlNachfuehren(w, offenVon, stand, wort) {
  *  abschnitt: geöffneter Abschnitt der Phase; reiter: geöffneter Reiter in Auftrag/Arbeiten; abschnitteVon(vorgangId) → { haupt, mehr }; offenVon(vorgangId, abschnitt) → offene Punkte oder null;
  *  letzterVon(vorgangId, abschnitt) → [schlüssel, name] des letzten Schritts, wenn der Abschnitt selbst mehrere hat: dorthin führt das Blättern rückwärts;
  *  namen: Abschnittsnamen; hatDoku: Kette hat den Schritt „Dokumentation“; einzel: interner Auftrag mit einem Vorgang; mitAnlagen: mehrere Anlagen → Abschnitt „Je Anlage“; notizen: Anzahl am Punkt „Notizen“ (steht beim Auftrag, nicht in den Schritten; Auftraggeber 29.12.2026).
- *  anlagen: [{ id, name, fremd }] in der Reihenfolge des Auftrags: Bei mehreren stehen die Schritte je Anlage zusammen (Auftraggeber 30.12.2026), davor und danach, was für den ganzen Auftrag gilt.
+ *  anlagen: [{ id, name, kurz, fremd, fehlt }] in der Reihenfolge des Auftrags: Bei mehreren stehen die Schritte je Anlage zusammen (Auftraggeber 30.12.2026), davor und danach, was für den ganzen Auftrag gilt.
  *  → [{ key, name, href, stand, art, zeichen, aktiv, liste, abschnitte: [{ k, name, href, neben, aktiv, attr, offen }] }] */
 export function gruppen({ auId = '', kette = [], aktiv = '', abschnitt = '', reiter = '', abschnitteVon = () => null, offenVon = () => null, letzterVon = () => null, namen = {}, hatDoku = false, einzel = false, mitAnlagen = false, notizen = 0, anlagen = [] } = {}) {
   const basis = `#/auftrag/${auId}`, G = [];
@@ -93,8 +93,8 @@ export function bloecke(G, anlagen = []) {
   const ende = G.findIndex(g => g.art === 'doku' || g.art === 'abschluss'), z = ende < 0 ? G.length : ende;
   return [block(null, G.slice(0, z).filter(g => !g.anlage)), ...anlagen.map(a => block(a, G.filter(g => g.anlage === a.id))), block(null, G.slice(z).filter(g => !g.anlage))].filter(b => b.anlage || b.gruppen.length);
 }
-/** Block einer Anlage aufgeklappt? Gemerktes gewinnt; sonst bis drei Anlagen alle, ab vier nur die mit dem geöffneten Schritt */
-export const blockOffen = (b, merk = {}, anzahl = 0) => typeof merk?.['anl-' + b.anlage.id] === 'boolean' ? merk['anl-' + b.anlage.id] : anzahl <= 3 || b.gruppen.some(g => g.aktiv);
+/** Block einer Anlage aufgeklappt? Gemerktes gewinnt; sonst bis drei Anlagen alle, ab vier nur die mit dem geöffneten oder einem begonnenen Schritt */
+export const blockOffen = (b, merk = {}, anzahl = 0) => typeof merk?.['anl-' + b.anlage.id] === 'boolean' ? merk['anl-' + b.anlage.id] : anzahl <= 3 || b.gruppen.some(g => g.aktiv || g.stand === 'laeuft' || g.stand === 'pausiert');
 /** Adressen in Blätter-Reihenfolge (Wischen, „‹ ›“): Abschnitte jeder Gruppe, Gruppen ohne Abschnitte als ein Eintrag */
 export const reihenfolge = G => G.flatMap(g => g.abschnitte.length ? g.abschnitte.map(a => a.href) : [g.href]);
 /** Aufgeklappt? Gemerkter Zustand des Geräts, sonst nur die geöffnete Gruppe */
@@ -130,9 +130,9 @@ export function html({ gruppen: G = [], merk = {}, neu = false, auId = '', anlag
   };
   const anlage = b => {      // Kopf klappt den Block, „＋“ legt an dieser Anlage einen Schritt an
     const a = b.anlage, auf = blockOffen(b, merk, anlagen.length), lid = `an-anl-${esc(a.id)}`, hier = b.gruppen.some(g => g.aktiv);
-    return `<section class="an-anlage${hier ? ' hier' : ''}" data-anlage="${esc(a.id)}" aria-label="${esc(`Anlage ${a.name}`)}"><div class="an-akopf"><button type="button" class="an-anl" data-a="navAnlage" aria-expanded="${auf}" aria-controls="${lid}" title="${esc(a.name)}"><span class="an-apf" aria-hidden="true">${PFEIL}</span><span class="an-aname">${esc(a.name)}${a.fremd ? '<small>nicht im Auftrag</small>' : ''}${b.alle ? ` <small${b.fertig === b.alle ? ' class="fertig"' : ''}>${b.fertig === b.alle ? '✓ ' : ''}${b.fertig} von ${b.alle} fertig</small>` : ''}</span></button>`
-      + `${neu && !a.fremd ? `<button type="button" class="an-plus" data-a="auVorgang" data-au="${esc(auId)}" data-anlage="${esc(a.id)}" aria-label="${esc(`Schritt anlegen: ${a.name}`)}" title="Schritt an dieser Anlage anlegen">＋</button>` : ''}</div>`
-      + `<div class="an-schritte" id="${lid}"${auf ? '' : ' hidden'}>${b.gruppen.map(gruppe).join('') || '<p class="an-leer">Noch kein Schritt</p>'}</div></section>`;
+    return `<div role="group" class="an-anlage${hier ? ' hier' : ''}" data-anlage="${esc(a.id)}" data-kurz="${esc(a.kurz || a.name)}" aria-label="${esc(`Anlage ${a.name}`)}"><div class="an-akopf"><button type="button" class="an-anl" data-a="navAnlage" aria-expanded="${auf}" aria-controls="${lid}" title="${esc(a.name)}"><span class="an-apf" aria-hidden="true">${PFEIL}</span><span class="an-aname">${esc(a.name)}${a.fremd ? '<small>nicht im Auftrag</small>' : ''}${b.alle ? ` <small${b.fertig === b.alle ? ' class="fertig"' : ''}>${b.fertig === b.alle ? '✓ ' : ''}${b.fertig} von ${b.alle} fertig</small>` : ''}</span></button>`
+      + `${neu && !a.fremd && !a.fehlt ? `<button type="button" class="an-plus" data-a="auVorgang" data-au="${esc(auId)}" data-anlage="${esc(a.id)}" aria-label="${esc(`Schritt anlegen: ${a.name}`)}" title="Schritt an dieser Anlage anlegen">＋</button>` : ''}</div>`
+      + `<div class="an-schritte" id="${lid}"${auf ? '' : ' hidden'}>${b.gruppen.map(gruppe).join('') || '<p class="an-leer">Noch kein Schritt</p>'}</div></div>`;
   };
   const teile = bloecke(G, anlagen).map(b => b.anlage ? anlage(b) : b.gruppen.map(gruppe).join('')).join('');
   // Handy (Rückmeldung 20.12.2026): die ganze Zeile ist der Knopf – Symbol „Seitenleiste“ (kein zweites ☰ neben dem Hauptmenü), wo man ist, Pfeil

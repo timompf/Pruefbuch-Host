@@ -24,7 +24,7 @@ export const ABSCHNITTE = [];
 /** Mehrere Anlagen (30.12.2026): die Übersicht zeigt je Anlage eine eigene Karte; hier Techniker und Knöpfe dafür */
 export function anlageKopf(au, aid) {
   AUID = au.id; const { zuwEd, neuS } = anlagenRechte(au);
-  return { techniker: technikerZeile(ZW.fuerAnlage(au, aid)).replace(/^<br>/, ''), knoepfe: `${neuS ? `<button class="b klein" data-a="auVorgang" data-au="${esc(au.id)}" data-anlage="${esc(aid)}" title="Schritt an dieser Anlage anlegen">＋ Schritt</button>` : ''}${zuwEd ? `<button class="b klein" data-a="auAnlageTechniker" data-id="${esc(aid)}" title="Techniker dieser Anlage zuweisen">Techniker</button><button class="b klein" data-a="auAnlageWeg" data-id="${esc(aid)}" title="Anlage aus dem Auftrag entfernen" aria-label="Anlage aus dem Auftrag entfernen">×</button>` : ''}` };
+  return { techniker: technikerZeile(ZW.fuerAnlage(au, aid)).replace(/^<br>/, ''), knoepfe: `${neuS && hol(aid) ? `<button class="b klein" data-a="auVorgang" data-au="${esc(au.id)}" data-anlage="${esc(aid)}" title="Schritt an dieser Anlage anlegen">＋ Schritt</button>` : ''}${zuwEd ? `<button class="b klein" data-a="auAnlageTechniker" data-id="${esc(aid)}" title="Techniker dieser Anlage zuweisen">Techniker</button><button class="b klein" data-a="auAnlageWeg" data-id="${esc(aid)}" title="Anlage aus dem Auftrag entfernen" aria-label="Anlage aus dem Auftrag entfernen">×</button>` : ''}` };
 }
 export const anlageNeuKnopf = au => anlagenRechte(au).anEd ? '<button class="b klein" data-a="auAnlageNeu">＋ Anlage</button>' : '';
 /** Wie am Server: Anlagen ändert, wer Aufträge ändern darf */

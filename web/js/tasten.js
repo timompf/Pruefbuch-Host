@@ -21,7 +21,7 @@ function bauen() {
 const name = n => {
   if (n.eintrag.dataset.name) return n.eintrag.dataset.name;      // Pfeil der Wahl oben
   const g = n.leiste.classList.contains('auftragsnav') && n.eintrag.closest('.an-gruppe');
-  const anl = g && g.closest('.an-anlage'), wechselt = anl && !anl.classList.contains('hier') ? anl.querySelector('.an-aname')?.firstChild?.textContent || '' : '';      // andere Anlage desselben Auftrags: ihr Name zuerst
+  const anl = g && g.closest('.an-anlage'), wechselt = anl && !anl.classList.contains('hier') ? anl.dataset.kurz : '';      // andere Anlage desselben Auftrags: ihre Kennung zuerst
   return (wechselt ? wechselt + ': ' : '') + text(g && !g.classList.contains('hier') ? g.querySelector('.al-name') : n.eintrag.querySelector('.ein-name') || n.eintrag);
 };
 const text = e => (e?.textContent || '').replace(/\s+\d+$/, '').replace(/^\d+\.\s*/, '').replace(/\s*(·.*|✓)$/, '').trim();

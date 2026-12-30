@@ -65,7 +65,7 @@ t(N.standText(null) === '' && N.standText(undefined) === '' && N.standText(0) ==
   const B = N.bloecke(M, AL);
   t(B.map(b => (b.anlage?.id || '-') + b.gruppen.length).join() === '-3,b2,r1,x1,l0,-2', 'Blöcke in der Reihenfolge der Anlagen, auch ohne Schritt', B.map(b => [b.anlage?.id, b.gruppen.length]));
   t(B[1].fertig === 1 && B[1].alle === 2 && B[2].fertig === 0, 'Zähler fertiger Schritte je Anlage', B[1]);
-  t(!N.blockOffen(B[1], {}, 4) && N.blockOffen(B[2], {}, 4) && N.blockOffen(B[1], {}, 3) && !N.blockOffen(B[2], { 'anl-r': false }, 4), 'bis drei Anlagen offen, sonst nur die geöffnete; Gemerktes gewinnt');
+  t(!N.blockOffen(B[1], {}, 4) && N.blockOffen({ ...B[1], gruppen: [{ stand: 'pausiert' }] }, {}, 4) && N.blockOffen(B[2], {}, 4) && N.blockOffen(B[1], {}, 3) && !N.blockOffen(B[2], { 'anl-r': false }, 4), 'bis drei Anlagen offen, sonst nur die geöffnete; Gemerktes gewinnt');
   t(N.kopf(M).ort === 'RWA <4712>', 'Kopfzeile nennt die Anlage', N.kopf(M));
   const h = N.html({ gruppen: M, anlagen: AL, neu: true, auId: 'a1' }), n = h.split('id="au-ablauf"')[1];
   t((n.match(/class="an-anlage/g) || []).length === 4 && n.includes('RWA &lt;4712&gt;') && !n.includes('RWA <4712>') && h.split('id="au-ablauf"')[0].includes('RWA &lt;4712&gt;'), 'HTML: ein Block je Anlage, Namen maskiert, Handyzeile mit Anlage');

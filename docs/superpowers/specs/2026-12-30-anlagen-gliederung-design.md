@@ -20,8 +20,8 @@ Karte an Timon mit beiden Wegen am 30.12.2026; bis zu seiner Antwort wird A geba
 Gilt nur, wenn der Auftrag Schritte oder Zuordnungen für mehr als eine Anlage hat. Mit einer Anlage bleibt alles, wie es ist.
 
 **Leiste:** Auftrag · Arbeiten · *je Anlage ein Block* · Dokumentation · Abschluss · „＋ Schritt anlegen“.
-- Kopf des Blocks: Pfeil, Kurzname der Anlage, „1/3“ fertige Schritte, „＋“ für einen Schritt an dieser Anlage. Der Kopf klappt den Block auf und zu.
-- Bis drei Anlagen sind alle offen, ab vier nur die mit dem geöffneten Schritt. Der Zustand wird je Auftrag gemerkt. Wer einen Schritt öffnet, sieht seinen Block offen.
+- Kopf des Blocks: Pfeil, Kurzname der Anlage, „1 von 3 fertig“, „＋“ für einen Schritt an dieser Anlage. Der Kopf klappt den Block auf und zu.
+- Bis drei Anlagen sind alle offen, ab vier nur die mit dem geöffneten oder einem begonnenen Schritt. Der Zustand wird je Auftrag gemerkt. Wer einen Schritt öffnet, sieht seinen Block offen.
 - Reihenfolge der Blöcke wie im Auftrag, darin die Reihenfolge der Schritte. „‹ ›“ und Wischen folgen der Leiste und nennen beim Wechsel die Anlage.
 - Handy: gleiche Leiste in der Schublade; die Zeile oben nennt die Anlage.
 

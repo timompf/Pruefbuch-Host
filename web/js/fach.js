@@ -615,6 +615,8 @@ export const offeneAuftraege = aid => { const f = x => (!aid || auftragHat(x, ai
 /** Anlagen eines Auftrags (seit 1.7.0 mehrere; anlage bleibt die erste) */
 /** Termine, die der Abschluss einer Wartung/Inspektion erledigt: offene Prüfungstermine der Anlage im Quartal – ohne Auftrags- und Serientermine (1.9.0) */
 export const quartalsTermine = (aid, jahr, quartal) => liste('termin', t => t.anlage === aid && !t.erledigt && !t.auftrag && !t.serie && terminMitQuartal(t.art) && +t.jahr === +jahr && +t.quartal === +quartal);
+/** Anlagen eines Auftrags für phasenDesAuftrags: Kennung (Anlagennummer, sonst Name) je Anlage */
+export const anlagenKennung = auId => ({ ids: auftragAnlagen(hol(auId)), name: id => hol(id)?.anr || (hol(id) ? anlageTitel(hol(id), true) : '') });
 export const auftragAnlagen = au => au?.anlagen?.length ? [...au.anlagen] : au?.anlage ? [au.anlage] : [];
 export const auftragHat = (au, aid) => auftragAnlagen(au).includes(aid);
 /** Vorgänge, die mit einem Auftrag verknüpft sind (Prüfungen wie IBN/Meldertausch und Einsätze), nach Datum */
