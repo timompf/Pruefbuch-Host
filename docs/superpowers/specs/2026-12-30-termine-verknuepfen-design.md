@@ -1,6 +1,6 @@
 # Termine von Aufträgen lösen und verknüpfen
 
-Stand 30.12.2026, 16:42 Uhr beauftragt. **Entwurf, Freigabe offen.** ● = Vorschlag dieses Entwurfs. Baut auf `2026-12-30-termine-mehrtaegig-design.md` auf und ersetzt dort „Mehrere Arten“ (`weitereArten`).
+Stand 30.12.2026, 16:42 Uhr beauftragt. **Freigegeben 30.12.2026, 17:22 Uhr.** Plan: `../plans/2026-12-30-termine-verknuepfen.md`. ● = Vorschlag dieses Entwurfs. Baut auf `2026-12-30-termine-mehrtaegig-design.md` auf und ersetzt dort „Mehrere Arten“ (`weitereArten`).
 
 ## Vorgabe
 - Im Termin steht, dass am selben Tag beim selben Objekt oder an derselben Anlage z. B. eine Wartung und ein Auftrag gemacht werden. Was nicht zum Auftrag gehört, taucht im Auftrag nicht auf.
