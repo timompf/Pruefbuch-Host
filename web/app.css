@@ -1451,7 +1451,6 @@ small{font-size:max(.8rem,.85em)}
 :where(.b){justify-content:center;text-align:center}
 /* Auftragsliste: Trennlinie und Hintergrund der Knopfspalte über die ganze Zeilenhöhe */
 table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}table.k-auftrag:not(.karten) td.aktionen>.b{display:flex;width:100%;box-sizing:border-box;margin:0 0 4px}
-/* Vorgang ohne Auftrag: Pfad und Titel stehen im Rahmen, die eingebettete Seite zeigt nur ihre Knöpfe */
 /* Abschluss: Hinweise mit Abstand zu Feldern, Unterschriften und Knöpfen */
 .hinweis+.sigs,.sigs+*,.feld+.hinweis,.plaus+.hinweis,div.hinweis{margin-top:14px}div.hinweis{margin-bottom:14px}
 .hinweis>ul{margin:6px 0}
@@ -1741,7 +1740,7 @@ table.k-auftrag.zeilen{border:1px solid var(--linie);border-radius:var(--radius)
 .za-schritt .heute-kette{white-space:nowrap}.za-schritt .heute-kette>span{font-size:.92rem}.za-termin,.za-frist{white-space:nowrap}.za-mehr{width:44px}
 /* Kopf eines Schritts am PC: eine Zeile */
 @media not all and (max-width:700px){@media not all and (max-width:960px) and (max-height:480px){
-  .phasenkopf{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.phasenkopf .pk-kopf{flex:1 1 20rem;min-width:0;flex-wrap:nowrap}.phasenkopf .pk-kopf>h2{flex:0 1 auto;min-width:0}
+  .phasenkopf{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.phasenkopf .pk-kopf{flex:1 1 20rem;min-width:0;flex-wrap:nowrap}.phasenkopf .pk-kopf>h2{flex:0 1 auto;min-width:min-content;overflow-wrap:normal;hyphens:manual}
   .phasenkopf .pk-info{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem}.phasenkopf .pk-tab{margin-left:0;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .phasenkopf .pk-knoepfe{flex:0 1 auto;flex-wrap:wrap;margin:0;padding:0;border:0}.phasenkopf #ph-kennzahlen{flex:1 1 100%;margin:0}
 }}
@@ -1800,3 +1799,5 @@ textarea.wachs{display:block;width:100%;box-sizing:border-box;min-height:0;resiz
 @media (max-width:1180px),(pointer:coarse){.ck-block table.liste:not(.karten) :is(th,td):nth-child(2){width:10rem}.ck-block table.liste:not(.karten) :is(th,td):nth-child(3){width:10rem}.ck-block table.liste:not(.karten) :is(th,td):nth-child(4){width:11.5rem}}
 table.karten td:has(>textarea.wachs){grid-column:1/-1}
 @media (min-width:701px) and (max-width:820px) and (min-height:481px){.kopf nav{flex-wrap:wrap;overflow:visible}.kopf nav a{padding:8px 6px}}
+/* Handy (30.12.2026): aufklappbare Zeilen und sortierbare Spaltenköpfe in Daumengröße */
+@media (max-width:820px),(max-width:960px) and (max-height:480px){#haupt details>summary{min-height:44px;box-sizing:border-box;align-content:center}#haupt .sortkopf{min-height:44px}}

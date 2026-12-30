@@ -100,8 +100,8 @@ try:
             pg.goto(U.host + "/#/anlage/a1/technik/gruppen"); pg.wait_for_selector("#at-matrix .mkopf .minfo")
             ia = info("#at-matrix", 3); ma = pg.evaluate("() => [...document.querySelectorAll('#at-matrix > .mzeile')].map(z => [Math.round(z.querySelector('.mkopf').getBoundingClientRect().height), Math.round(z.querySelector('.mkopf').getBoundingClientRect().width), Math.round(z.querySelector('.minfo').getBoundingClientRect().left)])")
             L.pruefe(ia[0] == "DKM" and ia[1].endswith("/03") and ia[2] == "2" and len({str(x) for x in ma}) == 1, "Anlagentechnik: derselbe Gruppenkopf (Typ · im Jahr geprüft/von · Ring), feste Größen", [ia, ma])
-            # große Gruppen: Matrix mit der Maus ziehen (drag-and-drop), ohne dass dabei ein Melder angeklickt wird
-            pg.set_viewport_size({"width": 900, "height": 900}); pg.goto(U.host + "/#/pruefung/pw/melder"); pg.wait_for_selector("#pr-matrix.ziehbar .mz")
+            # große Gruppen: Matrix mit der Maus ziehen (drag-and-drop), ohne dass dabei ein Melder angeklickt wird   (1200 px: seit 30.12.2026 steht auch ohne Auftrag die Leiste des Auftrags neben den Prüfschritten)
+            pg.set_viewport_size({"width": 1200, "height": 900}); pg.goto(U.host + "/#/pruefung/pw/melder"); pg.wait_for_selector("#pr-matrix.ziehbar .mz")
             vor = pg.evaluate("() => [...document.querySelectorAll('#pr-matrix .mz.ok')].length"); bx = box(pg, zelle(pg, "2/4"))
             cur = pg.evaluate("() => getComputedStyle(document.querySelector('#pr-matrix .mzellen')).cursor")
             pg.mouse.move(bx["x"] + 10, bx["y"] + 10); pg.mouse.down(); pg.mouse.move(bx["x"] - 150, bx["y"] + 12, steps=6); pg.mouse.up(); ruhe(pg)
@@ -425,9 +425,9 @@ try:
             L.pruefe(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Dokumente" and pg.locator("#haupt [data-zurueck]").count() == 1 and pg.locator("#bsb-svg svg").count() >= 1, "Blockschaltbild der Anlage: Seitenmenü der Anlage, „Dokumente“ aktiv, Zurück-Schaltfläche")
             pg.click("#haupt [data-zurueck]"); warte(pg, "location.hash.startsWith('#/anlage/a1/dokumente')"); L.gut("„← Zurück“ aus dem Blockschaltbild")
             pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg); pg.goto(U.host + "/#/ibn/%s/plaene" % pid); pg.wait_for_selector('[data-plan="%s"]' % PL); pg.click('[data-plan="%s"]' % PL); pg.wait_for_selector("#pl-svg")
-            IM = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
-            L.pruefe(any(x.startswith("Schallmessung") for x in IM) and pg.locator(".seitenmenue a.aktiv").get_attribute("data-reiter") == "plaene" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/ibn/%s/plaene" % pid, "Plan aus der Inbetriebnahme: Menü der Inbetriebnahme bleibt, Zurück führt in ihren Reiter Pläne", IM[:6])
-            pg.click('.seitenmenue a[data-reiter="anlage"]'); warte(pg, "location.hash.endsWith('/anlage')"); L.gut("aus dem Plan in einen Reiter der Inbetriebnahme gewechselt")
+            IM = [x.strip() for x in pg.locator("#ph-abschnitte a").all_inner_texts()]   # 30.12.2026 (gewollt): Rahmen des Auftrags statt der alten Vorgangsseite
+            L.pruefe(any(x.startswith("Schallmessung") for x in IM) and pg.locator("#ph-abschnitte a.aktiv").get_attribute("data-abschnitt") == "plaene" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/ibn/%s/plaene" % pid, "Plan aus der Inbetriebnahme: Menü der Inbetriebnahme bleibt, Zurück führt in ihren Reiter Pläne", IM[:6])
+            pg.click('#ph-abschnitte a[data-abschnitt="anlage"]'); warte(pg, "location.hash.endsWith('/anlage')"); L.gut("aus dem Plan in einen Reiter der Inbetriebnahme gewechselt")
             pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.wait_for_selector("#dk-erzeugen"); pg.click('#dk-erzeugen [data-art="mgverz"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#dk-bloecke")
             # 16.12.2026 (1.0a): die IBN hat einen internen Auftrag – das Dokument steht im Rahmen des Auftrags, Phase der IBN aktiv, zurück zur Dokumentation der Phase
             zr = pg.locator("#haupt [data-zurueck]").get_attribute("href") or ""
@@ -436,9 +436,9 @@ try:
             L.pruefe(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Pläne", "Adresse ohne Herkunft (Lesezeichen): Rahmen der Anlage")
             # eigener Rahmen bei Herkunft Wartung und Auftrag (offener Punkt aus Teil 1)
             pg.goto(U.host + "/#/plan/" + PL + "?zurueck=" + "%23%2Fpruefung%2Fpw%2Fmelder"); pg.wait_for_selector("#pl-svg")
-            WM = pg.locator(".seitenmenue a").evaluate_all("E => E.map(e => e.getAttribute('href'))")
-            L.pruefe("#/pruefung/pw/melder" in WM and pg.locator(".seitenmenue a.aktiv").get_attribute("href") == "#/pruefung/pw/melder" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/pruefung/pw/melder" and pg.locator(".weiterleiste").count() == 0, "Plan aus der Wartung: die Schritte der Wartung bleiben als Menü, „← Zurück“ führt in die Melderprüfung", WM[:4])
-            pg.click('.seitenmenue a[href="#/pruefung/pw/netz"]'); warte(pg, "location.hash === '#/pruefung/pw/netz' || /phase-pw\\/netz$/.test(location.hash)")   # 16.12.2026 (1.0a): Vorgang ohne Auftrag öffnet im Rahmen #/auftrag/-/phase-…; L.gut("aus dem Plan in einen Schritt der Wartung gewechselt")
+            WM = pg.locator("#ph-abschnitte a").evaluate_all("E => E.map(e => e.getAttribute('href'))")
+            L.pruefe(any(x.endswith("/phase-pw/schritte") for x in WM) and pg.locator("#ph-abschnitte a.aktiv").get_attribute("data-abschnitt") == "schritte" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/pruefung/pw/melder" and pg.locator(".weiterleiste").count() == 0, "Plan aus der Wartung: Leiste des Vorgangs bleibt, „Prüfschritte“ markiert, „← Zurück“ führt in die Melderprüfung", WM[:4])
+            pg.click('#ph-abschnitte a[data-abschnitt="schritte"]'); pg.click('#ph-inhalt .seitenmenue a[href="#/pruefung/pw/netz"]'); warte(pg, "/phase-pw\\/netz$/.test(location.hash)")   # 16.12.2026 (1.0a): Vorgang ohne Auftrag öffnet im Rahmen #/auftrag/-/phase-…; L.gut("aus dem Plan in einen Schritt der Wartung gewechselt")
             speichere(pg, "auftrag", "auT", {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-77", "titel": "Testauftrag", "status": "offen"})
             pg.goto(U.host + "/#/plan/" + PL + "?zurueck=" + "%23%2Fauftrag%2FauT%2Fplaene"); pg.wait_for_selector("#pl-svg")
             L.pruefe(pg.locator("#au-reiter a.aktiv").get_attribute("data-reiter") == "plaene" and "A-77" in pg.inner_text("#haupt h1") and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/auftrag/auT/plaene", "Plan aus dem Auftrag: Kopf und Reiter des Auftrags bleiben, „← Zurück“ führt zu seinen Plänen")

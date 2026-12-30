@@ -45,7 +45,7 @@ def melder(seite, key, e, ts):
 
 def abschliessen(seite):
     seite.goto(U.host + "/#/pruefung/p1"); seite.wait_for_selector(".seitenmenue")
-    reiter(seite, '.seitenmenue a[href$="/abschluss"]'); seite.locator("#ab-zustand").select_option("Voll funktionsfähig"); time.sleep(0.3)
+    reiter(seite, '#ph-abschnitte a[data-abschnitt="abschluss"]'); seite.locator("#ab-zustand").select_option("Voll funktionsfähig"); time.sleep(0.3)
     seite.click("text=Prüfung abschließen"); ok(seite); unterschrift_spaeter(seite)   # 16.12.2026 (2.8)
     expect(seite.locator("#pr-protokoll")).to_be_visible()   # 5.0: Protokoll ist das Dokument „Prüf- und Wartungsprotokoll“
 
@@ -186,7 +186,7 @@ try:
         ok(pb)
         sp(pb, "S.hol('p1')?.rev?.nr === 3")
         pb.goto(U.host + "/#/pruefung/p1"); pb.wait_for_selector("#revbar")
-        reiter(pb, '.seitenmenue a[href$="/abschluss"]'); pb.wait_for_selector('[data-a="prSign"][data-r="techniker"]')
+        reiter(pb, '#ph-abschnitte a[data-abschnitt="abschluss"]'); pb.wait_for_selector('[data-a="prSign"][data-r="techniker"]')
         pb.click('[data-a="prSign"][data-r="techniker"]')
         bx = pb.locator("dialog[open] canvas").bounding_box()
         pb.mouse.move(bx["x"] + 20, bx["y"] + 40); pb.mouse.down(); pb.mouse.move(bx["x"] + 200, bx["y"] + 80, steps=8); pb.mouse.up(); ok(pb)

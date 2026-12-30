@@ -64,8 +64,8 @@ try:
         # Inbetriebnahme: Übersicht und Bericht
         pg.goto(U.host + "/#/anlage/a1"); warte(pg, "!!document.querySelector('#an-haupt')")
         ib = ibn_starten(pg)
-        pg.goto(U.host + "/#/ibn/%s/kopf" % ib); pg.wait_for_selector("#iinhalt h2:has-text('Übersicht') ~ .anleitung-zeile a.anleitung")
-        popup(pg, "#iinhalt .anleitung-zeile a.anleitung", "Inbetriebnahme und Anlagenänderung", "IBN › Übersicht")
+        pg.goto(U.host + "/#/ibn/%s/kopf" % ib); pg.wait_for_selector("#iinhalt h2:has-text('Angaben') ~ .anleitung-zeile a.anleitung")
+        popup(pg, "#iinhalt .anleitung-zeile a.anleitung", "Inbetriebnahme und Anlagenänderung", "IBN › Angaben")
         pg.goto(U.host + "/#/ibn/%s/abschluss" % ib); pg.wait_for_selector("#iinhalt h2:has-text('Bericht und Abschluss') ~ .anleitung-zeile a.anleitung")
         popup(pg, "#iinhalt .anleitung-zeile a.anleitung", "Abschließen, Protokoll und Unterschrift", "IBN › Bericht")
 

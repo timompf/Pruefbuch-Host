@@ -44,9 +44,9 @@ try:
             pg.goto(U.host + "/#/auftrag/au9/phase-p96/pruefpunkte"); pg.wait_for_selector("#pp-abschnitt")
             m = [x.split(" ", 1)[1] for x in pg.locator("#pp-abschnitt option").all_inner_texts()]
             L.pruefe(not any(x.startswith(("Pläne", "Anlage", "Prüfung", "Übersicht", "Schallmessung", "Bericht", "Dokumentation", "Abnahme")) for x in m) and any(x.startswith("Zentrale") for x in m), "Prüfpunkte: Auswahl oben, nur Katalogabschnitte, keine Seitenleiste", m)
-            pg.goto(U.host + "/#/ibn/p97/kopf"); pg.wait_for_selector(".seitenmenue")
-            m = pg.locator(".seitenmenue a").all_inner_texts()
-            L.pruefe(any(x.startswith("Pläne") for x in m) and any(x.startswith("Anlage") for x in m) and pg.locator("h1").count() == 1, "eigenständige IBN-Seite unverändert", m)
+            pg.goto(U.host + "/#/ibn/p97/kopf"); pg.wait_for_selector("#ph-abschnitte")
+            m = pg.locator("#ph-abschnitte a").all_inner_texts()
+            L.pruefe(any(x.startswith("Pläne") for x in m) and any(x.startswith("Anlage") for x in m) and pg.locator("h1").count() == 1 and pg.locator(".phasenkopf").count() == 1 and pg.locator("#haupt .seitenmenue").count() == 0, "IBN ohne Auftrag: Leiste und Kopf wie im Auftrag (30.12.2026)", m)
         if TEIL in ("alle", "ueberblick"):
             pg.goto(U.host + "/#/auftrag/au9/phase-e92/ueberblick"); pg.wait_for_selector("#ph-kennzahlen")
             L.pruefe(hoehe(pg, "#ph-kennzahlen") < 40 and "2 h" in pg.inner_text("#ph-kennzahlen") and pg.locator("#ph-kennzahlen .rot").inner_text().startswith("1"), "Kennzahlenzeile: eine Zeile, Mangel rot", pg.inner_text("#ph-kennzahlen"))

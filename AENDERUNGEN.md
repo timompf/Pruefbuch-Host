@@ -5,6 +5,13 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Inbetriebnahme: ein Aufbau auf jedem Weg (30.12.2026)
+- **Plan, Blockschaltbild und Dokument** öffnen im selben Aufbau wie der Schritt, aus dem sie kommen: Leiste und Titel des Auftrags, darunter der Kopf des Schritts. Der Abschnitt der Herkunft bleibt markiert, „← Zurück“ führt wie bisher zurück. Gilt auch für Meldertausch, Anlagenänderung, Wartung und Inspektion, laufend und abgeschlossen (`web/js/app.js`, `web/js/auftrag.js`, `web/js/rahmen.js`).
+- **Offene Punkte stehen in der Leiste:** „Prüfpunkte · 72 offen“, „Angaben · 2 offen“, erledigt „✓“. Sie zählen beim Ausfüllen mit (`web/js/auftragsnav.js`, `web/js/ibn.js`).
+- **Ältere Vorgänge ohne Auftrag** haben dieselbe Leiste und denselben Kopf, „Abbrechen“ liegt dort jetzt unter „⋯“.
+- Der erste Abschnitt heißt auch in der Überschrift „Angaben“ statt „Übersicht“.
+- **Handy:** aufklappbare Zeilen und sortierbare Spaltenköpfe in Daumengröße (`web/app.css`). Textblöcke im Dokument haben Namen für Vorlesehilfen (`web/js/dokumenteditor.js`).
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

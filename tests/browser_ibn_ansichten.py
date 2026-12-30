@@ -82,12 +82,27 @@ try:
         L.pruefe(pg.evaluate(STAND, "anlage") == "" and pg.evaluate(STAND, "maengel") == "", "Abschnitte ohne Zählung bleiben ohne Zahl")
         geh(SO, "#ph-inhalt > *"); L.pruefe(pg.evaluate(STAND, "pruefung") == "", "kein Melder im Prüfumfang: kein Haken an „Melder“", pg.evaluate(STAND, "pruefung"))
         geh(SF, "#ph-inhalt > *"); L.pruefe(pg.locator('.an-gruppe[data-gruppe="phase-pf"] .stand').count() == 0, "abgeschlossene Inbetriebnahme: keine offenen Punkte")
+        # Prüfung der Oberfläche 30.12.2026
+        geh(S1 + "/ueberblick", "#ph-inhalt h2, #ph-inhalt h3")
+        N = pg.evaluate("[document.querySelector('#ph-inhalt :is(h2,h3)').textContent, document.querySelector('#au-ablauf a[aria-current=page]').firstChild.textContent]")
+        L.pruefe(N[0] == N[1], "Überschrift des ersten Abschnitts heißt wie in der Leiste", N)
+        pg.evaluate("document.documentElement.dataset.aufbau = 'app'"); pg.set_viewport_size({"width": 1366, "height": 900}); geh(S1 + "/plaene", "#ph-inhalt > *")
+        H = pg.evaluate("(() => { const h = document.querySelector('.phasenkopf h2'); return [h.getBoundingClientRect().height, parseFloat(getComputedStyle(h).fontSize)]; })()")
+        L.pruefe(H[0] < 2 * H[1], "Aufbau „Wie die App“: „Inbetriebnahme“ bricht im Kopf nicht mitten im Wort um", H)
+        pg.evaluate("delete document.documentElement.dataset.aufbau")
+        geh("#/dokument/d1", "#dk-bloecke textarea")
+        L.pruefe(pg.evaluate("[...document.querySelectorAll('#dk-bloecke [data-f=text], #dk-bloecke [data-f=titel]')].every(x => x.getAttribute('aria-label') || x.closest('label'))"), "Dokument: Felder der Textblöcke haben einen Namen")
         # Handy: dieselbe Leiste als Schublade, auch im Plan; kein Überlauf
         pg.set_viewport_size({"width": 390, "height": 844})
         for n, z, w in (("Plan", "#/plan/pl1" + VON("#/ibn/p1/plaene"), "#pl-svg"), ("ohne Auftrag", SO + "/anlage", "#au-ohne")):
             geh(z, w)
             L.pruefe(pg.locator("#an-handy .an-auf").is_visible() and not pg.locator("#au-ablauf").is_visible() and pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Handy, %s: Leiste „Abschnitte“, kein Überlauf" % n)
             pg.click("#an-handy .an-auf"); L.pruefe(pg.locator("#ph-abschnitte a").first.is_visible(), "Handy, %s: Schublade zeigt die Abschnitte" % n); pg.keyboard.press("Escape")
+        for n, z, w in (("Wartung, Prüfpunkte", SW + "/punkte", "#pinhalt summary"), ("Statistik", "#/statistik", ".sortkopf"), ("Auftrag, Fotos", "#/auftrag/au1", "#haupt summary"), ("Dokument, Vorschau", "#/dokument/d1", "#dk-bloecke")):
+            geh(z, w)
+            K = pg.evaluate("[...document.querySelectorAll('#haupt summary, #haupt .sortkopf')].filter(x => x.checkVisibility()).map(x => [x.textContent.trim().slice(0, 30), Math.round(x.getBoundingClientRect().height)]).filter(x => x[1] < 44)")
+            L.pruefe(not K, "Handy, %s: aufklappbare Zeilen und Spaltenköpfe mindestens 44 px" % n, K)
+        geh(S1 + "/plaene", "#ph-inhalt > *")
         L.pruefe("✓" not in (pg.text_content("#wechsel") or "") and "offen" not in (pg.text_content("#wechsel") or ""), "Handy: „‹ ›“ nennt nur die Namen der Abschnitte", pg.text_content("#wechsel"))
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
