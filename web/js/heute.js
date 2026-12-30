@@ -15,7 +15,7 @@ export function heuteKarten({ termine = [], auftraege = [], ketten = {}, heute =
     const KE = ((ketten || {})[a.id] || []).filter(Boolean);
     const s = aktuellerSchritt(KE);
     const begonnen = !!s && BEGONNEN.includes(s.stand) || a.stand === 'arbeit' || a.stand === 'pausiert';
-    return { zeit: zeit || '', auftrag: a.id, nummer: a.nummer || '', titel: a.titel || '', objekt: a.objekt || '', ort: a.ort || '', kette: KE, schritt: s ? s.name : '', ziel: zielVon(s), knopf: begonnen ? 'Weiterarbeiten' : 'Öffnen', neu: !gesehen.has(a.id) };
+    return { zeit: zeit || '', auftrag: a.id, nummer: a.nummer || '', titel: a.titel || '', objekt: a.objekt || '', ort: a.ort || '', kette: KE, schritt: s ? s.voll || s.name : '', ziel: zielVon(s), knopf: begonnen ? 'Weiterarbeiten' : 'Öffnen', neu: !gesehen.has(a.id) };
   };
   for (const t of (termine || []).filter(t => t && t.datum === heute && A.has(t.auftrag)).sort((x, y) => String(x.zeit || '99').localeCompare(String(y.zeit || '99')))) {
     if (drin.has(t.auftrag)) continue; drin.add(t.auftrag); L.push(karte(A.get(t.auftrag), t.zeit));

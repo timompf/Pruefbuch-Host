@@ -114,4 +114,7 @@ t(K.kette({}).length === 2 && K.ablaufstand({}) === 'geplant' && K.schritteVon(n
   t(g.titel === 'Brandschott' && g.zusatz === 'überfällig seit 01.12.2026' && g.dringend && g.gruppe === 'arbeit', 'Prüfliste: Aufgabe überfällig', g);
   t(n.knopf === 'Nachweisen' && n.zusatz === '1 × Stunden, 2 × Material', 'Prüfliste: Nachweise aufgeteilt', n);
 }
+{ const KM = [{ id: 'a', art: 'ibn', name: 'Inbetriebnahme', voll: 'Inbetriebnahme · 4711', stand: 'laeuft', vorgang: 'p1' }, { id: 'b', art: 'ibn', name: 'Inbetriebnahme', voll: 'Inbetriebnahme · 4712', stand: 'fertig', vorgang: 'p2' }];
+  t(K.pruefliste({ kette: KM }).filter(x => x.art === 'schritt').map(x => x.text).join('|') === 'Inbetriebnahme · 4711: läuft|Inbetriebnahme · 4712: abgeschlossen', 'mehrere Anlagen: Prüfliste nennt die Anlage');
+  t(K.sammlung({ kette: KM, maengel: [{ id: 'm', text: 'x', offen: true, vorgang: 'p2' }] }).maengel[0].schritt === 'Inbetriebnahme · 4712', 'mehrere Anlagen: Sammlung nennt die Anlage', K.sammlung({ kette: KM, maengel: [{ id: 'm', text: 'x', offen: true, vorgang: 'p2' }] }).maengel); }
 console.log(`Kette: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

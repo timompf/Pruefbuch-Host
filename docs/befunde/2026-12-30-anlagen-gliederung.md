@@ -20,6 +20,7 @@ Auftrag: Anlagen im Auftrag deutlicher trennen, danach die gesamte Oberfläche d
 | Handy: „Gehört zu“ in den Notizen machte die Seite mit Anlagennummern 9 px zu breit | mittel |
 | Auf dem Gerät fehlende Anlage war verlinkt und bot „＋ Schritt“ an; „Auftragsdaten“ zählte sie nicht mit | mittel |
 | Leiste und Übersicht hatten gleichnamige Bereiche, Notizen übersprang eine Überschriftenebene, Spalten ohne Namen in Aufgaben, Terminen, Prüfung | gering |
+| Codedurchsicht: Mängel, Fotos, „Fertig melden“ und „Mein Bereich“ nennen bei gleichen Schritten die Anlagennummer; abgebrochene Schritte zählen nicht als offen; „＋ Schritt“ bleibt im abgeschlossenen Auftrag erreichbar | mittel |
 | Grauer Rest links neben dem markierten Eintrag „Dokumentation“ oder „Abschluss“ | gering |
 
 ## Offen

@@ -66,7 +66,7 @@ export function gruppen({ auId = '', kette = [], aktiv = '', abschnitt = '', rei
     : [['uebersicht', 'Übersicht'], ['notizen', 'Notizen'], ...(hatDoku ? [] : [['dokumente', 'Dokumente']]), ['plaene', 'Pläne'], ['termine', 'Termine']], 'reiter');
   const arbeiten = s => leiste('arbeiten', s?.name || 'Arbeiten', `${basis}/bericht`, mitAnlagen ? [...ARBEITEN, ['anlagen', 'Je Anlage']] : ARBEITEN, 'reiter', s ? { stand: s.stand, art: s.art, zeichen: STAND_ZEICHEN[s.stand] || '○' } : {});
   const schritt = s => {
-    const key = schrittReiter(s), z = { stand: s.stand, art: s.art, zeichen: STAND_ZEICHEN[s.stand] || '○', ...(mehrere && jeAnlage(s) ? { anlage: s.anlage, ort: anlagen.find(a => a.id === s.anlage).name } : {}) };
+    const key = schrittReiter(s), z = { stand: s.stand, art: s.art, zeichen: STAND_ZEICHEN[s.stand] || '○', ...(s.abgebrochen ? { abgebrochen: true } : {}), ...(mehrere && jeAnlage(s) ? { anlage: s.anlage, ort: anlagen.find(a => a.id === s.anlage).name } : {}) };
     if (s.art === 'arbeiten') return arbeiten(s);
     const T = s.stand !== 'fehlt' && s.vorgang ? abschnitteVon(s.vorgang) : null, an = key === aktiv;
     if (!T) return { key, name: s.name, href: `${basis}/${schrittZiel(s)}`, aktiv: an, liste: '', abschnitte: [], ...z };
@@ -89,7 +89,7 @@ export function gruppen({ auId = '', kette = [], aktiv = '', abschnitt = '', rei
 /** Blöcke der Leiste: [{ anlage | null (ganzer Auftrag), gruppen, fertig, alle }]; jede Anlage hat einen, auch ohne Schritt */
 export function bloecke(G, anlagen = []) {
   if (anlagen.length < 2) return [{ anlage: null, gruppen: G, fertig: 0, alle: 0 }];
-  const block = (anlage, L) => ({ anlage, gruppen: L, fertig: L.filter(g => g.stand === 'fertig').length, alle: L.length });
+  const block = (anlage, L) => { const Z = L.filter(g => !g.abgebrochen); return { anlage, gruppen: L, fertig: Z.filter(g => g.stand === 'fertig').length, alle: Z.length }; };      // abgebrochene Schritte zählen nicht
   const ende = G.findIndex(g => g.art === 'doku' || g.art === 'abschluss'), z = ende < 0 ? G.length : ende;
   return [block(null, G.slice(0, z).filter(g => !g.anlage)), ...anlagen.map(a => block(a, G.filter(g => g.anlage === a.id))), block(null, G.slice(z).filter(g => !g.anlage))].filter(b => b.anlage || b.gruppen.length);
 }
