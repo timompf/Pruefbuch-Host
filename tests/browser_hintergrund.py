@@ -31,7 +31,7 @@ try:
         pg.goto(url + "/#lk=" + H.lk); pg.fill("#f-login", "tom"); pg.fill("#f-passwort", PW["tom"]); pg.click("#anm button:not([type=button])"); pg.wait_for_selector("#haupt")
         pg.goto(url + "/#/einstellungen/abgleich/abgleich"); k = pg.locator("#gt-hintergrund"); s = k.get_by_role("switch", name="Abgleich im Hintergrund")
         expect(s).to_have_attribute("aria-checked", "true"); expect(k).to_contain_text("noch nicht"); expect(k.locator('a[href*="bedienung-abgleich"]')).to_have_count(1); gut("eingeschaltet, noch nicht gelaufen, Hilfe")
-        m = s.bounding_box(); assert m["height"] >= 44, m; assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"); gut("Schalter groß genug, keine Überbreite")
+        assert warte(lambda: (s.bounding_box() or {"height": 0})["height"] >= 44, 5); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"); gut("Schalter groß genug, keine Überbreite")
         H.lauf()
         neu(); expect(k.locator("dd").first).to_contain_text(":"); expect(k).not_to_contain_text("Letzter Versuch"); gut("Zeit des letzten Laufs"); bild("eingeschaltet")
         U.stopp("host"); H.req("/api/geraet/jetzt", {}, H.tok); assert H.lauf() == "netz"; neu(); expect(k).to_contain_text("Server nicht erreichbar"); gut("Grund, wenn es nicht ging"); U.start_host()
@@ -50,6 +50,9 @@ try:
         gut("Handy hoch und quer ohne Überbreite")
         pb = b.new_page(); pb.goto(U.host); pb.fill("#f-login", "tom"); pb.fill("#f-passwort", PW["tom"]); pb.click("#anm button.primaer"); pb.wait_for_selector("#haupt")
         pb.goto(U.host + "/#/einstellungen/abgleich/abgleich"); expect(pb.locator("#gt-dateiregel, #gt-umfang").first).to_be_visible(); expect(pb.locator("#gt-hintergrund")).to_have_count(0); gut("im Browser: nichts davon zu sehen")
+        # ---- nach Ablauf der Zeit zurück in die App: gleich abgemeldet, bevor jemand tippt
+        pg.evaluate("() => { localStorage.setItem('servicebuch-sperre', '15'); const t = Date.now; Date.now = () => t() + 16 * 60000; }"); zeig(True); zeig(False)
+        expect(pg.locator("#anm")).to_be_visible(timeout=5000); assert warte(lambda: not H.stand()["offen_daten"], 5); gut("nach Ablauf zurück in der App: Anmeldung verlangt")
         b.close()
 finally:
     U.ende()

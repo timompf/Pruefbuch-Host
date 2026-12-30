@@ -948,6 +948,7 @@ def bio_aus():
 
 def bio_entsperren(bid, geheimnis):
     """Anmeldung mit dem Geheimnis aus dem Android Keystore: gleiche Prüfungen wie mit Passwort ohne Server (Sperrfrist, Uhr, Konto aktiv und gebunden)."""
+    anmeldung_beginnt()
     d = S.db()
     frist_pruefen()
     if frist_abgelaufen():
@@ -1031,6 +1032,7 @@ def entsperren(b, pw, ueber_server=False):
     Gekoppeltes Gerät (seit 1.5.2 ohne Passwort-Prüfwert): Das Passwort gilt als richtig, wenn es das Schlüsselpaket des Kontos öffnet – sonst
     (erste Anmeldung, Sperrfrist abgelaufen, Gerät war gesperrt, Passwort am Server geändert) nur, wenn der Server es bestätigt; dann kommt von dort
     das Geheimnis zum Öffnen. Falsches Passwort → Fehler 401."""
+    anmeldung_beginnt()
     d = S.db()
     p = d.execute("SELECT paket FROM tresor WHERE benutzer=?", (b["id"],)).fetchone()
     key = T.auspacken(pw, p["paket"]) if p and not ueber_server else None
@@ -1747,22 +1749,28 @@ def holen(voll=False):
     d = S.db()
     if m_hol("hub_umfang") == "nichts":
         return
+    voll = bool(voll) or m_hol("hub_voll") == "1"      # begonnen, aber abgebrochen: noch einmal ganz, sonst bliebe Entferntes auf dem Gerät
     seit = 0 if voll else int(m_zahl("hub_seit"))
-    bereinigen, erhalten = bool(voll), set()
+    bereinigen, erhalten = voll, set()
+    if voll:
+        m_setz("hub_voll", "1")
     for i in range(5000):
         q = dict({"seit": seit, "kennung": m_hol("hub_kennung")}, **umfang_q())
         x = anfrage("GET", "/api/sync?" + urlencode(q), timeout=120)
         sig, alt = x.get("sicht") or "", m_hol("hub_sicht")
         if x.get("kennung") and x["kennung"] != m_hol("hub_kennung"):     # Server aus einer Sicherung anderer Herkunft: Stände passen nicht mehr
+            m_setz("hub_voll", "1")
             m_setz("hub_kennung", x["kennung"])
             d.execute("UPDATE hub_basis SET hv=0")
             seit, bereinigen = 0, True
             continue
         if sig and alt and sig != alt and seit > 0:
+            m_setz("hub_voll", "1")
             m_setz("hub_sicht", sig)
             seit, bereinigen = 0, True
             continue
         if seit > 0 and not x.get("mehr") and int(x.get("bis") or 0) < seit:      # Server liegt hinter dem Stand des Geräts (Sicherung zurückgespielt)
+            m_setz("hub_voll", "1")
             d.execute("UPDATE hub_basis SET hv=0")
             seit, bereinigen = 0, True
             continue
@@ -1791,6 +1799,7 @@ def holen(voll=False):
                 d.execute("DELETE FROM hub_basis WHERE id IN (%s)" % ",".join("?" * len(teil)), teil)
             if weg:
                 m_setz("hub_runde", int(m_zahl("hub_runde")) + 1)     # die Oberfläche lädt daraufhin neu und entfernt, was fehlt
+        m_setz("hub_voll", "")
     m_setz("hub_seit_bt", int(m_zahl("hub_seit")))
 
 
@@ -1936,6 +1945,27 @@ def hg_abmelden():
         zustand["abmelden_um"] = 0.0
 
 
+def hg_frist():
+    """Automatisches Abmelden: Es gilt auch, während Android die Oberfläche anhält."""
+    with schluessel_sperre:
+        if zustand["abmelden_um"] and time.time() > zustand["abmelden_um"]:
+            hg_abmelden()
+
+
+def anmeldung_beginnt():
+    """Die Zeit einer früheren Anmeldung gilt für die neue nicht mehr."""
+    with schluessel_sperre:
+        hg_frist()
+        zustand["abmelden_um"] = 0.0
+
+
+def anmeldung_fertig():
+    """Wurde die App während der Anmeldung geschlossen, bleibt sie zu."""
+    if zustand["app_zu"]:
+        hg_abmelden()
+        raise Fehler(409, "Die App wurde geschlossen.")
+
+
 def app_offen():
     zustand["app_zu"] = False
 
@@ -1955,10 +1985,9 @@ def hintergrund_stopp():
 def hintergrund_lauf():
     """Ein Abgleich im Hintergrund. → "aus" (abgeschaltet, nicht gekoppelt oder App geschlossen: die App streicht die Aufgabe), "aktuell", "ok", "netz",
     "zu" (niemand angemeldet: nur Konten und Sperren abgefragt), "zeit" (abgebrochen, Rest beim nächsten Mal), "fehler"."""
+    hg_frist()
     if zustand["app_zu"] or not gekoppelt() or not hg_an():
         return "aus"
-    if zustand["abmelden_um"] and time.time() > zustand["abmelden_um"]:
-        hg_abmelden()                    # automatisches Abmelden gilt auch, während Android die Oberfläche anhält
     if T.offen() and zustand["netz"] and not zustand["laeuft"] and time.time() - zustand["versuch"] < 120 and not m_hol("hub_fehler") and not offen_daten():
         erg = "aktuell"                  # der gewöhnliche Takt läuft noch und hat gerade abgeglichen
     else:
@@ -2100,6 +2129,7 @@ def schleife():
     while True:
         time.sleep(min(2.0, float(S.cfg.get("hub_takt", 10))))
         try:
+            hg_frist()
             if zustand["app_zu"] or not gekoppelt() or zustand["laeuft"]:
                 continue
             frist_pruefen()

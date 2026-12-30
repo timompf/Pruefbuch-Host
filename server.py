@@ -2834,6 +2834,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.antwort(200, self.sitzung(d, bid, str(x.get("geraet", ""))))
 
     def sitzung(self, d, bid, geraet):
+        if cfg.get("geraet"):
+            K.anmeldung_fertig()
         token = secrets.token_urlsafe(32)
         d.execute("INSERT INTO sitzungen(h,benutzer,geraet,angelegt,zuletzt,ablauf) VALUES(?,?,?,?,?,?)",
                   (hashlib.sha256(token.encode()).hexdigest(), bid, geraet[:80], jetzt(), jetzt(), time.time() + int(cfg["sitzung_tage"]) * 86400))

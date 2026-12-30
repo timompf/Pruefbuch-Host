@@ -2,7 +2,7 @@
 Aufruf: python app_hilfe.py PORT DATENORDNER DATEI_FUER_DEN_WERT
 Mit SB_HG_TEST=<Ordner> spielt es auch die Aufrufe der App nach: Legt der Test dort die Datei lauf, zu oder auf an, läuft ein Hintergrundabgleich, wird
 die App geschlossen oder wieder geöffnet; das Ergebnis steht danach in <Ordner>/ergebnis. langsam = Abruf vom Server dauert 3 s, tot = der Prozess stirbt,
-nachdem der Server eine Sendung angenommen hat, stopp = Zeichen von Android vor der zweiten Anfrage."""
+nachdem der Server eine Sendung angenommen hat, stopp = Zeichen von Android vor der zweiten Anfrage, stopp_mitten = erst nach dem ersten Abruf."""
 import os, sys, time
 sys.path.insert(0, os.getcwd())
 import geraet
@@ -21,7 +21,7 @@ if O:
         x = anfrage(m, p, *w, **k)
         if da("tot") and m == "POST" and p.startswith("/api/sync"):
             os._exit(9)
-        if da("stopp"):
+        if da("stopp") or da("stopp_mitten") and m == "GET" and p.startswith("/api/sync"):
             K.hintergrund_stopp()
         return x
     K.anfrage = anfrage_test

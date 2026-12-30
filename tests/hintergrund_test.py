@@ -45,7 +45,7 @@ class Handy(AppGeraet):
         s, x = self.passwort(*pw); assert s == 200, x; self.tok = x["token"]
 
     def setz(self, *namen):
-        for x in ("langsam", "tot", "stopp"):
+        for x in ("langsam", "tot", "stopp", "stopp_mitten"):
             p = os.path.join(self.o, x)
             if x in namen: open(p, "w").close()
             elif os.path.exists(p): os.remove(p)
@@ -116,6 +116,7 @@ def geschlossen_oder_abgemeldet():
         U.stopp("H1", True); H.start(); H.anmelden(); H.tu("zu"); v = U.meta("H1", "hub_kontakt")
         pruefe(not H.stand()["offen_daten"] and not H.gilt(), "geschlossen: verschlossen und abgemeldet")
         notiz(U, "s3"); time.sleep(3); pruefe(H.lauf() == "aus" and U.meta("H1", "hub_kontakt") == v and not H.hat("s3"), "geschlossen: kein Abgleich, auch nicht im gewöhnlichen Takt")
+        s = H.passwort()[0]; pruefe(s != 200 and not H.stand()["offen_daten"], "Anmeldung, die erst nach dem Schließen fertig wird, öffnet nichts", s)
         H.tu("auf"); H.anmelden(); H.req("/api/geraet/jetzt", {}, H.tok); pruefe(H.hat("s3"), "wieder geöffnet: alles wie gewohnt")
     finally: U.ende()
 
@@ -128,6 +129,9 @@ def automatisches_abmelden_gilt():
         pruefe(w(60) == 200, "Zeit bis zum Abmelden gemeldet"); notiz(U, "s1"); pruefe(H.lauf() == "ok" and H.gilt(), "vor Ablauf: läuft")
         w(0.5); time.sleep(0.8); w(0); pruefe(H.lauf() in ("ok", "aktuell") and H.gilt(), "wieder in der App: gilt nicht mehr")
         w(0.5); time.sleep(0.8); notiz(U, "s2"); pruefe(H.lauf() == "zu" and not H.hat("s2") and not H.gilt() and not H.stand()["offen_daten"], "Zeit um: abgemeldet, keine Daten")
+        H.anmelden(); w(0.5); time.sleep(0.8); H.abmelden(); H.anmelden(); H.lauf(); pruefe(H.gilt(), "neu angemeldet: die alte Zeit gilt nicht mehr")
+        w(0.5); time.sleep(0.8); H.an(False); pruefe(H.lauf() == "aus", "ausgeschaltet"); pruefe(not H.stand()["offen_daten"], "Zeit um: auch ausgeschaltet abgemeldet")
+        U.stopp("H1", True); H.start(); H.anmelden(); w(0.5); time.sleep(3); pruefe(not H.stand()["offen_daten"] and not H.gilt(), "Zeit um: gilt auch im gewöhnlichen Takt")
     finally: U.ende()
 
 
@@ -143,6 +147,18 @@ def abbruch_verliert_nichts():
         pruefe(k == 0 and d == 2, "genau einmal am Server, kein Konflikt", (k, d))
         schreiben(H, "h3"); H.setz("langsam"); H.tu("lauf", False); time.sleep(1); H.setz(); s, x = H.req("/api/geraet/jetzt", {}, H.tok)
         pruefe(s == 200 and not x["fehler"] and am_server(U, "h3"), "App während des Laufs geöffnet: ein Abgleich nach dem anderen", x)
+    finally: U.ende()
+
+
+@fall
+def vollabgleich_wird_nachgeholt():
+    U = umgebung()
+    try:
+        H = Handy(U); notiz(U, "s1"); notiz(U, "s2"); H.req("/api/geraet/jetzt", {}, H.tok); assert H.hat("s1")
+        c = U.hostdb(); c.execute("DELETE FROM daten WHERE id='s1'"); c.commit(); c.close()      # für dieses Konto nicht mehr freigegeben
+        U.setmeta("H1", "hub_sicht", "frueher"); schreiben(H, "h1"); H.setz("stopp_mitten"); e = H.lauf()
+        pruefe(e == "zeit" and U.meta("H1", "hub_sicht") != "frueher" and H.hat("s1"), "abgebrochen, bevor aufgeräumt war", (e, U.meta("H1", "hub_sicht")))
+        H.setz(); schreiben(H, "h2"); H.lauf(); pruefe(not H.hat("s1") and H.hat("s2"), "nächster Lauf holt alles neu und räumt auf")
     finally: U.ende()
 
 

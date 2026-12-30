@@ -178,7 +178,7 @@ let letzteEingabe = Date.now();
 function sperreStarten() {
   hintergrundStarten(() => letzteEingabe);
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { letzteEingabe = Date.now(); }, { passive: true, capture: true });
-  setInterval(async () => {
+  const pruefen = async () => {
     const ab = S.benutzer ? F.abmeldenWirksam() : { min: 0 }, min = ab.min;    // Gerät, höchstens so lange wie die Vorgabe des Administrators (Konto bzw. Rolle, 21.12.2026)
     // Offline-Frist: läuft sie während der Sitzung ab, endet die Sitzung; Anmelden geht dann nur mit Verbindung zum Server
     if (S.token && !document.body.classList.contains('anmeldeseite') && !S.laeuft && await SP.fristAbgelaufen()) {
@@ -188,7 +188,9 @@ function sperreStarten() {
     if (document.activeElement?.closest?.('dialog[open]') && $('dialog[open] canvas')) return;     // nicht mitten in einer Unterschrift
     await SP.abmelden(); $$('dialog[open]').forEach(d => d.close()); location.hash = '';
     anmeldung(`Nach ${F.abmeldenText(min)} ohne Eingabe automatisch abgemeldet${ab.vorgabe && ab.vorgabe === min ? ' (Vorgabe des Administrators)' : ''}. Nicht abgeglichene Änderungen bleiben auf diesem Gerät gespeichert.`);
-  }, 30000);
+  };
+  setInterval(pruefen, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pruefen(); });      // zurück aus dem Hintergrund: gleich, nicht erst nach dem nächsten Tippen
 }
 
 // ---------------------------------------------------------------- Anmeldung

@@ -32,10 +32,14 @@ A.hgAndroid = () => window.SBAndroid?.hintergrundEinstellungen?.();
 
 /** Das automatische Abmelden gilt auch, wenn Android die Oberfläche anhält: Beim Verlassen der App die restliche Zeit an den Gerätedienst melden. */
 export function hintergrundStarten(letzteEingabe) {
-  document.addEventListener('visibilitychange', () => {
+  const melden = () => {
     if (!S.geraet?.hintergrund?.moeglich || !S.token) return;
     const min = document.hidden && S.benutzer ? F.abmeldenWirksam().min : 0;
     api('geraet/abmelden_in', { methode: 'POST', daten: { sek: min ? Math.max(1, Math.round((letzteEingabe() + min * 60000 - Date.now()) / 1000)) : 0 } }).catch(() => {});
+  };
+  document.addEventListener('visibilitychange', () => {
+    melden();
     if (!document.hidden && document.querySelector('#gt-hintergrund')) UI.neuZeichnen();       // Zeit bzw. Erlaubnis kann sich geändert haben
   });
+  melden();
 }
