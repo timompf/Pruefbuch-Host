@@ -81,6 +81,14 @@ try:
     neu("recht"); pruefe(aend("tom", "recht", WIEDER) == 403, "ohne Tätigkeit „Inbetriebnahme“: 403")
     an = neu("weg"); aend("admin", an, {}, "anlage", weg=True)
     pruefe(aend("admin", "weg", WIEDER) == 409, "Anlage gelöscht: 409")
+    # ---- abgelehnt: der interne Auftrag, den das Gerät dafür wieder geöffnet hat, schließt sich wieder; mit einem anderen offenen Vorgang bleibt er offen
+    for rid, mit in (("i1", False), ("i2", True)):
+        au = "au_" + rid; aend("admin", au, {"nummer": au, "titel": au, "anlage": "a1", "intern": True, "status": "abgeschlossen"}, "auftrag", 0); an = neu(rid, auftrag=au)
+        aend("admin", "l_" + rid, {"anlage": an, "art": "Wartung", "datum": "2026-12-30", "status": "laufend", "techniker": ["Ada Admin"], **({"auftrag": au} if mit else {})}, basis=0)
+        req(U.host, "/api/sync", {"aenderungen": [{"id": au, "art": "auftrag", "basis": 999999, "felder": {"status": "offen", "vo_x1": {"datum": "2026-12-30", "von": "10:00", "techniker": "Ada Admin", "vorgang": rid}}},
+                                                  {"id": rid, "art": "pruefung", "basis": 999999, "felder": WIEDER}]}, U.A)
+        d = hol(au); zu = d["status"].lower() == "abgeschlossen" and bool(d["vo_x1"].get("bis"))
+        pruefe(hol(rid)["status"] == "abgebrochen" and zu != mit and (mit or d["verlauf"][-1]["stand"] == d["status"]), "abgelehnt: interner Auftrag " + ("mit anderem offenen Vorgang bleibt offen" if mit else "ist wieder zu, die Zeit endet"), d)
 finally:
     U.ende()
 print("Wiederaufnahme: %d bestanden, %d Fehler" % (ok, len(fehler)))

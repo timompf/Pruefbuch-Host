@@ -115,7 +115,7 @@ export async function ibnStarten(aid, vor0 = {}) {
       startenBeimAnlegen('pruefung', id, x.datum); return id;   // Vor-Ort-Eintrag am Auftrag bzw. an der IBN (Spec C)
     }
   }, zNoetig ? zentraleBinden : null);
-  if (ok) { await markerWerteAnbieten(ok, aid); location.hash = `#/ibn/${ok}/kopf`; }
+  if (ok && !ok.weiter) { await markerWerteAnbieten(ok, aid); location.hash = `#/ibn/${ok}/kopf`; }
 }
 /** Beim Start der Inbetriebnahme: Messwerte, die Messpunkt-Marker der Pläne der Anlage ohne laufende Prüfung am Marker tragen, in die Messliste
  *  übernehmen (Liste 15.12.2026, P1.7). Der Marker bekommt danach die Prüfung; gleiche Art und Nummer werden nicht doppelt angelegt. */
@@ -143,6 +143,7 @@ export async function meldertauschStarten(aid, vor = {}) {
     <p class="mut klein">Getauschte Melder gelten als ungeprüft, ihr Melderalter beginnt neu. Die Prüfung hier zählt als Prüfung des Jahres.</p>`, {
     okText: 'Starten', ...AG.opt, beiOk: d => { pflicht(d); const x = lesen(d); tagFrage(d, x.datum); const id = speichere('pruefung', null, { anlage: aid, art: 'Meldertausch', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ...(vor.auftrag || x.auftrag ? { auftrag: vor.auftrag || x.auftrag } : {}) }); vorgangAuftragSichern('pruefung', id); startenBeimAnlegen('pruefung', id, x.datum); return id; }
   });
+  if (ok?.weiter) return ok.weiter;      // stattdessen einen abgebrochenen fortgesetzt
   if (ok) location.hash = `#/ibn/${ok}/anlage`;
   return ok || '';
 }
@@ -179,6 +180,7 @@ export async function aenderungStarten(aid, vor = {}) {
     okText: 'Anlegen', ...AG.opt, beiOk: d => { pflicht(d); const x = lesen(d); tagFrage(d, x.datum); const id = speichere('pruefung', null, { anlage: aid, art: F.AENDERUNG, titel: x.titel || '', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ...(vor.auftrag || x.auftrag ? { auftrag: vor.auftrag || x.auftrag } : {}) });
       vorgangAuftragSichern('pruefung', id); ringeInVorgang(id); startenBeimAnlegen('pruefung', id, x.datum); return id; }
   });
+  if (ok?.weiter) return ok.weiter;      // stattdessen einen abgebrochenen fortgesetzt
   if (ok) location.hash = `#/ibn/${ok}/anlage`;
   return ok || '';
 }

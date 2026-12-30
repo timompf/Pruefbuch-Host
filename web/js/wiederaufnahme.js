@@ -22,7 +22,8 @@ const seit = p => String(p.abgebrochen?.zeit || '');
 export const seither = (p, vorgaenge) => (vorgaenge || []).filter(v => v && v.id !== p.id && v.anlage === p.anlage && v.status === 'abgeschlossen' && !v.storno && String(v.abgeschlossen || '') > seit(p))
   .sort((a, b) => String(a.abgeschlossen).localeCompare(String(b.abgeschlossen)));
 /** Was der Startdialog zum Fortsetzen anbietet: die jüngste abgebrochene dieser Art an der Anlage (im Auftrag nur dessen eigene), sofern sie nicht
- *  gesperrt (frei) und nicht durch einen späteren Abschluss derselben Art überholt ist → Vorgang oder null */
-export const angebot = (pruefungen, { anlage, art, auftrag = '', frei = () => true }) => (pruefungen || [])
-  .filter(p => moeglich(p) && p.anlage === anlage && p.art === art && (!auftrag || p.auftrag === auftrag) && frei(p) && !seither(p, pruefungen).some(v => v.art === art))
-  .sort((a, b) => seit(b).localeCompare(seit(a)))[0] || null;
+ *  gesperrt (frei; dann auch keine ältere) und nicht durch einen späteren Abschluss derselben Art überholt ist → Vorgang oder null */
+export const angebot = (pruefungen, { anlage, art, auftrag = '', frei = () => true }) => {
+  const p = (pruefungen || []).filter(x => moeglich(x) && x.anlage === anlage && x.art === art && (!auftrag || x.auftrag === auftrag)).sort((a, b) => seit(b).localeCompare(seit(a)))[0];
+  return p && frei(p) && !seither(p, pruefungen).some(v => v.art === art) ? p : null;
+};

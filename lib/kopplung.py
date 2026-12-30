@@ -1579,6 +1579,28 @@ def lokal_setzen(d, e):
 STATUS_FELDER = {"rev", "status", "storno", "protokoll", "unterschriften"}
 
 
+def wiederaufnahmen(rows):
+    """Ohne Verbindung wieder aufgenommene und danach beendete Prüfungen (30.12.2026) → {Datensatz: (n der Wiederaufnahme, n des letzten Endes)}.
+    Sie gehen als eine Änderung hin: Einzeln scheiterte die Wiederaufnahme an einem inzwischen laufenden Vorgang und mit ihr die fertige Arbeit."""
+    beginn, bis, zu = {}, {}, set()
+    for r in rows:
+        rid = r["id"]
+        if r["art"] != "pruefung" or rid in zu:
+            continue
+        felder = json.loads(r["felder"])
+        if rid not in beginn:
+            if felder.get("status") == "laufend" and felder.get("abbrueche") and not felder.get("rev"):
+                beginn[rid] = r["n"]
+            continue
+        if r["weg"] or "rev" in felder or "storno" in felder or (r["extra"] if "extra" in r.keys() else None):
+            zu.add(rid)      # ab hier wieder einzeln
+        elif felder.get("status") in ("abgeschlossen", "abgebrochen"):
+            bis[rid] = r["n"]
+            if felder["status"] == "abgeschlossen":
+                zu.add(rid)
+    return {rid: (beginn[rid], n) for rid, n in bis.items()}
+
+
 def senden():
     """Vorgemerkte Änderungen in ihrer Reihenfolge an den Server geben – je Datensatz und Durchgang eine, damit der Server jede auf dem Stand der
     vorigen prüft (Revisionen, Abschluss). Reine Feldänderungen desselben Datensatzes, die aufeinander folgen, gehen zusammen."""
@@ -1589,9 +1611,19 @@ def senden():
             zustand["erste"] = 0.0       # alles gesendet; kommt während des Sendens etwas hinzu, setzt merken() die Zeit neu
             return
         paket, zu, dabei = [], {}, {}       # zu: Datensatz → abgeschlossen für diesen Durchgang; dabei: Datensatz → Index im Paket
+        wieder = wiederaufnahmen(rows)
         for r in rows:
             rid, felder = r["id"], json.loads(r["felder"])
             if zu.get(rid):
+                continue
+            von_n, bis_n = wieder.get(rid, (0, 0))
+            if von_n < r["n"] <= bis_n and rid in dabei:      # gehört zur Wiederaufnahme, die schon im Paket steht
+                p = paket[dabei[rid]]
+                p["felder"].update(felder)
+                p["_n"].append(r["n"])
+                if r["uid"]:
+                    p.setdefault("uids", []).append(r["uid"])
+                zu[rid] = r["n"] == bis_n
                 continue
             extra = S._json(r["extra"], {}) if "extra" in r.keys() and r["extra"] else {}
             # mit Kennzeichen: allein und in eigenem Durchgang – außer listenBasis (P2.2): aufeinanderfolgende Änderungen gehen zusammen, mit den
@@ -1632,7 +1664,7 @@ def senden():
             paket.append({"id": rid, "art": r["art"], "basis": basis, "felder": felder, "weg": bool(r["weg"]), "_n": [r["n"]],
                           **({"uids": [r["uid"]]} if r["uid"] else {}), **{k: v for k, v in extra.items() if k in EXTRA}})
             dabei[rid] = len(paket) - 1
-            if heikel:
+            if heikel and r["n"] != von_n:
                 zu[rid] = True
         # eingeschränkter Umfang des Geräts auch beim Senden nennen: der Server nimmt dann keine Klärungsfälle an (Abschluss 1.6.0)
         x = anfrage("POST", "/api/sync" + ("?umfang=zugewiesen" if m_hol("hub_umfang") in ("zugewiesen", "nichts") else ""),

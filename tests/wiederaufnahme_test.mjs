@@ -34,6 +34,6 @@ gleich(W.angebot([p(), spaeter], { anlage: 'a1', art: 'Inbetriebnahme' })?.id, '
 gleich(W.angebot([p(), spaeter], { anlage: 'a1', art: 'Meldertausch' }), null);
 gleich(W.angebot([p()], { anlage: 'a2', art: 'Inbetriebnahme' }), null);
 gleich(W.angebot([p()], { anlage: 'a1', art: 'Inbetriebnahme', auftrag: 'u9' }), null, 'im Auftrag nur dessen eigene');
-gleich(W.angebot([p(), spaeter], { anlage: 'a1', art: 'Inbetriebnahme', frei: x => x.id !== 'p3' })?.id, 'p1', 'gesperrte entfallen');
+gleich(W.angebot([p(), spaeter], { anlage: 'a1', art: 'Inbetriebnahme', frei: x => x.id !== 'p3' }), null, 'jüngste gesperrt: keine ältere anbieten');
 gleich(W.angebot([p(), { id: 'n', anlage: 'a1', art: 'Inbetriebnahme', status: 'abgeschlossen', abgeschlossen: '2026-12-20T10:00:00' }], { anlage: 'a1', art: 'Inbetriebnahme' }), null, 'inzwischen neu abgeschlossen: überholt');
 console.log(`Wiederaufnahme: ${n} Prüfungen bestanden`);

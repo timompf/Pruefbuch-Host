@@ -55,7 +55,8 @@ function startknoepfe(a) {
   if (!F.darf(1)) return '</div>';
   const laufend = F.laufende().find(p => p.anlage === a.id) || null, taet = s => s.art === 'ibn' ? 'inbetriebnahme' : F.EINSATZ_TAET[s.art] || s.art;
   const AU = laufend ? [] : liste('auftrag', x => F.auftragHat(x, a.id) && !F.auftragFertig(x) && F.zugewiesen(x)).map(au => ({ id: au.id, nummer: au.nummer, intern: !!au.intern,
-    schritte: UI.ketteVon(au).filter(s => { const an = hol(s.vorgang)?.anlage || au['sch_' + s.id]?.anlage; return (!an || an === a.id) && (s.art === 'arbeiten' || !!F.startStand(taet(s), a)); }) }));
+    schritte: UI.ketteVon(au).filter(s => { const an = hol(s.vorgang)?.anlage || au['sch_' + s.id]?.anlage; return (!an || an === a.id) && (s.art === 'arbeiten' || !!F.startStand(taet(s), a)) && (hol(s.vorgang)?.status !== 'abgebrochen' || WA.moeglich(hol(s.vorgang))); })
+      .map(s => hol(s.vorgang)?.status === 'abgebrochen' ? { ...s, abgebrochen: true } : s) }));
   const wartung = F.darfStarten('wartung', a) || F.darfStarten('inspektion', a), h = START.hauptknopf({ laufend, auftraege: AU, wartung });
   const M = START.menue({ selbst: v => F.darfSelbst(v, a), melder: !!F.typInfo(a.typ).melder, auftrag: F.darfTaetig('auftraege', a), laufend });
   return `<div class="knopfreihe an-start"><button type="button" class="b primaer" id="an-haupt" data-a="anHaupt" data-ziel="${h.ziel}" data-id="${esc(h.id)}" data-au="${esc(h.auftrag)}" data-art="${esc(h.schritt)}" data-anlage="${esc(a.id)}"${h.ziel ? '' : ' disabled title="Kein offener Auftrag mit deinem Namen an dieser Anlage"'}>${esc(h.text)}</button>
