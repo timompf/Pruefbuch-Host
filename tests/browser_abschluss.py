@@ -44,7 +44,7 @@ def melder(seite, key, e, ts):
 
 
 def abschliessen(seite):
-    seite.goto(U.host + "/#/pruefung/p1"); seite.wait_for_selector(".seitenmenue")
+    seite.goto(U.host + "/#/pruefung/p1"); seite.wait_for_selector("#pp-abschnitt")
     reiter(seite, '#ph-abschnitte a[data-abschnitt="abschluss"]'); seite.locator("#ab-zustand").select_option("Voll funktionsfähig"); time.sleep(0.3)
     seite.click("text=Prüfung abschließen"); ok(seite); unterschrift_spaeter(seite)   # 16.12.2026 (2.8)
     expect(seite.locator("#pr-protokoll")).to_be_visible()   # 5.0: Protokoll ist das Dokument „Prüf- und Wartungsprotokoll“
@@ -79,10 +79,10 @@ try:
             ruhig(s)
         # ---- beide ohne Verbindung: dieselbe Wartung mit verschiedenen Meldern abschließen; Melder 2 auf beiden Seiten verschieden (B später)
         pa.context.set_offline(True); cb.set_offline(True)
-        pa.goto(U.host + "/#/pruefung/p1"); pa.wait_for_selector(".seitenmenue")
+        pa.goto(U.host + "/#/pruefung/p1"); pa.wait_for_selector("#pp-abschnitt")
         melder(pa, "1/1", "ok", "2026-12-16T08:00:00"); melder(pa, "1/2", "ok", "2026-12-16T09:00:00")
         abschliessen(pa)
-        pb.goto(U.host + "/#/pruefung/p1"); pb.wait_for_selector(".seitenmenue")
+        pb.goto(U.host + "/#/pruefung/p1"); pb.wait_for_selector("#pp-abschnitt")
         melder(pb, "1/3", "ok", "2026-12-16T09:30:00"); melder(pb, "1/2", "mangel", "2026-12-16T10:00:00")
         abschliessen(pb)
         L.pruefe(server("p1")["status"] == "laufend", "ohne Verbindung: am Server noch laufend")

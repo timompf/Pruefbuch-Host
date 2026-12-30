@@ -15,6 +15,33 @@ const ARBEITEN = [['bericht', 'Bericht'], ['zeiten', 'Zeiten'], ['material', 'Ma
 /** Offene Punkte hinter einem Abschnitt: „ · 17 offen“, „ ✓“ (nichts mehr offen) oder nichts (zählt nicht) */
 export const standText = o => o === null || o === undefined ? '' : o ? ` · ${o} offen` : ' ✓';
 
+/** Zahlen der Leiste nachführen, ohne sie neu zu zeichnen; nav = #ph-abschnitte, offenVon(abschnitt) → offene Punkte oder null */
+export function leisteNachfuehren(nav, offenVon) {
+  for (const l of nav?.querySelectorAll('a[data-abschnitt]') || []) {
+    const t = standText(offenVon(l.dataset.abschnitt)); let st = l.querySelector('.stand');
+    if (!st && t) { st = document.createElement('span'); st.className = 'stand'; l.append(st); }
+    if (st && st.textContent !== t) st.textContent = t;
+  }
+}
+/** Abschnitt oben wählen (29./30.12.2026): ‹ Auswahl ›, daneben der Fortschritt – Prüfpunkte der Inbetriebnahme, Prüfschritte der Wartung.
+ *  M: [[schlüssel, name, offene Punkte oder null]], ix: gewählt, basis: Adresse davor, stand: { alle, offen }, wort: „beantwortet“/„erledigt“ */
+export function abschnittWahl({ M, ix, basis, id, aktion, label, stand, wort }) {
+  const fertig = stand.alle - stand.offen, hier = M[ix]?.[2], pfeil = (r, z, t) => { const m = M[ix + r];
+    return m ? `<a class="b pp-pfeil" href="${esc(basis)}/${esc(m[0])}" data-richtung="${r}" data-name="${esc(m[1])}" aria-label="${t}: ${esc(m[1])}">${z}</a>` : `<span class="b pp-pfeil" aria-hidden="true" data-leer>${z}</span>`; };
+  return `<div class="pp-wahl">${pfeil(-1, '‹', 'Vorheriger Abschnitt')}<select id="pp-abschnitt" data-c="${esc(aktion)}" data-id="${esc(id)}" aria-label="${esc(label)}">${M.map(([k, n, o], i) => `<option value="${esc(k)}" ${i === ix ? 'selected' : ''}>${i + 1}/${M.length} ${esc(n)}${standText(o)}</option>`).join('')}</select>${pfeil(1, '›', 'Nächster Abschnitt')}
+    <div class="pp-stand"><span class="pp-hier">${hierText(hier)}</span><span id="pp-text">${fertig} von ${stand.alle} ${esc(wort)}</span><progress max="${stand.alle || 1}" value="${fertig}" aria-labelledby="pp-text"></progress></div></div>`;
+}
+/** Am Handy schneidet die Auswahl lange Namen ab, zuerst die Zahl am Ende: Sie steht dort zusätzlich darunter */
+const hierText = o => o > 0 ? `Hier ${o} offen · ` : '';
+/** Auswahl und Fortschritt nachführen, ohne sie neu zu zeichnen; w = .pp-wahl */
+export function wahlNachfuehren(w, offenVon, stand, wort) {
+  if (!w) return;
+  for (const o of w.querySelectorAll('option')) { const t = o.textContent.replace(/( · \d+ offen| ✓)?$/, standText(offenVon(o.value))); if (o.textContent !== t) o.textContent = t; }
+  w.querySelector('.pp-hier').textContent = hierText(offenVon(w.querySelector('select').value));
+  const n = stand.alle - stand.offen, b = w.querySelector('progress');
+  w.querySelector('#pp-text').textContent = `${n} von ${stand.alle} ${wort}`; b.max = stand.alle || 1; b.value = n;
+}
+
 /** Gruppen der Leiste.
  *  kette: Einträge der Auftragskette { id, art, name, stand, vorgang }; aktiv: geöffnete Gruppe ('uebersicht', 'arbeiten', 'phase-<id>', 'schritt-<id>', 'dokumente');
  *  abschnitt: geöffneter Abschnitt der Phase; reiter: geöffneter Reiter in Auftrag/Arbeiten; abschnitteVon(vorgangId) → { haupt, mehr }; offenVon(vorgangId, abschnitt) → offene Punkte oder null;

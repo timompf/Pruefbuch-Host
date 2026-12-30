@@ -100,8 +100,9 @@ try:
             pg.goto(U.host + "/#/anlage/a1/technik/gruppen"); pg.wait_for_selector("#at-matrix .mkopf .minfo")
             ia = info("#at-matrix", 3); ma = pg.evaluate("() => [...document.querySelectorAll('#at-matrix > .mzeile')].map(z => [Math.round(z.querySelector('.mkopf').getBoundingClientRect().height), Math.round(z.querySelector('.mkopf').getBoundingClientRect().width), Math.round(z.querySelector('.minfo').getBoundingClientRect().left)])")
             L.pruefe(ia[0] == "DKM" and ia[1].endswith("/03") and ia[2] == "2" and len({str(x) for x in ma}) == 1, "Anlagentechnik: derselbe Gruppenkopf (Typ · im Jahr geprüft/von · Ring), feste Größen", [ia, ma])
-            # große Gruppen: Matrix mit der Maus ziehen (drag-and-drop), ohne dass dabei ein Melder angeklickt wird   (1200 px: seit 30.12.2026 steht auch ohne Auftrag die Leiste des Auftrags neben den Prüfschritten)
-            pg.set_viewport_size({"width": 1200, "height": 900}); pg.goto(U.host + "/#/pruefung/pw/melder"); pg.wait_for_selector("#pr-matrix.ziehbar .mz")
+            # große Gruppen: Matrix mit der Maus ziehen (drag-and-drop), ohne dass dabei ein Melder angeklickt wird
+            pg.set_viewport_size({"width": 900, "height": 1300}); pg.goto(U.host + "/#/pruefung/pw/melder"); pg.wait_for_selector("#pr-matrix.ziehbar .mz")
+            schmal = pg.add_style_tag(content="#pr-matrix{max-width:480px}"); ruhe(pg)      # seit 30.12.2026 ohne Spalte „Schritte“: die Matrix passt sonst ganz ins Bild
             vor = pg.evaluate("() => [...document.querySelectorAll('#pr-matrix .mz.ok')].length"); bx = box(pg, zelle(pg, "2/4"))
             cur = pg.evaluate("() => getComputedStyle(document.querySelector('#pr-matrix .mzellen')).cursor")
             pg.mouse.move(bx["x"] + 10, bx["y"] + 10); pg.mouse.down(); pg.mouse.move(bx["x"] - 150, bx["y"] + 12, steps=6); pg.mouse.up(); ruhe(pg)
@@ -114,6 +115,7 @@ try:
             pg.mouse.move(bx["x"] - 150, bx["y"] + 12, steps=3); pg.mouse.up(); ruhe(pg)
             sl2 = pg.evaluate("() => document.querySelector('#pr-matrix').scrollLeft")
             L.pruefe(sl2 >= 100, "K4.2: Neuzeichnen mitten im Ziehen – die Matrix folgt weiter der Maus", sl2)
+            schmal.evaluate("s => s.remove()")
             pg.set_viewport_size({"width": 1280, "height": 950})
         if teil("technik"):
             # A1 – ein Reiter „Meldegruppen und Melder“ in der Optik der Matrix mit allen Funktionen; A2 – Steuermatrix als Reiter
@@ -438,7 +440,7 @@ try:
             pg.goto(U.host + "/#/plan/" + PL + "?zurueck=" + "%23%2Fpruefung%2Fpw%2Fmelder"); pg.wait_for_selector("#pl-svg")
             WM = pg.locator("#ph-abschnitte a").evaluate_all("E => E.map(e => e.getAttribute('href'))")
             L.pruefe(any(x.endswith("/phase-pw/schritte") for x in WM) and pg.locator("#ph-abschnitte a.aktiv").get_attribute("data-abschnitt") == "schritte" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/pruefung/pw/melder" and pg.locator(".weiterleiste").count() == 0, "Plan aus der Wartung: Leiste des Vorgangs bleibt, „Prüfschritte“ markiert, „← Zurück“ führt in die Melderprüfung", WM[:4])
-            pg.click('#ph-abschnitte a[data-abschnitt="schritte"]'); pg.click('#ph-inhalt .seitenmenue a[href="#/pruefung/pw/netz"]'); warte(pg, "/phase-pw\\/netz$/.test(location.hash)")   # 16.12.2026 (1.0a): Vorgang ohne Auftrag öffnet im Rahmen #/auftrag/-/phase-…; L.gut("aus dem Plan in einen Schritt der Wartung gewechselt")
+            pg.click('#ph-abschnitte a[data-abschnitt="schritte"]'); pg.select_option("#pp-abschnitt", "netz"); warte(pg, "/phase-pw\\/netz$/.test(location.hash)")   # 16.12.2026 (1.0a): Vorgang ohne Auftrag öffnet im Rahmen #/auftrag/-/phase-…; L.gut("aus dem Plan in einen Schritt der Wartung gewechselt")
             speichere(pg, "auftrag", "auT", {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-77", "titel": "Testauftrag", "status": "offen"})
             pg.goto(U.host + "/#/plan/" + PL + "?zurueck=" + "%23%2Fauftrag%2FauT%2Fplaene"); pg.wait_for_selector("#pl-svg")
             L.pruefe(pg.locator("#au-reiter a.aktiv").get_attribute("data-reiter") == "plaene" and "A-77" in pg.inner_text("#haupt h1") and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/auftrag/auT/plaene", "Plan aus dem Auftrag: Kopf und Reiter des Auftrags bleiben, „← Zurück“ führt zu seinen Plänen")

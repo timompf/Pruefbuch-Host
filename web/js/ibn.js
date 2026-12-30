@@ -34,7 +34,7 @@ import { kontrollBlock, klNurSetzen } from './kontrollliste.js';
 import { ibnAnlageAnsicht, melderHinweis, listeEntwurf, entwurfGruppen, listenUebernahme, ergaenzungVerwaist } from './ibnanlage.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
 import { zeitenFuer, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig, termineZeile, termineErledigen } from './vorortui.js';
-import { standText } from './auftragsnav.js';
+import { abschnittWahl, wahlNachfuehren, leisteNachfuehren } from './auftragsnav.js';
 import { inZukunft, mangelWiderspruch } from './angaben.js';
 import { folgenHtml, zeilenListe } from './folgen.js';
 
@@ -203,7 +203,7 @@ export function ibnAnsicht(el, id, seite) {
   if (netzIn(katalog(a))?.id === seite) seite = 'energie';   // alter Link auf „Netzteile und Akkus“
   const akt = L.find(x => x[0] === seite) ? seite : 'kopf', ids = new Set(K.abschnitte.map(s => s.id)), M = ids.has(akt) ? L.filter(x => ids.has(x[0])) : [], ix = M.findIndex(x => x[0] === akt);
   // Prüfpunkte (29.12.2026): Abschnitt oben wählen statt in einer dritten Spalte – die Punkte bekommen die ganze Breite
-  el.innerHTML = `${revZeile('pruefung', p)}${M.length ? abschnittWahl(p, a, M, ix, id) : ''}<section class="inhalt voll" id="iinhalt"></section>
+  el.innerHTML = `${revZeile('pruefung', p)}${M.length ? punkteWahl(p, a, M, ix, id) : ''}<section class="inhalt voll" id="iinhalt"></section>
     ${M.length ? `<div class="weiterleiste">${ix > 0 ? `<a class="b" href="#/ibn/${id}/${M[ix - 1][0]}">← Zurück</a>` : '<span></span>'}${ix < M.length - 1 ? `<a class="b primaer" href="#/ibn/${id}/${M[ix + 1][0]}">Weiter →</a>` : ''}</div>` : ''}`;
   const c = $('#iinhalt'), r = REITER[akt];
   if (r) r(c, p, a, K); else abschnitt(c, p, a, K.abschnitte.find(s => s.id === akt));
@@ -217,19 +217,9 @@ export function offenImAbschnitt(p, a, k) {
   return r && reiter(p, a).some(x => x[0] === r) ? offen(p, a, r) : null;
 }
 /** Zahlen der Auftragsleiste nachführen, ohne sie neu zu zeichnen */
-function leisteStand(p, a) {
-  for (const l of $$('#ph-abschnitte a[data-abschnitt]')) {
-    const t = standText(offenImAbschnitt(p, a, l.dataset.abschnitt)); let st = $('.stand', l);
-    if (!st && t) { st = document.createElement('span'); st.className = 'stand'; l.append(st); }
-    if (st && st.textContent !== t) st.textContent = t;
-  }
-}
+const leisteStand = (p, a) => leisteNachfuehren($('#ph-abschnitte'), k => offenImAbschnitt(p, a, k));
 /** Abschnitt der Prüfpunkte wählen: ‹ Auswahl ›, daneben der Fortschritt über alle Abschnitte */
-function abschnittWahl(p, a, M, ix, id) {
-  const S_ = punkteStand(p, a), fertig = S_.alle - S_.offen, ziel = (i, z, t) => M[i] ? `<a class="b pp-pfeil" href="#/ibn/${id}/${M[i][0]}" aria-label="${t}: ${esc(M[i][1])}">${z}</a>` : `<span class="b pp-pfeil" aria-hidden="true" data-leer>${z}</span>`;
-  return `<div class="pp-wahl">${ziel(ix - 1, '‹', 'Vorheriger Abschnitt')}<select id="pp-abschnitt" data-c="ibAbschnitt" data-id="${esc(id)}" aria-label="Abschnitt der Prüfpunkte">${M.map(([k, n], i) => { const o = offen(p, a, k); return `<option value="${esc(k)}" ${i === ix ? 'selected' : ''}>${i + 1}/${M.length} ${esc(n)}${standText(o)}</option>`; }).join('')}</select>${ziel(ix + 1, '›', 'Nächster Abschnitt')}
-    <div class="pp-stand"><span id="pp-text">${fertig} von ${S_.alle} beantwortet</span><progress max="${S_.alle || 1}" value="${fertig}" aria-labelledby="pp-text"></progress></div></div>`;
-}
+const punkteWahl = (p, a, M, ix, id) => abschnittWahl({ M: M.map(([k, n]) => [k, n, offen(p, a, k)]), ix, id, basis: `#/ibn/${id}`, aktion: 'ibAbschnitt', label: 'Abschnitt der Prüfpunkte', stand: punkteStand(p, a), wort: 'beantwortet' });
 A.ibAbschnitt = el => { location.hash = `#/ibn/${el.dataset.id}/${el.value}`; };
 /** Prüfpunkte aller Abschnitte, die oben zur Wahl stehen: { alle, offen } */
 export function punkteStand(p, a) {
@@ -447,8 +437,7 @@ function sanft() {
   });
   R0.forEach((r, i) => { if (r.outerHTML !== R1[i].outerHTML) r.replaceWith(R1[i]); });
   leisteStand(p, a);
-  const w = $('#pp-abschnitt');      // im Auftrag: Auswahl und Fortschritt oben nachführen
-  if (w) { for (const o of w.options) o.textContent = o.textContent.replace(/( · \d+ offen| ✓)?$/, standText(offen(p, a, o.value))); const S_ = punkteStand(p, a), n = S_.alle - S_.offen; $('#pp-text').textContent = `${n} von ${S_.alle} beantwortet`; $('.pp-stand progress').value = n; }
+  wahlNachfuehren($('.pp-wahl'), k => offen(p, a, k), punkteStand(p, a), 'beantwortet');
 }
 // Tastatur an „OK“: N = Nicht OK, O = OK, Pfeile wechseln zwischen den beiden Knöpfen (Leertaste/Enter drücken den Knopf)
 document.addEventListener('keydown', e => {

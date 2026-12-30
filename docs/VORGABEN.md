@@ -180,7 +180,8 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 
 ### 30.12.2026 – Ansichten eines Vorgangs
 - **Ein Vorgang sieht auf jedem Weg gleich aus:** Leiste und Titel des Auftrags, darunter der Kopf des Schritts, auch über Plan, Blockschaltbild und Dokument und bei Vorgängen ohne Auftrag. Keine eigene Leiste, kein eigener Kopf daneben. Umsetzung: `rahmenFuer()` in `web/js/app.js`, `phaseZeichnen()` in `web/js/auftrag.js`; Test `tests/browser_ibn_ansichten.py`.
-- **Die Abschnitte der Prüfpunkte** wählt man oben über den Punkten, nicht einzeln in der Leiste. In der Leiste steht die Summe der offenen Punkte.
+- **Die Abschnitte der Prüfpunkte und die Prüfschritte der Wartung** wählt man oben über dem Inhalt, nicht in der Leiste und nicht in einer eigenen Spalte (`abschnittWahl()` in `web/js/auftragsnav.js`). In der Leiste steht die Summe der offenen Punkte.
+- **Reihenfolge der Abschnitte bei jeder Vorgangsart:** oben die Arbeit samt Mängeln, Bericht und Abschluss, unter dem Strich nur Pläne und Dokumente (`HAUPT` in `web/js/phasen.js`).
 
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.

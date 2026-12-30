@@ -30,11 +30,12 @@ export function nachbar(leiste, richtung) {
   return i < 0 ? null : E[i + richtung] || null;
 }
 
-/** Nächster Eintrag auf der Seite (Wischen und Tasten „‹ ›“): zuerst durch die Schritte im Abschnitt (z. B. Prüfschritte der Wartung, Abschnitte eines Reiters der Einstellungen),
+/** Nächster Eintrag auf der Seite (Wischen und Tasten „‹ ›“): zuerst durch die Schritte im Abschnitt (Prüfschritte der Wartung und Prüfpunkte der Inbetriebnahme über die Wahl oben, Abschnitte eines Reiters der Einstellungen),
  *  erst an deren Ende weiter in der Leiste der Seite. → { eintrag, leiste } oder null */
 export function nachbarSeite(leiste, richtung) {
-  const innen = leiste?.classList.contains('auftragsnav') ? document.querySelector('#ph-inhalt .seitenmenue')
-    : leiste?.classList.contains('einstellnav') ? document.querySelector('#ein-abschnitte') : null;      // Einstellungen: erst die Abschnitte des Reiters
+  const pfeil = leiste?.classList.contains('auftragsnav') && document.querySelector(`#ph-inhalt .pp-pfeil[data-richtung="${richtung}"]`);
+  if (pfeil) return { eintrag: pfeil, leiste: pfeil.parentElement };
+  const innen = leiste?.classList.contains('einstellnav') ? document.querySelector('#ein-abschnitte') : null;      // Einstellungen: erst die Abschnitte des Reiters
   for (const l of [innen, leiste]) { const eintrag = l && nachbar(l, richtung); if (eintrag) return { eintrag, leiste: l }; }
   return null;
 }

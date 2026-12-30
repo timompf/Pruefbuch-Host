@@ -114,8 +114,13 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   if (r.reiter === 'dokumente') return dokumenteZeichnen(c, au, P);
 }
 
-/** Offene Punkte je Abschnitt für die Leiste: laufende Inbetriebnahmen (Wartungen zählen in ihrer eigenen Schrittleiste) */
-const offenVon = (vid, k) => { const p = hol(vid), a = p && hol(p.anlage); return a && p.status === 'laufend' && F.ibnArt(p.art) ? IB.offenImAbschnitt(p, a, k) : null; };
+/** Offene Punkte je Abschnitt für die Leiste: laufende Prüfungen, dazu die Checkliste der Aufschaltung. Übergabe und Unterweisung zählen nicht:
+ *  Dort sind die Punkte vorangehakt, Abgewähltes ist Absicht. */
+const offenVon = (vid, k) => {
+  const p = hol(vid), a = p && hol(p.anlage); if (!a || p.status === 'abgeschlossen' || p.status === 'abgebrochen') return null;
+  if (p.art === 'aufschaltung') return k === 'checkliste' && F.ckListeVon(p) ? F.ckStand(p).flatMap(g => g.punkte).filter(x => !x.an).length : null;
+  return p.status !== 'laufend' ? null : F.ibnArt(p.art) ? IB.offenImAbschnitt(p, a, k) : PR.offenImAbschnitt(p, a, k);
+};
 
 /** Name der Stelle, an der man gerade ist – steht an einer dort eingetragenen Notiz („Netzteile und Akkus“) */
 const AUFTRAG_ORT = { bericht: 'Bericht', zeiten: 'Zeiten', material: 'Material', aufgaben: 'Aufgaben', dokumente: 'Dokumente', termine: 'Termine', plaene: 'Pläne', 'schritt-abschluss': 'Abschluss' };

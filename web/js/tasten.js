@@ -19,6 +19,7 @@ function bauen() {
 }
 /** Beschriftung: Name des Reiters; liegt er im Auftrag in einem anderen Schritt, der Name dieses Schritts (sonst hieße es links und rechts „Mängel“) */
 const name = n => {
+  if (n.eintrag.dataset.name) return n.eintrag.dataset.name;      // Pfeil der Wahl oben
   const g = n.leiste.classList.contains('auftragsnav') && n.eintrag.closest('.an-gruppe');
   return text(g && !g.classList.contains('hier') ? g.querySelector('.al-name') : n.eintrag.querySelector('.ein-name') || n.eintrag);
 };

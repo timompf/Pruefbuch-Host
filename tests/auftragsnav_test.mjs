@@ -48,4 +48,11 @@ const HO = N.html({ gruppen: GO, auId: 'a1' });
 t(/data-abschnitt="pruefung"[^>]*>Melder<span class="stand"> · 17 offen<\/span><\/a>/.test(HO) && /data-abschnitt="ueberblick"[^>]*>Angaben<span class="stand"> ✓<\/span><\/a>/.test(HO) && /data-abschnitt="anlage"[^>]*>Anlage<\/a>/.test(HO), 'HTML: Zahl, Haken oder nichts', HO.slice(0, 200));
 t(N.kopf(GO).abschnitt === 'Melder' && (HO.match(/class="stand"/g) || []).length === 2, 'Kopfzeile am Handy ohne Zahl');
 t(N.standText(null) === '' && N.standText(undefined) === '' && N.standText(0) === ' ✓' && N.standText(3) === ' · 3 offen', 'standText');
+// Abschnitt oben wählen (30.12.2026): ein Baustein für Prüfpunkte der Inbetriebnahme und Prüfschritte der Wartung
+{ const M = [['kopf', 'Kopfdaten', 3], ['punkte', 'Prüfpunkte <1>', 0], ['melder', 'Melder', null]], W = i => N.abschnittWahl({ M, ix: i, basis: '#/pruefung/p1', id: 'p1', aktion: 'prSchritt', label: 'Prüfschritt', stand: { alle: 10, offen: 3 }, wort: 'erledigt' });
+  const w = W(1);
+  t(/<option value="kopf" >1\/3 Kopfdaten · 3 offen</.test(w) && /<option value="punkte" selected>2\/3 Prüfpunkte &lt;1&gt; ✓</.test(w) && />3\/3 Melder</.test(w), 'Auswahl nummeriert, mit offenen Punkten', w);
+  t(/href="#\/pruefung\/p1\/kopf"[^>]*data-richtung="-1"[^>]*data-name="Kopfdaten"/.test(w) && /href="#\/pruefung\/p1\/melder"[^>]*data-richtung="1"/.test(w), 'Pfeile führen zum Nachbarn', w);
+  t(!/data-richtung="-1"/.test(W(0)) && !/data-richtung="1"/.test(W(2)), 'an den Enden kein Pfeil');
+  t(/7 von 10 erledigt/.test(w) && /max="10" value="7"/.test(w) && /data-c="prSchritt"/.test(w) && /aria-label="Prüfschritt"/.test(w), 'Fortschritt und Beschriftung', w); }
 console.log(`auftragsnav: ${ok} ok, ${nok} Fehler`); if (nok) process.exit(1);

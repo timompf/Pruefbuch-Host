@@ -29,10 +29,10 @@ try:
             L.pruefe(pg.locator(".phasenkopf h2").count() == 1 and "geplant" in k and "05.12.2026" in k and "Musterbau GmbH › Musterbau Halle" in (pg.get_attribute(".phasenkopf .pk-info", "title") or "") and hoehe(pg, ".phasenkopf") < 80, "Kopf in einer Zeile: Stand, Datum, Anlage; Kunde › Objekt im Hinweistext", [k, hoehe(pg, ".phasenkopf")])
             # Navigationsleiste links (20.12.2026, gewollte Änderung): Abschnitte untereinander, Nebenabschnitte unter einem Trennstrich statt „Mehr“
             sichtbar = [x for x in pg.locator("#ph-abschnitte > a:not(.neben)").all_inner_texts()]
-            L.pruefe(sichtbar == ["Angaben", "Bericht", "Dokumente"], "Montage (alt): Hauptabschnitte zuerst (Zeiten, Material, Aufgaben am Auftrag)", sichtbar)
-            pg.click('#ph-abschnitte a[data-abschnitt="maengel"]')
-            warte(pg, "location.hash.endsWith('/maengel') && !!document.querySelector('#ph-maengel')")
-            L.pruefe(pg.locator("#ph-abschnitte a.aktiv").inner_text() == "Mängel" and pg.locator("#ph-abschnitte a.aktiv.neben").count() == 1, "Nebenabschnitt: sichtbar aktiv")
+            L.pruefe(sichtbar == ["Angaben", "Bericht", "Mängel"], "Montage (alt): Hauptabschnitte zuerst (Zeiten, Material, Aufgaben am Auftrag)", sichtbar)
+            pg.click('#ph-abschnitte a[data-abschnitt="dokumente"]')      # 30.12.2026: unter dem Strich stehen überall nur Pläne und Dokumente
+            warte(pg, "location.hash.endsWith('/dokumente') && !!document.querySelector('#ph-dokumente')")
+            L.pruefe(pg.locator("#ph-abschnitte a.aktiv").inner_text() == "Dokumente" and pg.locator("#ph-abschnitte a.aktiv.neben").count() == 1, "Nebenabschnitt: sichtbar aktiv")
             pg.goto(U.host + "/#/auftrag/au9/phase-p96"); warte(pg, "(document.querySelector('.phasenkopf h2') || {}).innerText?.startsWith('Inbetriebnahme') && !!document.querySelector('#ph-abschnitte')")   # gleiche Seite: auf den neuen Kopf warten, nicht auf den alten (wackelte unter Last)
             L.pruefe("TAB" in pg.inner_text(".phasenkopf") and "Stadt Hannover" in pg.inner_text(".phasenkopf"), "IBN-Kopf nennt die geltende TAB")
         if TEIL in ("alle", "ibn"):
@@ -68,8 +68,8 @@ try:
             L.pruefe(pg.locator('.phasenkopf [data-a="ibVorschau"]').count() == 1, "IBN: Kopfknöpfe auch im Abschnitt Bericht")
             pg.goto(U.host + "/#/auftrag/au9/phase-p98"); pg.wait_for_selector('.phasenkopf [data-a="ibDruck"]')
             L.pruefe(pg.locator('#ph-inhalt [data-a="ibDruck"]').count() == 0 and pg.locator("#ph-inhalt .vorgangstitel, #ph-inhalt h1").count() == 0, "abgeschlossene IBN: Knöpfe im Kopf, kein eigener Titel")
-            pg.goto(U.host + "/#/auftrag/au9/phase-pw/schritte"); pg.wait_for_selector("#ph-inhalt .seitenmenue")
-            m = pg.locator("#ph-inhalt .seitenmenue a").all_inner_texts()
+            pg.goto(U.host + "/#/auftrag/au9/phase-pw/schritte"); pg.wait_for_selector("#pp-abschnitt")
+            m = pg.locator("#pp-abschnitt option").all_text_contents()
             L.pruefe(not any("Mängel" in x or "Abschluss" in x for x in m) and pg.locator('.phasenkopf [data-a="prVorschau"]').count() == 1 and pg.locator("#ph-inhalt .vorgangstitel, #ph-inhalt h1").count() == 0, "Wartung: Schritte ohne Mängel/Abschluss, Knöpfe im Kopf, kein eigener Titel", m)
             for breite in (1280, 412):
                 pg.set_viewport_size({"width": breite, "height": 900}); pg.goto(U.host + "/#/auftrag/au9/phase-p96/ueberblick"); pg.wait_for_selector("details.mehr.punkte:has([data-a=ibVerwerfen])")

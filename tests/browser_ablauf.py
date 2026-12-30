@@ -2,6 +2,7 @@
 Aufruf: python tests/browser_ablauf.py http://localhost:8091   (Server mit leerem Datenordner)"""
 import sys, re, time
 from playwright.sync_api import sync_playwright, expect
+from vorgang_hilfe import pruefschritt
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8091"
 fehler = []
@@ -61,14 +62,14 @@ with sync_playwright() as p:
     pg.fill("#kf-zaehler", "1234"); pg.locator("#kf-zaehler").blur()
     pg.click("text=＋ Ab- und Anmeldung")
     # Prüfpunkte
-    pg.click(".seitenmenue >> text=Prüfpunkte")
+    pruefschritt(pg, "Prüfpunkte")
     n = pg.locator('[data-a="prBlockOk"]').count()
     for i in range(n):
         pg.locator('[data-a="prBlockOk"]').nth(i).click()
         time.sleep(0.15)
     pg.locator('select[data-c="prPunkt"]').first.select_option("Defekt")
     # Melderprüfung
-    pg.click(".seitenmenue >> text=Melderprüfung")
+    pruefschritt(pg, "Melderprüfung")
     pg.locator('[data-a="prGruppeOk"]').first.click()
     pg.locator('[data-k="2/1"]').click()
     # seit 13.12.2026 ohne Vorauswahl: Mangel mit Beschreibung über das Menü (Rechtsklick), Mangel ohne Fenster über zwei Klicks
@@ -82,12 +83,12 @@ with sync_playwright() as p:
     pg.locator('[data-k="3/1"]').click(); expect(pg.locator('[data-k="3/1"]')).to_have_class(re.compile("mangel"))
     expect(pg.locator("dialog[open]")).to_have_count(0)
     # Netzteile
-    pg.click(".seitenmenue >> text=Netzteile und Akkus")
+    pruefschritt(pg, "Netzteile und Akkus")
     for k, v in {"ul": "27,3", "ua": "26,1", "ir": "150", "ia": "600", "temp": "21"}.items():
         loc = pg.locator(f'[id$="-{k}"][data-k="{k}"]').first
         loc.fill(v); loc.blur(); time.sleep(0.1)
     # Steuergruppen
-    pg.click(".seitenmenue >> text=Steuergruppen")
+    pruefschritt(pg, "Steuergruppen")
     pg.locator('#sg-pruefung input[data-c="prSgErg"]').first.fill("Geprüft"); pg.keyboard.press("Enter"); time.sleep(0.3)   # 16.12.2026 (3.2 B2): Combobox je Gruppe
     # Abschluss
     # 16.12.2026 (1.0a): die Wartung hängt an einem internen Auftrag – „Abschluss“ ist ein Abschnitt der Phase
