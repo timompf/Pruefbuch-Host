@@ -1810,7 +1810,7 @@ def datei_nachladen(fid):
     except Netz:
         return "offline"
     except HostFehler as e:
-        return (e.extra.get("grund") or "fehlt") if e.code == 404 else "fehler"
+        return (e.extra.get("grund") or "fehler") if e.code == 404 else "fehler"      # ohne Grund: älterer Server oder keine Berechtigung
 
 
 def dateien_abgleichen(bt=False):

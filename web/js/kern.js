@@ -6,7 +6,7 @@ import { markeHtml } from './konfliktmarke.js';
 /** Aktionen der Oberfläche: data-a="name" (Klick), data-c (Änderung), data-i (Eingabe) → A.name(element, ereignis) */
 export const A = {};
 /** von app.js gesetzt: aktuelle Seite neu zeichnen */
-export const UI = { neuZeichnen: () => {} };
+export const UI = { neuZeichnen: () => {}, neuZeichnenBald: () => {} };   // …Bald: wartet, bis niemand mehr in ein Feld tippt
 export const $ = (s, w = document) => w.querySelector(s);
 export const $$ = (s, w = document) => [...w.querySelectorAll(s)];
 /** wie esc(), Zeilenumbrüche bleiben sichtbar – für Notizen, Bemerkungen und andere Texte mit mehreren Zeilen */

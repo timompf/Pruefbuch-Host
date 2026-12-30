@@ -168,7 +168,9 @@ def laden(pg, n):
     L.pruefe(not pg.locator("#pl-svg").is_visible(), n + "Laden: Plan-Editor zeigt den Hinweis"); pg.locator("#pl-flaeche").scroll_into_view_if_needed(); bild(pg, n + "editor-offline")
     # Datei kommt an, Verbindung ist wieder da: erscheint von selbst
     hoch(fid)
+    pg.evaluate("() => { const i = document.createElement('input'); i.id = 'tipp'; document.querySelector('#haupt').append(i); i.focus(); i.value = 'angefangen'; }")   # jemand tippt gerade in ein Feld der Seite
     pg.context.set_offline(False); warte(pg, "document.querySelector('#pl-bild')?.naturalWidth > 0 && !document.querySelector('.ladehinweis')", 20000)
+    pg.wait_for_timeout(600); L.pruefe(pg.evaluate("document.querySelector('#tipp')?.value") == "angefangen", n + "Laden: angefangene Eingabe bleibt, wenn der Plan kommt")
     L.pruefe(pg.evaluate(sichtbar, "#pl-bild") and pg.locator("#pl-svg").is_visible(), n + "Laden: Plan erscheint ohne Neuladen, sobald er da ist")
     # Datei ist kein Bild
     kid = pg.evaluate("async () => (await import('./js/speicher.js')).dateiAblegen({ anlage: 'a1', name: 'kaputt.png', kat: 'Plan', bezug: '', blob: new Blob(['kein Bild'], { type: 'image/png' }) })")

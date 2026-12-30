@@ -6,7 +6,7 @@ import { zoomFlaeche, leiste } from './zoomflaeche.js';
 import { bildLaden } from './bildladen.js';
 import { hinweis, grundAus } from './ladehinweis.js';
 
-const BILD = /\.(jpe?g|png|gif|webp|bmp|avif)$/i, IM_TAB = /\.(pdf|jpe?g|png|gif|webp|txt)$/i;
+const BILD = /\.(jpe?g|png|gif|webp|bmp|avif)$/i, ENDUNG = /\.(pdf|jpe?g|png|gif|webp|bmp|avif|svg|docx?|xlsx?|pptx?|txt|csv|dwg|dxf|zip|msg|eml|od[ts]|rtf|xml|log|mdb)$/i, IM_TAB = /\.(pdf|jpe?g|png|gif|webp|txt)$/i;
 /** Inhalt der Datei; nicht über fetch(dateiUrl), das sperrt die Sicherheitsregel der Seite (connect-src) */
 const inhalt = async id => (await warteschlange()).find(f => f.id === id)?.blob || api('dateien/' + encodeURIComponent(id), { antwort: 'blob' });
 const istBild = async u => { const b = new Image(); b.src = u; try { await b.decode(); return true; } catch { return false; } };
@@ -28,7 +28,7 @@ export async function dateiZeigen({ id, name = 'Datei', titel = name }) {
   if (BILD.test(name) && await bildFenster(titel, id) !== 'kaputt') return;
   const laedt = setTimeout(() => toast('Die Datei wird geladen …'), 600);
   try {
-    const endung = /\.\w{2,5}$/.test(name), u = await dateiUrl(id);
+    const endung = ENDUNG.test(name), u = await dateiUrl(id);
     if (!endung && await istBild(u)) { clearTimeout(laedt); await bildFenster(titel, id); return; }
     if (window.SBAndroid?.speichern) { const b = await inhalt(id); window.SBAndroid.speichern(endung || b.type !== 'application/pdf' ? name : name + '.pdf', await blobB64(b), b.type || 'application/octet-stream', true); return; }
     const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; if (endung && !IM_TAB.test(name)) a.download = name; a.click();

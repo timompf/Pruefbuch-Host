@@ -153,7 +153,7 @@ export async function planAnsicht(el, planId, o = {}) {
     ${notizListe(sicht)}${p.kopieVon ? '' : messTabelleHtml({ anlage: p.anlage, pruefung: messPid(p.anlage), plan: planId })}${p.kopieVon ? '' : geraeteHtml(planId, ZUSTAND.zeigen, ed)}`;
   const sid = (p.seiten || [])[ZUSTAND.seite - 1];
   const hoeheFrei = () => { const fl2 = $('#pl-flaeche'); if (fl2) fl2.style.minHeight = ''; };   // gemerkte Höhe nur bis Bild geladen oder gescheitert (Liste 15.12.2026)
-  const bild = $('#pl-bild'), bildDa = () => { hoeheFrei(); const r = bild.naturalHeight / bild.naturalWidth; if (r > 0 && Math.abs(r - ZUSTAND.r) > 0.001) { ZUSTAND.r = r; UI.neuZeichnen(); } };
+  const bild = $('#pl-bild'), bildDa = () => { hoeheFrei(); const r = bild.naturalHeight / bild.naturalWidth; if (r > 0 && Math.abs(r - ZUSTAND.r) > 0.001) { ZUSTAND.r = r; $('#pl-svg').setAttribute('viewBox', `0 0 1000 ${Math.round(1000 * r)}`); if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) UI.neuZeichnenBald(); else UI.neuZeichnen(); } };   // Plan kam später: eine angefangene Eingabe darunter bleibt stehen
   if (sid && BILDURL.has(sid)) { bild.onload = bildDa; bild.src = BILDURL.get(sid); }   // schon geladen: sofort, kein Flackern
   else if (sid) { hoeheFrei(); bildLaden({ id: sid, bild, kasten: $('#pl-flaeche'), sperren: [$('.zoomwahl')].filter(Boolean), was: (p.seiten || []).length > 1 ? 'Die Planseite' : 'Der Plan', da: u => { BILDURL.set(sid, u); bildDa(); } }); }
   if (vorY && window.scrollY !== vorY) window.scrollTo(0, vorY);

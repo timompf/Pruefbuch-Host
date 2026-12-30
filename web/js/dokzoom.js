@@ -3,7 +3,7 @@
 import { zoomFlaeche, leiste } from './zoomflaeche.js';
 
 let MERK = null;   // Ausschnitt des zuletzt gezoomten bzw. gerollten Rahmens: bleibt beim Neuzeichnen derselben Seite (Abgleich im Hintergrund)
-const schluessel = f => location.hash + '|' + (f.id || f.title) + (f.closest('dialog') ? '|fenster' : '');
+const schluessel = f => f.closest('dialog') ? '' : location.hash + '|' + (f.id || f.title);   // Fenster: jedes beginnt von vorn
 
 function einrichten(f) {
   f.dataset.zoom = '1'; f.insertAdjacentHTML('beforebegin', leiste());
@@ -19,8 +19,8 @@ function einrichten(f) {
       inhalt: () => ({ left: -H.scrollLeft, top: -H.scrollTop, width: H.scrollWidth, height: H.scrollHeight }),
       groesse: x => { messen(); z = x; setzen(x); },
       nach: () => merken() });
-    const merken = () => { MERK = { k: schluessel(f), z, l: H.scrollLeft, t: H.scrollTop }; };
-    if (MERK?.k === schluessel(f)) { const m = MERK; if (m.z !== 1) ZF.setze(m.z); H.scrollLeft = m.l; H.scrollTop = m.t; }
+    const merken = () => { if (schluessel(f)) MERK = { k: schluessel(f), z, l: H.scrollLeft, t: H.scrollTop }; };
+    if (MERK && MERK.k === schluessel(f)) { const m = MERK; if (m.z !== 1) ZF.setze(m.z); H.scrollLeft = m.l; H.scrollTop = m.t; }
     D.addEventListener('scroll', merken, { passive: true }); D.addEventListener('keydown', ZF.taste);
     gedreht = () => { if (!f.isConnected || !H.clientWidth || H.clientWidth === breit) return;   // ersetzt oder eingeklappt: Merker nicht überschreiben
       setzen(1); z = 1; messen(); ZF.neu(); };

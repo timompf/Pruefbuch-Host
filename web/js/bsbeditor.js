@@ -328,7 +328,8 @@ function zoomBinden(fl) {
     groesse: z => { for (const b of L) { b.style.width = z * 100 + '%'; b.style.minWidth = Math.round(BLATT_MIN * z) + 'px'; } },
     inhalt: () => { const a = L[0].getBoundingClientRect(), b = L.at(-1).getBoundingClientRect(); return { left: a.left, top: a.top, width: a.width, height: b.bottom - a.top }; },
     nach: z => { ZOOMB = z; zoomStand(fl); } });
-  zoomStand(fl);
+  zoomStand(fl); let m = zoomMin(fl);
+  new ResizeObserver(() => { const n = zoomMin(fl), ganz = Math.abs(ZOOMB - m) < 0.005; if (!fl.clientWidth || n === m) return; m = n; if (ganz) ZF.setze(n); else ZF.neu(); }).observe(fl);   // Handy gedreht: Eingepasstes bleibt eingepasst
 }
 function zoomStand(fl) {
   const m = zoomMin(fl); $('#bsb-zoomwert').textContent = Math.round(ZOOMB * 100) + ' %';
