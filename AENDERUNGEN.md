@@ -5,8 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### „Server & Sicherung“ in sechs Seiten aufgeteilt (30.12.2026)
+- **Je Seite ein Thema:** Zustand (mit Updates), Sicherung, Papierkorb, Archiv, Aufbewahrung und Serverprotokoll statt einer langen Seite. Die sechs Punkte der Einstellungen bleiben, alte Links führen weiter ans Ziel.
+- **Aufbewahrung:** alle Fristen für Papierkorb, Archiv und endgültiges Löschen stehen beieinander.
+- Der Hinweis in „Mein Bereich“ führt direkt ins Archiv.
+- Dateien: `web/js/einstellungen.js`, `web/js/speicherui.js`, `web/js/archivui.js`, `web/js/updates.js`, `web/app.css`, `web/wiki.json`, `server.py`; Tests `browser_einstellungen`, `browser_archiv`, `browser_geraetespeicher`, `browser_layout`
+
 ### Archiv für Gelöschtes, endgültig löschen nach Bestätigung (30.12.2026)
-- **Papierkorb für alles:** Unter „Server & Sicherung“ stehen jetzt alle gelöschten Einträge, auch Termine, Aufträge, Lieferscheine und Kunden. Nach der Frist kommen sie **ins Archiv**, statt endgültig zu verschwinden. Auch früher Gelöschtes kommt mit dem Update ins Archiv.
+- **Papierkorb für alles:** Unter „Server & Sicherung › Papierkorb“ stehen jetzt alle gelöschten Einträge, auch Termine, Aufträge, Lieferscheine und Kunden. Nach der Frist kommen sie **ins Archiv**, statt endgültig zu verschwinden. Auch früher Gelöschtes kommt mit dem Update ins Archiv.
 - **Archiv** nur für Administratoren: suchen, wiederherstellen, exportieren, Löschsperre setzen. Handys und Laptops verlieren den Inhalt beim nächsten Abgleich.
 - **Aufbewahrung nach Gesetz:** Protokolle 10, Lieferscheine, Stunden und Material 8, Aufträge und Schriftverkehr 6 Jahre, alles andere 1 Jahr. Länger ist wählbar, kürzer als vorgeschrieben nicht.
 - **Endgültig löschen nur nach Bestätigung:** Ist eine Frist abgelaufen, schlägt das Programm die Löschung vor, höchstens einmal im Monat in „Mein Bereich“. Der Administrator wählt Gruppen und Tag (empfohlen in 30 Tagen) und kann bis dahin zurücknehmen. Danach bringen weder Geräte noch Importe oder eine zurückgespielte Sicherung die Einträge zurück.

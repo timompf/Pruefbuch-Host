@@ -39,7 +39,8 @@ const TABS = [
   ['kataloge', 'Kataloge', 'kataloge', false, [['', 'Anlagentypen', 'kataloge'], ['hersteller', 'Hersteller & Typen', 'kataloge'], ['symbole', 'Symbole', 'kataloge'], ['listen', 'Auswahllisten', 'kataloge'],
     ['pruefregeln', 'Prüfregeln', 'kataloge'], ['checklisten', 'Checklisten & TAB', 'kataloge'], ['notdienst', 'Arbeitszeit & Notdienst', 'notdienst'], ['import', 'Import', 'kataloge']]],
   ['abgleich', 'Geräte & Abgleich', 0, false, [['', 'Abgleich', 0], ['konflikte', 'Konflikte', 2, true], ['kopplung', 'Kopplung', 'geraete', true], ['geraete', 'Geräte', 'geraete', true]]],
-  ['server', 'Server & Sicherung', 'sicherung'],
+  ['server', 'Server & Sicherung', 'sicherung', false, [['', 'Zustand', 'sicherung'], ['sicherung', 'Sicherung', 'sicherung'], ['papierkorb', 'Papierkorb', 'sicherung'], ['archiv', 'Archiv', 3, true],
+    ['aufbewahrung', 'Aufbewahrung', 'sicherung'], ['protokoll', 'Serverprotokoll', 'sicherung']]],
   ['info', 'Über das Programm', 0, true]];
 /** frühere Adressen → heutiger Reiter bzw. [Reiter, Abschnitt] (Lesezeichen, Verweise in älteren Hinweisen) */
 const ALT = { '': 'konto', mail: ['konto', 'mail'], geraet: ['konto', 'geraete'], dieses: ['konto', 'darstellung'], darstellung: ['konto', 'darstellung'], 'abgleich/darstellung': ['konto', 'darstellung'],
@@ -61,7 +62,8 @@ const menueHtml = (T, akt) => `<b class="ein-kopf">Einstellungen</b>` + T.map(t 
 const ANSICHT = { konto, 'konto/mail': mailEinstellungen, 'konto/geraete': geraet, 'konto/darstellung': darstellung, dokumente: logoAnsicht, 'dokumente/vorlagen': vorlagenAnsicht, benutzer, 'benutzer/rechte': rechteAnsicht,
   kataloge: anlagentypenAnsicht, 'kataloge/hersteller': c => listen(c, 'hersteller'), 'kataloge/symbole': c => listen(c, 'symbole'), 'kataloge/listen': c => listen(c, 'listen'), 'kataloge/pruefregeln': fristenAnsicht,
   'kataloge/checklisten': checklistenAnsicht, 'kataloge/notdienst': notdienstEinstellungen, 'kataloge/import': c => { importvorlagenAnsicht(c); klaerungHinweis(c); },
-  abgleich, 'abgleich/konflikte': konflikteAnsicht, 'abgleich/kopplung': kopplungAnsicht, 'abgleich/geraete': geraeteVerwaltung, server, info };
+  abgleich, 'abgleich/konflikte': konflikteAnsicht, 'abgleich/kopplung': kopplungAnsicht, 'abgleich/geraete': geraeteVerwaltung,
+  server, 'server/sicherung': sicherungAnsicht, 'server/papierkorb': SPU.papierkorbAnsicht, 'server/archiv': AU.archivAnsicht, 'server/aufbewahrung': AU.aufbewahrungAnsicht, 'server/protokoll': protokollAnsicht, info };
 
 export function einstellungenAnsicht(el, tab, ab = '') {
   const T = einstellungenReiter(F.darfReiter, !!S.geraet);
@@ -764,17 +766,25 @@ A.leSpeichern = el => {
   toast('Auswahllisten gespeichert.'); leNeu({ [el.dataset.k]: 'Gespeichert.' });
 };
 
-async function server(c) {
-  c.innerHTML = '<h2>Server &amp; Sicherung</h2><p class="mut">Lade …</p>';
-  let x, s, u; try { [x, s, u] = await Promise.all([api('serverinfo'), api('sicherung'), api('update')]); } catch (e) { c.innerHTML = `<h2>Server &amp; Sicherung</h2><p class="hinweis">${esc(e.message)}</p>`; return; }
-  c.innerHTML = `<h2>Server &amp; Sicherung</h2><h3>Zustand</h3><dl class="daten"><dt>Version</dt><dd>${esc(x.version)}</dd><dt>Datensätze</dt><dd>${x.datensaetze}</dd><dt>Dateien</dt><dd>${x.dateien[0]} (${komma(x.dateien[1] / 1073741824, 2)} GB)</dd><dt>Freier Platz</dt><dd>${komma(x.frei / 1073741824, 1)} GB</dd><dt>Änderungsstand</dt><dd>${x.seq}</dd></dl>
-    ${updatesHtml(u)}
-    <h3>Sicherung</h3><p class="mut">Der Server sichert die Datenbank jede Nacht. Bitte den ganzen Ordner „daten“ in die Datensicherung der Firma aufnehmen.</p>
-    <p><button class="b" data-a="svSichern">Jetzt sichern</button> <button class="b" data-a="svExport">Alle Daten als JSON exportieren</button></p><p class="mut klein">Der JSON-Export enthält alle Datensätze lesbar (ohne Dokumente und Fotos), z. B. zur Ablage oder Auswertung.</p>
-    <table class="liste eng"><tbody>${s.liste.slice(0, 10).map(f => `<tr><td>${esc(f.name)}</td><td>${komma(f.groesse / 1048576, 1)} MB</td></tr>`).join('')}</tbody></table>
-    ${AU.darfArchiv() ? AU.archivHtml(SPU.papierkorbHtml('h4')) : SPU.papierkorbHtml()}
-    <h3>Verlauf</h3><p class="mut klein">Die letzten Verwaltungsschritte am Server (wer, was, wann).</p><table class="liste eng"><tbody>${x.verlauf.map(v => `<tr><td>${de(v.zeit)}</td><td>${esc(v.wer)}</td><td>${esc(v.aktion)}</td><td><small>${esc(v.ziel || '')}</small></td></tr>`).join('')}</tbody></table>`;
-  SPU.papierkorbLaden(); if (AU.darfArchiv()) AU.archivLaden();
+// ---------- Server & Sicherung: je Abschnitt ein Thema (30.12.2026); Papierkorb in speicherui.js, Archiv und Aufbewahrung in archivui.js
+/** Überschrift sofort, Inhalt nach der Antwort des Servers; ohne Antwort steht der Grund da */
+async function vomServer(c, titel, holen, html) {
+  c.innerHTML = `<h2>${titel}</h2><div><p class="mut">Lade …</p></div>`; const z = c.lastElementChild;
+  let x; try { x = await holen(); } catch (e) { z.innerHTML = `<p class="hinweis">${esc(e.message)}</p>`; return; }
+  z.innerHTML = html(x);
+}
+function server(c) {
+  return vomServer(c, 'Zustand', () => Promise.all([api('serverinfo'), api('update')]), ([x, u]) => `<dl class="daten"><dt>Version</dt><dd>${esc(x.version)}</dd><dt>Datensätze</dt><dd>${x.datensaetze}</dd><dt>Dateien</dt><dd>${x.dateien[0]} (${komma(x.dateien[1] / 1073741824, 2)} GB)</dd><dt>Freier Platz</dt><dd>${komma(x.frei / 1073741824, 1)} GB</dd><dt>Änderungsstand</dt><dd>${x.seq}</dd></dl>
+    ${updatesHtml(u)}`);
+}
+function sicherungAnsicht(c) {
+  return vomServer(c, 'Sicherung', () => api('sicherung'), s => `<p class="mut">Der Server sichert die Datenbank jede Nacht. Bitte den ganzen Ordner „daten“ in die Datensicherung der Firma aufnehmen.</p>
+    <p><button class="b primaer" data-a="svSichern">Jetzt sichern</button></p>
+    <h3>Letzte Sicherungen</h3>${s.liste.length ? `<table class="liste eng"><thead><tr><th>Datei</th><th>Größe</th></tr></thead><tbody>${s.liste.slice(0, 10).map(f => `<tr><td>${esc(f.name)}</td><td>${komma(f.groesse / 1048576, 1)} MB</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine Sicherung.</p>'}
+    <h3>Alle Daten exportieren</h3><p class="mut">Alle Datensätze lesbar als JSON-Datei, ohne Dokumente und Fotos, z. B. zur Ablage oder Auswertung.</p><p><button class="b" data-a="svExport">Als JSON exportieren</button></p>`);
+}
+function protokollAnsicht(c) {
+  return vomServer(c, 'Serverprotokoll', () => api('serverinfo'), x => `<p class="mut">Die letzten Verwaltungsschritte am Server.</p>${x.verlauf.length ? `<table class="liste eng"><thead><tr><th>Wann</th><th>Wer</th><th>Was</th><th>Einzelheiten</th></tr></thead><tbody>${x.verlauf.map(v => `<tr><td>${de(v.zeit)}</td><td>${esc(v.wer)}</td><td>${esc(v.aktion)}</td><td><small>${esc(v.ziel || '')}</small></td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine Einträge.</p>'}`);
 }
 /** Konflikte = gleichzeitige Änderungen (seit 1.5.4 unter Abgleich) */
 async function konflikte(c) {

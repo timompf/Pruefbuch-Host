@@ -5,6 +5,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 
 ## In Arbeit
 - Gelöschtes archivieren, exportieren, nach Bestätigung endgültig löschen (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-archiv-endgueltig-loeschen-design.md`, Branch `claude/project-thread-rxo454`, baut auf dem Papierkorb auf): umgesetzt – **Claude**, Durchsicht – **Timon**.
+- „Server & Sicherung“ in sechs Seiten aufteilen (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-server-sicherung-aufteilen-design.md`, Branch `claude/project-thread-rxo454`): umgesetzt – **Claude**, Durchsicht – **Timon**.
 - Anhänge zentral im Auftrag (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-anhaenge-auftrag-design.md`, Branch `claude/project-thread-o3e6yd`): umgesetzt – **Claude**, Durchsicht – **Timon**.
 - Löschen im laufenden Auftrag, Papierkorb, Speicher auf dem Gerät (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-loeschen-geraetespeicher-design.md`, Branch `claude/project-thread-7k3sgm`): umgesetzt – **Claude**, Durchsicht – **Timon**.
 - Auftragsdarstellung: Übersicht, Liste, Notizen, Abschluss, Handy (29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-auftragsdarstellung-design.md`): umgesetzt mit Version 1.32.0 – **Claude**, Durchsicht – **Timon**. Möglicher Ausbau: Dialog „Auftrag bearbeiten“ (44 Felder) gliedern.

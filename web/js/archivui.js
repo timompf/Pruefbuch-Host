@@ -1,11 +1,11 @@
-// BMA Servicebuch – Archiv für Gelöschtes (30.12.2026, nur Administrator, nur am Server): Einstellungen › Server & Sicherung › „Gelöschtes“, Hinweis in „Mein Bereich“.
+// BMA Servicebuch – Archiv für Gelöschtes (30.12.2026, nur Administrator, nur am Server): Einstellungen › Server & Sicherung › „Archiv“ und „Aufbewahrung“, Hinweis in „Mein Bereich“.
 // Ablauf Papierkorb → Archiv → Frist abgelaufen → Bestätigung → endgültig weg. Fristen und Prüfungen macht der Server (lib/archiv.py, lib/archivdienst.py).
 import { A, UI, $, esc, de, komma, dialog, frage, toast, mehrzahl, herunterladen } from './kern.js';
 import { S, speichere, api, abgleich } from './speicher.js';
 import * as F from './fach.js';
 import { anleitungA } from './wiki.js';
 import { suchwort, tippen } from './suche.js';
-import { senden } from './speicherui.js';
+import { senden, korbFristHtml } from './speicherui.js';
 
 export const darfArchiv = () => F.stufe() >= 3 && !S.geraet;
 let ST = null;                                   // Übersicht vom Server
@@ -16,26 +16,31 @@ const inTagen = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
 const wartenText = (n, mitTag) => n === 1 ? 'in der nächsten Nacht' : `${mitTag ? `am ${inTagen(n)} (${n} Tage` : `nach ${n} Tagen`}${n === 30 ? mitTag ? ', empfohlen)' : ' (empfohlen)' : mitTag ? ')' : ''}`;
 const post = (was, daten = {}) => api('archiv/' + was, { methode: 'POST', daten });
 
-/** Rahmen für „Server & Sicherung“; korb = vorhandener Abschnitt Papierkorb */
-export const archivHtml = korb => `<h3 id="gz">Gelöschtes</h3><p class="mut">Gelöschtes kommt erst in den Papierkorb, dann ins Archiv. Endgültig gelöscht wird nur, was du bestätigst. ${anleitungA('bedienung-archiv')}</p>
-  <div id="gz-kopf"><p class="mut">Lade …</p></div>${korb}<div id="gz-archiv"></div>`;
-
-export async function archivLaden() {
-  const k = $('#gz-kopf'); if (!k) return;
-  try { ST = await api('archiv'); } catch (e) { k.innerHTML = `<p class="mut">${esc(e.message)}</p>`; return; }
+// ---------------------------------------------------------------- Seite „Archiv“
+export function archivAnsicht(c) {
+  c.innerHTML = `<h2>Archiv</h2><p class="mut">Hier liegt Gelöschtes nach dem Papierkorb. Endgültig gelöscht wird nur, was du bestätigst. <a href="#/einstellungen/server/aufbewahrung">Fristen ändern</a> ${anleitungA('bedienung-archiv')}</p><div id="gz-kopf"><p class="mut">Lade …</p></div><div id="gz-archiv"></div>`;
+  archivLaden();
+}
+async function archivLaden() {
+  const k = $('#gz-kopf'), z = $('#gz-archiv');
+  try { ST = await api('archiv'); } catch (e) { k.innerHTML = `<p class="hinweis">${esc(e.message)}</p>`; return; }
   if (!k.isConnected) return;
   const n = ST.faellig.reduce((s, g) => s + g.anzahl, 0);
-  k.innerHTML = `<div class="gz-stat"><div class="karte"><b>${ST.papierkorb}</b>Papierkorb<small class="mut">${ST.tage} Tage</small></div><div class="karte"><b>${ST.archiv}</b>Archiv<small class="mut">${groesse(ST.bytes)}</small></div><div class="karte"><b>${n}</b>Frist abgelaufen<small class="mut">${n ? 'wartet auf dich' : 'nichts zu tun'}</small></div></div>
-    ${n ? `<section class="karte" id="gz-faellig"><div class="titelzeile"><h4>Frist abgelaufen</h4><div class="knopfreihe"><button type="button" class="b" data-a="arFaelligExport">Exportieren …</button><button type="button" class="b primaer" data-a="arPruefen">Löschung prüfen …</button></div></div>
+  k.innerHTML = `${n ? `<section class="karte" id="gz-faellig"><div class="titelzeile"><h3>Frist abgelaufen (${n})</h3><div class="knopfreihe"><button type="button" class="b" data-a="arFaelligExport">Exportieren …</button><button type="button" class="b primaer" data-a="arPruefen">Löschung prüfen …</button></div></div>
       <ul class="lo-liste">${ST.faellig.map(g => `<li><span><b>${esc(g.name)}</b><small class="mut">${esc(menge(g))}, ${g.klasse === 'andere' ? 'gelöscht bis' : 'letzter Vorgang'} ${g.klasse === 'andere' ? de(g.letzter) : esc(g.letzter.slice(0, 4))}</small></span><span class="mut">Frist ${esc(klasse(g.klasse).text)}</span></li>`).join('')}</ul></section>` : ''}
-    ${ST.laeufe.length ? `<section class="karte" id="gz-geplant"><h4>Endgültige Löschung geplant</h4><ul class="lo-liste">${ST.laeufe.map(l => `<li><span><b>${eintraege(l.anzahl)} am ${de(l.am)}</b><small class="mut">${esc(l.posten.join(', '))}<br>bestätigt von ${esc(l.wer)} am ${de(l.zeit.slice(0, 10))}${l.grund ? `, ${esc(l.grund)}` : ''}</small></span>
+    ${ST.laeufe.length ? `<section class="karte" id="gz-geplant"><h3>Endgültige Löschung geplant</h3><ul class="lo-liste">${ST.laeufe.map(l => `<li><span><b>${eintraege(l.anzahl)} am ${de(l.am)}</b><small class="mut">${esc(l.posten.join(', '))}<br>bestätigt von ${esc(l.wer)} am ${de(l.zeit.slice(0, 10))}${l.grund ? `, ${esc(l.grund)}` : ''}</small></span>
       <span class="knopfreihe"><button type="button" class="b" data-a="arZuruecknehmen" data-lauf="${l.id}">Zurücknehmen</button></span></li>`).join('')}</ul></section>` : ''}`;
-  const z = $('#gz-archiv'); if (!z) return;
-  z.innerHTML = `<section class="karte" id="gz-liste"><div class="titelzeile"><h4>Archiv</h4><div class="knopfreihe">${ST.archiv ? '<button type="button" class="b" data-a="arExport">Exportieren …</button>' : ''}</div></div>
-      ${ST.archiv ? `<div class="werkzeug"><input type="search" placeholder="Suchen ab 2 Zeichen: Titel, Kunde, Objekt, Art, Person …" value="${esc(AL.suche)}" data-i="arSuche" aria-label="Archiv durchsuchen"><select data-c="arNur" aria-label="Auswahl"><option value="">Alle Einträge</option><option value="faellig"${AL.nur ? ' selected' : ''}>Frist abgelaufen</option></select></div><div id="gz-treffer"><p class="mut">Lade …</p></div>` : '<p class="leer">Das Archiv ist leer.</p>'}</section>
-    <h4>Aufbewahrung im Archiv</h4><p class="mut klein">Kürzer als vorgeschrieben lässt sich nicht einstellen.</p><div class="gz-fristen">${ST.klassen.map(x => `<label class="feld"><span>${esc(x.name)}</span><select data-c="arFrist" data-feld="${esc(x.feld)}">${x.werte.map(([w, t]) => `<option value="${esc(w)}"${w === x.wert ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><small class="mut">${esc(x.grund)}</small></label>`).join('')}
-      <label class="feld"><span>Nach der Bestätigung löschen</span><select data-c="arWarten">${ST.werte.map(w => `<option value="${w.tage}"${w.tage === ST.warten ? ' selected' : ''}>${wartenText(w.tage)}</option>`).join('')}</select><small class="mut">So lange lässt sich die Löschung zurücknehmen</small></label></div>`;
+  z.innerHTML = ST.archiv ? `<section class="karte" id="gz-liste"><div class="titelzeile"><h3>Alle Einträge (${ST.archiv}) <small class="mut">${groesse(ST.bytes)}</small></h3><div class="knopfreihe"><button type="button" class="b" data-a="arExport">Exportieren …</button></div></div>
+      <div class="werkzeug"><input type="search" placeholder="Suchen ab 2 Zeichen: Titel, Kunde, Objekt, Art, Person …" value="${esc(AL.suche)}" data-i="arSuche" aria-label="Archiv durchsuchen"><select data-c="arNur" aria-label="Auswahl"><option value="">Alle Einträge</option><option value="faellig"${AL.nur ? ' selected' : ''}>Frist abgelaufen</option></select></div><div id="gz-treffer"><p class="mut">Lade …</p></div></section>` : '<p class="leer">Das Archiv ist leer.</p>';
   if (ST.archiv) trefferLaden();
+}
+// ---------------------------------------------------------------- Seite „Aufbewahrung“: alle Fristen in der Reihenfolge des Ablaufs
+export async function aufbewahrungAnsicht(c) {
+  c.innerHTML = `<h2>Aufbewahrung</h2><p class="mut">Wie lange Gelöschtes erhalten bleibt. ${anleitungA('bedienung-archiv')}</p><h3>Papierkorb</h3><div class="gz-fristen">${korbFristHtml()}</div>${darfArchiv() ? '<div id="gz-fristen"><p class="mut">Lade …</p></div>' : ''}`;
+  const z = $('#gz-fristen', c); if (!z) return;
+  try { ST = await api('archiv'); } catch (e) { z.innerHTML = `<p class="hinweis">${esc(e.message)}</p>`; return; }
+  z.innerHTML = `<h3>Archiv</h3><p class="mut klein">Kürzer als vorgeschrieben lässt sich nicht einstellen.</p><div class="gz-fristen">${ST.klassen.map(x => `<label class="feld"><span>${esc(x.name)}</span><select data-c="arFrist" data-feld="${esc(x.feld)}">${x.werte.map(([w, t]) => `<option value="${esc(w)}"${w === x.wert ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><small class="mut">${esc(x.grund)}</small></label>`).join('')}</div>
+    <h3>Endgültig löschen</h3><div class="gz-fristen"><label class="feld"><span>Nach der Bestätigung löschen</span><select data-c="arWarten">${ST.werte.map(w => `<option value="${w.tage}"${w.tage === ST.warten ? ' selected' : ''}>${wartenText(w.tage)}</option>`).join('')}</select><small class="mut">So lange lässt sich die Löschung zurücknehmen</small></label></div>`;
 }
 const klasse = k => ST.klassen.find(x => x.klasse === k);
 const menge = g => { const m = g.mails, e = g.anzahl - m; return [e && eintraege(e), m && mehrzahl(m, 'Mailnachweis', 'Mailnachweise'), g.dateien && `davon mit Datei: ${g.dateien}`].filter(Boolean).join(', '); };
@@ -60,7 +65,7 @@ const trefferNeu = () => { AL.seite = 0; trefferLaden(); };
 A.arSuche = el => tippen(AL, el.value, trefferNeu);
 A.arNur = el => { AL.nur = el.value; trefferNeu(); };
 A.arSeite = el => { AL.seite = +el.dataset.s; trefferLaden(); };
-const speichern = async (feld, wert) => { speichere('einstellung', 'vorgaben', { [feld]: wert }); await senden(); toast('Gespeichert.'); archivLaden(); };
+const speichern = async (feld, wert) => { speichere('einstellung', 'vorgaben', { [feld]: wert }); await senden(); toast('Gespeichert.'); };
 A.arFrist = el => speichern(el.dataset.feld, el.value);
 A.arWarten = el => speichern('archivWarten', +el.value);
 /** Aktion am Server, danach alles neu laden */
@@ -74,8 +79,9 @@ A.arSperren = async el => {
 };
 /** auch aus dem Papierkorb (loeschen.js › papierkorbZeile) */
 A.arVorzeitig = async el => {
-  const w = await dialog('Vorzeitig löschen', `<p>„${esc(el.dataset.name)}“ wird in der nächsten Nacht endgültig gelöscht. Bis dahin kannst du es zurücknehmen.</p><label class="feld breit"><span>Grund</span><select id="ar-grund">${(ST?.gruende || []).map(g => `<option>${esc(g)}</option>`).join('')}</select></label>
-    <p class="hinweis">Danach nicht umkehrbar. Ältere Sicherungen enthalten den Eintrag noch bis zu ${ST?.sicherung_tage || 14} Tage.</p>`, { okText: 'Endgültig löschen', gefahr: true, beiOk: d => ({ grund: $('#ar-grund', d).value }) });
+  try { ST ||= await api('archiv'); } catch (e) { toast(e.message, 'fehler'); return; }      // aus dem Papierkorb: Gründe und Dauer der Sicherungen kommen vom Server
+  const w = await dialog('Vorzeitig löschen', `<p>„${esc(el.dataset.name)}“ wird in der nächsten Nacht endgültig gelöscht. Bis dahin kannst du es zurücknehmen.</p><label class="feld breit"><span>Grund</span><select id="ar-grund">${ST.gruende.map(g => `<option>${esc(g)}</option>`).join('')}</select></label>
+    <p class="hinweis">Danach nicht umkehrbar. Ältere Sicherungen enthalten den Eintrag noch bis zu ${ST.sicherung_tage} Tage.</p>`, { okText: 'Endgültig löschen', gefahr: true, beiOk: d => ({ grund: $('#ar-grund', d).value }) });
   if (w) tun(() => post('vorzeitig', { ...ziel(el), ...w }), r => `Wird ${r.am ? `am ${de(r.am)} ` : ''}endgültig gelöscht.`);
 };
 A.arZuruecknehmen = async el => { if (await frage('Löschung zurücknehmen', [['bleibt', 'Bleibt im Archiv', 'Alles, was dafür vorgemerkt war']], 'Zurücknehmen')) tun(() => post('zuruecknehmen', { lauf: +el.dataset.lauf }), 'Löschung zurückgenommen.'); };
@@ -117,7 +123,7 @@ let HIN = null, HIN_ZEIT = 0;
 export const archivKarte = () => `<div id="mein-archiv">${karteHtml()}</div>`;
 const karteHtml = () => !darfArchiv() || !HIN || !(HIN.faellig || HIN.geplant) ? '' : `<section class="karte mein-teil" data-teil="archiv"><div class="mein-kopf"><h2>Archiv</h2></div>
   <p>${HIN.faellig ? `${eintraege(HIN.faellig)} ${HIN.faellig === 1 ? 'hat' : 'haben'} die Aufbewahrungsfrist hinter sich.` : ''}${HIN.faellig && HIN.geplant ? '<br>' : ''}${HIN.geplant ? `Endgültige Löschung von ${mehrzahl(HIN.geplant.anzahl, 'Eintrag', 'Einträgen')} am ${de(HIN.geplant.am)}.` : ''}</p>
-  <div class="knopfreihe links"><a class="b primaer" href="#/einstellungen/server">Ansehen</a><button type="button" class="b" data-a="arRuhe">Nächsten Monat erinnern</button></div></section>`;
+  <div class="knopfreihe links"><a class="b primaer" href="#/einstellungen/server/archiv">Ansehen</a><button type="button" class="b" data-a="arRuhe">Nächsten Monat erinnern</button></div></section>`;
 export async function archivHolen() {
   if (!darfArchiv() || (HIN && Date.now() - HIN_ZEIT < 6e5)) return;
   HIN_ZEIT = Date.now();

@@ -4003,7 +4003,7 @@ class Handler(BaseHTTPRequestHandler):
         self.darf_recht(ich, "sicherung", voll=True)
         x = self.json_body(512 * 1048576)
         if not isinstance(x, dict) or x.get("app") != "BMA Servicebuch" or not isinstance(x.get("daten"), list):
-            raise Fehler(422, "Das ist kein Export des BMA Servicebuchs (Einstellungen › Server & Sicherung › Export).")
+            raise Fehler(422, "Das ist kein Export des BMA Servicebuchs (Einstellungen › Server & Sicherung › Sicherung).")
         anzahl, hinweise, gueltig = {}, [], []
         for rec in x["daten"]:
             if not isinstance(rec, dict) or rec.get("art") not in ARTEN or not isinstance(rec.get("id"), str) or not ID_OK.match(rec["id"]) or not isinstance(rec.get("d"), dict):

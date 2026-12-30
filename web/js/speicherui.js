@@ -68,17 +68,21 @@ A.gsAufraeumen = async el => {
   try { ST = await post({ was: 'aufraeumen', tage: w.tage }); toast(`${mehrzahl(ST.entfernt_jetzt, 'Datei', 'Dateien')} vom Gerät entfernt, ${mb(ST.bytes)} frei.`); const z = $('#gs-inhalt'); if (z) zeichnen(z); } catch (e) { toast(e.message, 'fehler'); }
 };
 
-// ---------------------------------------------------------------- Papierkorb (Server & Sicherung)
-export const papierkorbHtml = (kopf = 'h3') => { const t = hol('vorgaben')?.papierkorbTage || S.server?.papierkorb_tage || 30;
-  return `<${kopf}>Papierkorb</${kopf}><p class="mut">Gelöschtes lässt sich so lange wiederherstellen. ${anleitungA('bedienung-loeschen')}</p>
-    <label class="feld gs-frist"><span>Ins Archiv nach</span><select id="pk-tage" data-c="pkTage">${[...new Set([...PAPIERKORB_TAGE, t])].sort((a, b) => a - b).map(n => `<option value="${n}"${n === t ? ' selected' : ''}>${n} Tagen</option>`).join('')}</select></label><div id="pk-liste"><p class="mut">Lade …</p></div>`; };
+// ---------------------------------------------------------------- Papierkorb (Server & Sicherung › Papierkorb, die Frist steht unter „Aufbewahrung“)
+const korbTage = () => hol('vorgaben')?.papierkorbTage || S.server?.papierkorb_tage || 30;
+export const korbFristHtml = () => { const t = korbTage();
+  return `<label class="feld"><span>Ins Archiv nach</span><select id="pk-tage" data-c="pkTage">${[...new Set([...PAPIERKORB_TAGE, t])].sort((a, b) => a - b).map(n => `<option value="${n}"${n === t ? ' selected' : ''}>${n} Tagen</option>`).join('')}</select><small class="mut">So lange lässt sich Gelöschtes wiederherstellen</small></label>`; };
+export function papierkorbAnsicht(c) {
+  c.innerHTML = `<h2>Papierkorb</h2><p class="mut">Gelöschtes lässt sich ${korbTage()} Tage lang wiederherstellen, danach kommt es ins Archiv. <a href="#/einstellungen/server/aufbewahrung">Frist ändern</a> ${anleitungA('bedienung-loeschen')}</p><div id="pk-liste"><p class="mut">Lade …</p></div>`;
+  papierkorbLaden();
+}
 let ALLE = false;
 export async function papierkorbLaden() {
   const z = $('#pk-liste'); if (!z) return;
   try {
     const L = (await api('papierkorb')).liste, n = ALLE ? L.length : 20;
     z.innerHTML = L.length ? `<div class="karte"><ul class="lo-liste">${L.slice(0, n).map(e => papierkorbZeile(e, { ort: true, vorzeitig: F.stufe() >= 3 && !S.geraet })).join('')}</ul>${L.length > n ? `<button type="button" class="b klein" data-a="pkAlle">alle anzeigen (${L.length})</button>` : ''}</div>` : '<p class="leer">Der Papierkorb ist leer.</p>';
-  } catch (e) { z.innerHTML = `<p class="mut">${esc(e.message)}</p>`; }
+  } catch (e) { z.innerHTML = `<p class="hinweis">${esc(e.message)}</p>`; }
 }
 A.pkAlle = () => { ALLE = true; papierkorbLaden(); };
-A.pkTage = async el => { speichere('einstellung', 'vorgaben', { papierkorbTage: +el.value }); toast(`Papierkorb: ins Archiv nach ${el.value} Tagen.`); await senden(); papierkorbLaden(); };
+A.pkTage = async el => { speichere('einstellung', 'vorgaben', { papierkorbTage: +el.value }); toast(`Papierkorb: ins Archiv nach ${el.value} Tagen.`); await senden(); };
