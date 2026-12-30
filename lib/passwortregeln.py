@@ -7,7 +7,7 @@ MINDESTENS, HOECHSTENS = 12, 200
 HAEUFIG = set("""passwort password kennwort geheim geheimnis willkommen welcome hallo admin administrator benutzer login start startwert test testen tester standard master
 schatz schatzi liebe iloveyou ichliebedich sonnenschein sunshine princess prinzessin dragon monkey football fussball fußball baseball letmein zugang neu
 sommer winter herbst fruehling frühling januar februar maerz märz april mai juni juli august september oktober november dezember montag freitag wochenende
-berlin hamburg muenchen münchen deutschland germany computer internet servicebuch service pruefbuch prüfbuch brandmelder brandmeldeanlage brandschutz feuerwehr feuer
+berlin hamburg muenchen münchen deutschland germany computer internet servicebuch service brandmelder brandmeldeanlage brandschutz feuerwehr feuer
 alarm alarmanlage melder techniker wartung firma bma ema rauchmelder mein meine dein das der die ist ich bin welt world abc michael thomas andreas stefan daniel alexander""".split())
 REIHEN = ("abcdefghijklmnopqrstuvwxyz", "01234567890123456789", "qwertzuiopü+", "qwertyuiop[]", "asdfghjklöä#", "yxcvbnm,.-", "1234567890ß´", "1qay2wsx3edc4rfv5tgb6zhn7ujm8ik,9ol.", "1q2w3e4r5t6z7u8i9o0p")
 ZIFFERN = str.maketrans("013457@$!", "oieastasi")
