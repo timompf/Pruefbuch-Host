@@ -9,6 +9,7 @@ import * as PH from './phasen.js';
 import * as SE from './serie.js';
 import { terminTeil, terminSpeichern, terminZeitHtml, folgen, folgeMarke } from './terminzeit.js';
 import { letzterTag, artText } from './terminarten.js';
+import { technikerFeld, technikerLesen, technikerSetzen } from './zuweisungui.js';
 
 let ANSICHT = 'datum';
 const WT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -17,7 +18,7 @@ export function termineZeichnen(c, au, P) {
   const T = liste('termin', t => t.auftrag === au.id).sort((x, y) => String(x.datum || '').localeCompare(String(y.datum || '')) || String(x.zeit || '').localeCompare(String(y.zeit || '')));
   const h = heute(), ed = F.darf(1), FO = folgen(), pn = id => { const p = P.find(x => x.id === id); return p ? PH.reiterName(p) : ''; };
   const zeile = t => `<tr data-termin="${esc(t.id)}" class="${t.erledigt ? 'erledigt' : ''}"><td>${terminZeitHtml(t)}</td><td>${esc(artText(t))}${folgeMarke(t, FO)}${t.serie ? ' <span class="marke grau" title="Serientermin">↻ Serie</span>' : ''}</td>
-    <td>${pn(t.vorgang) ? esc(pn(t.vorgang)) : '<span class="mut">ohne Schritt</span>'}</td><td>${esc(t.techniker || '')}</td><td>${escz(t.notiz || '')}</td><td>${ed && F.darfTermin(t) ? `<button class="b mini" data-a="teBearb" data-id="${esc(t.id)}">Bearbeiten</button>` : ''}</td></tr>`;
+    <td>${pn(t.vorgang) ? esc(pn(t.vorgang)) : '<span class="mut">ohne Schritt</span>'}</td><td>${esc(F.terminTechnikerText(t))}</td><td>${escz(t.notiz || '')}</td><td>${ed && F.darfTermin(t) ? `<button class="b mini" data-a="teBearb" data-id="${esc(t.id)}">Bearbeiten</button>` : ''}</td></tr>`;
   const tabelle = (L, id) => L.length ? `<table class="liste eng" id="${id}"><thead><tr><th>Datum</th><th>Zweck</th><th>Schritt</th><th>Techniker</th><th>Bemerkung</th><th></th></tr></thead><tbody>${L.map(zeile).join('')}</tbody></table>` : '<p class="leer">Keine Termine.</p>';
   const gruppen = ANSICHT === 'phase' ? [...P.map(p => [PH.reiterName(p), T.filter(t => t.vorgang === p.id)]), ['Ohne Schritt', T.filter(t => !t.vorgang || !P.some(p => p.id === t.vorgang))]].filter(([, L]) => L.length)
     : [['Kommend', T.filter(t => letzterTag(t) >= h)], ['Vergangen', T.filter(t => letzterTag(t) < h).reverse()]];
@@ -33,10 +34,10 @@ export async function terminDialog(t = null, vor = {}) {
   const AN = au ? F.auftragAnlagen(au) : (vor.anlage ? [vor.anlage] : []);
   // Vorgabe 19.12.2026 (22:20): Zweck aus dem Schritt, aus dem der Termin angelegt wird; die Anlage, wenn der Auftrag nur eine hat
   const ph0 = vor.vorgang ? P.find(p => p.id === vor.vorgang) : null, zweck = VB.terminZweck(ph0?.art, F.terminArten('anlage'));
-  const w = { art: zweck || 'Sonstiges', datum: heute(), techniker: ZW.vorschlag(au, vor.anlage || hol(vor.vorgang)?.anlage || (AN.length === 1 ? AN[0] : ''), S.benutzer?.name), ...(AN.length ? { anlage: AN[0] } : {}), ...(vor.vorgang && !vor.anlage && hol(vor.vorgang)?.anlage ? { anlage: hol(vor.vorgang).anlage } : {}), ...vor, ...(t || {}), wdh: '' };   // aus einer Phase: deren Anlage
+  const w = { art: zweck || 'Sonstiges', datum: heute(), techniker: ZW.fuerTermin(au, vor.anlage || hol(vor.vorgang)?.anlage || AN[0] || ''), ...(AN.length ? { anlage: AN[0] } : {}), ...(vor.vorgang && !vor.anlage && hol(vor.vorgang)?.anlage ? { anlage: hol(vor.vorgang).anlage } : {}), ...vor, ...(t || {}), wdh: '' };   // aus einer Phase: deren Anlage
   let id = null;
   const T = terminTeil('te-', w, { t, artTyp: 'liste', einzeln: d => !!t?.serie || !!$('#te-wdh', d)?.value });   // Serientermine: ein Tag, ohne Folgetermine
-  const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin', `<div class="raster">${T.artHtml}${felder([['techniker', 'Techniker', 'liste', { werte: F.techniker, optional: true }],
+  const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin', `<div class="raster">${T.artHtml}${technikerFeld(w.techniker, { id: 'te-techniker', werte: F.techniker() })}${felder([
       ['anlage', 'Anlage', 'wahl', { optional: true, werte: AN.map(a => [a, hol(a) ? F.anlageTitel(hol(a), true) : a]) }], ['vorgang', 'Schritt', 'wahl', { optional: true, leer: 'ohne Schritt', werte: P.map(p => [p.id, PH.reiterName(p) + (p.titel ? ' · ' + p.titel : '')]) }],
       ], w, 'te-')}</div>${T.zeitHtml}${T.folgeHtml}
     <div class="raster tz-ende">${felder([['notiz', 'Bemerkung', 'textlang', { zeilen: 2, max: 2000, optional: true }], ...(t ? [['erledigt', 'erledigt', 'check']] : [['wdh', 'Wiederholung', 'wahl', { optional: true, werte: [['', 'keine'], ...Object.entries(SE.REGELN)] }]])], w, 'te-')}
@@ -46,7 +47,7 @@ export async function terminDialog(t = null, vor = {}) {
       <label class="check"><input type="radio" name="te-ende" value="datum"> Ende am <input type="date" id="te-endedatum"></label></div><small class="mut">Höchstens 2 Jahre bzw. 366 Termine.</small></div>`}</div>`, {
     knoepfe: `${t ? `<button class="b gefahr" value="weg">${t.serie ? 'Absagen' : 'Löschen'}</button>` : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: async d => {
-      pflicht(d); const x = lesen(d);
+      pflicht(d); const x = { ...lesen(d), techniker: technikerLesen(d) };
       const Z = T.werte(d), z = Z.felder;
       const felderT0 = { auftrag: auId || '', techniker: x.techniker || '' };
       if (!F.darfTermin(felderT0) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen oder zu einem Auftrag, für den du zuständig bist). Einstellungen › Benutzer & Rechte › Rechte.');
@@ -65,7 +66,14 @@ export async function terminDialog(t = null, vor = {}) {
       const sid = speichere('terminserie', null, { auftrag: auId || '', vorgang: felderT.vorgang, anlage: felderT.anlage, zweck: x.art, zeit: felderT.zeit, bis: felderT.bis, techniker: felderT.techniker, notiz: felderT.notiz, ab: x.datum, regel });
       for (const dt of daten) speichere('termin', null, { ...felderT, datum: dt, jahr: jahrVon(dt), quartal: quartalVon(dt), serie: sid, serieDatum: dt, erledigt: false });
       id = sid; toast(`${daten.length} Termine angelegt.`); return 'ok';
-    } }, T.start);
+    } }, d => {
+    T.start(d); if (t || !au) return;
+    let vorschlag = ZW.namenText(w.techniker);      // andere Anlage oder anderer Schritt: der Vorschlag folgt, bis jemand die Techniker selbst ändert
+    d.addEventListener('change', e => {
+      if (!['te-anlage', 'te-vorgang'].includes(e.target.id)) return;
+      queueMicrotask(() => { const neu = ZW.fuerTermin(au, $('#te-anlage', d).value || AN[0] || ''); if (ZW.namenText(technikerLesen(d)) !== vorschlag) return; if (ZW.namenText(neu) !== vorschlag) technikerSetzen(d, neu); vorschlag = ZW.namenText(neu); });
+    });
+  });
   if (ok === 'weg' && t) {
     if (!await frage(t.serie ? 'Termin absagen' : 'Termin löschen', t.serie ? 'Diesen Termin der Serie absagen? Die übrigen Termine bleiben.' : 'Diesen Termin löschen?', t.serie ? 'Absagen' : 'Löschen')) return null;
     if (t.serie && hol(t.serie)) speichere('terminserie', t.serie, { [SE.auslassFeld(t.serieDatum || t.datum)]: true });

@@ -41,6 +41,15 @@ t(V(auH, bA2, 'Tom Tech') && V(auH, bA2, 'Eva Elektro') && V(auH, bGanz, 'Tom Te
 t(Z.vorschlag(auH, 'a-2') === 'Eva Elektro' && Z.vorschlag(auH, 'a-2', 'Bob Bau') === 'Bob Bau' && Z.vorschlag(auH, 'a1') === 'Tom Tech' && Z.vorschlag({}, 'a1') === '', 'Vorschlag für Schritt und Termin');
 t(Z.meineAnlage(au, [s('Eva Elektro')], s) === 'a-2' && Z.meineAnlage(au, [s('Tom Tech')], s) === '', 'vorbelegte Anlage beim Buchen');
 
+// Techniker eines Termins im Auftrag (30.12.2026)
+const auT = { techniker: ['Ada Admin', 'Bob Bau'], hauptzustaendig: '', anlagen: ['a1', 'a2'], at_a2: { anlage: 'a2', techniker: ['Eva Elektro', 'Tom Tech'], haupt: 'Tom Tech' } };
+t(gl(Z.fuerTermin(auT, 'a1'), ['Ada Admin', 'Bob Bau']) && gl(Z.fuerTermin(auT, 'a2'), ['Tom Tech', 'Eva Elektro']) && gl(Z.fuerTermin(null, 'a1'), []), 'Termin: Zugewiesene der Anlage, sonst die des Auftrags', Z.fuerTermin(auT, 'a2'));
+t(gl(Z.terminTechniker({ techniker: 'Eva Elektro', anlage: 'a1' }, auT), ['Eva Elektro']) && gl(Z.terminTechniker({ techniker: '', anlage: 'a2' }, auT), ['Tom Tech', 'Eva Elektro']) && gl(Z.terminTechniker({ techniker: '' }, null), []), 'ohne Eintrag gilt die Zuweisung des Auftrags');
+const N = (T, alt, neu) => Z.nachZuweisung(T, alt, neu);
+t(gl(N('Ada Admin', ['Ada Admin'], ['Bob Bau']), 'Bob Bau') && gl(N(['Bob Bau', 'Ada Admin'], ['Ada Admin', 'Bob Bau'], ['Bob Bau', 'Eva Elektro', 'Tom Tech']), ['Bob Bau', 'Eva Elektro', 'Tom Tech']), 'Wechsel: Termin mit allen Zugewiesenen folgt der neuen Zuweisung');
+t(gl(N('Ada Admin', ['Ada Admin', 'Bob Bau'], ['Bob Bau']), 'Bob Bau') && gl(N(['Ada Admin', 'Eva Elektro'], ['Ada Admin', 'Bob Bau'], ['Bob Bau']), 'Eva Elektro'), 'entfernter Techniker fällt aus dem Termin; bleibt keiner, gilt die neue Zuweisung');
+t(N('Ada Admin', ['Ada Admin', 'Bob Bau'], ['Ada Admin', 'Bob Bau', 'Tom Tech']) === null && N('', ['Ada Admin'], ['Bob Bau']) === null && N('Eva Elektro', ['Ada Admin'], ['Bob Bau']) === null && N('ada admin', ['Ada Admin'], ['Ada Admin']) === null, 'von Hand gewählte Techniker bleiben');
+
 // Filter und Aufstellung je Anlage
 const vA = id => ({ p1: 'a-2' })[id];
 t(Z.passt('anlage-a-2', { vorgang: 'p1' }, vA) && !Z.passt('anlage-a1', { vorgang: 'p1' }, vA) && Z.passt('anlage-', { }, vA) && Z.passt('auftrag', {}, vA) && Z.passt('p1', { vorgang: 'p1' }, vA) && Z.passt('', {}, vA), 'Filter: Anlage, ganzer Auftrag, Schritt');

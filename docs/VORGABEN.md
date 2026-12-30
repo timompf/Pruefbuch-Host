@@ -145,6 +145,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Eindeutig zeigen, welche Felder freiwillig sind:** Pflichtfelder tragen `*`, alle anderen den Zusatz „optional“. Umsetzung: `optional: true` in `felder()` (`web/js/kern.js`), bisher in den Termin-Fenstern; neue und geänderte Formulare ebenso.
 - **Termine über mehrere Tage** folgen den Arbeitszeiten aus den Einstellungen und lassen sich je Tag anpassen. Jeder Termin kann eine Uhrzeit von–bis haben.
 - **Folgetermine** beim selben Kunden müssen nicht direkt anschließen. Ein Termin kann mehrere Gründe haben, z. B. Inbetriebnahme und Wartung am selben Tag.
+- **Termine aus Aufträgen stehen im Kalender jedes betroffenen Technikers,** auch nach einem Technikerwechsel. Techniker eines Termins nur über `F.terminTechniker()` lesen (Name oder Liste).
 - Umsetzung: `web/js/terminplan.js` (Regeln), `web/js/terminzeit.js` (Oberfläche); alle Termin-Fenster nutzen denselben Baustein.
 
 ### 27.12.2026 – Notdienst

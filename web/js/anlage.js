@@ -969,7 +969,7 @@ function termine(c, a) {
   const L = liste('termin', t => t.anlage === a.id).sort((x, y) => sortDe(y.datum || y.jahr, x.datum || x.jahr)), ed = F.darf(1), FO = TZ.folgen();
   c.innerHTML = `<div class="titelzeile"><h2>Termine</h2>${ed ? `<button class="b primaer" data-a="terminPlanen" data-id="${a.id}">Termin planen</button>` : ''}</div>
     <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
-    ${L.map(t => `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${TZ.terminZeitHtml(t)}</td><td>${esc(F.terminQuartal(t))}</td><td>${esc(artText(t))}${TZ.folgeMarke(t, FO)}</td><td>${esc(t.techniker || '')}</td><td>${escz(t.notiz || '')}</td>
+    ${L.map(t => `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${TZ.terminZeitHtml(t)}</td><td>${esc(F.terminQuartal(t))}</td><td>${esc(artText(t))}${TZ.folgeMarke(t, FO)}</td><td>${esc(F.terminTechnikerText(t))}</td><td>${escz(t.notiz || '')}</td>
     <td class="aktionen">${ed ? `${F.darfTermin(t) ? `<button class="b mini" data-a="terminBearbeiten" data-id="${t.id}">Bearbeiten</button>` : ''}${t.erledigt ? '' : `<button class="b mini" data-a="terminErledigt" data-id="${t.id}">Erledigt</button>`}` : ''}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
 }
 A.terminErledigt = el => { speichere('termin', el.dataset.id, { erledigt: true }); UI.neuZeichnen(); };
@@ -1063,7 +1063,9 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
       const verlauf = [...(w.verlauf || [])];
       if (!id || x.status !== w.status) verlauf.push({ stand: x.status, zeit: jetztIso(), von: S.benutzer.name });
       sc = SC ? SC.schritteLesen(d, w) : null; if (sc) sc.anlage = ziel;
+      const vorher = id ? { ...hol(id) } : null;
       neuId = speichere('auftrag', id, { ...(sc ? { ...(sc.art || !id ? { art: sc.art } : {}), ...sc.felder } : {}), anlage: ziel, anlagen: [ziel, ...F.auftragAnlagen(w).filter(y => y !== ziel)], ...x, kunde: $('#au-kunde', d).value || '', kontakte: KT.kontakteLesen(d), ansprechpartner: null, rechnung: $('#f-rechnung', d).value, positionen: pos, verlauf, grund: $$('[data-augrund]', d).filter(c => c.checked).map(c => c.dataset.augrund) });
+      if (vorher) TZ.termineNachziehen(vorher, hol(id));
     }
   }, d => { if (id) d.dataset.auftrag = id; d.dataset.anlage = aid || w.anlage || '';
     if (id) return;

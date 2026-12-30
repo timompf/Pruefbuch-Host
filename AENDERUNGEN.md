@@ -11,6 +11,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Folgetermine** beim selben Kunden mit Abstand, in einem Schritt angelegt. In den Listen steht „Termin 2 von 3“.
 - **Mehrere Arten je Termin**, z. B. Inbetriebnahme und Wartung. Ein solcher Termin bleibt nach dem Abschluss eines Schritts oder der Wartung offen, bis man ihn abhakt oder der Auftrag endet.
 - **Hinweis bei Überschneidung** mit einem anderen Termin oder einer Abwesenheit des Technikers.
+- **Termine aus Aufträgen im Kalender aller betroffenen Techniker:** Ein Termin kann mehrere Techniker haben. Im Auftrag sind die der Anlage vorbelegt, sonst die des Auftrags; ohne Eintrag gilt der Termin für sie alle. Wechselt die Zuweisung, ziehen offene Termine ab heute mit. Auch Termine aus Anforderungen eines Einsatzes gehören zum Auftrag. Kalender: Filter „Nur meine Termine“ (`web/js/zuweisung.js`, `web/js/zuweisungui.js`, `web/js/terminzeit.js`, `server.py`).
 - **Pflicht und optional** sind in den Termin-Fenstern an jedem Feld gekennzeichnet.
 - **Laufende Termine** gelten bis zu ihrem letzten Tag als kommend: in Kalender, Listen, „Mein Bereich“, Auftrag, Kunde, Objekt und Anlage, bei fälligen Wartungen und bei den Anlagen, die ein Gerät bekommt.
 - Der gewählte Knopf der Umschalter („nach Datum“, „nach Schritt“) ist jetzt hervorgehoben.

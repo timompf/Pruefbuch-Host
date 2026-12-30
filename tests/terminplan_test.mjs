@@ -55,6 +55,8 @@ t('Überschneidung: gleicher Techniker, Zeit berührt; Abwesenheit immer', () =>
     { id: 'c', techniker: 'ada admin', datum: '2027-01-18', bisDatum: '2027-01-20', art: 'Urlaub / Abwesenheit' }, { id: 'd', techniker: 'Ada Admin', datum: '2027-01-18', art: 'Lieferung' }, { id: 'e', techniker: 'Ada Admin', datum: '2027-01-18', zeit: '09:00', bis: '11:00', erledigt: true }];
   const s = x => x.toLowerCase(), f = (von, bis, id = '') => P.belegt(L, { techniker: 'Ada Admin', id, tag: '2027-01-18', von, bis }, E, s).map(x => x.t.id);
   assert.deepEqual(f('09:00', '12:00'), ['a', 'c']); assert.deepEqual(f('10:00', '12:00'), ['c'], 'direkt danach ist frei'); assert.deepEqual(f('', ''), ['c']); assert.deepEqual(f('09:00', '12:00', 'a'), ['c']);
+  const zwei = P.belegt([{ id: 'x', datum: '2027-01-18', zeit: '08:00', bis: '10:00', art: 'Montage', techniker: ['Bob Bau', 'Ada Admin'] }], { techniker: ['Ada Admin', 'Tom Tech'], tag: '2027-01-18', von: '09:00', bis: '11:00' }, E, s);
+  assert.deepEqual(zwei.map(x => [x.t.id, x.wer]), [['x', ['Ada Admin']]]);      // mehrere Techniker: genannt wird, wer doppelt eingetragen ist
   assert.deepEqual(P.belegt(L, { techniker: '', tag: '2027-01-18', von: '08:00', bis: '09:00' }, E, s), []);
 });
 t('Folgetermine: „2 von 3“ nach Datum, allein keine Angabe', () => {

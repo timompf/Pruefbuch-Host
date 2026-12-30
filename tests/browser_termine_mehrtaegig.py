@@ -19,7 +19,7 @@ weg = lambda pg: (warte(pg, "!document.querySelector('dialog[open]')"), pg.wait_
 tag = lambda pg, d: pg.locator(D + '.tz-tage>li[data-tag="%s"]' % d)
 neu = lambda pg, art: [x for x in liste(pg, "termin") if x.get("art") == art]
 zeiten = lambda pg, d: [tag(pg, d).locator(k).input_value() for k in (".tz-von", ".tz-bis")]
-marke = lambda pg, k: pg.locator(D + '[data-k="%s"]' % k).evaluate("e => e.closest('label').querySelector('span').textContent.replace(/\\s+/g, ' ').trim()")
+marke = lambda pg, k: pg.locator(D + ('[data-zuwname]' if k == "techniker" else '[data-k="%s"]' % k)).first.evaluate("e => e.closest('label,.feld').querySelector('span').textContent.replace(/\\s+/g, ' ').trim()")
 
 
 def bild(pg, name):

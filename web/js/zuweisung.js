@@ -43,6 +43,22 @@ export function vorschlag(au, aid = '', ich = '') {
   const z = aid ? fuerAnlage(au, aid) : { techniker: [], haupt: '' }, L = namen([z.haupt, z.techniker, au?.hauptzustaendig, au?.techniker].flat());
   return L.find(n => ich && n.toLowerCase() === String(ich).toLowerCase()) || L[0] || '';
 }
+/** Betroffene Techniker eines Termins im Auftrag (30.12.2026): die der Anlage, sonst die des Auftrags; der Hauptzuständige zuerst */
+export function fuerTermin(au, aid = '') {
+  const z = aid ? fuerAnlage(au, aid) : { techniker: [], haupt: '' }, A = namen([z.haupt, ...z.techniker]);
+  return A.length ? A : namen([au?.hauptzustaendig, au?.techniker].flat());
+}
+/** Techniker, in deren Kalender der Termin steht: die eingetragenen, ohne Eintrag die Zugewiesenen seines Auftrags */
+export const terminTechniker = (t, au) => { const L = namen(t?.techniker); return L.length || !au ? L : fuerTermin(au, t?.anlage); };
+/** Zuweisung geändert (alt → neu, je fuerTermin): neue Techniker eines Termins in Speicherform oder null = bleibt.
+ *  Standen alle bisher Zugewiesenen darin, folgt er der neuen Zuweisung; sonst fallen nur die Entfernten heraus. */
+export function nachZuweisung(techniker, alt, neu) {
+  const k = n => n.toLowerCase(), T = namen(techniker), ALT = new Set(alt.map(k)), NEU = new Set(neu.map(k)), hat = new Set(T.map(k));
+  if (!T.length) return null;
+  const alle = alt.length && alt.every(n => hat.has(k(n))), rest = T.filter(n => NEU.has(k(n)) || !ALT.has(k(n)));
+  const L = alle ? namen([...rest, ...neu]) : rest.length ? rest : neu;
+  return L.length === T.length && L.every(n => hat.has(k(n))) ? null : speicherform(L);
+}
 /** Vorbelegte Anlage beim Buchen: die eine, der der Techniker zugewiesen ist ('' = keine oder mehrere) */
 export function meineAnlage(au, meine, schl) {
   const M = new Set(meine), L = anlagenVon(au).filter(a => { const z = fuerAnlage(au, a); return [...z.techniker, z.haupt].some(n => n && M.has(schl(n))); });

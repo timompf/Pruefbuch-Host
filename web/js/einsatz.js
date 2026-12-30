@@ -179,7 +179,7 @@ async function afDialog(i) {
       // Termin anderswo gelöscht: neuer Termin statt Schreiben in den gelöschten (der bliebe gelöscht, P1.2)
       // Vorhandener Termin: nur Geändertes schreiben, damit Arten, Uhrzeit bis und Tagesplan stehen bleiben (30.12.2026)
       const v = T ? verschieben(T, x.termin, x.zeit) : null, q = { jahr: +x.termin.slice(0, 4), quartal: Math.ceil(+x.termin.slice(5, 7) / 3) };
-      if (x.termin) x.terminId = speichere('termin', T ? w.terminId : null, { anlage: e.anlage, ...(T ? { ...v, ...(v.datum ? q : {}) } : { datum: x.termin, zeit: x.zeit, ...q, art: 'Montage' }), techniker: x.zustaendig, notiz: `${x.t}${x.beteiligte ? ' – ' + x.beteiligte : ''}`, erledigt: x.status !== 'offen' });
+      if (x.termin) x.terminId = speichere('termin', T ? w.terminId : null, { anlage: e.anlage, ...(T ? { ...v, ...(v.datum ? q : {}) } : { datum: x.termin, zeit: x.zeit, ...q, art: 'Montage' }), ...(e.auftrag ? { auftrag: e.auftrag, vorgang: e.id } : {}), techniker: x.zustaendig, notiz: `${x.t}${x.beteiligte ? ' – ' + x.beteiligte : ''}`, erledigt: x.status !== 'offen' });
       else if (w.terminId) { loesche(w.terminId); x.terminId = null; }
       if (i >= 0) L[i] = x; else L.push(x); setz({ anforderungen: L });
     }

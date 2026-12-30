@@ -1708,6 +1708,7 @@ table.nd-jahr{border-collapse:collapse;table-layout:fixed;width:100%;min-width:1
 .schalterreihe.as-ziel{display:flex;margin:6px 0 12px}
 /* Mehrere Techniker je Auftrag und Anlage (29.12.2026): je Name eine Zeile mit festem Raster, darunter „＋ Techniker“; „Je Anlage“ mit zwei Tabellen nebeneinander */
 .zuw{display:grid;gap:6px}.zuw-zeile{display:grid;grid-template-columns:minmax(0,1fr) 9rem 44px;gap:6px;align-items:center;max-width:560px}.zuw-zeile input{width:100%;min-width:0}
+.zuw.ohne-haupt .zuw-zeile{grid-template-columns:minmax(0,1fr) 44px}
 .zuw-haupt[aria-pressed=true]{background:var(--akzent-h);border-color:var(--akzent);color:var(--akzent);font-weight:600}
 .zuw-haupt,.zuw-weg{justify-content:center;text-align:center;padding-left:4px;padding-right:4px}
 .zuw-anzeige{overflow-wrap:anywhere}#au-anlagen li.mit-zuw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}#au-anlagen li.mit-zuw .knopfreihe{flex-wrap:nowrap;margin:0}
@@ -1818,3 +1819,5 @@ table.karten td:has(>textarea.wachs){grid-column:1/-1}
   .tz-tage input[type=time]{min-height:44px;padding-inline:4px;text-align:center}.tz-tage input[type=time]::-webkit-calendar-picker-indicator{display:none}}
 /* schmales Fenster oder große Schrift: Tag in der ersten, Uhrzeiten in der zweiten Zeile */
 @container (max-width:20.5rem){.tz-tage>li{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 44px}.tz-tage>li>.check{grid-column:1/-1}.tz-tage>li>.check:has(+.grund){grid-column:1/3}.tz-tage>li>.grund{grid-column:3/-1;text-align:right}}
+.raster.raster>.tz-arten.tz-arten,.raster.raster>.zuw.ohne-haupt{align-self:start;align-content:start}
+.zuw.ohne-haupt>span{margin-bottom:-3px}

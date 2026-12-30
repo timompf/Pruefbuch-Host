@@ -84,15 +84,16 @@ export function verschieben(t, datum, zeit) {
   if ((zeit || '') !== (t.zeit || '')) { f.zeit = zeit || ''; if (t.bis && zeitraumFehler(f.zeit, t.bis)) f.bis = ''; }
   return f;
 }
-/** Andere offene Termine desselben Technikers, die sich an diesem Tag überschneiden → [{ t, von, bis }]. Ohne Uhrzeit zählt nur eine Abwesenheit; ohne Ende zählt der Beginn */
+/** Andere offene Termine derselben Techniker (Name oder Liste), die sich an diesem Tag überschneiden → [{ t, von, bis, wer }]. Ohne Uhrzeit zählt nur eine Abwesenheit; ohne Ende zählt der Beginn */
 export function belegt(termine, { techniker, id = '', tag, von = '', bis = '' }, E, schl = x => x) {
-  const ich = techniker && schl(techniker); if (!ich) return [];
+  const N = [].concat(techniker || []).filter(Boolean); if (!N.length) return [];
   const L = [];
   for (const t of termine) {
-    if (!t || t.id === id || t.erledigt || !t.datum || tag < t.datum || tag > letzterTag(t) || !t.techniker || schl(t.techniker) !== ich) continue;
+    if (!t || t.id === id || t.erledigt || !t.datum || tag < t.datum || tag > letzterTag(t)) continue;
+    const D = new Set([].concat(t.techniker || []).filter(Boolean).map(schl)), wer = N.filter(n => D.has(schl(n))); if (!wer.length) continue;
     const x = amTagPlan(t, tag, E); if (!x) continue;
     const trifft = x.von && von ? x.von < (bis || von + '~') && von < (x.bis || x.von + '~') : abwesend(t.art);
-    if (trifft) L.push({ t, von: x.von, bis: x.bis });
+    if (trifft) L.push({ t, von: x.von, bis: x.bis, wer });
   }
   return L;
 }

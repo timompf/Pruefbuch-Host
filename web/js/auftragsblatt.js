@@ -32,7 +32,7 @@ export function blattZeichnen(el, au, kette, kunde = null) {
   const a = hol(au.anlage), o = F.objektVon(a), h = heute();
   const T = kommende(t => t.auftrag === au.id)[0];
   const kont = vorOrt(au, o), adr = F.anschrift(o);
-  const geplant = [T ? `${esc(terminKurz(T))}${T.techniker ? ' · ' + esc([].concat(T.techniker).join(', ')) : ''}` : '', au.zeit ? 'Aufwand ' + esc(au.zeit) : ''].filter(Boolean).join(' · ');
+  const geplant = [T ? `${esc(terminKurz(T))}${F.terminTechniker(T).length ? ' · ' + esc(F.terminTechnikerText(T)) : ''}` : '', au.zeit ? 'Aufwand ' + esc(au.zeit) : ''].filter(Boolean).join(' · ');
   const Z = [['Zu tun', au.text ? `<span class="umbruch">${esc(au.text)}</span>` : ''], ['Grund', au.massnahme ? escz(au.massnahme) : ''], ['Achtung', au.besonderheiten ? `<b>${esc(au.besonderheiten)}</b>` : ''],
     ['Geplant', geplant], ['Vor Ort', kont ? `<ul class="schlicht vo-kontakte">${kont}</ul>` : ''],
     ['Kunde', kunde ? `<a href="#/kunde/${esc(kunde.id)}">${esc(kunde.name || '')}</a>` : ''], ['Ort', o ? `<a href="#/objekt/${esc(o.id)}">${esc(o.name || '')}</a>${adr ? `<br>${esc(adr)} ${karteKnopf(adr)}` : ''}${a?.standort ? `<br><span class="mut">Zentrale:</span> ${esc(a.standort)}` : ''}` : ''],

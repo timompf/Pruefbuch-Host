@@ -12,6 +12,7 @@ import * as PE from './personen.js';
 import * as ZW from './zuweisung.js';
 import { istHandy } from './breite.js';
 import { zuweisungHtml, zuweisungLesen, technikerZeile } from './zuweisungui.js';
+import { termineNachziehen } from './terminzeit.js';
 
 let AUID = '';
 const VG_NAME = v => v.typ === 'pruefung' ? v.art : ({ instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', errichtung: 'Errichtung (alt)', abnahme: 'Begleitung Sachverständigenabnahme', uebergabe: 'Übergabe', aufschaltung: 'Aufschaltung', unterweisung: 'Unterweisung', sv: 'Begleitung Sachverständigenabnahme' }[v.art] || v.art);
@@ -59,7 +60,7 @@ A.auAnlageWeg = async el => {
 A.auAnlageTechniker = async el => {
   const au = hol(AUID), aid = el.dataset.id, a = hol(aid);
   const ok = await dialog('Techniker der Anlage', `<p class="mut">${a ? esc(F.anlageTitel(a, true)) : ''}</p><div class="raster">${zuweisungHtml(ZW.fuerAnlage(au, aid), { werte: F.techniker, id: 'at-techniker', hilfe: 'Zusätzlich zu den Technikern des Auftrags. Der Hauptzuständige kennzeichnet Stunden und Material dieser Anlage als nachgewiesen (verbucht).' })}</div>`, {
-    beiOk: d => { speichere('auftrag', AUID, ZW.anlageFeld(aid, zuweisungLesen(d))); } });
+    beiOk: d => { const vorher = { ...hol(AUID) }; speichere('auftrag', AUID, ZW.anlageFeld(aid, zuweisungLesen(d))); termineNachziehen(vorher, hol(AUID)); } });
   if (ok) UI.neuZeichnen();
 };
 /** „＋ Schritt“ (Stufe 1 der Auftragskette): ein Dialog – Anlage und Schritt; legt das Büro an. Einsätze entstehen im Stand „geplant“, Prüfungen erst beim Starten */

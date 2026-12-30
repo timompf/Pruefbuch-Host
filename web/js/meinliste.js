@@ -5,7 +5,7 @@
 // Priorität ist das vorhandene Auftragsfeld `prioritaet` ('', 'Niedrig', 'Mittel', 'Hoch'). `pausiert === true` am Vorgang ist das gemeinsame Team-Feld.
 
 import { letzterTag } from './terminarten.js';
-import { alle as zugewiesene } from './zuweisung.js';      // alle Techniker des Auftrags und seiner Anlagen (29.12.2026)
+import { alle as zugewiesene, terminTechniker } from './zuweisung.js';      // alle Techniker des Auftrags und seiner Anlagen (29.12.2026)
 const TAGE = 7, WARTUNG_TAGE = 30, MAX_TERMINE = 10, MAX_OFFEN = 5;
 const PRIO_RANG = { Hoch: 0, Mittel: 1 };
 const plusTage = (datum, n) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(datum || ''); if (!m) return ''; return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + n)).toISOString().slice(0, 10); };
@@ -43,13 +43,14 @@ export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName
   const kundeNameVonAuftrag = au => { const n = au.kunde && kundeName && kundeName(au.kunde); if (n) return n; const a = A.get(au.anlage) || (Array.isArray(au.anlagen) ? au.anlagen.map(i => A.get(i)).find(Boolean) : null); const k = kundeAn(a); return k ? k.name : ''; };
 
   const meineAn = anlagen.filter(a => mein(istMein, a.techniker));
-  const termine = liste(daten, 'termin').filter(t => mein(istMein, t.techniker) && t.datum && letzterTag(t) >= heute && !t.erledigt)      // mehrtägig: bis zum letzten Tag
+  const meinTermin = t => mein(istMein, terminTechniker(t, alleAuftraege.get(t.auftrag)));      // ohne eigenen Eintrag: die Zugewiesenen des Auftrags
+  const termine = liste(daten, 'termin').filter(t => meinTermin(t) && t.datum && letzterTag(t) >= heute && !t.erledigt)      // mehrtägig: bis zum letzten Tag
     .sort((x, y) => String(x.datum).localeCompare(y.datum) || String(x.zeit || '').localeCompare(String(y.zeit || ''))).slice(0, MAX_TERMINE);
 
   // vergangen, aber nicht erledigt (27.12.2026): die neuesten MAX_OFFEN. Eigene Termine (Besprechung, Urlaub) kennen kein „erledigt“; Termine beendeter Vorgänge und Aufträge zählen nicht
   const AUF = new Map(liste(daten, 'auftrag').map(x => [x.id, x])), VGA = new Map([...liste(daten, 'einsatz'), ...liste(daten, 'pruefung')].map(x => [x.id, x]));
   const beendet = t => { const au = AUF.get(t.auftrag), v = VGA.get(t.vorgang); return !!(au && (auftragFertig || fertig)(au)) || !!(v && ['abgeschlossen', 'abgebrochen'].includes(v.status)); };
-  const termineOffen = liste(daten, 'termin').filter(t => mein(istMein, t.techniker) && t.datum && letzterTag(t) < heute && !t.erledigt && (t.anlage || t.auftrag) && !beendet(t))
+  const termineOffen = liste(daten, 'termin').filter(t => meinTermin(t) && t.datum && letzterTag(t) < heute && !t.erledigt && (t.anlage || t.auftrag) && !beendet(t))
     .sort((x, y) => String(y.datum).localeCompare(x.datum)).slice(0, MAX_OFFEN).reverse();
 
   const bezugAu = (au, vg) => { const v = vg && phaseVon.get(vg); const k = au ? kundeNameVonAuftrag(au) : '';

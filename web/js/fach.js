@@ -125,6 +125,10 @@ export const darfBuchen = au => darf(1) && (darfVerw('buchen') || zustaendig(au)
 export const darfVerbuchen = (au, b) => darf(1) && ZW.darfVerbuchen(au, b, meineSchluessel(), PE.schluessel, stufe());
 /** Anlage der eigenen Zuweisung ('' = keine oder mehrere) – Vorbelegung beim Buchen */
 export const meineAnlage = au => ZW.meineAnlage(au, meineSchluessel(), PE.schluessel);
+/** Techniker, in deren Kalender der Termin steht: die eingetragenen, ohne Eintrag die Zugewiesenen seines Auftrags (30.12.2026) */
+export const terminTechniker = t => ZW.terminTechniker(t, t?.auftrag ? hol(t.auftrag) : null);
+export const meinTermin = t => { const M = new Set(meineSchluessel()); return terminTechniker(t).some(n => M.has(PE.schluessel(n))); };
+export const terminTechnikerText = t => terminTechniker(t).join(', ');
 /** Diesen Termin planen (anlegen, ändern, löschen)? t = Termin bzw. geplante Fassung; ohne t: überhaupt Termine planen */
 export function darfTermin(t = null) {
   if (!darf(1)) return false;

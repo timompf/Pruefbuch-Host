@@ -1,12 +1,13 @@
 // BMA Servicebuch – Termin-Fenster (30.12.2026): Arten, Zeit mit Tagesplan und Folgetermine als ein Baustein für die drei Dialoge
 // (Termin planen: app.js, Termin im Auftrag: termine.js, eigener Termin: listen.js). Rechenregeln: terminplan.js.
-import { $, $$, esc, de, heute, felder, bestaetigen, mehrzahl, komma, jahrVon, quartalVon } from './kern.js';
+import { $, $$, esc, de, heute, felder, bestaetigen, mehrzahl, toast, komma, jahrVon, quartalVon } from './kern.js';
 import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as N from './notdienst.js';
 import { anleitungA } from './wiki.js';
 import * as PE from './personen.js';
 import * as TP from './terminplan.js';
+import * as ZW from './zuweisung.js';
 import { letzterTag, abwesend, artenOrdnen, artText, artenVon, bisFrage } from './terminarten.js';
 
 const VIELE = 10, ZEILEN = 62;
@@ -69,10 +70,10 @@ export function terminTeil(pre, w, { t = null, ort = 'anlage', artTyp = 'wahl', 
   const roh = d => ({ ...st.tg, datum: wert(d, 'datum'), bisDatum: einzeln(d) ? '' : wert(d, 'bisDatum'), zeit: wert(d, 'zeit'), bis: wert(d, 'bis'), tage: durchgehend(d) ? '' : st.tage });
 
   function andere(d, r) {
-    const tech = wert(d, 'techniker'), ende = letzterTag(r); if (!tech || !r.datum) return () => '';
-    const s = PE.schluessel(tech), L = liste('termin', x => x.datum && !x.erledigt && x.id !== t?.id && x.techniker && x.datum <= ende && letzterTag(x) >= r.datum && PE.schluessel(x.techniker) === s);
+    const tech = $$('[data-zuwname]', d).map(i => i.value.trim()).filter(Boolean), ende = letzterTag(r); if (!tech.length || !r.datum) return () => '';
+    const L = liste('termin', x => x.datum && !x.erledigt && x.id !== t?.id && x.datum <= ende && letzterTag(x) >= r.datum).map(x => ({ ...x, techniker: F.terminTechniker(x) }));
     return x => TP.belegt(L, { techniker: tech, tag: x.tag, von: x.von, bis: x.bis }, E, PE.schluessel)
-      .map(b => `<span>⚠ Auch eingetragen: ${esc([zeitBereich(b.von, b.bis), hol(b.t.anlage) ? `${artText(b.t)}, ${F.anlageTitel(hol(b.t.anlage), true)}` : b.t.titel || artText(b.t)].filter(Boolean).join(' '))}</span>`).join('');
+      .map(b => `<span>⚠ ${tech.length > 1 ? esc(b.wer.join(', ')) + ' auch' : 'Auch'} eingetragen: ${esc([zeitBereich(b.von, b.bis), hol(b.t.anlage) ? `${artText(b.t)}, ${F.anlageTitel(hol(b.t.anlage), true)}` : b.t.titel || artText(b.t)].filter(Boolean).join(' '))}</span>`).join('');
   }
   const inhalt = (x, r, hin) => {
     const n = TP.tagKurz(x.tag), v = TP.vorgabeTag(r, x.tag, E), h = x.an ? hin(x) : '';
@@ -109,7 +110,7 @@ export function terminTeil(pre, w, { t = null, ort = 'anlage', artTyp = 'wahl', 
   const nummern = d => $$('.tz-folge>li', d).forEach((li, i) => { const n = `Folgetermin ${i + 1}`; li.setAttribute('aria-label', n); $('b', li).textContent = n; $('.tz-folgeweg', li).setAttribute('aria-label', n + ' entfernen'); });
 
   function start(d) {
-    const ziel = [id('art'), id('datum'), id('bisDatum'), id('zeit'), id('bis'), id('techniker')].join();
+    const ziel = [id('art'), id('datum'), id('bisDatum'), id('zeit'), id('bis'), '[data-zuwname]', '[data-zuw]'].join();
     d.addEventListener('change', e => {
       const el = e.target, li = el.closest('.tz-tage>li');
       if (li) {
@@ -166,4 +167,15 @@ export function terminSpeichern(t, felderT, folgeT = []) {
   const ohneTage = Object.fromEntries(Object.entries(felderT).filter(([k]) => !k.startsWith('tg_'))), mitQ = F.terminMitQuartal(felderT.art);
   for (const f of folgeT) speichere('termin', null, { ...ohneTage, ...(mitQ ? {} : { jahr: jahrVon(f.datum), quartal: felderT.quartal ? quartalVon(f.datum) : '' }), ...f, folge: t?.folge || id, erledigt: false });
   return id;
+}
+/** Zuweisung eines Auftrags geändert: Seine offenen Termine ab heute wechseln mit in die Kalender der neuen Techniker (30.12.2026) */
+export function termineNachziehen(alt, neu) {
+  let n = 0, gesperrt = 0;
+  for (const t of liste('termin', x => x.auftrag === neu.id && !x.erledigt && (!x.datum || letzterTag(x) >= heute()))) {
+    const T = ZW.nachZuweisung(t.techniker, ZW.fuerTermin(alt, t.anlage), ZW.fuerTermin(neu, t.anlage)); if (T === null) continue;
+    if (!F.darfTermin(t)) { gesperrt++; continue; }
+    speichere('termin', t.id, { techniker: T }); n++;
+  }
+  if (n) toast(`Techniker auch in ${mehrzahl(n, 'Termin', 'Terminen')} geändert.`);
+  if (gesperrt) toast(`${mehrzahl(gesperrt, 'Termin', 'Termine')} des Auftrags bitte vom Projektleiter umplanen lassen.`, 'fehler');
 }

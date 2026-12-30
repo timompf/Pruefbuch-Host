@@ -346,7 +346,7 @@ export function lesen(bereich) {
   return o;
 }
 export function pflicht(bereich) {
-  for (const el of $$('[required]', bereich)) if (!el.value.trim()) { el.focus(); throw new Error(`Bitte „${el.closest('label')?.querySelector('span')?.textContent.replace(' *', '') || 'Pflichtfeld'}“ ausfüllen.`); }
+  for (const el of $$('[required]', bereich)) if (!el.value.trim()) { el.focus(); throw new Error(`Bitte „${el.closest('label,.feld')?.querySelector('span')?.textContent.replace(' *', '') || 'Pflichtfeld'}“ ausfüllen.`); }
 }
 
 // ---------- SHA-256 (für Prüfreihenfolge und Offline-Anmeldung; läuft auch ohne https)

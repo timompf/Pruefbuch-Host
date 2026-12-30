@@ -876,9 +876,11 @@ def stamm_pruefen(art, felder, alt=None):
                 raise Fehler(400, "Ungültiger Schritt (Art, Position, Vorgang).")
             if k.startswith("at_") and not zuweisung_gueltig(k, v):
                 raise Fehler(400, "Ungültige Zuweisung der Techniker einer Anlage.")
-        t = felder.get("techniker")      # mehrere Techniker (29.12.2026): Text oder Liste von Namen
+    if art in ("auftrag", "termin", "terminserie"):
+        t = felder.get("techniker")      # mehrere Techniker (29.12.2026, am Termin 30.12.2026): Text oder Liste von Namen
         if isinstance(t, (dict, bool)) or (isinstance(t, list) and not namensliste_ok(t)):
             raise Fehler(400, "Ungültige Technikerliste (höchstens %d Namen)." % MAX_TECHNIKER)
+    if art == "auftrag":
         if felder.get("hauptzustaendig") is not None and (not isinstance(felder["hauptzustaendig"], str) or len(felder["hauptzustaendig"]) > 200):
             raise Fehler(400, "Ungültiger Hauptzuständiger.")
         for k in ("gemeldet", "zurueck"):

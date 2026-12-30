@@ -10,7 +10,7 @@ Stand 30.12.2026. Auftrag des Auftraggebers vom selben Tag, Entwurf mit Bildern 
 - Es ist eindeutig, welche Felder freiwillig sind.
 
 ## Nicht Teil davon
-- Eigene Arbeitszeiten je Techniker, mehrere Techniker in einem Termin, Termine über Mitternacht, mehrtägige Wiederholungen.
+- Eigene Arbeitszeiten je Techniker, Abgleich mit dem Kalender des Handys, Termine über Mitternacht, mehrtägige Wiederholungen.
 
 ## Wege
 1. **Ein Termin mit Tagesplan (gewählt):** `datum` bis `bisDatum`, Abweichungen je Tag. Einmal verschieben, einmal erledigen; entspricht der Vorgabe „Ein Ereignis = ein Termin“.
@@ -32,6 +32,13 @@ Stand 30.12.2026. Auftrag des Auftraggebers vom selben Tag, Entwurf mit Bildern 
 - Überschneidung mit einem anderen Termin desselben Technikers: Hinweis, keine Sperre. Termine ohne Uhrzeit zählen nur bei Abwesenheit.
 - Folgetermin: eigener Termin mit Anlage, Auftrag, Schritt, Arten, Techniker und Notiz des Termins; bei Wartung dasselbe Quartal. Er liegt nicht vor dem Termin.
 - Wiederholung und Folgetermine oder mehrere Tage schließen sich aus.
+
+## Techniker (Ergänzung 30.12.2026)
+Auftrag: „Wenn in Aufträgen Termine eingeplant werden, sollen diese für den betroffenen Techniker in den Kalender übernommen werden“. Gemeint ist der Kalender im Programm.
+- `techniker`: ein Name als Text, mehrere als Liste (wie am Auftrag). ● Vorschlag im Auftrag: die Zugewiesenen der Anlage, sonst die des Auftrags. Ohne Eintrag gilt der Termin für die Zugewiesenen.
+- ● Zuweisung geändert: Offene Termine ab heute folgen, wenn alle bisher Zugewiesenen eingetragen waren; sonst fallen nur Entfernte heraus. Vergangene, erledigte und von Hand anders besetzte bleiben.
+- Verschieben und Löschen wirken überall, weil es ein Datensatz ist. Rechte unverändert: Mit „eigene Termine“ plant jeder eingetragene Techniker den Termin.
+- Termine aus Anforderungen eines Einsatzes tragen Auftrag und Schritt.
 
 ## Oberfläche
 - Ein Baustein für die drei Termin-Fenster (`web/js/terminzeit.js`): Zeit (Erster Tag, Letzter Tag, Uhrzeit von, bis), Tagesliste, Folgetermine, weitere Arten.
