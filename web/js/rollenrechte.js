@@ -29,7 +29,8 @@ export const VERW_RECHTE = { loeschen: 'Kunden, Objekte, Anlagen und Prüfungen 
   // weitere Verwaltungsrechte (21.12.2026, Runde 3)
   kataloge: 'Auswahllisten, Anlagentypen, Fristen, Checklisten und Import-Begriffe pflegen', dateien: 'alle Fotos, Dateien, Pläne, Mängel und Ereignisse löschen',
   personen: 'Technikerliste pflegen (anlegen, ändern, zusammenführen)', geraete: 'Geräte koppeln und gekoppelte Geräte verwalten', sicherung: 'Datensicherung, Export und Import eines anderen Servicebuchs',
-  buchen: 'an allen Aufträgen Stunden und Material buchen', notdienst: 'Notdienst vergeben, übliche Dauer und Arbeitszeiten einstellen' };
+  buchen: 'an allen Aufträgen Stunden und Material buchen', notdienst: 'Notdienst vergeben, übliche Dauer und Arbeitszeiten einstellen',
+  protokoll: 'Serverprotokoll ansehen' };
 /** Auslieferungsstand der Verwaltungsrechte des Projektleiters: was vorher ab Projektleiter ging (Kataloge, Geräte, Sicherung waren dem Administrator vorbehalten) */
 const VERW_PL = ['loeschen', 'import', 'wiki', 'kopplung', 'dateien', 'personen', 'buchen', 'notdienst'];
 /** Termine planen (21.12.2026): alle Termine, nur eigene (als Techniker eingetragen oder zum eigenen Auftrag) oder keine; sehen dürfen alle */

@@ -17,6 +17,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Behoben – falsch aufgebaute Felder:** Schickte ein Gerät einen Verweis (Anlage, Auftrag, Vorgang …) in falscher Form oder sehr tief geschachtelte Daten, meldete der Server einen internen Fehler und verwarf das ganze Paket. Jetzt wird nur dieser Eintrag abgelehnt, die übrigen kommen an (`server.py`).
 - Tests: `tests/server_test_eingaben.py`.
 
+- **Serverprotokoll:** Einstellungen › Server & Sicherung hat zwei Abschnitte. „Serverprotokoll“ ersetzt den bisherigen Verlauf und zeigt Anmeldungen, Konten und Rechte, Geräte, Einstellungen, Importe, Gelöschtes und den Server, bei Änderungen mit vorher und nachher. Filter nach Zeitraum, Bereich und Person, Suche ab 2 Zeichen, „Als CSV speichern“ (`lib/protokoll.py`, `server.py`, `lib/kopplung.py`, `web/js/serverprotokoll.js`, `web/js/einstellungen.js`).
+- **Aufbewahrung:** Anmeldungen 90 Tage, alles andere 2 Jahre; Administratoren stellen das unter „Aufbewahrung“ ein. **Nach dem Update löscht der Server in der ersten Nacht Anmeldeeinträge, die älter als 90 Tage sind.**
+- **Neues Recht „Serverprotokoll ansehen“:** mitgeliefert nur für Administratoren, einstellbar je Rolle und Konto (`web/js/rollenrechte.js`). Hilfe: „Serverprotokoll: wer hat was verwaltet?“ (`web/wiki.json`).
+- Gesendete Mails stehen im Protokoll mit Betreff und Anzahl der Empfänger; die Adressen stehen weiter im Versandnachweis der Anlage.
+- Tests: `tests/protokoll_test.py`, `tests/server_test_protokoll.py`, `tests/browser_serverprotokoll.py`.
 - **Anmeldung:** Fehlversuche werden an einer Stelle gezählt; das Entsperren per Fingerabdruck oder Gesicht zählt mit. Die Sperre bleibt: fünf Fehlversuche, dann eine Minute (`server.py`).
 - **Verbindungen:** Ungenutzte offene Verbindungen schließt der Server nach 30 Sekunden (einstellbar: `wartezeit_kopf` in `einstellungen.json`). Hochladen und Herunterladen großer Dateien über langsame Leitungen bleiben wie bisher möglich (`server.py`).
 - Tests: `tests/server_test_anmeldung.py`.

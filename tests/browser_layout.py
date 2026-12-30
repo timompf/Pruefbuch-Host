@@ -165,7 +165,8 @@ def a_meinegeraete(ctx, ids):
     k = kopf("benutzer"); pruef(k[0] == "Benutzer" and "Selbst registrieren" in k and any(x.startswith("Mit Konto") for x in k) and "Vorgaben der Rollen" not in k, "Benutzer: Personen und Selbstregistrierung, ohne Rollen", k)
     k = kopf("benutzer/rechte"); pruef(k[:3] == ["Rechte", "Rechte je Benutzer", "Vorgaben der Rollen"], "Rechte: je Benutzer, je Rolle", k)
     k = kopf("konflikte"); pruef(k and k[0].startswith("Konflikte"), "Konflikte: eigener Abschnitt", k)
-    k = kopf("server"); pruef(k == ["Server & Sicherung", "Zustand", "Updates", "Sicherung", "Allgemeines Mail-Postfach", "Verlauf"], "Server & Sicherung: Zustand, Updates, Sicherung, allgemeines Mail-Postfach (30.12.2026), Verlauf", k)
+    k = kopf("server"); pruef(k == ["Server & Sicherung", "Zustand", "Updates", "Sicherung", "Allgemeines Mail-Postfach"], "Server & Sicherung: Zustand, Updates, Sicherung, allgemeines Mail-Postfach (30.12.2026)", k)
+    k = kopf("server/protokoll"); pruef(k == ["Serverprotokoll"], "Serverprotokoll: eigener Abschnitt", k)
     k = kopf("vorgaben"); pruef(pg.locator("#ein-abschnitte a.aktiv").inner_text().strip() == "Prüfregeln" and pg.locator("#vg-frist, #vg-ueb, #vg-firma").count() == 0, "alte Adresse …/vorgaben zeigt Prüfregeln (ohne Sperrfrist, Firma, Übergabe-Checkliste)", k)
     k = kopf("dokumente"); pruef(k == ["Logo", "Firmenlogo", "Firma"], "Dokumente › Logo: Firmenlogo und Firma", k)
     k = kopf("dokumente/vorlagen"); pruef(k == ["Vorlagen", "Word-Vorlagen"], "Dokumente › Vorlagen", k)
@@ -201,7 +202,7 @@ def a_meinegeraete(ctx, ids):
     pg.close()
 
 
-EINST = ["", "abgleich", "mail", "darstellung", "benutzer", "benutzer/rechte", "abgleich/kopplung", "abgleich/geraete", "dokumente", "dokumente/vorlagen", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "info"]
+EINST = ["", "abgleich", "mail", "darstellung", "benutzer", "benutzer/rechte", "abgleich/kopplung", "abgleich/geraete", "dokumente", "dokumente/vorlagen", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "server/protokoll", "info"]
 REITER = ["uebersicht", "technik", "matrix", "pruefungen", "maengel", "termine", "vorgaenge", "dokumente", "ereignisse"]
 
 
