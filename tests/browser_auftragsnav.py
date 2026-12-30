@@ -74,6 +74,18 @@ try:
         L.pruefe(not pg.locator("#au-ablauf").is_visible() and "Schallmessung" in pg.inner_text("#an-handy"), "Tipp auf einen Abschnitt öffnet ihn und schließt die Schublade")
         pg.click("#an-handy .an-auf"); pg.wait_for_timeout(300); pg.mouse.click(380, 400); pg.wait_for_timeout(300)
         L.pruefe(not pg.locator("#au-ablauf").is_visible(), "Tipp neben die Schublade schließt sie")
+        # Schublade (Auftraggeber 30.12.2026): offen ist nur der Überpunkt, in dem man ist – auch wenn andere früher aufgeklappt wurden
+        OFFEN = "() => [...document.querySelectorAll('#au-ablauf .an-gruppe')].filter(g => g.querySelector('.an-abschnitte')?.checkVisibility()).map(g => g.dataset.gruppe)"
+        auf = lambda: (pg.click("#an-handy .an-auf"), pg.wait_for_timeout(300))
+        pg.evaluate("localStorage.setItem('sb-nav-auR', JSON.stringify({ 'phase-eA': true, arbeiten: true, 'phase-pI': false }))"); pg.reload(); pg.wait_for_selector("#an-handy"); pg.wait_for_timeout(400); auf()
+        L.pruefe(pg.evaluate(OFFEN) == ["phase-pI"], "Schublade: nur der geöffnete Schritt ist aufgeklappt, früher Aufgeklapptes ist zu", pg.evaluate(OFFEN))
+        pg.click('#au-ablauf .an-gruppe[data-gruppe="phase-eA"] .an-pf')
+        L.pruefe(pg.evaluate(OFFEN) == ["phase-pI", "phase-eA"], "Schublade: ein anderer Überpunkt lässt sich von Hand aufklappen", pg.evaluate(OFFEN))
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(200); auf()
+        L.pruefe(pg.evaluate(OFFEN) == ["phase-pI"], "Schublade: beim nächsten Öffnen ist er wieder zu", pg.evaluate(OFFEN))
+        pg.click('#au-ablauf a[data-reiter="arbeiten"]'); warte(pg, "location.hash.endsWith('/bericht')"); pg.wait_for_timeout(500); auf()
+        L.pruefe(pg.evaluate(OFFEN) == ["arbeiten"], "Schublade: nach dem Wechsel ist der neue Überpunkt offen, der alte zu", pg.evaluate(OFFEN))
+        pg.keyboard.press("Escape"); pg.goto(U.host + "/#/auftrag/auR/phase-pI/schallmessung"); pg.wait_for_selector("#ph-abschnitte", state="attached"); pg.wait_for_timeout(500)
         warte(pg, "!!document.querySelector('#wechsel:not([hidden]) .wz-vor')")
         L.pruefe("Mängel" in pg.inner_text("#wechsel .wz-vor") and "Melder" in pg.inner_text("#wechsel .wz-zurueck"), "Blättern unten: vorheriger und nächster Abschnitt", pg.inner_text("#wechsel"))
         pg.click("#wechsel .wz-vor"); warte(pg, "location.hash.endsWith('/maengel')"); L.gut("„Mängel ›“ blättert weiter")

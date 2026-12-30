@@ -3,6 +3,10 @@
 Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste Version oben.
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
+## Unveröffentlicht
+
+- **Seitenmenü im Auftrag am Handy:** Beim Öffnen ist nur der Überpunkt aufgeklappt, in dem man gerade ist, bei mehreren Anlagen auch nur dessen Anlage. Alle anderen sind zu und lassen sich mit dem Pfeil aufklappen (`web/js/ablaufleiste.js`).
+
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.
