@@ -3,6 +3,10 @@
 Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste Version oben.
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
+## Unveröffentlicht
+
+- **Seitenmenü per Wischen:** Im Auftrag und in den Einstellungen öffnet Wischen vom linken Rand das Seitenmenü, Wischen nach links schließt es. Wischen in der Seitenmitte wechselt wie bisher den Abschnitt. Ganz am Rand gehört die Geste in der App erst mit dem gleichnamigen Stand von pruefbuch-android dem Menü statt Androids „Zurück“ (`web/js/wischen.js`, `web/js/ablaufleiste.js`, `web/js/tasten.js`; Test `tests/browser_auftragsnav.py`).
+
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.
