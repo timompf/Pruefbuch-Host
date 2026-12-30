@@ -2,6 +2,7 @@
 import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen, eingabenSichern, eingabenHerstellen, designVomKonto, bestaetigen } from './kern.js';
 import * as AG from './angaben.js';
 import * as SP from './speicher.js';
+import { restzeit, fehlversucheZeigen, browserBekannt } from './anmeldeschutz.js';
 import { chipZustand, chipEingang } from './chipstand.js';
 import { herkunftLesen } from './rahmen.js';
 import { wahlFeld, waehle, setze as wahlSetzen } from './suchwahl.js';
@@ -139,7 +140,7 @@ async function appStarten() {
   zeigen();
   SP.abgleich();
   konflikteLaden(true);
-  technikerHolen();
+  technikerHolen(); browserBekannt();
   // Administrator und Projektleiter: auf wartende Kopplungsanfragen hinweisen (Freigabe unter Einstellungen › Mein Konto › Meine Geräte bzw. Geräte & Abgleich › Kopplung)
   if (!S.geraet && F.stufe() >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › ${F.darfVerw('geraete') ? 'Geräte & Abgleich › Kopplung' : 'Mein Konto › Meine Geräte'}).`); }).catch(() => {});
 }
@@ -201,7 +202,7 @@ async function anmeldung(meldung = '', ohneServer = false, bioSofort = false) {
   document.body.className = 'anmeldeseite';
   if (status && !status.eingerichtet) {
     document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1><p>${g ? 'Dieses Gerät ohne Server verwenden: Lege ein Konto für dieses Gerät an. Alle Daten bleiben dann nur hier. Später lässt es sich mit einem Server koppeln – der vorhandene Bestand geht dabei an den Server, die Konten kommen von dort.' : 'Erster Start: Lege den ersten Administrator an. Weitere Personen legt der Administrator danach unter Einstellungen › Benutzer &amp; Rechte › Rechte an.'}</p>
-      <form id="einr">${felder([['name', 'Vollständiger Name', 'text', { pflicht: true }], ['login', 'Anmeldename', 'text', { pflicht: true }], ['passwort', 'Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['geraet', 'Name dieses Geräts', 'text', { std: geraetName() }]])}
+      <form id="einr">${felder([['name', 'Vollständiger Name', 'text', { pflicht: true }], ['login', 'Anmeldename', 'text', { pflicht: true }], ['passwort', `Passwort (mindestens ${g ? 8 : 12} Zeichen)`, 'text', { pflicht: true }], ['geraet', 'Name dieses Geräts', 'text', { std: geraetName() }]])}
       <p class="fehler"></p><div class="knopfreihe">${g ? '<button type="button" class="b" id="einr-zur">Zurück zum Koppeln</button>' : ''}<button class="b primaer">Einrichten</button></div></form></main>`;
     $('#einr-zur')?.addEventListener('click', () => anmeldung());
     $('#f-passwort').type = 'password';
@@ -216,7 +217,7 @@ async function anmeldung(meldung = '', ohneServer = false, bioSofort = false) {
   document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1>${meldung ? `<p class="hinweis">${esc(meldung)}</p>` : ''}
     ${bio ? '<div id="anm-bio"><button type="button" class="b primaer">Mit Fingerabdruck oder Gesicht entsperren</button><p class="mut klein">oder mit Passwort anmelden:</p></div>' : ''}
     <form id="anm">${felder([['login', 'Anmeldename', 'text', { pflicht: true }], ['passwort', 'Passwort', 'text', { pflicht: true }]])}
-    <p class="fehler" aria-live="polite"></p><button class="b${bio ? '' : ' primaer'}">Anmelden</button></form>
+    <p class="fehler" aria-live="polite"></p><p class="mut klein" id="anm-rest"></p><button class="b${bio ? '' : ' primaer'}">Anmelden</button></form>
     <p class="mut klein">${g ? (g.frist ? 'Die Sperrfrist ist abgelaufen. Bitte einmal mit Verbindung zum Server anmelden (Netzwerk, VPN oder Bluetooth).' : `Anmelden und Arbeiten gehen auch ohne Verbindung zum Server${g.gekoppelt && g.offline_tage ? ` – bis ${mehrzahl(g.offline_tage, 'Tag', 'Tage')} nach dem letzten Kontakt (Sperrfrist, ${fristRest(g.frist_rest)})` : ''}.`) : status ? 'Server erreichbar.' : 'Keine Verbindung zum Server. Anmelden kann sich nur, wer hier schon einmal mit Verbindung angemeldet war.'}</p>
     ${status?.registrierung ? '<p><button type="button" class="b" data-a="registrieren">Noch kein Zugang? Registrieren</button></p>' : ''}
     ${g ? `<p class="mut klein" id="geraetserver">${g.gekoppelt ? `Dieses Gerät ist an das Konto von <b>${esc(g.gebunden || '?')}</b> gebunden und mit ${esc(g.server)} gekoppelt${g.zuletzt ? ` (letzter Abgleich ${esc(de(g.zuletzt))})` : ''}.${g.fehler ? ` <span class="fehler">${esc(g.fehler)}</span>` : ''}` : 'Dieses Gerät arbeitet ohne Server.'} <button type="button" class="b mini" data-a="geraetKoppeln">${g.gekoppelt ? 'Neu koppeln' : 'Mit Server koppeln'}</button></p>` : ''}</main>`;
@@ -238,11 +239,12 @@ async function anmeldung(meldung = '', ohneServer = false, bioSofort = false) {
     if (bioSofort && !document.hidden) entsperren();
   }
   $('#anm').addEventListener('submit', async e => {
-    e.preventDefault(); const x = lesen(e.target), f = $('.fehler');
+    e.preventDefault(); const x = lesen(e.target), f = $('.fehler'); let versuche = null;
+    f.textContent = ''; restzeit($('#anm-rest'), 0);
     try {
       pflicht(e.target);
       try {
-        const r = await api('anmelden', { methode: 'POST', daten: { ...x, geraet: geraetName() } });
+        const r = await api('anmelden', { methode: 'POST', daten: { ...x, geraet: geraetName(), browser: SP.browserKennung() } }); versuche = r.fehlversuche;
         await SP.sitzungSetzen(r, x.login, x.passwort);
       } catch (err) {
         if (err.code) throw err;                // Server hat geantwortet (z. B. falsches Passwort)
@@ -252,8 +254,9 @@ async function anmeldung(meldung = '', ohneServer = false, bioSofort = false) {
       document.body.className = '';
       if (S.benutzer.wechseln) return passwortPflicht();
       appStarten();
+      fehlversucheZeigen(versuche);
       if (g && bioAnbieten(await SP.geraetStatus())) bioFragen(x.passwort);
-    } catch (err) { f.textContent = err.message; }
+    } catch (err) { f.textContent = err.message; restzeit($('#anm-rest'), err.extra?.warten); }
   });
 }
 /** Einmal nach der Anmeldung mit Passwort: Entsperren per Fingerabdruck oder Gesicht einrichten? */
@@ -352,14 +355,14 @@ A.geraetKoppeln = async () => { const g = await SP.geraetStatus(); if (g) koppel
 function geraetName() { const u = navigator.userAgent; return (/(iPhone|iPad|Android|Windows|Macintosh|Linux)/.exec(u) || ['Gerät'])[0] + ' · ' + (/(Edg|Chrome|Firefox|Safari)\//.exec(u) || ['Browser', 'Browser'])[1]; }
 async function passwortPflicht() {
   document.body.className = 'anmeldeseite';
-  document.body.innerHTML = `<main class="anmelden"><h1>Eigenes Passwort festlegen</h1><p>${esc(S.benutzer.name)}, bitte lege jetzt dein persönliches Passwort fest (mindestens 8 Zeichen). Das Startpasswort gilt danach nicht mehr.</p>
+  document.body.innerHTML = `<main class="anmelden"><h1>Eigenes Passwort festlegen</h1><p>${esc(S.benutzer.name)}, bitte lege jetzt dein persönliches Passwort fest (mindestens 12 Zeichen, gut sind drei oder vier Wörter). Das Startpasswort gilt danach nicht mehr.</p>
     <form id="pw">${felder([['alt', 'Startpasswort', 'text', { pflicht: true }], ['neu', 'Neues Passwort', 'text', { pflicht: true }], ['neu2', 'Neues Passwort wiederholen', 'text', { pflicht: true }]])}<p class="fehler"></p><button class="b primaer">Speichern</button></form></main>`;
   $$('input').forEach(i => { i.type = 'password'; });
   $('#pw').addEventListener('submit', async e => {
     e.preventDefault(); const x = lesen(e.target), f = $('.fehler');
     try {
       pflicht(e.target); if (x.neu !== x.neu2) throw new Error('Die beiden neuen Passwörter stimmen nicht überein.');
-      const r = await api('passwort', { methode: 'POST', daten: { alt: x.alt, neu: x.neu, geraet: geraetName() } });
+      const r = await api('passwort', { methode: 'POST', daten: { alt: x.alt, neu: x.neu, geraet: geraetName(), browser: SP.browserKennung() } });
       await SP.sitzungSetzen(r, S.benutzer.login, x.neu); document.body.className = ''; appStarten();
     } catch (err) { f.textContent = err.message; }
   });
@@ -428,7 +431,7 @@ function chip() {
 A.syncJetzt = () => SP.abgleich();
 A.registrieren = async () => {
   const ok = await dialog('Zugang beantragen', `<p class="mut">Ein Administrator prüft den Antrag und gibt den Zugang frei.</p><div class="raster">${felder([['name', 'Vor- und Nachname', 'text', { pflicht: true, max: 80 }], ['login', 'Anmeldename', 'text', { pflicht: true, max: 40, platz: 'z. B. m.muster' }],
-    ['passwort', 'Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['bemerkung', 'Bemerkung (z. B. Abteilung)', 'textlang', { zeilen: 2, max: 300 }]], {}, 'rg-')}</div>`, {
+    ['passwort', 'Passwort (mindestens 12 Zeichen)', 'text', { pflicht: true }], ['bemerkung', 'Bemerkung (z. B. Abteilung)', 'textlang', { zeilen: 2, max: 300 }]], {}, 'rg-')}</div>`, {
     okText: 'Beantragen', beiOk: async d => { pflicht(d); const x = lesen(d); await api('registrieren', { methode: 'POST', daten: x }); }
   });
   if (ok) toast('Antrag gesendet. Du kannst dich anmelden, sobald ein Administrator den Zugang freigegeben hat.');

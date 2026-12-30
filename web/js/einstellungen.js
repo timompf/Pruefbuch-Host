@@ -137,12 +137,12 @@ async function konto(c) {
   const { T, gd } = await geraetTeile();
   if (!c.isConnected) return;   // inzwischen neu gezeichnet (Hintergrund-Abgleich): diese Fassung verwerfen
   c.innerHTML = `<h2>Mein Konto</h2><dl class="daten"><dt>Name</dt><dd>${esc(S.benutzer.name)}</dd><dt>Anmeldename</dt><dd>${esc(S.benutzer.login)}</dd><dt>Rolle</dt><dd>${esc(S.benutzer.rolle)}${ROLLEN_TEXT[S.benutzer.rolle] ? ` <small class="mut">${esc(ROLLEN_TEXT[S.benutzer.rolle])}</small>` : ''}</dd></dl>
-    <h3>Passwort ändern</h3><form id="pwf" class="raster karte">${felder([['alt', 'Bisheriges Passwort', 'text', { pflicht: true }], ['neu', 'Neues Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['neu2', 'Neues Passwort wiederholen', 'text', { pflicht: true }]])}<p class="fehler breit"></p><p class="knopfreihe links breit"><button class="b primaer">Passwort ändern</button></p></form>
+    <h3>Passwort ändern</h3>${S.geraet ? '' : anleitungLink('bedienung-anmeldung')}<form id="pwf" class="raster karte">${felder([['alt', 'Bisheriges Passwort', 'text', { pflicht: true }], ['neu', 'Neues Passwort (mindestens 12 Zeichen)', 'text', { pflicht: true }], ['neu2', 'Neues Passwort wiederholen', 'text', { pflicht: true }]])}<p class="fehler breit"></p><p class="knopfreihe links breit"><button class="b primaer">Passwort ändern</button></p></form>
     ${bioHtml(gd)}${T.abmelden}`;
   c.querySelectorAll('#pwf input').forEach(i => { i.type = 'password'; });
   c.querySelector('#pwf').addEventListener('submit', async e => {
     e.preventDefault(); const x = lesen(e.target), f = e.target.querySelector('.fehler');
-    try { pflicht(e.target); if (x.neu !== x.neu2) throw new Error('Die neuen Passwörter stimmen nicht überein.'); const r = await api('passwort', { methode: 'POST', daten: { alt: x.alt, neu: x.neu } }); await SP.sitzungSetzen(r, S.benutzer.login, x.neu); toast('Passwort geändert.'); UI.neuZeichnen(); }
+    try { pflicht(e.target); if (x.neu !== x.neu2) throw new Error('Die neuen Passwörter stimmen nicht überein.'); const r = await api('passwort', { methode: 'POST', daten: { alt: x.alt, neu: x.neu, browser: SP.browserKennung() } }); await SP.sitzungSetzen(r, S.benutzer.login, x.neu); toast('Passwort geändert.'); UI.neuZeichnen(); }
     catch (err) { f.textContent = err.message; }
   });
 }
@@ -452,7 +452,7 @@ const vorschlag = () => { const z = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUV
 async function bnDialog(b, person) {
   let gelesen = {}, neu = null;
   const ok = await dialog(b ? 'Benutzer bearbeiten' : 'Benutzer anlegen', `<div class="raster">${felder([['name', 'Vollständiger Name', 'text', { pflicht: true }], ['kuerzel', 'Kürzel', 'text'], ...(b ? [] : [['login', 'Anmeldename', 'text', { pflicht: true }]]),
-    ['rolle', 'Rolle', 'wahl', { werte: F.ROLLEN, pflicht: true }], ...(b ? [['aktiv', 'Aktiv (darf sich anmelden)', 'check']] : []), ['passwort', b ? 'Neues Startpasswort (leer = unverändert)' : 'Startpasswort', 'text', { pflicht: !b, std: b ? '' : vorschlag() }]], b || { rolle: 'Techniker', ...(person ? { name: person.name, kuerzel: person.person?.kuerzel || '' } : {}) })}</div>
+    ['rolle', 'Rolle', 'wahl', { werte: F.ROLLEN, pflicht: true }], ...(b ? [['aktiv', 'Aktiv (darf sich anmelden)', 'check']] : []), ['passwort', b ? 'Neues Startpasswort (mindestens 12 Zeichen, leer = unverändert)' : 'Startpasswort (mindestens 12 Zeichen)', 'text', { pflicht: !b, std: b ? '' : vorschlag() }]], b || { rolle: 'Techniker', ...(person ? { name: person.name, kuerzel: person.person?.kuerzel || '' } : {}) })}</div>
     <p class="mut klein">Das Startpasswort bitte persönlich weitergeben. Es gilt nur bis zur ersten Anmeldung.</p>`, {
     beiOk: async d => {
       pflicht(d); const x = lesen(d); gelesen = x;

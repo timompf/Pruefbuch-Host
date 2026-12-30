@@ -5,6 +5,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Anmeldung nach Fehlversuchen:** Die Wartezeit steigt nach je 5 Fehlversuchen (1, 5, 15, dann 60 Minuten) und wird auf der Anmeldeseite heruntergezählt. Ab 20 Fehlversuchen für ein Konto in 24 Stunden steht ein Hinweis bei den Administratoren in „Mein Bereich“. Ab 50 meldet sich dieses Konto nur noch an bekannten Browsern an, bis ein Administrator freigibt, längstens 24 Stunden. Gekoppelte Geräte gleichen immer weiter ab (`lib/anmeldeschutz.py`, `server.py`, `lib/kopplung.py`, `web/js/anmeldeschutz.js`).
+- **Hinweis nach der Anmeldung:** „Fehlversuche mit deinem Anmeldenamen“ mit Anzahl, Zeit und Adresse.
+- **Neue Passwörter ab 12 Zeichen**, ohne häufige Passwörter und ohne den eigenen Namen. Bestehende gelten weiter. Mit `"passwortregeln": "einfach"` in `einstellungen.json` gelten die bisherigen 8 Zeichen (`lib/passwortregeln.py`). Hilfe: „Anmelden: Passwort, Fehlversuche und Sperre“.
+- Tests: `tests/anmeldeschutz_test.py`, `tests/passwortregeln_test.py`, `tests/server_test_anmeldeschutz.py`, `tests/browser_anmeldeschutz.py`; Testserver laufen mit den einfachen Passwortregeln.
 - **Serverprotokoll:** Einstellungen › Server & Sicherung hat zwei Abschnitte. „Serverprotokoll“ ersetzt den bisherigen Verlauf und zeigt Anmeldungen, Konten und Rechte, Geräte, Einstellungen, Importe, Gelöschtes und den Server, bei Änderungen mit vorher und nachher. Filter nach Zeitraum, Bereich und Person, Suche ab 2 Zeichen, „Als CSV speichern“ (`lib/protokoll.py`, `server.py`, `lib/kopplung.py`, `web/js/serverprotokoll.js`, `web/js/einstellungen.js`).
 - **Aufbewahrung:** Anmeldungen 90 Tage, alles andere 2 Jahre; Administratoren stellen das unter „Aufbewahrung“ ein. **Nach dem Update löscht der Server in der ersten Nacht Anmeldeeinträge, die älter als 90 Tage sind.**
 - **Neues Recht „Serverprotokoll ansehen“:** mitgeliefert nur für Administratoren, einstellbar je Rolle und Konto (`web/js/rollenrechte.js`). Hilfe: „Serverprotokoll: wer hat was verwaltet?“ (`web/wiki.json`).
