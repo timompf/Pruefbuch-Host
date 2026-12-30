@@ -132,4 +132,7 @@ t(M.istDringend({ prioritaet: 'Hoch' }, '2026-12-15') && M.istDringend({ frist: 
   t(!rf.auftraege.some(v => ['pf', 'ef', 'uf', 'ua'].includes(v.id)), 'Phasen abgeschlossener/archivierter Aufträge: kein Vorgang', rf.auftraege.map(v => [v.id, v.stand]));
   const rx = M.meineDaten({ ...eing, daten: df, auftragFertig: a => a.id === 'uf' });
   t(!rx.auftraege.some(v => v.id === 'pf') && rx.auftraege.some(v => v.id === 'ua'), 'auftragFertig der Oberfläche entscheidet auch für Phasen', rx.auftraege.map(v => v.id)); }
+{ const T = [{ id: 'mt', techniker: 'Hans Müller', anlage: 'a1', datum: '2026-12-10', bisDatum: '2026-12-16', tage: 'arbeit' }, { id: 'vb', techniker: 'Hans Müller', anlage: 'a1', datum: '2026-12-08', bisDatum: '2026-12-10', tage: 'arbeit' }];
+  const o = M.meineDaten({ ...eing, daten: { ...daten, termin: T } }), ids = L => L.map(x => x.id).join();
+  t(ids(o.termine) === 'mt' && ids(o.termineOffen) === 'vb', 'laufender mehrtägiger Termin ist nicht „nicht erledigt“, ein vorbeier schon', [ids(o.termine), ids(o.termineOffen)]); }
 console.log(`meinliste_test: ${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);

@@ -12,7 +12,7 @@ import * as PG from './punktgeraete.js';
 import * as PE from './personen.js';
 import * as RR from './rollenrechte.js';
 import * as ZW from './zuweisung.js';
-import { terminarten, artenFuer } from './terminarten.js';
+import { terminarten, artenFuer, artenVon, letzterTag } from './terminarten.js';
 import { nennSpannung, ladeGrenzen, ladeAusserhalb } from './angaben.js';
 
 export let KAT = null;
@@ -532,12 +532,13 @@ export const KEINE_WARTUNG = new Set(['Inbetriebnahme', 'Meldertausch', AENDERUN
 export const terminMitQuartal = RR.wartungstermin;
 /** Anzeige „Q4/2026“ eines Termins; frühere Termine ohne Datum behalten ihr Quartal, sonst wüsste man nicht, wann sie geplant sind */
 export const terminQuartal = t => t.quartal && (terminMitQuartal(t.art) || !t.datum) ? `Q${t.quartal}/${t.jahr}` : '';
-export function quartalStatus(a, j, q) {
+/** h = heute: Von mehreren Terminen im Quartal (Folgetermine) zählt der nächste, der noch nicht vorbei ist */
+export function quartalStatus(a, j, q, h = heute()) {
   const soll = (a.soll || [true, true, true, true])[q - 1];
   const fertig = pruefungenVon(a.id).find(p => gueltig(p) && +p.jahr === +j && +p.quartal === q && !KEINE_WARTUNG.has(p.art))
     || ((a.stand || {})[j] || [])[q - 1]?.match?.(/^\d{4}-\d\d-\d\d|^\d\d\.\d\d\.\d{4}/);
   if (fertig) return { s: 'ok', p: fertig.id ? fertig : null };
-  const t = listeVon('termin', 'anlage', a.id, t => t.anlage === a.id && !t.erledigt && terminMitQuartal(t.art) && (+t.jahr === +j && +t.quartal === q || (!t.quartal && jahrVon(t.datum) === +j && quartalVon(t.datum) === q))).sort((x, y) => sortDe(x.datum, y.datum))[0];
+  const T = listeVon('termin', 'anlage', a.id, t => t.anlage === a.id && !t.erledigt && terminMitQuartal(t.art) && (+t.jahr === +j && +t.quartal === q || (!t.quartal && jahrVon(t.datum) === +j && quartalVon(t.datum) === q))).sort((x, y) => sortDe(x.datum, y.datum)), t = T.find(x => letzterTag(x) >= h) || T[0];
   if (t) return { s: 'plan', t };
   if (pruefungenVon(a.id).some(p => p.status === 'laufend' && +p.jahr === +j && +p.quartal === q)) return { s: 'plan', laeuft: true };
   if (soll && +a.intervall > 12 && (a.soll || []).filter(Boolean).length === 1) {   // seltener als jährlich (z. B. alle 24 Monate): nicht fällig, solange die letzte Wartung jung genug ist
@@ -554,12 +555,12 @@ export function faelligVon(a, h = heute()) {
   for (const j of [y - 1, y, y + 1]) {
     const status = {};
     for (const m of monate) {
-      const q = Math.ceil(m / 3), st = status[q] ??= quartalStatus(a, j, q);
+      const q = Math.ceil(m / 3), st = status[q] ??= quartalStatus(a, j, q, h);
       if (st.s === 'ok' || st.s === '-') continue;
       if (st.t?.datum && status['t' + q]) continue;            // ein Termin gilt für das ganze Quartal
       const ende = `${j}-${pad(m)}-${pad(new Date(j, m, 0).getDate())}`;
       let d = `${j}-${pad(m)}-01`, vorbei = ende < h;
-      if (st.t?.datum) { status['t' + q] = 1; d = st.t.datum; vorbei = d < h; }
+      if (st.t?.datum) { status['t' + q] = 1; vorbei = letzterTag(st.t) < h; d = vorbei || st.t.datum > h ? st.t.datum : h; }      // läuft gerade: heute
       if (vorbei) { if (j >= y - 1) ueber.push(d); }
       else if (!naechste || d < naechste) naechste = d;
     }
@@ -613,8 +614,8 @@ export const auftragFertig = x => x.archiv || x.status === listen().auftragstatu
 /** offene echte Aufträge; interne Aufträge (zu Einsätzen ohne Auftrag) zählen hier nicht */
 export const offeneAuftraege = aid => { const f = x => (!aid || auftragHat(x, aid)) && !x.intern && !auftragFertig(x); return aid ? listeVon('auftrag', 'anlage', aid, f) : liste('auftrag', f); };
 /** Anlagen eines Auftrags (seit 1.7.0 mehrere; anlage bleibt die erste) */
-/** Termine, die der Abschluss einer Wartung/Inspektion erledigt: offene Prüfungstermine der Anlage im Quartal – ohne Auftrags- und Serientermine (1.9.0) */
-export const quartalsTermine = (aid, jahr, quartal) => liste('termin', t => t.anlage === aid && !t.erledigt && !t.auftrag && !t.serie && terminMitQuartal(t.art) && +t.jahr === +jahr && +t.quartal === +quartal);
+/** Termine, die der Abschluss einer Wartung/Inspektion erledigt: offene Prüfungstermine der Anlage im Quartal – ohne Auftrags- und Serientermine (1.9.0) und ohne Termine mit weiteren Gründen (30.12.2026) */
+export const quartalsTermine = (aid, jahr, quartal) => liste('termin', t => t.anlage === aid && !t.erledigt && !t.auftrag && !t.serie && artenVon(t).length < 2 && terminMitQuartal(t.art) && +t.jahr === +jahr && +t.quartal === +quartal);
 export const auftragAnlagen = au => au?.anlagen?.length ? [...au.anlagen] : au?.anlage ? [au.anlage] : [];
 export const auftragHat = (au, aid) => auftragAnlagen(au).includes(aid);
 /** Vorgänge, die mit einem Auftrag verknüpft sind (Prüfungen wie IBN/Meldertausch und Einsätze), nach Datum */

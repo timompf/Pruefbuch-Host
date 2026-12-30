@@ -102,8 +102,9 @@ export function mangelWiderspruch(gut, wert, anzahl) {
   if (wert === gut) return anzahl ? `„${wert}“ ist gewählt, obwohl noch ${anzahl === 1 ? '1 Mangel offen ist' : `${anzahl} Mängel offen sind`}.` : '';
   return anzahl ? '' : `„${wert}“ ist gewählt, aber kein Mangel erfasst.`;
 }
-/** Termine eines Schritts bzw. Auftrags beim Abschluss: bis heute → erledigt, spätere und undatierte bleiben offen */
-export function termineBeimAbschluss(termine, heute) {
-  const O = (termine || []).filter(t => t && !t.erledigt), da = t => !!t.datum && t.datum <= heute;
+/** Termine eines Schritts bzw. Auftrags beim Abschluss: bis heute → erledigt, spätere und undatierte bleiben offen.
+ *  teil = nur ein Schritt ist fertig: Ein Termin mit weiteren Gründen (weitereArten) bleibt offen, bis man ihn selbst abhakt oder der Auftrag endet */
+export function termineBeimAbschluss(termine, heute, teil = false) {
+  const O = (termine || []).filter(t => t && !t.erledigt), da = t => !!t.datum && t.datum <= heute && !(teil && t.weitereArten?.length);
   return { erledigt: O.filter(da), offen: O.filter(t => !da(t)) };
 }

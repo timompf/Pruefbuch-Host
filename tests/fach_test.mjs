@@ -10,7 +10,7 @@ const pre = `const RR = await import('${pathToFileURL(BASIS + '/web/js/rollenrec
 const ST = await import('${pathToFileURL(BASIS + '/web/js/stamm.js').href}');
 const PG = await import('${pathToFileURL(BASIS + '/web/js/punktgeraete.js').href}');
 const { nennSpannung, ladeGrenzen, ladeAusserhalb } = await import('${pathToFileURL(BASIS + '/web/js/angaben.js').href}');
-const { terminarten, artenFuer } = await import('${pathToFileURL(BASIS + '/web/js/terminarten.js').href}');
+const { terminarten, artenFuer, artenVon, letzterTag } = await import('${pathToFileURL(BASIS + '/web/js/terminarten.js').href}');
 const VG = {}; const DBT = { objekt: [], anlage: [] }; const hol = id => id === 'vorgaben' ? VG : Object.values(DBT).flat().find(x => x && x.id === id) || null; const liste = (art, f) => (DBT[art] || []).filter(x => !f || f(x)); const listeVon = (art, feld, wert, f) => liste(art, x => (x[feld] === wert || (x.anlagen || []).includes(wert)) && (!f || f(x))); const S = { benutzer: { rolle: 'Administrator' } };
 const sortDe = (a, b) => String(a||'').localeCompare(String(b||'')); const klein = s => String(s||'').toLowerCase(); const heute = () => '2026-12-04';
 const jahrVon = d => +String(d).slice(0,4); const quartalVon = d => Math.ceil(+String(d).slice(5,7)/3); const esc = s => s; const de = s => s;
@@ -207,6 +207,13 @@ t(F.mangelSichtbar({ status: 'offen' }) && F.mangelSichtbar({ status: 'behoben' 
   F.S.benutzer = { rolle: 'Projektleiter', rechte: { taetig: ['wartung'] } };
   t(F.darfTaetig('auftraege') === false, 'Projektleiter mit eigener Liste ohne Aufträge: nein');
   F.S.benutzer = alt; }
+// 30.12.2026: mehrtägige Termine, Folgetermine und mehrere Arten in Quartal und Fälligkeit (heute = 2026-12-04)
+{ const a = { id: 'mt1', techniker: 'X', soll: [false, false, false, true], intervall: 12 }, W = { anlage: 'mt1', art: 'Wartung', jahr: 2026, quartal: 4 }, da = T => { F.DBT.termin = T; return F.faelligVon(a, '2026-12-04'); };
+  let r = da([{ id: '1', ...W, datum: '2026-12-02', bisDatum: '2026-12-08' }]); t(!r.ueber.includes('2026-12-02') && r.naechste === '2026-12-04', 'laufender mehrtägiger Termin ist nicht überfällig', r);
+  r = da([{ id: '1', ...W, datum: '2026-12-01' }, { id: '2', ...W, datum: '2026-12-15' }]); t(!r.ueber.includes('2026-12-01') && r.naechste === '2026-12-15', 'Folgetermin steht aus: nicht überfällig', r);
+  r = da([{ id: '1', ...W, datum: '2026-12-01' }]); t(r.ueber.includes('2026-12-01'), 'vergangener Termin allein bleibt überfällig', r);
+  da([{ id: '1', ...W, datum: '2026-12-01' }, { id: '2', ...W, datum: '2026-12-01', weitereArten: ['Inbetriebnahme'] }]);
+  t(F.quartalsTermine('mt1', 2026, 4).map(x => x.id).join() === '1', 'Abschluss der Wartung erledigt keinen Termin mit weiteren Gründen'); F.DBT.termin = []; }
 console.log(`Fachlogik: ${ok} bestanden, ${nok} fehlgeschlagen`);
 fs.unlinkSync(MOD);
 process.exit(nok ? 1 : 0);

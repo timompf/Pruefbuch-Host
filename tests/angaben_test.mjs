@@ -76,4 +76,8 @@ t('Termine beim Abschluss: vergangene erledigt, künftige bleiben', () => {
   const T = [{ id: '1', datum: '2026-12-01' }, { id: '2', datum: H }, { id: '3', datum: '2027-01-05' }, { id: '4', datum: '2026-12-01', erledigt: true }, { id: '5', datum: '' }];
   const r = G.termineBeimAbschluss(T, H); assert.deepEqual(r.erledigt.map(x => x.id), ['1', '2']); assert.deepEqual(r.offen.map(x => x.id), ['3', '5']);
 });
+t('Schritt fertig: ein Termin mit weiteren Gründen bleibt offen, mit dem Auftrag endet er', () => {
+  const T = [{ id: '1', datum: H, art: 'Wartung', weitereArten: ['Inbetriebnahme'] }, { id: '2', datum: H, art: 'Wartung', weitereArten: [] }], ids = L => L.map(x => x.id).join();
+  const s = G.termineBeimAbschluss(T, H, true), a = G.termineBeimAbschluss(T, H); assert.equal(ids(s.erledigt), '2'); assert.equal(ids(s.offen), '1'); assert.equal(ids(a.erledigt), '1,2');
+});
 console.log(`angaben: ${n} Prüfungen in Ordnung`);
