@@ -4106,7 +4106,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 d.execute("ROLLBACK")
                 raise
-        verlauf(ich["name"], "Servicebuch-Export übernommen", json.dumps(anzahl, ensure_ascii=False))
+        verlauf(ich["name"], "Servicebuch-Export übernommen", PK.anzahl_text(anzahl))
         return self.antwort(200, {"bericht": bericht})
 
 

@@ -96,6 +96,15 @@ for i in range(40):
 r = d2.execute("SELECT adresse, anzahl, ziel FROM verlauf WHERE wer='admin'").fetchall()
 pruefe(sum(x["anzahl"] for x in r) == 40 and len(r) <= 2 and all("Ada" in x["ziel"] for x in r), "angegriffenes Konto wird genannt, Einträge begrenzt", [tuple(x) for x in r])
 
+# ---- Anzahl je Datenart lesbar statt als Rohdaten, auch bei älteren Einträgen
+pruefe(PR.anzahl_text({"kunde": 1, "anlage": 2, "wer_weiss": 3, "mangel": 0}) == "Kunden: 1, Anlagen: 2, Weitere: 3", "Anzahl je Datenart lesbar", PR.anzahl_text({"kunde": 1, "anlage": 2, "wer_weiss": 3}))
+d3 = sqlite3.connect(":memory:"); d3.row_factory = sqlite3.Row
+d3.execute("CREATE TABLE verlauf(id INTEGER PRIMARY KEY AUTOINCREMENT, zeit TEXT, wer TEXT, aktion TEXT, ziel TEXT)"); PR.spalten(d3)
+for t in ('{"kunde": 2, "termin": 1}', '{kaputt', "Halle {3}"):
+    PR.schreiben(d3, z(3), "Ada", "Servicebuch-Export übernommen", t)
+r = [e["ziel"] for e in PR.suchen(d3, {}, 0)["eintraege"]]
+pruefe(r == ["Halle {3}", "{kaputt", "Kunden: 2, Termine: 1"], "ältere Einträge mit Rohdaten werden lesbar", r)
+
 # ---- CSV
 c = PR.csv_text(PR.suchen(d, {}, 0)["eintraege"])
 zeilen = c.split("\r\n")

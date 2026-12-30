@@ -129,6 +129,29 @@ def kuerzen(d, fristen, jetzt):
 
 
 # ---------------------------------------------------------------- Einsicht und Ausgabe
+ANZAHL_NAMEN = {"kunde": "Kunden", "objekt": "Objekte", "anlage": "Anlagen", "auftrag": "Aufträge", "einsatz": "Einsätze", "pruefung": "Prüfungen", "termin": "Termine",
+                "mangel": "Mängel", "aufgabe": "Aufgaben", "notiz": "Notizen", "dokument": "Dokumente", "plan": "Pläne", "buchung": "Buchungen", "person": "Techniker", "einstellung": "Einstellungen"}
+
+
+def anzahl_text(z):
+    """{"kunde": 2, …} → „Kunden: 2, …“; Arten ohne Namen zusammen als „Weitere“."""
+    aus = ["%s: %d" % (n, z[a]) for a, n in ANZAHL_NAMEN.items() if z.get(a)]
+    rest = sum(v for a, v in z.items() if a not in ANZAHL_NAMEN)
+    return ", ".join(aus + (["Weitere: %d" % rest] if rest else []))
+
+
+def _ziel(t):
+    """Ältere Einträge nennen die Anzahl je Datenart als Rohdaten."""
+    if (t or "").startswith('{"'):
+        try:
+            z = json.loads(t)
+            if z and all(isinstance(v, int) for v in z.values()):
+                return anzahl_text(z)
+        except ValueError:
+            pass
+    return t
+
+
 def suchen(d, f, hoechstens):
     """f: {von, bis (Tage JJJJ-MM-TT), bereich, person, suche}; hoechstens 0 = alle. Neueste zuerst."""
     wo, w = [], []
@@ -140,7 +163,7 @@ def suchen(d, f, hoechstens):
         wo.append("enthaelt(COALESCE(wer,'')||' '||COALESCE(aktion,'')||' '||COALESCE(ziel,'')||' '||COALESCE(adresse,'')||' '||COALESCE(aend,''),?)"); w.append(f["suche"].lower())
     wo = " WHERE " + " AND ".join(wo) if wo else ""
     rows = d.execute("SELECT id,zeit,wer,aktion,ziel,bereich,adresse,aend,anzahl,bis FROM verlauf%s ORDER BY id DESC%s" % (wo, " LIMIT %d" % hoechstens if hoechstens else ""), w).fetchall()
-    return {"eintraege": [dict(r, aend=json.loads(r["aend"]) if r["aend"] else []) for r in rows], "gesamt": d.execute("SELECT COUNT(*) FROM verlauf" + wo, w).fetchone()[0],
+    return {"eintraege": [dict(r, ziel=_ziel(r["ziel"]), aend=json.loads(r["aend"]) if r["aend"] else []) for r in rows], "gesamt": d.execute("SELECT COUNT(*) FROM verlauf" + wo, w).fetchone()[0],
             "personen": sorted((r[0] for r in d.execute("SELECT DISTINCT wer FROM verlauf WHERE wer<>'' AND aktion NOT LIKE ? AND aktion<>'Kopplungscode ungültig'", (FEHLVERSUCH + "%",))), key=str.lower)}
 
 
