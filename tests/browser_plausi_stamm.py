@@ -39,7 +39,7 @@ try:
             fuell(pg, vertrag=OHNE); plan().select_option("3"); fuell(pg, bez="Ohne Vertrag", zeit="abc"); f = fehler(pg); L.pruefe("Wartungszeit" in f and "Zahl" in f, "Wartungszeit: keine Zahl abgewiesen", f)
             fuell(pg, zeit="2,5"); f = fehler(pg); L.pruefe("Ohne Wartungsvertrag" in f, "Wartungen ohne Vertrag werden nachgefragt", f)
             L.pruefe(fehler(pg) == "" and anlage(pg, "Ohne Vertrag")["zeit"] == 2.5, "zweiter Klick speichert"); zu(pg)
-            H = lambda s: pg.evaluate("s => { const i = document.querySelector(`dialog[open] [data-k=hersteller]`); return [...document.getElementById(i.getAttribute('list')).options].map(o => o.value).join('|'); }", s)
+            H = lambda s: pg.evaluate("s => { const i = document.querySelector(`dialog[open] [data-k=hersteller]`); return [...document.getElementById(i.dataset.liste).options].map(o => o.value).join('|'); }", s)
             auf(pg, ["app.js:anlageDialog", [{"kunde": "k1", "objekt": "o1"}]]); vor = H(""); fuell(pg, typ="EMA"); pg.wait_for_timeout(150); nach = H(""); L.pruefe(vor != nach and nach, "Herstellerliste folgt dem Anlagentyp", [vor[:60], nach[:60]])
             L.pruefe(pg.input_value('dialog[open] [data-k="bez"]').startswith("Einbruch"), "Bezeichnung folgt weiter dem Typ", pg.input_value('dialog[open] [data-k="bez"]')); zu(pg)
         with abschnitt(pg, "Kunde, Objekt und Anlage in einem Dialog"):

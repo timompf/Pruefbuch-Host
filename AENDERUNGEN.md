@@ -208,6 +208,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Oberfläche geprüft:** Vorschau der Melder am Handy als Karten, damit der Bestand sichtbar ist; Karten in „Import & Zentrale“ ohne Leerflächen; Felder für Vorlesehilfen benannt; Tippflächen in der Statistik am Handy 44 px (`web/app.css`). Bericht: `docs/befunde/2026-12-30-import.md`.
 - Hilfe „Anlagendaten importieren“ angepasst (`web/wiki.json`).
 
+### Vorschlagslisten einheitlich, keine Popups des Browsers mehr (30.12.2026)
+- **Eine Vorschlagsliste für alle Felder:** Techniker, Hersteller, Typ, Rolle, Leitung, Mailempfänger, Prüfergebnis und alle weiteren Felder mit Vorschlägen zeigen dieselbe Liste, genau unter dem Feld und so breit wie das Feld. Ein Klick zeigt alle Einträge, Tippen grenzt ein („tech tom“ findet „Tom Tech“), der heutige Wert trägt einen Haken. Freie Eingabe bleibt möglich.
+- **Tastatur:** ↓ öffnet die Liste (in Tabellen Alt + ↓), Enter übernimmt den markierten Eintrag, Esc schließt nur die Liste. Bleibt genau ein Eintrag übrig, ist er schon markiert.
+- **Auswahlfelder** in Fenstern und Formularen haben am PC dieselbe Form (Chrome und Edge). Am Handy bleibt die Auswahl des Systems.
+- **Behoben – „Alle Kundenkarten“ und „Adressen verwalten“:** Chrome blendet beim Tippen keine eigenen Vorschläge mehr über Such- und Eingabefelder. Anmeldung und Kennwörter arbeiten weiter mit Kennwortverwaltern.
+- **Datenschutz:** Chrome merkt sich Eingaben aus den Feldern (z. B. Kundennamen) nicht mehr in seinem Verlauf. Früher Gemerktes löscht Chrome über „Browserdaten löschen“ › „Autofill-Formulardaten“.
+- Dateien: `web/js/feldliste.js`, `web/js/vorschlagsliste.js`, `web/js/ausfuellen.js` (neu), `web/js/kern.js`, `web/js/geraetetabelle.js`, `web/app.css`; Tests `vorschlagsliste_test`, `browser_vorschlagslisten`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

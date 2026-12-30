@@ -1076,10 +1076,6 @@ tr.zeilenklick,[data-zeilenklick]{cursor:pointer}tr.zeilenklick:focus-visible,[d
 /* Lastenheft 16.12.2026 (2.2): Combobox */
 .combobox { position: relative; }
 .combobox input { width: 100%; }
-.cb-liste { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 4px 0; list-style: none; max-height: 14em; overflow-y: auto;
-  background: var(--karte, #fff); border: 1px solid var(--rand, #ccc); border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
-.cb-liste li { padding: 6px 10px; cursor: pointer; min-height: 32px; display: flex; align-items: center; }
-.cb-liste li.aktiv, .cb-liste li:hover { background: var(--hover, #eef3fb); }
 /* Lastenheft 16.12.2026 (2.1, C1): Nummer der Klickfolge am Melder, Reihenfolge bestätigt bzw. abweichend */
 .mz[data-klick]:not([data-klick=""]) { position: relative; }
 .mz[data-klick]:not([data-klick=""])::after { content: attr(data-klick); position: absolute; top: 1px; right: 2px; font-size: 9px; line-height: 1; opacity: .75; }
@@ -1147,10 +1143,9 @@ input.unbekannt{outline:2px dashed #c77700}
 .gt-neu .gt-feld{position:relative;min-width:0}
 .gt-neu input{width:100%;min-width:0;min-height:38px;text-overflow:ellipsis}.gt-aktion{grid-column:7/-1;display:flex;gap:6px;justify-content:flex-end;padding-right:8px}
 .gt-stand{margin:0;padding:0 12px 8px}.gt-stand:empty{display:none}
-.gt-auswahl{position:fixed;z-index:60;display:flex;flex-direction:column;overflow:hidden;background:var(--flaeche);color:var(--text);border:1px solid var(--linie);border-radius:7px;box-shadow:0 8px 24px rgb(0 0 0/.22);font-size:.93rem}
-.gt-auswahl ul{list-style:none;margin:0;padding:4px;overflow-y:auto;min-height:0}.gt-aktion .gt-leeren{min-width:38px;min-height:38px}.gt-eintrag,.gt-treffer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;align-items:baseline}.gt-eintrag{padding:7px 9px;border-radius:5px;cursor:pointer}
+.gt-auswahl{font-size:.93rem}
+.gt-aktion .gt-leeren{min-width:38px;min-height:38px}.gt-eintrag,.gt-treffer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;align-items:baseline}
 .gt-eintrag b,.gt-treffer b{overflow-wrap:anywhere}.gt-eintrag small,.gt-treffer small{grid-column:1/-1;color:var(--mut);font-size:.86rem}.gt-neben{color:var(--mut);text-align:right}
-.gt-eintrag.akt,.gt-eintrag:hover{background:var(--akzent-h)}.gt-eintrag.akt{outline:2px solid var(--akzent);outline-offset:-2px}
 .gt-filter{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0;padding:8px 9px;border-bottom:1px solid var(--linie);color:var(--mut)}.gt-filter>span{min-width:0;overflow-wrap:anywhere}.gt-filter .b{flex:none}
 .gt-nichts{margin:0;padding:9px}.gt-trenner{margin:0;padding:9px 9px 3px;color:var(--mut);font-size:.86rem;font-weight:600}
 .gt-dialogwahl #gt-suche{width:100%;min-height:44px}.gt-blatt{display:grid;gap:6px;align-content:start;margin-top:8px}.gt-blatt .gt-filter{padding:4px 0 8px}.gt-treffer{min-height:52px;align-items:center}.gt-eigen{border-style:dashed}
@@ -1918,3 +1913,23 @@ dialog.ah-dlg{width:min(680px,calc(100vw - 24px))}.ah-nein{color:var(--rot);marg
 @media (max-width:700px),(max-width:960px) and (max-height:480px){.si-liste>li{grid-template-columns:minmax(0,1fr)}.si-spalten,.si-feld{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.si-spalten>span:first-child{display:none}.si-feld>b{grid-column:1/-1}.si-w{min-height:44px}.si-alle{display:grid;grid-template-columns:1fr 1fr}.si-alle .b{width:100%;min-height:44px}}
 /* Vorschau „Melder importieren“ am Handy: Haken links, MG, Melder und Typ oben, Text mit Ring, Bestand darunter */
 #mi-tabelle.karten tbody>tr{grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:6px 10px}#mi-tabelle.karten td{grid-column:auto;align-self:start}#mi-tabelle.karten td:nth-child(1){grid-column:1;grid-row:1/4}#mi-tabelle.karten td:nth-child(1)::before{display:none}#mi-tabelle.karten td:nth-child(1) input{width:22px;height:22px;margin:11px}#mi-tabelle.karten td:nth-child(5){grid-column:2/4}#mi-tabelle.karten td:nth-child(7){grid-column:2/-1}
+/* 30.12.2026: Vorschlagsliste unter Textfeldern (feldliste.js) – eine Form für alle Felder; der Pfeil im Feld zeigt, dass es Vorschläge gibt */
+.fl{position:fixed;z-index:60;display:flex;flex-direction:column;overflow:hidden;background:var(--flaeche);color:var(--text);border:1px solid var(--linie);border-radius:7px;box-shadow:0 8px 24px rgb(0 0 0/.22);font-size:1rem;font-weight:400;text-align:left}
+.fl ul{list-style:none;margin:0;padding:4px;overflow-y:auto;min-height:0;overscroll-behavior:contain}
+.fl-eintrag{position:relative;padding:7px 9px;border-radius:5px;cursor:pointer;overflow-wrap:anywhere}.fl-eintrag>small{display:block;color:var(--mut);font-size:.86rem}
+.fl-eintrag:hover,.fl-eintrag.akt{background:var(--akzent-h)}.fl-eintrag.akt{outline:2px solid var(--akzent);outline-offset:-2px}
+.fl-eintrag.ist{padding-right:30px}.fl-eintrag.ist::after{content:"✓" / "";position:absolute;right:10px;top:7px;color:var(--akzent);font-weight:700}
+.fl-mehr{margin:0;padding:9px 13px;color:var(--mut);font-size:.86rem}.fl ul+.fl-mehr{border-top:1px solid var(--linie)}
+input:is([data-liste],[data-cb]):not(:disabled){padding-right:28px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23807d78' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4.2l4 4 4-4'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 9px center!important}
+@media (pointer:coarse),(max-width:700px),(max-width:960px) and (max-height:480px){.fl-eintrag{min-height:44px;display:flex;flex-direction:column;justify-content:center}.fl-eintrag.ist::after{top:calc(50% - .75em)}.gt-eintrag{display:grid}}
+/* 30.12.2026: Auswahlfelder in Fenstern und Formularen – am PC dieselbe Listenform wie .fl, soweit der Browser es kann (Chrome/Edge ab 135); sonst und bei Touch die Auswahl des Systems */
+@supports (appearance:base-select){@media (hover:hover) and (pointer:fine){
+  :is(dialog,.feld) select:not([multiple]):not([size]),:is(dialog,.feld) select:not([multiple]):not([size])::picker(select){appearance:base-select}
+  :is(dialog,.feld) select:not([multiple]):not([size]){align-items:center;justify-content:space-between;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;text-align:left;padding-right:9px}
+  :is(dialog,.feld) select::picker-icon{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23807d78' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4.2l4 4 4-4'/%3E%3C/svg%3E");flex:none;margin-left:auto}
+  :is(dialog,.feld) select::picker(select){margin:4px 0;padding:4px;min-width:max(anchor-size(width),200px);max-width:min(34rem,calc(100vw - 16px));max-height:380px;overflow-y:auto;background:var(--flaeche);color:var(--text);border:1px solid var(--linie);border-radius:7px;box-shadow:0 8px 24px rgb(0 0 0/.22);font-size:1rem;font-weight:400}
+  :is(dialog,.feld) select option{padding:7px 9px;border-radius:5px;min-height:0;white-space:normal;overflow-wrap:anywhere;color:var(--text);background:none;justify-content:space-between}
+  :is(dialog,.feld) select option:is(:hover,:focus){background:var(--akzent-h)}:is(dialog,.feld) select option:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
+  :is(dialog,.feld) select option::checkmark{order:1;color:var(--akzent);font-weight:700;content:"✓" / ""}:is(dialog,.feld) select option:not(:checked)::checkmark{display:none}
+  :is(dialog,.feld) select optgroup{padding:6px 0 0;font-weight:600;color:var(--mut);font-size:.86rem}:is(dialog,.feld) select optgroup option{font-size:1rem;font-weight:400}
+}}

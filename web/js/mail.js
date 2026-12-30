@@ -1,6 +1,6 @@
 // BMA Servicebuch – Mail-Versand: eigener Ausgangsserver je Benutzer, Dokumente und Protokolle als Anhang
 // (Protokolle immer als PDF, umgewandelt am Server), Versandnachweis, Postausgang am Server. Der Versand braucht eine Verbindung zum Server.
-import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, mehrzahl } from './kern.js';
+import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, listenAttr } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { S, hol, api } from './speicher.js';
 import * as F from './fach.js';
@@ -64,7 +64,7 @@ export async function mailDialog({ anlage, auftrag = '', dateien = [], protokoll
   const anh = [...dateien.map(f => f.name), ...protokolle.map(p => p.name + '.pdf')], haupt = v.empfaenger.find(e => e.haupt) || v.empfaenger[0];
   const titel = betreff || [anh.length === 1 ? anh[0].replace(/\.[a-z0-9]+$/i, '') : mehrzahl(anh.length, 'Dokument', 'Dokumente'), v.anlage].filter(Boolean).join(' – ');
   const ok = await dialog('Per E-Mail senden', `<div id="maildlg"><div class="raster">
-    <label class="feld breit"><span>An *</span><input id="ma-an" list="ma-vor" value="${esc(haupt?.email || '')}" required placeholder="mehrere Adressen mit ; trennen"><datalist id="ma-vor">${v.empfaenger.map(e => `<option value="${esc(e.email)}">${esc(e.name)}</option>`).join('')}</datalist>
+    <label class="feld breit"><span>An *</span><input id="ma-an" ${listenAttr('ma-vor', ';')} value="${esc(haupt?.email || '')}" required placeholder="mehrere Adressen mit ; trennen"><datalist id="ma-vor">${v.empfaenger.map(e => `<option value="${esc(e.email)}">${esc(e.name)}</option>`).join('')}</datalist>
       ${v.empfaenger.length ? `<span class="knopfreihe links"><small class="mut">Vorschläge:</small>${v.empfaenger.map(e => `<button type="button" class="b mini" data-mailan="${esc(e.email)}">${esc(e.name || e.email)}</button>`).join('')}</span>` : '<small class="mut">Kein Ansprechpartner mit E-Mail-Adresse hinterlegt.</small>'}</label>
     <label class="feld breit"><span>Kopie</span><input id="ma-cc"></label>
     <label class="feld breit"><span>Betreff *</span><input id="ma-betreff" maxlength="200" value="${esc(titel)}" required></label>

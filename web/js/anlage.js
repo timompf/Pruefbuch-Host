@@ -3,7 +3,7 @@
 import { seitenName } from './appleiste.js';
 import * as VB from './vorbelegung.js';
 import { folgenHtml } from './folgen.js';
-import { A, UI, $, $$, esc, escz, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, feldSetzen, karteKnopf, bestaetigen } from './kern.js';
+import { A, UI, $, $$, esc, escz, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, feldSetzen, karteKnopf, bestaetigen, listenAttr } from './kern.js';
 import * as ZW from './zuweisung.js';
 import { zuweisungHtml, zuweisungLesen } from './zuweisungui.js';
 import * as AG from './angaben.js';
@@ -444,11 +444,11 @@ export async function gruppenSchnellDialog(holG, sichern) {
   const G0 = holG(), ringe = ringeVon(G0), naechste = Math.max(0, ...G0.map(g => g.mg)) + 1;
   const typen = v => F.melderTypGruppen().map(x => `<optgroup label="${esc(x.name)}">${x.werte.map(([k, t]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(k)} – ${esc(t)}</option>`).join('')}</optgroup>`).join('');
   const zeile = (x = {}) => `<tr><td><input data-f="mg" inputmode="numeric" size="5" maxlength="4" value="${esc(x.mg ?? '')}" aria-label="Meldegruppe"></td><td><input data-f="anz" inputmode="numeric" size="4" maxlength="3" value="${esc(x.anz ?? '')}" aria-label="Anzahl Melder"></td>
-    <td><select data-f="art" aria-label="Meldertyp">${typen(x.art || 'ORM')}</select></td><td><input data-f="text" maxlength="80" value="${esc(x.text ?? '')}" aria-label="Text / Bereich"></td><td><input data-f="ring" maxlength="60" list="gs-ringe" value="${esc(x.ring ?? '')}" aria-label="Primärleitung"></td>
+    <td><select data-f="art" aria-label="Meldertyp">${typen(x.art || 'ORM')}</select></td><td><input data-f="text" maxlength="80" value="${esc(x.text ?? '')}" aria-label="Text / Bereich"></td><td><input data-f="ring" maxlength="60" ${listenAttr('gs-ringe')} value="${esc(x.ring ?? '')}" aria-label="Primärleitung"></td>
     <td><button type="button" class="b mini" data-gsweg aria-label="Zeile entfernen">×</button></td></tr>`;
   const ok = await dialog('Mehrere Meldegruppen anlegen', `<datalist id="gs-ringe">${ringe.map(r => `<option value="${esc(r)}">`).join('')}</datalist>
     <fieldset class="feld breit gs-reihe" id="gs-reihe"><legend>Reihe eintragen</legend><label>MG von <input id="gr-von" inputmode="numeric" size="5" maxlength="4"></label><label>bis <input id="gr-bis" inputmode="numeric" size="5" maxlength="4"></label><label>Melder je Gruppe <input id="gr-anz" inputmode="numeric" size="4" maxlength="3"></label>
-      <label>Meldertyp <select id="gr-art">${typen('ORM')}</select></label><label>Primärleitung <input id="gr-ring" maxlength="60" list="gs-ringe" size="10"></label><button type="button" class="b klein" data-gsreihe>Zeilen eintragen</button></fieldset>
+      <label>Meldertyp <select id="gr-art">${typen('ORM')}</select></label><label>Primärleitung <input id="gr-ring" maxlength="60" ${listenAttr('gs-ringe')} size="10"></label><button type="button" class="b klein" data-gsreihe>Zeilen eintragen</button></fieldset>
     <div class="tabelle-rahmen hoch"><table class="liste eng gs-tabelle"><thead><tr><th>MG</th><th>Melder</th><th>Meldertyp</th><th>Text / Bereich</th><th>Primärleitung</th><th></th></tr></thead><tbody id="gs-zeilen">${zeile({ mg: naechste })}</tbody></table></div>
     <p class="knopfreihe links"><button type="button" class="b klein" data-gsplus>＋ Zeile</button> <small class="mut">Melder werden je Gruppe ab 1 nummeriert. Vorhandene Gruppen bleiben unverändert.</small></p>`, {
     breit: true, okText: 'Anlegen', start: '#gr-von', beiOk: d => {
@@ -486,7 +486,7 @@ A.melderEinzeln = async el => {
     : [['art', 'Meldertyp', null, true], ['ort', 'Einbauort / Text'], ['lage', 'Lage', null, false, MP.LAGE], ['alter', 'Melderalter'], ['adresse', 'Adresse/SN']];   // Adresse/SN: wird mit den Markern der Pläne verglichen (Liste 13.12.2026)
   const zelle = (m, k, [f, , werte, typSel, opt]) => typSel ? `<select data-m="${k}" data-f="${f}"><option value="">wie Gruppe</option>${F.MELDERTYPEN.map(([t]) => `<option ${m[f] === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`
     : opt ? `<select data-m="${k}" data-f="${f}">${opt.map(([v, t]) => `<option value="${v}" ${(f === 'lage' ? MP.lageWert(m[f]) : m[f] || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`
-    : `<input data-m="${k}" data-f="${f}" value="${esc(m[f] || '')}" maxlength="80" ${werte ? `list="dl-${f}"` : ''} ${f === 'alter' || f === 'adresse' ? 'size="7"' : ''}>`;
+    : `<input data-m="${k}" data-f="${f}" value="${esc(m[f] || '')}" maxlength="80" ${werte ? listenAttr('dl-' + f) : ''} ${f === 'alter' || f === 'adresse' ? 'size="7"' : ''}>`;
   const ok = await dialog(`Melder der Meldegruppe ${g.mg}`, `<p class="mut">${ema ? 'Angaben je Melder wie in der Melderprüfliste der EMA-Wartungsmappe (Vorschläge, freie Eingabe möglich).' : `Abweichungen je Melder; leer = wie die Gruppe (${esc(g.art || '–')}).`}</p>
     ${SP.filter(x => x[2]).map(([f, , w]) => `<datalist id="dl-${f}">${w.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`).join('')}
     <div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>Nr.</th>${SP.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>
