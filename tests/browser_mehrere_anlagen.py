@@ -94,6 +94,7 @@ try:
         L.pruefe(pg.input_value("#au-anlage") == "a1" and pg.locator("#au-weitere li").count() == 1, "erste Wahl über „Weitere Anlage“ füllt das Pflichtfeld"); bild(pg, "handy-anlegen", "#au-anlagenwahl"); bild(pg, "handy-schritte", "#au-schritte")
         L.pruefe(pg.evaluate("[...document.querySelectorAll('#sc-liste .sc-zeile')].every(z => z.querySelector('.sc-knoepfe').getBoundingClientRect().top < z.querySelector('.check').getBoundingClientRect().bottom)"), "Handy: Pfeile stehen neben dem Namen des Schritts")
         L.pruefe(pg.evaluate("(() => { const d = document.querySelector('dialog[open]'); return [...d.querySelectorAll('#au-anlagenwahl *, #au-schritte *')].every(x => x.getBoundingClientRect().right <= d.getBoundingClientRect().right + 1); })()"), "Handy: Dialog läuft nicht über")
+        pg.evaluate("async () => { const m = await import('./js/speicher.js'); await m.abgleich(); }")      # Gesammeltes senden, bevor der Browser schließt
         L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler); b.close()
         # ---- Techniker ohne „Aufträge anlegen und ändern“: der Server lehnt ab, deshalb kein Knopf
         b = starten(p); pg = b.new_page(viewport={"width": 1300, "height": 950})
