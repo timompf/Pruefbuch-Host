@@ -138,7 +138,7 @@ def suchen(d, f, hoechstens):
     wo = " WHERE " + " AND ".join(wo) if wo else ""
     rows = d.execute("SELECT id,zeit,wer,aktion,ziel,bereich,adresse,aend,anzahl,bis FROM verlauf%s ORDER BY id DESC%s" % (wo, " LIMIT %d" % hoechstens if hoechstens else ""), w).fetchall()
     return {"eintraege": [dict(r, aend=json.loads(r["aend"]) if r["aend"] else []) for r in rows], "gesamt": d.execute("SELECT COUNT(*) FROM verlauf" + wo, w).fetchone()[0],
-            "personen": sorted((r[0] for r in d.execute("SELECT DISTINCT wer FROM verlauf WHERE wer<>'' AND aktion NOT LIKE ?", (FEHLVERSUCH + "%",))), key=str.lower)}
+            "personen": sorted((r[0] for r in d.execute("SELECT DISTINCT wer FROM verlauf WHERE wer<>'' AND aktion NOT LIKE ? AND aktion<>'Kopplungscode ungültig'", (FEHLVERSUCH + "%",))), key=str.lower)}
 
 
 def aend_text(aend):

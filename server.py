@@ -44,6 +44,7 @@ import notdienst as ND  # noqa: E402  Notdienst: wirksamer Dienst, Prüfungen (2
 import listen as LI  # noqa: E402  Listenfelder je Id zusammenführen (P2.2)
 import phasen as PHS  # noqa: E402  Auftrag mit Phasen (1.9.0)
 import revision2 as R2  # noqa: E402  zweiter Abschluss wird Revision (P4)
+import protokoll as PK  # noqa: E402  Serverprotokoll: Bereiche, Fristen, Suche (30.12.2026)
 
 EINST = os.path.join(BASIS, "einstellungen.json")
 STANDARD = {
@@ -122,7 +123,7 @@ BLIND = {"salz": "p6$" + secrets.token_hex(16), "je_minute": 20, "zaehler": {}} 
 
 def versuch_beginnen(key):
     """Fehlversuche je (Adresse, Anmeldename): fünf, dann eine Minute Sperre. Der Versuch zählt beim Beginn. Ein Erfolg nimmt den Eintrag
-    heraus (versuch_gelungen), ein Abbruch ohne Passwortprüfung zählt nicht (versuch_zurueck)."""
+    heraus (versuch_gelungen), ein Abbruch ohne Passwortprüfung zählt nicht (versuch_zurueck). → True, wenn mit diesem Versuch die Sperre beginnt"""
     with versuche_sperre:
         jetzt_ = time.time()
         n, bis = versuche.get(key, (0, 0))
@@ -132,6 +133,7 @@ def versuch_beginnen(key):
             for k in [k for k, v in versuche.items() if v[1] <= jetzt_]:
                 del versuche[k]
         versuche[key] = (0, jetzt_ + 60) if n + 1 >= 5 else (n + 1, 0)
+        return n + 1 >= 5
 
 
 def versuch_gelungen(key):
@@ -247,6 +249,8 @@ def db_start():
         d.execute("ALTER TABLE sitzungen ADD COLUMN loeschen INTEGER NOT NULL DEFAULT 0")   # 1 = Gerät soll beim nächsten Kontakt seine Daten löschen
     if cfg.get("geraet"):
         K.sichten(d)
+    else:
+        PK.spalten(d)            # Serverprotokoll: Bereich, Adresse, Änderungen (30.12.2026); Geräte behalten ihren kurzen Verlauf
     sicht_ausloeser(d)
 
 
@@ -261,11 +265,47 @@ def naechste_seq(d):
     return n
 
 
-def verlauf(wer, aktion, ziel=""):
+def verlauf(wer, aktion, ziel="", bereich=None, adresse="", aend=None):
+    """Eintrag ins Serverprotokoll (lib/protokoll.py); ohne Bereich ergibt er sich aus dem Text. aend: [[Bezeichnung, vorher, nachher], …].
+    Nie Passwörter, Schlüssel oder Codes übergeben. Auf einem Gerät: kurzer eigener Verlauf."""
     try:
-        db().execute("INSERT INTO verlauf(zeit,wer,aktion,ziel) VALUES(?,?,?,?)", (jetzt(), wer, aktion, ziel[:300]))
+        if cfg.get("geraet"):
+            db().execute("INSERT INTO verlauf(zeit,wer,aktion,ziel) VALUES(?,?,?,?)", (jetzt(), wer, aktion, ziel[:300]))
+        else:
+            PK.schreiben(db(), jetzt(), wer, aktion, ziel, bereich, adresse, aend)
     except sqlite3.Error:
         pass
+
+
+FEHLVERSUCHE = PK.Fehlversuche()
+
+
+def fehlversuch(name, adresse, konto=None, gesperrt=False, art=""):
+    """Fehlgeschlagene Anmeldung am Server mit eingetipptem Namen und Adresse; gesperrt: mit diesem Versuch begann die Sperre."""
+    if cfg.get("geraet"):
+        return
+    ziel = "Konto von %s%s" % (konto["name"], "" if konto["aktiv"] else " (nicht aktiv)") if konto else "kein Konto mit diesem Namen"
+    try:
+        FEHLVERSUCHE.melden(db(), jetzt(), name, adresse, ziel, art)
+        if gesperrt:
+            FEHLVERSUCHE.melden(db(), jetzt(), name, adresse, "nach 5 Fehlversuchen 1 Minute gesperrt; " + ziel, "gesperrt")
+    except sqlite3.Error:
+        pass
+
+
+def abmeldung_server(name, anzahl, grund):
+    """Der Server beendet Anmeldungen einer Person (Konto deaktiviert, Passwort neu, abgelaufen …)."""
+    if anzahl > 0 and not cfg.get("geraet"):
+        verlauf(name, "Abmeldung durch den Server", "%s (%s)" % (grund, "1 Anmeldung" if anzahl == 1 else "%d Anmeldungen" % anzahl))
+
+
+def anmeldungen(d, bid):
+    return d.execute("SELECT COUNT(*) FROM sitzungen WHERE benutzer=? AND ablauf>?", (bid, time.time())).fetchone()[0]
+
+
+def protokoll_fristen():
+    w = {a: meta("protokoll_" + a) for a in PK.STANDARD}
+    return {a: int(w[a]) if w[a].isdigit() and PK.frist_ok(a, int(w[a])) else PK.STANDARD[a] for a in w}
 
 
 # ---------------------------------------------------------------- Passwörter
@@ -351,7 +391,8 @@ VERW_RECHTE = {"loeschen": "Kunden, Objekte, Anlagen und Prüfungen löschen", "
                "kataloge": "Auswahllisten, Anlagentypen, Fristen, Checklisten und Import-Begriffe pflegen", "dateien": "alle Fotos, Dateien, Pläne, Mängel und Ereignisse löschen",
                "personen": "Technikerliste pflegen (anlegen, ändern, zusammenführen)", "geraete": "Geräte koppeln und gekoppelte Geräte verwalten",
                "sicherung": "Datensicherung, Export und Import eines anderen Servicebuchs", "buchen": "an allen Aufträgen Stunden und Material buchen",
-               "notdienst": "Notdienst vergeben, übliche Dauer und Arbeitszeiten einstellen"}
+               "notdienst": "Notdienst vergeben, übliche Dauer und Arbeitszeiten einstellen",
+               "protokoll": "Serverprotokoll ansehen"}
 VERW_PL = ["loeschen", "import", "wiki", "kopplung", "dateien", "personen", "buchen", "notdienst"]           # Auslieferung Projektleiter: was vorher ab Projektleiter ging
 VERW_SCHREIBEN = {"klaerung": "import", "wiki": "wiki", "notdienst": "notdienst"}                                       # Schreiben dieser Arten: Recht statt Stufe Projektleiter
 VERW_LOESCHEN = {"kunde": "loeschen", "objekt": "loeschen", "anlage": "loeschen", "pruefung": "loeschen", "klaerung": "import", "wiki": "wiki",
@@ -1738,6 +1779,91 @@ def abschluss_als_revision(d, art, rid, alt, felder, ich, wer, roh=None):
     return zus, {k for k in zus if r2(k)} | {"status", "protokoll_neu", "rev_nr", "rev_log", "rev_alt", "sig_frueher"}, nr
 
 
+# ---------------------------------------------------------------- Serverprotokoll: was von den Datensätzen hineingehört (30.12.2026)
+RECHTE_NAMEN = {"kunden": "Kunden", "anlagen": "Anlagen", "typen": "Anlagentypen", "hersteller": "Hersteller", "zugewiesen": "Nur zugewiesene Anlagen", "taetig": "Tätigkeiten",
+                "selbst": "Ohne Zuweisung beginnen", "taetigHer": "Tätigkeiten je Hersteller", "stamm": "Stammdaten", "dok": "Dokumente", "verw": "Verwaltung",
+                "abmelden": "Automatisch abmelden (Minuten)", "sperrfrist": "Sperrfrist (Tage)", "termine": "Termine planen", "fotofrist": "Eigene Fotos löschen (Stunden)"}
+RECHTE_VORGABE = {"taetig", "selbst", "stamm", "dok", "verw", "abmelden", "sperrfrist", "termine", "fotofrist", "zugewiesen"}      # ohne eigenen Wert gilt die Vorgabe der Rolle
+RECHTE_TEXT = {"taetig": TAETIGKEITEN, "selbst": TAETIGKEITEN, "stamm": dict(STAMM_RECHTE, **STAMM_ZUSATZ), "dok": DOK_RECHT_NAMEN, "verw": VERW_RECHTE}
+EINST_NAMEN = {"vorgaben": "Vorgaben", "listen": "Auswahllisten", "katalog": "Anlagentypen", "checklisten": "Checklisten & TAB", "importvorlagen": "Import-Begriffe",
+               "tabzuordnung": "TAB-Zuordnung", "wikikat": "Wiki-Kategorien", "technikerverschieden": "Verschiedene Techniker", "notdienst": "Arbeitszeit & Notdienst", "darstellung": "Darstellung"}
+EINST_FELDER = {"firma": "Firma", "nachweis": "Nachweis", "registrierung": "Registrierung", "sperrfristTage": "Sperrfrist (Tage)", "umfang": "Abgleichsumfang", "vorschauTage": "Vorschau (Tage)",
+                "akkuJahre": "Akkus tauschen (Jahre)", "ohneKomp": "Melder ohne Kompensation (Jahre)", "lebensdauer": "Lebensdauer der Melder", "pruefergebnisse": "Prüfergebnisse", "art": "Wartungsarten",
+                "punkt": "Ergebnisse der Prüfpunkte", "zustand": "Anlagenzustände", "frist": "Austauschfristen", "din": "Überbrückungszeiten BMA", "emaDin": "Überbrückungszeiten EMA",
+                "faktor": "Bemessungsfaktor", "auftragstatus": "Auftragsstatus", "vertrag": "Vertragsarten", "terminart": "Terminarten", "zone": "Fahrzonen", "kundenrolle": "Kundenrollen",
+                "emaAlarm": "EMA Alarmtypen", "emaMelder": "EMA Meldertypen", "kabel": "Kabeltypen", "steuerart": "Steuerungsarten", "geraetetypen": "Gerätetypen", "symbole": "Symbole",
+                "hersteller": "Hersteller BMA", "emaHersteller": "Hersteller EMA", "ueHersteller": "Hersteller ÜE", "akkus": "Akkus", "liste": "Liste"}
+IMPORT_ZAHLEN = {"kundenNeu": "Kunden neu", "kundenGeaendert": "Kunden geändert", "kundenUmbenannt": "Kunden umbenannt", "objekteNeu": "Objekte neu", "objekteGeaendert": "Objekte geändert",
+                 "anlagenNeu": "Anlagen neu", "anlagenGeaendert": "Anlagen geändert", "kuendigungenDatei": "Kündigungen laut Datei", "kuendigungenVorschlag": "Kündigungen (fehlt in der Liste)",
+                 "reaktivierungen": "Wieder aktiv", "klaerungenNeu": "Klärungsfälle neu", "klaerungenAktualisiert": "Klärungsfälle aktualisiert", "klaerungenWiederOffen": "Klärungsfälle wieder offen"}
+PROT_ARTEN = {"kunde": ("Kunde", "Kunden"), "objekt": ("Objekt", "Objekte"), "anlage": ("Anlage", "Anlagen"), "pruefung": ("Prüfung", ""), "person": ("Techniker", "Techniker")}
+
+
+def datensatz_titel(d, art, rid, x=None):
+    """Lesbarer Name eines Datensatzes für das Serverprotokoll."""
+    if x is None:
+        r = d.execute("SELECT d FROM daten WHERE id=?", (rid,)).fetchone()
+        x = _json(r["d"], {}) if r else {}
+    if art == "anlage":
+        ob = d.execute("SELECT d FROM daten WHERE id=?", (str(x.get("objekt") or ""),)).fetchone()
+        return " · ".join(str(t) for t in (x.get("bez") or x.get("name"), x.get("anr"), _json(ob["d"], {}).get("name") if ob else "") if t) or rid
+    if art == "pruefung":
+        return ", ".join(str(t) for t in (x.get("art"), ".".join(reversed(str(x.get("datum") or "")[:10].split("-"))), datensatz_titel(d, "anlage", x["anlage"]) if x.get("anlage") else "") if t) or rid
+    return str(x.get("name") or rid)
+
+
+def rechte_unterschied(d, alt, neu, vorgabe="Vorgabe der Rolle"):
+    aus = []
+    text = lambda k, x: datensatz_titel(d, "kunde" if k == "kunden" else "anlage", x) if k in ("kunden", "anlagen") else RECHTE_TEXT.get(k, {}).get(x, x)
+    lesbar = lambda k, v: TERMINE.get(v, v) if k == "termine" else v
+    for k, name in RECHTE_NAMEN.items():
+        a, n = lesbar(k, alt.get(k)), lesbar(k, neu.get(k))
+        if a == n:
+            continue
+        if k in RECHTE_VORGABE and (a is None or n is None):
+            zeig = lambda v: vorgabe if v is None else ", ".join(text(k, x) for x in v[:6]) + (" und %d weitere" % (len(v) - 6) if len(v) > 6 else "") or "nichts" if isinstance(v, list) else PK.wert(v)
+            aus.append([name, zeig(a), zeig(n)])
+        else:
+            aus += PK.unterschied({k: a}, {k: n}, RECHTE_NAMEN, text)
+    return aus
+
+
+def aenderung_protokollieren(d, wer, art, rid, alt, neu, war_weg, ist_weg, angelegt):
+    """Nach einer übernommenen Änderung: Einstellungen, Importe, Gelöschtes, Wiederhergestelltes und Zusammengeführtes. Alles andere bleibt draußen."""
+    if art == "einstellung":
+        if rid == "rollenrechte":
+            for rolle in dict.fromkeys(list(alt) + list(neu)):
+                std = dict(ROLLEN_VORGABE.get(rolle) or {}, abmelden=0, fotofrist=FOTOFRIST_VORGABE)
+                u = rechte_unterschied(d, dict(std, **(alt.get(rolle) or {})), dict(std, **(neu.get(rolle) or {})), "allgemeine Vorgabe") if alt.get(rolle) != neu.get(rolle) else []
+                if u:
+                    verlauf(wer, "Vorgaben der Rolle geändert", rolle, "konten", aend=u)
+        elif rid == IMPORTPROTOKOLL:
+            for e in neu.get("liste") if isinstance(neu.get("liste"), list) else []:
+                if isinstance(e, dict) and e not in (alt.get("liste") or []):
+                    z = e.get("zahlen") if isinstance(e.get("zahlen"), dict) else {}
+                    verlauf(wer, "Kundenliste importiert", str(e.get("datei") or ""), "import", aend=[[t, "", z[k]] for k, t in IMPORT_ZAHLEN.items() if z.get(k)])
+        else:
+            weg = lambda x: {k: v for k, v in x.items() if not (rid == "darstellung" and k.startswith("b_"))}      # Darstellung des eigenen Kontos
+            u = PK.unterschied(weg(alt), {} if ist_weg else weg(neu), EINST_FELDER)
+            if u:
+                verlauf(wer, "Einstellung geändert: " + EINST_NAMEN.get(rid, rid), "", "einstellungen", aend=u)
+        return
+    if art not in PROT_ARTEN:
+        return
+    ein, mehr = PROT_ARTEN[art]
+    if not angelegt and ist_weg != war_weg:
+        verlauf(wer, "%s %s" % (ein, "gelöscht" if ist_weg else "wiederhergestellt"), datensatz_titel(d, art, rid, neu), "import")
+    a, n = alt.get("zusammengefuehrt"), neu.get("zusammengefuehrt")
+    if mehr and bool(a) != bool(n):
+        ziel = (n or a).get("in") if isinstance(n or a, dict) else (n or a)
+        verlauf(wer, mehr + (" zusammengeführt" if n else ": Zusammenführung aufgehoben"), "%s → %s" % (datensatz_titel(d, art, rid, neu), datensatz_titel(d, art, str(ziel))), "import")
+    if art == "anlage":
+        for k, v in neu.items():
+            if k.startswith("imp_") and k not in alt and isinstance(v, dict):
+                txt = lambda L: ", ".join(str(x) for x in L) if isinstance(L, list) else ""
+                verlauf(wer, "Anlagendaten importiert", datensatz_titel(d, art, rid, neu), "import", aend=[[t, "", txt(v.get(f))] for t, f in (("Dateien", "dateien"), ("Übernommen", "was")) if txt(v.get(f))])
+
+
 def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
     """Eine Änderung einarbeiten. aend = {id, art, basis, felder:{…}, weg?}.
     Je Feld gilt: wurde es seit dem Stand des Geräts (basis) am Server nicht geändert, wird es übernommen.
@@ -2010,8 +2136,9 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
         for e in felder["verlauf"]:
             if isinstance(e, dict) and e.get("aktion") and schl(e) not in alt:
                 alt.add(schl(e))
-                d.execute("INSERT INTO verlauf(zeit,wer,aktion,ziel) VALUES(?,?,?,?)",
-                          (jetzt(), wer, "Klärungsfall", ("%s: %s" % (dd.get("grund") or rid, str(e.get("was") or "")))[:300]))
+                verlauf(wer, "Klärungsfall", "%s: %s" % (dd.get("grund") or rid, str(e.get("was") or "")))
+    if not cfg.get("geraet") and not umzug:
+        aenderung_protokollieren(d, wer, art, rid, alt_d, dd, bool(row and row["weg"]), bool(weg or (row and row["weg"] and not wieder)), not row)
     if cfg.get("geraet"):
         # gekoppeltes Gerät: dieselbe Änderung später dem Server vorlegen (je Id geführte Listen zusammengeführt, siehe weiter_lb)
         weiter = dict(aend, felder=dict(aend.get("felder") or {}, **{k: dd.get(k) for k in weiter_lb}), listenBasis=weiter_lb) if weiter_lb else aend
@@ -2099,14 +2226,22 @@ def papierkorb_leeren():
         if os.path.exists(p):
             os.remove(p)
         d.execute("DELETE FROM dateien WHERE id=?", (r["id"],))
+    if not cfg.get("geraet"):
+        for r in d.execute("SELECT b.name, COUNT(*) AS n FROM sitzungen s JOIN benutzer b ON b.id=s.benutzer WHERE s.ablauf<? GROUP BY b.id", (time.time(),)).fetchall():
+            abmeldung_server(r["name"], r["n"], "lange nicht benutzt, abgelaufen")
+        PK.kuerzen(d, protokoll_fristen(), datetime.datetime.now())
     d.execute("DELETE FROM sitzungen WHERE ablauf<?", (time.time(),))
-    d.execute("DELETE FROM verlauf WHERE zeit<?", ((datetime.datetime.now() - datetime.timedelta(days=730)).isoformat(timespec="seconds"),))
 
 
 def mail_nachweis(d, anlage, wer, auftrag, status):
     d.execute("INSERT INTO mailversand(anlage,zeit,wer,an,betreff,anhaenge,dateien,status) VALUES(?,?,?,?,?,?,?,?)",
               (anlage, jetzt(), wer, ", ".join(auftrag.get("an") or []), auftrag.get("betreff") or "", json.dumps(auftrag.get("namen") or [], ensure_ascii=False),
                json.dumps(auftrag.get("ids") or []), status))
+
+
+def mail_ziel(betreff, an):
+    """Mail im Serverprotokoll: Betreff und Anzahl der Empfänger; die Adressen stehen im Versandnachweis der Anlage."""
+    return "%s (%s)" % (betreff or "ohne Betreff", "1 Empfänger" if len(an) == 1 else "%d Empfänger" % len(an))
 
 
 def postausgang_entfernen(d, pid):
@@ -2147,6 +2282,7 @@ def postausgang_senden(nur=None):
                 erg["wartet" if e.netz else "fehler"] += 1
                 continue
             mail_nachweis(d, r["anlage"], r["wer"], a, "gesendet")
+            verlauf(r["wer"] or "", "Mail gesendet", mail_ziel(a.get("betreff"), (a.get("an") or []) + (a.get("kopie") or [])))
             postausgang_entfernen(d, r["id"])
             erg["gesendet"] += 1
     return erg
@@ -2299,7 +2435,11 @@ def hintergrund():
             heute = datetime.date.today().isoformat()
             if datetime.datetime.now().strftime("%H:%M") >= cfg["sicherung_uhrzeit"] and zuletzt != heute and not cfg.get("geraet"):
                 zuletzt = heute
-                sicherung_machen()
+                try:
+                    verlauf("Server", "Nächtliche Sicherung", sicherung_machen())
+                except Exception as e:
+                    verlauf("Server", "Nächtliche Sicherung fehlgeschlagen", "%s: %s" % (type(e).__name__, e))
+                    raise
                 papierkorb_leeren()
         except Exception:
             log.exception("Fehler bei der nächtlichen Sicherung")
@@ -2768,7 +2908,10 @@ class Handler(BaseHTTPRequestHandler):
         if ger and K.gekoppelt() and ((a == "benutzer" and m != "GET") or a == "import"):
             raise Fehler(409, "Benutzer, Rollen und Übernahmen aus anderen Programmen führt der Server. Bitte dort ändern – dieses Gerät übernimmt es beim nächsten Abgleich.")
         if a == "abmelden" and m == "POST":
+            g = db().execute("SELECT geraet FROM sitzungen WHERE h=?", (ich["h"],)).fetchone()
             db().execute("DELETE FROM sitzungen WHERE h=?", (ich["h"],))
+            if not ger:
+                verlauf(ich["name"], "Abmeldung", (g["geraet"] if g else "") or "")
             if ger:
                 K.abgemeldet()
             return self.antwort(200, {"ok": True})
@@ -2817,7 +2960,11 @@ class Handler(BaseHTTPRequestHandler):
         if a == "sicherung":
             self.darf_recht(ich, "sicherung")
             if m == "POST":
-                name = sicherung_machen()
+                try:
+                    name = sicherung_machen()
+                except Exception as e:
+                    verlauf(ich["name"], "Sicherung fehlgeschlagen", "%s: %s" % (type(e).__name__, e))
+                    raise
                 verlauf(ich["name"], "Sicherung", name)
                 return self.antwort(200, {"datei": name})
             ziel_dir = os.path.join(pfad(cfg["daten"]), "sicherung")
@@ -2856,7 +3003,9 @@ class Handler(BaseHTTPRequestHandler):
                 "dateien": d.execute("SELECT COUNT(*), COALESCE(SUM(groesse),0) FROM dateien WHERE weg=0").fetchone()[:],
                 "frei": du.free, "konflikte": d.execute("SELECT COUNT(*) FROM konflikte WHERE erledigt=0").fetchone()[0],
                 "geraete": [dict(r) for r in d.execute("SELECT substr(s.h,1,16) AS k, s.geraet, s.zuletzt, s.angelegt, s.loeschen, b.name FROM sitzungen s JOIN benutzer b ON b.id=s.benutzer ORDER BY s.zuletzt DESC LIMIT 100")],
-                "verlauf": [dict(r) for r in d.execute("SELECT zeit,wer,aktion,ziel FROM verlauf ORDER BY id DESC LIMIT 50")]})
+                "verlauf": [dict(r) for r in d.execute("SELECT zeit,wer,aktion,ziel FROM verlauf ORDER BY id DESC LIMIT 50")] if cfg.get("geraet") or darf_verw(ich, "protokoll") and sicht(d, ich) is None else []})
+        if a == "protokoll" and not cfg.get("geraet"):
+            return self.serverprotokoll(m, teile[1] if len(teile) > 1 else "", q, ich)
         if a == "update" and not cfg.get("geraet"):
             self.darf_recht(ich, "sicherung")
             if m == "POST":
@@ -2871,7 +3020,9 @@ class Handler(BaseHTTPRequestHandler):
                 elif isinstance(x.get("von"), str) and isinstance(x.get("bis"), str) and update_art():
                     if not (UPD.UHR.fullmatch(x["von"]) and UPD.UHR.fullmatch(x["bis"])) or x["von"] == x["bis"]:
                         raise Fehler(400, "Bitte zwei verschiedene Uhrzeiten angeben.")
+                    alt = update_wunsch()
                     update_wunsch_setzen(von=x["von"], bis=x["bis"])
+                    verlauf(ich["name"], "Updates: Zeitfenster geändert", aend=PK.unterschied({k: alt.get(k) for k in ("von", "bis")}, {"von": x["von"], "bis": x["bis"]}))
                 elif x.get("aktion") == "einspielen" and update_art() and update_stand()["neu"]:
                     update_wunsch_setzen(jetzt=secrets.token_hex(8))
                     verlauf(ich["name"], "Update angestoßen", update_stand()["neu"]["version"])
@@ -2881,6 +3032,37 @@ class Handler(BaseHTTPRequestHandler):
                     raise Fehler(400, "Unbekannte Aktion.")
             return self.antwort(200, update_stand())
         raise Fehler(404, "Unbekannte Anfrage.")
+
+    # --- Serverprotokoll (30.12.2026): Einsicht mit dem Recht „protokoll“ und Sicht auf alle Anlagen; Fristen stellt der Administrator ein
+    def serverprotokoll(self, m, was, q, ich):
+        d = db()
+        if was == "fristen" and m == "PUT":
+            self.darf(ich, 3)
+            x, alt = self.json_body(4096), protokoll_fristen()
+            neu = {a: x.get(a, alt[a]) for a in alt}
+            if not all(PK.frist_ok(a, t) for a, t in neu.items()):
+                raise Fehler(400, "Diese Aufbewahrung ist nicht vorgesehen.")
+            for a, t in neu.items():
+                meta_setzen("protokoll_" + a, str(t))
+            u = PK.unterschied(alt, neu, {"anmeldung": "Anmeldung (Tage)", "verwaltung": "Übrige Bereiche (Tage)"})
+            if u:
+                verlauf(ich["name"], "Aufbewahrung des Serverprotokolls geändert", aend=u)
+            return self.antwort(200, {"fristen": neu})
+        if m != "GET" or was not in ("", "csv"):
+            raise Fehler(405, "Nicht erlaubt.")
+        self.darf_recht(ich, "protokoll", voll=True)
+        g = lambda k: (q.get(k) or [""])[0].strip()[:200]
+        f = {"von": g("von") if re.fullmatch(r"\d{4}-\d\d-\d\d", g("von")) else "", "bis": g("bis") if re.fullmatch(r"\d{4}-\d\d-\d\d", g("bis")) else "",
+             "bereich": g("bereich") if g("bereich") in PK.BEREICHE else "", "person": g("person"), "suche": g("suche") if len(g("suche")) >= 2 else ""}
+        if was == "csv":
+            e = PK.suchen(d, f, 0)["eintraege"]
+            namen = {"von": "ab", "bis": "bis", "bereich": "Bereich", "person": "Person", "suche": "Suche"}
+            verlauf(ich["name"], "Serverprotokoll gespeichert", "%d Einträge%s" % (len(e), "".join(", %s: %s" % (namen[k], PK.BEREICHE.get(v, v) if k == "bereich" else v) for k, v in f.items() if v)))
+            return self.antwort(200, {"name": "serverprotokoll-%s.csv" % datetime.date.today().isoformat(), "text": PK.csv_text(e)})
+        if not d.execute("SELECT 1 FROM verlauf WHERE bereich='server' AND zeit>=? AND wer=? AND aktion='Serverprotokoll angesehen'", (datetime.date.today().isoformat(), ich["name"])).fetchone():
+            verlauf(ich["name"], "Serverprotokoll angesehen")
+        n = int(g("max")) if re.fullmatch(r"\d{1,6}", g("max")) else 100
+        return self.antwort(200, dict(PK.suchen(d, f, min(max(n, 1), 50000)), bereiche=PK.BEREICHE, fristen=protokoll_fristen(), auswahl=PK.FRISTEN))
 
     # --- Einrichtung und Anmeldung
     def einrichten(self):
@@ -2909,7 +3091,7 @@ class Handler(BaseHTTPRequestHandler):
         x = self.json_body(65536)
         login, pw = str(x.get("login", "")).strip(), str(x.get("passwort", ""))
         key = (self.ip(), login.lower())
-        versuch_beginnen(key)
+        sperre = versuch_beginnen(key)
         d = db()
         if x.get("bio") and cfg.get("app"):      # Android-App: Geheimnis aus dem Keystore, freigegeben durch Fingerabdruck oder Gesicht (25.12.2026)
             r = K.bio_entsperren(str(x.get("benutzer") or ""), str(x["bio"]))
@@ -2932,6 +3114,7 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(403, "Deine Registrierung ist noch nicht freigegeben. Ein Administrator muss sie bestätigen.")
         if not r or not r["aktiv"] or not passt:
             log.warning("Anmeldung fehlgeschlagen: %s von %s", login, self.ip())
+            fehlversuch(login, self.ip(), r, sperre)
             raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
         versuch_gelungen(key)
         pw_aufwerten(d, r, pw)
@@ -2995,8 +3178,10 @@ class Handler(BaseHTTPRequestHandler):
             d.execute("DELETE FROM sitzungen WHERE benutzer=?", (ich["id"],))
             K.konto_merken(ich["id"], neu)
             return self.antwort(200, self.sitzung(d, ich["id"], str(x.get("geraet", ""))))
+        n = anmeldungen(d, ich["id"]) - 1         # die eigene geht gleich weiter
         pw_setzen(d, ich["id"], neu, False)
         verlauf(ich["name"], "Passwort geändert")
+        abmeldung_server(ich["name"], n, "Passwort geändert")
         return self.antwort(200, self.sitzung(d, ich["id"], str(x.get("geraet", ""))))
 
     # --- Abgleich
@@ -3153,12 +3338,15 @@ class Handler(BaseHTTPRequestHandler):
             if not x.get("trotzdem") and any(norm(b["name"]) == norm(name) for b in d.execute("SELECT name FROM benutzer")):
                 raise Fehler(409, "Eine Person mit diesem Namen gibt es schon. Bitte prüfen (zum Anlegen trotzdem erneut senden mit „trotzdem“).", {"doppelt": True})
             nid = benutzer_anlegen(d, login, name, rolle, pw, str(x.get("kuerzel", "")))
-            verlauf(ich["name"], "Benutzer angelegt", name)
+            verlauf(ich["name"], "Benutzer angelegt", name, aend=[["Rolle", "", rolle]])
             return self.antwort(200, {"id": nid})
         if m == "PUT" and bid:
             r = d.execute("SELECT * FROM benutzer WHERE id=?", (bid,)).fetchone()
             if not r:
                 raise Fehler(404, "Unbekannter Benutzer.")
+            if x.get("passwort") and len(str(x["passwort"])) < 8:      # vor allen Änderungen prüfen
+                raise Fehler(400, "Das Startpasswort braucht mindestens 8 Zeichen.")
+            n_an = anmeldungen(d, bid)
             neu_rolle = rolle or r["rolle"]
             neu_aktiv = bool(x.get("aktiv", r["aktiv"]))
             if r["rolle"] == "Administrator" and (neu_rolle != "Administrator" or not neu_aktiv):
@@ -3206,10 +3394,20 @@ class Handler(BaseHTTPRequestHandler):
             if not neu_aktiv:
                 d.execute("DELETE FROM sitzungen WHERE benutzer=?", (bid,))
             if x.get("passwort"):
-                if len(str(x["passwort"])) < 8:
-                    raise Fehler(400, "Das Startpasswort braucht mindestens 8 Zeichen.")
                 pw_setzen(d, bid, str(x["passwort"]), True)
-            verlauf(ich["name"], "Benutzer geändert", r["name"])
+            n = d.execute("SELECT * FROM benutzer WHERE id=?", (bid,)).fetchone()
+            stand = lambda b: {"Name": b["name"], "Kürzel": b["kuerzel"] or "", "Rolle": b["rolle"], "Aktiv": bool(b["aktiv"])}
+            frei = bool(r["antrag"] and not n["antrag"] and n["aktiv"])
+            u = PK.unterschied(stand(r), stand(n))
+            if frei or u:
+                verlauf(ich["name"], "Registrierung freigegeben" if frei else "Benutzer geändert", n["name"], aend=[["Rolle", "", n["rolle"]]] if frei else u)
+            u = rechte_unterschied(d, _json(r["rechte"], {}), _json(n["rechte"], {}))
+            if u:
+                verlauf(ich["name"], "Rechte geändert", n["name"], aend=u)
+            if x.get("passwort"):
+                verlauf(ich["name"], "Startpasswort gesetzt", n["name"])
+            if x.get("passwort") or not neu_aktiv:
+                abmeldung_server(n["name"], n_an, "neues Startpasswort" if neu_aktiv else "Konto deaktiviert")
             return self.antwort(200, {"ok": True})
         if m == "DELETE" and bid:
             r = d.execute("SELECT * FROM benutzer WHERE id=?", (bid,)).fetchone()
@@ -3505,13 +3703,20 @@ class Handler(BaseHTTPRequestHandler):
                 c = post.einstellungen_rein(x)
             except ValueError as e:
                 raise Fehler(400, str(e))
-            alt = d.execute("SELECT pw FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
+            alt = d.execute("SELECT d,pw FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
             pw = str(x["passwort"])[:500] if isinstance(x.get("passwort"), str) and x["passwort"] != "" else (alt["pw"] if alt else "")
             if x.get("passwort_loeschen"):
                 pw = ""
             d.execute("INSERT OR REPLACE INTO kontomail(benutzer,d,pw) VALUES(?,?,?)", (ich["id"], json.dumps(c, ensure_ascii=False), pw))
             if cfg.get("geraet"):
                 K.m_setz("hub_mail_lokal", "1")
+            else:
+                u = PK.unterschied(*({k: b.get(k) for k in ("absender", "server", "port", "sicherheit", "benutzer")} for b in (_json(alt["d"], {}) if alt else {}, c)),
+                                   namen={"absender": "Absender", "server": "Ausgangsserver", "port": "Port", "sicherheit": "Verschlüsselung", "benutzer": "Benutzername"})
+                if x.get("passwort_loeschen") or (isinstance(x.get("passwort"), str) and x["passwort"] != ""):
+                    u.append(["Kennwort", "", "gelöscht" if x.get("passwort_loeschen") else "geändert"])
+                if u:
+                    verlauf(ich["name"], "E-Mail-Zugang geändert", aend=u)
             return self.antwort(200, {"ok": True})
         if a == "versand" and m == "GET":
             anlage = (q.get("anlage") or [""])[0]
@@ -3631,7 +3836,7 @@ class Handler(BaseHTTPRequestHandler):
                 datei_schreiben(os.path.join(ordner, "anhaenge.json"), json.dumps(merk).encode("utf-8"))
                 return self.antwort(202, {"wartet": True, "id": pid, "hinweis": e.text + " Die Mail liegt im Postausgang und wird automatisch erneut gesendet."})
             mail_nachweis(d, anlage, ich["name"], auftrag, "gesendet")
-            verlauf(ich["name"], "Mail gesendet", "%s → %s" % (betreff, ", ".join(an)))
+            verlauf(ich["name"], "Mail gesendet", mail_ziel(betreff, an + kopie))
             return self.antwort(200, {"ok": True})
         raise Fehler(404, "Unbekannte Anfrage.")
 
@@ -3802,9 +4007,11 @@ def admin_cli():
     if r:
         d.execute("UPDATE benutzer SET rolle='Administrator', aktiv=1, name=? WHERE id=?", (name, r["id"]))
         pw_setzen(d, r["id"], pw, False)
+        verlauf("Server (Befehlszeile)", "Benutzer geändert", name, aend=[["Rolle", "", "Administrator"], ["Passwort", "", "neu gesetzt"]])
         print("Passwort und Rolle von %s neu gesetzt." % login)
     else:
         benutzer_anlegen(d, login, name, "Administrator", pw, wechseln=False)
+        verlauf("Server (Befehlszeile)", "Benutzer angelegt", name, aend=[["Rolle", "", "Administrator"]])
         print("Administrator %s angelegt." % login)
 
 
@@ -3942,6 +4149,10 @@ def main():
             HTTPS.update(port=int(cfg.get("aussen_https_port") or srv2.server_address[1]))
         except OSError as e:
             log.warning("https-Port %s nicht verfügbar: %s", cfg["https_port"], e)
+    if meta("protokoll_version") != VERSION:         # Serverprotokoll: erster Start mit dieser Version
+        if db().execute("SELECT 1 FROM benutzer LIMIT 1").fetchone():
+            verlauf("Server", "Neue Version", VERSION, aend=[["Version", meta("protokoll_version") or "früher", VERSION]])
+        meta_setzen("protokoll_version", VERSION)
     stamm_umstellen()
     phasen_umstellen()
     threading.Thread(target=hintergrund, daemon=True).start()

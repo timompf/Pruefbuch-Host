@@ -1800,3 +1800,13 @@ textarea.wachs{display:block;width:100%;box-sizing:border-box;min-height:0;resiz
 @media (max-width:1180px),(pointer:coarse){.ck-block table.liste:not(.karten) :is(th,td):nth-child(2){width:10rem}.ck-block table.liste:not(.karten) :is(th,td):nth-child(3){width:10rem}.ck-block table.liste:not(.karten) :is(th,td):nth-child(4){width:11.5rem}}
 table.karten td:has(>textarea.wachs){grid-column:1/-1}
 @media (min-width:701px) and (max-width:820px) and (min-height:481px){.kopf nav{flex-wrap:wrap;overflow:visible}.kopf nav a{padding:8px 6px}}
+/* Serverprotokoll (30.12.2026) */
+.spr-filter{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0}
+.spr-knoepfe{display:flex;flex-wrap:wrap;gap:8px}
+ul.spr{list-style:none;margin:6px 0;padding:0}
+ul.spr>li{display:grid;grid-template-columns:5.6rem 8.4rem minmax(0,1fr);gap:4px 12px;padding:10px 4px;border-top:1px solid var(--linie);align-items:start}
+.spr-zeit{font-variant-numeric:tabular-nums;font-size:.9rem}.spr-zeit b{display:block}
+.spr-text{min-width:0;overflow-wrap:anywhere}.spr-text>small{display:block;color:var(--mut);font-size:.82rem;margin-top:2px}
+table.spr-aend{border-collapse:collapse;margin-top:6px;font-size:.86rem}table.spr-aend :is(th,td){text-align:left;vertical-align:top;padding:2px 16px 2px 0;font-weight:400;overflow-wrap:break-word}table.spr-aend thead th{font-weight:600}table.spr-aend tbody th{color:var(--mut)}
+#spr-liste[aria-busy]{opacity:.65}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){.spr-filter{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.spr-filter :is(select,input),.spr-knoepfe .b{min-height:44px}ul.spr>li{grid-template-columns:1fr auto}.spr-zeit b{display:inline}.spr-text{grid-column:1/-1}table.spr-aend :is(th,td){padding-right:10px}}

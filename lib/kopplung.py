@@ -262,7 +262,7 @@ def host_koppeln(h):
             token, dtoken = kennwoerter_neu(d, gid)
     if not ok:
         bremse_fehler(bk)
-        S.verlauf(name, "Kopplungscode ungültig", "von %s" % h.ip())
+        S.verlauf(name, "Kopplungscode ungültig", "", adresse=h.ip())
         time.sleep(1.0)
         raise Fehler(403, "Der Kopplungscode ist ungültig, abgelaufen oder schon benutzt. Bitte beim Administrator einen neuen anfordern.")
     S.verlauf(b["name"], "Gerät gekoppelt" if neu else "Gerät neu gekoppelt", name)
@@ -368,6 +368,7 @@ def host_hub(h, m, t, q, ich):
         if not S.pw_pruefen(ich, str(x.get("passwort", ""))):
             with S.versuche_sperre:
                 S.versuche[key] = (0, time.time() + 60) if n + 1 >= 5 else (n + 1, 0)
+            S.fehlversuch(ich["login"], h.ip(), ich, n + 1 >= 5, "am Gerät")
             raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
         with S.versuche_sperre:
             S.versuche.pop(key, None)
@@ -410,8 +411,10 @@ def host_hub(h, m, t, q, ich):
             raise Fehler(400, "Das bisherige Passwort stimmt nicht.")
         if len(neu) < 8 or neu == alt or neu.strip().lower() == (r["login"] or "").lower():
             raise Fehler(400, "Das neue Passwort braucht mindestens 8 Zeichen, muss sich vom bisherigen unterscheiden und darf nicht der Anmeldename sein.")
+        n = S.anmeldungen(d, ich["id"])
         S.pw_setzen(d, ich["id"], neu, False)
         S.verlauf(ich["name"], "Passwort geändert", ich["hub_name"])
+        S.abmeldung_server(ich["name"], n, "Passwort geändert")
         r = d.execute("SELECT pw_stand FROM benutzer WHERE id=?", (ich["id"],)).fetchone()
         return h.antwort(200, {"ok": True, "pwv": r["pw_stand"]})
     if a == "trennen" and m == "POST":       # das Gerät wurde geleert und hebt seine Kopplung selbst auf
@@ -514,6 +517,11 @@ def host_kopplung(h, m, t, q, ich):
             if "loeschen" in x:          # Fernlöschung: beim nächsten Kontakt löscht das Gerät seine Daten; zurücknehmbar, solange es sich nicht gemeldet hat
                 d.execute("UPDATE hubgeraete SET loeschen=?, info=? WHERE id=?", (1 if x["loeschen"] else 0, "Löschung angeordnet am " + S.jetzt()[:16].replace("T", " ") if x["loeschen"] else "", g["id"]))
                 S.verlauf(ich["name"], "Fernlöschung angeordnet" if x["loeschen"] else "Fernlöschung zurückgenommen", g["name"] or "")
+            n = d.execute("SELECT * FROM hubgeraete WHERE id=?", (g["id"],)).fetchone()
+            tage = lambda r: {"Name": r["name"], "Sperrfrist (Tage)": "Vorgabe" if r["frist"] is None else r["frist"]}
+            u = S.PK.unterschied(tage(g), tage(n)) if n else []
+            if u:
+                S.verlauf(ich["name"], "Gerät geändert", n["name"] or "", aend=u)
             return h.antwort(200, {"ok": True})
     raise Fehler(404, "Unbekannte Anfrage.")
 
@@ -600,6 +608,7 @@ def host_offen(h, m, was):
         if not b or not b["aktiv"] or not S.pw_pruefen(b, pw):
             with S.versuche_sperre:
                 S.versuche[key] = (0, time.time() + 60) if n + 1 >= 5 else (n + 1, 0)
+            S.fehlversuch(login, h.ip(), b, n + 1 >= 5, "Kopplungsanfrage")
             raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
         abhol = secrets.token_urlsafe(24)
         with S.schreib_sperre:

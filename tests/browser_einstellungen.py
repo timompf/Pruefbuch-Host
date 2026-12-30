@@ -9,7 +9,7 @@ from sicherheit_test import req
 L = Lauf("browser_einstellungen")
 SOLL = [("konto", "Mein Konto", ["Anmeldung", "E-Mail", "Meine Geräte", "Darstellung"]), ("dokumente", "Dokumente", ["Logo", "Vorlagen"]), ("benutzer", "Benutzer & Rechte", ["Benutzer", "Rechte"]),
         ("kataloge", "Kataloge", ["Anlagentypen", "Hersteller & Typen", "Symbole", "Auswahllisten", "Prüfregeln", "Checklisten & TAB", "Arbeitszeit & Notdienst", "Import"]),
-        ("abgleich", "Geräte & Abgleich", ["Abgleich", "Konflikte", "Kopplung", "Geräte"]), ("server", "Server & Sicherung", []), ("info", "Über das Programm", [])]
+        ("abgleich", "Geräte & Abgleich", ["Abgleich", "Konflikte", "Kopplung", "Geräte"]), ("server", "Server & Sicherung", ["Zustand & Sicherung", "Serverprotokoll"]), ("info", "Über das Programm", [])]
 # frühere Adressen (bis 1.24.2) → heutige Stelle
 ALT = {"": "konto", "mail": "konto/mail", "geraet": "konto/geraete", "dieses": "konto/darstellung", "darstellung": "konto/darstellung", "abgleich/darstellung": "konto/darstellung", "dieses/abgleich": "abgleich", "dieses/info": "info",
        "firma": "dokumente", "techniker": "benutzer", "benutzer/techniker": "benutzer", "pruefvorgaben": "kataloge", "anlagentypen": "kataloge", "pruefvorgaben/fristen": "kataloge/pruefregeln", "pruefung": "kataloge/pruefregeln",
