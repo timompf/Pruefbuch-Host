@@ -20,6 +20,8 @@ Ergänzt die Prüfungen vom selben Tag in `2026-12-30-schaltflaechen-im-text.md`
 Unverändert: Felder der Melder-Matrix, Symbole, Abläufe.
 
 ## Offen – zur Entscheidung
+**Entscheidung des Auftraggebers vom 30.12.2026 zu A und B: nicht ändern.** Die unten gelisteten Tippflächen bleiben, wie sie sind; die Listen dienen nur noch als Nachweis der Messung und werden nicht erneut aufgegriffen. C und D sind weiter offen.
+
 | Nr. | Einstufung | Ort | Fund | Vorschlag | Aufwand |
 |---|---|---|---|---|---|
 | A | P2 | Handy, viele Listen | Tippflächen unter 44 px (Vorgabe „Tippflächen“), Liste unten | je Gruppe entscheiden: Zeile höher oder unsichtbar größere Tippfläche | M |
