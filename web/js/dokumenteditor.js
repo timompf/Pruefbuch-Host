@@ -5,6 +5,8 @@ import { anleitungLink } from './wiki.js';
 import * as RA from './rahmen.js';
 import { S, hol, liste, speichere, loesche, api, dateiAblegen, dateienListe } from './speicher.js';
 import * as F from './fach.js';
+import { PROTOKOLL_ARTEN } from './loeschregeln.js';
+import * as LO from './loeschen.js';
 import * as D from './dokument.js';
 import * as G from './signatur.js';
 import * as DS from './dokstand.js';
@@ -49,7 +51,7 @@ export function kopfVon(a, auftrag = null, art = '') {
 }
 // ---------------------------------------------------------------- Lastenheft 16.12.2026 (2.6, E): Siegel, Unterschrift je Rolle (us_<schlüssel>), Nachholen, PDF ersetzen
 /** Protokolle: Fertigstellen fragt nach der Unterschrift; Verzeichnisse, Steuermatrix, Blockschaltbild und Pläne nicht */
-export const PROTOKOLL_ARTEN = ['ibnprotokoll', 'schallmessung', 'uebergabe', 'unterweisung', 'abnahme', 'maengelbericht', 'pruefprotokoll'];
+export { PROTOKOLL_ARTEN };
 const rollenDes = d => [...new Set((d.bloecke || []).filter(b => b.art === 'unterschrift').flatMap(b => b.rollen || ['Errichter', 'Betreiber']))];
 export const istProtokoll = d => PROTOKOLL_ARTEN.includes(d.art) || (d.art === 'frei' && rollenDes(d).length > 0);
 /** Feldschlüssel je Rolle: us_errichter, us_betreiber … */
@@ -210,9 +212,9 @@ export async function dokumentAnsicht(el, id, o = {}) {
   const merk = bsb && document.querySelector('#bsb-editor') && ANGEZEIGT === id ? { y: scrollY, x: scrollX, bild: bsb[0].ausschnitt() } : null; ANGEZEIGT = id;
   if (o.rahmen) el = o.rahmen(H);   // Rahmen der Herkunft erst jetzt zeichnen: bis hierher bleibt das alte Bild stehen (kein Flackern)
   el.innerHTML = `${o.rahmen ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="${esc(zurueck)}">${a ? esc(F.anlageTitel(a)) : 'Anlage'}</a> › Dokument</p>`}
-    <div class="titelzeile editorkopf"><${HT}><a class="b klein zurueck" href="${esc(zurueck)}" data-zurueck title="Zurück (Alt + ←)">← Zurück</a><span>${esc(d.titel)}${d.rev ? ` <small class="mut">${esc(DS.revText(d.rev))}</small>` : ''} ${d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : gesperrt ? '<span class="marke blau">unterschrieben – gesperrt</span>' : ''}</span></${HT}>
+    <div class="titelzeile editorkopf"><${HT}><a class="b klein zurueck" href="${esc(zurueck)}" data-zurueck title="Zurück (Alt + ←)">← Zurück</a><span>${esc(d.titel)}${d.rev ? ` <small class="mut">${esc(DS.revText(d.rev))}</small>` : ''} ${d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : gesperrt ? '<span class="marke blau">unterschrieben – gesperrt</span>' : ''} ${LO.antragMarke(d.id)}</span></${HT}>
     <div class="knopfreihe">${F.darf(1) && d.kopf && !['blockschaltbild'].includes(d.art) ? '<button class="b" data-a="dkStamm" title="Stammdaten im Dokument">Stammdaten</button>' : ''}<button class="b" data-a="dkDruck" title="Vorschau zum Drucken bzw. als PDF">Vorschau</button>${F.darf(1) && !gesperrt && F.darfDok('dok_bearbeiten', d) ? '<button class="b primaer" data-a="dkFertig">Fertigstellen</button>' : F.darf(1) && DS.istNeuester(d, liste('dokument', x => !x.geloescht)) ? '<button class="b" data-a="dkAendern">Ändern …</button>' : ''}
-      <details class="mehr punkte" id="dk-mehr"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><button class="b" data-a="dkDruck" data-ohne="1">Ausdruck ohne Unterschrift</button>${d.pdf ? `<button class="b" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF ansehen</button>` : ''}${F.darf(1) && gesperrt && DS.istNeuester(d, liste('dokument', x => !x.geloescht)) ? '<button class="b" data-a="dkStand">Neuer Stand</button>' : ''}${ed && F.darfDok('dok_loeschen', d) ? '<button class="b gefahr" data-a="dkWeg">Löschen</button>' : ''}</div></details></div></div>
+      <details class="mehr punkte" id="dk-mehr"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><button class="b" data-a="dkDruck" data-ohne="1">Ausdruck ohne Unterschrift</button>${d.pdf ? `<button class="b" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF ansehen</button>` : ''}${F.darf(1) && gesperrt && DS.istNeuester(d, liste('dokument', x => !x.geloescht)) ? '<button class="b" data-a="dkStand">Neuer Stand</button>' : ''}${dokLoeschen(d)}</div></details></div></div>
     ${usZeilen(d)}
     ${Object.entries(d.unterschriften || {}).map(([r, s]) => `<p class="mut klein dk-sig" data-rolle="${esc(r)}">Unterschrift ${esc(r)}: ${esc(s.name)} · ${esc(de(s.ts))} · Prüfsumme ${G.signaturPruefen(s, G.dokHash(inhalt(d))) ? '<span class="gruen">gültig</span>' : '<span class="rot">passt nicht zum Dokument</span>'}</p>`).join('')}
     <div id="dk-bsb-editor"></div><div class="dokeditor"><div class="dokbloecke" id="dk-bloecke">${(d.bloecke || []).map((b, i) => blockEditor(b, i, ed)).join('')}${ed ? `<div class="knopfreihe">${[['kopfdaten', 'Kopfdaten'], ['text', 'Textabschnitt'], ['tabelle', 'Tabelle'], ['unterschrift', 'Unterschriftsfeld']].map(([k, n]) => `<button class="b klein" data-a="dkBlockNeu" data-art="${k}">＋ ${n}</button>`).join('')}</div>` : ''}</div>
@@ -242,7 +244,7 @@ const BN = { kopfdaten: 'Kopfdaten', text: 'Textabschnitt', tabelle: 'Tabelle', 
 function blockEditor(b, i, ed) {
   const dis = ed ? '' : 'disabled', kn = ed ? `<span class="knopfreihe"><button class="b mini" data-a="dkHoch" data-i="${i}" title="nach oben">↑</button><button class="b mini" data-a="dkRunter" data-i="${i}" title="nach unten">↓</button><button class="b mini" data-a="dkBlockWeg" data-i="${i}" title="Block entfernen">×</button></span>` : '';
   let f = '';
-  if (b.art === 'text') f = `<input placeholder="Überschrift (optional)" value="${esc(b.titel || '')}" data-c="dkFeld" data-i="${i}" data-f="titel" ${dis}><textarea rows="4" data-c="dkFeld" data-i="${i}" data-f="text" ${dis}>${esc(b.text || '')}</textarea>`;
+  if (b.art === 'text') f = `<input placeholder="Überschrift (optional)" value="${esc(b.titel || '')}" data-c="dkFeld" data-i="${i}" data-f="titel" aria-label="Überschrift" ${dis}><textarea rows="4" data-c="dkFeld" data-i="${i}" data-f="text" aria-label="Text" ${dis}>${esc(b.text || '')}</textarea>`;
   else if (b.art === 'tabelle') {   // Liste 13.12.2026: Zellen als einzelne Felder statt einer mit ; getrennten Textliste
     const K = (b.kopf || []).length ? b.kopf : [''], Z = b.zeilen || [], n = Math.max(1, K.length, ...Z.map(z => z.length)), S_ = Array.from({ length: n }, (_, c) => c);
     const zelle = (v, r, c, platz) => `<input value="${esc(v ?? '')}" data-c="dkZelle" data-i="${i}" data-r="${r}" data-s="${c}" ${dis} placeholder="${platz}" aria-label="${r < 0 ? 'Spaltenüberschrift' : 'Zeile ' + (r + 1)}, Spalte ${c + 1}">`;
@@ -296,7 +298,9 @@ A.dkBlockNeu = el => bloeckeSetzen(B => { B.push(el.dataset.art === 'tabelle' ? 
 A.dkBlockWeg = el => bloeckeSetzen(B => { B.splice(+el.dataset.i, 1); });
 A.dkHoch = el => bloeckeSetzen(B => { const i = +el.dataset.i; if (i > 0) [B[i - 1], B[i]] = [B[i], B[i - 1]]; });
 A.dkRunter = el => bloeckeSetzen(B => { const i = +el.dataset.i; if (i < B.length - 1) [B[i + 1], B[i]] = [B[i], B[i + 1]]; });
-A.dkWeg = async () => { const d = hol(DID); if (await frage('Dokument löschen', 'Dieses Dokument löschen?', 'Löschen')) { loesche(DID); location.hash = d.pruefung ? `#/ibn/${d.pruefung}/dokumentation` : `#/anlage/${d.anlage}`; } };
+/** Löschen bzw. „Löschung beantragen“ im Menü des Dokuments (30.12.2026: auch fertige und unterschriebene, solange der Auftrag läuft) */
+const dokLoeschen = d => LO.menuepunkt(d, 'dokument', 'b', 'dkWeg');
+A.dkWeg = async () => { const d = hol(DID); if (await LO.loeschen({ id: DID }, 'dokument')) location.hash = document.querySelector('[data-zurueck]')?.getAttribute('href') || (d.pruefung ? `#/ibn/${d.pruefung}/dokumentation` : `#/anlage/${d.anlage}`); };
 A.dkDruck = async el => {
   const html = await dokHtml(hol(DID), { ohneUnterschrift: !!el.dataset.ohne });
   const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0'; f.sandbox = 'allow-same-origin allow-modals'; f.srcdoc = html; document.body.appendChild(f);

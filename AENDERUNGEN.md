@@ -105,6 +105,18 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Automatisches Abmelden** greift bei der Rückkehr in die App oder zum Browser sofort (`web/js/app.js`).
 - **App geschlossen heißt abgemeldet:** Beim Schließen der Android-App verschließt sie die Daten; nach jedem Neustart des Gerätedienstes ist eine neue Anmeldung nötig (`lib/kopplung.py`, `server.py`).
 
+### Löschen im laufenden Auftrag, Papierkorb, Speicher auf dem Gerät (30.12.2026)
+- **Anhänge und Dokumente löschen,** solange der Auftrag läuft, auch fertige Protokolle. Nach dem Abschluss löscht niemand mehr etwas, auch nicht der Administrator.
+- **Löschung beantragen:** Wer fremde Einträge nicht selbst löschen darf, stellt einen Antrag. Der Projektleiter des Auftrags oder wer den Eintrag hochgeladen hat, bestätigt oder lehnt ab. Anträge stehen im Auftrag und in „Mein Bereich“.
+- **Papierkorb** im Auftrag und unter „Server & Sicherung“: wiederherstellen bis zum Ablauf der Frist (7 bis 180 Tage, mitgeliefert 30).
+- **Nötige Protokolle:** Wurde ein fertiges Protokoll gelöscht, steht es im Abschluss unter „Für den Abschluss nötig“ mit „Neu erstellen“. Vorher lässt sich der Auftrag nicht abschließen.
+- **Dateien vom Gerät entfernen:** App und Laptop entfernen lange nicht geöffnete Dateien, nur bei sich. Beim Öffnen laden sie neu. Nicht Hochgeladenes und Dateien laufender Aufträge bleiben. Mitgeliefert: App 30 Tage, Laptop nie.
+- **Einstellbar:** Löschrecht je Rolle und Konto, Frist des Papierkorbs, Gerätespeicher als Vorgabe für alle, je Konto und je Gerät, dazu „Jetzt aufräumen …“ mit Vorschau.
+- **Hilfe:** zwei neue Artikel, „Anhänge und Dokumente löschen, Papierkorb“ und „Speicherplatz auf dem Gerät“.
+- **Oberfläche geprüft:** Nach einem Fenster aus „⋯“ steht der Fokus wieder dort; Fehlermeldungen sind im dunklen Modus lesbar (`web/js/kern.js`, Bericht `docs/befunde/2026-12-30-loeschen-oberflaeche.md`).
+- **Zuerst den Server aktualisieren,** danach App und Laptops.
+- Dateien: `web/js/loeschregeln.js`, `web/js/loeschen.js`, `web/js/speicherui.js`, `lib/loeschen.py`, `lib/geraetespeicher.py` (neu), `server.py`, `lib/kopplung.py`, `web/js/fach.js`, `web/js/rollenrechte.js`, `web/js/anhaengeui.js`, `web/js/phasenteile.js`, `web/js/anlage.js`, `web/js/auftrag.js`, `web/js/dokumenteditor.js`, `web/js/kette.js`, `web/js/abschlussauftrag.js`, `web/js/meinbereich.js`, `web/js/einstellungen.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `LIES MICH.txt`; Tests `server_test_loeschen`, `loeschregeln_test`, `geraetespeicher_test`, `browser_loeschen`, `browser_geraetespeicher`
+
 ### Anhänge zentral im Auftrag (30.12.2026)
 - **Neuer Punkt „Anhänge“** im Auftrag, direkt unter „Notizen“: alle Dateien und Fotos des Auftrags und seiner Schritte an einer Stelle, mit Filter und Anzahl in der Leiste.
 - **Beim Hochladen gleich festlegen:** Anlage, Schritt, Art (Foto, Plan, Blockschaltbild, Verzeichnisse, Datei der Zentrale, Prüfbericht …) und ob die Datei **ausgewertet** wird. Mehrere Dateien in einem Zug, auch hineingezogen oder mit der Kamera; die Art wird aus dem Namen vorgeschlagen.

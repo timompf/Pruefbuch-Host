@@ -3,10 +3,11 @@
 // Regeln: anhaenge.js (ohne Imports), Auswerten: anhangauswertung.js. Entwurf: docs/superpowers/specs/2026-12-30-anhaenge-auftrag-design.md
 import { A, UI, $, $$, esc, de, komma, dialog, frage, toast, mehrzahl, verkleinern, herunterladen, felder, lesen } from './kern.js';
 import { anleitungA } from './wiki.js';
-import { hol, liste, dateiAblegen, dateiUrl, dateiBlob, dateienZu, dateiAngaben, warteschlange, warteschlangeWeg, api } from './speicher.js';
+import { hol, liste, dateiAblegen, dateiUrl, dateiBlob, dateienZu, dateiAngaben, warteschlange } from './speicher.js';
 import * as F from './fach.js';
 import * as PH from './phasen.js';
 import * as AH from './anhaenge.js';
+import * as LO from './loeschen.js';
 import { auswerten, kannAnlage, standVon, zumZiel } from './anhangauswertung.js';
 
 let K = null;                 // Auftrag, dessen Anhänge zu sehen sind: { au, P }
@@ -40,7 +41,8 @@ export async function anhaengeSeite(c, au, P) {
   K = { au, P }; if (FILTER.au !== au.id) { FILTER.au = au.id; FILTER.k = ''; }
   c.innerHTML = `<div id="au-anhaenge" data-au="${esc(au.id)}"><div class="titelzeile"><h2>Anhänge <small class="mut" id="ah-zahl"></small></h2>${ed() ? '<button class="b primaer" data-a="ahNeu">＋ Anhang</button>' : ''}</div>
     <p class="mut">Dateien und Fotos zum Auftrag und zu allen Schritten. ${anleitungA('bedienung-anhaenge')}</p>
-    ${ed() ? '<div class="ah-werf nurpc" aria-hidden="true">Dateien hierher ziehen</div>' : ''}<div id="ah-liste"><p class="mut">Lade …</p></div></div>`;
+    ${ed() ? '<div class="ah-werf nurpc" aria-hidden="true">Dateien hierher ziehen</div>' : ''}<div id="ah-antraege">${LO.antraegeHtml(au.id)}</div><div id="ah-liste"><p class="mut">Lade …</p></div><div id="ah-korb"></div></div>`;
+  LO.papierkorbZeigen($('#ah-korb', c), au.id);
   if (STAND.get(au.id)?.length) listeZeigen(c, STAND.get(au.id), '');
   await nachladen();
 }
@@ -49,7 +51,7 @@ async function nachladen() {
   const c = $('#au-anhaenge'); if (!c || !K) return false;
   const au = K.au, { L, fehler } = await laden(au, K.P);
   if (!c.isConnected || c.dataset.au !== au.id) return false;   // inzwischen andere Seite
-  if (!c.querySelector('details[open]')) listeZeigen(c, L, fehler);
+  if (!c.querySelector('#ah-liste details[open]')) listeZeigen(c, L, fehler);
   return L.some(f => f.warte);
 }
 async function bisHochgeladen() { for (let i = 0; i < 12; i++) { await new Promise(r => setTimeout(r, 400 + i * 250)); if (!await nachladen()) return; } }
@@ -69,17 +71,16 @@ const tag = f => f.warte ? '' : de(String(f.zeit || '').slice(0, 10));
 const WARTE = '<span class="marke gelb">wartet auf Upload</span>';
 const daten = f => `data-id="${esc(f.id)}" data-name="${esc(f.name)}"`;
 function menue(f) {
-  const weg = ed() && (f.warte || F.darfDateiLoeschen(f));
-  return `<details class="mehr punkte"><summary title="Weitere Aktionen" aria-label="Weitere Aktionen zu ${esc(f.name)}">⋯</summary><div class="mehr-liste">${ed() ? `<button type="button" data-a="ahAngaben" ${daten(f)}>Angaben und Zuordnung ändern</button>` : ''}<button type="button" data-a="ahLaden" ${daten(f)}>Herunterladen</button>${weg ? `<button type="button" data-a="ahWeg" ${daten(f)}>Entfernen</button>` : ''}</div></details>`;
+  return `<details class="mehr punkte"><summary title="Weitere Aktionen" aria-label="Weitere Aktionen zu ${esc(f.name)}">⋯</summary><div class="mehr-liste">${ed() ? `<button type="button" data-a="ahAngaben" ${daten(f)}>Angaben und Zuordnung ändern</button>` : ''}<button type="button" data-a="ahLaden" ${daten(f)}>Herunterladen</button>${LO.menuepunkt(f)}</div></details>`;
 }
 function kachel(f) {
   return `<li class="ah-foto" data-datei="${esc(f.id)}"><button type="button" class="ah-bild" data-a="dokOeffnen" ${daten(f)} aria-label="Foto ${esc(f.name)} öffnen"><img alt="" data-bild="${esc(f.id)}"></button>
-    <div class="ah-fuss"><small class="mut">${esc([schrittName(f), ortName(f), tag(f)].filter(Boolean).join(' · ')) || esc(f.name)}${f.meta?.notiz ? `<br>${esc(f.meta.notiz)}` : ''}${f.warte ? ' ' + WARTE : ''}</small>${menue(f)}</div></li>`;
+    <div class="ah-fuss"><small class="mut">${esc([schrittName(f), ortName(f), tag(f)].filter(Boolean).join(' · ')) || esc(f.name)}${f.meta?.notiz ? `<br>${esc(f.meta.notiz)}` : ''}${f.warte ? ' ' + WARTE : ''}</small>${LO.antragMarke(f.id)}${menue(f)}</div></li>`;
 }
 function zeile(f) {
   const st = standVon(f), z = AH.ziel(f.meta?.ziel, K.au.id), da = z && hol(z.id);
   const kn = st === 'offen' && ed() ? `<button type="button" class="b" data-a="ahAuswerten" ${daten(f)} aria-label="${esc(f.name)} auswerten">Auswerten</button>` : da ? `<button type="button" class="b" data-a="ahZiel" ${daten(f)}>${z.text}</button>` : `<button type="button" class="b" data-a="dokOeffnen" ${daten(f)} aria-label="${esc(f.name)} öffnen">Öffnen</button>`;
-  return `<li class="ah-zeile" data-datei="${esc(f.id)}"><div class="ah-text"><a href="#" data-a="dokOeffnen" ${daten(f)}>${esc(f.name)}</a><small class="mut">${esc([AH.artName(f.kat), ortName(f), schrittName(f), tag(f)].filter(Boolean).join(' · '))}${f.meta?.notiz ? `<br>${esc(f.meta.notiz)}` : ''}</small></div>
+  return `<li class="ah-zeile" data-datei="${esc(f.id)}"><div class="ah-text"><a href="#" data-a="dokOeffnen" ${daten(f)}>${esc(f.name)}</a><small class="mut">${esc([AH.artName(f.kat), ortName(f), schrittName(f), tag(f)].filter(Boolean).join(' · '))}${f.meta?.notiz ? `<br>${esc(f.meta.notiz)}` : ''}</small>${LO.antragMarke(f.id)}</div>
     <span class="ah-marke">${f.warte ? WARTE : st === 'fertig' ? '<span class="marke gruen">ausgewertet</span>' : st === 'offen' ? '<span class="marke grau">nicht ausgewertet</span>' : ''}</span>${kn}${menue(f)}</li>`;
 }
 /** Vorschaubilder erst laden, wenn sie in Sicht kommen */
@@ -93,10 +94,7 @@ A.ahNeu = el => anhangDialog(K.au, K.P, { schritt: el.dataset.schritt || '', anl
 A.ahAuswerten = el => { const f = dateiZu(el.dataset.id); if (f) return auswerten(K.au, [f]); };
 A.ahZiel = el => { const z = AH.ziel(dateiZu(el.dataset.id)?.meta?.ziel, K.au.id); if (z) return zumZiel(z); };
 A.ahLaden = async el => { try { herunterladen(el.dataset.name, await dateiBlob(el.dataset.id)); } catch (e) { toast(e.message, 'fehler'); } };
-A.ahWeg = async el => {
-  const f = dateiZu(el.dataset.id); if (!f || !await frage('Anhang entfernen', [`„${f.name}“ wird entfernt.`, ...(f.meta?.ausgewertet ? [['bleibt', 'Bleibt', 'Was beim Auswerten übernommen wurde']] : [])], 'Entfernen')) return;
-  try { if (f.warte) await warteschlangeWeg(f.id); else await api('dateien/' + encodeURIComponent(f.id), { methode: 'DELETE' }); await nachladen(); } catch (e) { toast(e.message, 'fehler'); }
-};
+LO.nachLoeschen(id => { for (const [k, L] of STAND) STAND.set(k, L.filter(f => f.id !== id)); });
 A.ahAngaben = async el => {
   const f = dateiZu(el.dataset.id); if (!f) return;
   const frei = AH.umhaengbar(f.bezug), au = K.au, P = K.P;

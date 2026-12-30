@@ -12,6 +12,7 @@ import * as ASU from './aufschaltungui.js';
 import * as TB from './tab.js';
 import * as PE from './planeditor.js';
 import * as AH from './anhaenge.js';
+import { menuepunkt, antragMarke } from './loeschen.js';
 import { kontext as anhangKontext } from './anhaengeui.js';
 
 let PH_ = null;
@@ -71,7 +72,7 @@ const TEILE = {
     try { const r = await dateienListe(null, bezug); L = r.liste || []; } catch (e) { fehler = navigator.onLine === false ? 'ohne Verbindung – nur noch nicht hochgeladene Dateien' : e.message; }
     if (!ziel?.isConnected) return;   // inzwischen andere Phase oder anderer Abschnitt
     const Z = [...wl.map(f => ({ id: f.id, name: f.name, kat: f.kat, warte: true })), ...L];
-    ziel.innerHTML = (fehler ? `<p class="mut klein">${esc(fehler)}</p>` : '') + (Z.length ? `<ul class="knopfspalte">${Z.map(f => `<li data-datei="${esc(f.id)}"><span><a href="#" data-a="phDateiAuf" data-id="${esc(f.id)}">${esc(f.name)}</a> <small class="mut">${esc(AH.artName(f.kat))}</small>${f.warte ? ' <span class="marke gelb">wartet auf Upload</span>' : ''}</span>${F.darfDateiLoeschen(f) && !f.warte ? `<button class="b mini gefahr" data-a="phDateiWeg" data-id="${esc(f.id)}">entfernen</button>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Noch keine Dokumente.</p>');
+    ziel.innerHTML = (fehler ? `<p class="mut klein">${esc(fehler)}</p>` : '') + (Z.length ? `<ul class="knopfspalte">${Z.map(f => `<li data-datei="${esc(f.id)}"><span><a href="#" data-a="phDateiAuf" data-id="${esc(f.id)}">${esc(f.name)}</a> <small class="mut">${esc(AH.artName(f.kat))}</small>${f.warte ? ' <span class="marke gelb">wartet auf Upload</span>' : ''}${antragMarke(f.id) && ' ' + antragMarke(f.id)}</span>${menuepunkt(f, 'datei', 'b mini')}</li>`).join('')}</ul>` : '<p class="leer">Noch keine Dokumente.</p>');
   },
   checkliste(d, au, ph) { checkliste(d, ph); },
   maengel(d, au, ph) {
@@ -87,10 +88,6 @@ A.phMangel = async () => {
   if (await mangelDialog(PH_.anlage, null, { vorgang: PH_.id, ...(PH_.quelle === 'pruefung' ? { pruefung: PH_.id } : {}), quelle })) UI.neuZeichnen();
 };
 A.phDateiAuf = async el => { const name = el.textContent.trim(); await (await import('./dateifenster.js')).dateiZeigen({ id: el.dataset.id, name }); };
-A.phDateiWeg = async el => {
-  if (!await frage('Datei entfernen', 'Datei in den Papierkorb des Servers verschieben?', 'Entfernen')) return;
-  try { await api('dateien/' + el.dataset.id, { methode: 'DELETE' }); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); }
-};
 
 // ---------------------------------------------------------------- Aufgaben (B4): nur in ihrer Phase und im Reiter Gesamt
 let AU_ = null;

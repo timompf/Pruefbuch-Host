@@ -74,7 +74,8 @@ try:
         auf(pg); neu(pg, dat("Grundriss EG.png", lies("plan_bild.png"), "image/png"), dat("Schema.json", lies("buildwatch_blockschaltbild.json")))
         L.pruefe([karte(pg, n).locator("[data-ah=ausw]").get_attribute("aria-checked") for n in ("Grundriss", "Schema")] == ["true", "true"], "Plan und BuildWatch: Auswerten vorgewählt")
         ok(pg); warte(pg, "document.querySelectorAll('#ah-liste .marke.gruen').length === 3 || document.querySelector('dialog[open]')", 90000)
-        while pg.locator("dialog[open]").count(): pg.locator(D + "footer [data-zu]").last.click(); pg.wait_for_timeout(300)
+        # Das Fortschrittsfenster schließt sich selbst: in einem Zug suchen und schließen, sonst verschwindet der Knopf vor dem Klick
+        while pg.evaluate("(() => { const k = [...document.querySelectorAll('dialog[open] footer [data-zu]')].at(-1); k?.click(); return !!k || !!document.querySelector('dialog[open]'); })()"): pg.wait_for_timeout(300)
         expect(pg.locator("#ah-liste .marke.gruen")).to_have_count(3, timeout=60000)
         PL = liste(pg, "plan"); L.pruefe([(x["name"], x["anlage"], x.get("objekt")) for x in PL] == [("Grundriss EG", "a1", "o1")] and len(PL[0]["seiten"]) == 1, "Plan steht unter „Pläne“", PL)
         DK = [d for d in liste(pg, "dokument") if d["art"] == "blockschaltbild"]; L.pruefe(len(DK) == 1 and DK[0]["auftrag"] == "au1" and DK[0]["bild"]["knoten"], "änderbares Blockschaltbild im Auftrag", len(DK)); bild(pg, "1-anhaenge-pc")
@@ -95,7 +96,7 @@ try:
         # ---- unlesbar: Meldung, bleibt abgelegt
         auf(pg); neu(pg, dat("Schema alt.json", b"{kaputt")); ok(pg); expect(pg.locator(".toast, #toasts").first).to_contain_text("nicht ausgewertet"); expect(zeile(pg, "Schema alt.json")).to_contain_text("nicht ausgewertet"); L.gut("unlesbare Datei: Meldung, bleibt „nicht ausgewertet“")
         # ---- Entfernen
-        z = zeile(pg, "Schema alt.json"); z.locator("summary").click(); z.locator('[data-a="ahWeg"]').click(); pg.locator(D + "button[value=ok]").click(); expect(z).to_have_count(0); L.gut("entfernt")
+        z = zeile(pg, "Schema alt.json"); z.locator("summary").click(); z.locator('[data-a="loWeg"]').click(); pg.locator(D + "button[value=ok]").click(); expect(z).to_have_count(0); L.gut("entfernt")
         # ---- eine Anlage, kein Schritt: nichts zuzuordnen; ohne Verbindung
         auf(pg, "au2"); pg.context.set_offline(True); neu(pg, dat("Vertrag.pdf", b"%PDF-1.4")); L.pruefe(not pg.locator(D + "#ah-ziel").is_visible(), "eine Anlage, kein Schritt: keine Zuordnung nötig"); ok(pg)
         z = zeile(pg, "Vertrag.pdf"); expect(z).to_contain_text("wartet auf Upload"); z.locator("summary").click(); z.locator('[data-a="ahAngaben"]').click(); pg.select_option(D + "#ah-art", "Angebot"); ok(pg); expect(z).to_contain_text("Angebot"); bild(pg, "7-ohne-verbindung-pc")

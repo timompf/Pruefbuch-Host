@@ -75,7 +75,9 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
       <div class="dlg-inhalt">${UI.dialogHinweis ? `<p class="mut klein dlg-lauf">${esc(UI.dialogHinweis)}</p>` : ''}${inhalt}</div><p class="fehler" aria-live="polite"></p>
       <footer>${knoepfe ?? `${abbrechen ? `<button type="button" class="b" data-zu>${esc(abbrechen)}</button>` : ''}<button class="b primaer" value="ok">${esc(okText)}</button>`}</footer></form>`;
     document.body.append(d); offen.push(d);
-    const fertig = v => { offen = offen.filter(x => x !== d); d.close(); d.remove(); res(v); };
+    // Aus einem Menü „⋯“ geöffnet: Der Eintrag ist beim Schließen verborgen, der Fokus ginge verloren – zurück auf „⋯“ (30.12.2026)
+    const menue = document.activeElement?.closest?.('details.mehr')?.querySelector('summary');
+    const fertig = v => { offen = offen.filter(x => x !== d); d.close(); d.remove(); if (menue?.isConnected && (document.activeElement === document.body || !document.activeElement?.checkVisibility?.())) menue.focus({ preventScroll: true }); res(v); };
     d.addEventListener('cancel', e => { e.preventDefault(); if (schliessbar) fertig(null); });
     d.addEventListener('click', e => { if (e.target.closest('[data-zu]')) fertig(null); });
     d.querySelector('form').addEventListener('submit', async e => {
