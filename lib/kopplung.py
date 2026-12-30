@@ -25,6 +25,7 @@ import time
 from urllib.parse import quote, urlencode, urlparse
 
 import abgleichtakt as AT
+import geraetespeicher as GS
 import listen as L
 import tresor as T
 import partner as P
@@ -42,6 +43,7 @@ CREATE TABLE IF NOT EXISTS hub_basis(id TEXT PRIMARY KEY, hv INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS hub_aus(n INTEGER PRIMARY KEY, id TEXT NOT NULL, art TEXT NOT NULL, felder TEXT NOT NULL, weg INTEGER NOT NULL DEFAULT 0, extra TEXT);
 CREATE INDEX IF NOT EXISTS hub_aus_id ON hub_aus(id);
 CREATE TABLE IF NOT EXISTS hub_datei(id TEXT PRIMARY KEY, fp TEXT);
+CREATE TABLE IF NOT EXISTS lokal_datei(id TEXT PRIMARY KEY, genutzt REAL NOT NULL, entfernt INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS hub_uid(uid TEXT PRIMARY KEY, zeit REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS tresor(benutzer TEXT PRIMARY KEY, paket TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kopplung_anfragen(id TEXT PRIMARY KEY, benutzer TEXT NOT NULL, geraet TEXT, bemerkung TEXT, zeit TEXT, status TEXT NOT NULL,
@@ -1442,7 +1444,7 @@ def daten_leeren(alles=False, aus=True, kopplung=False):
     with S.schreib_sperre:
         d.execute("BEGIN IMMEDIATE")
         try:
-            for t in ("daten", "dateien", "konflikte", "hub_basis", "hub_datei", "mailversand") + (("hub_aus",) if aus or alles else ()) \
+            for t in ("daten", "dateien", "konflikte", "hub_basis", "hub_datei", "lokal_datei", "mailversand") + (("hub_aus",) if aus or alles else ()) \
                     + (("benutzer", "sitzungen", "kontomail", "postausgang", "verlauf", "tresor") if alles else ()):
                 d.execute("DELETE FROM %s" % roh(t))       # an den Sichten vorbei: geht auch, wenn die Daten verschlossen sind
             if alles:
@@ -1792,6 +1794,127 @@ def datei_laden(fid):
     if not isinstance(inhalt, (bytes, bytearray)):
         raise HostFehler(502, "Unerwartete Antwort beim Laden einer Datei.")
     S.datei_schreiben(S.datei_pfad(fid), bytes(inhalt))
+    datei_genutzt(fid)
+
+
+# ---------------------------------------------------------------- Speicher auf diesem Gerät (30.12.2026, Regeln in geraetespeicher.py)
+def datei_genutzt(fid):
+    """Geladen oder geöffnet: die Frist bis zum Entfernen vom Gerät beginnt neu (höchstens einmal je Stunde schreiben)."""
+    d, t = S.db(), time.time()
+    r = d.execute("SELECT genutzt,entfernt FROM lokal_datei WHERE id=?", (fid,)).fetchone()
+    if not r or r["entfernt"] or t - r["genutzt"] > 3600:
+        d.execute("INSERT INTO lokal_datei(id,genutzt,entfernt) VALUES(?,?,0) ON CONFLICT(id) DO UPDATE SET genutzt=excluded.genutzt, entfernt=0", (fid, t))
+
+
+def speicher_regel():
+    d = S.db()
+    e = d.execute("SELECT d FROM daten WHERE id='geraetespeicher' AND art='einstellung' AND weg=0").fetchone()
+    return GS.regel(bool(S.cfg.get("app")), S._json(m_hol("speicher_regel"), {}), (S._json(e["d"], {}) if e else {}).get("b_" + m_hol("hub_gebunden")), S.vorgaben_server(d))
+
+
+def dateien_host():
+    x = anfrage("GET", "/api/hub/dateien?" + urlencode(umfang_q()), timeout=120)
+    return {f["id"]: f for f in x.get("liste") or []}
+
+
+def speicher_kandidaten(host, laufend_behalten):
+    """Dateien, die auf dem Gerät liegen und sicher am Server sind → [(id, genutzt, Bytes)]."""
+    d = S.db()
+    fp = {r["id"]: r["fp"] for r in d.execute("SELECT id,fp FROM hub_datei")}
+    d.execute("INSERT OR IGNORE INTO lokal_datei(id,genutzt) SELECT id,? FROM %s" % roh("dateien"), (time.time(),))      # Bestand: Frist beginnt jetzt
+    genutzt = {r["id"]: r["genutzt"] for r in d.execute("SELECT id,genutzt FROM lokal_datei")}
+    satz = anlagen = None
+    L = []
+    for r in d.execute("SELECT * FROM dateien WHERE weg=0").fetchall():
+        p = S.datei_pfad(r["id"])
+        if not GS.entfernbar(r, host.get(r["id"]), fp.get(r["id"])) or not os.path.exists(p):
+            continue
+        if laufend_behalten:
+            if satz is None:      # laufende Aufträge samt ihren Anlagen: Pläne und Unterlagen vor Ort bleiben
+                satz = {x["id"]: dict(S._json(x["d"], {}), id=x["id"], art_=x["art"]) for x in d.execute("SELECT id,art,d FROM daten WHERE weg=0 AND art IN ('auftrag','einsatz','pruefung','dokument','mangel','plan','lieferschein')")}
+                fertig, ph = S.auftrag_fertig_regel(d), {}
+                for x in satz.values():
+                    if x["art_"] in ("einsatz", "pruefung"):
+                        ph.setdefault(x.get("auftrag"), []).append(x)
+                laeuft = lambda x: S.LOE.stand(S.LOE.ort_von(x, satz.get), fertig, lambda i: ph.get(i, [])) == "laufend"
+                anlagen = set().union(*[S.auftrag_anlagen(x) for x in satz.values() if x["art_"] == "auftrag" and laeuft({"bezug": "auftrag:" + x["id"]})] or [set()])
+            if r["anlage"] in anlagen or laeuft(dict(r)):
+                continue
+        L.append((r["id"], genutzt.get(r["id"]) or time.time(), os.path.getsize(p)))
+    return L
+
+
+def speicher_aufraeumen(host, tage, laufend_behalten):
+    """Kopien auf diesem Gerät entfernen, die seit „tage“ Tagen weder geladen noch geöffnet wurden. Am Server ändert sich nichts. → (Zahl, Bytes)"""
+    d, n, b = S.db(), 0, 0
+    for fid, genutzt, groesse in speicher_kandidaten(host, laufend_behalten):
+        if not GS.abgelaufen(genutzt, time.time(), tage):
+            continue
+        d.execute("UPDATE lokal_datei SET entfernt=1 WHERE id=?", (fid,))      # erst vermerken, dann entfernen: sonst lüde der nächste Abgleich sie nach
+        try:
+            os.remove(S.datei_pfad(fid))
+        except OSError:
+            d.execute("UPDATE lokal_datei SET entfernt=0 WHERE id=?", (fid,))
+            continue
+        n, b = n + 1, b + groesse
+    return n, b
+
+
+def speicher_takt(host):
+    """Nach dem Dateiabgleich, höchstens einmal je Stunde."""
+    r = speicher_regel()
+    if host is None or time.time() - m_zahl("speicher_zuletzt") < 3600:
+        return
+    m_setz("speicher_zuletzt", time.time())
+    if r["tage"]:
+        n, b = speicher_aufraeumen(host, r["tage"], r["laufend"])
+        if n:
+            S.log.info("Speicher auf diesem Gerät: %d Dateien entfernt (%d KB)", n, b // 1024)
+
+
+def speicher_stand():
+    n = b = 0
+    for w, _, dateien in os.walk(os.path.join(S.pfad(S.cfg["daten"]), "dateien")):
+        for f in dateien:
+            n, b = n + 1, b + os.path.getsize(os.path.join(w, f))
+    return {"belegt": b, "dateien": n, "entfernt": S.db().execute("SELECT COUNT(*) FROM lokal_datei WHERE entfernt=1").fetchone()[0], "app": bool(S.cfg.get("app")),
+            "regel": speicher_regel(), "vorgabe": GS.regel(bool(S.cfg.get("app")), None, None, S.vorgaben_server(S.db())), "tage": GS.TAGE}
+
+
+def speicher_api(x):
+    """/api/geraet/speicher: Stand, Regel für dieses Gerät, Vorschau, jetzt aufräumen."""
+    was = x.get("was")
+    if was == "regel":
+        if x.get("zurueck"):
+            m_setz("speicher_regel", "")
+        elif GS.tage_ok(x.get("tage")):
+            m_setz("speicher_regel", json.dumps({"tage": x["tage"], "laufend": x.get("laufend") is not False}))
+        else:
+            raise Fehler(400, "Ungültige Frist.")
+        m_setz("speicher_zuletzt", 0)
+    elif was in ("vorschau", "aufraeumen"):
+        if not gekoppelt():
+            raise Fehler(409, "Ohne Server gibt es die Dateien nur auf diesem Gerät. Es wird nichts entfernt.")
+        if not sync_sperre.acquire(timeout=60):
+            raise Fehler(503, "Der Abgleich läuft noch. Bitte gleich noch einmal versuchen.")
+        try:
+            if ziel(frisch=True)[0] == "bt":
+                raise Fehler(503, "Aufräumen geht nur mit einer Netzwerkverbindung zum Server.")
+            host, laufend = dateien_host(), speicher_regel()["laufend"]
+            if was == "vorschau":
+                K_, t = speicher_kandidaten(host, laufend), time.time()
+                return dict(speicher_stand(), stufen=[{"tage": n, "n": len(L), "bytes": sum(k[2] for k in L)} for n in (0, 7, 14, 30, 90) for L in [[k for k in K_ if GS.abgelaufen(k[1], t, n)]]])
+            if x.get("tage") not in (0, 7, 14, 30, 90):
+                raise Fehler(400, "Ungültige Frist.")
+            n, b = speicher_aufraeumen(host, x["tage"], laufend)
+            return dict(speicher_stand(), entfernt=n, bytes=b)
+        except Netz:
+            raise Fehler(503, "Der Server ist nicht erreichbar. Es wurde nichts entfernt.")
+        except HostFehler as e:
+            raise Fehler(502, e.text)
+        finally:
+            sync_sperre.release()
+    return speicher_stand()
 
 
 def datei_nachladen(fid):
@@ -1844,6 +1967,7 @@ def dateien_abgleichen(bt=False):
     host = {f["id"]: f for f in x.get("liste") or []}
     stand = {r["id"]: r["fp"] for r in d.execute("SELECT id,fp FROM hub_datei")}
     grenze = int(m_zahl("hub_gross_mb")) * 1048576
+    entfernt = {r["id"] for r in d.execute("SELECT id FROM lokal_datei WHERE entfernt=1")}       # vom Gerät entfernt: lädt erst wieder das Öffnen
     for fid, f in host.items():                                     # 2. Stand des Servers
         if not S.ID_OK.match(fid):
             continue
@@ -1877,7 +2001,7 @@ def dateien_abgleichen(bt=False):
             setz(fid, hf)
         if bt:
             grenze = BT_DATEI_MAX
-        if not f.get("weg") and not os.path.exists(S.datei_pfad(fid)) and (not grenze or int(f.get("groesse") or 0) <= grenze) \
+        if not f.get("weg") and fid not in entfernt and not os.path.exists(S.datei_pfad(fid)) and (not grenze or int(f.get("groesse") or 0) <= grenze) \
                 and not (mobil and dateiregel() != "sofort"):     # über mobile Daten keine Dateien laden – das holt der nächste Abgleich im WLAN nach
             try:
                 datei_laden(fid)
@@ -1888,10 +2012,12 @@ def dateien_abgleichen(bt=False):
         if fid not in host and fp not in ("lokal", "abgelehnt", "partner"):      # partner: lädt der Partner hoch
             d.execute("DELETE FROM dateien WHERE id=?", (fid,))
             d.execute("DELETE FROM hub_datei WHERE id=?", (fid,))
+            d.execute("DELETE FROM lokal_datei WHERE id=?", (fid,))
             try:
                 os.remove(S.datei_pfad(fid))
             except OSError:
                 pass
+    return None if bt else host
 
 
 def nebenbei():
@@ -1934,7 +2060,9 @@ def sync(voll=False):
                 holen_bt()
             else:
                 holen(voll)
-            dateien_abgleichen(bt=bt)
+            if voll:
+                S.db().execute("DELETE FROM lokal_datei WHERE entfernt=1")
+            speicher_takt(dateien_abgleichen(bt=bt))
             nebenbei()
             m_setz("hub_zuletzt", S.jetzt())
         zeit_merken(kontakt=True)
@@ -2079,6 +2207,8 @@ def geraet_api(h, m, t, q, ich):
     if a == "dateiregel":      # Fotos und Dateien über mobile Daten: "" (nur WLAN, spätestens nach einem Tag), "wlan", "sofort"
         m_setz("hub_dateiregel", AT.regel_rein(x.get("regel")))
         return h.antwort(200, sync() if gekoppelt() else status())
+    if a == "speicher":        # Speicher auf diesem Gerät
+        return h.antwort(200, speicher_api(x))
     if a == "bio":             # Entsperren per Fingerabdruck oder Gesicht einrichten bzw. ausschalten (Android-App)
         return h.antwort(200, bio_einrichten(ich, str(x.get("passwort") or "")))
     if a == "bio_aus":

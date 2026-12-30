@@ -41,6 +41,7 @@ BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
 import notdienst as ND  # noqa: E402  Notdienst: wirksamer Dienst, Prüfungen (27.12.2026)
+import geraetespeicher as GS  # noqa: E402  Speicher auf dem Gerät: Regeln (30.12.2026)
 import loeschen as LOE  # noqa: E402  Löschen im laufenden Auftrag, Papierkorb (30.12.2026)
 import listen as LI  # noqa: E402  Listenfelder je Id zusammenführen (P2.2)
 import phasen as PHS  # noqa: E402  Auftrag mit Phasen (1.9.0)
@@ -856,7 +857,8 @@ def stamm_pruefen(art, felder, alt=None):
         raise Fehler(400, "Ungültiger Kunde.")
     if art == "einstellung":   # Darstellung je Konto (22.12.2026): b_<Konto> = {modus, farbe, form, aufbau}, sonst nichts
         for k, v in felder.items():
-            if k.startswith("b_") and v is not None and not (isinstance(v, dict) and set(v) <= {"modus", "farbe", "form", "aufbau"} and all(isinstance(x, str) and re.match(r"^[a-z]{0,20}$", x) for x in v.values())):
+            if k.startswith("b_") and v is not None and not (isinstance(v, dict) and set(v) <= {"modus", "farbe", "form", "aufbau"} and all(isinstance(x, str) and re.match(r"^[a-z]{0,20}$", x) for x in v.values())) \
+                    and not (isinstance(v, dict) and set(v) <= {"tage", "laufend"} and GS.tage_ok(v.get("tage")) and isinstance(v.get("laufend", True), bool)):      # Speicher auf den Geräten (30.12.2026)
                 raise Fehler(400, "Ungültige Darstellung.")
     if art == "person":   # Technikerverwaltung (B3): Name, Schreibweisen, Konto, Zusammenführung
         al = felder.get("aliase")
@@ -1934,8 +1936,8 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
     if art == "einstellung" and rid == "vorgaben" and not weg and felder and stufe < 3 \
             and all(k in VORGABEN_VERW and darf_verw(ich, VORGABEN_VERW[k]) for k in felder):
         schreib = 1          # Fristen (Recht „kataloge“) bzw. Vorgaben für alle Geräte (Recht „geraete“); die übrigen Vorgaben bleiben beim Administrator
-    if art == "einstellung" and rid == "darstellung" and not weg and felder and set(felder) == {"b_" + str(ich.get("id"))}:
-        schreib = 0          # Darstellung des eigenen Kontos (22.12.2026): auch ein Benutzer ohne Schreibrechte, aber nie die eines anderen
+    if art == "einstellung" and rid in ("darstellung", "geraetespeicher") and not weg and felder and set(felder) == {"b_" + str(ich.get("id"))}:
+        schreib = 0          # Darstellung (22.12.2026) und Speicher auf den Geräten (30.12.2026) des eigenen Kontos: auch ein Benutzer ohne Schreibrechte, aber nie die eines anderen
     if art == "person" and not weg:
         schreib = 1 if darf_verw(ich, "personen") or darf_verw(ich, "import") else 99    # Kundenlisten-Import legt Personen an
     if weg and art == "dokument" and stufe >= schreib:   # Lastenheft 16.12.2026 (2.6 E): Recht „Dokumente löschen“ (Rolle oder Einzelrecht)
@@ -3651,6 +3653,8 @@ class Handler(BaseHTTPRequestHandler):
             if not os.path.exists(p) and not (cfg.get("geraet") and K.datei_nachladen(fid)):
                 raise Fehler(404, "Die Datei liegt noch nicht auf diesem Gerät und der Server ist nicht erreichbar." if cfg.get("geraet") else "Die Datei fehlt auf dem Server.")
             inhalt = datei_lesen(p)
+            if cfg.get("geraet") and not r["weg"]:
+                K.datei_genutzt(fid)
             typ = INLINE.get(r["endung"], "application/octet-stream")
             art = "inline" if r["endung"] in INLINE and g("download") != "1" else "attachment"
             return self.antwort(200, inhalt, typ, {"Content-Disposition": "%s; filename*=UTF-8''%s" % (art, quote(r["name"])),
@@ -3840,7 +3844,7 @@ class Handler(BaseHTTPRequestHandler):
             anh, ids = [], []
             for fid in x.get("dateien") if isinstance(x.get("dateien"), list) else []:
                 r = d.execute("SELECT * FROM dateien WHERE id=? AND weg=0", (str(fid),)).fetchone() if isinstance(fid, str) and ID_OK.match(fid) else None
-                if not r or (V is not None and r["anlage"] not in ("", "vorlagen", "wiki") and r["anlage"] not in V) or not os.path.exists(datei_pfad(r["id"])):
+                if not r or (V is not None and r["anlage"] not in ("", "vorlagen", "wiki") and r["anlage"] not in V) or not (os.path.exists(datei_pfad(r["id"])) or (cfg.get("geraet") and K.datei_nachladen(r["id"]))):
                     raise Fehler(404, "Ein gewähltes Dokument gibt es nicht (mehr).")
                 anh.append((r["name"], INLINE.get(r["endung"], mimetypes.guess_type(r["name"])[0] or "application/octet-stream").split(";")[0], datei_lesen(datei_pfad(r["id"]))))
                 ids.append(r["id"])
