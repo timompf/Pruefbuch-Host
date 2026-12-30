@@ -105,7 +105,7 @@ export function darfDok(recht, dok = null, ich = S.benutzer) {
 }
 /** Löschrecht je Art – Kopie von LOESCHEN in server.py (tests/fach_test.mjs vergleicht beide). Arten ohne Eintrag: Schreibrecht, überall Stufe 1. */
 export const LOESCHEN = { kunde: 2, objekt: 2, anlage: 2, pruefung: 2, mangel: 2, wiki: 2, klaerung: 2, einstellung: 3,
-  buchung: 1, lieferschein: 1, plan: 2, marker: 1, messpunkt: 1, dokument: 2, aufgabe: 1, terminserie: 1, person: 3 };
+  buchung: 1, lieferschein: 1, plan: 2, marker: 1, messpunkt: 1, dokument: 2, aufgabe: 1, terminserie: 1, person: 3, loeschantrag: 3 };
 /** Darf dieses Konto Datensätze der Art löschen – und damit auch gelöschte wiederherstellen (P1.2, ohne Sonderregel „laufende Prüfung verwerfen“)? */
 /** Arten, deren Löschen ein Verwaltungsrecht braucht (21.12.2026) – Kopie von VERW_LOESCHEN in server.py */
 export const VERW_LOESCHEN = { kunde: 'loeschen', objekt: 'loeschen', anlage: 'loeschen', pruefung: 'loeschen', klaerung: 'import', wiki: 'wiki',
