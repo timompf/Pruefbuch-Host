@@ -74,7 +74,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Stunden aus Zeiten vor Ort werden auf **halbe Stunden** gerundet vorgeschlagen (änderbar).
 - Hinweis auf noch zu prüfende Melder: nur die Anzahl; ein pauschaler Satz reicht („Noch zu prüfende Melder vorhanden“).
 - „Abnahme (Sachverständiger)“ und „Begleitung Sachverständigenprüfung“ sind dasselbe und heißen als ein Schritt **„Begleitung Sachverständigenabnahme“**.
-- Abschnitte der Inbetriebnahme: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Bericht; danach (grau unter dem Trennstrich der Leiste links) Pläne · Dokumentation · Notizen · Bemerkungen.
+- Abschnitte der Inbetriebnahme: Angaben · Anlagendaten erfassen · Prüfpunkte · Melder prüfen · Schallmessung · Mängel · Bericht; danach (grau unter dem Trennstrich der Leiste links) Pläne · Dokumentation · Notizen · Bemerkungen.
 - **Klick auf einen Block öffnet den Eintrag selbst** (19.12.2026, 22:08): Wer auf einen Block tippt – eine Zeile oder Karte, z. B. einen Auftrag –, öffnet das, was der Block zeigt, nicht dessen Bearbeiten-Dialog. Bearbeitet wird über den Knopf „Bearbeiten“. Nur Einträge ohne eigene Seite (Netzteil, Ansprechpartner, Mangel …) öffnen beim Klick weiter ihren Dialog. Umsetzung: `web/js/bedienung.js` (`zeilenSeite`), `web/js/app.js` (`zeileOeffnen`).
 - Einzelheiten und Einbau: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md`.
 - **Keine großen Lücken durch Tabellen nebeneinander** (20.12.2026): Wo Zusammenfassungen unterschiedlich hoch werden, steht eine grobe, feste Vorschau (Kacheln im festen Raster); die genauen Angaben liegen in einem Popup. Beispiel: Zusammenfassung und Melderalter unter der Melder-Matrix (`web/js/meldermatrix.js`).

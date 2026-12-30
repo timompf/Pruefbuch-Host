@@ -1,6 +1,6 @@
 // BMA Servicebuch – Oberfläche der Steuermatrix (Lastenheft 16.12.2026, 3.3 B3). Zwei Orte:
 // Anlage › Anlagentechnik › Steuermatrix (Ansicht und Simulation; Bearbeiten nur im Vorgang bzw. mit „ohne Vorgang ändern“) und
-// im Vorgang (IBN, Anlagenänderung) Reiter Anlage › Steuermatrix mit Bearbeiten im Entwurf (el_sm_<id>, Übernahme beim Abschluss).
+// im Vorgang (IBN, Anlagenänderung) Reiter „Anlagendaten erfassen“ › Steuermatrix mit Bearbeiten im Entwurf (el_sm_<id>, Übernahme beim Abschluss).
 import { A, UI, $, $$, esc, escz, zeilenFeld, uid, dialog, toast } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { hol, speichere } from './speicher.js';

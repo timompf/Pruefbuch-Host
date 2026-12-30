@@ -1,4 +1,4 @@
-// BMA Servicebuch – Reiter „Anlage“ der Inbetriebnahme (seit 1.7.0, Spec 1.3): Melder, Meldegruppen, Netzteile, Steuerungen, Bereiche,
+// BMA Servicebuch – Reiter „Anlagendaten erfassen“ der Inbetriebnahme (seit 1.7.0, Spec 1.3): Melder, Meldegruppen, Netzteile, Steuerungen, Bereiche,
 // Gerätelisten und Geräte (mit Typ, bis 14.12.2026 „zusätzliche Komponenten“) werden als Entwurf in der IBN angelegt und gehen erst beim Abschluss in die Anlage über.
 // Der Bestand der Anlage ist gesperrt; Bestandsmelder lassen sich in die IBN holen (Umbau/Versetzen) oder als getauscht kennzeichnen.
 // Speicherung fein: je Meldegruppe ein Feld eg_<mg>, je Listeneintrag ein Feld el_<liste>_<id> (zwei Geräte überschreiben sich nicht).

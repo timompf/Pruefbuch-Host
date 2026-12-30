@@ -14,7 +14,7 @@ const AM_AUFTRAG = ['zeiten', 'material', 'aufgaben', 'notizen', 'bemerkungen'];
 const PRUEFART = { inbetriebnahme: 'ibn', meldertausch: 'meldertausch', wartung: 'wartung', inspektion: 'inspektion', 'anlagenänderung': 'aenderung' };
 export const ABSCHNITT_NAMEN = {
   ueberblick: 'Angaben', bericht: 'Bericht', checkliste: 'Checkliste', aufgaben: 'Aufgaben', zeiten: 'Zeiten', material: 'Material', dokumente: 'Dokumente',
-  notizen: 'Notizen', maengel: 'Mängel', plaene: 'Pläne', anlage: 'Anlage', pruefung: 'Melder', pruefpunkte: 'Prüfpunkte',
+  notizen: 'Notizen', maengel: 'Mängel', plaene: 'Pläne', anlage: 'Anlagendaten erfassen', pruefung: 'Melder prüfen', pruefpunkte: 'Prüfpunkte',
   schallmessung: 'Schallmessung', dokumentation: 'Dokumentation', schritte: 'Prüfschritte', abschluss: 'Abschluss',
 };
 // „bericht“ ist bei Einsätzen der Einsatzbericht mit Unterschrift und Abschluss (Protokoll), bei IBN/Meldertausch der Abschluss – er bleibt in der Phase.
@@ -30,7 +30,7 @@ export const ABSCHNITTE = {
   aufschaltung: mitCheck(EINSATZ),      // 29.12.2026: zur Feuerwehr (Checkliste mit TAB) oder zur NSL
   uebergabe: mitCheck(EINSATZ),
   unterweisung: mitCheck(ohne(EINSATZ, 'maengel')),
-  // Teil F (19.12.2026): Reihenfolge wie die Arbeit vor Ort – Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht; der Rest unter „Mehr“
+  // Teil F (19.12.2026): Reihenfolge wie die Arbeit vor Ort – Angaben · Anlagendaten erfassen · Prüfpunkte · Melder prüfen · Schallmessung · Mängel · Checkliste · Bericht; der Rest unter „Mehr“
   ibn: ['ueberblick', 'anlage', 'pruefpunkte', 'pruefung', 'schallmessung', 'maengel', 'bericht', 'plaene', 'dokumentation'],
   meldertausch: ['ueberblick', 'anlage', 'pruefung', 'dokumente', 'maengel', 'bericht'],
   wartung: WARTUNG, inspektion: WARTUNG,

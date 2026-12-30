@@ -13,7 +13,7 @@ try:
         pid = vorgang_offen(pg)
         pg.wait_for_selector("#ph-abschnitte a")   # 16.12.2026 (1.0a): als Phasenreiter des internen Auftrags; seit 20.12.2026 in der Leiste links
         nav = [x.strip() for x in pg.locator("#ph-abschnitte a:not(.neben)").all_inner_texts()]
-        L.pruefe(nav == ["Angaben", "Anlage", "Melder", "Bericht"], "Abschnitte Angaben (bisher „Überblick“) · Anlage · Melder (bisher „Prüfung“) · Bericht – gewollte Änderungen 19.12.2026", nav)
+        L.pruefe(nav == ["Angaben", "Anlagendaten erfassen", "Melder prüfen", "Bericht"], "Abschnitte Angaben (bisher „Überblick“) · Anlagendaten erfassen · Melder prüfen · Bericht – gewollte Änderungen 19. und 30.12.2026", nav)
         ibn_zu(pg, "anlage")
         # Schalter „alle“ je Gruppe (20.12.2026): ganze Gruppe getauscht und zurück; „holen“ (Umbau) entfällt im Meldertausch
         alle = '#ia-matrix .mzeile[data-mg="1"] [data-a="iaGruppeTausch"]'

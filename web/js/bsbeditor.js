@@ -31,7 +31,7 @@ export function modulVerweiseAnpassen(pid) {
   return Object.keys(el).length;
 }
 
-// ---------------------------------------------------------------- Ringliste (im Reiter „Anlage“ der IBN)
+// ---------------------------------------------------------------- Ringliste (im Reiter „Anlagendaten erfassen“ der IBN)
 const RL = { sub: true, wahl: {} };   // wahl: je Ringfeld die zum Stapeln gewählten Positionen (A1)
 let PID = '';
 /** Netzteile (Bestand der Anlage und Entwurf der Inbetriebnahme) mit Verweis auf ein Modul: Menge der Verweise '<Feld>#<Adresse>' */
@@ -130,7 +130,7 @@ export function bsbEditor(el, d, ed, logo = '') {
   el.insertAdjacentHTML('afterbegin', `<div class="karte" id="bsb-editor"><div class="titelzeile"><h3>Blockschaltbild bearbeiten <small class="mut">${B.length} ${B.length === 1 ? 'Blatt' : 'Blätter'}</small></h3>${ed ? `<div class="knopfreihe">${knoepfe}<button class="b klein" data-a="bsbSchrift" title="Felder unten rechts auf den Blättern ändern: Kunde, Objekt, Nummern, Datum, Bezeichnung">Schriftfeld</button>${alleAuto}</div>` : ''}</div>
     ${anleitungLink('bedienung-blockschaltbild')}<p class="mut klein">${ed ? 'Gerät, Kabel, Zentrale, Ringname oder Schriftfeld (unten rechts) antippen zum Ändern, Geräte ziehen zum Verschieben (am Handy nach langem Druck).' : 'Das Dokument ist gesperrt.'}</p>
     ${hinweiseVon(bildVon(d), nurRinge).length ? `<p class="hinweis" id="bsb-hinweise">${hinweiseVon(bildVon(d), nurRinge).map(esc).join(' · ')}. Fehlende Geräte in der Geräteliste erfassen und das Bild neu erzeugen oder hier mit „＋ Gerät“ ergänzen.</p>` : ''}
-    ${B.length ? '' : `<p class="leer">${nurRinge ? 'Noch keine Ringe. Die Ringdaten kommen aus dem Melderimport der Zentrale (Inbetriebnahme › Anlage › Ringe) – danach „Ringdaten neu einlesen“.' : 'Noch nichts zu zeichnen.'}</p>`}
+    ${B.length ? '' : `<p class="leer">${nurRinge ? 'Noch keine Ringe. Die Ringdaten kommen aus dem Melderimport der Zentrale (Inbetriebnahme › Anlagendaten erfassen › Ringe) – danach „Ringdaten neu einlesen“.' : 'Noch nichts zu zeichnen.'}</p>`}
     <p class="knopfreihe bsbzoom"><button class="b klein" data-a="bsbZoom" data-d="-1" title="Verkleinern" ${ZOOMB <= 1 ? 'disabled' : ''}>−</button><span id="bsb-zoomwert">${Math.round(ZOOMB * 100)} %</span><button class="b klein" data-a="bsbZoom" data-d="1" title="Vergrößern" ${ZOOMB >= 3 ? 'disabled' : ''}>＋</button>${ZOOMB > 1 ? '<button class="b klein" data-a="bsbZoom" data-d="0">Einpassen</button>' : ''}${regel.length ? `<span class="marke gelb" id="bsb-konflikt" title="${esc(regel.join('; '))} – Hinweis unter der Zeichnung">⚠ Überschneidung</span>` : ''}</p>
     <div class="bsbflaeche" id="bsb-svg">${B.map((b, i) => `<div class="bsbblatt" data-blatt="${i + 1}" style="width:${ZOOMB * 100}%;min-width:${Math.round(1040 * ZOOMB)}px" title="Blatt ${i + 1}: ${esc(b.titel)}">${b.svg}</div>`).join('')}</div>
     ${regel.length ? `<p class="hinweis" id="bsb-regel">⚠ Überschneidung in der Zeichnung: ${esc(regel.join('; '))}. Kabel anders führen oder ein Gerät verschieben${fest ? ' (frei verschobene Geräte: Pos1 oder „Automatisch setzen“ im Gerätemenü)' : ''}.</p>` : ''}

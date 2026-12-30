@@ -15,7 +15,7 @@ t(j(A.abnahme) === E1 && j(A.sv) === j(A.abnahme), 'Abnahme, SV', A.abnahme);
 t(j(A.uebergabe) === 'checkliste bericht dokumente maengel', 'Übergabe: Checkliste zuerst', A.uebergabe);
 t(j(A.unterweisung) === 'checkliste bericht dokumente', 'Unterweisung: Checkliste zuerst, ohne Mängel', A.unterweisung);
 t(j(A.ibn) === 'ueberblick anlage pruefpunkte pruefung schallmessung maengel bericht plaene dokumentation', 'Inbetriebnahme: Reihenfolge nach Teil F (19.12.2026) – Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht, danach „Mehr“', A.ibn);
-t(P.ABSCHNITT_NAMEN.pruefung === 'Melder', 'Reiter „Prüfung“ heißt „Melder“', P.ABSCHNITT_NAMEN.pruefung);
+t(P.ABSCHNITT_NAMEN.pruefung === 'Melder prüfen' && P.ABSCHNITT_NAMEN.anlage === 'Anlagendaten erfassen', 'Abschnitte heißen „Anlagendaten erfassen“ und „Melder prüfen“ (30.12.2026)', P.ABSCHNITT_NAMEN.pruefung);
 t(P.abschnittZiel('ibn', 'checkliste').aktiv !== 'checkliste' && P.abschnittZiel('aufschaltung', 'checkliste').abschnitt === 'checkliste', '29.12.2026: Checkliste in der Aufschaltung, nicht in der Inbetriebnahme – alter Link öffnet den Hauptabschnitt', P.abschnittZiel('ibn', 'checkliste'));
 t(j(A.meldertausch) === 'ueberblick anlage pruefung dokumente maengel bericht', 'Meldertausch', A.meldertausch);
 t(j(A.wartung) === 'schritte dokumente maengel abschluss' && j(A.inspektion) === j(A.wartung), 'Wartung, Inspektion', A.wartung);
