@@ -8,6 +8,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 ### Vorgänge: ein Aufbau für alle Arten und auf jedem Weg (30.12.2026)
 - **Plan, Blockschaltbild und Dokument** öffnen im selben Aufbau wie der Schritt, aus dem sie kommen: Leiste und Titel des Auftrags, darunter der Kopf des Schritts. Der Abschnitt der Herkunft bleibt markiert, „← Zurück“ führt wie bisher zurück. Gilt auch für Meldertausch, Anlagenänderung, Wartung und Inspektion, laufend und abgeschlossen (`web/js/app.js`, `web/js/auftrag.js`, `web/js/rahmen.js`).
 - **Offene Punkte stehen in der Leiste:** „Prüfpunkte · 72 offen“, „Angaben · 2 offen“, erledigt „✓“. Sie zählen beim Ausfüllen mit (`web/js/auftragsnav.js`, `web/js/ibn.js`).
+- **Lesezugriff:** In laufenden Vorgängen fehlen die Knöpfe zum Ändern (z. B. „Alle offenen: Geprüft“, „Abschließen“, Unterschriften), Felder sind gesperrt, auch in der Inbetriebnahme (`web/js/kern.js`, `web/js/matrixmenue.js`).
 - **Ältere Vorgänge ohne Auftrag** haben dieselbe Leiste und denselben Kopf, „Abbrechen“ liegt dort jetzt unter „⋯“.
 - Der erste Abschnitt heißt auch in der Überschrift „Angaben“ statt „Übersicht“.
 - **Wartung und Inspektion:** Die Prüfschritte wählst du oben, wie die Prüfpunkte der Inbetriebnahme: „3/6 Melderprüfung · 48 offen“, „‹ ›“ und Fortschritt. Die dritte Spalte entfällt, die Melder-Matrix hat mehr Platz (`web/js/pruefung.js`).

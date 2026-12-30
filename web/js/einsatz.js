@@ -3,7 +3,7 @@
 // Jeder Einsatz hängt an einem Auftrag; ohne Auftrag entsteht ein interner Auftrag (IA + Jahr + Kalenderwoche + laufende Nummer).
 // Folgeschritte (Unterweisung, Abnahme, Übergabe) werden im selben Auftrag angelegt, nicht als neuer Auftrag.
 import { zeilenListe } from './folgen.js';
-import { A, UI, $, $$, esc, escz, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, bestaetigen } from './kern.js';
+import { A, UI, nurLesen, $, $$, esc, escz, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, bestaetigen } from './kern.js';
 import { internNummer } from './vorgangauftrag.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import { mehrZeilen } from './suche.js';
@@ -128,7 +128,7 @@ export function einsatzAnsicht(el, id, { eingebettet = false } = {}) {
     ${inRev(e) ? '' : `<p class="mut klein" id="es-zettel">Nachweis auf Papier: Der Abschluss braucht dann keine Unterschrift am Gerät. <label class="b klein">Foto des Zettels anhängen<input type="file" accept="image/*" hidden data-c="esZettel"></label></p>`}
     ${ed ? `<div class="abschlusszeile">${FEHLT.id === e.id && fehltVor(e).length ? `<div class="fehler" id="es-fehlt" role="alert"><b>Vor dem Abschließen fehlt noch:</b><ul>${fehltVor(e).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}<button class="b primaer" data-a="esAbschluss">Abschließen</button></div>` : ''}`;
   $$('#haupt [id^="es-"][data-k]').forEach(i => i.addEventListener('change', () => speichere('einsatz', EID, { [i.dataset.k]: i.value })));
-  if (!ed) $$('#haupt input,#haupt select,#haupt textarea').forEach(i => { i.disabled = true; });
+  if (!F.darf(1)) nurLesen(el); else if (!ed) $$('#haupt input,#haupt select,#haupt textarea').forEach(i => { i.disabled = true; });
 }
 /** Folgeschritte nach einer Errichtung (seit 1.7.0): entstehen an der Anlage und sind mit dem Auftrag verknüpft – kein neuer Auftrag */
 function folge(e) {
