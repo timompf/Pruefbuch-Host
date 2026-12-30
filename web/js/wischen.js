@@ -30,12 +30,19 @@ export function nachbar(leiste, richtung) {
   return i < 0 ? null : E[i + richtung] || null;
 }
 
-/** Nächster Eintrag auf der Seite (Wischen und Tasten „‹ ›“): zuerst durch die Schritte im Abschnitt (z. B. Prüfschritte der Wartung, Abschnitte eines Reiters der Einstellungen),
+/** Rückwärts in einen Abschnitt mit mehreren Schritten: zu seinem letzten Schritt statt zum ersten */
+function zumLetzten(e) {
+  const a = document.createElement('a'), g = e.closest('.an-gruppe'); a.href = e.getAttribute('href').replace(/[^/]+$/, e.dataset.letzter);
+  a.dataset.name = g?.classList.contains('hier') ? e.dataset.letzterName : g?.querySelector('.al-name')?.textContent || e.dataset.letzterName; return a;
+}
+
+/** Nächster Eintrag auf der Seite (Wischen und Tasten „‹ ›“): zuerst durch die Schritte im Abschnitt (Prüfschritte der Wartung und Prüfpunkte der Inbetriebnahme über die Wahl oben, Abschnitte eines Reiters der Einstellungen),
  *  erst an deren Ende weiter in der Leiste der Seite. → { eintrag, leiste } oder null */
 export function nachbarSeite(leiste, richtung) {
-  const innen = leiste?.classList.contains('auftragsnav') ? document.querySelector('#ph-inhalt .seitenmenue')
-    : leiste?.classList.contains('einstellnav') ? document.querySelector('#ein-abschnitte') : null;      // Einstellungen: erst die Abschnitte des Reiters
-  for (const l of [innen, leiste]) { const eintrag = l && nachbar(l, richtung); if (eintrag) return { eintrag, leiste: l }; }
+  const pfeil = leiste?.classList.contains('auftragsnav') && document.querySelector(`#ph-inhalt .pp-pfeil[data-richtung="${richtung}"]`);
+  if (pfeil) return { eintrag: pfeil, leiste: pfeil.parentElement };
+  const innen = leiste?.classList.contains('einstellnav') ? document.querySelector('#ein-abschnitte') : null;      // Einstellungen: erst die Abschnitte des Reiters
+  for (const l of [innen, leiste]) { const eintrag = l && nachbar(l, richtung); if (eintrag) return { eintrag: richtung < 0 && eintrag.dataset.letzter ? zumLetzten(eintrag) : eintrag, leiste: l }; }
   return null;
 }
 

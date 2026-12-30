@@ -3,7 +3,7 @@ Akkutausch- und Meldertausch-Mangel, EMA mit Melderangaben und Übertragungsger�
 Aufruf: python tests/browser_pruefung2.py http://localhost:8093   (Server mit leerem Datenordner)"""
 import sys, re, time, os
 from playwright.sync_api import sync_playwright, expect
-from vorgang_hilfe import unterschrift_spaeter, beispielbestand   # 16.12.2026 (2.8)
+from vorgang_hilfe import unterschrift_spaeter, beispielbestand, pruefschritt   # 16.12.2026 (2.8)
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8093"
 BSP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten")
@@ -49,19 +49,19 @@ with sync_playwright() as p:
 
     # Prüfung 1: Q4, Melderprüfung zeigt übernommene Prüfmarken Q1
     pg.goto(URL + "/#/anlage/a1"); pg.click("#an-haupt"); ok(pg)
-    pg.click(".seitenmenue >> text=Melderprüfung")
+    pruefschritt(pg, "Melderprüfung")
     expect(pg.locator('[data-k="1/1"]')).to_have_class(re.compile("frueher"))
     expect(pg.locator('[data-k="1/1"] .mzn')).to_have_text("1Q1")      # seit 13.12.2026: Symbol des Meldertyps, darunter Nummer und Stand
     expect(pg.locator('[data-k="1/1"] .mzs svg')).to_have_count(1)
     # ÜE: Abmeldung ohne Zustimmung → Hinweis
-    pg.click(".seitenmenue >> text=Kopfdaten")
+    pruefschritt(pg, "Kopfdaten")
     pg.click("text=＋ Ab- und Anmeldung")
     expect(pg.locator("#kopfplaus", has_text="Zustimmung des Betreibers")).to_be_visible()
     pg.locator('[data-c="prUeZust"]').check(); time.sleep(0.4)
     expect(pg.locator("#kopfplaus", has_text="Zustimmung des Betreibers")).to_have_count(0)
     pg.locator('[data-c="prUeOhne"]').check(); time.sleep(0.3)
     # Prüfpunkt FBF erneut Defekt (übernommener Mangel m2 ist noch offen → kein zweiter)
-    pg.click(".seitenmenue >> text=Prüfpunkte")
+    pruefschritt(pg, "Prüfpunkte")
     fbf = pg.locator(".punkt", has=pg.locator(".pname", has_text=re.compile(r"^FBF")))
     fbf.locator("select").select_option("Defekt")
     abschluss_oeffnen(pg)
@@ -99,7 +99,7 @@ with sync_playwright() as p:
     pg.click(".unterreiter >> text=Übertragungsgerät"); pg.click("text=＋ Übertragungsgerät")
     d = pg.locator("dialog[open]"); d.locator("#f-hersteller").fill("Telenot"); d.locator("#f-typ").fill("ComXline 1516"); ok(pg)
     pg.click("#an-haupt"); ok(pg)
-    expect(pg.locator(".seitenmenue", has_text="Melderprüfung")).to_be_visible()
+    expect(pg.locator("#pp-abschnitt option", has_text="Melderprüfung")).to_have_count(1)
     expect(pg.locator("text=Ab- und Anmeldung der Übertragungseinrichtung")).to_be_visible()   # ÜE wegen Übertragungsgerät
     expect(pg.locator("label", has_text="Manuell abzuschaltende Steuerungen")).to_be_visible()  # Kopffelder der EMA
     pg.screenshot(path="/tmp/sb_ema.png")

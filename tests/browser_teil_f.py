@@ -161,7 +161,7 @@ try:
 
         # ---------- F7: Reihenfolge der Reiter
         # Navigationsleiste links (20.12.2026, gewollte Änderung): kein „Mehr“ – die Nebenabschnitte stehen grau unter einem Trennstrich
-        R = pg.eval_on_selector_all("#ph-abschnitte a:not(.neben)", TEXTE)
+        R = pg.eval_on_selector_all("#ph-abschnitte a:not(.neben)", "l => l.map(a => a.firstChild.textContent.trim())")
         L.pruefe(R == ["Angaben", "Anlage", "Prüfpunkte", "Melder", "Schallmessung", "Mängel", "Bericht"], "Reiter: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Bericht", R)
         M = pg.eval_on_selector_all("#ph-abschnitte a.neben", TEXTE)
         L.pruefe(M == ["Pläne", "Dokumentation"] and pg.locator("#ph-abschnitte hr.an-trenner").count() == 1, "unter dem Trennstrich: Pläne · Dokumentation (Notizen seit 29.12.2026 beim Auftrag)", M)

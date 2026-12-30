@@ -1,7 +1,7 @@
 // BMA Servicebuch – Wartung / Inspektion: Kopfdaten (mit Ab- und Anmeldung der ÜE), offene Mängel, Prüfpunkte, Melderprüfung
 // (Melder-Matrix, Mithören der Schnittstelle, Import geprüfter Melder, Ereignisabgleich), Netzteile, Steuergruppen, Geräte, Abschluss
 import { folgenHtml, zeilenListe } from './folgen.js';
-import { A, UI, $, $$, esc, escz, zeilenFeld, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, quartalVon, mehrzahl, komma, zahl, sha256, bereiche, unterschriftFeld, combobox, bestaetigen } from './kern.js';
+import { A, UI, nurLesen, $, $$, esc, escz, zeilenFeld, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, quartalVon, mehrzahl, komma, zahl, sha256, bereiche, unterschriftFeld, combobox, bestaetigen } from './kern.js';
 import { inZukunft, mangelWiderspruch } from './angaben.js';
 import * as PERG from './pruefergebnis.js';
 import * as RF from './reihenfolge.js';
@@ -25,7 +25,9 @@ import * as MX from './meldermatrix.js';
 import * as SA from './steuerarten.js';
 import * as SMX from './steuermatrix.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revName, revNr, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
-import { zeitenFuer, voKnopf, startenBeimAnlegen, vorgangBeenden, vorgangAlleBeenden, internerAuftragFertig, termineZeile, termineErledigen } from './vorortui.js';
+import { zeitenFuer, startenBeimAnlegen, vorgangBeenden, vorgangAlleBeenden, internerAuftragFertig, termineZeile, termineErledigen } from './vorortui.js';
+
+import { abschnittWahl, wahlGetroffen, wahlFokus, wahlNachfuehren, leisteNachfuehren } from './auftragsnav.js';
 
 let PID = '';
 const ART = () => F.listen().art;
@@ -91,46 +93,61 @@ A.prVerwaistBeenden = async () => {
   if (!await frage('Prüfung beenden', 'Die Prüfung ohne Anlage als „abgebrochen“ beenden?', 'Beenden')) return;
   speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: 'Anlage gelöscht', zeit: jetztIso(), von: S.benutzer.name } }); location.hash = '#/';
 };
-/** Knöpfe der laufenden Prüfung (Seite und Phasenkopf des Auftrags) */
-export function pruefungKnoepfe(p, kopf = false) { PID = p.id; const ab = F.darf(1) && !inRev(p);
-  return `${kopf ? '' : voKnopf('pruefung', p.id)}<button class="b" data-a="prVorschau">Protokoll ansehen</button>${!ab ? '' : kopf ? '<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="prAbbrechen">Prüfung abbrechen</a></div></details>' : '<button class="b gefahr" data-a="prAbbrechen">Prüfung abbrechen</button>'}`; }
-export function pruefungAnsicht(el, id, schritt, { eingebettet = false, eigen = null } = {}) {   // eigen: Plan, Blockschaltbild oder Dokument im Rahmen der Wartung (Liste 13.12.2026)
+/** Knöpfe der laufenden Prüfung (Kopf des Schritts) */
+export function pruefungKnoepfe(p) { PID = p.id; const ab = F.darf(1) && !inRev(p);
+  return `<button class="b" data-a="prVorschau">Protokoll ansehen</button>${ab ? '<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="prAbbrechen">Prüfung abbrechen</a></div></details>' : ''}`; }
+/** Prüfschritte im Schritt des Auftrags (auftrag.js zeichnet Leiste und Kopf; die eigenständige Seite entfiel am 30.12.2026) */
+export function pruefungAnsicht(el, id, schritt) {
   const p = hol(id); PID = id;
   if (!p) { el.innerHTML = '<h1>Prüfung nicht gefunden</h1>'; return; }
   const a = hol(p.anlage);
   if (!a) return verwaist(el, p);
-  if (p.status !== 'laufend') return abgeschlossenAnsicht(el, p, a, eingebettet);
-  const L = schritte(p, a), akt = L.find(s => s[0] === schritt) ? schritt : L[0][0], ix = L.findIndex(s => s[0] === akt);
-  const nurLesen = !F.darf(1);
-  const M = eingebettet ? L.filter(s => s[0] !== 'maengel' && s[0] !== 'abschluss') : L, ix2 = M.findIndex(s => s[0] === akt);   // im Auftrag: Mängel und Abschluss sind Abschnitte der Phase (Spec 2026-12-11, B2)
-  el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a> › ${esc(p.art)} Q${p.quartal}/${p.jahr}</p>
-    <div class="titelzeile"><h1>${esc(p.art)} <small class="mut">Q${p.quartal}/${p.jahr} · ${esc(F.anlageTitel(a, true))}</small></h1><div class="knopfreihe">${pruefungKnoepfe(p)}</div></div>`}
-    ${revZeile('pruefung', p)}<div class="seitenlayout"><nav class="seitenmenue" aria-label="Schritte">${(M.some(s => s[0] === akt) ? M : []).map(([k, n], i) => `<a href="#/pruefung/${id}/${k}" class="${k === akt ? 'aktiv' : ''}">${i + 1}. ${n}<span class="stand">${standText(p, a, k)}</span></a>`).join('')}</nav>
-    <section class="inhalt" id="pinhalt"></section></div>
-    ${eigen ? '' : `<div class="weiterleiste">${ix2 > 0 ? `<a class="b" href="#/pruefung/${id}/${M[ix2 - 1][0]}">← Zurück</a>` : '<span></span>'}${ix2 >= 0 && ix2 < M.length - 1 ? `<a class="b primaer" href="#/pruefung/${id}/${M[ix2 + 1][0]}">Weiter →</a>` : ''}</div>`}`;
+  if (p.status !== 'laufend') return abgeschlossenAnsicht(el, p, a);
+  const L = schritte(p, a), akt = L.find(s => s[0] === schritt) ? schritt : L[0][0];
+  const M = L.filter(s => s[0] !== 'maengel' && s[0] !== 'abschluss'), ix2 = M.findIndex(s => s[0] === akt);   // im Auftrag: Mängel und Abschluss sind Abschnitte der Phase (Spec 2026-12-11, B2)
+  el.innerHTML = `${revZeile('pruefung', p)}${ix2 >= 0 ? abschnittWahl({ M: M.map(([k, n]) => [k, n, offenZahl(p, a, k)]), ix: ix2, id, basis: `#/pruefung/${id}`, aktion: 'prSchritt', label: 'Prüfschritt', stand: schritteStand(p, a), wort: 'erledigt' }) : ''}
+    <section class="inhalt voll" id="pinhalt"></section>
+    <div class="weiterleiste">${ix2 > 0 ? `<a class="b" href="#/pruefung/${id}/${M[ix2 - 1][0]}">← Zurück</a>` : '<span></span>'}${ix2 >= 0 && ix2 < M.length - 1 ? `<a class="b primaer" href="#/pruefung/${id}/${M[ix2 + 1][0]}">Weiter →</a>` : ''}</div>`;
   const c = $('#pinhalt');
-  if (eigen) return eigen(c, p, a);
   ({ kopf, maengel, punkte, melder, netz, steuer, bau, geraete, abschluss }[akt])(c, p, a);
-  if (nurLesen) $$('#pinhalt input,#pinhalt select,#pinhalt textarea,#pinhalt button.mz').forEach(x => { x.disabled = true; });
+  wahlFokus(el);
+  if (!F.darf(1)) nurLesen(c);
 }
-function standText(p, a, k) {
-  const n = offenZahl(p, a, k);
-  return n === null ? '' : n ? ` · ${n} offen` : ' ✓';
-}
-function offenZahl(p, a, k) {
-  if (k === 'punkte') return F.bloecke(a, p.art, { p }).flatMap(b => b.punkte).filter(x => !p.punkte?.[x.id]?.e).length;
-  if (k === 'melder') { if (!pflichtMelder(p)) return null; const E = melderErg(p), js = F.jahresStand(a.id, p.jahr, p.id); return F.melderVon(a).filter(m => !E[m.key]?.e && !js.has(m.key)).length; }
-  if (k === 'netz') return (a.netz || []).filter(n => !['ul', 'ua', 'ir', 'ia', 'temp'].every(f => String(p.netz?.[n.id]?.[f] ?? '').trim())).length;
-  if (k === 'bau') return (a.bereiche || []).filter(b => !p.bau?.[b.id]?.e).length;
-  if (k === 'steuer') return (a.steuer || []).filter(s => !F.steuerGesamt(s, p.steuer?.[s.id] || {})).length;
-  if (k === 'geraete') return geraeteZeilen(a).filter(r => !p.geraete?.[r.key]?.e).length;
-  if (k === 'kopf') return ['gruppen', 'zaehler'].filter(f => !String(p.kopf?.[f] ?? '').trim()).length + (F.ueDa(a) && !p.ue?.ohne && !((p.ueab || []).length && p.ue?.ersatz) ? 1 : 0) + zusatzFelder(a, 'kopf').filter(([k2]) => !String(p.zusatz?.[k2] ?? '').trim()).length;
-  if (k === 'maengel') return null;
+A.prSchritt = el => { wahlGetroffen(el); location.hash = `#/pruefung/${el.dataset.id}/${el.value}`; };
+/** Punkte eines Prüfschritts: { alle, offen }; null: zählt nicht (Mängel, Abschluss, Melder vor dem letzten Termin des Jahres) */
+function zaehlung(p, a, k) {
+  const z = (L, fertig) => ({ alle: L.length, offen: L.filter(x => !fertig(x)).length }), da = w => String(w ?? '').trim();
+  if (k === 'punkte') return z(F.bloecke(a, p.art, { p }).flatMap(b => b.punkte), x => p.punkte?.[x.id]?.e);
+  if (k === 'melder') { if (!pflichtMelder(p)) return null; const E = melderErg(p), js = F.jahresStand(a.id, p.jahr, p.id); return z(F.melderVon(a), m => E[m.key]?.e || js.has(m.key)); }
+  if (k === 'netz') return z(a.netz || [], n => ['ul', 'ua', 'ir', 'ia', 'temp'].every(f => da(p.netz?.[n.id]?.[f])));
+  if (k === 'bau') return z(a.bereiche || [], b => p.bau?.[b.id]?.e);
+  if (k === 'steuer') return z(a.steuer || [], s => F.steuerGesamt(s, p.steuer?.[s.id] || {}));
+  if (k === 'geraete') return z(geraeteZeilen(a), r => p.geraete?.[r.key]?.e);
+  if (k === 'kopf') return z([...['gruppen', 'zaehler'].map(f => da(p.kopf?.[f])), ...(F.ueDa(a) ? [p.ue?.ohne || ((p.ueab || []).length && p.ue?.ersatz)] : []), ...zusatzFelder(a, 'kopf').map(([k2]) => da(p.zusatz?.[k2]))], x => x);
   return null;
+}
+const offenZahl = (p, a, k) => zaehlung(p, a, k)?.offen ?? null;
+/** Summe über alle Prüfschritte (Fortschritt oben, Zahl in der Auftragsleiste) */
+function schritteStand(p, a) {
+  const S_ = { alle: 0, offen: 0 };
+  for (const [k] of schritte(p, a)) { const z = zaehlung(p, a, k); if (z) { S_.alle += z.alle; S_.offen += z.offen; } }
+  return S_;
+}
+/** fehlende Angaben im Abschluss */
+const abschlussOffen = (p, a) => [...(p.zustand ? [] : ['Anlagenzustand']), ...zusatzFelder(a, 'abschluss').filter(([k]) => !String(p.zusatz?.[k] ?? '').trim()).map(x => x[1])];
+/** Offene Punkte eines Abschnitts der Auftragsleiste (Schlüssel aus phasen.js); null: zählt nicht */
+export const offenImAbschnitt = (p, a, k) => k === 'schritte' ? schritteStand(p, a).offen : k === 'abschluss' ? abschlussOffen(p, a).length : null;
+/** Zahlen in Leiste und Auswahl nach einer Eingabe nachführen, ohne die Seite neu zu zeichnen */
+function standNachfuehren() {
+  const p = hol(PID), a = p && hol(p.anlage); if (!a || p.status !== 'laufend') return;
+  leisteNachfuehren($('#ph-abschnitte'), k => offenImAbschnitt(p, a, k));
+  wahlNachfuehren($('.pp-wahl'), k => offenZahl(p, a, k), schritteStand(p, a), 'erledigt');
+  const Z = $$('#pinhalt [data-block]'); if (Z.length) F.bloecke(a, p.art, { p }).forEach((b, i) => { if (Z[i]) Z[i].textContent = `${b.punkte.filter(x => p.punkte?.[x.id]?.e).length}/${b.punkte.length}`; });
+  const o = $('#noch-offen'); if (o) o.outerHTML = nochOffen(luecken(p, a));
 }
 /** Im 4. Quartal bzw. bei einer Jahreswartung (letzte Soll-Wartung des Jahres) muss jeder Melder einmal im Jahr geprüft sein */
 function pflichtMelder(p) { const a = hol(p.anlage), soll = (a.soll || [true, true, true, true]); const letztes = soll.lastIndexOf(true) + 1; return +p.quartal >= (letztes || 4); }
-const setze = (felder) => speichere('pruefung', PID, felder);
+const setze = (felder) => { const r = speichere('pruefung', PID, felder); standNachfuehren(); return r; };
 /** Zusatzfelder der Prüfung aus dem Katalog (EMA: Kopf und Abschluss, SAA/SIBE: Messwerte bei den Prüfpunkten) */
 export function zusatzFelder(a, bereich) {
   const l = F.typInfo(a.typ).felder.filter(f => f.bereich === bereich).map(f => [f.id, f.name, f.art === 'zahl' ? 'zahl' : f.art === 'textlang' ? 'textlang' : f.art === 'wahl' ? 'wahl' : f.art === 'janein' ? 'janein' : 'text', { werte: f.werte }]);
@@ -225,7 +242,7 @@ function punkte(c, p, a) {
   const B = F.bloecke(a, p.art, { p }), E = p.punkte || {}, W = F.listen().punkt, H = F.KAT.herkunft;
   const ausgeblendet = F.typInfo(a.typ).bloecke.flatMap(b => b.punkte).length - F.bloecke(a, p.art, { alle: true }).flatMap(b => b.punkte).length;   // nicht vorhandene stehen darunter mit Grund
   c.innerHTML = `<h2>Prüfpunkte</h2>
-    ${B.map((b, bi) => `<details class="block" open><summary>${esc(b.titel)} <span class="mut">${b.punkte.filter(x => E[x.id]?.e).length}/${b.punkte.length}</span></summary>
+    ${B.map((b, bi) => `<details class="block" open><summary>${esc(b.titel)} <span class="mut" data-block="${bi}">${b.punkte.filter(x => E[x.id]?.e).length}/${b.punkte.length}</span></summary>
       <div class="punkte">${b.punkte.map(x => { const e = E[x.id] || {}, m = F.KAT.mangelstatus.includes(e.e);
         return `<div class="punkt ${m ? 'mangel' : e.e ? 'ok' : ''}"><div class="pname">${esc(x.n)}${x.nur ? ` <span class="marke grau">${esc(F.KAT.nurText[x.nur] || '')}</span>` : ''}${x.h && x.h !== 'T' ? ` <span class="herkunft" title="${esc(H[x.h] || '')}">${esc(x.h)}</span>` : ''}${artikelZuPunkt(x.id).length ? ` <button class="b mini imtext wikiknopf" data-a="wkZeigen" data-p="${x.id}" title="Wissen zu diesem Prüfpunkt im Wiki" aria-label="Wiki">📖</button>` : ''}${x.hin ? `<small class="mut">${esc(x.hin)}</small>` : ''}${p['pe_' + x.id] && !e.e ? `<button class="b mini imtext" data-a="prAusblenden" data-id="${x.id}">doch ausblenden</button>` : ''}</div>
         <select data-c="prPunkt" data-id="${x.id}" aria-label="Ergebnis: ${esc(x.n)}"><option value="">– offen –</option>${W.map(w => `<option ${e.e === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>
@@ -528,9 +545,8 @@ export function abgleich(p, a, toleranz = 120) {
 function luecken(p, a) {
   const l = [];
   for (const [k, n] of schritte(p, a)) { const z = offenZahl(p, a, k); if (z) l.push(`${n}: ${z} offen`); }
-  if (!p.zustand) l.push('Abschluss: Anlagenzustand');
   if (!(p.tage || []).length) l.push('Kopfdaten: Wartungstag');
-  for (const [k2, n] of zusatzFelder(a, 'abschluss')) if (!String(p.zusatz?.[k2] ?? '').trim()) l.push('Abschluss: ' + n);
+  l.push(...abschlussOffen(p, a).map(n => 'Abschluss: ' + n));
   return l;
 }
 /** Lücken für die Rückfrage: „Kopfdaten (3), Prüfpunkte (53)“; Einzelnes (z. B. Anlagenzustand) im Wortlaut */
@@ -559,6 +575,7 @@ export function abschlussHinweise(p, a) {
   if (F.ueDa(a) && !p.ue?.ohne && (p.ueab || []).some(z => !z.an)) h.push('Die ÜE ist noch nicht wieder angemeldet.');
   return h;
 }
+const nochOffen = l => l.length ? `<div class="hinweis" id="noch-offen"><b>Noch offen:</b><ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>Der Termin kann trotzdem beendet werden; offene Punkte stehen im Protokoll.</div>` : '<p class="ok" id="noch-offen">Alle Punkte sind ausgefüllt.</p>';
 function abschluss(c, p, a) {
   const l = luecken(p, a), ab = abgleich(p, a);
   const w = { umgebung: p.texte?.umgebung, ueberwachung: p.texte?.ueberwachung, nutzung: p.texte?.nutzung, notiz: p.texte?.notiz, maengel: p.texte?.maengel, zustand: p.zustand };
@@ -573,7 +590,7 @@ function abschluss(c, p, a) {
       <p class="mut klein">Fehlt zu einem Melder das Ereignis, ist er nicht automatisch falsch geprüft.</p>` : ''}
     <h3>${inRev(p) ? `Unterschriften zur Revision ${revName(revNr(p))} (Techniker ist Pflicht)` : 'Unterschriften (freiwillig)'}</h3><div class="sigs">${['techniker', 'betreiber'].map(r => `<div class="sig">${p.unterschriften?.[r] && !sigAlt(p, p.unterschriften[r]) ? `${sigHtml(p.unterschriften[r])}<small>${esc(p.unterschriften[r].name)} · ${esc(p.unterschriften[r].ts)}</small>` : '<div class="sigleer"></div>'}
       <button class="b klein" data-a="prSign" data-r="${r}">${r === 'techniker' ? 'Techniker' : 'Betreiber'} unterschreibt</button></div>`).join('')}</div>
-    ${l.length ? `<div class="hinweis"><b>Noch offen:</b><ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>Der Termin kann trotzdem beendet werden; offene Punkte stehen im Protokoll.</div>` : '<p class="ok">Alle Punkte sind ausgefüllt.</p>'}
+    ${nochOffen(l)}
     <div class="abschlusszeile"><button class="b primaer" data-a="prAbschliessen">Prüfung abschließen</button></div>`;
   $$('#absf [data-k]').forEach(i => i.addEventListener('change', () => {
     if (i.dataset.k === 'zustand') { setze({ zustand: i.value }); UI.neuZeichnen(); } else setze({ texte: { ...(hol(PID).texte || {}), [i.dataset.k]: i.value } });
@@ -681,16 +698,13 @@ export async function pruefprotokollAblegen(pid, { notiz = '', id: festeId = nul
 A.prProtokollAuf = async () => { const d = pruefprotokollVon(PID); if (d) location.hash = (await import('./dokumenteditor.js')).dokLink(d.id); };
 
 // ---------------------------------------------------------------- abgeschlossen / storniert
-/** Knöpfe einer abgeschlossenen Prüfung (Seite und Phasenkopf des Auftrags) */
+/** Knöpfe einer abgeschlossenen Prüfung (Kopf des Schritts) */
 export function abgeschlossenKnoepfe(p) { PID = p.id; return `<button class="b primaer" data-a="prDruck"${protokollSperre(p)}>Drucken / PDF</button><button class="b" data-a="mailProtokoll" data-art="pruefung" data-id="${p.id}"${protokollSperre(p)}>Per E-Mail …</button>${revKnopf('pruefung', p)}${F.darf(2) && !p.storno && !p.importiert && p.status === 'abgeschlossen' ? '<button class="b gefahr" data-a="prStorno">Stornieren</button>' : ''}`; }
-function abgeschlossenAnsicht(el, p, a, eingebettet = false) {
-  el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}/pruefungen">${esc(F.anlageTitel(a))}</a> › Protokoll</p>
-    <div class="titelzeile"><h1>${esc(p.art)} ${p.quartal ? `Q${p.quartal}/${p.jahr}` : ''} <small class="mut">${de(p.datum)}</small></h1>
-    <div class="knopfreihe">${abgeschlossenKnoepfe(p)}</div></div>`}
-    ${revFassungen('pruefung', p)}${protokollNeuHinweis(p)}
+function abgeschlossenAnsicht(el, p, a) {
+  el.innerHTML = `${revFassungen('pruefung', p)}${protokollNeuHinweis(p)}
     ${p.storno ? `<p class="hinweis">Storniert am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</p>` : ''}
     ${p.status === 'abgebrochen' ? `<p class="hinweis">Abgebrochen am ${de(p.abgebrochen?.zeit)} von ${esc(p.abgebrochen?.von || '')}: ${esc(p.abgebrochen?.grund || '')}. Der Stand ist nur zur Ansicht und zählt nicht.</p>` : ''}
-    ${eingebettet ? '' : zeitenFuer('pruefung', p.id, true)}
+    ${hol(p.auftrag || '') ? '' : zeitenFuer('pruefung', p.id, true)}
     <iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
   const d = p.status !== 'abgeschlossen' ? null : pruefprotokollVon(p.id), f = $('iframe.protokoll');
   if (d && f) {   // Lastenheft 16.12.2026 (2.8): Protokoll ist das Dokument

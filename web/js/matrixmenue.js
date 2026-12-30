@@ -16,7 +16,7 @@ const ENTWURF = [['umbau', 'in Inbetriebnahme holen (in Umbau)'], ['getauscht', 
 const kontext = () => { const [seite, id, reiter] = (location.hash.replace(/^#\/?/, '') || '').split('/').map(x => (x || '').split('?')[0]);
   if (seite === 'auftrag' && (reiter || '').startsWith('phase-')) { const pid = reiter.slice(6), p = hol(pid); return { seite: p && F.ibnArt(p.art) ? 'ibn' : 'pruefung', pid, p }; }
   return { seite, pid: id, p: hol(id) }; };
-const pruefbar = (p, el) => !!p?.anlage && p.status === 'laufend' && !!el.closest('#pr-matrix, #ip-matrix');
+const pruefbar = (p, el) => F.darf(1) && !!p?.anlage && p.status === 'laufend' && !!el.closest('#pr-matrix, #ip-matrix');
 function menueZu(fokus = false) { const m = document.querySelector('.kontextmenue'); if (!m) return; m.remove(); if (fokus) zurueck?.focus?.(); zurueck = null; }
 function zeigen(html, daten, el, x, y) {
   menueZu();
@@ -37,7 +37,7 @@ function menueAuf(el, x, y) {
   }
   if (!p?.anlage) return false;
   if (el.closest('#ia-matrix')) {   // Entwurf der Inbetriebnahme (Antwort vom 13.12.2026): Stand des Melders statt Prüfergebnis
-    if (p.status !== 'laufend') return false;
+    if (p.status !== 'laufend' || !F.darf(1)) return false;
     const st = el.dataset.status;
     if (st === 'neu') h += '<small class="mut bem">neuer Melder – bearbeiten über „Melder bearbeiten“</small>';
     else h += ENTWURF.map(([v, t]) => punkt('s:' + v, t, { an: st === v, aus: v === 'bestand' && st === 'entfaellt' })).join('');
@@ -50,14 +50,14 @@ function menueAuf(el, x, y) {
       + (seite === 'ibn' ? '' : punkt('e:np', '– nicht prüfpflichtig', { an: cur === 'np' })) + punkt('e:', '○ offen (zurücksetzen)', { an: !cur }) + punkt('erg', '✎ Ergebnis eingeben …') + (cur ? '<hr>' + punkt('rb', '✔ Reihenfolge bestätigt') + punkt('rbbis', '✔ Alle bis hier bestätigen') : '')
       + '<hr>' + punkt('bem', cur === 'mangel' ? 'Mangel beschreiben …' : e.bem ? 'Bemerkung ändern …' : 'Bemerkung …', { aus: !cur }) + (e.bem ? `<small class="mut bem">${escz(e.bem)}</small>` : '') + '<hr>';
     h += punkt('plan', 'Auf Plan zeigen') + punkt('notiz', 'Notiz');
-  } else h += punkt('plan', 'Auf Plan zeigen') + punkt('mangel', 'Mangel') + punkt('notiz', 'Notiz');
+  } else h += punkt('plan', 'Auf Plan zeigen') + (F.darf(1) ? punkt('mangel', 'Mangel') + punkt('notiz', 'Notiz') : '');
   zeigen(h, { k }, el, x, y); return true;
 }
 function gruppenMenue(el, x, y) {
   const z = el.closest('.mzeile'), mg = z?.dataset.mg, { seite, p } = kontext();
   if (mg && el.closest('#at-matrix')) { if (seite !== 'anlage' || !F.darf(1)) return false; const n = $$('.mz[data-k]', z).length;
     zeigen(`<small class="mut kopf">MG ${esc(mg)} · ${n} Melder</small>${punkt('ag:bearb', 'Bearbeiten …')}${punkt('ag:melder', 'Einzelne Melder …')}<hr>${punkt('ag:weg', 'Löschen …')}`, { mg }, el, x, y); return true; }
-  if (mg && el.closest('#ia-matrix') && p?.status === 'laufend') { const n = $$('.mz[data-k]', z).length;
+  if (mg && el.closest('#ia-matrix') && F.darf(1) && p?.status === 'laufend') { const n = $$('.mz[data-k]', z).length;
     zeigen(`<small class="mut kopf">MG ${esc(mg)} · ${n} Melder (ganze Gruppe)</small>${ENTWURF.map(([v, t]) => punkt('gs:' + v, t)).join('')}`, { mg }, el, x, y); return true; }
   if (!mg || !pruefbar(p, el)) return false;
   const n = $$('.mz[data-k]', z).length, t = z.querySelector('.mkopf small')?.textContent || '';

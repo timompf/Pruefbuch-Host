@@ -55,11 +55,11 @@ const TEILE = {
     const K = PH.kennzahlen({ auftragId: au.id, phasenIds: [ph.id], buchungen: B, aufgaben: AU, dokumente: liste('dokument', () => true), maengel: liste('mangel', () => true), heute: heute(), offen: F.istOffen });
     const T = liste('termin', t => t.vorgang === ph.id).sort((x, y) => String(x.datum || '').localeCompare(String(y.datum || '')));
     const offen = AU.filter(x => !x.erledigt);
-    const basis = `#/auftrag/${au.id}/phase-${ph.id}`, gibt = x => ['zeiten', 'material', 'aufgaben'].includes(x) ? `#/auftrag/${au.id}/${x}/${ph.id}` : (PH.ABSCHNITTE[ph.art] || []).includes(x) ? `${basis}/${x}` : '';   // 1.0b: am Auftrag, gefiltert auf die Phase
+    const basis = `#/auftrag/${au.id}/phase-${ph.id}`, gibt = x => ['zeiten', 'material', 'aufgaben'].includes(x) ? (au.id === '-' ? '' : `#/auftrag/${au.id}/${x}/${ph.id}`) : (PH.ABSCHNITTE[ph.art] || []).includes(x) ? `${basis}/${x}` : '';   // ohne geladenen Auftrag kein Verweis; 1.0b: am Auftrag, gefiltert auf die Phase
     d.innerHTML = `${kennzahlZeile('ph-kennzahlen', [['stunden', komma(K.stunden, 2), 'h', 'h', gibt('zeiten')], ['material', K.positionen, 'Material', 'Material', gibt('material')], ['aufgaben', K.aufgabenOffen, 'Aufgabe offen', 'Aufgaben offen', gibt('aufgaben')],
       ...(K.aufgabenUeberfaellig ? [['ueberfaellig', K.aufgabenUeberfaellig, 'überfällig', 'überfällig', gibt('aufgaben'), true]] : []), ['maengel', K.maengelOffen, 'Mangel offen', 'Mängel offen', gibt('maengel'), true]])}
       <div class="karte" id="ph-naechstes"><h3>Als Nächstes</h3>${(() => { const TT = T.filter(t => !t.erledigt).slice(0, 3), AA = offen.slice(0, 5);
-        return TT.length || AA.length ? `<ul class="schlicht">${TT.map(t => `<li>📅 ${de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''} · ${esc(t.art || '')}${t.notiz ? ` <small class="mut">${escz(t.notiz)}</small>` : ''}</li>`).join('')}${AA.map(x => `<li>☐ ${esc(x.titel)}${x.frist ? ` <small class="${x.frist < heute() ? 'rot' : 'mut'}">bis ${de(x.frist)}</small>` : ''}</li>`).join('')}</ul>${offen.length > 5 ? `<p class="klein"><a href="#/auftrag/${esc(au.id)}/phase-${esc(ph.id)}/aufgaben">alle ${offen.length} Aufgaben</a></p>` : ''}` : '<p class="leer">Nichts geplant.</p>'; })()}</div>
+        return TT.length || AA.length ? `<ul class="schlicht">${TT.map(t => `<li>📅 ${de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''} · ${esc(t.art || '')}${t.notiz ? ` <small class="mut">${escz(t.notiz)}</small>` : ''}</li>`).join('')}${AA.map(x => `<li>☐ ${esc(x.titel)}${x.frist ? ` <small class="${x.frist < heute() ? 'rot' : 'mut'}">bis ${de(x.frist)}</small>` : ''}</li>`).join('')}</ul>${offen.length > 5 && au.id !== '-' ? `<p class="klein"><a href="#/auftrag/${esc(au.id)}/phase-${esc(ph.id)}/aufgaben">alle ${offen.length} Aufgaben</a></p>` : ''}` : '<p class="leer">Nichts geplant.</p>'; })()}</div>
       ${(() => { const PL = PLAENE(au); return PL.length ? `<div class="karte" id="ph-plaene"><h3>Pläne mit den Ebenen dieses Schritts</h3><ul class="schlicht">${PL.map(p => `<li><a href="#/plan/${esc(p.id)}?vorgang=${esc(ph.id)}&zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/phase-' + ph.id)}">${esc(p.name)}</a></li>`).join('')}</ul></div>` : ''; })()}`;
   },
   async dokumente(d, au, ph) {
@@ -159,6 +159,7 @@ function tabKopf(v, ph, c, ed) {
 function voraussetzungen(ph) {
   const p = hol(ph.id); if (ph.art !== 'aufschaltung' || ckListe(ph) !== 'ibn') return '';
   if (!p?.auftrag) return `<fieldset class="ck-gruppe" id="ck-voraus"><legend>Voraussetzungen aus anderen Vorgängen</legend><p class="mut klein">Ohne Auftrag – die Einweisung bitte im Betriebsbuch nachweisen.</p></fieldset>`;
+  if (!hol(p.auftrag)) return `<fieldset class="ck-gruppe" id="ck-voraus"><legend>Voraussetzungen aus anderen Vorgängen</legend><p class="mut klein">Der Auftrag ist auf diesem Gerät nicht geladen. Ob die Einweisung erledigt ist, steht dort.</p></fieldset>`;
   const U = liste('einsatz', e => e.auftrag === p.auftrag && e.art === 'unterweisung' && !e.geloescht);
   const fertig = U.find(e => e.status === 'abgeschlossen'), u = fertig || U[0];
   const st = fertig ? '<span class="marke gruen">abgeschlossen ✓</span>' : u ? '<span class="marke blau">offen</span>' : '<span class="marke rot">fehlt</span>';

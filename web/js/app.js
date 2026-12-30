@@ -5,7 +5,7 @@ import * as AG from './angaben.js';
 import * as SP from './speicher.js';
 import { restzeit, fehlversucheZeigen, browserBekannt } from './anmeldeschutz.js';
 import { chipZustand, chipEingang } from './chipstand.js';
-import { herkunftLesen } from './rahmen.js';
+import { herkunftLesen, vorgangsOrt } from './rahmen.js';
 import { wahlFeld, waehle, setze as wahlSetzen } from './suchwahl.js';
 import { kundeAnsicht } from './kunde.js';
 import { beschriften } from './karten.js';      // Listen am Handy als Karten (seit 1.5.3)
@@ -30,15 +30,13 @@ import { auftragSeite, phasenVon, ketteVon, standMarke, ablaufstandVon, fristMar
 import { schrittZiel } from './auftragsnav.js';
 import { aktuellerSchritt } from './heute.js';
 import { planAnsicht } from './planeditor.js';
-/** Rahmen der Herkunft (Liste 13.12.2026): zeichnet Kopf und Seitenmenü der Inbetriebnahme bzw. der Anlage und liefert den Bereich für den Inhalt.
- *  h = herkunft(...) aus rahmen.js; reiter = aktiver Reiter der Anlage, wenn die Herkunft kein Reiter der Inbetriebnahme ist. */
+/** Rahmen der Herkunft (Liste 13.12.2026; ein Aufbau für jeden Weg seit 30.12.2026): zeichnet Kopf und Leiste der Stelle, von der Plan, Blockschaltbild oder
+ *  Dokument geöffnet wurden, und liefert den Bereich für den Inhalt. Vorgänge stehen immer im Rahmen ihres Auftrags (rahmen.js › vorgangsOrt), sonst zeigt der Rahmen die Anlage.
+ *  h = herkunft(...) aus rahmen.js; reiter = aktiver Reiter, wenn die Herkunft keinen nennt. */
 function rahmenFuer(el, h, reiter) {
-  let c = el; const nimm = x => { c = x; }, v = h.art === 'ibn' ? hol(h.id) : null;
-  const w = h.art === 'pruefung' ? hol(h.id) : null, au = h.art === 'auftrag' ? hol(h.id) : null;
-  if (v && v.status === 'laufend' && F.ibnArt(v.art) && hol(v.anlage)) ibnAnsicht(el, h.id, h.reiter || reiter, { eigen: nimm });
-  else if (w && w.status === 'laufend' && !F.ibnArt(w.art) && hol(w.anlage)) pruefungAnsicht(el, h.id, h.reiter, { eigen: nimm });   // Wartung: ihre Schritte bleiben als Menü
-  else if (au) auftragSeite(el, h.id, h.reiter || reiter, undefined, nimm);                                                        // Auftrag: Kopf und Reiter bleiben (zeichnet den Rahmen sofort)
-  else { const aid = h.art === 'anlage' ? h.id : hol(h.id)?.anlage || (F.auftragAnlagen && hol(h.id) ? F.auftragAnlagen(hol(h.id))[0] : ''); if (aid && hol(aid)) anlageAnsicht(el, aid, reiter, '', nimm); }
+  let c = el; const nimm = x => { c = x; }, v = ['ibn', 'pruefung'].includes(h.art) ? hol(h.id) : null, ort = vorgangsOrt(h, v, !!hol(v?.auftrag || ''));
+  if (ort && (ort.auftrag === '-' || hol(ort.auftrag))) auftragSeite(el, ort.auftrag, ort.reiter || reiter, ort.abschnitt || undefined, nimm);      // zeichnet den Rahmen sofort
+  else { const aid = h.art === 'anlage' ? h.id : v?.anlage || ''; if (aid && hol(aid)) anlageAnsicht(el, aid, reiter, '', nimm); }
   return c;
 }
 import './matrixmenue.js';

@@ -49,7 +49,7 @@ function ereignis(e) {
     const da = (a.gruppen || []).some(g => g.mg === e.mg && (g.melder || []).some(m => m.nr === e.nr));
     if (!da) { toast(`Meldung MG ${e.mg}/${e.nr}: dieser Melder ist in der Anlage nicht erfasst.`); return; }
     if (p[`m_${e.mg}`]?.[e.nr]?.e) return;
-    import('./pruefung.js').then(m => { m.melderSetzen(M.pid, key, 'ok', { ts: e.ts, quelle: 'Schnittstelle' }); if (!document.querySelector('dialog[open]') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) UI.neuZeichnen(); });
+    import('./pruefung.js').then(m => { m.melderSetzen(M.pid, key, 'ok', { ts: e.ts, quelle: 'Schnittstelle' }); if (!document.querySelector('dialog[open]') && (document.activeElement?.id === 'pp-abschnitt' || !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || ''))) UI.neuZeichnen(); });
   }
 }
 function sichern() {

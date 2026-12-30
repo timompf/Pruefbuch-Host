@@ -427,7 +427,7 @@ def a_wischen(ctx, ids):
     pruef(pg.evaluate("location.hash") != h0, "Prüfung: Start auf einer Auswahlliste zählt (Schritt wechselt)", [h0, pg.evaluate("location.hash")])
     gehe(pg, "#/pruefung/%s/kopf" % pid, 0.5); pg.locator("#haupt #kopff input:not([type=checkbox])").first.focus(); wisch(pg, "#haupt #kopff input:not([type=checkbox])", -120)
     pruef(pg.evaluate("location.hash") == h0, "Start im Eingabefeld mit Schreibmarke wechselt nicht")
-    pg.evaluate("document.activeElement.blur()"); wisch(pg, "#haupt .seitenmenue", -120)
+    pg.evaluate("document.activeElement.blur()"); gehe(pg, "#/anlage/a1/uebersicht", 0.5); h0 = pg.evaluate("location.hash"); wisch(pg, "#haupt .seitenmenue", -120)      # 30.12.2026: die Wartung hat keine Reiterleiste mehr
     pruef(pg.evaluate("location.hash") == h0 or pg.evaluate("(() => { const l = document.querySelector('#haupt .seitenmenue'); return l.scrollWidth <= l.clientWidth + 1; })()"), "Start auf der scrollenden Reiterleiste wechselt nicht")
     gehe(pg, "#/einstellungen", 0.8)
     wisch(pg, "#haupt h2", -120); pruef(pg.evaluate("location.hash") == "#/einstellungen/konto/mail", "Einstellungen: Wischen wechselt den Abschnitt (Anmeldung → E-Mail)", pg.evaluate("location.hash"))

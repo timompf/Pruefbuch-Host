@@ -115,7 +115,7 @@ details.block summary{cursor:pointer;font-weight:600;padding:6px 0}
 .pname small{display:block}.pbem{width:100%}
 .ibzeile{grid-template-columns:1fr 1.3fr}.ibfeld{display:flex;gap:5px;flex-wrap:wrap;align-items:center}.ibfeld .anders{flex:1;min-width:140px}.ibfeld .pbem{flex-basis:100%}.anz{width:80px}.wert{width:100px}
 .quelle{display:block;font-size:.8rem;color:var(--mut)}
-@media (max-width:820px),(max-width:960px) and (max-height:480px){.punkt,.ibzeile{grid-template-columns:1fr}}
+@media (max-width:820px),(max-width:960px) and (max-height:480px){.punkt,.ibzeile{grid-template-columns:minmax(0,1fr)}}
 
 /* Melder-Matrix */
 .kennzahlen{display:flex;gap:16px;flex-wrap:wrap;margin:6px 0 8px}.kennzahlen b{font-size:1.15rem}
@@ -1241,6 +1241,7 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
 .an-name[aria-current=page]{background:var(--akzent-h);color:var(--akzent);box-shadow:inset 3px 0 0 var(--akzent)}
 .an-abschnitte{padding:2px 0 4px}.an-abschnitte>a{display:block;padding:5px 8px 5px 34px;border-radius:6px;color:var(--text);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .an-abschnitte>a:hover{background:var(--grund)}.an-abschnitte>a.neben{color:var(--mut)}
+.pk-nr{white-space:nowrap}.an-abschnitte .stand{color:var(--mut);font-size:.8rem;font-weight:400}.an-abschnitte>a.aktiv .stand{color:inherit}
 .an-abschnitte>a.aktiv{background:var(--akzent-h);color:var(--akzent);font-weight:600;box-shadow:inset 3px 0 0 var(--akzent)}
 .an-trenner{border:0;border-top:1px solid var(--linie);margin:4px 8px 4px 34px}
 .an-neu{display:block;width:100%;margin-top:6px;min-height:36px;padding:6px 10px;border:1px dashed var(--akzent);border-radius:6px;background:none;color:var(--akzent);font:inherit;text-align:left;cursor:pointer}.an-neu:hover{background:var(--akzent-h)}
@@ -1467,8 +1468,6 @@ small{font-size:max(.8rem,.85em)}
 :where(.b){justify-content:center;text-align:center}
 /* Auftragsliste: Trennlinie und Hintergrund der Knopfspalte über die ganze Zeilenhöhe */
 table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}table.k-auftrag:not(.karten) td.aktionen>.b{display:flex;width:100%;box-sizing:border-box;margin:0 0 4px}
-/* Vorgang ohne Auftrag: Pfad und Titel stehen im Rahmen, die eingebettete Seite zeigt nur ihre Knöpfe */
-.ohne-auftrag>.pfad,.ohne-auftrag>.titelzeile>:is(h1,h2,h3),.ohne-auftrag>.esauftrag{display:none}.ohne-auftrag>.titelzeile{justify-content:flex-end;margin-bottom:10px}
 /* Abschluss: Hinweise mit Abstand zu Feldern, Unterschriften und Knöpfen */
 .hinweis+.sigs,.sigs+*,.feld+.hinweis,.plaus+.hinweis,div.hinweis{margin-top:14px}div.hinweis{margin-bottom:14px}
 .hinweis>ul{margin:6px 0}
@@ -1764,7 +1763,7 @@ table.k-auftrag.zeilen{border:1px solid var(--linie);border-radius:var(--radius)
 }}
 .phasenkopf .kennzahlen .kz.null,.phasenkopf .kennzahlen:not(:has(.kz:not(.null))){display:none}
 /* Prüfpunkte: Abschnitt oben wählen, Fortschritt daneben */
-.pp-wahl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}.pp-wahl>.pp-pfeil{flex:none;width:44px;min-height:44px;display:grid;place-items:center;padding:0;box-sizing:border-box;font-size:1.3rem}.pp-pfeil[data-leer]{opacity:.35}
+.pp-wahl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}.pp-wahl>.pp-pfeil{flex:none;width:44px;min-height:44px;display:grid;place-items:center;padding:0;box-sizing:border-box;font-size:1.3rem}.pp-pfeil[data-leer]{opacity:.35}.pp-hier{display:none}
 .pp-wahl>select{flex:0 1 26rem;min-width:0;min-height:44px;font-weight:600}.pp-stand{flex:1 1 12rem;min-width:0;text-align:right;font-size:.86rem;color:var(--mut)}
 .pp-stand progress{display:block;width:100%;height:6px;margin-top:4px;border:0;border-radius:3px;overflow:hidden;background:var(--linie);appearance:none}.pp-stand progress::-webkit-progress-bar{background:var(--linie)}.pp-stand progress::-webkit-progress-value{background:var(--blau)}.pp-stand progress::-moz-progress-bar{background:var(--blau)}
 /* Abschluss: offene Punkte nach Gruppen, je Zeile ein Knopf */
@@ -1801,7 +1800,7 @@ table.k-auftrag.zeilen{border:1px solid var(--linie);border-radius:var(--radius)
 #ab-erledigt>summary::before,.bu-fahrt>summary::before,#au-details>summary::before{content:"▸";display:inline-block;width:1.1em;color:var(--mut)}#ab-erledigt[open]>summary::before,.bu-fahrt[open]>summary::before,#au-details[open]>summary::before{content:"▾"}
 #ab-erledigt>summary,.bu-fahrt>summary,#au-details>summary{list-style:none}#ab-erledigt>summary::-webkit-details-marker,.bu-fahrt>summary::-webkit-details-marker,#au-details>summary::-webkit-details-marker{display:none}
 #au-anlagen .b{white-space:nowrap;overflow-wrap:normal}
-@media (max-width:700px),(max-width:960px) and (max-height:480px){.pp-wahl{flex-flow:row wrap}.pp-wahl>select{flex:1 1 0;width:0}.pp-wahl>.pp-stand{flex:1 1 100%}.pp-wahl>.pp-pfeil{order:0}.phasenkopf.kompakt .pk-info{display:none}}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){.pp-wahl{flex-flow:row wrap}.pp-wahl>select{flex:1 1 0;width:0}.pp-wahl>.pp-stand{flex:1 1 100%}.pp-hier{display:inline}.pp-wahl>.pp-pfeil{order:0}.phasenkopf.kompakt .pk-info{display:none}}
 /* Prüfung der Oberfläche 29.12.2026: Schließen im Dialog und Marken mit Verweis am Handy gut antippbar */
 @media (max-width:700px),(max-width:960px) and (max-height:480px){dialog.dlg header{padding-block:6px}dialog.dlg header .x{min-width:44px;min-height:44px;margin-right:-10px}a.marke:not(.kopf a){display:inline-block;padding-top:5px;padding-bottom:5px}}
 /* 29.12.2026: Listen zum Antippen (wahlliste in kern.js) statt mehrzeiliger Auswahlfelder, mitwachsende Textfelder, Checklisten-Editor, Menü am Tablet */
@@ -1887,3 +1886,5 @@ dialog.ah-dlg{width:min(680px,calc(100vw - 24px))}.ah-nein{color:var(--rot);marg
 #mein-archiv{display:contents}.gz-wahl{max-width:none}.gz-wahl .check{margin:6px 0}.gz-wahl small{display:block}
 .gz-fristen{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:14px 20px;max-width:900px;align-items:start}.gz-fristen .feld{margin:0}.gz-fristen+h3,.gz-fristen+div>h3:first-child{margin-top:26px}
 @media (max-width:560px){.gz-r{flex:1 1 100%;justify-content:space-between}#gz-faellig .titelzeile .knopfreihe{flex:1 1 100%}#gz-faellig .titelzeile .b{flex:1 1 auto;justify-content:center}}
+/* Handy (30.12.2026): aufklappbare Zeilen und sortierbare Spaltenköpfe in Daumengröße */
+@media (max-width:820px),(max-width:960px) and (max-height:480px){#haupt details>summary{min-height:44px;box-sizing:border-box;align-content:center}#haupt .sortkopf{min-height:44px}}

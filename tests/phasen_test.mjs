@@ -81,8 +81,10 @@ for (const art of Object.keys(P.ABSCHNITTE)) { const T = P.teilen(art), alle = [
   t(alle.length === P.ABSCHNITTE[art].length && P.ABSCHNITTE[art].every(k => alle.includes(k)) && new Set(alle).size === alle.length, 'teilen vollständig und disjunkt: ' + art, T);
   t(T.mehr.join() === P.ABSCHNITTE[art].filter(k => T.mehr.includes(k)).join(), 'Mehr in der Reihenfolge der Abschnitte: ' + art); }
 t(P.teilen('ibn').haupt.join() === 'ueberblick,anlage,pruefpunkte,pruefung,schallmessung,maengel,bericht' && P.teilen('ibn').mehr.join() === 'plaene,dokumentation', 'IBN: Hauptabschnitte und „Mehr“ (Teil F)', P.teilen('ibn'));
-t(P.teilen('stoerung').haupt.join() === 'bericht,dokumente' && P.teilen('abnahme').haupt.join() === 'bericht,dokumente' && P.teilen('errichtung').haupt.join() === 'ueberblick,bericht,dokumente', 'Einsatz: Hauptabschnitte', P.teilen('stoerung').haupt);
-t(P.teilen('unterweisung').haupt.join() === 'checkliste,bericht,dokumente' && P.teilen('meldertausch').haupt.join() === 'ueberblick,anlage,pruefung,bericht' && P.teilen('wartung').haupt.join() === 'schritte,maengel,abschluss', 'weitere Phasenarten');
+t(P.teilen('stoerung').haupt.join() === 'bericht,maengel' && P.teilen('abnahme').haupt.join() === 'bericht,maengel' && P.teilen('errichtung').haupt.join() === 'ueberblick,bericht,maengel', 'Einsatz: Hauptabschnitte', P.teilen('stoerung').haupt);
+t(P.teilen('unterweisung').haupt.join() === 'checkliste,bericht' && P.teilen('uebergabe').haupt.join() === 'checkliste,maengel,bericht' && P.teilen('meldertausch').haupt.join() === 'ueberblick,anlage,pruefung,maengel,bericht' && P.teilen('wartung').haupt.join() === 'schritte,maengel,abschluss', 'weitere Phasenarten');
+t(P.teilen('aenderung').haupt.join() === 'ueberblick,anlage,abschluss', 'Anlagenänderung: „Anlage“ und „Abschluss“ sind Hauptabschnitte (30.12.2026)', P.teilen('aenderung'));
+t(Object.keys(P.ABSCHNITTE).every(k => P.teilen(k).mehr.every(x => ['dokumente', 'plaene', 'dokumentation'].includes(x))), 'unter dem Strich stehen überall nur Pläne und Dokumente (30.12.2026)');
 t(P.teilen('gibtsnicht').haupt[0] === 'ueberblick', 'unbekannte Art wie Errichtung');
 // Lastenheft 16.12.2026 (1.0): Anlagenänderung als Phase – Überblick, Anlage und Abschluss sind Schritte des Vorgangs (ibn.js)
 { const z = P.abschnittZiel('aenderung', 'anlage'), z2 = P.abschnittZiel('aenderung', 'abschluss'), z3 = P.abschnittZiel('aenderung', 'ueberblick');
