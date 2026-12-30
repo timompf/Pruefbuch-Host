@@ -114,11 +114,11 @@ try:
             pg.goto(W); pg.fill("#f-login", "tom"); pg.fill("#f-passwort", PW["tom"]); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt h1")
             if bild == "handy":
                 popup(pg, "sobald du das Servicebuch schließt", "laptop"); pg.reload(); popup(pg, "sobald du das Servicebuch schließt")       # jeder Start
-            pg.goto(W + "/#/einstellungen/abgleich"); u = pg.locator("#geraet-update"); expect(u).to_contain_text("Installiert: 1.0.0")
+            pg.goto(W + "/#/einstellungen/info"); u = pg.locator("#geraet-update"); expect(u).to_contain_text("Installiert: 1.0.0")
             if bild == "pc":
                 pg.select_option('[data-c="guModus"]', "melden"); pg.click('[data-a="guSuchen"]'); expect(u).to_contain_text("Version %s ist verfügbar" % hv); L.gut("Laptop: nur melden, Hinweis auf die Version des Servers")
                 pg.goto(W + "/#/mein"); expect(pg.locator("#mein-update")).to_contain_text("Neue Version " + hv); L.gut("Laptop: Karte in „Mein Bereich“ auch für Techniker")
-                pg.goto(W + "/#/einstellungen/abgleich"); pg.click('#geraet-update [data-a="guLaden"]')
+                pg.goto(W + "/#/einstellungen/info"); pg.click('#geraet-update [data-a="guLaden"]')
             expect(u).to_contain_text("eingespielt, sobald du das Servicebuch schließt", timeout=20000); L.gut(bild + ": Laptop, Version geladen")
             L.pruefe(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), bild + ": Laptop, nichts läuft über den Rand")
             if os.environ.get("BILDER"):
@@ -134,7 +134,7 @@ try:
         pg = b.new_page(viewport={"width": 390, "height": 850}); pg.fehler = []; pg.on("pageerror", lambda e: pg.fehler.append(str(e)))
         pg.add_init_script("window.rufe=[];window.erlaubt=false;window.SBAndroid={updateStand:()=>JSON.stringify({erlaubt:window.erlaubt,still:true}),updateErlauben:()=>{rufe.push('erlauben');window.erlaubt=true;updateErgebnis('')},updateInstallieren:()=>rufe.push('installieren')}")
         pg.goto(W); pg.fill("#f-login", "tom"); pg.fill("#f-passwort", PW["tom"]); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt h1")
-        pg.goto(W + "/#/einstellungen/abgleich"); u = pg.locator("#geraet-update"); expect(u).to_contain_text("Installiert: 1.0.0"); pg.click('[data-a="guSuchen"]')
+        pg.goto(W + "/#/einstellungen/info"); u = pg.locator("#geraet-update"); expect(u).to_contain_text("Installiert: 1.0.0"); pg.click('[data-a="guSuchen"]')
         expect(u.locator('[data-a="guErlauben"]')).to_be_visible(timeout=20000); L.pruefe(u.locator("a[target]").count() == 0, "App: kein Link nach außen, den die App nicht öffnet"); pg.click('[data-a="guErlauben"]')
         expect(u).to_contain_text("wenn die App eine halbe Stunde nicht benutzt wird"); L.gut("App: nach der Erlaubnis automatisch")
         pg.reload(); popup(pg, "Android fragt vor der Installation einmal um Erlaubnis", "app"); pg.reload(); popup(pg, "Android fragt", "", "Installieren erlauben …")
@@ -152,7 +152,7 @@ try:
         req(W, "/api/geraet/update", {"modus": "melden"}, pg.evaluate("(async()=>(await import('./js/speicher.js')).S.token)()"))
         U.stopp("G1"); shutil.rmtree(o + "/update"); os.makedirs(o + "/update"); open(o + "/update/stand.json", "w").write('{"modus":"melden"}'); U.start_geraet("G1")
         pg.goto(W); pg.reload(); pg.fill("#f-login", "tom"); pg.fill("#f-passwort", PW["tom"]); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt h1")
-        pg.goto(W + "/#/einstellungen/abgleich"); pg.reload(); u = pg.locator("#geraet-update"); expect(u).to_contain_text("Installiert: 1.0.0"); pg.click('[data-a="guSuchen"]')
+        pg.goto(W + "/#/einstellungen/info"); pg.reload(); u = pg.locator("#geraet-update"); expect(u).to_contain_text("Installiert: 1.0.0"); pg.click('[data-a="guSuchen"]')
         expect(u.locator('[data-a="guLaden"]')).to_have_text(re.compile(r"Laden \(\d+,\d MB\)")); L.gut("App, nur melden: Größe steht am Knopf")
         open(zipd + ".langsam", "w").close(); pg.reload(); d = pg.locator("dialog[open]:has(#update-popup)"); expect(d).to_contain_text("ist verfügbar")
         d.locator('[data-a="guLaden"]').hover(); pg.mouse.down(); pg.evaluate("(async()=>(await import('./js/updates.js')).geraetUpdateHolen())()"); pg.mouse.up()      # während des Tippens kommt eine Antwort an

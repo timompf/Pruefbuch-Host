@@ -47,7 +47,7 @@ with sync_playwright() as p:
     s, x = api("anmelden", {"login": "anna", "passwort": "geheim123"}); T = x["token"]
     s, x = api("daten/a1", token=T)
     api("sync", {"aenderungen": [{"id": "a1", "art": "anlage", "basis": 0, "felder": {"steuer": [{"id": "s1", "gruppe": "Lüftung", "art": "Lüftung", "anz": "1"}, {"id": "s2", "gruppe": "FSE", "art": "Feuerwehrperipherie", "anz": "1"}], "matrix": {"s1": [1, 2]}}}]}, T)
-    pg.goto(URL + "/#/einstellungen/abgleich"); pg.click("text=Alles neu vom Server laden"); time.sleep(1.5)
+    pg.goto(URL + "/#/einstellungen/abgleich/daten"); pg.click("text=Alles neu vom Server laden"); time.sleep(1.5)
 
     # --- Wiki
     pg.goto(URL + "/#/wiki")

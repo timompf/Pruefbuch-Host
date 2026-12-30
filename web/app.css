@@ -453,7 +453,7 @@ table.k-ue td[data-l="Intervall"] small{white-space:nowrap}
   .kopf .abmelden,.kopf .wer,.kopf nav{display:none!important}
   .kopf .menueknopf{order:9;font-size:1.25rem;width:2.75rem;height:2.25rem;padding:0}.nurpc{display:none}
   .menuefeld{position:fixed;inset:0;z-index:60;background:var(--grund);display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:16px 12px max(16px,env(safe-area-inset-bottom))}
-  .menuefeld .mf-kopf{margin-bottom:auto;padding:8px 4px;font-size:1.05rem}
+  .menuefeld .mf-kopf{margin-bottom:auto;padding:8px 4px;font-size:1.05rem;display:flex;align-items:center;gap:8px}.menuefeld .mf-kopf .b{margin-left:auto;flex:none}
   .menuefeld nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .menuefeld nav a{display:flex;align-items:center;justify-content:center;min-height:3.5rem;border:1px solid var(--linie);border-radius:var(--radius);background:var(--flaeche);color:var(--text);text-decoration:none;font-weight:600;font-size:1.02rem}
   .menuefeld nav a.aktiv{border-color:var(--akzent);background:var(--akzent-h);color:var(--akzent)}

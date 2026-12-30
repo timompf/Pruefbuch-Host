@@ -208,7 +208,7 @@ class NetzZertifikat(Netz):
 
 
 ZERT_GEAENDERT = ("Der Server meldet sich mit einem anderen Zertifikat als bei der Kopplung. Wurde er neu aufgesetzt oder sein Zertifikat erneuert, "
-                  "dieses Gerät neu koppeln (Einstellungen › Geräte & Abgleich › Kopplung); die Daten bleiben. Sonst nicht verbinden und den Administrator fragen.")
+                  "dieses Gerät neu koppeln (Einstellungen › Geräte › Kopplung); die Daten bleiben. Sonst nicht verbinden und den Administrator fragen.")
 
 
 class Abbruch(Exception):
@@ -779,7 +779,7 @@ def netz_absichern(netz, fp):
         if anerkannt:
             return neu, ""
         raise Fehler(409, "Der Server bietet eine verschlüsselte Verbindung an (%s) – mit eigenem Zertifikat, das dieses Gerät noch nicht kennt. Den Fingerabdruck zeigt der Server "
-                          "unter Einstellungen › Geräte & Abgleich › Kopplung. Stimmt er überein, kann ihm dieses Gerät dauerhaft vertrauen." % neu, {"zertifikat": True, "fingerabdruck": ist})
+                          "unter Einstellungen › Geräte › Kopplung. Stimmt er überein, kann ihm dieses Gerät dauerhaft vertrauen." % neu, {"zertifikat": True, "fingerabdruck": ist})
     server_pruefen(netz)                 # nicht erreichbar bzw. kein Servicebuch: das ist dann die Meldung
     raise Fehler(409, NUR_HTTP % netz)
 

@@ -49,7 +49,7 @@ try:
             pg.set_viewport_size({"width": w, "height": h}); pg.wait_for_timeout(300); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), w
         gut("Handy hoch und quer ohne Überbreite")
         pb = b.new_page(); pb.goto(U.host); pb.fill("#f-login", "tom"); pb.fill("#f-passwort", PW["tom"]); pb.click("#anm button.primaer"); pb.wait_for_selector("#haupt")
-        pb.goto(U.host + "/#/einstellungen/abgleich/abgleich"); expect(pb.locator("#gt-dateiregel, #gt-umfang").first).to_be_visible(); expect(pb.locator("#gt-hintergrund")).to_have_count(0); gut("im Browser: nichts davon zu sehen")
+        pb.goto(U.host + "/#/einstellungen/abgleich"); expect(pb.locator('#einh [data-a="syncJetzt"]')).to_be_visible(); expect(pb.locator("#gt-hintergrund")).to_have_count(0); gut("im Browser: nichts davon zu sehen")
         # ---- nach Ablauf der Zeit zurück in die App: gleich abgemeldet, bevor jemand tippt
         H.abmelden()       # Sitzung des Tests selbst; danach ist nur noch die Oberfläche angemeldet
         pg.evaluate("() => { localStorage.setItem('servicebuch-sperre', '15'); const t = Date.now; Date.now = () => t() + 16 * 60000; }"); zeig(True); zeig(False)

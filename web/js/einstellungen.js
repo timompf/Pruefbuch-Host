@@ -1,4 +1,4 @@
-// BMA Servicebuch – Einstellungen: Mein Konto, Dokumente, Benutzer & Rechte, Kataloge, Geräte & Abgleich, Server & Sicherung
+// BMA Servicebuch – Einstellungen: Mein Konto, Abgleich, Dokumente, Benutzer & Rechte, Kataloge, Geräte, Server & Sicherung
 import { folgenHtml } from './folgen.js';
 import { A, UI, $, $$, esc, escz, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, designSetzen, designGilt, DESIGN_TEILE, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest, nurBei, wachsen, wahlliste, wahllisteWerte, wahllisteZeigen, zustandSichern, zustandHerstellen, listenAttr, optMarke } from './kern.js';
 import { arbeitskopie, gespeichert } from './ungespeichert.js';
@@ -32,17 +32,19 @@ import * as BIO from './biometrie.js';      // Entsperren per Fingerabdruck/Gesi
 
 // Reiter (Gliederung vom Auftraggeber vorgegeben, 22.12.2026): [Schlüssel (Adresse), Name, Mindestrolle, Fuß?, Abschnitte?].
 // Mindestrolle: Stufe (Zahl) oder Verwaltungsrecht (Text, seit 21.12.2026 je Rolle und Konto einstellbar); ein Reiter erscheint, wenn einer seiner Abschnitte erlaubt ist.
-// Abschnitt (Unterreiter): [Schlüssel, Name, Mindestrolle, nur am Server?]; der erste ist der Standard.
+// Abschnitt (Unterreiter): [Schlüssel, Name, Mindestrolle, Ort?]; Ort: 'server' = nur am Server, 'geraet' = nur in App und Laptop mit eigenem Servicebuch. Der erste ist der Standard.
+// „Abgleich“ betrifft das eigene Gerät und steht jedem offen, „Geräte“ verwaltet die Geräte aller Konten (30.12.2026).
 // Adresse eines Abschnitts: #/einstellungen/<reiter>/<abschnitt>. Alte Adressen führen über ALT zur neuen Stelle.
 const TABS = [
   ['konto', 'Mein Konto', 0, false, [['', 'Anmeldung', 0], ['mail', 'E-Mail', 1], ['geraete', 'Meine Geräte', 0], ['darstellung', 'Darstellung', 0]]],
+  ['abgleich', 'Abgleich', 0, false, [['', 'Stand', 0], ['verbindung', 'Verbindung', 0, 'geraet'], ['daten', 'Daten auf dem Gerät', 0], ['konflikte', 'Konflikte', 2, 'server']]],
   ['dokumente', 'Dokumente', 3, false, [['', 'Logo', 3], ['vorlagen', 'Vorlagen', 3]]],
   ['benutzer', 'Benutzer & Rechte', 3, false, [['', 'Benutzer', 'personen'], ['rechte', 'Rechte', 3]]],
   ['kataloge', 'Kataloge', 'kataloge', false, [['', 'Anlagentypen', 'kataloge'], ['hersteller', 'Hersteller & Typen', 'kataloge'], ['symbole', 'Symbole', 'kataloge'], ['listen', 'Auswahllisten', 'kataloge'],
     ['pruefregeln', 'Prüfregeln', 'kataloge'], ['checklisten', 'Checklisten & TAB', 'kataloge'], ['notdienst', 'Arbeitszeit & Notdienst', 'notdienst'], ['import', 'Import', 'kataloge']]],
-  ['abgleich', 'Geräte & Abgleich', 0, false, [['', 'Abgleich', 0], ['konflikte', 'Konflikte', 2, true], ['kopplung', 'Kopplung', 'geraete', true], ['geraete', 'Geräte', 'geraete', true]]],
-  ['server', 'Server & Sicherung', 'sicherung', false, [['', 'Zustand', 'sicherung', true], ['sicherung', 'Sicherung', 'sicherung', true], ['papierkorb', 'Papierkorb', 'sicherung', true], ['archiv', 'Archiv', 3, true],
-    ['aufbewahrung', 'Aufbewahrung', 'sicherung', true], ['postfach', 'Mail-Postfach', 3, true], ['protokoll', 'Serverprotokoll', 'protokoll', true]]],
+  ['geraete', 'Geräte', 'geraete', false, [['', 'Alle Geräte', 'geraete', 'server'], ['kopplung', 'Kopplung', 'geraete', 'server'], ['vorgaben', 'Vorgaben', 'geraete', 'server']]],
+  ['server', 'Server & Sicherung', 'sicherung', false, [['', 'Zustand', 'sicherung', 'server'], ['sicherung', 'Sicherung', 'sicherung', 'server'], ['papierkorb', 'Papierkorb', 'sicherung', 'server'], ['archiv', 'Archiv', 3, 'server'],
+    ['aufbewahrung', 'Aufbewahrung', 'sicherung', 'server'], ['postfach', 'Mail-Postfach', 3, 'server'], ['protokoll', 'Serverprotokoll', 'protokoll', 'server']]],
   ['info', 'Über das Programm', 0, true]];
 /** frühere Adressen → heutiger Reiter bzw. [Reiter, Abschnitt] (Lesezeichen, Verweise in älteren Hinweisen) */
 const ALT = { '': 'konto', mail: ['konto', 'mail'], geraet: ['konto', 'geraete'], dieses: ['konto', 'darstellung'], darstellung: ['konto', 'darstellung'], 'abgleich/darstellung': ['konto', 'darstellung'],
@@ -50,11 +52,11 @@ const ALT = { '': 'konto', mail: ['konto', 'mail'], geraet: ['konto', 'geraete']
   anlagentypen: 'kataloge', pruefvorgaben: 'kataloge', 'pruefvorgaben/fristen': ['kataloge', 'pruefregeln'], 'pruefvorgaben/checklisten': ['kataloge', 'checklisten'], pruefung: ['kataloge', 'pruefregeln'], vorgaben: ['kataloge', 'pruefregeln'],
   checklisten: ['kataloge', 'checklisten'], listen: ['kataloge', 'listen'], 'listen/hersteller': ['kataloge', 'hersteller'], 'listen/symbole': ['kataloge', 'symbole'], 'listen/import': ['kataloge', 'import'],
   hersteller: ['kataloge', 'hersteller'], symbole: ['kataloge', 'symbole'], importvorlagen: ['kataloge', 'import'], uebernahme: ['kataloge', 'import'],
-  geraete: ['abgleich', 'geraete'], 'geraete/konflikte': ['abgleich', 'konflikte'], konflikte: ['abgleich', 'konflikte'] };
+  'abgleich/geraete': 'geraete', 'abgleich/kopplung': ['geraete', 'kopplung'], 'geraete/konflikte': ['abgleich', 'konflikte'], konflikte: ['abgleich', 'konflikte'] };
 /** Adresse → [Reiter, Abschnitt], alte Adressen übersetzt (rein, für Tests exportiert) */
 export const einstellungenZiel = (tab = '', ab = '') => { const z = ALT[`${tab}/${ab}`] ?? ALT[tab]; return z === undefined ? [tab, ab] : Array.isArray(z) ? z : [z, '']; };
-/** Erlaubte Abschnitte eines Reiters; auf einem gekoppelten Gerät (App, geraet.py) ohne die, die den Server verwalten (rein, für Tests exportiert) */
-export const einstellungenAbschnitte = (t, darf, aufGeraet) => (t[4] || []).filter(x => darf(x[2]) && !(aufGeraet && x[3]));
+/** Erlaubte Abschnitte eines Reiters am jeweiligen Ort: auf einem Gerät (App, geraet.py) ohne die, die den Server verwalten, im Browser ohne die der Geräte (rein, für Tests exportiert) */
+export const einstellungenAbschnitte = (t, darf, aufGeraet) => (t[4] || []).filter(x => darf(x[2]) && (!x[3] || x[3] === (aufGeraet ? 'geraet' : 'server')));
 /** Sichtbare Reiter für die Rolle des Benutzers (rein, für Tests exportiert) */
 export const einstellungenReiter = (darf, aufGeraet) => TABS.filter(t => t[4] ? einstellungenAbschnitte(t, darf, aufGeraet).length : darf(t[2]));
 const abschnitteVon = t => einstellungenAbschnitte(t, F.darfReiter, !!S.geraet);
@@ -64,13 +66,13 @@ const menueHtml = (T, akt) => `<b class="ein-kopf">Einstellungen</b>` + T.map(t 
 const ANSICHT = { konto, 'konto/mail': mailEinstellungen, 'konto/geraete': geraet, 'konto/darstellung': darstellung, dokumente: logoAnsicht, 'dokumente/vorlagen': vorlagenAnsicht, benutzer, 'benutzer/rechte': rechteAnsicht,
   kataloge: anlagentypenAnsicht, 'kataloge/hersteller': c => listen(c, 'hersteller'), 'kataloge/symbole': c => listen(c, 'symbole'), 'kataloge/listen': c => listen(c, 'listen'), 'kataloge/pruefregeln': fristenAnsicht,
   'kataloge/checklisten': checklistenAnsicht, 'kataloge/notdienst': notdienstEinstellungen, 'kataloge/import': c => { importvorlagenAnsicht(c); klaerungHinweis(c); },
-  abgleich, 'abgleich/konflikte': konflikteAnsicht, 'abgleich/kopplung': kopplungAnsicht, 'abgleich/geraete': geraeteVerwaltung,
+  abgleich, 'abgleich/verbindung': verbindungAnsicht, 'abgleich/daten': datenAnsicht, 'abgleich/konflikte': konflikteAnsicht, geraete: geraeteVerwaltung, 'geraete/kopplung': kopplungAnsicht, 'geraete/vorgaben': geraeteVorgaben,
   server, 'server/sicherung': sicherungAnsicht, 'server/papierkorb': SPU.papierkorbAnsicht, 'server/archiv': AU.archivAnsicht, 'server/aufbewahrung': AU.aufbewahrungAnsicht, 'server/postfach': mailPostfachAnsicht, 'server/protokoll': serverprotokollAnsicht, info };
 
 export function einstellungenAnsicht(el, tab, ab = '') {
   const T = einstellungenReiter(F.darfReiter, !!S.geraet);
   [tab, ab] = einstellungenZiel(tab, ab);
-  const R = T.find(t => t[0] === tab) || T[0], akt = R[0];
+  const R = T.find(t => t[0] === tab) || tab === 'geraete' && T.find(t => t[0] === 'abgleich') || T[0], akt = R[0];
   const AB = abschnitteVon(R), abAkt = AB.find(x => x[0] === ab) ? ab : AB[0]?.[0] || '';
   const leiste = AB.length > 1 ? `<nav class="unterreiter" id="ein-abschnitte" aria-label="Abschnitte">${AB.map(([k, n]) => `<a href="#/einstellungen/${akt}${k ? '/' + k : ''}" class="${k === abAkt ? 'aktiv' : ''}"${k === abAkt ? ' aria-current="page"' : ''}>${esc(n)}</a>`).join('')}</nav>` : '';
   el.innerHTML = `<h1>Einstellungen</h1><div class="seitenlayout">${handyZeile({ klein: 'Bereich', gross: R[1], wort: 'Bereiche', nav: 'ein-menue' })}<nav class="seitenmenue einstellnav" id="ein-menue" aria-label="Bereiche der Einstellungen">${menueHtml(T, akt)}</nav><section class="inhalt">${leiste}<div id="einh"></div></section></div>`;
@@ -206,7 +208,7 @@ function rollenVorgabenHtml() {
     <div class="raster" id="anhaengevorgaben">${R.map(r => `<label class="feld"><span>${esc(r)}</span><select data-c="rvAnhaenge" data-rolle="${r}" aria-label="Im laufenden Auftrag löschen: ${esc(r)}">${loeschOptionen(F.anhaengeVorgabe(r))}</select></label>`).join('')}</div>
     <h3 id="ff-titel">Eigene Fotos löschen</h3><p class="mut klein">Außerhalb von Aufträgen: So lange nach dem Hochladen darf jeder seine eigenen Fotos wieder löschen.</p>
     <div class="raster" id="fotofristvorgaben">${R.map(r => `<label class="feld"><span>${esc(r)}</span><select data-c="rvFotofrist" data-rolle="${r}" aria-label="Eigene Fotos löschen: ${esc(r)}">${F.FOTOFRIST_STD.map(h => `<option value="${h}" ${h === V[r].fotofrist ? 'selected' : ''}>${h ? 'bis ' + F.fotofristText(h) + ' danach' : 'nie'}</option>`).join('')}</select></label>`).join('')}</div>
-    <h3 id="sf-titel">Sperrfrist</h3><p class="mut klein">Tage ohne Kontakt zum Server, bis das Gerät seine Daten sperrt. „Allgemein“ = Vorgabe unter Geräte &amp; Abgleich › Geräte (${sperrText(hol('vorgaben')?.sperrfristTage ?? 14)}).</p>
+    <h3 id="sf-titel">Sperrfrist</h3><p class="mut klein">Tage ohne Kontakt zum Server, bis das Gerät seine Daten sperrt. „Allgemein“ = Vorgabe unter Geräte › Vorgaben (${sperrText(hol('vorgaben')?.sperrfristTage ?? 14)}).</p>
     <div class="raster" id="sperrfristvorgaben">${F.ROLLEN.map(r => `<label class="feld"><span>${esc(r)}</span><select data-c="rvSperrfrist" data-rolle="${r}" aria-label="Sperrfrist: ${esc(r)}"><option value="">allgemein</option>${F.SPERRFRIST_TAGE.map(t => `<option value="${t}" ${t === F.rollenVorgabe(r).sperrfrist ? 'selected' : ''}>${sperrText(t)}</option>`).join('')}</select></label>`).join('')}</div>`;
 }
 A.rvSetzen = el => {
@@ -251,20 +253,24 @@ function kopplungAnsicht(c) {
     <h3>Abgleich über Bluetooth</h3><p class="mut klein">Für Geräte ohne Netzwerk; PC vorher im Betriebssystem und in Android koppeln.</p><div id="hubbt"><p class="mut">Lade …</p></div>`;
   hubAnfragen(); hubBt();
 }
-/** Geräte (Recht „geraete“): gekoppelte und angemeldete Geräte aller Konten, Vorgaben für alle Geräte */
+/** Geräte (Recht „geraete“): gekoppelte und angemeldete Geräte aller Konten */
 async function geraeteVerwaltung(c) {
+  c.innerHTML = `<h2>Alle Geräte</h2>${anleitungLink('bedienung-koppeln')}<p class="mut">Je Person stehen sie unter <a href="#/einstellungen/benutzer">Benutzer</a>, ein neues Gerät kommt über <a href="#/einstellungen/geraete/kopplung">Kopplung</a> dazu.</p>
+    <h3>Gekoppelte Geräte</h3><p class="mut klein">Konto umstellen, sperren, Daten löschen; die Sperrfrist je Gerät geht der <a href="#/einstellungen/geraete/vorgaben">Vorgabe</a> vor.</p><div id="hubgeraete"><p class="mut">Lade …</p></div>
+    <h3>Angemeldete Browser und Geräte</h3><div id="bn-geraete"><p class="mut">Lade …</p></div>`;
+  let konten = []; try { konten = (await api('benutzer')).liste.filter(b => b.aktiv && !b.antrag && kopplungsZiel(b)); } catch (e) { /* ohne Verbindung: die Listen melden es selbst */ }
+  hubGeraete(konten);
+  api('geraete').then(g => { const z = $('#bn-geraete'); if (z) z.innerHTML = geraeteTabelle(g.liste, true); }).catch(e => { const z = $('#bn-geraete'); if (z) z.innerHTML = `<p class="mut">${esc(e.message)}</p>`; });
+}
+/** Vorgaben für die Geräte aller Konten (Recht „geraete“): Umfang, Termin-Vorschau, Sperrfrist, Speicher */
+function geraeteVorgaben(c) {
   const v = F.vorgaben();
-  c.innerHTML = `<h2>Geräte</h2>${anleitungLink('bedienung-koppeln')}<p class="mut">Alle Geräte nach Art; je Person stehen sie unter <a href="#/einstellungen/benutzer">Benutzer</a>, ein neues Gerät kommt über <a href="#/einstellungen/abgleich/kopplung">Kopplung</a> dazu.</p>
-    <h3>Gekoppelte Geräte</h3><p class="mut klein">Konto umstellen, sperren, Daten löschen; die Sperrfrist je Gerät überschreibt die Vorgabe unten.</p><div id="hubgeraete"><p class="mut">Lade …</p></div>
-    <h3>Angemeldete Browser und Geräte</h3><div id="bn-geraete"><p class="mut">Lade …</p></div>
-    <h3>Vorgaben für alle Geräte</h3><div class="karte" data-sichern="Geräte"><div class="raster">
+  c.innerHTML = `<h2>Vorgaben</h2>${anleitungLink('bedienung-koppeln')}<p class="mut">Gelten für die Geräte aller Konten.</p>
+    <div class="karte" data-sichern="Vorgaben der Geräte"><div class="raster">
       <label class="feld"><span>Daten auf den Geräten</span><select id="vg-umfang"><option value="alles" ${v.umfang !== 'zugewiesen' ? 'selected' : ''}>Alle freigegebenen Anlagen</option><option value="zugewiesen" ${v.umfang === 'zugewiesen' ? 'selected' : ''}>Zugewiesene Anlagen und Anlagen mit Termin in der Vorschau</option></select><small class="mut">gilt für Techniker und Benutzer, die auf ihrem Gerät nichts anderes gewählt haben</small></label>
       <label class="feld"><span>Termin-Vorschau (Tage)</span><input id="vg-vorschau" type="number" min="1" max="60" step="1" inputmode="numeric" value="${esc(v.vorschauTage)}"><small class="mut">Anlagen mit Termin in diesem Zeitraum kommen zusätzlich auf das Gerät</small></label>
       <label class="feld"><span>Sperrfrist (Tage, 0 = unbegrenzt)</span><input id="ab-frist" type="number" min="0" max="3650" step="1" inputmode="numeric" value="${esc(hol('vorgaben')?.sperrfristTage ?? 14)}"><small class="mut">Tage ohne Kontakt zum Server, bis die Daten verschlossen bleiben</small></label></div>${SPU.speicherVorgabeHtml()}
       <p class="knopfreihe links"><button class="b primaer" data-a="abFrist">Vorgaben speichern</button></p></div>`;
-  let konten = []; try { konten = (await api('benutzer')).liste.filter(b => b.aktiv && !b.antrag && kopplungsZiel(b)); } catch (e) { /* ohne Verbindung: die Listen melden es selbst */ }
-  hubGeraete(konten);
-  api('geraete').then(g => { const z = $('#bn-geraete'); if (z) z.innerHTML = geraeteTabelle(g.liste, true); }).catch(e => { const z = $('#bn-geraete'); if (z) z.innerHTML = `<p class="mut">${esc(e.message)}</p>`; });
 }
 // ---------- Benutzer (22.12.2026): je Person eine Zeile mit Konto, Schreibweisen als Techniker und Geräten. Technikerverwaltung (Liste 14.12.2026, Spec B): Namen aus den Daten, Personen und Konten zusammenführen
 let PE_LISTE = [], PE_KONTEN = [];
@@ -899,7 +905,7 @@ A.gtDesignGilt = el => {
 A.gtDateiAus = async () => { const x = await SP.abgleichsdatei(); if (!x.aenderungen.length && !x.dateien.length) { toast('Es gibt keine offenen Änderungen.'); return; } herunterladen(`abgleich-${(S.benutzer?.login || 'geraet')}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`, JSON.stringify(x)); toast(`${x.aenderungen.length} Änderungen und ${x.dateien.length} Dateien gespeichert.`); };
 A.gtDateiEin = async () => { const f = await dateiWahl('.json'); if (!f) return; try { let x; try { x = JSON.parse(await f.text()); } catch { throw new Error('Die Datei ist keine Abgleichsdatei des BMA Servicebuchs.'); } if (!await frage('Abgleichsdatei einlesen', [['geht', 'Wird übernommen', [mehrzahl(x.aenderungen?.length || 0, 'Änderung', 'Änderungen'), mehrzahl(x.dateien?.length || 0, 'Datei', 'Dateien')], `von ${x.von || '?'}, ${de(String(x.erstellt || '').slice(0, 10))}`], ['achtung', 'Nur mit Recht', 'Was du selbst nicht ändern darfst, wird abgelehnt']], 'Einlesen')) return; const r = await api('abgleichsdatei', { methode: 'POST', daten: x }); toast(`${r.uebernommen} Änderungen und ${r.dateien} Dateien übernommen${r.fehler.length ? `, ${r.fehler.length} abgelehnt (z. B. ${r.fehler[0].fehler})` : ''}.`); SP.abgleich(); } catch (e) { toast(e instanceof SyntaxError ? 'Die Datei ist keine Abgleichsdatei.' : e.message, 'fehler'); } };
 A.gtSperre = el => { try { localStorage.setItem('servicebuch-sperre', el.value); const v = F.abmeldenWirksam().vorgabe; toast(+el.value ? 'Automatisches Abmelden eingeschaltet.' : v ? `Es gilt die Vorgabe: abmelden nach ${F.abmeldenText(v)}.` : 'Automatisches Abmelden ausgeschaltet.'); } catch (e) { toast('Dieser Browser erlaubt keine Einstellung auf dem Gerät.', 'fehler'); } };
-/** Bausteine der gerätebezogenen Einstellungen; seit 1.5.4 auf die Reiter Mein Konto, Darstellung, Meine Geräte und Abgleich verteilt */
+/** Bausteine der gerätebezogenen Einstellungen; verteilt auf Mein Konto (Meine Geräte, Darstellung) und Abgleich (Stand, Verbindung, Daten auf dem Gerät) */
 async function geraetTeile() {
   const w = await SP.warteschlange(), gd = await SP.geraetStatus();
   const T = {
@@ -909,19 +915,21 @@ async function geraetTeile() {
     angemeldet: `<h3>Meine angemeldeten Geräte</h3><div id="meinegeraete"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div>`,
     stand: `<h3>Stand auf diesem Gerät</h3><dl class="daten"><dt>Verbindung</dt><dd>${S.online ? 'online' : 'offline'}</dd><dt>Letzter Abgleich</dt><dd>${esc(S.zuletzt || 'noch keiner')}</dd><dt>Ausstehende Änderungen</dt><dd>${S.offen}</dd>
     <dt>Wartende Dateien</dt><dd>${w.length}</dd><dt>Offline-Start</dt><dd>${isSecureContext && 'serviceWorker' in navigator ? 'möglich (https bzw. localhost)' : 'nicht möglich – dafür muss der Server über https erreichbar sein'}</dd></dl>
-    <p><button class="b" data-a="syncJetzt">Jetzt abgleichen</button> <button class="b" data-a="gtVoll">Alles neu vom Server laden</button> <button class="b" data-a="gtInstall" ${window._installEvt ? '' : 'hidden'}>Als App installieren</button></p>`,
-    hub: `${gd ? `<h3>Stand auf diesem Gerät</h3><p class="mut">Alles geht auch ohne Verbindung; mit dem Server gleicht das Gerät von selbst ab.</p>
-    <dl class="daten" id="gt-hub"><dt>Server</dt><dd>${gd.gekoppelt ? esc(gd.server) + (gd.klartext ? ` <span class="marke rot" id="gt-klartext">unverschlüsselt</span><br><small>Darüber werden keine Daten gesendet. Sobald das Servicebuch am Server aktualisiert ist, wechselt das Gerät beim nächsten Abgleich von selbst auf https.</small>` : gd.fingerabdruck ? ' <span class="marke gruen">verschlüsselt</span> (Zertifikat fest hinterlegt)' : gd.server.startsWith('https://') ? ' <span class="marke gruen">verschlüsselt</span>' : '') : '– (ohne Server, eigenständig)'}</dd>${gd.gekoppelt ? `<dt>Gebunden an</dt><dd>${esc(gd.gebunden || '–')}</dd>
-    <dt>Letzter Abgleich mit dem Server</dt><dd>${gd.zuletzt ? de(gd.zuletzt) : 'noch keiner'}${gd.netz ? '' : ' · Server zurzeit nicht erreichbar'}${gd.laeuft ? ' · läuft gerade' : ''}</dd><dt>Noch nicht am Server</dt><dd>${mehrzahl(gd.offen + S.offen + w.length, 'Änderung bzw. Datei', 'Änderungen bzw. Dateien')}</dd>${gd.abgelehnt ? `<dt>Nicht übernommen</dt><dd class="fehler" id="gt-abgelehnt">${gd.abgelehnt} Änderung${gd.abgelehnt === 1 ? '' : 'en'} hat der Server nicht übernommen. ${esc(gd.hinweis || '')} <button class="b mini imtext" data-a="gtHinweisWeg">Gelesen</button></dd>` : ''}
+    <p><button class="b primaer" data-a="syncJetzt">Jetzt abgleichen</button> <button class="b" data-a="gtInstall" ${window._installEvt ? '' : 'hidden'}>Als App installieren</button></p>`,
+    hub: gd ? `<h3>Stand auf diesem Gerät</h3><p class="mut">Alles geht auch ohne Verbindung; mit dem Server gleicht das Gerät von selbst ab.</p>
+    <dl class="daten" id="gt-hub">${gd.gekoppelt ? `<dt>Letzter Abgleich mit dem Server</dt><dd>${gd.zuletzt ? de(gd.zuletzt) : 'noch keiner'}${gd.netz ? '' : ' · Server zurzeit nicht erreichbar'}${gd.laeuft ? ' · läuft gerade' : ''}</dd>
+    ${gd.klartext ? '<dt>Verbindung</dt><dd class="fehler">unverschlüsselt, es werden keine Daten gesendet. <a href="#/einstellungen/abgleich/verbindung">Verbindung</a></dd>' : ''}<dt>Noch nicht am Server</dt><dd>${mehrzahl(gd.offen + S.offen + w.length, 'Änderung bzw. Datei', 'Änderungen bzw. Dateien')}</dd>${gd.abgelehnt ? `<dt>Nicht übernommen</dt><dd class="fehler" id="gt-abgelehnt">${gd.abgelehnt} Änderung${gd.abgelehnt === 1 ? '' : 'en'} hat der Server nicht übernommen. ${esc(gd.hinweis || '')} <button class="b mini imtext" data-a="gtHinweisWeg">Gelesen</button></dd>` : ''}
+    <dt>Sperrfrist</dt><dd id="gt-frist">${gd.offline_tage ? `${fristRest(gd.frist_rest)} · ${mehrzahl(gd.offline_tage, 'Tag', 'Tage')} nach dem letzten Kontakt<br><small class="mut">Danach öffnen sich die Daten erst wieder mit Verbindung zum Server.</small>` : 'keine'}</dd>` : '<dt>Server</dt><dd>– (ohne Server, eigenständig)</dd>'}${gd.fehler ? `<dt>Hinweis</dt><dd class="fehler">${esc(gd.fehler)}</dd>` : ''}</dl>
+    <p>${gd.gekoppelt ? '<button class="b primaer" data-a="gtHubJetzt">Jetzt abgleichen</button>' : '<button class="b primaer" data-a="geraetKoppeln">Mit Server koppeln …</button>'} <button class="b" data-a="gtInstall" ${window._installEvt ? '' : 'hidden'}>Als App installieren</button></p>` : '',
+    server: gd ? `<h3>Server</h3><dl class="daten" id="gt-server"><dt>Adresse</dt><dd>${gd.gekoppelt ? esc(gd.server) + (gd.klartext ? ` <span class="marke rot" id="gt-klartext">unverschlüsselt</span><br><small>Darüber werden keine Daten gesendet. Sobald das Servicebuch am Server aktualisiert ist, wechselt das Gerät beim nächsten Abgleich von selbst auf https.</small>` : gd.fingerabdruck ? ' <span class="marke gruen">verschlüsselt</span> (Zertifikat fest hinterlegt)' : gd.server.startsWith('https://') ? ' <span class="marke gruen">verschlüsselt</span>' : '') : '– (ohne Server, eigenständig)'}</dd>${gd.gekoppelt ? `<dt>Gebunden an</dt><dd>${esc(gd.gebunden || '–')}</dd>
     <dt>Weg zum Server</dt><dd><select data-c="gtWeg" id="gt-weg" aria-label="Weg zum Server"><option value="">automatisch</option><option value="netz" ${gd.wahl === 'netz' ? 'selected' : ''}>nur Netzwerk</option><option value="bt" ${gd.wahl === 'bt' ? 'selected' : ''}>nur Bluetooth</option></select>${gd.weg ? ` · zuletzt über ${gd.weg === 'bt' ? 'Bluetooth' : 'das Netzwerk'}` : ''}</dd>
-    <dt>Bluetooth</dt><dd>${gd.bt?.adresse ? `PC „${esc(gd.bt.name || gd.bt.adresse)}“, Kanal ${gd.bt.kanal || 22}` : 'nicht eingerichtet'}${btListe() ? ' <button class="b mini imtext" data-a="gtBt">PC wählen …</button>' : ' (nur in der Android-App)'}${gd.weg === 'bt' ? ` · ${gd.bt_geladen.length} Anlage(n) vollständig geladen` : ''}</dd>
-    <dt>Sperrfrist</dt><dd id="gt-frist">${gd.offline_tage ? `${fristRest(gd.frist_rest)} · ${mehrzahl(gd.offline_tage, 'Tag', 'Tage')} nach dem letzten Kontakt<br><small class="mut">Danach öffnen sich die Daten erst wieder mit Verbindung zum Server.</small>` : 'keine'}</dd>` : ''}
-    <dt>Schutz der Daten</dt><dd>verschlüsselt auf dem Gerät (${esc(gd.verfahren)}); geöffnet nur, solange jemand angemeldet ist</dd><dt>Auf dem Gerät</dt><dd>${mehrzahl(gd.datensaetze, 'Datensatz', 'Datensätze')}, ${mehrzahl(gd.dateien, 'Datei', 'Dateien')}</dd>${gd.fehler ? `<dt>Hinweis</dt><dd class="fehler">${esc(gd.fehler)}</dd>` : ''}</dl>
-    <p>${gd.gekoppelt ? '<button class="b primaer" data-a="gtHubJetzt">Jetzt abgleichen</button> <button class="b" data-a="gtVoll">Alles neu vom Server laden</button> <button class="b" data-a="gtHubAdresse">Adresse des Servers ändern</button> ' : ''}<button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button> <button class="b" data-a="gtInstall" ${window._installEvt ? '' : 'hidden'}>Als App installieren</button></p>` : ''}`,
+    <dt>Bluetooth</dt><dd>${gd.bt?.adresse ? `PC „${esc(gd.bt.name || gd.bt.adresse)}“, Kanal ${gd.bt.kanal || 22}` : 'nicht eingerichtet'}${btListe() ? ' <button class="b mini imtext" data-a="gtBt">PC wählen …</button>' : ' (nur in der Android-App)'}${gd.weg === 'bt' ? ` · ${gd.bt_geladen.length} Anlage(n) vollständig geladen` : ''}</dd>` : ''}</dl>
+    <p>${gd.gekoppelt ? '<button class="b" data-a="gtHubAdresse">Adresse des Servers ändern</button> ' : ''}<button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : '',
+    bestand: gd ? `<h3>Bestand</h3><dl class="daten" id="gt-bestand"><dt>Auf dem Gerät</dt><dd>${mehrzahl(gd.datensaetze, 'Datensatz', 'Datensätze')}, ${mehrzahl(gd.dateien, 'Datei', 'Dateien')}</dd><dt>Schutz der Daten</dt><dd>verschlüsselt auf dem Gerät (${esc(gd.verfahren)}); geöffnet nur, solange jemand angemeldet ist</dd></dl>` : '',
     partner: partnerHtml(gd),
     umfang: `<h3>Datenumfang dieses Geräts</h3><p><label>Auf dieses Gerät laden: <select data-c="gtUmfang" id="gt-umfang" aria-label="Datenumfang"><option value="">alles, was für mich freigegeben ist</option>${gd ? `<option value="nichts" ${gd.umfang === 'nichts' ? 'selected' : ''}>vorerst nichts (nur was ich hier anlege oder per Kennung hole)</option>` : ''}<option value="zugewiesen" ${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? 'selected' : ''}>nur meine Anlagen (zuständiger Techniker, dazu Anlagen mit eigenem Termin in den nächsten Tagen)</option></select></label></p>
     <p class="mut klein">${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? `Zusätzlich nachgeladen: ${gd ? gd.plus : S.plus.length} Anlage(n) – z. B. durch den Scan einer Anlagenkennung. ` : ''}Weniger Daten: schnellerer Abgleich, weniger Kundendaten auf dem Gerät. Andere Anlagen holt der Scan ihrer Kennung nach.</p>
-    <p><button class="b" data-a="gtBereinigen">Lokale Datenbank bereinigen …</button></p>`,
+    <p><button class="b" data-a="gtBereinigen">Lokale Datenbank bereinigen …</button>${gd && !gd.gekoppelt ? '' : ' <button class="b" data-a="gtVoll">Alles neu vom Server laden</button>'}</p>`,
     dateien: (gd ? gd.app : 'type' in (navigator.connection || {})) ? (() => { const regel = gd ? gd.dateiregel || '' : SP.dateiregel(), n = gd ? gd.wlan_wartet || 0 : S.wlanWartet || 0;
       return `<h3>Fotos und Dateien über mobile Daten</h3><p><label>Senden: <select data-c="gtDateiregel" id="gt-dateiregel" aria-label="Fotos und Dateien über mobile Daten">${DATEIREGELN.map(([v, t]) => `<option value="${v}" ${regel === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></p>
     <p class="mut klein" id="gt-dateiregel-info">Änderungen an Daten gehen immer gleich an den Server.${n ? ` ${mehrzahl(n, 'Datei wartet', 'Dateien warten')} auf WLAN.` : ''}</p>`; })() : '',
@@ -951,7 +959,7 @@ function geraetNach(gd) {
 async function geraet(c) {
   const { T, gd } = await geraetTeile();
   if (!c.isConnected) return;
-  c.innerHTML = `<h2>Meine Geräte</h2>${anleitungLink('bedienung-koppeln')}${gd ? `<p class="mut">Verbindung zum Server, Abgleich und Sperrfrist: <a href="#/einstellungen/abgleich">Einstellungen › Geräte & Abgleich › Abgleich</a>.</p><p><button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}${T.app}${T.angemeldet}${T.koppeln}${T.weitergeben}`;
+  c.innerHTML = `<h2>Meine Geräte</h2>${anleitungLink('bedienung-koppeln')}${gd ? `<p class="mut">Server und Bluetooth: <a href="#/einstellungen/abgleich/verbindung">Abgleich › Verbindung</a>.</p><p><button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}${T.app}${T.angemeldet}${T.koppeln}${T.weitergeben}`;
   geraetNach(gd);
 }
 async function darstellung(c) {
@@ -960,14 +968,24 @@ async function darstellung(c) {
   c.innerHTML = `<h2>Darstellung</h2>${anleitungLink('bedienung-ansicht')}<fieldset class="feld" id="ds-gilt"><legend>Gilt für</legend><label class="radio"><input type="radio" name="ds-gilt" value="konto" data-c="gtDesignGilt" ${g === 'konto' ? 'checked' : ''}> mein Konto (alle Geräte)</label>
     <label class="radio"><input type="radio" name="ds-gilt" value="geraet" data-c="gtDesignGilt" ${g === 'geraet' ? 'checked' : ''}> nur dieses Gerät</label></fieldset>${T.darstellung}`;
 }
-/** Abgleich dieses Geräts: Stand, Verbindung zum Server (App), Datenumfang und Bereinigen, Abgleich ohne Netz */
+/** Abgleich dieses Geräts, eine Seite je Thema (30.12.2026). Stand: letzter Abgleich, offene Änderungen und was die meisten hier einstellen (Hintergrund, mobile Daten) */
 async function abgleich(c) {
   const { T, gd } = await geraetTeile();
   if (!c.isConnected) return;
-  c.innerHTML = `<h2>Abgleich</h2>${anleitungLink('bedienung-abgleich')}<p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darfVerw('geraete') && !gd ? ' Vorgaben für alle Geräte stehen unter <a href="#/einstellungen/abgleich/geraete">Geräte</a>.' : ''}</p>${gd ? T.hub : T.stand}${hintergrundHtml(gd)}${gd && (!gd.app || window.SBAndroid?.updateStand) ? geraetUpdateHtml() : ''}${T.dateien}${SPU.speicherHtml(gd)}${T.partner}${T.umfang}${T.ohnenetz}`;
+  c.innerHTML = `<h2>Abgleich</h2>${anleitungLink('bedienung-abgleich')}${gd ? T.hub : T.stand}${hintergrundHtml(gd)}${T.dateien}${T.ohnenetz}`;
+}
+/** Verbindung (nur App und Laptop): Server, Weg dorthin, Abgleich App ↔ eigener Laptop */
+async function verbindungAnsicht(c) {
+  const { T } = await geraetTeile();
+  if (!c.isConnected) return;
+  c.innerHTML = `<h2>Verbindung</h2>${anleitungLink('bedienung-koppeln')}${T.server}${T.partner}`;
+}
+/** Daten auf dem Gerät: Umfang, Bestand, Speicher für Dateien */
+async function datenAnsicht(c) {
+  const { T, gd } = await geraetTeile();
+  if (!c.isConnected) return;
+  c.innerHTML = `<h2>Daten auf dem Gerät</h2>${anleitungLink('bedienung-abgleich')}${F.darfVerw('geraete') && !gd ? '<p class="mut">Vorgaben für alle Geräte: <a href="#/einstellungen/geraete/vorgaben">Geräte › Vorgaben</a>.</p>' : ''}${T.umfang}${SPU.speicherHtml(gd)}${T.bestand}`;
   SPU.speicherZeigen();
-  geraetNach(gd);
-  geraetUpdateHolen();
 }
 /** Abgleich App ↔ eigener Laptop per Bluetooth, ohne Server (21.12.2026). App = Android (Liste der Bluetooth-Geräte vorhanden), sonst Laptop. */
 function partnerHtml(gd) {
@@ -995,7 +1013,7 @@ A.partnerCode = async () => {
     const gd = await SP.geraetStatus();
     if (!gd?.partner?.bt_an) { const st = await partnerPost('bt', { an: true }); if (!st.ok) toast(st.text, 'fehler'); }
     const x = await partnerPost('code');
-    await dialog('App verbinden', `<p>In der App unter Einstellungen › Geräte & Abgleich › Abgleich › „Laptop per Bluetooth“ diesen Laptop wählen und den Code eingeben:</p>
+    await dialog('App verbinden', `<p>In der App unter Einstellungen › Abgleich › Verbindung › „Laptop per Bluetooth“ diesen Laptop wählen und den Code eingeben:</p>
       <p class="code-gross" id="pt-code-anzeige">${esc(x.code.slice(0, 4))} ${esc(x.code.slice(4))}</p><p class="mut">Gültig ${x.gueltig_min} Minuten, nur einmal. Eine bisher verbundene App wird dabei ersetzt.</p>`, { okText: 'Fertig', abbrechen: '' });
   } catch (e) { toast(e.message, 'fehler'); }
   UI.neuZeichnen();
@@ -1098,7 +1116,10 @@ A.gtBereinigen = async () => {
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._installEvt = e; });
 A.gtInstall = () => window._installEvt?.prompt();
 
-function info(c) {
+async function info(c) {
+  const gd = await SP.geraetStatus();
+  if (!c.isConnected) return;
   c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.33.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
-    <p class="mut">${esc(F.KAT.stand)}</p>`;
+    <p class="mut">${esc(F.KAT.stand)}</p>${gd && (!gd.app || window.SBAndroid?.updateStand) ? geraetUpdateHtml() : ''}`;
+  geraetUpdateHolen();
 }

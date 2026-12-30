@@ -94,7 +94,7 @@ def a_kopplung(ctx, ids):
     url = d.locator(".koppel-url").inner_text()
     pruef(url.endswith(":9443") and d.locator(".zugangqr svg").count() == 1, "eigener Port: Adresse im QR-Code folgt", url)
     pg.keyboard.press("Escape")
-    gehe(pg, "#/einstellungen/abgleich/kopplung", 1); pg.locator('[data-a="bnZugang"]').click(); pg.locator("#kp-los").click(); pg.wait_for_timeout(500)
+    gehe(pg, "#/einstellungen/geraete/kopplung", 1); pg.locator('[data-a="bnZugang"]').click(); pg.locator("#kp-los").click(); pg.wait_for_timeout(500)
     d = pg.locator("dialog[open]").last
     pruef(d.locator("#kp-code").count() == 1 and d.locator(".zugangqr svg").count() >= 1 and d.locator('select[data-k="port"]').count() == 1, "Administrator-Dialog „Gerät koppeln“ mit gleichen Angaben")
     pg.keyboard.press("Escape"); pg.close()
@@ -139,15 +139,15 @@ def a_meinegeraete(ctx, ids):
     gehe(pg, "#/einstellungen", 0.6)
     t = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
     # Gliederung vom Auftraggeber vorgegeben (22.12.2026): 6 Reiter mit Abschnitten (Unterreiter), „Über das Programm“ am Ende
-    pruef(t == ["Mein Konto", "Dokumente", "Benutzer & Rechte", "Kataloge", "Geräte & Abgleich", "Server & Sicherung", "Über das Programm"], "Reiter der Einstellungen", t)
+    pruef(t == ["Mein Konto", "Abgleich", "Dokumente", "Benutzer & Rechte", "Kataloge", "Geräte", "Server & Sicherung", "Über das Programm"], "Reiter der Einstellungen", t)
     ab = lambda: [x.strip() for x in pg.locator("#ein-abschnitte a").all_inner_texts()]
     for tab, soll in (("", ["Anmeldung", "E-Mail", "Meine Geräte", "Darstellung"]), ("dokumente", ["Logo", "Vorlagen"]), ("benutzer", ["Benutzer", "Rechte"]),
                       ("kataloge", ["Anlagentypen", "Hersteller & Typen", "Symbole", "Auswahllisten", "Prüfregeln", "Checklisten & TAB", "Arbeitszeit & Notdienst", "Import"]), ("abgleich", ["Abgleich", "Konflikte", "Kopplung", "Geräte"])):
         gehe(pg, "#/einstellungen/" + tab, 0.8); pruef(ab() == soll, "Abschnitte von %s" % (tab or "Mein Konto"), ab())
     for alt, reiter, abschnitt in (("mail", "Mein Konto", "E-Mail"), ("techniker", "Benutzer & Rechte", "Benutzer"), ("symbole", "Kataloge", "Symbole"), ("hersteller", "Kataloge", "Hersteller & Typen"), ("listen", "Kataloge", "Auswahllisten"),
-                                   ("darstellung", "Mein Konto", "Darstellung"), ("dieses/abgleich", "Geräte & Abgleich", "Abgleich"), ("abgleich/darstellung", "Mein Konto", "Darstellung"), ("geraet", "Mein Konto", "Meine Geräte"),
+                                   ("darstellung", "Mein Konto", "Darstellung"), ("dieses/abgleich", "Abgleich", "Stand"), ("abgleich/darstellung", "Mein Konto", "Darstellung"), ("geraet", "Mein Konto", "Meine Geräte"),
                                    ("anlagentypen", "Kataloge", "Anlagentypen"), ("pruefung", "Kataloge", "Prüfregeln"), ("vorgaben", "Kataloge", "Prüfregeln"), ("checklisten", "Kataloge", "Checklisten & TAB"), ("importvorlagen", "Kataloge", "Import"),
-                                   ("uebernahme", "Kataloge", "Import"), ("konflikte", "Geräte & Abgleich", "Konflikte"), ("geraete", "Geräte & Abgleich", "Geräte"), ("firma", "Dokumente", "Logo")):
+                                   ("uebernahme", "Kataloge", "Import"), ("konflikte", "Abgleich", "Konflikte"), ("geraete", "Geräte", "Alle Geräte"), ("abgleich/geraete", "Geräte", "Alle Geräte"), ("abgleich/kopplung", "Geräte", "Kopplung"), ("firma", "Dokumente", "Logo")):
         gehe(pg, "#/einstellungen/" + alt, 0.8)
         pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == reiter and pg.locator("#ein-abschnitte a.aktiv").inner_text().strip() == abschnitt, "alte Adresse …/%s → %s › %s" % (alt, reiter, abschnitt))
     gehe(pg, "#/einstellungen/listen", 0.8); pg.locator("#ein-abschnitte a", has_text="Symbole").click(); pg.wait_for_timeout(600)
@@ -202,7 +202,7 @@ def a_meinegeraete(ctx, ids):
     pg.close()
 
 
-EINST = ["", "abgleich", "mail", "darstellung", "benutzer", "benutzer/rechte", "abgleich/kopplung", "abgleich/geraete", "dokumente", "dokumente/vorlagen", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "server/protokoll", "info"]
+EINST = ["", "abgleich", "abgleich/daten", "geraete/vorgaben", "mail", "darstellung", "benutzer", "benutzer/rechte", "abgleich/kopplung", "abgleich/geraete", "dokumente", "dokumente/vorlagen", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "server/protokoll", "info"]
 REITER = ["uebersicht", "technik", "matrix", "pruefungen", "maengel", "termine", "vorgaenge", "dokumente", "ereignisse"]
 
 

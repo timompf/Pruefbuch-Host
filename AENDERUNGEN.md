@@ -3,6 +3,17 @@
 Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste Version oben.
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
+## Unveröffentlicht
+
+- **Einstellungen: „Abgleich“ und „Geräte“ sind zwei Punkte.** „Abgleich“ steht direkt unter „Mein Konto“ und betrifft nur das eigene Gerät; am Handy führt auch ☰ › Abgleich dorthin. Statt einer langen Seite gibt es kurze Seiten (`web/js/einstellungen.js`, `web/js/app.js`):
+  - **Stand:** letzter Abgleich, offene Änderungen, „Jetzt abgleichen“, Abgleich im Hintergrund, Fotos über mobile Daten, Abgleichsdatei.
+  - **Verbindung** (App und Laptop): Server, Weg, Bluetooth, Laptop bzw. App.
+  - **Daten auf dem Gerät:** Umfang, Speicher, bereinigen, alles neu laden.
+  - **Konflikte** (ab Projektleiter), wie bisher.
+- **„Geräte“** (Administrator): Alle Geräte, Kopplung, Vorgaben.
+- **Updates** von App und Laptop stehen unter „Über das Programm“ (`web/js/updates.js`).
+- Alte Adressen führen zur neuen Stelle. Tests: `tests/browser_einstellungen.py`.
+
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.

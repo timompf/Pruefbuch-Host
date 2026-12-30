@@ -41,7 +41,7 @@ try:
         z = pg.locator("table.k-rechte tr", has_text="Tom Tech"); z.locator('[data-a="bnRechte"]').click(); s = pg.locator("#rc-anhaenge"); expect(s.locator("option").first).to_have_text("Vorgabe der Rolle (nichts)")
         s.select_option("alle"); bild(pg, "21-rechte-konto-pc"); ok(pg); expect(z).to_contain_text("im Auftrag löschen: alle"); L.gut("Konto: eigene Wahl geht vor und steht in der Liste")
         # ---- Vorgaben für alle Geräte
-        pg.goto(H + "/#/einstellungen/abgleich/geraete"); expect(pg.locator("#vg-sp-app")).to_have_value("30"); expect(pg.locator("#vg-sp-laptop")).to_have_value("0"); expect(pg.locator("#vg-sp-laufend")).to_be_checked()
+        pg.goto(H + "/#/einstellungen/geraete/vorgaben"); expect(pg.locator("#vg-sp-app")).to_have_value("30"); expect(pg.locator("#vg-sp-laptop")).to_have_value("0"); expect(pg.locator("#vg-sp-laufend")).to_be_checked()
         pg.select_option("#vg-sp-laptop", "90"); bild(pg, "22-vorgaben-geraete-pc"); pg.click('[data-a="abFrist"]'); v = hol(pg, "vorgaben"); L.pruefe((v["speicherApp"], v["speicherLaptop"], v["speicherLaufend"]) == (30, 90, True), "Vorgabe App und Laptop getrennt gespeichert", v)
         # ---- Papierkorb unter „Server & Sicherung“
         pg.goto(H + "/#/einstellungen/server/aufbewahrung"); expect(pg.locator("#pk-tage")).to_have_value("30"); pg.select_option("#pk-tage", "90"); wann(lambda: hol(pg, "vorgaben")["papierkorbTage"] == 90, "Frist des Papierkorbs gespeichert")
@@ -53,7 +53,7 @@ try:
         U.start_geraet("g1"); G = U.koppeln("g1", "tom"); g = U.url("g1"); U.jetzt("g1", G)
         c = b.new_context(viewport={"width": 1300, "height": 950}); t = c.new_page(); t.fehler = []; t.on("pageerror", lambda e: t.fehler.append(str(e)))
         t.goto(g); t.fill("#f-login", "tom"); t.fill("#f-passwort", PW["tom"]); t.click("#anm button.primaer"); t.wait_for_selector("#haupt"); t.wait_for_timeout(1000)
-        t.goto(g + "/#/einstellungen/abgleich"); z = t.locator("#gs-inhalt"); expect(z).to_contain_text("Dateien"); expect(t.locator("#gs-tage option").first).to_have_text("Vorgabe (nach 90 Tagen)"); expect(t.locator("#gs-tage")).to_have_value(""); L.gut("Gerät zeigt Platz und gültige Vorgabe")
+        t.goto(g + "/#/einstellungen/abgleich/daten"); z = t.locator("#gs-inhalt"); expect(z).to_contain_text("Dateien"); expect(t.locator("#gs-tage option").first).to_have_text("Vorgabe (nach 90 Tagen)"); expect(t.locator("#gs-tage")).to_have_value(""); L.gut("Gerät zeigt Platz und gültige Vorgabe")
         t.locator("#gs").scroll_into_view_if_needed(); bild(t, "24-geraet-pc")
         t.select_option("#gs-tage", "7"); expect(t.locator(".toast").last).to_contain_text("Gespeichert"); R = lambda: (lambda r: (r["tage"], r["laufend"], r["quelle"]))(req(g, "/api/geraet/speicher", {"was": "stand"}, G)[1]["regel"])
         wann(lambda: R() == (7, True, "konto"), "„mein Konto“: gilt über das Konto", R)
