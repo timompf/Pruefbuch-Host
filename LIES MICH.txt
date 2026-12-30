@@ -881,7 +881,7 @@ Eigenes Zertifikat der Firma: Zertifikat und Schlüssel (PEM) in den Programmord
   "zertifikat": "server.crt", "schluessel": "server.key"
 Es muss auf den Geräten als vertrauenswürdig gelten (Firmen-Zertifizierungsstelle oder öffentliches Zertifikat).
 „https_port“ (Standard 8443, 0 = keiner) ist ein zusätzlicher Port für Geräte, die mit einer früheren Version gekoppelt wurden.
-Reverse-Proxy (IIS, nginx, Caddy) davor: Er muss die Kopfzeile „X-Forwarded-Proto: https“ mitsenden oder den Server über https ansprechen.
+Reverse-Proxy (IIS, nginx, Caddy) davor: Auf demselben Rechner bitte auch „X-Forwarded-For“ anhängen, damit Wartezeiten nach Fehlversuchen je Besucher zählen. Er muss die Kopfzeile „X-Forwarded-Proto: https“ mitsenden oder den Server über https ansprechen.
 
 
 SCHNITTSTELLE MITHÖREN

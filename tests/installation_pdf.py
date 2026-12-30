@@ -17,7 +17,7 @@ def ruf(pfad, daten=None, token=None):
         return e.code, json.loads(e.read())
 
 
-s, x = ruf("/api/einrichten", json.dumps({"login": "chefin", "name": "Erika Muster", "passwort": "probe-12345"}).encode())
+s, x = ruf("/api/einrichten", json.dumps({"login": "chefin", "name": "Erika Muster", "passwort": "Probe-am-Kanal-7"}).encode())
 if s != 200 or not x.get("token"):
     print("  FEHLER Administrator anlegen", s, x); sys.exit(1)
 s, x = ruf("/api/dokument/pdf?anlage=a1&name=Probe", b"<html><body><p>Probe</p></body></html>", x["token"])

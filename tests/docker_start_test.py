@@ -60,7 +60,7 @@ try:
     pruefe(lauf("gesund").returncode == 1, "gesund meldet einen stehenden Server")
     p = server(SB_ADRESSE="192.168.1.10", SB_PORT="9080", SB_HTTPS_PORT="9443")
     pruefe(p.poll() is None, "Server startet und meldet sich gesund")
-    x = req("/api/einrichten", {"name": "Anna Muster", "login": "anna", "passwort": "geheim-123"}); tok = x.get("token")
+    x = req("/api/einrichten", {"name": "Anna Muster", "login": "anna", "passwort": "Laterne-am-Kanal-7"}); tok = x.get("token")
     pruefe(bool(tok), "erster Administrator angelegt", x)
     z = req("/api/zugang", token=tok)
     pruefe(z["ips"] == ["192.168.1.10"] and z["ports"]["http"] == 9080 and z["ports"]["https"] == 9443 and z["https"]["port"] == 9443 and not z["hinweis"],
@@ -79,7 +79,7 @@ try:
     # Neustart ohne SB_ADRESSE, geänderte Einstellungen gelten
     e["max_upload_mb"] = 77; json.dump(e, open(os.path.join(o, "einstellungen.json"), "w"))
     p = server(SB_ADRESSE="")
-    tok = req("/api/anmelden", {"login": "anna", "passwort": "geheim-123"})["token"]
+    tok = req("/api/anmelden", {"login": "anna", "passwort": "Laterne-am-Kanal-7"})["token"]
     pruefe(req("/api/zugang", token=tok, host="nas.example:8080")["ips"] == ["nas.example"], "ohne SB_ADRESSE: Adresse, über die der Browser kommt")
     z = req("/api/zugang", token=tok, host="localhost:8080")
     pruefe(z["ips"] == [] and "SB_ADRESSE" in z["hinweis"], "über localhost: Hinweis statt Container-Adresse", z)

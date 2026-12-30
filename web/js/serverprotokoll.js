@@ -57,6 +57,8 @@ export async function serverprotokollAnsicht(c) {
   await laden();
 }
 A.sprFilter = el => { const f = el.dataset.f; Z[f] = f === 'tage' && el.value !== '' ? +el.value : el.value; Z.max = ZEILEN; laden(); };
+/** Seite mit gesetzten Filtern öffnen, z. B. aus „Mein Bereich“ */
+export function protokollZeigen(f) { Object.assign(Z, { tage: 29, bereich: '', person: '', suche: '', max: ZEILEN }, f); location.hash = '#/einstellungen/server/protokoll'; }
 A.sprSuche = el => tippen(Z, el.value, () => { Z.max = ZEILEN; laden(); });
 A.sprMehr = async el => { const n = $('#spr-liste ul')?.children.length || 0; Z.max = neueZahl(el); await laden(); const li = $('#spr-liste ul')?.children[n]; if (li) { li.tabIndex = -1; li.focus({ preventScroll: true }); } };
 A.sprCsv = async () => { try { const r = await api('protokoll/csv?' + abfrage()); herunterladen(r.name, r.text, 'text/csv;charset=utf-8'); } catch (e) { toast(e.message, 'fehler'); } };

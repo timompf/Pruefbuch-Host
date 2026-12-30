@@ -259,7 +259,12 @@ let abmeldeHoerer = () => {};
 export const beiAbmeldung = f => { abmeldeHoerer = f; };
 function ausgeloggt() { abmeldeHoerer(); }
 
+/** Kennung dieses Browsers (30.12.2026): Der Server erkennt daran einen bekannten Browser. Kein Zugang, nur ein Merkmal; bleibt beim Abmelden */
+const BROWSER = 'servicebuch-browser';
+export const browserKennung = () => { try { return localStorage.getItem(BROWSER) || ''; } catch (e) { return ''; } };
+export const browserMerken = k => { try { if (k) localStorage.setItem(BROWSER, k); } catch (e) { /* ohne Speicher: gilt als unbekannt */ } };
 export async function sitzungSetzen(x, login, passwort) {
+  browserMerken(x.browser);
   if (S.kennung && x.kennung && S.kennung !== x.kennung) await allesLeeren();   // anderer Server: lokale Daten verwerfen
   Object.assign(S, { token: x.token, benutzer: x.benutzer, kennung: x.kennung || S.kennung });
   await metaSetz('sitzung', { token: S.token, benutzer: S.benutzer, kennung: S.kennung });
