@@ -26,11 +26,11 @@ async function archivLaden() {
   try { ST = await api('archiv'); } catch (e) { k.innerHTML = `<p class="hinweis">${esc(e.message)}</p>`; return; }
   if (!k.isConnected) return;
   const n = ST.faellig.reduce((s, g) => s + g.anzahl, 0);
-  k.innerHTML = `${n ? `<section class="karte" id="gz-faellig"><div class="titelzeile"><h3>Frist abgelaufen (${n})</h3><div class="knopfreihe"><button type="button" class="b" data-a="arFaelligExport">Exportieren …</button><button type="button" class="b primaer" data-a="arPruefen">Löschung prüfen …</button></div></div>
+  k.innerHTML = `${n ? `<section class="karte" id="gz-faellig"><div class="titelzeile"><h3>Frist abgelaufen (${n})</h3><div class="knopfreihe"><button type="button" class="b" data-a="arFaelligExport" aria-label="Exportieren: Frist abgelaufen">Exportieren …</button><button type="button" class="b primaer" data-a="arPruefen">Löschung prüfen …</button></div></div>
       <ul class="lo-liste">${ST.faellig.map(g => `<li><span><b>${esc(g.name)}</b><small class="mut">${esc(menge(g))}, ${g.klasse === 'andere' ? 'gelöscht bis' : 'letzter Vorgang'} ${g.klasse === 'andere' ? de(g.letzter) : esc(g.letzter.slice(0, 4))}</small></span><span class="mut">Frist ${esc(klasse(g.klasse).text)}</span></li>`).join('')}</ul></section>` : ''}
     ${ST.laeufe.length ? `<section class="karte" id="gz-geplant"><h3>Endgültige Löschung geplant</h3><ul class="lo-liste">${ST.laeufe.map(l => `<li><span><b>${eintraege(l.anzahl)} am ${de(l.am)}</b><small class="mut">${esc(l.posten.join(', '))}<br>bestätigt von ${esc(l.wer)} am ${de(l.zeit.slice(0, 10))}${l.grund ? `, ${esc(l.grund)}` : ''}</small></span>
       <span class="knopfreihe"><button type="button" class="b" data-a="arZuruecknehmen" data-lauf="${l.id}">Zurücknehmen</button></span></li>`).join('')}</ul></section>` : ''}`;
-  z.innerHTML = ST.archiv ? `<section class="karte" id="gz-liste"><div class="titelzeile"><h3>Alle Einträge (${ST.archiv}) <small class="mut">${groesse(ST.bytes)}</small></h3><div class="knopfreihe"><button type="button" class="b" data-a="arExport">Exportieren …</button></div></div>
+  z.innerHTML = ST.archiv ? `<section class="karte" id="gz-liste"><div class="titelzeile"><h3>Alle Einträge (${ST.archiv}) <small class="mut">${groesse(ST.bytes)}</small></h3><div class="knopfreihe"><button type="button" class="b" data-a="arExport" aria-label="Exportieren: alle Einträge">Exportieren …</button></div></div>
       <div class="werkzeug"><input type="search" placeholder="Suchen ab 2 Zeichen: Titel, Kunde, Objekt, Art, Person …" value="${esc(AL.suche)}" data-i="arSuche" aria-label="Archiv durchsuchen"><select data-c="arNur" aria-label="Auswahl"><option value="">Alle Einträge</option><option value="faellig"${AL.nur ? ' selected' : ''}>Frist abgelaufen</option></select></div><div id="gz-treffer"><p class="mut">Lade …</p></div></section>` : '<p class="leer">Das Archiv ist leer.</p>';
   if (ST.archiv) trefferLaden();
 }
@@ -65,7 +65,7 @@ const trefferNeu = () => { AL.seite = 0; trefferLaden(); };
 A.arSuche = el => tippen(AL, el.value, trefferNeu);
 A.arNur = el => { AL.nur = el.value; trefferNeu(); };
 A.arSeite = el => { AL.seite = +el.dataset.s; trefferLaden(); };
-const speichern = async (feld, wert) => { speichere('einstellung', 'vorgaben', { [feld]: wert }); await senden(); toast('Gespeichert.'); };
+const speichern = async (feld, wert) => { speichere('einstellung', 'vorgaben', { [feld]: wert }); await senden(); toast('Gespeichert.'); if ($('#gz-kopf')) archivLaden(); };      // inzwischen ins Archiv gewechselt: mit der neuen Frist zeigen
 A.arFrist = el => speichern(el.dataset.feld, el.value);
 A.arWarten = el => speichern('archivWarten', +el.value);
 /** Aktion am Server, danach alles neu laden */
@@ -80,7 +80,7 @@ A.arSperren = async el => {
 /** auch aus dem Papierkorb (loeschen.js › papierkorbZeile) */
 A.arVorzeitig = async el => {
   try { ST ||= await api('archiv'); } catch (e) { toast(e.message, 'fehler'); return; }      // aus dem Papierkorb: Gründe und Dauer der Sicherungen kommen vom Server
-  const w = await dialog('Vorzeitig löschen', `<p>„${esc(el.dataset.name)}“ wird in der nächsten Nacht endgültig gelöscht. Bis dahin kannst du es zurücknehmen.</p><label class="feld breit"><span>Grund</span><select id="ar-grund">${ST.gruende.map(g => `<option>${esc(g)}</option>`).join('')}</select></label>
+  const w = await dialog('Vorzeitig löschen', `<p>„${esc(el.dataset.name)}“ wird in der nächsten Nacht endgültig gelöscht. Bis dahin kannst du es im Archiv zurücknehmen.</p><label class="feld breit"><span>Grund</span><select id="ar-grund">${ST.gruende.map(g => `<option>${esc(g)}</option>`).join('')}</select></label>
     <p class="hinweis">Danach nicht umkehrbar. Ältere Sicherungen enthalten den Eintrag noch bis zu ${ST.sicherung_tage} Tage.</p>`, { okText: 'Endgültig löschen', gefahr: true, beiOk: d => ({ grund: $('#ar-grund', d).value }) });
   if (w) tun(() => post('vorzeitig', { ...ziel(el), ...w }), r => `Wird ${r.am ? `am ${de(r.am)} ` : ''}endgültig gelöscht.`);
 };

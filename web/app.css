@@ -1843,12 +1843,12 @@ dialog.ah-dlg{width:min(680px,calc(100vw - 24px))}.ah-nein{color:var(--rot);marg
 #lo-papierkorb>summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;margin:-6px 0}#lo-papierkorb>summary::before{content:"▸";color:var(--mut)}#lo-papierkorb[open]>summary::before{content:"▾"}#lo-papierkorb>summary::-webkit-details-marker{display:none}
 #ab-sperre{margin:14px 0 0}
 @media (max-width:820px),(pointer:coarse){.lo-liste .b{min-height:44px}}
-@media (max-width:560px){.lo-liste .knopfreihe{flex:1 1 100%}.lo-liste .knopfreihe .b{flex:1 1 0;justify-content:center}}
+@media (max-width:560px){.lo-liste .knopfreihe{flex:1 1 100%}.lo-liste .knopfreihe .b{flex:1 1 auto;white-space:nowrap;justify-content:center}}
 /* Speicher auf diesem Gerät, Papierkorb unter „Server & Sicherung“ (30.12.2026): Felder nicht breiter als ihr Inhalt braucht */
 .gs-gilt{margin:0 0 12px;max-width:460px}.gs-gilt .radio{display:flex;align-items:flex-start;margin:4px 0}.gs-gilt .radio small{display:block}
 .gs-frist{max-width:460px;margin-bottom:8px}#gs-inhalt>.check{margin:2px 0}
 /* Archiv für Gelöschtes (30.12.2026, archivui.js) */
 #gz-kopf h3,#gz-archiv h3{margin:0}#gz-archiv h3 small{font-weight:400}.gz-r{display:flex;align-items:center;gap:12px}.gz-seiten{align-items:center;margin-top:10px}#gz-archiv .werkzeug input{flex:1 1 16rem;min-width:0}
 #mein-archiv{display:contents}.gz-wahl{max-width:none}.gz-wahl .check{margin:6px 0}.gz-wahl small{display:block}
-.gz-fristen{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:14px 20px;max-width:900px;align-items:start}.gz-fristen .feld{margin:0}
+.gz-fristen{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:14px 20px;max-width:900px;align-items:start}.gz-fristen .feld{margin:0}.gz-fristen+h3,.gz-fristen+div>h3:first-child{margin-top:26px}
 @media (max-width:560px){.gz-r{flex:1 1 100%;justify-content:space-between}#gz-faellig .titelzeile .knopfreihe{flex:1 1 100%}#gz-faellig .titelzeile .b{flex:1 1 auto;justify-content:center}}

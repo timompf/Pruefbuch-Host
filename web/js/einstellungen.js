@@ -39,8 +39,8 @@ const TABS = [
   ['kataloge', 'Kataloge', 'kataloge', false, [['', 'Anlagentypen', 'kataloge'], ['hersteller', 'Hersteller & Typen', 'kataloge'], ['symbole', 'Symbole', 'kataloge'], ['listen', 'Auswahllisten', 'kataloge'],
     ['pruefregeln', 'Prüfregeln', 'kataloge'], ['checklisten', 'Checklisten & TAB', 'kataloge'], ['notdienst', 'Arbeitszeit & Notdienst', 'notdienst'], ['import', 'Import', 'kataloge']]],
   ['abgleich', 'Geräte & Abgleich', 0, false, [['', 'Abgleich', 0], ['konflikte', 'Konflikte', 2, true], ['kopplung', 'Kopplung', 'geraete', true], ['geraete', 'Geräte', 'geraete', true]]],
-  ['server', 'Server & Sicherung', 'sicherung', false, [['', 'Zustand', 'sicherung'], ['sicherung', 'Sicherung', 'sicherung'], ['papierkorb', 'Papierkorb', 'sicherung'], ['archiv', 'Archiv', 3, true],
-    ['aufbewahrung', 'Aufbewahrung', 'sicherung'], ['protokoll', 'Serverprotokoll', 'sicherung']]],
+  ['server', 'Server & Sicherung', 'sicherung', false, [['', 'Zustand', 'sicherung', true], ['sicherung', 'Sicherung', 'sicherung', true], ['papierkorb', 'Papierkorb', 'sicherung', true], ['archiv', 'Archiv', 3, true],
+    ['aufbewahrung', 'Aufbewahrung', 'sicherung', true], ['protokoll', 'Serverprotokoll', 'sicherung', true]]],
   ['info', 'Über das Programm', 0, true]];
 /** frühere Adressen → heutiger Reiter bzw. [Reiter, Abschnitt] (Lesezeichen, Verweise in älteren Hinweisen) */
 const ALT = { '': 'konto', mail: ['konto', 'mail'], geraet: ['konto', 'geraete'], dieses: ['konto', 'darstellung'], darstellung: ['konto', 'darstellung'], 'abgleich/darstellung': ['konto', 'darstellung'],

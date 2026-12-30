@@ -25,6 +25,7 @@ Adresse `#/einstellungen/server/<abschnitt>`; `#/einstellungen/server` zeigt wei
 | `protokoll` Serverprotokoll | Verwaltungsschritte (wer, was, wann) | Recht „Datensicherung“ |
 
 - „Serverprotokoll“ statt „Protokoll“: Protokolle heißen im Programm die Prüfprotokolle. Schlüssel und Name wie in der getrennten Arbeit am Serverprotokoll.
+- Der ganze Punkt erscheint nur am Server. Auf einem gekoppelten Gerät zeigte die Seite bisher nur eine Fehlermeldung, weil es dort weder Updates des Servers noch dessen Sicherung gibt.
 - Die drei Zahlenkacheln entfallen. Die Anzahl steht an der Liste, zu der sie gehört.
 - Papierkorb und Archiv nennen die geltende Frist in einem Satz und führen zu „Aufbewahrung“.
 - Der Hinweis in „Mein Bereich“ führt direkt ins Archiv.
