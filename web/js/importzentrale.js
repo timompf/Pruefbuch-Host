@@ -141,7 +141,7 @@ A.izMelder = async el => {
 };
 A.izAenderung = async el => {
   const w = wurzel(el), K = await kontext(w.dataset.izArt, w.dataset.izId);
-  const pid = await (await import('./ibn.js')).aenderungStarten(K.a.id); if (!pid) return;
+  const pid = await (await import('./ibn.js')).aenderungStarten(K.a.id, { titel: 'Daten der Zentrale übernehmen' }); if (!pid) return;
   if (K.iv) speichere('pruefung', pid, { iv_zentrale: { ...K.iv, erledigt: {} } });   // Vorschlag geht in den neuen Vorgang mit
   (await import('./ibnanlage.js')).iaReiterSetzen('import');
 };
