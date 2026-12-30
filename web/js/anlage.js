@@ -960,7 +960,7 @@ A.mangelGeloescht = async el => {
   if (ok) UI.neuZeichnen();
 };
 A.mangelAbstellen = async el => { if (nichtFrei('maengel')) return; if (await mangelAbstellen(el.dataset.id)) UI.neuZeichnen(); };
-A.fotoZeigen = async el => (await import('./dateifenster.js')).dateiZeigen({ id: el.dataset.id, name: 'Foto' });
+A.fotoZeigen = async el => (await import('./dateifenster.js')).dateiZeigen({ id: el.dataset.id, name: 'Foto.jpg', titel: 'Foto' });
 
 // ---------------------------------------------------------------- Termine
 function termine(c, a) {
