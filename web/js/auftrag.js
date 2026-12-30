@@ -19,6 +19,7 @@ import { kontaktFunktion } from './stamm.js';
 // statisch geladen: der Auftrag zeichnet in einem Zug (kein Zwischenstand nach dem Speichern)
 import * as AB from './auftragsbuch.js';
 import * as TE from './termine.js';
+import { kommende, terminKurz } from './terminzeit.js';
 import * as PE from './planeditor.js';
 import * as OZ from './ohnezuweisung.js';
 import * as PT from './phasenteile.js';
@@ -294,7 +295,6 @@ function maengelZiel(au, P) {
 }
 const MZ = (n, e, m) => `${n} ${n === 1 ? e : m}`;
 /** Datum eines Termins in Kurzform: „heute 08:00“, sonst „12.01.2027 10:00“ */
-const terminKurz = t => `${t.datum === heute() ? 'heute' : de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''}`;
 /** Karte „Als Nächstes“ (29.12.2026): der Schritt, an dem der Auftrag steht, mit der einen Hauptaktion der Seite. Ist nichts mehr zu tun, führt sie zum Abschluss */
 function weiterKarte(au, P, KE, T) {
   if (F.auftragFertig(au) || au.intern && !P.length) return '';
@@ -316,7 +316,7 @@ function uebersicht(c, au, P, AB) {
   // Stufe 1 der Auftragskette: Auftrag ändern und Schritte anlegen darf, wer „Aufträge anlegen und ändern“ darf (das Büro); interne Aufträge bleiben für alle bearbeitbar
   const ed = F.darf(1) && (F.darfTaetig('auftraege') || !!au.intern), k = F.auftragskundeVon(au), AL_ = F.auftragAnlagen(au).map(hol).filter(Boolean);
   const OB = [...new Set(AL_.map(a => a.objekt).filter(Boolean))].map(hol).filter(Boolean), KZ = kennzahlenVon(au, P), h = heute(), basis = `#/auftrag/${esc(au.id)}`;
-  const T = liste('termin', t => t.auftrag === au.id && !t.erledigt && (t.datum || '') >= h).sort((x, y) => String(x.datum + (x.zeit || '')).localeCompare(String(y.datum + (y.zeit || ''))));
+  const T = kommende(t => t.auftrag === au.id);
   const AU = listeVon('aufgabe', 'auftrag', au.id, x => !x.erledigt), ANI = F.auftragAnlagen(au), mitAnlage = ANI.length > 1 || P.some(p => p.anlage && !ANI.includes(p.anlage)), KE = ketteVon(au, P);
   const OB_ = listeVon('buchung', 'auftrag', au.id, b => b.nachweis !== 'nachgewiesen'), nSt = OB_.filter(b => b.typ === 'stunde').length, nMa = OB_.length - nSt;
   const MO = liste('mangel', m => F.istOffen(m) && F.mangelSichtbar(m)), jetzt = F.auftragFertig(au) || K.istGemeldet(au) ? null : HE.aktuellerSchritt(KE);

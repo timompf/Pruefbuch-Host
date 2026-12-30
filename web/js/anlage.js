@@ -31,6 +31,8 @@ import { modulAdresse, modulOffen, tnAusPruefung, tnFelder, ringeZuFeldern } fro
 import * as RA from './ringabgleich.js';
 import { teilnehmerQuelle } from './ringquelle.js';
 import { vorgangBeenden, termineErledigen } from './vorortui.js';
+import * as TZ from './terminzeit.js';
+import { artText } from './terminarten.js';
 import * as SG from './steuergruppen.js';
 import * as SK from './sgkarte.js';
 import * as SA from './steuerarten.js';
@@ -117,7 +119,7 @@ function beteiligterEintrag(b, a) {
 /** Aufbau wie die Kundenseite (Wahl Timon 25.12.2026, Entwurf 2026-12-25-stammseiten-raster-design.md): Kopf im Raster, darunter „Objekt und Kunden“ als Liste mit Einzelheiten */
 function uebersicht(c, a) {
   const o = F.objektVon(a), k = F.kundeVon(a), jj = new Date().getFullYear();
-  const pr = F.pruefungenVon(a.id).filter(F.gueltig)[0], te = liste('termin', t => t.anlage === a.id && !t.erledigt && t.datum >= heute()).sort((x, y) => sortDe(x.datum, y.datum))[0];
+  const pr = F.pruefungenVon(a.id).filter(F.gueltig)[0], te = TZ.kommende(t => t.anlage === a.id)[0];
   const ed = F.darf(1), edA = ed && F.darfStamm('anlage'), vkA = F.stammAenderbar('anlage');     // ändern oder Änderung vorschlagen (21.12.2026)
   const offen = F.offeneAuftraege(a.id).length + liste('pruefung', p => p.anlage === a.id && p.status === 'laufend').length;      // Teil E (E16): offene Aufträge und laufende Prüfungen
   const MG = F.offeneMaengel(a.id), nDok = liste('dokument', d => d.anlage === a.id && !d.weg).length, alter = melderalterKachel(a);
@@ -132,7 +134,7 @@ function uebersicht(c, a) {
       ${kachel({ name: `Wartung ${jj}`, unter: esc(F.planText(a) || ''), breit: true, inhalt: `<div class="qreihe">${quartale}</div>` })}
       ${kachel({ n: MG.length, name: MG.length === 1 ? 'Offener Mangel' : 'Offene Mängel', unter: esc(MG[0]?.text || (MG.length ? '' : 'keine')), warn: MG.length > 0, href: `#/anlage/${a.id}/maengel` })}
       ${kachel({ n: offen, name: offen === 1 ? 'Offener Vorgang' : 'Offene Vorgänge', unter: offen ? '' : 'keine', href: `#/anlage/${a.id}/vorgaenge` })}
-      ${kachel({ name: 'Nächster Termin', unter: te ? `<span class="da">${esc(de(te.datum))} ${esc(te.art || '')}</span>` : 'keiner geplant', href: `#/anlage/${a.id}/termine`, knopf: plus('terminPlanen', 'Termin planen') })}
+      ${kachel({ name: 'Nächster Termin', unter: te ? `<span class="da">${esc(TZ.terminKurz(te))} ${esc(artText(te))}</span>` : 'keiner geplant', href: `#/anlage/${a.id}/termine`, knopf: plus('terminPlanen', 'Termin planen') })}
       ${kachel({ name: 'Letzte Prüfung', unter: pr ? `<span class="da">${esc(pr.art)} ${esc(de(pr.datum))}</span>` : 'noch keine', href: pr ? `#/${F.ibnArt(pr.art) ? 'ibn' : 'pruefung'}/${pr.id}` : `#/anlage/${a.id}/pruefungen`, breit: !alter })}
       ${kachel({ n: nDok, name: nDok === 1 ? 'Dokument' : 'Dokumente', unter: nDok ? '' : 'noch keine', href: `#/anlage/${a.id}/dokumente`, knopf: plus('dokErstellen', 'Dokumentation erstellen') })}
       ${alter}</div>
@@ -964,10 +966,10 @@ A.fotoZeigen = async el => { try { const u = await dateiUrl(el.dataset.id); dial
 
 // ---------------------------------------------------------------- Termine
 function termine(c, a) {
-  const L = liste('termin', t => t.anlage === a.id).sort((x, y) => sortDe(y.datum || y.jahr, x.datum || x.jahr)), ed = F.darf(1);
+  const L = liste('termin', t => t.anlage === a.id).sort((x, y) => sortDe(y.datum || y.jahr, x.datum || x.jahr)), ed = F.darf(1), FO = TZ.folgen();
   c.innerHTML = `<div class="titelzeile"><h2>Termine</h2>${ed ? `<button class="b primaer" data-a="terminPlanen" data-id="${a.id}">Termin planen</button>` : ''}</div>
     <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
-    ${L.map(t => `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${esc(F.terminQuartal(t))}</td><td>${esc(t.art || t.titel || '')}</td><td>${esc(t.techniker || '')}</td><td>${escz(t.notiz || '')}</td>
+    ${L.map(t => `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${esc(TZ.terminZeit(t)) || '<i class="mut">ohne Datum</i>'}</td><td>${esc(F.terminQuartal(t))}</td><td>${esc(artText(t))}${TZ.folgeMarke(t, FO)}</td><td>${esc(t.techniker || '')}</td><td>${escz(t.notiz || '')}</td>
     <td class="aktionen">${ed ? `${F.darfTermin(t) ? `<button class="b mini" data-a="terminBearbeiten" data-id="${t.id}">Bearbeiten</button>` : ''}${t.erledigt ? '' : `<button class="b mini" data-a="terminErledigt" data-id="${t.id}">Erledigt</button>`}` : ''}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
 }
 A.terminErledigt = el => { speichere('termin', el.dataset.id, { erledigt: true }); UI.neuZeichnen(); };

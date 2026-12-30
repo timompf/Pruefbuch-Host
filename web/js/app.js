@@ -12,8 +12,8 @@ import './tasten.js';      // Tasten zum Reiterwechsel unten (seit 1.5.5)
 import { S, hol, liste, speichere, loesche, api, beobachte } from './speicher.js';
 import { suchwort, tippen, ZEILEN, mehrZeilen, neueZahl } from './suche.js';
 import { istDringend } from './meinliste.js';
-import { letzterTag } from './terminarten.js';
-import { terminTeil, terminSpeichern } from './terminzeit.js';
+import { letzterTag, artText } from './terminarten.js';
+import { terminTeil, terminSpeichern, terminZeit, terminKurz, kommende, folgen, folgeMarke } from './terminzeit.js';
 import * as F from './fach.js';
 import * as ZW from './zuweisung.js';
 import { ungespeichert, verlassenFragen } from './ungespeichert.js';
@@ -867,12 +867,12 @@ export async function kontaktDialog(oid, i = -1) {
 const TE = { ab: heute().slice(0, 8) + '01', tech: '', erledigt: false };
 function termineListe(el) {
   const l = liste('termin', t => (TE.erledigt || !t.erledigt) && (!TE.tech || t.techniker === TE.tech) && (!t.datum || letzterTag(t) >= TE.ab)).sort((a, b) => sortDe(a.datum || `${a.jahr}-${(a.quartal || 1) * 3 - 2}`, b.datum || `${b.jahr}-${(b.quartal || 1) * 3 - 2}`));
-  const tech = [...new Set(liste('termin').map(t => t.techniker).filter(Boolean))].sort(sortDe);
+  const tech = [...new Set(liste('termin').map(t => t.techniker).filter(Boolean))].sort(sortDe), FO = folgen();
   el.innerHTML = `<div class="titelzeile"><h1>Termine</h1><div class="knopfreihe"><a class="b" href="#/kalender">Kalender</a>${F.darf(1) ? '<button class="b primaer" data-a="kaNeu">＋ Termin</button>' : ''}</div></div><div class="werkzeug"><label>ab <input type="date" value="${TE.ab}" data-c="teAb"></label>
     <select data-c="teTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === TE.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <label class="check"><input type="checkbox" data-c="teErl" ${TE.erledigt ? 'checked' : ''}> erledigte zeigen</label></div>
     <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Anlage</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
-    ${l.map(t => { const a = hol(t.anlage); return `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) + (letzterTag(t) > t.datum ? ` bis ${de(t.bisDatum)}` : '') : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${esc(F.terminQuartal(t))}</td><td>${esc(t.art || t.titel || '')}${t.serie ? ' <span title="Serientermin" class="mut">↻</span>' : ''}</td>
+    ${l.map(t => { const a = hol(t.anlage); return `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${esc(terminZeit(t)) || '<i class="mut">ohne Datum</i>'}</td><td>${esc(F.terminQuartal(t))}</td><td>${esc(artText(t))}${folgeMarke(t, FO)}${t.serie ? ' <span title="Serientermin" class="mut">↻</span>' : ''}</td>
       <td>${a ? `<a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a>` : `<b>${esc(t.titel || '')}</b> <span class="mut">(ohne Anlage)</span>`}${(() => { const au = t.auftrag && hol(t.auftrag), v = t.vorgang && hol(t.vorgang); return au ? '<br><small class="te-auftrag">Auftrag ' + `<a href="#/auftrag/${esc(au.id)}/${v ? 'phase-' + esc(v.id) : 'termine'}">${esc(au.nummer || '')}</a>${v ? ` <small class="mut">${esc(PH.PHASENARTEN[PH.phasenArt(v, liste('einsatz', x => x.id === v.id).length ? 'einsatz' : 'pruefung')] || '')}</small>` : ''}` + '</small>' : ''; })()}</td><td>${esc(t.techniker || '')}</td><td title="${esc(t.notiz || '')}">${esc(String(t.notiz || '').length > 60 ? String(t.notiz).slice(0, 57) + '…' : t.notiz || '')}</td>
       <td class="aktionen">${F.darfTermin(t) ? `<button class="b klein" data-a="${t.auftrag ? 'teBearbZentral' : a ? 'terminBearbeiten' : 'terminEigen'}" data-id="${t.id}">Bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>${l.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
 }
@@ -924,8 +924,8 @@ function vorgaengeAnsicht(el, unter, fall = '') {
     .sort((p, q) => sortDe(q.x.datum, p.x.datum) || sortDe(p.x.nummer, q.x.nummer));
   const TECH = [...new Set([...F.techniker(), ...liste('auftrag', x => !x.zusammengefuehrt).flatMap(x => ZW.alle(x))].filter(Boolean))].sort(sortDe);
   /** Nächster offener Termin je Auftrag (für alle sichtbaren Zeilen in einem Durchgang) */
-  const TERMIN = new Map(); for (const x of liste('termin', x => x.auftrag && !x.erledigt && (x.datum || '') >= heute())) { const m = TERMIN.get(x.auftrag); if (!m || x.datum + (x.zeit || '') < m.datum + (m.zeit || '')) TERMIN.set(x.auftrag, x); }
-  const terminText = x => { const m = TERMIN.get(x.id); return m ? `${m.datum === heute() ? 'heute' : de(m.datum)}${m.zeit ? ' ' + esc(m.zeit) : ''}` : ''; };
+  const TERMIN = new Map(); for (const x of kommende(x => x.auftrag)) if (!TERMIN.has(x.auftrag)) TERMIN.set(x.auftrag, x);
+  const terminText = x => { const m = TERMIN.get(x.id); return m ? terminKurz(m) : ''; };
   const fristText = x => x.frist ? `<span class="${x.frist < heute() && !F.auftragFertig(x) ? 'fehler' : ''}">${de(x.frist)}</span>` : '';
   const kundeOrt = (x, a) => [...new Set([F.auftragskundeVon(x)?.name, F.objektVon(a)?.name])].filter(Boolean).join(' · ') || (a ? F.anlageTitel(a) : '');
   /** „Steht bei“: Punkte aller Schritte und der Schritt, an dem gearbeitet wird; er führt gleich dorthin */

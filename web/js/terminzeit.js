@@ -10,13 +10,27 @@ import { letzterTag, abwesend, artenOrdnen, artText, artenVon, bisFrage } from '
 
 const VIELE = 10, ZEILEN = 62;
 export const arbeitsEinstellung = () => N.einstellung(hol('notdienst'));
-/** „08:00–12:00“, „ab 08:00“ oder '' */
-export const zeitBereich = (von, bis) => (von && bis ? `${von}–${bis}` : von ? `ab ${von}` : '');
-/** Datum und Uhrzeit eines Termins für Listen: „14.01.2027, 08:00–12:00“ bzw. „14.01.2027–19.01.2027“ */
+/** „08:00–12:00“, ohne Ende „08:00“, sonst '' */
+export const zeitBereich = (von, bis) => (von && bis ? `${von}–${bis}` : von || '');
+/** Datum und Uhrzeit eines Termins für Listen: „14.01.2027 08:00–12:00“ bzw. „14.01.2027 bis 19.01.2027“ */
 export function terminZeit(t) {
   if (!t?.datum) return '';
-  return `${de(t.datum)}${letzterTag(t) > t.datum ? '–' + de(t.bisDatum) : ''}${t.zeit ? ', ' + zeitBereich(t.zeit, t.bis) : ''}`;
+  return `${de(t.datum)}${letzterTag(t) > t.datum ? ' bis ' + de(t.bisDatum) : ''}${t.zeit ? ' ' + zeitBereich(t.zeit, t.bis) : ''}`;
 }
+const laeuftUeber = t => letzterTag(t) > t.datum;
+/** Nächster Tag eines offenen Termins ab heute mit seiner Uhrzeit → { ...t, datum, zeit, bis }; eintägige Termine und vergangene unverändert */
+export function amNaechstenTag(t, E = arbeitsEinstellung()) {
+  if (!laeuftUeber(t)) return t;
+  const d = TP.naechsterTag(t, heute(), E), x = d && TP.amTagPlan(t, d, E);
+  return x ? { ...t, datum: d, zeit: x.von, bis: x.bis } : t;
+}
+/** Offene Termine ab heute, der nächste zuerst; mehrtägige stehen an ihrem nächsten Tag */
+export function kommende(filter) {
+  const E = arbeitsEinstellung(), s = t => t.datum + (t.zeit || '');
+  return liste('termin', t => t.datum && !t.erledigt && letzterTag(t) >= heute() && filter(t)).map(t => amNaechstenTag(t, E)).sort((x, y) => s(x).localeCompare(s(y)));
+}
+/** „heute 08:00–12:00“ für einen Termin aus kommende() */
+export const terminKurz = t => `${t.datum === heute() ? 'heute' : de(t.datum)}${t.zeit ? ' ' + zeitBereich(t.zeit, t.bis) : ''}`;
 /** Stand aller Folgetermine; einmal je Ansicht holen */
 export const folgen = () => TP.folgeStand(liste('termin', t => t.folge));
 export const folgeText = (t, M) => { const x = M.get(t.id); return x ? `Termin ${x.nr} von ${x.von}` : ''; };

@@ -1,6 +1,6 @@
 """Browsertest – Termine über mehrere Tage (30.12.2026): Arbeitszeit je Tag, Uhrzeit von–bis, Folgetermine, mehrere Arten, freiwillige Felder.
 Aufruf: python tests/browser_termine_mehrtaegig.py   (BILD=<Ordner> für Bildschirmfotos)"""
-import sys, os
+import sys, os, datetime
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok
@@ -9,6 +9,7 @@ from plausi_helfer import abschnitt_fuer, auf, fehler, zu, fuell
 L = Lauf("Termine über mehrere Tage")
 E = lambda rid, art, f: {"id": rid, "art": art, "basis": 0, "felder": f}
 TE = lambda rid, **f: E(rid, "termin", {"anlage": "a1", "art": "Montage", "techniker": "Ada Admin", "jahr": 2027, "quartal": "", "erledigt": False, **f})
+HEUTE = datetime.date.today(); T0 = lambda n: (HEUTE + datetime.timedelta(days=n)).isoformat(); tg = lambda n: "tg_" + T0(n).replace("-", "")
 U = aufbauen(weitere=(
     E("auM", "auftrag", {"anlage": "a1", "anlagen": ["a1"], "nummer": "M-1", "titel": "Auftrag", "datum": "2027-01-04", "status": "Beauftragt", "techniker": "Ada Admin", "positionen": []}),
     TE("nord", datum="2027-01-18", zeit="08:00", bis="10:00", art="Begehung"), TE("alt", datum="2027-02-05", bisDatum="2027-02-08", zeit="07:00"),
@@ -86,6 +87,20 @@ try:
             auf(pg, ["listen.js:eigenerTermin", []]); fuell(pg, titel="Urlaub", art="Urlaub / Abwesenheit", datum="2027-07-05", bisDatum="2027-07-16")
             L.pruefe("Durchgehend" in pg.inner_text(D + ".tz-plan") and not pg.is_visible(D + ".tz-folgen"), "Urlaub: durchgehend, ohne Tagesliste und Folgetermine"); ok(pg); weg(pg); t = neu(pg, "Urlaub / Abwesenheit")[0]; L.pruefe(t["tage"] == "" and t["bisDatum"] == "2027-07-16", "Urlaub gespeichert", t)
             auf(pg, ["termine.js:terminDialog", [None, {"auftrag": "auM"}]]); pg.select_option(D + "#te-wdh", "woechentlich"); L.pruefe(not pg.is_visible(D + "#te-bisDatum") and not pg.is_visible(D + ".tz-folgen"), "Wiederholung: eintägig, ohne Folgetermine"); zu(pg)
+        with abschnitt(pg, "Kalender und Listen"):
+            speichere(pg, "termin", "lauf", {"anlage": "a1", "auftrag": "auM", "art": "Montage", "weitereArten": ["Unterweisung"], "techniker": "Ada Admin", "datum": T0(-2), "bisDatum": T0(4), "tage": "alle", "zeit": "07:00", "bis": "15:00", tg(0): {"von": "09:30", "bis": "11:00"}, tg(1): {"frei": True}, "folge": "lauf", "jahr": HEUTE.year, "quartal": "", "erledigt": False})
+            speichere(pg, "termin", "folgt", {"anlage": "a1", "auftrag": "auM", "art": "Montage", "techniker": "Ada Admin", "datum": T0(20), "folge": "lauf", "jahr": HEUTE.year, "quartal": "", "erledigt": False})
+            gehe = lambda h, s: (pg.goto(U.host + "/#" + h), pg.wait_for_selector(s), pg.wait_for_timeout(300))
+            gehe("/kalender", "table.kalender"); pg.evaluate("async m => { const { A } = await import('./js/kern.js'); A.kaMonat({ dataset: { s: '0' } }); }")
+            zelle = lambda n: pg.locator("table.kalender td", has=pg.locator('[data-d="%s"]' % T0(n))).inner_text()
+            L.pruefe("09:30–11:00" in zelle(0) and "Montage, Unterweisung" in zelle(0) and "Termin 1 von 2" in zelle(0), "Kalender: Uhrzeit des Tages, alle Arten, Folgemarke", zelle(0))
+            if T0(1)[:7] == T0(0)[:7]: L.pruefe("Montage" not in zelle(1), "Kalender: abgewählter Tag bleibt leer", zelle(1))
+            gehe("/mein", '[data-termin="lauf"]'); m = pg.inner_text("#haupt")
+            L.pruefe("nicht erledigt" not in pg.inner_text('[data-termin="lauf"]') and "09:30" in pg.inner_text('[data-teil="heute"]'), "Mein Bereich: läuft heute mit heutiger Uhrzeit", m)
+            gehe("/anlage/a1", "#haupt"); m = pg.inner_text("#haupt"); L.pruefe("heute 09:30–11:00" in m, "Anlage: nächster Termin ist heute", m[:900])
+            gehe("/auftrag/auM/termine", "#au-termine"); L.pruefe(pg.locator('#te-g0 tr[data-termin]').count() == 2, "Auftrag: laufender Termin zählt als kommend", pg.inner_text("#au-termine"))
+            for h in ("/termine", "/anlage/a1/termine"): gehe(h, "table.k-termin"); m = pg.inner_text("table.k-termin"); L.pruefe("Termin 1 von 2" in m and "07:00–15:00" in m and "Montage, Unterweisung" in m, h + ": von–bis, Arten, Folgemarke", m)
+            pg.evaluate("import('./js/speicher.js').then(S => S.loesche('folgt'))"); gehe("/anlage/a1/termine", "table.k-termin"); pg.reload(); pg.wait_for_selector("table.k-termin"); L.pruefe("Termin 1 von" not in pg.inner_text('table.k-termin tr:has-text("Unterweisung")'), "letzter Folgetermin gelöscht: keine Marke", pg.inner_text("table.k-termin"))
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
