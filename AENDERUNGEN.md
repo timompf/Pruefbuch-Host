@@ -21,6 +21,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Verbindungen:** Ungenutzte offene Verbindungen schließt der Server nach 30 Sekunden (einstellbar: `wartezeit_kopf` in `einstellungen.json`). Hochladen und Herunterladen großer Dateien über langsame Leitungen bleiben wie bisher möglich (`server.py`).
 - Tests: `tests/server_test_anmeldung.py`.
 
+- **Weniger Datenmenge beim Abgleich:** Der Server packt Antworten in Textform (gzip), wenn der Aufrufer das annimmt. App und Laptop holen ihre Daten jetzt gepackt, auch beim Abgleich untereinander über Bluetooth. Gemessen mit einem erfundenen Bestand (6 500 Anlagen): erstes Datenpaket 5,8 MB → 0,16 MB. Ältere Geräte bekommen die Antworten wie bisher (`server.py`, `lib/kopplung.py`, `lib/partner.py`).
+- **Oberfläche im Browser lädt schneller:** Dateien der Oberfläche werden gepackt übertragen und bei einem erneuten Aufruf nur noch geholt, wenn sie sich geändert haben. Gemessen: erster Aufruf 3,7 MB → 1,3 MB, erneuter Aufruf 3,7 MB → 0,03 MB (`server.py`).
+- Tests: `tests/server_test_datenmenge.py`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

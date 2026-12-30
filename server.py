@@ -16,6 +16,7 @@ Start:  python server.py               (Einstellungen in einstellungen.json)
 """
 import collections
 import datetime
+import gzip
 import hashlib
 import hmac
 import json
@@ -94,6 +95,10 @@ ENDUNGEN = {"jpg", "jpeg", "png", "gif", "webp", "pdf", "doc", "docx", "xls", "x
             "dwg", "dxf", "zip", "msg", "eml", "odt", "ods", "rtf", "xml", "log", "mdb", "svg"}
 KATEGORIEN = ["Plan", "Feuerwehrlaufkarten", "Steuermatrix", "Brandschutzkonzept", "TAB", "Datenblatt", "Programmierung", "Prüfbericht", "Protokoll", "Foto", "Angebot", "Vertrag", "Unterschrift", "Lieferschein", "Dokumentation", "Vorlage", "Sonstiges"]
 # feste Inhaltstypen: unter Windows liefert mimetypes je nach Registry z. B. „text/plain“ für .js – dann lädt der Browser die Module nicht
+# Antworten in Textform gehen gepackt (gzip) an Aufrufer, die das annehmen: Abgleich und Oberfläche brauchen dann einen Bruchteil der Datenmenge
+PACK_AB = 1024
+PACK_TYPEN = {"application/json", "text/html", "text/javascript", "text/css", "text/plain", "image/svg+xml", "application/manifest+json"}
+STATISCH = {}          # Datei der Oberfläche -> (Änderungszeit, Größe, ETag, Inhalt, gepackt): nicht bei jedem Aufruf neu lesen und packen
 TYPEN_WEB = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
              ".webmanifest": "application/manifest+json; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8",
              ".wasm": "application/wasm", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
@@ -2504,9 +2509,15 @@ class Handler(BaseHTTPRequestHandler):
         else:
             body = daten or b""
         self.wartezeit(WARTEZEIT_SENDEN)
+        gepackt = self.nimmt_gzip(typ, len(body))
+        if gepackt:
+            body = gzip.compress(body, 5, mtime=0)
         self.send_response(code)
         self.send_header("Content-Type", typ)
         self.send_header("Content-Length", str(len(body)))
+        if gepackt:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cache-Control", "no-store")
@@ -2517,6 +2528,11 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
+
+    def nimmt_gzip(self, typ, laenge):
+        """Text ab PACK_AB Bytes, wenn der Aufrufer gzip annimmt (ältere Geräte nennen es nicht und bekommen die Antwort wie bisher)."""
+        return (laenge >= PACK_AB and typ.split(";")[0].strip().lower() in PACK_TYPEN
+                and bool(re.search(r"(^|,)\s*gzip\s*(,|$)", (self.headers.get("Accept-Encoding") or "").lower())))
 
     def body(self, limit):
         try:
@@ -2747,9 +2763,28 @@ class Handler(BaseHTTPRequestHandler):
         if not ziel.startswith(web + os.sep) or not os.path.isfile(ziel):
             raise Fehler(404, "Nicht gefunden.")
         typ = TYPEN_WEB.get(os.path.splitext(ziel)[1].lower()) or mimetypes.guess_type(ziel)[0] or "application/octet-stream"
-        with open(ziel, "rb") as f:
-            inhalt = f.read()
-        extra = {"Cache-Control": "no-cache"}
+        st = os.stat(ziel)
+        e = STATISCH.get(ziel)
+        if not e or e[0] != st.st_mtime_ns or e[1] != st.st_size:
+            with open(ziel, "rb") as f:
+                inhalt = f.read()
+            packbar = len(inhalt) >= PACK_AB and typ.split(";")[0].strip().lower() in PACK_TYPEN
+            e = (st.st_mtime_ns, st.st_size, 'W/"%s"' % hashlib.sha256(inhalt).hexdigest()[:24], inhalt, gzip.compress(inhalt, 6, mtime=0) if packbar else None)
+            if len(inhalt) <= 4 * 1048576:
+                STATISCH[ziel] = e
+        etag, inhalt = e[2], e[3]
+        extra = {"Cache-Control": "no-cache", "ETag": etag}       # no-cache: der Browser fragt jedes Mal nach, bekommt Unverändertes aber nicht erneut (304)
+        if e[4] is not None:
+            extra["Vary"] = "Accept-Encoding"
+        if etag in [x.strip() for x in (self.headers.get("If-None-Match") or "").split(",")]:
+            self.send_response(304)
+            for k, v in extra.items():
+                self.send_header(k, v)
+            self.end_headers()
+            return
+        if e[4] is not None and self.nimmt_gzip(typ, len(inhalt)):
+            inhalt = e[4]
+            extra["Content-Encoding"] = "gzip"
         if ziel.endswith(".html"):
             extra["Content-Security-Policy"] = ("default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
                                                 "script-src 'self' 'wasm-unsafe-eval'; media-src 'self' blob:; connect-src 'self' http://127.0.0.1:8765 http://localhost:8765; "
