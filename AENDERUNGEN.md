@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- Tests zuverlässiger: `tests/browser_import.py` wartet auf laufende Abrufe, bevor die Technikerliste geleert wird (auf GitHub einmal rot); `tests/docker_start_test.py` läuft auch als Hintergrundauftrag einer Shell. Der Prüflauf holt den Zweignamen über eine Variable (`.github/workflows/tests.yml`).
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).
