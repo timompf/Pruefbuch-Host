@@ -118,6 +118,7 @@ try:
         for ziel, sel, name in (("#/ibn/pa1", "#ib-abgebrochen", "7-abgebrochen-handy"), ("#/anlage/a1/pruefungen", "table.k-pruef", "8-pruefungen-handy")):
             h.goto(U.host + "/" + ziel); h.wait_for_selector(sel); h.wait_for_timeout(400)
             L.pruefe(h.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Handy ohne Überlauf: " + name); bild(h, name)
+        h.goto(U.host + "/#/ibn/pa1"); h.wait_for_selector("#ib-abgebrochen button"); L.pruefe(h.evaluate("document.querySelector('#ib-abgebrochen > div').getBoundingClientRect().width > 250"), "Handy: Karte untereinander, Text in voller Breite")
         h.goto(U.host + "/#/ibn/pa1"); h.wait_for_selector("#ib-abgebrochen button"); h.tap("#ib-abgebrochen button"); h.wait_for_selector("[data-a=ibVerwerfen]", state="attached"); verwerfen(h)
         r = h.evaluate("(() => { const f = [...document.querySelectorAll('dialog[open] footer button')].map(x => x.getBoundingClientRect()); return f.every(k => k.height >= 40 && k.left >= 0 && k.right <= innerWidth); })()")
         L.pruefe(r, "Handy: Knöpfe der Rückfrage ganz sichtbar und groß genug"); bild(h, "9-rueckfrage-handy")

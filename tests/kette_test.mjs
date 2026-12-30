@@ -35,6 +35,8 @@ t(K.kette({ auftrag: {}, phasen: [P('e1', 'stoerung'), P('e2', 'instandsetzung',
   t(L[0].id === 'arbeiten' && L[1].id === 'e1' && L[2].id === 'abschluss' && L[1].name === 'Störungseinsatz' && L[0].name === 'Arbeiten', 'Kennungen und Namen', L); }
 // Stände
 t(st({ status: 'abgeschlossen' }) === 'fertig' && st({ status: 'laufend' }) === 'laeuft' && st({ status: 'offen', aktiv: true }) === 'laeuft' && st({ status: 'offen' }) === 'geplant' && st({ status: 'laufend', pausiert: true }) === 'pausiert' && st({ status: 'Abgeschlossen', pausiert: true }) === 'fertig', 'Stand der Phasen');
+t(st({ status: 'abgebrochen', aktiv: true }) === 'geplant' && st({ status: 'abgebrochen', pausiert: true }) === 'geplant', 'abgebrochen: läuft nicht, auch mit erfasster Zeit (30.12.2026)');
+t(K.kette({ auftrag: {}, phasen: [P('e1', 'ibn', 'abgebrochen', { aktiv: true })], fertig: true }).find(s => s.art === 'ibn').stand === 'geplant', 'abgebrochen im abgeschlossenen Auftrag: kein Haken');
 t(K.kette({ auftrag: { ...au, sch_d: { art: 'abnahme', pos: 4, vorgang: 'weg1' } }, phasen: [] })[3].stand === 'fehlt', 'Schritt ohne erreichbaren Vorgang');
 // Dokumentation: geplant ohne Unterlagen, läuft mit offenen, fertig wenn alle fertig, Revision prüfen nach abgeschlossener Abnahme bis dokuRev neuer ist
 t(stand(K.kette({ auftrag: au, phasen: [P('e5', 'abnahme')] }), 'doku') === 'geplant', 'Doku geplant');

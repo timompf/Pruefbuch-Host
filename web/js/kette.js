@@ -48,6 +48,7 @@ const klein = s => String(s || '').toLowerCase();
 export function phasenStand(p) {
   if (!p) return 'fehlt';
   if (klein(p.status) === 'abgeschlossen') return 'fertig';
+  if (klein(p.status) === 'abgebrochen') return 'geplant';      // zählt nicht, auch wenn schon Zeit erfasst ist: steht noch aus (30.12.2026)
   if (p.pausiert) return 'pausiert';
   return klein(p.status) === 'laufend' || p.aktiv ? 'laeuft' : 'geplant';
 }
