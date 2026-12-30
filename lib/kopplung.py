@@ -1312,7 +1312,7 @@ def ziel_aus(x):
 def geraet_koppeln(x, sitzung=None):
     """Einmal-Code beim Server einlösen – über das Netzwerk oder über Bluetooth.
     Ein schon eingerichtetes Gerät koppelt neu nur mit der Sitzung des gebundenen Kontos (Daten und Eintrag am Server bleiben) – oder nach dem
-    Leeren (x.leeren): Dann verschwinden Daten, Konten und Schlüssel vorher, und es koppelt als neues Gerät. So kann niemand ein fremdes Gerät
+    Leeren (x.leeren): Dann verschwinden Daten, Konten und Schlüssel, sobald der Server den Code angenommen hat, und es koppelt als neues Gerät. So kann niemand ein fremdes Gerät
     mit dem Code seines eigenen Kontos übernehmen (seit 1.5.2)."""
     d = S.db()
     basis, fp, netz, bt, code = ziel_aus(x)
@@ -1328,11 +1328,9 @@ def geraet_koppeln(x, sitzung=None):
                          % (" (dabei gehen %d nicht gesendete Änderungen verloren)" % n if n else ""), {"leeren": True, "offen": n})
         if not gekoppelt() and S.STUFE[sitzung["rolle"]] < 3:
             raise Fehler(403, "Ein eigenständig eingerichtetes Gerät koppelt nur ein Administrator dieses Geräts.")
-    if leeren and eingerichtet:
-        daten_leeren(alles=True)
-        S.verlauf("Gerät", "Gerät vor dem Koppeln geleert", "")
+    wird_geleert = leeren and eingerichtet     # geleert wird erst, wenn der Server den Code angenommen hat: ein Tippfehler kostet keine ungesendete Arbeit
     name = " ".join(str(x.get("name") or "").split())[:60] or socket.gethostname()[:60] or "Gerät"
-    wie_bisher = gekoppelt()            # angemeldet, gleiches Konto: den bisherigen Eintrag am Server weiterführen
+    wie_bisher = gekoppelt() and not wird_geleert     # angemeldet, gleiches Konto: den bisherigen Eintrag am Server weiterführen
     frage = {"code": code, "name": name, "geraet": m_hol("hub_id") or secrets.token_hex(12)}
     if wie_bisher:
         frage.update(alt=daten_token(), konto=m_hol("hub_gebunden"))
@@ -1344,6 +1342,9 @@ def geraet_koppeln(x, sitzung=None):
         raise Fehler(e.code if e.code in (403, 409, 422, 429) else 502, e.text, e.extra)
     if r.get("kennung") == S.meta("kennung"):
         raise Fehler(422, "Das ist dieses Gerät selbst – bitte die Adresse des Servers angeben.")
+    if wird_geleert:
+        daten_leeren(alles=True)
+        S.verlauf("Gerät", "Gerät vor dem Koppeln geleert", "")
     if m_hol("hub_kennung") and m_hol("hub_kennung") != r.get("kennung"):
         daten_leeren(alles=True)       # anderer Server: die Daten des bisherigen bleiben nicht auf dem Gerät
     if not tresor_vorhanden() and not T.offen():

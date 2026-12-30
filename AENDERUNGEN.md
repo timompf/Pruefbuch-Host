@@ -9,6 +9,9 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Behoben – Text in Dokument-PDFs:** Stand in einem Dokument Text wie „data =5“ oder „action = Reset“, fehlte er in der PDF. Jetzt bleibt er stehen (`lib/pdfwandler.py`).
 - Tests: `tests/server_test_pdf_laden.py`.
 
+- **Gerät (Laptop, App) – nur die eigene Oberfläche:** Das Servicebuch auf dem Gerät antwortet einer Webseite nur noch, wenn sie seine eigene Oberfläche ist. Andere Seiten im selben Browser bekommen von `/api` und `/geraet` keine Antwort. Abgleich mit der App, Bluetooth und Installation sind nicht betroffen (`server.py`).
+- **„Gerät leeren und neu koppeln“:** Geleert wird erst, wenn der Server den Kopplungscode angenommen hat. Bei einem Tippfehler im Code oder nicht erreichbarem Server bleibt alles auf dem Gerät, auch noch nicht gesendete Arbeit (`lib/kopplung.py`).
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).
