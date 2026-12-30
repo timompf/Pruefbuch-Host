@@ -201,7 +201,7 @@ def token():
 
 def anfrage(m, p, daten=None, roh=None, timeout=60, tok=None):
     """Anfrage an den Laptop. Netz = nicht erreichbar, PartnerFehler = abgelehnt (z. B. 423 niemand angemeldet)."""
-    kopf, body = {"Accept": "application/json"}, None
+    kopf, body = {"Accept": "application/json", "Accept-Encoding": "gzip"}, None
     t = token() if tok is None else tok
     if t:
         kopf["Authorization"] = "Partner " + t
@@ -214,7 +214,7 @@ def anfrage(m, p, daten=None, roh=None, timeout=60, tok=None):
         try:
             c.request(m, p, body=body, headers=kopf)
             r = c.getresponse()
-            inhalt, code, typ = r.read(), r.status, r.getheader("Content-Type", "")
+            inhalt, code, typ = K.entpacken(r.read(), r.getheader("Content-Encoding", "")), r.status, r.getheader("Content-Type", "")
         finally:
             c.close()
     except (OSError, http.client.HTTPException) as e:

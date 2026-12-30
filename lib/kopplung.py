@@ -758,6 +758,25 @@ NUR_HTTP = ("Der Server ist unter %s nur unverschlüsselt (http) erreichbar. Das
             "Bitte das Servicebuch am Server aktualisieren, dann nimmt er dort auch https an.")
 
 
+ENTPACKT_MAX = 1024 * 1048576
+
+
+def entpacken(inhalt, verfahren):
+    """Antwort des Servers bzw. Partners: gepackt (gzip), wenn er es anbietet – der Abgleich braucht dann einen Bruchteil der Datenmenge.
+    Ältere Server packen nicht; dann kommt der Inhalt zurück, wie er ist."""
+    if "gzip" not in (verfahren or "").lower():
+        return inhalt
+    import zlib
+    z = zlib.decompressobj(31)
+    try:
+        aus = z.decompress(inhalt, ENTPACKT_MAX)
+    except zlib.error:
+        raise OSError("Antwort nicht lesbar")
+    if z.unconsumed_tail:
+        raise OSError("Antwort zu groß")
+    return aus
+
+
 def anfrage(m, p, daten=None, roh=None, timeout=30, basis=None, fp=None, token=None):
     """Anfrage an den gekoppelten Server – über das Netzwerk oder über Bluetooth (ziel). Netz = nicht erreichbar, HostFehler = der Server hat abgelehnt."""
     if not basis:
@@ -767,7 +786,7 @@ def anfrage(m, p, daten=None, roh=None, timeout=30, basis=None, fp=None, token=N
     if klartext(basis) and p.split("?")[0] != "/api/hub/stamm":
         raise HostFehler(426, NUR_HTTP % basis)      # noch über http gekoppelt: nur die Stammdaten fragen, sie nennen den https-Port (auf_https)
     tok = (m_hol("hub_token") if p.split("?")[0] in STATUS_PFADE else daten_token()) if token is None else token
-    kopf, body = {"Accept": "application/json"}, None
+    kopf, body = {"Accept": "application/json", "Accept-Encoding": "gzip"}, None
     if tok:
         kopf["Authorization"] = "Geraet " + tok
     if roh is not None:
@@ -779,7 +798,7 @@ def anfrage(m, p, daten=None, roh=None, timeout=30, basis=None, fp=None, token=N
         try:
             c.request(m, p, body=body, headers=kopf)
             r = c.getresponse()
-            inhalt, code, typ = r.read(), r.status, r.getheader("Content-Type", "")
+            inhalt, code, typ = entpacken(r.read(), r.getheader("Content-Encoding", "")), r.status, r.getheader("Content-Type", "")
         finally:
             c.close()
     except (OSError, http.client.HTTPException) as e:
