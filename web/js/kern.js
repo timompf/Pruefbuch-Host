@@ -6,7 +6,8 @@ import { markeHtml } from './konfliktmarke.js';
 /** Aktionen der Oberfläche: data-a="name" (Klick), data-c (Änderung), data-i (Eingabe) → A.name(element, ereignis) */
 export const A = {};
 /** von app.js gesetzt: aktuelle Seite neu zeichnen */
-export const UI = { neuZeichnen: () => {}, dialogHinweis: '' };   // dialogHinweis: Zeile über dem Inhalt der Dialoge, z. B. welcher Anhang gerade ausgewertet wird
+// dialogHinweis: Zeile über dem Inhalt der Dialoge, z. B. welcher Anhang gerade ausgewertet wird; neuZeichnenBald: wartet, bis niemand mehr in ein Feld tippt
+export const UI = { neuZeichnen: () => {}, neuZeichnenBald: () => {}, dialogHinweis: '' };
 export const $ = (s, w = document) => w.querySelector(s);
 export const $$ = (s, w = document) => [...w.querySelectorAll(s)];
 /** wie esc(), Zeilenumbrüche bleiben sichtbar – für Notizen, Bemerkungen und andere Texte mit mehreren Zeilen */

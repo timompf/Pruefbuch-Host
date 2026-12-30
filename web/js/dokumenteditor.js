@@ -3,7 +3,7 @@
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, blobB64, dateiWahl, combobox } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import * as RA from './rahmen.js';
-import { S, hol, liste, speichere, loesche, api, dateiUrl, dateiAblegen, dateienListe } from './speicher.js';
+import { S, hol, liste, speichere, loesche, api, dateiAblegen, dateienListe } from './speicher.js';
 import * as F from './fach.js';
 import * as D from './dokument.js';
 import * as G from './signatur.js';
@@ -191,7 +191,7 @@ A.dkBsb = async el => {
   if (DOK_KONTEXT.auftrag) speichere('dokument', id, auLink());
   location.hash = dokLink(id);
 };
-A.dkPdfAnsehen = async el => { const u = await dateiUrl(el.dataset.id); if (u) window.open(u, '_blank'); };
+A.dkPdfAnsehen = async el => (await import('./dateifenster.js')).dateiZeigen({ id: el.dataset.id, name: 'Dokument.pdf' });
 
 /** Editor: Blöcke bearbeiten, Vorschau, Unterschrift, Fertigstellen */
 let ANSICHT_LAUF = 0;

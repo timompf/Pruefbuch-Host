@@ -209,7 +209,7 @@ A.blPosNeu = async el => {
   if (!pos) return;
   const s = $('#bl-pid', d); s.insertAdjacentHTML('afterbegin', `<option value="${esc(pos.pid)}">${esc(pos.artikel)} (${esc(pos.anz)} ${esc(pos.einheit)})</option>`); s.value = pos.pid;
 };
-A.lsDatei = async el => { const { dateiUrl } = await import('./speicher.js'); const u = await dateiUrl(el.dataset.id); if (u) window.open(u, '_blank'); };
+A.lsDatei = async el => (await import('./dateifenster.js')).dateiZeigen({ id: el.dataset.id, name: 'Lieferschein' });
 /** Nachweis im Programm: Buchungen eines Auftrags an den Tagen eines Berichts (IBN) als nachgewiesen kennzeichnen */
 export function nachweiseAusBericht(auftragId, { anlage, tage, nr = '' }) {
   const T = new Set(tage || []), ts = jetztIso(), au = hol(auftragId); let n = 0;

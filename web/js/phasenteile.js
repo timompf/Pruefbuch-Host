@@ -2,7 +2,7 @@
 // Notizen und Bemerkungen seit dem 29.12.2026 am Auftrag).
 import { A, UI, $, $$, esc, escz, de, heute, jetztIso, uid, frage, toast, komma, dialog, felder, lesen } from './kern.js';
 import { anleitungLink } from './wiki.js';
-import { S, hol, liste, speichere, dateiUrl, dateienListe, warteschlange, api } from './speicher.js';
+import { S, hol, liste, speichere, dateienListe, warteschlange, api } from './speicher.js';
 import * as F from './fach.js';
 import * as ZW from './zuweisung.js';
 import * as PH from './phasen.js';
@@ -86,7 +86,7 @@ A.phMangel = async () => {
   const { mangelDialog } = await import('./anlage.js');
   if (await mangelDialog(PH_.anlage, null, { vorgang: PH_.id, ...(PH_.quelle === 'pruefung' ? { pruefung: PH_.id } : {}), quelle })) UI.neuZeichnen();
 };
-A.phDateiAuf = async el => { try { window.open(await dateiUrl(el.dataset.id), '_blank'); } catch (e) { toast(e.message, 'fehler'); } };
+A.phDateiAuf = async el => { const name = el.textContent.trim(); await (await import('./dateifenster.js')).dateiZeigen({ id: el.dataset.id, name }); };
 A.phDateiWeg = async el => {
   if (!await frage('Datei entfernen', 'Datei in den Papierkorb des Servers verschieben?', 'Entfernen')) return;
   try { await api('dateien/' + el.dataset.id, { methode: 'DELETE' }); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); }

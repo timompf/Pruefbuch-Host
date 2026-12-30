@@ -3,12 +3,12 @@
 import { seitenName } from './appleiste.js';
 import * as VB from './vorbelegung.js';
 import { folgenHtml } from './folgen.js';
-import { A, UI, $, $$, esc, escz, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen, karteKnopf, bestaetigen } from './kern.js';
+import { A, UI, $, $$, esc, escz, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, feldSetzen, karteKnopf, bestaetigen } from './kern.js';
 import * as ZW from './zuweisung.js';
 import { zuweisungHtml, zuweisungLesen } from './zuweisungui.js';
 import * as AG from './angaben.js';
 import { anleitungLink } from './wiki.js';
-import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateiBlob, dateienListe, api } from './speicher.js';
+import { S, hol, liste, speichere, loesche, dateiAblegen, dateiBlob, dateienListe, api } from './speicher.js';
 import * as F from './fach.js';
 import * as VS from './vorschlaege.js';
 import { adressText } from './kunde.js';
@@ -960,7 +960,7 @@ A.mangelGeloescht = async el => {
   if (ok) UI.neuZeichnen();
 };
 A.mangelAbstellen = async el => { if (nichtFrei('maengel')) return; if (await mangelAbstellen(el.dataset.id)) UI.neuZeichnen(); };
-A.fotoZeigen = async el => { try { const u = await dateiUrl(el.dataset.id); dialog('Foto', `<img src="${u}" alt="Foto" class="foto-gross">`, { knoepfe: '<button class="b primaer" value="ok">Schließen</button>' }); } catch (e) { toast('Foto nicht verfügbar: ' + e.message, 'fehler'); } };
+A.fotoZeigen = async el => (await import('./dateifenster.js')).dateiZeigen({ id: el.dataset.id, name: 'Foto.jpg', titel: 'Foto' });
 
 // ---------------------------------------------------------------- Termine
 function termine(c, a) {
@@ -993,7 +993,7 @@ function notizen(c, a) {
     <ul class="notizen">${N.map(n => `<li><small class="mut">${de(n.datum)} · ${esc(n.von || '')} · ${esc(n.art || 'Notiz')}</small><p>${esc(n.text)}</p>${ed ? `<button class="b mini" data-a="notizWeg" data-id="${n.id}">Entfernen</button>` : ''}</li>`).join('') || '<li class="leer">Keine Notizen.</li>'}</ul>
     <div class="titelzeile"><h2>Aufträge</h2>${ed && F.darfTaetig('auftraege', a) ? '<button class="b" data-a="auftragNeu">＋ Auftrag</button>' : ''}</div>
     <table class="liste k-auftrag"><thead><tr><th>Datum</th><th>Nummer</th><th>Titel</th><th>Status</th><th></th></tr></thead><tbody>
-    ${AU.map(x => `<tr><td>${de(x.datum)}</td><td><a href="#/auftrag/${x.id}">${esc(x.nummer || '')}</a>${x.intern ? ' <span class="marke grau">intern</span>' : ''}</td><td>${esc(x.titel || '')}<br><small class="mut">${esc((x.text || '').slice(0, 140))}</small>${(x.positionen || []).length ? `<br><small>${posText(x)}</small>` : ''}</td><td>${esc(x.status || '')}${x.archiv ? ' <small class="mut">(Archiv)</small>' : ''}</td><td>${ed && (F.darfTaetig('auftraege', a) || x.intern) ? `<button class="b mini" data-a="auftragBearb" data-id="${x.id}">Bearbeiten</button> ` : ''}<button class="b mini" data-a="laufzettelWord" data-id="${x.id}">Laufzettel</button></td></tr>`).join('')}</tbody></table>${AU.length ? '' : '<p class="leer">Keine Aufträge.</p>'}`;
+    ${AU.map(x => `<tr><td>${de(x.datum)}</td><td><a href="#/auftrag/${x.id}">${esc(x.nummer || 'öffnen')}</a>${x.intern ? ' <span class="marke grau">intern</span>' : ''}</td><td>${esc(x.titel || '')}<br><small class="mut">${esc((x.text || '').slice(0, 140))}</small>${(x.positionen || []).length ? `<br><small>${posText(x)}</small>` : ''}</td><td>${esc(x.status || '')}${x.archiv ? ' <small class="mut">(Archiv)</small>' : ''}</td><td>${ed && (F.darfTaetig('auftraege', a) || x.intern) ? `<button class="b mini" data-a="auftragBearb" data-id="${x.id}">Bearbeiten</button> ` : ''}<button class="b mini" data-a="laufzettelWord" data-id="${x.id}">Laufzettel</button></td></tr>`).join('')}</tbody></table>${AU.length ? '' : '<p class="leer">Keine Aufträge.</p>'}`;
 }
 A.notizNeu = async () => { if (await dialog('Notiz', felder([['art', 'Art', 'wahl', { werte: ['Notiz', 'Bemerkung'], std: 'Notiz' }], ['text', 'Text', 'textlang', { pflicht: true, zeilen: 4 }]]), { beiOk: d => { pflicht(d); speichere('notiz', null, { anlage: AID, ...lesen(d), datum: heute(), von: S.benutzer.name }); } })) UI.neuZeichnen(); };
 A.notizWeg = async el => { if (await frage('Notiz entfernen', 'Diese Notiz entfernen?', 'Entfernen')) { loesche(el.dataset.id); UI.neuZeichnen(); } };
@@ -1230,7 +1230,7 @@ A.dokHoch = async () => {
   for (const f of fl) await dateiAblegen({ anlage: AID, name: f.name, kat: ok.kat, blob: f.type.startsWith('image/') && ok.kat === 'Foto' ? await verkleinern(f, 2400) : f, meta: ok.rev || ok.datum ? { rev: ok.rev, datum: ok.datum } : null });
   toast('Dateien werden hochgeladen.'); setTimeout(() => UI.neuZeichnen(), 1500);
 };
-A.dokOeffnen = async el => { try { if (window.SBAndroid?.speichern) { const b = await dateiBlob(el.dataset.id); window.SBAndroid.speichern(el.dataset.name, await blobB64(b), b.type || 'application/octet-stream', true); return; } const u = await dateiUrl(el.dataset.id), a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; if (!/\.(pdf|jpe?g|png|gif|webp|txt)$/i.test(el.dataset.name)) a.download = el.dataset.name; a.click(); } catch (e) { toast(e.message, 'fehler'); } };
+A.dokOeffnen = async el => (await import('./dateifenster.js')).dateiZeigen({ id: el.dataset.id, name: el.dataset.name });
 A.dokWeg = async el => { if (!await frage('Datei löschen', 'Datei in den Papierkorb des Servers verschieben?', 'Löschen')) return; try { await api('dateien/' + el.dataset.id, { methode: 'DELETE' }); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
 
 // ---------------------------------------------------------------- Ereignisse (Mitschnitt der Schnittstelle, importierte Ereignisspeicher)

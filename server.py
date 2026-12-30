@@ -4244,13 +4244,14 @@ class Handler(BaseHTTPRequestHandler):
             K.zustand["dateien"] = True          # am Gerät: Angaben bzw. Löschung beim nächsten Abgleich an den Server geben
         r = d.execute("SELECT * FROM dateien WHERE id=?", (fid,)).fetchone()
         if not r or (V is not None and r["anlage"] not in allgemein and r["anlage"] not in V):
-            raise Fehler(404, "Datei nicht gefunden.")
+            raise Fehler(404, "Datei nicht gefunden.", None if r else {"grund": "unterwegs"})     # Datensatz schon da, Datei noch nicht übertragen
         if m in ("PUT", "DELETE") and (r["bezug"] or "").startswith("vorlage:"):
             self.darf(ich, 3)
         if m == "GET":
             p = datei_pfad(fid)
-            if not os.path.exists(p) and not (cfg.get("geraet") and K.datei_nachladen(fid)):
-                raise Fehler(404, "Die Datei liegt noch nicht auf diesem Gerät und der Server ist nicht erreichbar." if cfg.get("geraet") else "Die Datei fehlt auf dem Server.")
+            grund = "" if os.path.exists(p) else K.datei_nachladen(fid) if cfg.get("geraet") else "fehlt"
+            if grund:
+                raise Fehler(404, "Die Datei fehlt auf dem Server." if grund == "fehlt" else "Die Datei liegt noch nicht auf diesem Gerät.", {"grund": grund})
             inhalt = datei_lesen(p)
             typ = INLINE.get(r["endung"], "application/octet-stream")
             art = "inline" if r["endung"] in INLINE and g("download") != "1" else "attachment"
