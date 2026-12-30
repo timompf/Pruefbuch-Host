@@ -119,7 +119,6 @@ export const SPERRFRIST_TAGE = RR.SPERRFRIST_TAGE;
 export const abschlussRecht = () => RR.abschlussRecht(S.benutzer, hol('rollenrechte'));
 /** Wartet die Inbetriebnahme auf den Projektleiter, ist sie für alle darunter gesperrt */
 export const anfrageGesperrt = p => stufe() < 2 && AF.offen(p);
-export const ABSCHLUSS = RR.ABSCHLUSS;
 export const TERMINE = RR.TERMINE, FOTOFRIST_STD = RR.FOTOFRIST_STD, fotofristText = RR.fotofristText;
 /** Namensschlüssel des angemeldeten Kontos (Name und Schreibweisen aus der Technikerliste) */
 const meineSchluessel = () => [...PE.meineNamen(S.benutzer, liste('person'), technikerKonten())];

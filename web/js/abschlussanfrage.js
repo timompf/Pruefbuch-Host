@@ -5,7 +5,6 @@
 
 export const ART = 'Inbetriebnahme';
 export const MARKE = '<span class="marke gelb">Abschluss angefragt</span>';
-export const ANTWORTEN = ['zurueck', 'zurueckgezogen', 'abgeschlossen', 'abgebrochen'];
 const beantwortet = p => !!p.ab_antwort && p.ab_antwort.zu === p.ab_anfrage?.id;
 /** Wartet die Inbetriebnahme auf die Entscheidung des Projektleiters? */
 export const offen = p => !!p && p.art === ART && p.status === 'laufend' && !p.rev && !!p.ab_anfrage?.id && !beantwortet(p);
