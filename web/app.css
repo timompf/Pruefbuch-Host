@@ -1,10 +1,10 @@
 /* BMA Servicebuch – Gestaltung (hell/dunkel nach Systemeinstellung) */
-:root{--grund:#f6f6f4;--flaeche:#fff;--text:#1c1b1a;--mut:#62605c;--linie:#dcdad5;--akzent:#b3261e;--akzent-t:#fff;--akzent-h:#fbe9e7;
+:root{--grund:#f6f6f4;--flaeche:#fff;--text:#1c1b1a;--mut:#62605c;--linie:#dcdad5;--eingabe:#878580;--akzent:#b3261e;--akzent-t:#fff;--akzent-h:#fbe9e7;
   --gruen:#1e7a3c;--gruen-h:#e3f3e8;--gelb:#8a6400;--gelb-h:#fff3cd;--rot:#b3261e;--rot-h:#fde7e5;--blau:#1d5fa8;--blau-h:#e3eefb;--grau-h:#ecebe8;
   --radius:8px;--schatten:0 1px 2px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.04);color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root:not([data-modus=hell]){--grund:#161615;--flaeche:#201f1e;--text:#ecebe8;--mut:#a5a29c;--linie:#3a3936;--akzent:#ef6f62;--akzent-t:#1b0d0b;--akzent-h:#3a1d1a;
+@media (prefers-color-scheme:dark){:root:not([data-modus=hell]){--grund:#161615;--flaeche:#201f1e;--text:#ecebe8;--mut:#a5a29c;--linie:#3a3936;--eingabe:#7a7771;--akzent:#ef6f62;--akzent-t:#1b0d0b;--akzent-h:#3a1d1a;
   --gruen:#6cc68a;--gruen-h:#1b3324;--gelb:#e3b84d;--gelb-h:#3a2f12;--rot:#ef6f62;--rot-h:#3d1f1c;--blau:#7fb2ee;--blau-h:#1a2b40;--grau-h:#2c2b29}}
-:root[data-modus=dunkel]{--grund:#161615;--flaeche:#201f1e;--text:#ecebe8;--mut:#a5a29c;--linie:#3a3936;--akzent:#ef6f62;--akzent-t:#1b0d0b;--akzent-h:#3a1d1a;
+:root[data-modus=dunkel]{--grund:#161615;--flaeche:#201f1e;--text:#ecebe8;--mut:#a5a29c;--linie:#3a3936;--eingabe:#7a7771;--akzent:#ef6f62;--akzent-t:#1b0d0b;--akzent-h:#3a1d1a;
   --gruen:#6cc68a;--gruen-h:#1b3324;--gelb:#e3b84d;--gelb-h:#3a2f12;--rot:#ef6f62;--rot-h:#3d1f1c;--blau:#7fb2ee;--blau-h:#1a2b40;--grau-h:#2c2b29;color-scheme:dark}
 :root[data-modus=hell]{color-scheme:light}
 *{box-sizing:border-box}
@@ -45,7 +45,9 @@ main#haupt:focus{outline:none}
 .weiterleiste{display:flex;justify-content:space-between;margin-top:18px}
 
 /* Eingaben */
-input,select,textarea{font:inherit;color:var(--text);background:var(--flaeche);border:1px solid var(--linie);border-radius:6px;padding:6px 8px;max-width:100%}
+/* Rahmen der Eingabefelder: mindestens 3 : 1 zur Umgebung (--eingabe, 30.12.2026); die Felder der Melder-Matrix bleiben unverändert */
+input,select,textarea{font:inherit;color:var(--text);background:var(--flaeche);border:1px solid var(--eingabe);border-radius:6px;padding:6px 8px;max-width:100%}
+:where(.melder-matrix,.matrix) :is(input,select,textarea){border-color:var(--linie)}
 textarea{resize:vertical;width:100%}textarea[data-waechst]{field-sizing:content;min-height:2.3em;max-height:16em;min-width:9em}input[type=checkbox],input[type=radio]{width:auto;accent-color:var(--akzent)}
 .raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 14px;align-items:start}
 .feld{display:flex;flex-direction:column;gap:3px}.feld>span,.feld legend{font-size:.86rem;color:var(--mut);font-weight:600}.feld input,.feld select,.feld textarea{width:100%}
@@ -203,7 +205,7 @@ td.zahl{text-align:right;font-variant-numeric:tabular-nums}
 :root[data-form=rund]{--radius:14px}:root[data-form=rund] .b{border-radius:999px}
 /* Design „Papier“ (Entwurf 18.12.2026): Papierfarben, dunkle Hauptknöpfe, eckige Formen ohne Schatten,
    rote Linie unter der Kopfzeile. Nur Farben und Formen, der Aufbau bleibt; die Zustandsfarben (--gruen, --gelb, --rot …) bleiben wie im Standard. */
-:root[data-farbe=papier]{--grund:#f3f1ee;--flaeche:#fdfcfa;--text:#272b31;--mut:#666c74;--linie:#dbd6cf;--akzent:#a5524b;--akzent-h:#efe9e5;--eingabe:#8b9098;--schatten:none}
+:root[data-farbe=papier]{--grund:#f3f1ee;--flaeche:#fdfcfa;--text:#272b31;--mut:#666c74;--linie:#dbd6cf;--akzent:#a5524b;--akzent-h:#efe9e5;--eingabe:#82878f;--schatten:none}
 @media (prefers-color-scheme:dark){:root[data-farbe=papier]:not([data-modus=hell]){--grund:#1a1c1f;--flaeche:#222529;--text:#e4e2de;--mut:#a3a8b0;--linie:#363a40;--akzent:#dc9d96;--akzent-h:#2f2a2a;--eingabe:#737a85}}
 :root[data-modus=dunkel][data-farbe=papier]{--grund:#1a1c1f;--flaeche:#222529;--text:#e4e2de;--mut:#a3a8b0;--linie:#363a40;--akzent:#dc9d96;--akzent-h:#2f2a2a;--eingabe:#737a85}
 /* „Form: wie das Design“ heißt hier eckig; eine ausdrücklich gewählte Form (rund, eckig) hat Vorrang */
@@ -1008,7 +1010,7 @@ th>input[data-c=plGAlleWahl]{width:22px;height:22px}.pe-unsicher{margin-top:12px
 #mess-tabelle{margin-top:14px}.mt-tab td{vertical-align:middle}.mt-tab input:not([type=checkbox]){width:100%;min-width:4rem;box-sizing:border-box}.mt-tab .mt-ruhe,.mt-tab .mt-alarm,.mt-tab .mt-sti{min-width:4.2rem;text-align:right}
 .mt-tab .mt-ort,.mt-tab .mt-bem{min-width:9rem}.mt-tab input.ungueltig{border-color:var(--rot);outline:1px solid var(--rot)}.mt-tab .mt-bew{white-space:nowrap}
 /* Felder statt Komma-Listen (Liste 13.12.2026): mehrere Einträge als einzelne Felder mit ＋ / × */
-.mehrfach{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.mf-eintrag{display:inline-flex;align-items:center;gap:0;border:1px solid var(--linie);border-radius:999px;padding:0 2px 0 4px;background:var(--flaeche)}
+.mehrfach{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.mf-eintrag{display:inline-flex;align-items:center;gap:0;border:1px solid var(--eingabe);border-radius:999px;padding:0 2px 0 4px;background:var(--flaeche)}
 .mf-eintrag>input{border:0;background:none;min-width:6rem;width:9rem;padding:4px 6px;box-shadow:none}.mf-eintrag>input:focus{outline:none}.mf-eintrag:focus-within{outline:2px solid var(--akzent);outline-offset:1px}
 .dk-tab{border-collapse:collapse;width:100%}.dk-tab th,.dk-tab td{padding:2px;vertical-align:middle;white-space:nowrap}.dk-tab input{width:calc(100% - 4px);min-width:6rem;box-sizing:border-box}.dk-tab th input{font-weight:600;width:calc(100% - 2rem)}
 .kl-zeile{display:grid;grid-template-columns:5rem auto 5rem 2.4rem 2.4rem 2.4rem;gap:6px;align-items:center;margin-bottom:6px;justify-content:start}.kl-zeile input{width:100%;box-sizing:border-box}
@@ -1414,6 +1416,7 @@ table.liste:not(.karten) .marke{white-space:nowrap;overflow-wrap:normal}
   .mehr-liste>*{min-height:44px;display:flex!important;align-items:center}.seitenmenue:not(.wikinav) a,.unterreiter>a{gap:.3em}
   .kopf .chip{min-width:44px}
   .karte>label.check{min-height:44px;margin-right:0}
+  #au-status select{min-height:44px}
   /* Einstellungen und Popups (29.12.2026): „×“, Haken und Auswahlpunkte */
   dialog.dlg header .x{min-width:44px;min-height:44px;margin:-8px -12px -8px 0}dialog.dlg .check,dialog.dlg .radio,#einh .check,#einh .radio,.anmelden .radio{min-height:44px;min-width:44px;box-sizing:border-box}
   dialog.dlg .check input,dialog.dlg .radio input,#einh .check input,#einh .radio input{width:20px;height:20px}

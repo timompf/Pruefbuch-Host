@@ -40,6 +40,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Doppelklick öffnet ein Fenster nur noch einmal:** Bei „Bearbeiten“ (Kunde, Objekt, Anlage), „＋ Ansprechpartner“, „Objekt verbinden“ und „＋ Auftrag“ lag nach einem Doppelklick dasselbe Fenster zweimal übereinander; wer beide bestätigte, legte den Eintrag doppelt an. Der zweite Klick eines Doppelklicks löst eine noch laufende Aktion nicht mehr erneut aus. Einzelne Klicks, die Tastatur und sofort wirkende Schaltflächen bleiben wie bisher (`web/js/app.js`).
 - Tests: `tests/browser_doppelklick.py`.
 
+### Abschlussprüfung der Oberfläche (30.12.2026)
+- **Eingabefelder heben sich deutlicher ab:** Der Rahmen aller Felder, Auswahllisten und Mehrfachfelder ist dunkler (mindestens 3 : 1 zur Umgebung, bisher 1,3 bis 1,6 : 1) – in allen Designs, hell und dunkel. Die Felder der Melder-Matrix bleiben, wie sie sind (`web/app.css`).
+- **Handy:** Die Auswahl „Status“ in der Übersicht des Auftrags ist 44 px hoch.
+- Befunde und offene Vorschläge (Tippflächen am Handy): `docs/befunde/2026-12-30-abschlusspruefung-oberflaeche.md`. Test: `tests/browser_feldrahmen.py`; `tests/browser_design_papier.py` erwartet die neue Linienfarbe des Designs „Papier“.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).
