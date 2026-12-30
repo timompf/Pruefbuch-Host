@@ -1412,6 +1412,28 @@ def auftrag_anlagen(dd):
     return out
 
 
+# Verweise auf andere Datensätze: immer eine Kennung (Text) oder leer
+VERWEIS_FELDER = ("anlage", "objekt", "kunde", "auftrag", "pruefung", "vorgang")
+VERWEIS_ARTEN = {"anlage", "objekt", "termin", "auftrag", "notiz", "pruefung", "mangel", "einsatz", "ereignisse", "buchung", "lieferschein", "plan", "marker",
+                 "messpunkt", "dokument", "aufgabe", "terminserie"}
+
+
+def bezug_frei(d, V, felder):
+    """Eingeschränkte Sicht: Ein Eintrag hängt nur an Aufträgen und Vorgängen, die der Benutzer sieht. Ein Bezug auf einen Datensatz, den der
+    Server noch nicht kennt (offline angelegt, folgt im selben Abgleich), bleibt möglich."""
+    for k in ("auftrag", "pruefung", "vorgang"):
+        ref = felder.get(k)
+        if not isinstance(ref, str) or not ID_OK.match(ref):
+            continue
+        r = d.execute("SELECT art,anlage,d FROM daten WHERE id=? AND art IN ('auftrag','pruefung','einsatz')", (ref,)).fetchone()
+        if r and r["anlage"] and r["anlage"] not in V and not sichtbar_mehrfach(r, V):
+            return False
+    return True
+
+
+DATEI_META = ("titel", "rev", "datum", "notiz", "ersetzt", "gueltig", "planart")     # Angaben zu einer Datei, die der Server übernimmt
+
+
 def sichtbar_mehrfach(r, V):
     """Auftrag mit mehreren Anlagen: sichtbar, wenn eine seiner Anlagen freigegeben ist."""
     if r["art"] != "auftrag":
@@ -1706,6 +1728,8 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
     felder = aend.get("felder") or {}
     if not isinstance(felder, dict) or any(not FELD_OK.match(k) for k in felder):
         raise Fehler(400, "Ungültige Felder.")
+    if art in VERWEIS_ARTEN and any(felder.get(k) is not None and not isinstance(felder[k], str) for k in VERWEIS_FELDER):
+        raise Fehler(400, "Ungültige Felder.")      # Verweise sind Kennungen (Text) oder leer – sonst scheiterte die Sichtprüfung am ganzen Paket
     basis = aend.get("basis") or 0
     if not isinstance(basis, int):
         raise Fehler(400, "Ungültiger Stand.")
@@ -1821,6 +1845,8 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
     if V is not None and not weg:
         if art not in ("anlage", "objekt", "kunde", "einstellung", "wiki", "wikivorschlag", "person") and felder.get("anlage") and felder["anlage"] not in V:
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")   # neuer Eintrag oder Umhängen an eine fremde Anlage
+        if art not in ("anlage", "objekt", "kunde", "einstellung", "wiki", "wikivorschlag", "person") and not bezug_frei(d, V, felder):
+            raise Fehler(403, "Der Auftrag oder Vorgang, zu dem dieser Eintrag gehört, ist für dich nicht freigegeben.")
         if art == "auftrag" and isinstance(felder.get("anlagen"), list) and not set(x for x in felder["anlagen"] if isinstance(x, str)) <= V:
             raise Fehler(403, "Der Auftrag umfasst eine Anlage, die für dich nicht freigegeben ist.")
         if art == "anlage" and felder.get("objekt"):
@@ -2468,7 +2494,7 @@ class Handler(BaseHTTPRequestHandler):
         b = self.body(limit)
         try:
             x = json.loads(b.decode("utf-8") or "{}")
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, UnicodeDecodeError, RecursionError):     # RecursionError: sehr tief geschachtelt
             raise Fehler(400, "Ungültige Daten.")
         if not isinstance(x, dict):   # alle Schnittstellen erwarten ein JSON-Objekt
             raise Fehler(400, "Ungültige Daten.")
@@ -3332,7 +3358,7 @@ class Handler(BaseHTTPRequestHandler):
             datei_schreiben(datei_pfad(nid), inhalt)
             K.zustand["dateien"] = True
             kat = g("kat") if g("kat") in KATEGORIEN else "Sonstiges"
-            meta = {k: str(v)[:300] if not isinstance(v, bool) else v for k, v in meta.items() if k in ("titel", "rev", "datum", "notiz", "ersetzt", "gueltig", "planart")}
+            meta = {k: str(v)[:300] if not isinstance(v, bool) else v for k, v in meta.items() if k in DATEI_META}
             meta.update(plan)
             d.execute("INSERT INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit,meta) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                       (nid, g("anlage")[:64], name, endung, kat, g("bezug")[:120], len(inhalt), hashlib.sha256(inhalt).hexdigest(), ich["name"], jetzt(), json.dumps(meta, ensure_ascii=False)))
@@ -3644,7 +3670,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 d.execute("ROLLBACK")
                 raise
-        n_dat = 0
+        n_dat, V = 0, sicht(d, ich)
         for f in x.get("dateien") or []:
             if not isinstance(f, dict) or not ID_OK.match(str(f.get("id", ""))) or d.execute("SELECT 1 FROM dateien WHERE id=?", (f["id"],)).fetchone():
                 continue
@@ -3652,11 +3678,30 @@ class Handler(BaseHTTPRequestHandler):
             endung = name.rsplit(".", 1)[-1].lower() if "." in name else ""
             if endung not in ENDUNGEN:
                 continue
-            inhalt = base64.b64decode(str(f.get("inhalt", "")))
+            # dieselben Regeln wie beim Hochladen (dateien): Sicht auf die Anlage, Firmenvorlagen nur Administrator, Größe, Logo, bekannte Angaben
+            anlage, bezug = str(f.get("anlage") or "")[:64], str(f.get("bezug") or "")[:120]
+            try:
+                if bezug.startswith("vorlage:") and STUFE[ich["rolle"]] < 3:
+                    raise Fehler(403, "Firmenvorlagen legt nur ein Administrator ab.")
+                if V is not None and anlage and anlage not in ("vorlagen", "wiki") and anlage not in V:
+                    raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
+                try:
+                    inhalt = base64.b64decode(str(f.get("inhalt", "")), validate=True)
+                except ValueError:
+                    raise Fehler(422, "Der Inhalt der Datei ist beschädigt.")
+                if len(inhalt) > int(cfg["max_upload_mb"]) * 1048576:
+                    raise Fehler(413, "Die Datei ist zu groß.")
+                if bezug == "vorlage:logo" and (len(inhalt) > 512 * 1024 or (endung == "svg" and re.search(rb"<script|\son\w+\s*=", inhalt, re.I))):
+                    raise Fehler(422, "Das Firmenlogo muss eine PNG- oder SVG-Datei bis 512 KB ohne Skripte sein.")
+            except Fehler as e:
+                fehler.append({"id": f["id"], "code": e.code, "fehler": "%s: %s" % (name, e.text)})
+                continue
+            fm = f.get("meta") if isinstance(f.get("meta"), dict) else {}
+            fm = {k: str(v)[:300] if not isinstance(v, bool) else v for k, v in fm.items() if k in DATEI_META}
             datei_schreiben(datei_pfad(f["id"]), inhalt)
             d.execute("INSERT INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit,meta) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                      (f["id"], str(f.get("anlage") or "")[:64], name, endung, f.get("kat") if f.get("kat") in KATEGORIEN else "Sonstiges", str(f.get("bezug") or "")[:120],
-                       len(inhalt), hashlib.sha256(inhalt).hexdigest(), wer, jetzt(), json.dumps(f.get("meta") or {}, ensure_ascii=False)))
+                      (f["id"], anlage, name, endung, f.get("kat") if f.get("kat") in KATEGORIEN else "Sonstiges", bezug,
+                       len(inhalt), hashlib.sha256(inhalt).hexdigest(), wer, jetzt(), json.dumps(fm, ensure_ascii=False)))
             n_dat += 1
         verlauf(ich["name"], "Abgleichsdatei eingelesen", "%s: %d Änderungen, %d Dateien" % (x.get("von", ""), erg, n_dat))
         return self.antwort(200, {"uebernommen": erg, "dateien": n_dat, "fehler": fehler})

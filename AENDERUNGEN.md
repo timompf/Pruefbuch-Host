@@ -5,6 +5,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Abgleichsdatei – Dateien wie beim Hochladen:** Für Fotos und Dateien aus einer Abgleichsdatei gelten jetzt dieselben Regeln wie beim Hochladen: nur an Anlagen, die der einlesende Benutzer sieht; Firmenvorlagen nur vom Administrator; Größe und Logo-Regeln. Abgelehnte oder beschädigte Dateien stehen mit Grund in der Meldung, der Rest wird übernommen (`server.py`).
+- **Einträge an Aufträgen und Vorgängen:** Wer nur bestimmte Anlagen sieht, kann Notizen, Mängel und Ähnliches nur an Aufträge und Vorgänge hängen, die er sieht (`server.py`).
+- **Behoben – falsch aufgebaute Felder:** Schickte ein Gerät einen Verweis (Anlage, Auftrag, Vorgang …) in falscher Form oder sehr tief geschachtelte Daten, meldete der Server einen internen Fehler und verwarf das ganze Paket. Jetzt wird nur dieser Eintrag abgelehnt, die übrigen kommen an (`server.py`).
+- Tests: `tests/server_test_eingaben.py`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).
