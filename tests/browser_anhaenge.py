@@ -95,7 +95,7 @@ try:
         # ---- unlesbar: Meldung, bleibt abgelegt
         auf(pg); neu(pg, dat("Schema alt.json", b"{kaputt")); ok(pg); expect(pg.locator(".toast, #toasts").first).to_contain_text("nicht ausgewertet"); expect(zeile(pg, "Schema alt.json")).to_contain_text("nicht ausgewertet"); L.gut("unlesbare Datei: Meldung, bleibt „nicht ausgewertet“")
         # ---- Entfernen
-        z = zeile(pg, "Schema alt.json"); z.locator("summary").click(); z.locator('[data-a="ahWeg"]').click(); pg.locator(D + "button[value=ok]").click(); expect(z).to_have_count(0); L.gut("entfernt")
+        z = zeile(pg, "Schema alt.json"); z.locator("summary").click(); z.locator('[data-a="loWeg"]').click(); pg.locator(D + "button[value=ok]").click(); expect(z).to_have_count(0); L.gut("entfernt")
         # ---- eine Anlage, kein Schritt: nichts zuzuordnen; ohne Verbindung
         auf(pg, "au2"); pg.context.set_offline(True); neu(pg, dat("Vertrag.pdf", b"%PDF-1.4")); L.pruefe(not pg.locator(D + "#ah-ziel").is_visible(), "eine Anlage, kein Schritt: keine Zuordnung nötig"); ok(pg)
         z = zeile(pg, "Vertrag.pdf"); expect(z).to_contain_text("wartet auf Upload"); z.locator("summary").click(); z.locator('[data-a="ahAngaben"]').click(); pg.select_option(D + "#ah-art", "Angebot"); ok(pg); expect(z).to_contain_text("Angebot"); bild(pg, "7-ohne-verbindung-pc")

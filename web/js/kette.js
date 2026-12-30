@@ -129,11 +129,11 @@ export function sammlung({ kette = [], maengel = [], notizen = [], dateien = [] 
 }
 
 const tag = d => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(d || '')); return m ? `${m[3]}.${m[2]}.${m[1]}` : String(d || ''); };
-/** Prüfliste vor „Fertig melden“ und „Abschließen“: [{ art: 'schritt'|'doku'|'aufgabe'|'stunden'|'nachweis'|'unterschrift'|'termin', ok, text, ziel }].
+/** Prüfliste vor „Fertig melden“ und „Abschließen“: [{ art: 'schritt'|'doku'|'aufgabe'|'stunden'|'nachweis'|'unterschrift'|'termin'|'loeschantrag'|'protokoll', ok, text, ziel }].
  *  kette wie kette() · aufgaben = offene [{ id, titel }] · tageOhneStunden = [{ datum, techniker }] · offeneNachweise = Anzahl · offeneUnterschriften = [{ name, vorgang }] · termine = offene [{ datum, art, titel }], die nach heute liegen oder kein Datum haben.
- *  Offene Einträge haben zusätzlich gruppe ('schritte' | 'arbeit'), titel, zusatz, knopf und dringend (überfällig) für die Seite „Abschluss“; nachweise = { stunden, material } teilt die offenen Nachweise auf.
+ *  Offene Einträge haben zusätzlich gruppe ('noetig' | 'schritte' | 'arbeit'), titel, zusatz, knopf und dringend (überfällig) für die Seite „Abschluss“; nachweise = { stunden, material } teilt die offenen Nachweise auf.
  *  „Arbeiten“ und „Abschluss“ zählen nicht (die Arbeit endet mit dem Melden). ziel = Abschnitt des Auftrags oder Kennung des Schritts (phase-<id>, schritt-<id>). */
-export function pruefliste({ kette: KE = [], aufgaben = [], tageOhneStunden = [], offeneNachweise = 0, offeneUnterschriften = [], termine = [], nachweise = null, heute = '' } = {}) {
+export function pruefliste({ kette: KE = [], aufgaben = [], tageOhneStunden = [], offeneNachweise = 0, offeneUnterschriften = [], termine = [], nachweise = null, protokolle = [], loeschantraege = 0, heute = '' } = {}) {
   const L = [], G = { gruppe: 'arbeit', knopf: 'Öffnen' };
   for (const s of (KE || []).filter(x => x && x.art !== 'arbeiten' && x.art !== 'abschluss')) {
     const ziel = s.art === 'doku' ? 'dokumente' : s.vorgang && s.stand !== 'fehlt' ? 'phase-' + s.vorgang : 'schritt-' + s.id, ok = s.stand === 'fertig';
@@ -150,5 +150,9 @@ export function pruefliste({ kette: KE = [], aufgaben = [], tageOhneStunden = []
   const U = (offeneUnterschriften || []).filter(Boolean);
   if (U.length) for (const u of U) L.push({ art: 'unterschrift', ok: false, text: `Unterschrift offen: ${u.name || ''}`, ziel: u.vorgang ? 'phase-' + u.vorgang : '', ...G, titel: `Unterschrift ${u.name || ''}`.trim(), zusatz: 'fehlt noch' }); else L.push({ art: 'unterschrift', ok: true, text: 'Keine Unterschrift offen', ziel: '' });
   for (const t of (termine || []).filter(Boolean)) L.push({ art: 'termin', ok: false, text: `Termin offen: ${[tag(t.datum), t.art || t.titel].filter(Boolean).join(' ')}`, ziel: 'termine', ...G, titel: `Termin ${[tag(t.datum), t.art || t.titel].filter(Boolean).join(' ')}`, zusatz: 'noch nicht erledigt' });
+  const n2 = Number(loeschantraege) || 0, lt = `${n2} ${n2 === 1 ? 'Löschantrag' : 'Löschanträge'} offen`;
+  if (n2) L.push({ art: 'loeschantrag', ok: false, text: lt, ziel: 'anhaenge', ...G, titel: lt, zusatz: 'verfällt mit dem Abschluss' });
+  // Gelöschte Protokolle (30.12.2026): als Einziges sperrt das den Abschluss, bis es im selben Schritt wieder ein fertiges gibt
+  L.unshift(...(protokolle || []).map(p => ({ art: 'protokoll', ok: false, sperrt: true, gruppe: 'noetig', text: `${p.titel || 'Protokoll'}: gelöscht, neu erstellen`, titel: p.titel || 'Protokoll', zusatz: `am ${tag(p.zeit)} gelöscht, bitte neu erstellen`, dringend: true, knopf: 'Neu erstellen', ziel: p.ziel || 'dokumente' })));
   return L;
 }

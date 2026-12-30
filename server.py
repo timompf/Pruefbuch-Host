@@ -2945,7 +2945,7 @@ class Handler(BaseHTTPRequestHandler):
         if a == "ich" and m == "GET":
             import pdfwandler
             return self.antwort(200, {"benutzer": benutzer_info(ich), "offline_tage": offline_tage(ich), "taetigkeiten": TAETIGKEITEN, "dokRechte": {"namen": DOK_RECHT_NAMEN, "vorgabe": DOK_RECHTE},
-                                      "server": {"pdf": bool(pdfwandler.verfuegbar()), "pdf_klein": bool(pdfwandler.gs_pfad()), "rev_gruende": REV_GRUENDE, "geraet": ger}})
+                                      "server": {"pdf": bool(pdfwandler.verfuegbar()), "pdf_klein": bool(pdfwandler.gs_pfad()), "rev_gruende": REV_GRUENDE, "papierkorb_tage": papierkorb_tage(d), "geraet": ger}})
         if a == "passwort" and m == "POST":
             return self.passwort(ich)
         if ich["wechseln"]:

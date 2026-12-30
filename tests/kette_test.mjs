@@ -86,6 +86,10 @@ t(K.kette({}).length === 2 && K.ablaufstand({}) === 'geplant' && K.schritteVon(n
   t(G.length >= 5 && G.every(x => x.ok) && ['schritt', 'doku', 'aufgabe', 'stunden', 'nachweis', 'unterschrift'].every(a => G.some(x => x.art === a)), 'alles erledigt → jede Zeile ok, jede Art einmal genannt', G);
   const X = K.pruefliste({ kette: KE, termine: [{ datum: '2027-01-05', art: 'Abnahme' }, { titel: 'Nachschau' }] }).filter(x => x.art === 'termin');
   t(X.map(x => x.text).join('|') === 'Termin offen: 05.01.2027 Abnahme|Termin offen: Nachschau' && X.every(x => !x.ok) && !G.some(x => x.art === 'termin'), 'Prüfliste: offene Termine, ohne Termine keine Zeile', X); }
+{ // Gelöschtes Protokoll (30.12.2026) sperrt den Abschluss und steht vorn; offene Löschanträge sperren nicht
+  const L = K.pruefliste({ protokolle: [{ id: 'd1', art: 'ibnprotokoll', titel: 'IBN-Protokoll', schritt: 'p1', zeit: '2026-12-30T10:00:00', ziel: 'phase-p1/dokumentation' }], loeschantraege: 2 });
+  t(L[0].art === 'protokoll' && L[0].sperrt && !L[0].ok && L[0].gruppe === 'noetig' && L[0].ziel === 'phase-p1/dokumentation' && L[0].zusatz === 'am 30.12.2026 gelöscht, bitte neu erstellen', 'Prüfliste: gelöschtes Protokoll zuerst, mit Sperre', L[0]);
+  const x = L.find(y => y.art === 'loeschantrag'); t(x.text === '2 Löschanträge offen' && !x.sperrt && x.ziel === 'anhaenge' && L.filter(y => y.sperrt).length === 1, 'Prüfliste: offene Löschanträge ohne Sperre', x); }
 // Teil F (19.12.2026): „Abnahme (Sachverständiger)“ und „Begleitung Sachverständigenprüfung“ sind ein Schritt: „Begleitung Sachverständigenabnahme“
 {
   t(K.SCHRITTNAMEN.abnahme === 'Begleitung Sachverständigenabnahme' && K.SCHRITTNAMEN.sv === K.SCHRITTNAMEN.abnahme, 'ein Name für Abnahme und frühere SV-Begleitung', [K.SCHRITTNAMEN.abnahme, K.SCHRITTNAMEN.sv]);

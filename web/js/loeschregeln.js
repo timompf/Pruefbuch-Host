@@ -31,7 +31,7 @@ export function urteil({ stand: s = '', stufe = 0, recht = 'keine', eigen = fals
   if (recht === 'alle' || pl || eigen && (recht === 'eigene' || antrag)) return 'loeschen';
   return recht === 'eigene' ? 'antrag' : '';
 }
-const schrittVon = d => d.vorgang || d.pruefung || '';
+export const schrittVon = d => d.vorgang || d.pruefung || '';
 /** Gelöschte Protokolle (Felder dw_<id> am Auftrag), für die im selben Schritt noch kein neues fertiges da ist – je Art und Schritt eines */
 export function fehlendeProtokolle(auftrag, dokumente) {
   const M = new Map();

@@ -12,6 +12,7 @@ import * as PG from './punktgeraete.js';
 import * as PE from './personen.js';
 import * as RR from './rollenrechte.js';
 import * as ZW from './zuweisung.js';
+import * as LR from './loeschregeln.js';
 import { terminarten, artenFuer } from './terminarten.js';
 import { nennSpannung, ladeGrenzen, ladeAusserhalb } from './angaben.js';
 
@@ -132,12 +133,22 @@ export function darfTermin(t = null) {
   if (r === 'alle' || !t) return r !== 'keine';
   return RR.terminErlaubt(r, t, meineSchluessel(), PE.schluessel, id => zustaendig(hol(id)));
 }
-/** Datei löschen: mit Recht „dateien“ jede, sonst eigene Fotos innerhalb der Frist (Server: Route DELETE /api/dateien) */
-export function darfDateiLoeschen(f) {
-  if (!darf(1) || !f) return false;
-  if (darfVerw('dateien')) return true;
+/** Eigenes Foto innerhalb der Frist (Fotofrist) */
+function fotoFrei(f) {
   const h = RR.fotofrist(S.benutzer, hol('rollenrechte')), t = Date.parse(String(f.zeit || '').slice(0, 19));
   return f.kat === 'Foto' && !!h && f.von === S.benutzer?.name && Number.isFinite(t) && Date.now() - t <= h * 3600e3;
+}
+/** Auftrag und Vorgang einer Datei bzw. eines Dokuments */
+export const loeschOrt = x => LR.ortVon(x, hol);
+/** Was darf ich mit dieser Datei (art 'datei') bzw. diesem Dokument? 'loeschen' | 'antrag' | 'zu' | '' – wie loesch_urteil in server.py (30.12.2026).
+ *  antrag: es liegt ein offener Löschantrag vor (sonst wird nachgesehen) */
+export function loeschUrteil(x, art = 'datei', antrag = null) {
+  if (!x) return '';
+  if (x.warte) return darf(1) ? 'loeschen' : '';      // noch nicht hochgeladen: gehört nur diesem Gerät
+  const ort = loeschOrt(x), dok = art === 'dokument', ich = S.benutzer?.name, eigen = !!ich && (x.von === ich || dok && x.ersteller === ich), M = new Set(meineSchluessel());
+  const stand = LR.stand(ort, auftragFertig, id => [...liste('einsatz', e => e.auftrag === id), ...liste('pruefung', p => p.auftrag === id)]);
+  return LR.urteil({ stand, stufe: stufe(), recht: RR.anhaengeRecht(S.benutzer, hol('rollenrechte'), dok), eigen, pl: RR.namenVon(ort.auftrag?.projektleiter, PE.schluessel).some(n => M.has(n)),
+    alt: dok ? darfDok('dok_loeschen') : darfVerw('dateien') || fotoFrei(x), antrag: antrag ?? (eigen && liste('loeschantrag', y => y.ziel === x.id && y.status === 'offen').length > 0) });
 }
 /** Einstellungs-Reiter: Mindeststufe (Zahl) oder Verwaltungsrecht (Text) */
 export const darfReiter = x => typeof x === 'string' ? darf(1) && darfVerw(x) : darf(x);

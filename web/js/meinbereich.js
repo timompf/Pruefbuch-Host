@@ -13,6 +13,7 @@ import { meineDaten, filtern } from './meinliste.js';
 import { standMarke, ketteVon, ablaufstandVon, phasenVon } from './auftrag.js';
 import * as HE from './heute.js';
 import * as K from './kette.js';
+import * as LO from './loeschen.js';
 import { suchwort, tippen } from './suche.js';
 
 /** Zustand von Suche und Filtern (bleibt beim Seitenwechsel erhalten, wie UE/TE in app.js) */
@@ -112,8 +113,10 @@ export function meinBereichAnsicht(el) {
   const gemeldet = F.stufe() >= 2 && (D.gemeldet || []).length ? `<section class="karte mein-teil" data-teil="gemeldet" id="mein-gemeldet"><div class="mein-kopf"><h2>Fertig gemeldet <span class="zaehler">${D.gemeldet.length}</span></h2></div>
     <ul class="mein-liste">${D.gemeldet.map(g => zeile(`<a href="#/auftrag/${encodeURIComponent(g.id)}/schritt-abschluss">${esc([g.nummer, g.titel].filter(Boolean).join(' ') || 'Auftrag')}</a>
       <br><small class="mut">${esc([g.kunde, g.von, g.zeit ? de(g.zeit.slice(0, 10)) : ''].filter(Boolean).join(' · '))}</small>${g.hinweis ? `<br><small>${esc(g.hinweis)}</small>` : ''}`, `data-auftrag="${esc(g.id)}"`)).join('')}</ul></section>` : '';
+  const LA = LO.meineAntraege(), la = [...LA.entscheiden, ...LA.eigene];      // Löschanträge (30.12.2026): entscheiden bzw. Ergebnis sehen
+  const antraege = la.length ? `<section class="karte mein-teil" data-teil="loeschantraege" id="mein-loeschantraege"><div class="mein-kopf"><h2>Löschanträge${LA.entscheiden.length ? ` <span class="zaehler">${LA.entscheiden.length}</span>` : ''}</h2></div><ul class="lo-liste">${la.map(x => LO.antragZeile(x, true)).join('')}</ul></section>` : '';
   el.innerHTML = `<div class="titelzeile"><h1>Mein Bereich</h1></div>${anleitungLink('bedienung-mein-bereich')}${updateKarte()}
-    <div class="mein-raster">${heuteHtml(D)}${meinNotdienstHtml()}${gemeldet}
+    <div class="mein-raster">${heuteHtml(D)}${meinNotdienstHtml()}${gemeldet}${antraege}
     ${abschnitt('termine', 'Meine nächsten Termine', termine, '<a class="b klein" href="#/kalender">alle</a>')}
     ${abschnitt('dringend', `Dringend${D.dringend.length ? ` <span class="zaehler">${D.dringend.length}</span>` : ''}`, dringend)}
     ${abschnitt('auftraege', `Meine Aufträge${D.auftraege.length ? ` <span class="zaehler">${D.auftraege.length}</span>` : ''}`, werkzeug + `<div id="me-au">${auftraegeHtml(D.auftraege)}</div>`)}

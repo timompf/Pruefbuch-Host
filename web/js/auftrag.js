@@ -8,6 +8,7 @@ import { anleitungLink } from './wiki.js';
 import { S, hol, liste, listeVon, speichere } from './speicher.js';
 import * as AS from './auftragsammlung.js';
 import * as F from './fach.js';
+import * as LO from './loeschen.js';
 import * as ZW from './zuweisung.js';
 import { technikerText } from './zuweisungui.js';
 import { jeAnlageZeichnen } from './jeanlage.js';
@@ -242,14 +243,16 @@ A.auBerichtNeu = async el => {
   if (ok) UI.neuZeichnen();
 };
 /** Reiter Dokumente: erzeugte Dokumente des Auftrags und seiner Phasen; Dateien liegen je Phase (Abschnitt „Dokumente“) */
+const dokMenue = d => { const m = LO.menuepunkt(d, 'dokument'); return m ? `<details class="mehr punkte"><summary title="Weitere Aktionen" aria-label="Weitere Aktionen zu ${esc(d.titel || 'Dokument')}">⋯</summary><div class="mehr-liste">${m}</div></details>` : ''; };
 function dokumenteZeichnen(c, au, P) {
   const I = new Set(P.map(p => p.id)), PN = phasenNamen(P);
   const D = liste('dokument', d => d.auftrag === au.id || I.has(d.pruefung) || I.has(d.vorgang)).sort((x, y) => String(y.zeit || y.datum || '').localeCompare(String(x.zeit || x.datum || '')));
   const ph = d => PN[d.pruefung] || PN[d.vorgang] || '';
   c.innerHTML = `${AA.revisionHinweis(au, ketteVon(au, P))}<h2>Dokumente <small class="mut">${D.length}</small></h2>
-    ${D.length ? `<table class="liste eng" id="au-dokumente"><thead><tr><th>Dokument</th><th>Schritt</th><th>Stand</th></tr></thead><tbody>${D.map(d => `<tr><td><a href="#/dokument/${esc(d.id)}?zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/dokumente')}">${esc(d.titel || d.art || 'Dokument')}</a></td><td>${esc(ph(d))}</td><td>${d.fertig ? 'fertig ' + de(d.fertig) : 'in Bearbeitung'}</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine Dokumente.</p>'}
+    ${D.length ? `<table class="liste eng" id="au-dokumente"><thead><tr><th>Dokument</th><th>Schritt</th><th>Stand</th><th><span class="nur-vorlesen">Aktion</span></th></tr></thead><tbody>${D.map(d => `<tr><td><a href="#/dokument/${esc(d.id)}?zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/dokumente')}">${esc(d.titel || d.art || 'Dokument')}</a></td><td>${esc(ph(d))}</td><td>${d.fertig ? 'fertig ' + de(d.fertig) : 'in Bearbeitung'} ${LO.antragMarke(d.id)}</td><td class="aktionen">${dokMenue(d)}</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine Dokumente.</p>'}
     <p class="mut klein">Fotos und hochgeladene Dateien stehen unter <a href="#/auftrag/${esc(au.id)}/anhaenge">Anhänge</a>.</p>
-    <div id="au-dokbereich"></div>`;
+    <div id="au-dokantraege">${LO.antraegeHtml(au.id)}</div><div id="au-dokbereich"></div><div id="au-korb"></div>`;
+  LO.papierkorbZeigen($('#au-korb', c), au.id);
   dokErstellen($('#au-dokbereich', c), au, P);
 }
 /** Vorgabe 19.12.2026 (22:23): Dokumente lassen sich auch im Schritt „Dokumentation“ des Auftrags erstellen – mit denselben Knöpfen wie in der

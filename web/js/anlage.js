@@ -10,6 +10,8 @@ import * as AG from './angaben.js';
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateiBlob, dateienListe, api } from './speicher.js';
 import * as F from './fach.js';
+import { menuepunkt, antragMarke } from './loeschen.js';
+import * as AB from './abschlussauftrag.js';
 import * as VS from './vorschlaege.js';
 import { adressText } from './kunde.js';
 import * as SS from './stammseite.js';
@@ -1058,6 +1060,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
         const ep = g('ep'), pid = tr.dataset.pid || 'p' + Date.now().toString(36) + pos.length; pos.push({ pid, anz: String(anz), einheit: g('einheit'), artikel: art, ...(ep ? { ep: true, ep_ok: ep === 'ok' } : {}) });
       }
       if (!id && F.auftragFertig({ status: x.status })) bestaetigen(d, `Der neue Auftrag wird gleich als „${x.status}“ angelegt und steht damit nicht bei den offenen Aufträgen.`);
+      if (id && F.auftragFertig({ status: x.status }) && !F.auftragFertig(w)) { const N = AB.protokolleFehlen(hol(id)); if (N.length) throw new Error(`Noch nicht abschließbar: ${N.map(y => y.titel).join(', ')} wurde gelöscht und muss neu erstellt werden.`); }
       const verlauf = [...(w.verlauf || [])];
       if (!id || x.status !== w.status) verlauf.push({ stand: x.status, zeit: jetztIso(), von: S.benutzer.name });
       sc = SC ? SC.schritteLesen(d, w) : null; if (sc) sc.anlage = ziel;
@@ -1168,7 +1171,7 @@ async function dokumente(c, a) {
     ${l.map(f => `<tr class="${gilt(f) ? '' : 'erledigt'}"><td><input type="checkbox" class="dokwahl" data-id="${f.id}" data-name="${esc(f.name)}" aria-label="${esc(f.name)} auswählen"></td><td>${f.meta?.titel ? `<b>${esc(f.meta.titel)}</b><br>` : ''}<a href="#" data-a="dokOeffnen" data-id="${f.id}" data-name="${esc(f.name)}">${esc(f.name)}</a>${gilt(f) ? '' : ` <span class="marke grau">ersetzt</span>`}${f.meta?.notiz ? `<br><small class="mut">${escz(f.meta.notiz)}</small>` : ''}${versandInfo(f)}</td>
       <td>${esc(f.meta?.rev || '')}</td><td>${de(f.meta?.datum || '')}</td><td>${komma(f.groesse / 1048576, 2)} MB</td><td>${de(f.zeit)}<br><small class="mut">${esc(f.von || '')}</small></td>
       <td class="aktionen">${F.darf(1) ? `<button class="b mini" data-a="dokMeta" data-w='${esc(JSON.stringify({ id: f.id, kat: f.kat, ...(f.meta || {}) }))}'>Angaben</button>${gilt(f) ? ` <button class="b mini" data-a="dokVersion" data-id="${f.id}" data-kat="${esc(f.kat)}" data-titel="${esc(f.meta?.titel || f.name)}">Neue Version</button>` : ''}` : ''}${mail(f)}
-      ${F.darfDateiLoeschen(f) ? ` <button class="b mini" data-a="dokWeg" data-id="${f.id}">Löschen</button>` : ''}</td></tr>`).join('')}</tbody></table>`).join('')}${L.length ? '' : '<p class="leer">Keine Dokumente.</p>'}<div id="dokversand"></div>`;
+      ${menuepunkt(f, 'datei', 'b mini')}${antragMarke(f.id)}</td></tr>`).join('')}</tbody></table>`).join('')}${L.length ? '' : '<p class="leer">Keine Dokumente.</p>'}<div id="dokversand"></div>`;
   import('./mail.js').then(m => m.versandHtml(a.id)).then(h => { const z = $('#dokversand'); if (z) z.innerHTML = h; });
 }
 /** Reiter „Pläne“: Pläne und Feuerwehrlaufkarten als PDF, je Datei Bezeichnung, Planart, Stand, Datum; neue Version ersetzt die alte */
@@ -1181,7 +1184,7 @@ function plaene(a, L, gilt, wartet, mail) {
       <td>${esc(f.meta?.planart || f.kat)}</td><td>${esc(String(f.meta?.rev || ''))}</td><td>${de(f.meta?.datum || '')}</td>
       <td>${mb(f.groesse)}${+f.meta?.vorher > +f.meta?.nachher ? `<br><small class="mut">verkleinert von ${mb(+f.meta.vorher)}</small>` : ''}</td><td>${de(f.zeit)}<br><small class="mut">${esc(f.von || '')}</small></td>
       <td class="aktionen">${F.darf(1) ? `<button class="b mini" data-a="dokMeta" data-plan="1" data-w='${esc(JSON.stringify({ id: f.id, kat: f.kat, ...(f.meta || {}) }))}'>Angaben</button>${gilt(f) ? ` <button class="b mini" data-a="plaVersion" data-id="${f.id}" data-kat="${esc(f.kat)}" data-titel="${esc(f.meta?.titel || f.name)}">Neue Version</button>` : ''}` : ''}${mail(f)}
-      ${F.darfDateiLoeschen(f) ? ` <button class="b mini" data-a="dokWeg" data-id="${f.id}">Löschen</button>` : ''}</td></tr>`).join('')}</tbody></table>${sicht.length ? '' : '<p class="leer">Noch keine Pläne.</p>'}`;
+      ${menuepunkt(f, 'datei', 'b mini')}${antragMarke(f.id)}</td></tr>`).join('')}</tbody></table>${sicht.length ? '' : '<p class="leer">Noch keine Pläne.</p>'}`;
 }
 const istPdf = async f => new TextDecoder('latin1').decode(await f.slice(0, 5).arrayBuffer()) === '%PDF-';
 const kleinFeld = fl => `${fl.some(f => f.size >= PLAN_WARN) ? `<p class="hinweis" id="plawarn">${fl.filter(f => f.size >= PLAN_WARN).map(f => `${esc(f.name)} (${mb(f.size)})`).join(', ')}: ab 5 MB dauert das Hochladen und Öffnen unterwegs spürbar länger.${S.server?.pdf_klein ? '' : ' Am Server ist kein Ghostscript eingerichtet – die Datei wird unverändert gespeichert.'}</p>` : ''}
@@ -1231,7 +1234,6 @@ A.dokHoch = async () => {
   toast('Dateien werden hochgeladen.'); setTimeout(() => UI.neuZeichnen(), 1500);
 };
 A.dokOeffnen = async el => { try { if (window.SBAndroid?.speichern) { const b = await dateiBlob(el.dataset.id); window.SBAndroid.speichern(el.dataset.name, await blobB64(b), b.type || 'application/octet-stream', true); return; } const u = await dateiUrl(el.dataset.id), a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; if (!/\.(pdf|jpe?g|png|gif|webp|txt)$/i.test(el.dataset.name)) a.download = el.dataset.name; a.click(); } catch (e) { toast(e.message, 'fehler'); } };
-A.dokWeg = async el => { if (!await frage('Datei löschen', 'Datei in den Papierkorb des Servers verschieben?', 'Löschen')) return; try { await api('dateien/' + el.dataset.id, { methode: 'DELETE' }); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
 
 // ---------------------------------------------------------------- Ereignisse (Mitschnitt der Schnittstelle, importierte Ereignisspeicher)
 function ereignisse(c, a, unter) {
