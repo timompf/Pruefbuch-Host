@@ -83,11 +83,16 @@ document.addEventListener('focusout', e => { const m = e.target.closest?.('detai
 // oder sind die Einträge lang, ragte sie links aus dem Bildschirm. Beim Öffnen messen und so weit verschieben, dass sie ganz zu sehen ist.
 export function listeEinpassen(d) {
   const l = d.querySelector(':scope > .mehr-liste'); if (!l) return;
-  l.style.left = ''; l.style.right = ''; l.style.maxWidth = '';
+  l.style.left = ''; l.style.right = ''; l.style.top = ''; l.style.bottom = ''; l.style.maxWidth = '';
   const W = document.documentElement.clientWidth, RAND = 8; l.style.maxWidth = (W - 2 * RAND) + 'px';
   const r = l.getBoundingClientRect(), dr = d.getBoundingClientRect();
   if (r.left < RAND) { l.style.right = 'auto'; l.style.left = (RAND - dr.left) + 'px'; }
   else if (r.right > W - RAND) { l.style.right = (dr.right - (W - RAND)) + 'px'; }
+  // 30.12.2026: Am unteren Rand (am Handy verdeckt zusätzlich die Fußleiste) nach oben aufklappen, wenn dort Platz ist
+  if (d.closest('dialog')) return;
+  const oben = e => { const b = document.querySelector(e)?.getBoundingClientRect(); return b?.height ? b : null; };
+  const unten = Math.min(innerHeight, oben('#wechsel')?.top ?? innerHeight, oben('.fussmenue:not([hidden])')?.top ?? innerHeight), kopf = oben('header.kopf')?.bottom ?? 0;
+  if (r.bottom > unten && dr.top - r.height > kopf) { l.style.top = 'auto'; l.style.bottom = '100%'; }
 }
 document.addEventListener('toggle', e => { const d = e.target; if (d.matches?.('details.mehr') && d.open) listeEinpassen(d); }, true);
 addEventListener('resize', () => { for (const d of document.querySelectorAll('details.mehr[open]')) listeEinpassen(d); });

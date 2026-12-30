@@ -48,7 +48,7 @@ const ART_TITEL = { stoerung: 'Störung', meldertausch: 'Meldertausch', erweiter
 /** Neuer Auftrag: Techniker der Anlage, Titelvorschlag aus Auftragsart und Objekt, Grund des Besuches aus der Auftragsart, Fahrzone des Objekts → { techniker, titel, grund, zone } */
 export function auftragVorgabe({ anlage = null, objekt = null, art = '' } = {}) {
   const t = ART_TITEL[art] || '';
-  return { techniker: String(anlage?.techniker || '').trim(), titel: t ? [t, String(objekt?.name || '').trim()].filter(Boolean).join(' ') : '', grund: art === 'stoerung' ? ['Störungsbeseitigung'] : [], zone: String(objekt?.zone ?? '').trim() };
+  return { techniker: String(anlage?.techniker || '').trim(), titel: t ? [t, String(objekt?.name || '').trim()].filter(Boolean).join(' ') : '', grund: art === 'stoerung' ? ['Störungsbeseitigung'] : art ? ['Weitere'] : [], zone: String(objekt?.zone ?? '').trim() };
 }
 /** Neues Objekt zu einem Kunden: Anschrift und Fahrzone des Kunden (nur, was vorhanden ist) */
 export function objektVorgabe(kunde) {

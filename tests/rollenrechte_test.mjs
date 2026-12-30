@@ -11,7 +11,7 @@ t(RR.stufeVon('Monteur') === 1 && RR.stufeVon('Techniker') === 1 && RR.stufeVon(
 t(!RR.vorgabe('Monteur').taetig.includes('inbetriebnahme') && RR.vorgabe('Techniker').taetig.includes('inbetriebnahme'), 'Vorgabe: Inbetriebnahme nicht für Monteur, aber für Techniker');
 t(!RR.vorgabe('Techniker').taetig.includes('auftraege') && RR.vorgabe('Projektleiter').taetig.includes('auftraege'), 'Vorgabe: Aufträge erst ab Projektleiter (wie bisher)');
 const E = { Monteur: { taetig: ['inbetriebnahme', 'quatsch'], stamm: ['objekt', 'quatsch'] }, Techniker: { stamm: [] } };
-t(gleich(RR.vorgabe('Monteur', E), { taetig: ['inbetriebnahme', 'meldertausch'], selbst: [], stamm: ['objekt'], dok: ['dok_bearbeiten', 'dok_unterschreiben', 'dok_kunde'], abmelden: 0, verw: [], sperrfrist: null, termine: 'eigene', fotofrist: 24 }), 'Einstellung ersetzt die Vorgabe, Unbekanntes fällt weg', RR.vorgabe('Monteur', E));
+t(gleich(RR.vorgabe('Monteur', E), { taetig: ['inbetriebnahme', 'meldertausch'], selbst: [], stamm: ['objekt'], dok: ['dok_bearbeiten', 'dok_unterschreiben', 'dok_kunde'], abmelden: 0, verw: [], sperrfrist: null, termine: 'eigene', fotofrist: 24, anhaenge: '', abschluss: 'anfrage' }), 'Einstellung ersetzt die Vorgabe, Unbekanntes fällt weg', RR.vorgabe('Monteur', E));
 t(gleich(RR.vorgabe('Techniker', E).stamm, []) && RR.vorgabe('Techniker', E).taetig.includes('wartung'), 'Einstellung nur für Stammdaten: Tätigkeiten bleiben bei der Vorgabe');
 t(!RR.darfStamm({ rolle: 'Monteur' }, 'anlage') && RR.darfStamm({ rolle: 'Techniker' }, 'anlage') && RR.darfStamm({ rolle: 'Administrator' }, 'kunde', { Administrator: { stamm: [] } }), 'darfStamm: Monteur nein, Techniker ja, Administrator immer');
 t(RR.darfStamm({ rolle: 'Monteur', rechte: { stamm: ['kunde'] } }, 'kunde') && !RR.darfStamm({ rolle: 'Techniker', rechte: { stamm: [] } }, 'kunde'), 'darfStamm: eigene Liste des Kontos geht vor');
@@ -42,7 +42,7 @@ t(!RR.nurVorschlag({ rolle: 'Monteur', rechte: { stamm: [] } }, 'kunde') && RR.n
 t(gleich(RR.vorgabe('Techniker', { Techniker: { stamm: ['vorschlag', 'quatsch'] } }).stamm, ['vorschlag']), 'Vorgabe: „vorschlag“ bleibt in der Stammdaten-Liste erhalten');
 
 // Verwaltungsrechte und Sperrfrist je Rolle und Konto (21.12.2026)
-t(Object.keys(RR.VERW_RECHTE).join() === 'loeschen,import,wiki,kopplung,kataloge,dateien,personen,geraete,sicherung,buchen,notdienst', 'VERW_RECHTE: löschen, Import, Wiki, Kopplung, Kataloge, Dateien, Technikerliste, Geräte, Sicherung, Buchen');
+t(Object.keys(RR.VERW_RECHTE).join() === 'loeschen,import,wiki,kopplung,kataloge,dateien,personen,geraete,sicherung,buchen,notdienst,protokoll', 'VERW_RECHTE: löschen, Import, Wiki, Kopplung, Kataloge, Dateien, Technikerliste, Geräte, Sicherung, Buchen, Notdienst, Serverprotokoll');
 t(RR.darfVerw({ rolle: 'Projektleiter' }, 'loeschen') && !RR.darfVerw({ rolle: 'Techniker' }, 'loeschen') && !RR.darfVerw({ rolle: 'Monteur' }, 'wiki'), 'darfVerw: Auslieferung wie bisher (ab Projektleiter)');
 t(RR.darfVerw({ rolle: 'Administrator' }, 'kopplung', { Administrator: { verw: [] } }) && !RR.darfVerw({ rolle: 'Benutzer', rechte: { verw: ['wiki'] } }, 'wiki'), 'darfVerw: Administrator immer, Benutzer nie');
 const EV = { Techniker: { verw: ['wiki', 'quatsch'] }, Projektleiter: { verw: ['import'] } };
@@ -84,7 +84,7 @@ t(tz('') && tz('Inspektion') && tz('Wartung BMA') && tz('wartung') && !tz('Monta
 
 // Gleichstand mit server.py
 const py = `import sys, json; sys.path[:0] = [${JSON.stringify(BASIS)}, ${JSON.stringify(BASIS + '/lib')}]; import server as S
-print(json.dumps({"rollen": S.ROLLEN, "stufe": S.STUFE, "vorgabe": S.ROLLEN_VORGABE, "stamm": S.STAMM_RECHTE, "anlage": sorted(S.STAMM_ANLAGE), "frei": {k: sorted(v) for k, v in S.STAMM_FREI.items()}, "taetig": list(S.TAETIGKEITEN), "vorgaenge": S.VORGAENGE, "dok": S.DOK_RECHTE, "dokNamen": S.DOK_RECHT_NAMEN, "abmelden": S.ABMELDEN_MIN, "zusatz": S.STAMM_ZUSATZ, "verw": S.VERW_RECHTE, "sperr": S.SPERRFRIST_TAGE, "termine": S.TERMINE, "foto": S.FOTOFRIST_STD, "fotoStd": S.FOTOFRIST_VORGABE, "tz": [S.wartungstermin(a) for a in [None, "", "Wartung", "Inspektion", "Wartung BMA", "wartung", "Montage", "Wartungsvertrag besprechen", "Vorwartung", "Wartungä"]]}))`;
+print(json.dumps({"rollen": S.ROLLEN, "stufe": S.STUFE, "vorgabe": S.ROLLEN_VORGABE, "stamm": S.STAMM_RECHTE, "anlage": sorted(S.STAMM_ANLAGE), "frei": {k: sorted(v) for k, v in S.STAMM_FREI.items()}, "taetig": list(S.TAETIGKEITEN), "vorgaenge": S.VORGAENGE, "dok": S.DOK_RECHTE, "dokNamen": S.DOK_RECHT_NAMEN, "abmelden": S.ABMELDEN_MIN, "zusatz": S.STAMM_ZUSATZ, "verw": S.VERW_RECHTE, "sperr": S.SPERRFRIST_TAGE, "termine": S.TERMINE, "abschluss": S.ABSCHLUSS, "foto": S.FOTOFRIST_STD, "fotoStd": S.FOTOFRIST_VORGABE, "tz": [S.wartungstermin(a) for a in [None, "", "Wartung", "Inspektion", "Wartung BMA", "wartung", "Montage", "Wartungsvertrag besprechen", "Vorwartung", "Wartungä"]]}))`;
 const SRV = JSON.parse(execFileSync('python3', ['-c', py], { encoding: 'utf8' }));
 t(gleich(SRV.rollen, RR.ROLLEN) && gleich(SRV.stufe, RR.STUFE), 'ROLLEN und STUFE gleichen server.py', SRV.rollen);
 t(gleich(SRV.vorgabe, RR.ROLLEN_VORGABE), 'ROLLEN_VORGABE gleicht server.py', SRV.vorgabe);
@@ -93,6 +93,11 @@ t(gleich(SRV.dok, RR.DOK_RECHTE) && gleich(SRV.dokNamen, RR.DOK_RECHT_NAMEN) && 
 t(gleich(SRV.zusatz, RR.STAMM_ZUSATZ), 'STAMM_ZUSATZ gleicht server.py');
 t(gleich(SRV.verw, RR.VERW_RECHTE) && gleich(SRV.sperr, RR.SPERRFRIST_TAGE), 'VERW_RECHTE und SPERRFRIST_TAGE gleichen server.py');
 t(gleich(SRV.termine, RR.TERMINE) && gleich(SRV.foto, RR.FOTOFRIST_STD) && SRV.fotoStd === RR.FOTOFRIST_VORGABE, 'TERMINE und FOTOFRIST gleichen server.py');
+t(gleich(SRV.abschluss, RR.ABSCHLUSS), 'ABSCHLUSS gleicht server.py', SRV.abschluss);
+const AR = (rolle, E = null, abschluss) => RR.abschlussRecht({ rolle, rechte: abschluss ? { abschluss } : {} }, E);
+t(AR('Monteur') === 'anfrage' && AR('Techniker') === 'selbst' && AR('Projektleiter') === 'selbst' && AR('Administrator') === 'selbst', 'abschlussRecht: Vorgaben');
+t(AR('Techniker', { Techniker: { abschluss: 'anfrage' } }) === 'anfrage' && AR('Techniker', { Techniker: { abschluss: 'anfrage' } }, 'selbst') === 'selbst' && AR('Monteur', null, 'selbst') === 'selbst' && AR('Monteur', null, 'x') === 'anfrage', 'abschlussRecht: Konto vor Rolle');
+t(AR('Projektleiter', { Projektleiter: { abschluss: 'anfrage' } }, 'anfrage') === 'selbst', 'abschlussRecht: Projektleiter immer selbst');
 t(SRV.taetig.every(k => RR.vorgabe('Projektleiter').taetig.includes(k)), 'Projektleiter: alle Tätigkeiten von server.py bekannt');
 t(gleich(SRV.vorgaenge, RR.VORGAENGE) && gleich(SRV.taetig, RR.ALLE_TAETIG), 'VORGAENGE und TAETIGKEITEN gleichen server.py');
 t(gleich(SRV.tz, [null, '', 'Wartung', 'Inspektion', 'Wartung BMA', 'wartung', 'Montage', 'Wartungsvertrag besprechen', 'Vorwartung', 'Wartungä'].map(RR.wartungstermin)), 'wartungstermin gleicht server.py', SRV.tz);

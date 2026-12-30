@@ -88,7 +88,7 @@ export function statistikAnsicht(el) {
       <td class="zahl">${sprung(g.offen, g.offen, { ...d, was: 'offen' }, 'Anlagen mit noch offener Wartung zeigen')}</td><td class="zahl">${sprung(g.ueber, g.ueber, { ...d, filter: 'ueber' }, 'Überfällige Anlagen zeigen')}</td>
       <td class="zahl">${sprung(g.mg, g.mg, { ...d, filter: 'maengel' }, 'Anlagen mit offenen Mängeln zeigen')}</td><td class="zahl">${sprung(g.au, g.au, { ...d, filter: 'auftraege' }, 'Anlagen mit offenen Aufträgen zeigen')}</td></tr>`;
   };
-  el.innerHTML = `<div class="titelzeile"><h1>Statistik</h1></div>${anleitungLink('bedienung-statistik')}
+  el.innerHTML = `<div class="titelzeile"><h1>Statistik</h1>${anleitungLink('bedienung-statistik')}</div>
     <div class="werkzeug" id="se-werkzeug"><select data-c="seJahr" aria-label="Jahr">${[jj() - 3, jj() - 2, jj() - 1, jj()].map(x => `<option ${x === j ? 'selected' : ''}>${x}</option>`).join('')}</select>
     <select data-c="seQuartal" aria-label="Zeitraum">${auswahl([[0, 'Ganzes Jahr'], [1, 'Quartal 1'], [2, 'Quartal 2'], [3, 'Quartal 3'], [4, 'Quartal 4']], q)}</select>
     <select data-c="seTech" aria-label="Techniker">${auswahl([['', 'Alle Techniker'], ...tech.map(t => [t, t])], SE.tech)}</select>

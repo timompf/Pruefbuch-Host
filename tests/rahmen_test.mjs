@@ -16,4 +16,16 @@ r = R.herkunftLesen('#/plan/p1?melder=1%2F2&zurueck=%23%2Fibn%2Fp%2Fdokumentatio
 t(r === '#/ibn/p/dokumentation', 'zurueck nach anderer Angabe', r);
 t(R.herkunftLesen('#/plan/p1?xzurueck=%23%2Fanlage%2Fa') === '', 'nur der Name „zurueck“ zählt');
 t(R.herkunft(R.herkunftLesen(R.herkunftAnhaengen('d1', '#/ibn/p1/dokumentation'))).art === 'ibn', 'Rundweg mit herkunft()');
+// Ansichten der Inbetriebnahme angleichen (30.12.2026): jede Herkunft aus einem Vorgang führt auf den Schritt seines Auftrags
+r = R.herkunft('#/auftrag/a1/phase-p1/dokumentation');
+t(r.art === 'auftrag' && r.reiter === 'phase-p1' && r.abschnitt === 'dokumentation', 'Herkunft Auftrag: Schritt und Abschnitt', r);
+t(R.herkunft('#/anlage/a1/plaene').abschnitt === '' && R.herkunft('', { anlage: 'a1' }).abschnitt === '' && R.herkunft('', { pruefung: 'p1' }).abschnitt === '', 'Herkunft ohne Abschnitt: leer');
+const O = (z, v, da = true) => JSON.stringify(R.vorgangsOrt(R.herkunft(z), v, da));
+const ORT = (auftrag, reiter, abschnitt) => JSON.stringify({ auftrag, reiter, abschnitt });
+t(O('#/ibn/p1/plaene', { id: 'p1', auftrag: 'a1' }) === ORT('a1', 'phase-p1', 'plaene'), 'Inbetriebnahme mit Auftrag → Schritt des Auftrags', O('#/ibn/p1/plaene', { id: 'p1', auftrag: 'a1' }));
+t(O('#/pruefung/w1/melder', { id: 'w1', auftrag: 'a1' }) === ORT('a1', 'phase-w1', 'melder'), 'Wartung mit Auftrag → Schritt des Auftrags');
+t(O('#/ibn/p1', { id: 'p1' }) === ORT('-', 'phase-p1', ''), 'ohne Auftrag → Rahmen „Vorgang ohne Auftrag“');
+t(O('#/ibn/p1/plaene', { id: 'p1', auftrag: 'fern' }, false) === ORT('-', 'phase-p1', 'plaene'), 'Auftrag hier nicht geladen → Rahmen „Vorgang ohne Auftrag“');
+t(O('#/auftrag/a1/phase-p1/dokumentation') === ORT('a1', 'phase-p1', 'dokumentation') && O('#/auftrag/-/phase-p2/plaene') === ORT('-', 'phase-p2', 'plaene') && O('#/auftrag/a1/plaene') === ORT('a1', 'plaene', ''), 'Auftrag → unverändert samt Abschnitt');
+t(O('#/anlage/a1/plaene') === 'null' && O('#/ibn/weg/plaene', null) === 'null', 'Anlage oder gelöschter Vorgang → kein Ort im Auftrag');
 console.log(`rahmen_test: ${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);

@@ -40,7 +40,7 @@ function baugruppe(P, T, i, scu) {
 export function integralLesen(xml) {
   const t = String(xml || '');
   if (!/<SlaveeepromData\b/.test(t) || !/TopAddress=/.test(t)) return null;
-  const T = tags(t), P = { fmt: 'Hekatron Integral Analysis – Teilnehmerdaten (XML)', rows: [KOPF_E], einz: true, mg: {}, skip: [], hin: [], teilnehmer: [], zentralen: [], baugruppen: [], steuerungen: [] };
+  const T = tags(t), P = { fmt: 'Hekatron Integral Analysis – Teilnehmerdaten (XML)', rows: [KOPF_E], einz: true, nurMelder: true, mg: {}, skip: [], hin: [], teilnehmer: [], zentralen: [], baugruppen: [], steuerungen: [] };
   for (let i = 0; i < T.length; i++) {
     if (T[i].tag !== 'SlaveeepromData') continue;
     const sd = T[i], loop = zahl(sd.a.LoopNumber), scu = String(zahl(sd.a.SCU) ?? ''), geraet = T[i + 1];
@@ -62,7 +62,7 @@ export function integralLesen(xml) {
     // relPos zählt die Eingänge mit (BX-IOM: Ausgang auf 1, BX-O2I4: auf 4 und 5) – angezeigt wird der wievielte Ausgang des Moduls es ist
     const plaetze = kinder.filter(k => AUSGANG.test(k.tag)).map(k => zahl(k.a.relPos)).filter(n => n !== null).sort((a, b) => a - b);
     aus.forEach(k => { const p = zahl(k.a.relPos) === null ? null : plaetze.indexOf(zahl(k.a.relPos)); P.steuerungen.push({ zentrale: scu, nr: String(elNr(k) ?? ''), text: '', ring, pos: top, adresse: String(top), typ, rolle: 'steuerung', anschluss: [`Ring ${ring} · Adresse ${top} · ${typ}`, p !== null ? `Ausgang ${p + 1}` : ''].filter(Boolean).join(' · ') }); });
-    for (const k of melder) { const mg = elNr(k), nr = zahl(k.a.IndicatorNumber) ?? 1; P.rows.push([String(mg), String(nr), '', '', ring, '']); }
+    for (const k of melder) { const mg = elNr(k), nr = zahl(k.a.IndicatorNumber) ?? 1; P.rows.push([String(mg), String(nr), typ, '', ring, '']); }
   }
   if (!P.teilnehmer.length) return null;
   P.zentralen.sort((a, b) => a.nr.localeCompare(b.nr, 'de', { numeric: true }));

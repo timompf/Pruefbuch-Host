@@ -6,7 +6,7 @@ from ibn_helfer import Lauf, aufbauen, browser, warte
 
 L = Lauf("Abhängige Listen")
 U = aufbauen()
-opts = lambda pg, sel: pg.evaluate("s => [...document.getElementById(document.querySelector(s).getAttribute('list')).options].map(o => o.value)", sel)
+opts = lambda pg, sel: pg.evaluate("s => [...document.getElementById(document.querySelector(s).dataset.liste).options].map(o => o.value)", sel)
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p)

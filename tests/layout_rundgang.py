@@ -378,7 +378,7 @@ def main():
     for e in erg:
         if befunde(e):
             print("\n== %s %s @%d" % (e["seite"], e["reiter"], e["breite"]))
-            for k in ("ueber", "abgeschnitten", "raus", "abst", "doppelt"):
+            for k in ("ueber", "abgeschnitten", "raus", "abst", "doppelt", "zeilen"):
                 for x in e[k][:12]:
                     print("  %-6s %s" % (k[:6], x))
             if e["breit"]:

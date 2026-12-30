@@ -1,6 +1,7 @@
-// BMA Servicebuch – Rollen und Vorgaben je Rolle (20.12.2026); Import nur aus dem reinen Modul zuweisung.js.
+// BMA Servicebuch – Rollen und Vorgaben je Rolle (20.12.2026); Imports nur aus den reinen Modulen zuweisung.js und arbeiten.js.
 // Gleiche Werte wie server.py (ROLLEN, STUFE, VORGAENGE, TAETIGKEITEN, ROLLEN_VORGABE, STAMM_RECHTE, STAMM_ANLAGE, STAMM_FREI, DOK_RECHTE, ABMELDEN_MIN); tests/rollenrechte_test.mjs vergleicht beide.
 import { alle } from './zuweisung.js';
+import { auftraegeVon } from './arbeiten.js';
 
 /** Rollen in der Reihenfolge der Auswahl. Der Monteur steht auf der Stufe des Technikers; was er tun darf, bestimmen die Vorgaben der Rolle. */
 export const ROLLEN = ['Benutzer', 'Monteur', 'Techniker', 'Projektleiter', 'Administrator'];
@@ -29,25 +30,30 @@ export const VERW_RECHTE = { loeschen: 'Kunden, Objekte, Anlagen und Prüfungen 
   // weitere Verwaltungsrechte (21.12.2026, Runde 3)
   kataloge: 'Auswahllisten, Anlagentypen, Fristen, Checklisten und Import-Begriffe pflegen', dateien: 'alle Fotos, Dateien, Pläne, Mängel und Ereignisse löschen',
   personen: 'Technikerliste pflegen (anlegen, ändern, zusammenführen)', geraete: 'Geräte koppeln und gekoppelte Geräte verwalten', sicherung: 'Datensicherung, Export und Import eines anderen Servicebuchs',
-  buchen: 'an allen Aufträgen Stunden und Material buchen', notdienst: 'Notdienst vergeben, übliche Dauer und Arbeitszeiten einstellen' };
+  buchen: 'an allen Aufträgen Stunden und Material buchen', notdienst: 'Notdienst vergeben, übliche Dauer und Arbeitszeiten einstellen',
+  protokoll: 'Serverprotokoll ansehen' };
 /** Auslieferungsstand der Verwaltungsrechte des Projektleiters: was vorher ab Projektleiter ging (Kataloge, Geräte, Sicherung waren dem Administrator vorbehalten) */
 const VERW_PL = ['loeschen', 'import', 'wiki', 'kopplung', 'dateien', 'personen', 'buchen', 'notdienst'];
 /** Termine planen (21.12.2026): alle Termine, nur eigene (als Techniker eingetragen oder zum eigenen Auftrag) oder keine; sehen dürfen alle */
 export const TERMINE = { alle: 'alle Termine planen', eigene: 'nur eigene Termine planen', keine: 'keine Termine planen' };
+/** Inbetriebnahme abschließen (30.12.2026): selbst oder als Anfrage an den Projektleiter; ab Projektleiter immer selbst */
+export const ABSCHLUSS = { selbst: 'Inbetriebnahme selbst abschließen', anfrage: 'Abschluss der Inbetriebnahme beim Projektleiter anfragen' };
 /** Eigene Fotos löschen: Stunden nach dem Hochladen (0 = nie); wer das Recht „dateien“ hat, löscht jederzeit alle */
 export const FOTOFRIST_STD = [0, 1, 4, 24, 72, 168];
 export const FOTOFRIST_VORGABE = 24;
 export const fotofristText = h => !h ? 'nie' : h < 24 ? `${h} Stunde${h === 1 ? '' : 'n'}` : h === 24 ? '1 Tag' : `${h / 24} Tage`;
 const fotoOk = h => Number.isInteger(h) && FOTOFRIST_STD.includes(h);
+/** Im laufenden Auftrag Anhänge und Dokumente löschen (30.12.2026); ohne Wert: alle mit dem Recht „dateien“, sonst eigene */
+export const ANHAENGE = { alle: 'alle', eigene: 'eigene, andere auf Antrag', keine: 'nichts' };
 /** Sperrfrist je Rolle bzw. Konto (Tage ohne Kontakt zum Server; 0 = unbegrenzt); ohne Wert gilt die allgemeine Vorgabe bzw. die des Geräts */
 export const SPERRFRIST_TAGE = [0, 1, 3, 7, 14, 30, 60, 90];
 const sperrOk = t => Number.isInteger(t) && SPERRFRIST_TAGE.includes(t);
 /** Vorgaben ohne Einstellung des Administrators */
 export const ROLLEN_VORGABE = {
-  Benutzer: { taetig: ['mail'], selbst: [], stamm: [], dok: [], verw: [], termine: 'keine' },
-  Monteur: { taetig: ['wartung', 'inspektion', 'meldertausch', 'stoerung', 'instandsetzung', 'maengel', 'mail'], selbst: ['wartung', 'inspektion'], stamm: ['vorschlag'], dok: dokAb(1), verw: [], termine: 'eigene' },
-  Techniker: { taetig: ALLE_TAETIG.filter(t => t !== 'auftraege'), selbst: ['wartung', 'inspektion', 'meldertausch', 'stoerung', 'aenderung'], stamm: [...Object.keys(STAMM_RECHTE), 'vorschlag'], dok: dokAb(1), verw: [], termine: 'eigene' },
-  Projektleiter: { taetig: [...ALLE_TAETIG], selbst: Object.keys(VORGAENGE), stamm: [...Object.keys(STAMM_RECHTE), 'vorschlag'], dok: dokAb(2), verw: [...VERW_PL], termine: 'alle' },
+  Benutzer: { taetig: ['mail'], selbst: [], stamm: [], dok: [], verw: [], termine: 'keine', abschluss: 'anfrage' },
+  Monteur: { taetig: ['wartung', 'inspektion', 'meldertausch', 'stoerung', 'instandsetzung', 'maengel', 'mail'], selbst: ['wartung', 'inspektion'], stamm: ['vorschlag'], dok: dokAb(1), verw: [], termine: 'eigene', abschluss: 'anfrage' },
+  Techniker: { taetig: ALLE_TAETIG.filter(t => t !== 'auftraege'), selbst: ['wartung', 'inspektion', 'meldertausch', 'stoerung', 'aenderung'], stamm: [...Object.keys(STAMM_RECHTE), 'vorschlag'], dok: dokAb(1), verw: [], termine: 'eigene', abschluss: 'selbst' },
+  Projektleiter: { taetig: [...ALLE_TAETIG], selbst: Object.keys(VORGAENGE), stamm: [...Object.keys(STAMM_RECHTE), 'vorschlag'], dok: dokAb(2), verw: [...VERW_PL], termine: 'alle', abschluss: 'selbst' },
 };
 /** Automatisch abmelden (21.12.2026): wählbare Minuten ohne Eingabe; 0 = keine Vorgabe bzw. nie */
 export const ABMELDEN_MIN = [0, 5, 15, 30, 60, 120, 240, 480];
@@ -74,7 +80,7 @@ export const mitAufschaltung = L => L.includes('abnahme') && !L.includes('aufsch
 /** Vorgabe der Rolle {taetig, selbst, stamm, dok, abmelden}: eingestellt (Einstellung „rollenrechte“, je Rolle ein Feld), sonst ROLLEN_VORGABE.
  *  abmelden: Minuten ohne Eingabe bis zum automatischen Abmelden, 0 = keine Vorgabe (gilt auch für Benutzer und Administrator). */
 export function vorgabe(rolle, einstellung = null) {
-  const adm = stufeVon(rolle) >= 3, v = ROLLEN_VORGABE[rolle] || { taetig: [], selbst: [], stamm: [], dok: adm ? Object.keys(DOK_RECHTE) : [], verw: adm ? Object.keys(VERW_RECHTE) : [], termine: adm ? 'alle' : 'keine' }, e = einstellung?.[rolle];
+  const adm = stufeVon(rolle) >= 3, v = ROLLEN_VORGABE[rolle] || { taetig: [], selbst: [], stamm: [], dok: adm ? Object.keys(DOK_RECHTE) : [], verw: adm ? Object.keys(VERW_RECHTE) : [], termine: adm ? 'alle' : 'keine', abschluss: adm ? 'selbst' : 'anfrage' }, e = einstellung?.[rolle];
   const eigen = Array.isArray(e?.selbst), neu = L => e.tv >= TAETIG_V ? L : mitAufschaltung(L), taetig = Array.isArray(e?.taetig) ? neu(eigen ? e.taetig : taetigErgaenzen(e.taetig)).filter(t => ALLE_TAETIG.includes(t)) : [...v.taetig];
   return {
     taetig,
@@ -86,6 +92,8 @@ export function vorgabe(rolle, einstellung = null) {
     sperrfrist: sperrOk(e?.sperrfrist) ? e.sperrfrist : null,
     termine: e?.termine in TERMINE ? e.termine : v.termine,
     fotofrist: fotoOk(e?.fotofrist) ? e.fotofrist : FOTOFRIST_VORGABE,
+    anhaenge: e?.anhaenge in ANHAENGE ? e.anhaenge : '',
+    abschluss: stufeVon(rolle) < 2 && e?.abschluss in ABSCHLUSS ? e.abschluss : v.abschluss,
   };
 }
 /** Gespeicherte Liste je Hersteller bzw. Fabrikat auf dem heutigen Stand (für den Rechte-Dialog) */
@@ -140,10 +148,23 @@ export function termineRecht(ich, einstellung = null) {
   const k = ich?.rechte?.termine;
   return k in TERMINE ? k : vorgabe(ich?.rolle, einstellung).termine;
 }
+/** Inbetriebnahme abschließen: 'selbst' | 'anfrage' (Konto vor Rolle; ab Projektleiter immer selbst) – wie abschluss_recht in server.py */
+export function abschlussRecht(ich, einstellung = null) {
+  if (stufeVon(ich?.rolle) >= 2) return 'selbst';
+  const k = ich?.rechte?.abschluss;
+  return k in ABSCHLUSS ? k : vorgabe(ich?.rolle, einstellung).abschluss;
+}
 /** Stunden, in denen ein Konto eigene Fotos selbst löschen darf (Konto vor Rolle; 0 = nie) – wie fotofrist in server.py */
 export function fotofrist(ich, einstellung = null) {
   const k = ich?.rechte?.fotofrist;
   return fotoOk(k) ? k : vorgabe(ich?.rolle, einstellung).fotofrist;
+}
+/** Im laufenden Auftrag löschen: 'alle' | 'eigene' | 'keine' (Konto vor Rolle; ohne Wert alle mit dem Recht „dateien“, bei Dokumenten auch mit „Dokumente löschen“) – wie anhaenge_recht in server.py */
+export function anhaengeRecht(ich, einstellung = null, dok = false) {
+  if (stufeVon(ich?.rolle) >= 3) return 'alle';
+  if (stufeVon(ich?.rolle) < 1) return 'keine';
+  const k = ich?.rechte?.anhaenge;
+  return k in ANHAENGE ? k : vorgabe(ich?.rolle, einstellung).anhaenge || (darfVerw(ich, 'dateien', einstellung) || dok && darfDok(ich, 'dok_loeschen', einstellung) ? 'alle' : 'eigene');
 }
 /** Namen eines Felds (Text mit Kommas oder Liste) als Schlüssel; schl = Schlüsselfunktion (personen.js bzw. stamm.py) */
 export const namenVon = (v, schl) => [].concat(v ?? []).flatMap(x => String(x ?? '').split(',')).map(x => schl(x.trim())).filter(Boolean);
@@ -167,12 +188,12 @@ export function terminZugewiesen(termine, meine, schl) {
   const M = new Set(meine);
   return (termine || []).some(t => !t.erledigt && wartungstermin(t.art) && namenVon(t.techniker, schl).some(n => M.has(n)));
 }
-/** Darf das Konto diesen Termin anlegen bzw. ändern? recht = termineRecht; eigener Termin: als Techniker eingetragen oder Termin zu einem Auftrag, für den das Konto zuständig ist */
+/** Darf das Konto diesen Termin anlegen bzw. ändern? recht = termineRecht; eigener Termin: als Techniker eingetragen oder mit einem Auftrag verknüpft, für den das Konto zuständig ist */
 export function terminErlaubt(recht, t, meine, schl, zustAuftrag = () => false) {
   if (recht === 'alle') return true;
   if (recht !== 'eigene' || !t) return false;
   const M = new Set(meine);
-  return namenVon(t.techniker, schl).some(n => M.has(n)) || (!!t.auftrag && zustAuftrag(t.auftrag));
+  return namenVon(t.techniker, schl).some(n => M.has(n)) || auftraegeVon(t).some(zustAuftrag);
 }
 /** Vorgabe des Administrators zum automatischen Abmelden für ein Konto (Minuten, 0 = keine): eigener Wert des Kontos (rechte.abmelden,
  *  auch 0 = „ohne Vorgabe“) geht vor der Vorgabe der Rolle. */
@@ -195,5 +216,3 @@ export function darfStamm(ich, art, einstellung = null) {
   const L = ich?.rechte?.stamm;
   return (Array.isArray(L) ? L : vorgabe(ich?.rolle, einstellung).stamm).includes(art);
 }
-/** Stammdaten-Rechte eines Kontos für die Anzeige (eigene Liste oder Vorgabe der Rolle) */
-export const stammListe = (ich, einstellung = null) => stufeVon(ich?.rolle) >= 3 ? [...Object.keys(STAMM_RECHTE), ...Object.keys(STAMM_ZUSATZ)] : Array.isArray(ich?.rechte?.stamm) ? ich.rechte.stamm : vorgabe(ich?.rolle, einstellung).stamm;

@@ -1,4 +1,5 @@
-// Terminarten und mehrtägige eigene Termine (28.12.2026) – reine Regeln, ohne Imports
+// Terminarten und mehrtägige eigene Termine (28.12.2026) – reine Regeln; Import nur aus dem reinen Modul arbeiten.js
+import { arbeitenVon } from './arbeiten.js';
 /** Mitgelieferte Terminarten: eine Liste für Termine an der Anlage, im Auftrag und ohne Anlage */
 const ANLAGE = ['Wartung', 'Inspektion', 'Inbetriebnahme', 'Instandsetzung', 'Störungseinsatz', 'Montage', 'Lieferung', 'Baubesprechung', 'Begehung', 'Sachverständigenabnahme', 'Aufschaltung', 'Unterweisung', 'Übergabe'];
 const EIGEN = ['Besprechung', 'Schulung', 'Werkstatt', 'Urlaub / Abwesenheit'];
@@ -12,6 +13,11 @@ export function terminarten(e) {
 const PRUEFUNG = /^(wartung|inspektion)(?![a-zäöüß])/i, ABWESEND = /urlaub|abwesen|krank/i;
 /** Was zum Termin passt: ort 'anlage' (auch im Auftrag) ohne Abwesenheit, 'eigen' (ohne Anlage) ohne Wartung und Inspektion */
 export const artenFuer = (liste, ort) => (liste || []).filter(a => !(ort === 'eigen' ? PRUEFUNG : ABWESEND).test(a));
+export const abwesend = art => ABWESEND.test(String(art || ''));
+/** Alle Arten eines Termins ohne Doppelte, in der Reihenfolge seiner Arbeiten (30.12.2026) */
+export const artenVon = t => [...new Set(arbeitenVon(t).map(a => a.art).filter(Boolean))];
+/** „Wartung, Inbetriebnahme“; ohne Art der Titel */
+export const artText = t => artenVon(t).join(', ') || t?.titel || '';
 
 // ---------- Zeitraum: datum = erster, bisDatum = letzter Tag (leer = eintägig; „bis“ ist die Uhrzeit)
 export const letzterTag = t => (t?.datum ? (t.bisDatum > t.datum ? t.bisDatum : t.datum) : '');

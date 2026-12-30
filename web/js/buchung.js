@@ -38,4 +38,3 @@ export function lieferungZeile(e) {
 }
 export const offeneNachweise = b => (b || []).filter(x => x.nachweis !== 'nachgewiesen').sort((x, y) => String(x.datum).localeCompare(String(y.datum)));
 export const nachweisSetzen = (b, o) => ({ ...b, nachweis: 'nachgewiesen', nachweisTs: o.ts, nachweisQuelle: o.quelle, ...(o.nr ? { nachweisNr: o.nr } : {}) });
-export const nachweisZurueck = b => { const n = { ...b, nachweis: 'offen' }; delete n.nachweisTs; delete n.nachweisQuelle; delete n.nachweisNr; return n; };

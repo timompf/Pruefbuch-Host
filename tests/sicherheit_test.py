@@ -44,7 +44,7 @@ class Umgebung:
         shutil.copy(ZEIT, os.path.join(self.tmp, "zeit_hilfe.py"))
         shutil.copy(os.path.join(HIER, "app_hilfe.py"), os.path.join(self.tmp, "app_hilfe.py"))
         self.hp = frei(); self.host = "http://127.0.0.1:%d" % self.hp
-        cfg = {"adresse": "127.0.0.1", "port": self.hp, "https_port": 0}
+        cfg = {"adresse": "127.0.0.1", "port": self.hp, "https_port": 0, "passwortregeln": "einfach"}
         cfg.update(einstellungen or {})
         json.dump(cfg, open(os.path.join(self.tmp, "einstellungen.json"), "w"))
         self.procs, self.ger, self.tok, self.id = {}, {}, {}, {}
@@ -1335,6 +1335,57 @@ def klaerung_gemischtes_paket():
                and U.hol(U.host, U.A, "kunde_c").get("d", {}).get("name") == "Beifang C", "Gerät mit Umfang „zugewiesen“: Klärungsfall abgelehnt, übrige Änderung übernommen", (s, str(x)[:300]))
     finally:
         U.ende()
+
+@fall
+def geraet_nimmt_nur_die_eigene_oberflaeche():
+    """Gerät: /api und /geraet antworten einer Webseite nur, wenn sie die Oberfläche dieses Geräts ist (Origin, Sec-Fetch-Site). Programme ohne diese
+    Angaben (Abgleich mit der App, Installation) sind nicht betroffen."""
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); U.start_geraet("G1"); G = U.url("G1"); eigen = G
+        frage = {"adresse": U.host, "code": "ABCDEFGH"}
+        for kopf in ({"Origin": "https://fremd.example"}, {"Origin": "null"}, {"Origin": "http://localhost:1"}, {"Sec-Fetch-Site": "cross-site"},
+                     {"Sec-Fetch-Site": "same-site"}, {"Origin": eigen, "Sec-Fetch-Site": "cross-site"}):
+            s, x = req(G, "/geraet/koppeln", frage, kopf=kopf)
+            pruefe(s == 403 and "Oberfläche" in x.get("fehler", ""), "fremde Seite koppelt nicht %r" % kopf, (s, x))
+            s, x = req(G, "/api/anmelden", {"login": "tom", "passwort": "x"}, kopf=kopf)
+            pruefe(s == 403 and "Oberfläche" in x.get("fehler", ""), "fremde Seite erreicht /api nicht %r" % kopf, (s, x))
+        s, x = req(G, "/geraet/status", kopf={"Sec-Fetch-Site": "cross-site"})
+        pruefe(s == 403, "fremde Seite liest den Status nicht", (s, x))
+        s, x = req(G, "/", kopf={"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"})
+        pruefe(s == 200, "Verweis von einer anderen Seite öffnet die Oberfläche weiter", s)
+        for kopf in ({}, {"Origin": eigen}, {"Origin": eigen, "Sec-Fetch-Site": "same-origin"}, {"Sec-Fetch-Site": "none"}):
+            s, x = req(G, "/geraet/status", kopf=kopf)
+            pruefe(s == 200 and x.get("geraet") is True, "eigene Oberfläche und Programme lesen den Status %r" % kopf, (s, x))
+            s, x = req(G, "/geraet/koppeln", frage, kopf=kopf)
+            pruefe(s != 403 or "Oberfläche" not in x.get("fehler", ""), "eigene Oberfläche und Programme dürfen koppeln %r" % kopf, (s, x))
+        # der Server selbst ist für Browser anderer Rechner da: dort gilt die Regel nicht
+        s, x = req(U.host, "/api/status", kopf={"Origin": "https://fremd.example", "Sec-Fetch-Site": "cross-site"})
+        pruefe(s == 200, "am Server unverändert", (s, x))
+    finally:
+        U.ende()
+
+
+@fall
+def leeren_erst_nach_gueltigem_code():
+    """„Gerät leeren und neu koppeln“: Geleert wird erst, wenn der Server den Code angenommen hat – ein Tippfehler kostet keine ungesendete Arbeit."""
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom"); U.jetzt("G1", T); G = U.url("G1")
+        U.sync(G, T, {"id": "nurhier", "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "noch nicht gesendet"}})
+        k0 = U.meta("G1", "kennung")       # beim Leeren bekommt das Gerät eine neue Kennung
+        s, x = req(G, "/geraet/koppeln", {"adresse": U.host, "code": "ABCDEFGH", "leeren": True})
+        pruefe(s in (403, 422), "falscher Code wird abgelehnt", (s, x))
+        s, x = req(G, "/api/daten/nurhier", None, T)
+        pruefe(s == 200 and x.get("d", {}).get("text") == "noch nicht gesendet" and U.meta("G1", "hub_gebunden") and U.meta("G1", "kennung") == k0, "nach abgelehntem Code ist nichts geleert", (s, x))
+        s, x = req(G, "/geraet/koppeln", {"adresse": "http://127.0.0.1:1", "code": "ABCDEFGH", "leeren": True})
+        pruefe(s == 502 and req(G, "/api/daten/nurhier", None, T)[0] == 200, "Server nicht erreichbar: nichts geleert", (s, x))
+        s, x = req(G, "/geraet/koppeln", {"adresse": U.host, "code": U.code("tom"), "leeren": True})
+        pruefe(s == 200, "mit gültigem Code gekoppelt", (s, x))
+        pruefe(U.meta("G1", "kennung") != k0 and req(G, "/api/daten/nurhier", None, T)[0] == 401, "danach ist das Gerät geleert (neue Kennung, alte Sitzung ungültig)", U.meta("G1", "kennung"))
+    finally:
+        U.ende()
+
 
 # ====================================================================== Ablauf
 if __name__ == "__main__":

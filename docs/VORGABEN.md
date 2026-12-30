@@ -6,7 +6,15 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Die App ist vollständig offline nutzbar. Der Abgleich mit dem Server läuft über die Kopplung (Netzwerk, Bluetooth nur für Stammdaten). Die lokale Datenbank lässt sich bereinigen.
 - **Abgleich App ↔ Laptop** (21.12.2026): App und Laptop desselben Kontos gleichen per Bluetooth auch ohne Server ab; beide übernehmen die Änderungen des anderen, in beide Richtungen; wer den Server erreicht, gibt weiter (ohne Doppel). Dateien bis 2 MB. Bei gleichzeitiger Änderung gilt die spätere, der verworfene Wert bleibt als Konflikt (⚠).
 - Daten liegen nach Möglichkeit verschlüsselt auf dem Server.
+- **Kennwörter fremder Dienste nur verschlüsselt** (30.12.2026): Zugangsdaten, die das Programm für andere Dienste aufbewahrt (z. B. das Kennwort des Mail-Kontos), legt der Server verschlüsselt ab; der Schlüssel liegt getrennt von der Datenbank und ihren Sicherungen.
+- **Datenordner nur für das eigene Konto** (30.12.2026): Unter Linux und macOS gehören Datenordner, Sicherungen und Einstellungsdatei bei jeder Installationsart nur dem Konto, unter dem das Programm läuft.
+- **Grenzen für Importdateien** (30.12.2026): Der Server liest Importdateien nur bis 100 MB, XML höchstens 100 Ebenen tief und mit 2 000 000 Elementen; was darüber liegt, weist er mit klarer Meldung ab.
+- **Anlagen bis 16 000 Melder** (30.12.2026): Das Programm soll auch Brandmeldeanlagen mit bis zu 16 000 Meldern tragen. Grenzen, Importe und Listen daran bemessen und mit dieser Größe prüfen.
+- **Fremde Bausteine nur mit Prüfsumme** (30.12.2026): GitHub-Aktionen und Docker-Grundabbilder stehen mit ihrer Prüfsumme in den Bauabläufen, nicht nur mit einer Versionsmarke. Neue Stände kommen als Vorschlag und werden von einem Menschen bestätigt.
+- **Sicherung auch auf einem zweiten Laufwerk** (30.12.2026): Die nächtliche Sicherung des Servers legt Datenbank, Dateien und Zertifikat zusätzlich an einem zweiten Ablageort ab, sobald einer eingetragen ist. Klappt das nicht, sieht es der Administrator in „Mein Bereich“.
+- **Mail-Versand** (30.12.2026): Jeder Benutzer sendet über seinen eigenen Ausgangsserver, außer der Administrator stellt ein allgemeines Postfach ein. Dann gehen alle Mails darüber hinaus, und jeder Benutzer bekommt die von ihm versendeten Mails als Blindkopie an seine eigene Adresse.
 - **https ist Pflicht** (28.12.2026): Verbindungen zum Server aus dem Netz (App, Laptop, Browser) laufen nur über https, notfalls mit eigenem Zertifikat. Unverschlüsselt spricht den Server nur der Server-PC selbst an (localhost).
+- **Sitzungen enden am Server, gesperrt wird nichts** (30.12.2026): Die Vorgabe „Automatisch abmelden“ (je Rolle oder Konto) setzt auch der Server durch – eine Anmeldung ohne Kontakt endet nach dieser Zeit. Dabei wird nichts gesperrt: Konto und Daten bleiben, neu anmelden genügt, gekoppelte Geräte gleichen weiter ab.
 - Kunden, Objekte und Anlagen werden getrennt angelegt und einander zugewiesen. Ein Objekt kann mehrere Anlagen und mehrere Kunden (mit Rollen) haben, ein Kunde mehrere Objekte. Aufträge können einen eigenen Kunden haben.
 - Folgeschritte eines Auftrags werden in den bestehenden Auftrag eingebaut, nicht als neuer Auftrag angelegt.
 - Wartungen werden für gewöhnlich ohne Auftrag nach Vertrag bearbeitet (im Hintergrund der interne Auftrag). Die Zuordnung einer Wartung zu einem Auftrag bleibt möglich, ist aber die Ausnahme und kein Pflichtschritt beim Start (18.12.2026).
@@ -15,8 +23,10 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Mängel, Notizen und Fotos gehören zum Auftrag und sind dort über alle Schritte hinweg sichtbar. Nicht jeder Schritt muss alle drei anbieten (18.12.2026).
 - Eine Wartung darf auch mit offenen Prüfpunkten abgeschlossen werden – nach einem Hinweis auf die normativen Prüfpflichten. Das Programm sperrt den Abschluss deshalb nicht (18.12.2026).
 - Quellen bei Prüfpunkten nur aus Normen oder offiziellen Dokumenten (DIN, VDE, VdS), nicht aus Webseiten.
+- **Austauschfristen der Melder** (30.12.2026): Akkus 4 Jahre ab Einbau; Melder mit optischer Funktion (ORM, O/T) 8 Jahre, ohne Verschmutzungskompensation 5 Jahre; Ansaugrauchmelder nach Herstellerangabe (Auslieferung 8 Jahre). Für linienförmige Rauchmelder (Lichtstrahlmelder) gelten diese Fristen nicht. Protokolle werden 10 Jahre aufbewahrt.
 - Hersteller: Hekatron, Securiton und Schrack laufen unter Hekatron. Bei Netzteilen gilt die Vertriebsfirma als Hersteller.
 - Importierte Daten überschreiben nichts, was der Benutzer von Hand angelegt hat. Bei Abweichungen zeigt das Programm eine Gegenüberstellung zur Auswahl (15.12.2026, Beispiel Steuergruppen).
+- **Import von Steuerungen geführt** (30.12.2026): Vorher angelegte Steuerungen darf ein Import nicht überschreiben. Felder ohne Daten in der Datei bleiben, wie sie sind. Umsetzung für alle Importe: leere Felder füllen, bei Abweichung je Feld wählen, eigene Angabe vorgewählt (`web/js/steuerimport.js`, `web/js/importabgleich.js`).
 
 - **Importe gleichen alles ab** (20.12.2026): Bei jedem späteren Import werden alle Bereiche (Melder, Ringe, Steuergruppen, Zentralen, Baugruppen, Geräte, Netzteile, Akkus) mit dem Bestand abgeglichen; nichts wird doppelt angelegt, was schon vorhanden ist.
 - **Import an der Anlage ohne Vorgang** (20.12.2026): Ein Import an der Anlage führt nur bei größeren Änderungen zu einer Anlagenänderung; kleinere Ergänzungen gehen direkt (Abgrenzung im Entwurf `docs/superpowers/specs/2026-12-20-import-zentrale-design.md`).
@@ -49,6 +59,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Effekte nur ganz leicht und nur wo sinnvoll** (22.12.2026): kurzes Einblenden beim Wechsel, sanfte Reaktion auf die Maus. Nie auf Arbeitselementen, nie beim Neuzeichnen, nichts verschiebt sich; „Bewegung reduzieren“ schaltet sie ab. Umsetzung: `effekt()` in `web/js/nebeneinander.js`, Abschnitt „Leichte Effekte“ in `web/app.css`.
 - **Leiste „Abschnitte ›“ und ☰ bleiben am Handy** (22.12.2026): Die Leiste im Auftrag, über die das Seitenmenü aufklappt, bleibt in jedem Aufbau an ihrer Stelle; neue Menüs (Hauptmenü unten) kommen nur dazu. Was in einer kompakten Liste keinen Knopf mehr hat, muss auf der Seite des Eintrags erreichbar sein.
 - **Schaltflächen nur leicht abgerundet** (22.12.2026): gleiche Rundung wie im bisherigen Design (7 px), keine Pillenform – auch nicht im Aufbau „Wie die App“. Ganz rund nur, wer unter Darstellung die Form „Rund“ wählt.
+- **Schaltflächen im Text** (30.12.2026): Steht eine Schaltfläche in einem Satz, ist sie nie höher als die Textzeile; alle Zeilen bleiben gleich weit auseinander. Baustein `.b.imtext`, höchstens eine je Satz und nur für Nebenaktionen. Die Hauptaktion oder mehrere Aktionen stehen in einer eigenen Zeile unter dem Text (`.knopfreihe.links`), bei Listen rechts in einer Spalte (`ul.knopfspalte`). Am Handy bleibt die Tippfläche 44 px hoch, unsichtbar um die Schaltfläche herum. Prüfung: `zeilen()` in `tests/layout_pruefer.py`.
 - **Designs nicht auf Brandmeldeanlagen zuschneiden** (22.12.2026): keine Optik von Zentralen, Tableaus oder Laufkarten; wichtig sind Bedienbarkeit und Zugänglichkeit.
 - In Vorgängen und Prüfungen gibt es eine kleine Übersicht über die wichtigen Kundendaten. Sie muss nicht in jedem Reiter und auf jeder Seite zu sehen sein, ist aber leicht erreichbar (18.12.2026).
 - Einstellungen und Auswahllisten als Liste links und Bearbeitung rechts (Anlagen: Hersteller und Typen; Akkus; Vorgaben).
@@ -74,7 +85,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Stunden aus Zeiten vor Ort werden auf **halbe Stunden** gerundet vorgeschlagen (änderbar).
 - Hinweis auf noch zu prüfende Melder: nur die Anzahl; ein pauschaler Satz reicht („Noch zu prüfende Melder vorhanden“).
 - „Abnahme (Sachverständiger)“ und „Begleitung Sachverständigenprüfung“ sind dasselbe und heißen als ein Schritt **„Begleitung Sachverständigenabnahme“**.
-- Abschnitte der Inbetriebnahme: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Bericht; danach (grau unter dem Trennstrich der Leiste links) Pläne · Dokumentation · Notizen · Bemerkungen.
+- Abschnitte der Inbetriebnahme: Angaben · Anlagendaten erfassen · Prüfpunkte · Melder prüfen · Schallmessung · Mängel · Bericht; danach (grau unter dem Trennstrich der Leiste links) Pläne · Dokumentation · Notizen · Bemerkungen.
 - **Klick auf einen Block öffnet den Eintrag selbst** (19.12.2026, 22:08): Wer auf einen Block tippt – eine Zeile oder Karte, z. B. einen Auftrag –, öffnet das, was der Block zeigt, nicht dessen Bearbeiten-Dialog. Bearbeitet wird über den Knopf „Bearbeiten“. Nur Einträge ohne eigene Seite (Netzteil, Ansprechpartner, Mangel …) öffnen beim Klick weiter ihren Dialog. Umsetzung: `web/js/bedienung.js` (`zeilenSeite`), `web/js/app.js` (`zeileOeffnen`).
 - Einzelheiten und Einbau: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md`.
 - **Keine großen Lücken durch Tabellen nebeneinander** (20.12.2026): Wo Zusammenfassungen unterschiedlich hoch werden, steht eine grobe, feste Vorschau (Kacheln im festen Raster); die genauen Angaben liegen in einem Popup. Beispiel: Zusammenfassung und Melderalter unter der Melder-Matrix (`web/js/meldermatrix.js`).
@@ -85,7 +96,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### Anleitungen (20.12.2026)
 - Wo eine Aufgabe Erklärung braucht, steht im Programm nur ein kurzer Hinweis und der Link **„Hilfe“** (`anleitungLink(id)` aus `web/js/wiki.js`, öffnet als Fenster über der Arbeit). Die Anleitung selbst steht im Wiki.
 - Im Wiki bekommt jede Anleitung eine **eigene Seite** in einer Unterkategorie von „Bedienung des Servicebuchs“; der Artikel „Anleitungen – Überblick“ (`bedienung-anleitungen`) verweist auf alle. Neue Seiten, Dialoge und Abläufe bekommen ihre Anleitung gleich mit.
-- Der Link zur Anleitung heißt überall **„Hilfe“** (20.12.2026, vorher „? Anleitung“).
+- Der Link zur Anleitung heißt überall **„Hilfe“** (20.12.2026, vorher „? Anleitung“). Er steht immer **rechts neben der Überschrift** (in Fenstern neben dem Titel): `anleitungLink(id)` direkt hinter die Überschrift setzen (30.12.2026).
 - **Keine großen Textblöcke in der Oberfläche** (20.12.2026): Längere Texte, die nur erklären (wie früher im Reiter „Import & Zentrale“), wandern in die Hilfe (Wiki-Artikel) – im Programm bleibt höchstens ein Satz plus „Hilfe“. Erklärungen, die niemand braucht, entfallen. Gilt programmweit, auch für neue Seiten und Dialoge.
 
 ### 20.12.2026
@@ -95,13 +106,14 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Beide Plattformen gleichwertig:** Alles ist am PC und am Handy gut lesbar und bedienbar – geprüft hoch und quer sowie mit 130 % Schrift; keine Seite läuft über den Rand.
 - **Handy quer = Handy:** Querformat nutzt die einspaltige Handydarstellung. Neue Handyregeln in `web/app.css` immer mit `,(max-width:960px) and (max-height:480px)`, in JavaScript `istHandy()`/`istSchmal()` aus `web/js/breite.js`.
 - **„Schritt“, nicht „Phase“:** In der Oberfläche heißen die Teile eines Auftrags einheitlich „Schritt“. Interne Kürzel (z. B. `instandsetzung`) stehen nie in der Oberfläche.
-- **Tippflächen** auf Handy und Touch-Tablet mindestens 44 px hoch (Ausnahme: Felder der Melder-Matrix und des Plans).
+- **Tippflächen** auf Handy und Touch-Tablet mindestens 44 px hoch (Ausnahme: Felder der Melder-Matrix und des Plans). Die bei der Abschlussprüfung vom 30.12.2026 gemessenen kleineren Flächen (`docs/befunde/2026-12-30-abschlusspruefung-oberflaeche.md`, Listen A und B) bleiben nach Entscheidung des Auftraggebers unverändert.
 - **Abschließen ans Ende, Löschen ins Menü:** Die abschließende Aktion steht hinter dem letzten Eingabeschritt; Löschen und Abbrechen liegen unter „⋯“, nie direkt neben „Abschließen“.
 - **Kopf am Handy knapp:** Name, Stand, Hauptaktion; alles Weitere unter „⋯“, damit die Eingabe ohne Rollen beginnt. Am PC bleiben häufige Aktionen sichtbar.
-- **Einstellungen: Gliederung vom Auftraggeber vorgegeben** (22.12.2026): *Mein Konto* (Anmeldung · E-Mail · Meine Geräte · Darstellung), *Dokumente* (Logo · Vorlagen), *Benutzer & Rechte* (Benutzer · Rechte), *Kataloge* (Anlagentypen · Hersteller & Typen · Symbole · Auswahllisten · Prüfregeln · Checklisten & TAB · Import), *Geräte & Abgleich* (Abgleich · Konflikte · Kopplung · Geräte), *Server & Sicherung*; „Über das Programm“ steht abgesetzt am Ende. Neue Einstellungen kommen als Abschnitt in einen vorhandenen Reiter, nicht als neuer Reiter.
+- **Einstellungen: Gliederung vom Auftraggeber vorgegeben** (22.12.2026): *Mein Konto* (Anmeldung · E-Mail · Meine Geräte · Darstellung), *Dokumente* (Logo · Vorlagen), *Benutzer & Rechte* (Benutzer · Rechte), *Kataloge* (Anlagentypen · Hersteller & Typen · Symbole · Auswahllisten · Prüfregeln · Checklisten & TAB · Import), *Geräte & Abgleich* (Abgleich · Konflikte · Kopplung · Geräte), *Server & Sicherung* (Zustand · Sicherung · Papierkorb · Archiv · Aufbewahrung · Mail-Postfach · Serverprotokoll, seit 30.12.2026: je Seite ein Thema, keine überladenen Seiten); „Über das Programm“ steht abgesetzt am Ende. Neue Einstellungen kommen als Abschnitt in einen vorhandenen Reiter, nicht als neuer Reiter.
 - **Benutzer und Techniker gehören zusammen** (22.12.2026): je Person eine Zeile mit Konto, Verknüpfung als Techniker und Geräten.
 - **Darstellung** (Farbmodus, Design, Form) gilt wahlweise für das Konto auf allen Geräten oder nur für dieses Gerät (22.12.2026).
 - **Schrift nie unter 12 px** (`.8rem`); ausgenommen Zeichnungen, Pläne und Ausdrucke.
+- **Ein Datum bricht nie um** (30.12.2026). Felder mit festem Platz (Wartungsfelder) sind nie schmaler als ihr Inhalt; die Breite folgt dem Inhalt, nicht einer festen Zahl, weil Geräte verschieden breite Schriften haben. Zahlen, die untereinander stehen und gleich viel Platz brauchen sollen, bekommen gleich breite Ziffern (`font-variant-numeric:tabular-nums`).
 - **Karten so hoch wie ihr Inhalt:** nebeneinander stehende Datenblöcke in `<div class="spalten dicht">`, keine leeren Flächen.
 - Jedes Eingabefeld und jeder Dialog hat einen Namen für Vorlesehilfen (`aria-label`/`aria-labelledby`), wenn keine Beschriftung daneben steht.
 
@@ -141,6 +153,18 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### 29.12.2026 – Mein Bereich
 - **Nur der Auftrag, nicht jeder Vorgang:** „Mein Bereich“ zeigt je Auftrag einen Eintrag; Vorgänge und Aufgaben stehen darin, nicht als eigene Einträge. Umsetzung: `web/js/meinliste.js`.
 
+### 30.12.2026 – Termine und Pflichtfelder
+- **Drei Stufen im ganzen Programm** (Timon 30.12.2026): `*` = muss ausgefüllt werden; **ohne Zusatz** = sollte ausgefüllt werden, Speichern geht auch ohne (z. B. Akkudaten, Hersteller, Seriennummer, Techniker); „optional“ = wirklich nebensächlich (z. B. Bemerkung, Kürzel, Foto). Nur das Nebensächliche trägt „optional“, dann an jedem einzelnen Feld. „leer: …“ = leer hat eine Bedeutung, die dort steht (z. B. „leer: Kunde der Anlage“).
+- **Jedes neue Feld bewusst einstufen,** im Zweifel „sollte“. Pflicht ist, was der weitere Ablauf braucht (Zuständigkeit, Nachweis, Protokoll, Laufzettel) und was immer einen Wert hat. Bei einer Lücke, die vorkommen darf, aber Folgen hat, fragt das Programm nach (z. B. Auftrag ohne Techniker).
+- **Ältere Datensätze ohne eine neue Pflichtangabe bleiben speicherbar,** das Feld zeigt „fehlt noch“.
+- Umsetzung: `felder()` mit `pflicht`, `altleer`, `optional: 'leer: …'` (`web/js/kern.js`); Nebensächliches steht nach Beschriftung in `NEBENSACHE` (`web/js/optional.js`) und wird in jedem Fenster von selbst gekennzeichnet, einzelne Felder über `optional: true`. Nie „(optional)“ in die Beschriftung schreiben.
+- **Termine über mehrere Tage** folgen den Arbeitszeiten aus den Einstellungen und lassen sich je Tag anpassen. Jeder Termin kann eine Uhrzeit von–bis haben.
+- **Folgetermine** beim selben Kunden müssen nicht direkt anschließen. Ein Termin kann mehrere Gründe haben, z. B. Inbetriebnahme und Wartung am selben Tag.
+- **Termine aus Aufträgen stehen im Kalender jedes betroffenen Technikers,** auch nach einem Technikerwechsel. Techniker eines Termins nur über `F.terminTechniker()` lesen (Name oder Liste).
+- **Termine und Aufträge sind nur verknüpft:** Ein Termin gehört zu einem Objekt, hat eine oder mehrere Anlagen und je Arbeit wahlweise einen Auftrag. Was nicht zum Auftrag gehört, steht nicht im Auftrag.
+- **Ein Termin-Fenster an allen Stellen,** je nach Stelle vorausgefüllt (`web/js/terminfenster.js`). Keine eigenen Termin-Fenster in anderen Ansichten.
+- Umsetzung: `web/js/arbeiten.js` (Arbeiten eines Termins; nur darüber lesen und ändern, nie `termin.art`/`termin.auftrag` direkt), `F.terminTeile()` (Arbeiten eines Auftrags, Schritts oder einer Anlage), `web/js/terminplan.js` (Tage), `web/js/terminzeit.js` (Zeit, Folgetermine).
+
 ### 27.12.2026 – Notdienst
 - **Notdienste stehen überall nur mit Wochentag und Datum da** („Fr 15.01. bis Fr 22.01.2027“). Die Uhrzeit entfällt für gewöhnlich; sie steht nur in den Einzelheiten des Dienstes, in den Einstellungen und bei einer Übergabe, die von der üblichen abweicht. Umsetzung: `spanne()` in `web/js/notdienst.js`.
 - **Abläufe mit mehreren Entscheidungen führen** (Beispiel Notdienst tauschen): eine Frage je Schritt, Leiste mit den Schritten, bisherige Auswahl sichtbar, am Ende eine Zusammenfassung. Umsetzung: `web/js/notdienstwechsel.js`.
@@ -162,7 +186,8 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### 29.12.2026 – Darstellung der Aufträge
 - **Notizen liegen beim Auftrag,** nicht in einem seiner Schritte: ein Punkt „Notizen“ in der Gruppe „Auftrag“ für alle Einträge. Der Knopf „Notizen“ im Kopf jedes Schritts bleibt.
 - **Kein Material in den Kopfdaten der Übersicht;** es steht in der Kachel und im Abschnitt „Material“.
-- **Ein Stand, ein Wort, eine Farbe:** geplant (grau), läuft (blau), pausiert (gelb), fertig (grün). Rot nur für Überfälliges, Dringendes und Mängel. Umsetzung: `STAND_NAMEN`, `STAND_FARBE` in `web/js/kette.js`; keine eigenen Listen.
+- **Ein Stand, ein Wort, eine Farbe:** geplant (grau), läuft (blau), pausiert (gelb), fertig (grün). Rot nur für Überfälliges, Dringendes und Mängel. Umsetzung: `STAND_NAMEN`, `STAND_FARBE` in `web/js/kette.js`, für einzelne Schritte `standMarke` in `web/js/schrittstand.js`; keine eigenen Listen.
+- **Kopf eines Schritts am Handy** (30.12.2026): kein Titel des Auftrags; Nummer und Name des Schritts nennt die Leiste „Abschnitte“, darunter eine Zeile mit Stand, „Zeit“, „Notizen“ und „⋯“.
 - **Je Seite eine rote Hauptaktion:** in der Übersicht „Weiterarbeiten“, im Abschluss „Fertig melden“ bzw. „Auftrag abschließen“. Die Zeiterfassung ist eine Nebenaktion.
 ### 29.12.2026 – Geräte der Anlage
 - **Geräte erfassen wie im Geräteverzeichnis:** eine Tabelle, in jede Spalte lässt sich tippen, die anderen Spalten bieten dann nur Passendes an. Am Handy eine Auswahl über die ganze Höhe mit Name, Hersteller und Beschreibung. Umsetzung: `web/js/geraetetabelle.js`, `web/js/geraetewahl.js`.
@@ -177,6 +202,37 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Knapp, aber ohne Vorwissen verständlich:** Was eine Aktion bewirkt, steht als Liste statt in Sätzen. Das Stichwort sagt, was geschieht („Wird übertragen“), die Angabe nennt die Sache. Umsetzung: `web/js/folgen.js`, Rückfragen über `frage()` in `web/js/kern.js`.
 - **Übersicht geht vor Fensterhöhe:** Ein Fenster darf etwas höher werden, wenn sich die Punkte dafür schneller überfliegen lassen. Jeder Punkt hat eine eigene Zeile, der Zusatz steht gedämpft darunter.
 - **Reihenfolge nach der Zeit:** zuerst, was vorher zu erledigen ist, dann, was geschieht, zuletzt, was danach zu beachten ist.
+### 30.12.2026 – Neue Versionen
+- **Popup bei jedem Start:** Solange eine neue Version bereitsteht, zeigt das Programm sie bei jedem Start als Popup, zusätzlich zur Karte in „Mein Bereich“. Umsetzung: `updatePopup` in `web/js/updates.js`.
+
+## Abgleich im Hintergrund (30.12.2026)
+- **Nur bei geöffneter App:** Die Android-App gleicht im Hintergrund oder bei gesperrtem Handy ab, nie, wenn sie geschlossen ist. „Achte dabei vor allem auf Sicherheit und Datenschutz.“
+- **Der Schlüssel der Gerätedaten wird dafür nicht gespeichert** (Entscheidung vom 30.12.2026). Umsetzung: `lib/kopplung.py` (`hintergrund_lauf`), `web/js/hintergrund.js`.
+
+### 30.12.2026 – Pläne und Dokumente ansehen
+- **Jede Ansicht eines Plans, Dokuments oder Fotos lässt sich zoomen und bewegen,** in der App und am PC gleich: ein Finger bzw. die Maus bewegt, zwei Finger bzw. (Strg +) Mausrad zoomen, −, Wert, ＋, „Einpassen“ in dieser Reihenfolge. Umsetzung: `web/js/zoomflaeche.js`; Protokolle (`iframe.protokoll`) bekommen es von selbst (`web/js/dokzoom.js`), Dateien öffnen über `dateiZeigen` (`web/js/dateifenster.js`).
+- **Nie ein kaputtes Bild:** Ist ein Plan oder Bild noch nicht auf dem Gerät, steht dort ein Hinweis mit dem Grund, bis es geladen ist; danach erscheint es von selbst. Umsetzung: `bildLaden` (`web/js/bildladen.js`), Texte in `web/js/ladehinweis.js`.
+
+### 30.12.2026 – Löschen und Speicher
+- **Im laufenden Auftrag lässt sich löschen, nach dem Abschluss nichts mehr.** Was zum Abschluss nötig ist, muss vorher neu erstellt werden. Umsetzung: `web/js/loeschregeln.js`, `lib/loeschen.py`.
+- **Fremdes nur auf Antrag:** Es bestätigt der Projektleiter des Auftrags oder wer den Eintrag hochgeladen hat.
+- **Gelöschtes liegt eine Zeit im Papierkorb,** bevor es ins Archiv kommt. Endgültig gelöscht wird erst nach der gesetzlichen Aufbewahrung und nur, wenn ein Administrator zustimmt; vorher lässt es sich exportieren (30.12.2026).
+- **„Löschen“ und „vom Gerät entfernen“ sind zweierlei:** Löschen betrifft alle, Entfernen nur die Kopie auf dem Gerät. Die Wörter nie mischen. Umsetzung: `lib/geraetespeicher.py`, `web/js/speicherui.js`.
+
+### 30.12.2026 – Unterbrechen und Abbrechen
+- **Angebrochene Arbeit lässt sich fortführen:** Eingaben gehen durch Unterbrechen oder Abbrechen nicht verloren.
+- **Abbrechen ist eindeutig:** Der Knopf nennt, was er abbricht („Inbetriebnahme abbrechen“); „Abbrechen“ allein schließt nur ein Fenster. Die Rückfrage bietet daneben den Weg ohne Folgen an. Umsetzung: `A.ibVerwerfen` in `web/js/ibn.js`.
+
+### 30.12.2026 – Mehrere Anlagen im Auftrag
+- **Die Anlage ist die obere Ebene, ihre Schritte stehen darunter,** in der Leiste und in der Übersicht. Arbeiten, Dokumentation und Abschluss gelten für den ganzen Auftrag und stehen getrennt davon. Listen ohne diese Gliederung nennen die Anlagennummer (`listenName()` in `web/js/phasen.js`). Umsetzung: `bloecke()` in `web/js/auftragsnav.js`.
+
+### 30.12.2026 – Abschluss auf Anfrage
+- **Ein Monteur schließt eine Inbetriebnahme als Anfrage an den Projektleiter ab.** Vorgabe je Rolle und Konto („selbst“ / „auf Anfrage“). Die Anfrage steht beim Projektleiter des Auftrags; vertreten darf ihn jeder Projektleiter. Umsetzung: `web/js/abschlussanfrage.js`, `abschlussanfrage_regeln` in `server.py`.
+
+### 30.12.2026 – Ansichten eines Vorgangs
+- **Ein Vorgang sieht auf jedem Weg gleich aus:** Leiste und Titel des Auftrags, darunter der Kopf des Schritts, auch über Plan, Blockschaltbild und Dokument und bei Vorgängen ohne Auftrag. Keine eigene Leiste, kein eigener Kopf daneben. Umsetzung: `rahmenFuer()` in `web/js/app.js`, `phaseZeichnen()` in `web/js/auftrag.js`; Test `tests/browser_ibn_ansichten.py`.
+- **Die Abschnitte der Prüfpunkte und die Prüfschritte der Wartung** wählt man oben über dem Inhalt, nicht in der Leiste und nicht in einer eigenen Spalte (`abschnittWahl()` in `web/js/auftragsnav.js`). In der Leiste steht die Summe der offenen Punkte.
+- **Reihenfolge der Abschnitte bei jeder Vorgangsart:** oben die Arbeit samt Mängeln, Bericht und Abschluss, unter dem Strich nur Pläne und Dokumente (`HAUPT` in `web/js/phasen.js`).
 
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.
@@ -184,3 +240,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Versionsnummer (20.12.2026): bei mehreren oder größeren neuen Funktionen die zweite Stelle erhöhen, bei kleineren Änderungen genügt die dritte Stelle.
 - Neue Versionen als ZIP und APK im Ordner „Claude“ auf dem PC des Auftraggebers, ältere nach „Vergangene versionen“.
 - Dateien, die der Auftraggeber noch ansehen soll, kommen in den Ordner „Zum Ansehen“. Herstellerunterlagen liegen im Ordner „Fachwissen“ (nicht im Repository).
+
+### 30.12.2026 – Vorschlagslisten und Browser
+- **Vorschläge unter Feldern sehen überall gleich aus:** nie die Liste des Browsers (`list=`/`<datalist>` direkt am Feld). Neue Felder nutzen `felder()` (Art `liste`), `listenAttr()` oder `combobox()` aus `web/js/kern.js`. Umsetzung: `web/js/feldliste.js`, `web/js/vorschlagsliste.js`; der Test `vorschlagsliste_test` meldet Verstöße.
+- **Der Browser blendet nichts ein:** keine Kundenkarten, Adressen oder früheren Eingaben über den Feldern. Das gilt für neue Felder von selbst (`web/js/ausfuellen.js`); nur Anmeldung und Kennwörter dürfen ausgefüllt werden.

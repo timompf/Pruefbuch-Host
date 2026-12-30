@@ -79,7 +79,7 @@ Wer Docker schon mit einer früheren Version benutzt hat, macht einfach das Upda
 
 ## Wichtig
 
-- **Reverse-Proxy** davor (NAS, nginx, Traefik, Caddy): Er muss `X-Forwarded-Proto: https` mitsenden oder den Server selbst über `https://` ansprechen. Unverschlüsselte Anfragen weist der Server ab.
+- **Reverse-Proxy** davor (NAS, nginx, Traefik, Caddy): Alle Besucher haben für das Servicebuch die Adresse des Proxys, Wartezeiten nach Fehlversuchen gelten dann für sie gemeinsam; bekannte Browser zählen für sich. Er muss `X-Forwarded-Proto: https` mitsenden oder den Server selbst über `https://` ansprechen. Unverschlüsselte Anfragen weist der Server ab.
 - Den ganzen Ordner `daten` in die Datensicherung aufnehmen.
 - Der Datenordner gehört auf eine lokale Platte, nicht auf ein Netzlaufwerk: Die Datenbank (SQLite) kann dort Schaden nehmen.
 - Nur im Büronetz oder über VPN freigeben, nicht direkt im Internet.

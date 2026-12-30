@@ -2,7 +2,7 @@
 // (Status · Kunde · Objekt · ANr · Anlage · Vorhanden · Importiert · Abweichung · Aktion · Zuordnung), Rückfragen doppelte Anlagennummer,
 // Kündigungsliste, Zusammenfassung/Ergebnis und Importprotokoll. Nur HTML aus Plan (kundenplan.js) und Zahlen (importaenderungen.js); Zustand
 // und Aktionen liegen in kundenimport.js.
-import { anleitungA } from './wiki.js';
+import { anleitungLink } from './wiki.js';
 import { esc, mehrzahl, de } from './kern.js';
 import { istSchmal } from './breite.js';
 import { hol } from './speicher.js';
@@ -148,8 +148,8 @@ const seiteA = (a, quelle) => `<div><small class="mut">Kunde:</small> ${esc(a.ku
 /** Rückfragen doppelte Anlagennummer (beide Arten) mit Vorhanden, Importiert, Unterschieden und Wahl */
 export function rueckfragenHtml(P, wahl) {
   if (!P.rueckfragen.length) return '';
-  return `<div class="karte" id="ki-rueckfragen"><h2>Doppelte Anlagennummern <span class="mut">(${P.rueckfragen.length})</span></h2>
-    <p class="mut">Die Nummer aus der Datei gehört im Bestand schon einer anderen Anlage. Solche Anlagen werden nie zusammengeführt. ${anleitungA('bedienung-importbegriffe')}</p>
+  return `<div class="karte" id="ki-rueckfragen"><h2>Doppelte Anlagennummern <span class="mut">(${P.rueckfragen.length})</span></h2>${anleitungLink('bedienung-importbegriffe')}
+    <p class="mut">Die Nummer aus der Datei gehört im Bestand schon einer anderen Anlage. Solche Anlagen werden nie zusammengeführt.</p>
     <div class="tabelle-rahmen"><table class="liste k-rf"><thead><tr><th>Zeile</th><th>Vorhanden</th><th>Importiert</th><th>Unterschiede</th><th>Entscheidung</th></tr></thead><tbody>
     ${P.rueckfragen.map(r => `<tr data-rf="${esc(r.schluessel)}" data-zeile="${r.zeile}"><td>Zeile ${r.zeile}<br><span class="marke gelb nowrap">${r.fall === 'ergaenzen' ? 'ergänzen' : 'neu'}</span></td>
       <td>${seiteA(r.vorhanden, r.quelle === 'datei' ? `Zeile ${r.vorhanden.zeile} dieser Datei` : 'im Bestand')}</td><td>${seiteA(r.importiert, `Zeile ${r.zeile}`)}</td>

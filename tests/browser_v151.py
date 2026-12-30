@@ -64,14 +64,14 @@ with sync_playwright() as p:
     assert d.locator("#f-ah").input_value() == "13,5" and d.locator("#f-akku").input_value() == "Long"; ok(pg); expect(pg.locator("#haupt")).to_contain_text("Long Sondertyp"); gut("Netzteil: Akkutyp trägt Hersteller und Kapazität ein")
 
     # ---- Vorgaben (Lebensdauer als Zeilen)
-    pg.goto(URL + "/#/einstellungen/vorgaben"); expect(pg.locator("#ein-abschnitte a.aktiv")).to_have_text("Prüfregeln"); expect(pg.locator("#vgbc h3").first).to_have_text("Lebensdauer der Melder"); z0 = pg.locator("#vg-ml .vgmat").count(); assert z0 == 4
-    pg.locator('[data-a="vgMlNeu"]').click(); expect(pg.locator("#vg-ml .vgmat")).to_have_count(5); r = pg.locator("#vg-ml .vgmat").last
+    pg.goto(URL + "/#/einstellungen/vorgaben"); expect(pg.locator("#ein-abschnitte a.aktiv")).to_have_text("Prüfregeln"); expect(pg.locator("#vgbc h3").first).to_have_text("Lebensdauer der Melder"); z0 = pg.locator("#vg-ml .vgmat").count(); assert z0 == 3      # ORM, O/T, RAS (30.12.2026: ohne linienförmige Rauchmelder)
+    pg.locator('[data-a="vgMlNeu"]').click(); expect(pg.locator("#vg-ml .vgmat")).to_have_count(4); r = pg.locator("#vg-ml .vgmat").last
     r.locator("select").select_option("TDM"); r.locator('input[data-f="her"]').fill("Esser"); r.locator('input[data-f="j"]').fill("12"); gut("Lebensdauer als Zeilen: „＋ Zeile“, Typ, Hersteller, Jahre")
-    pg.locator("#vg-ml .vgmat").first.locator('[data-a="vgMlWeg"]').click(); expect(pg.locator("#vg-ml .vgmat")).to_have_count(4); assert pg.locator("#vg-ml .vgmat").last.locator('input[data-f="j"]').input_value() == "12"
+    pg.locator("#vg-ml .vgmat").first.locator('[data-a="vgMlWeg"]').click(); expect(pg.locator("#vg-ml .vgmat")).to_have_count(3); assert pg.locator("#vg-ml .vgmat").last.locator('input[data-f="j"]').input_value() == "12"
     assert pg.locator("#vg-ueb").count() == 0; gut("die nicht mehr verwendete Übergabe-Checkliste der Vorgaben ist entfallen (Punkte unter Checklisten & TAB)")
     pg.fill("#vg-akku", "5"); pg.locator('[data-a="vgSpeichern"]').click(); toast(pg, "Fristen und Prüfergebnisse gespeichert")
     pg.goto(URL + "/#/einstellungen/firma"); pg.fill("#vg-firma", "Servex"); pg.locator('[data-a="vgFirma"]').click(); toast(pg, "Angaben der Firma gespeichert")
-    v = fa(pg, "JSON.stringify(F.vorgaben())"); assert '"typ":"TDM","her":"Esser","j":12' in v and '"akkuJahre":5' in v and '"firma":"Servex"' in v and v.count('"typ"') == 4, v; gut("„Speichern“ übernimmt Fristen; Firmenname unter Dokumente")
+    v = fa(pg, "JSON.stringify(F.vorgaben())"); assert '"typ":"TDM","her":"Esser","j":12' in v and '"akkuJahre":5' in v and '"firma":"Servex"' in v and v.count('"typ"') == 3, v; gut("„Speichern“ übernimmt Fristen; Firmenname unter Dokumente")
     pg.goto(URL + "/#/einstellungen/pruefung")
     pg.locator('[data-a="vgMlNeu"]').click(); pg.locator("#vg-ml .vgmat").last.locator('input[data-f="j"]').fill("99"); pg.locator('[data-a="vgSpeichern"]').click(); toast(pg, "1 bis 40 Jahre"); gut("unzulässige Jahre werden gemeldet")
     # 29.12.2026: Verlassen mit ungespeicherter Zeile fragt nach

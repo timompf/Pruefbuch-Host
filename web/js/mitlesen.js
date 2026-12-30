@@ -23,7 +23,7 @@ function auswerten(p, zeile) {
 export function mithoerenPanel(p, a) {
   const hier = M.an && M.pid === p.id;
   return `<details class="karte mithoeren" ${hier ? 'open' : ''}><summary>Schnittstelle der Zentrale mithören ${hier ? `<span class="marke gruen">läuft (${esc(M.weg)})</span>` : ''}</summary>
-    ${hier ? `<p><label class="check"><input type="checkbox" data-c="mhLive" ${M.live ? 'checked' : ''}> Feuer-/Testalarme sofort als geprüft setzen</label> <button class="b" data-a="mhStopp">Mithören beenden</button></p>
+    ${hier ? `<div class="knopfreihe links"><label class="check"><input type="checkbox" data-c="mhLive" ${M.live ? 'checked' : ''}> Feuer-/Testalarme sofort als geprüft setzen</label><button class="b" data-a="mhStopp">Mithören beenden</button></div>
       <div class="tabelle-rahmen klein"><table class="liste eng" id="mh-liste"><tbody>${M.letzte.slice(-12).reverse().map(zeileHtml).join('')}</tbody></table></div>`
       : `<p class="mut">Liest die Protokoll-/Druckerschnittstelle (nur lesen). Profil: <b>${esc(a.profil || 'beispiel')}</b> (Anlage bearbeiten › Schnittstellenprofil).
         Direkt im Browser geht es mit Chrome oder Edge über https; sonst den Schnittstellen-Helfer „mitlesen.py“ auf diesem Rechner starten.</p>
@@ -49,7 +49,7 @@ function ereignis(e) {
     const da = (a.gruppen || []).some(g => g.mg === e.mg && (g.melder || []).some(m => m.nr === e.nr));
     if (!da) { toast(`Meldung MG ${e.mg}/${e.nr}: dieser Melder ist in der Anlage nicht erfasst.`); return; }
     if (p[`m_${e.mg}`]?.[e.nr]?.e) return;
-    import('./pruefung.js').then(m => { m.melderSetzen(M.pid, key, 'ok', { ts: e.ts, quelle: 'Schnittstelle' }); if (!document.querySelector('dialog[open]') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) UI.neuZeichnen(); });
+    import('./pruefung.js').then(m => { m.melderSetzen(M.pid, key, 'ok', { ts: e.ts, quelle: 'Schnittstelle' }); if (!document.querySelector('dialog[open]') && (document.activeElement?.id === 'pp-abschnitt' || !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || ''))) UI.neuZeichnen(); });
   }
 }
 function sichern() {

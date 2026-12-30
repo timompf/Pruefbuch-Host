@@ -2,10 +2,13 @@
 // Abschnitte: Meine nächsten Termine · Dringend · Meine Aufträge (je Auftrag eine Zeile; Suche, Filter Stand und Art) · Meine fälligen Wartungen · Meine Kunden.
 // Die Auswahl rechnet meinliste.js (rein); „mein“ = Name gehört zu meinen Namen (Konto, Person, Aliase; personen.js).
 import { A, UI, $, esc, de, heute, karteKnopf } from './kern.js';
+import * as TZ from './terminzeit.js';
+import * as AR from './arbeiten.js';
 import { anleitungLink } from './wiki.js';
 import { meinNotdienstHtml } from './notdiensthinweise.js';
 import { updateKarte, updateHolen } from './updates.js';
-import { S, hol, liste } from './speicher.js';
+import { schutzKarte, schutzHolen } from './anmeldeschutz.js';
+import { S, hol, liste, api } from './speicher.js';
 import * as F from './fach.js';
 import * as PH from './phasen.js';
 import * as PE from './personen.js';
@@ -13,6 +16,10 @@ import { meineDaten, filtern } from './meinliste.js';
 import { standMarke, ketteVon, ablaufstandVon, phasenVon } from './auftrag.js';
 import * as HE from './heute.js';
 import * as K from './kette.js';
+import * as LO from './loeschen.js';
+import { archivKarte, archivHolen } from './archivui.js';
+import * as AF from './abschlussanfrage.js';
+import * as ANF from './abschlussanfrageui.js';
 import { suchwort, tippen } from './suche.js';
 
 /** Zustand von Suche und Filtern (bleibt beim Seitenwechsel erhalten, wie UE/TE in app.js) */
@@ -46,7 +53,7 @@ function auftragZiel(x) {
   return `#/auftrag/${encodeURIComponent(x.auftrag)}`;
 }
 function terminZiel(t) {
-  if (t.auftrag && hol(t.auftrag)) return `#/auftrag/${encodeURIComponent(t.auftrag)}`;      // Auftragskette Stufe 1: ein Termin öffnet das Auftragsblatt
+  const au = AR.arbeitenVon(t).find(a => !a.erledigt && hol(a.auftrag))?.auftrag; if (au) return `#/auftrag/${encodeURIComponent(au)}`;      // Auftragskette Stufe 1: ein Termin öffnet das Auftragsblatt
   if (t.anlage && hol(t.anlage)) return `#/anlage/${encodeURIComponent(t.anlage)}/termine`;
   return '#/kalender';
 }
@@ -60,14 +67,14 @@ const gesehen = () => { try { return HE.gesehenLesen(localStorage.getItem(HE.GES
 function heuteHtml(D) {
   const AU = D.auftraege.filter(x => x.auftrag && !x.intern).map(x => hol(x.auftrag)).filter(Boolean), ketten = {}, L = [];
   for (const au of AU) { const P = phasenVon(au.id), a = hol(au.anlage), o = F.objektVon(a); ketten[au.id] = ketteVon(au, P); L.push({ id: au.id, nummer: au.nummer, titel: au.titel, objekt: o?.name || (a ? F.anlageTitel(a, true) : ''), ort: F.anschrift(o), stand: ablaufstandVon(au, P) }); }
-  const KA = HE.heuteKarten({ termine: D.termine, auftraege: L, ketten, heute: heute(), gesehen: gesehen() });
+  const KA = HE.heuteKarten({ termine: D.termine.flatMap(t => AR.arbeitenVon(t).filter(a => a.auftrag && !a.erledigt).map(a => ({ ...TZ.amNaechstenTag(t), auftrag: a.auftrag }))), auftraege: L, ketten, heute: heute(), gesehen: gesehen() });
   return `<section class="karte mein-teil" data-teil="heute" id="mein-heute"><div class="mein-kopf"><h2>Heute${KA.length ? ` <span class="zaehler">${KA.length}</span>` : ''}</h2>${F.startKnopf('wartung') || F.startKnopf('inspektion') ? '<button type="button" class="b klein" data-a="meWartung" title="Anlage suchen und die Wartung beginnen">Wartung starten</button>' : ''}</div>
     ${KA.length ? KA.map(k => { const href = `#/auftrag/${encodeURIComponent(k.auftrag)}${k.ziel ? '/' + esc(k.ziel) : ''}`;
       return `<article class="heute-karte" data-zeilenklick="heuteAuf" data-auftrag="${esc(k.auftrag)}" data-ziel="${esc(href)}">
         <p class="heute-objekt">${k.zeit ? `<b class="heute-zeit">${esc(k.zeit)}</b> ` : ''}<b>${esc(k.objekt || '–')}</b>${k.neu ? ' <span class="marke blau heute-neu">neu</span>' : ''}</p>
-        ${k.ort ? `<p class="heute-ort">${esc(k.ort)} ${karteKnopf(k.ort)}</p>` : ''}
+        ${k.ort ? `<p class="heute-ort">${esc(k.ort)} ${karteKnopf(k.ort, 'b klein imtext')}</p>` : ''}
         <p class="heute-auftrag">${esc([k.nummer, k.titel].filter(Boolean).join(' · '))}</p>
-        <p class="heute-kette" aria-label="Stand der Schritte">${k.kette.map(s => `<span data-stand="${esc(s.stand)}" title="${esc(s.name)} – ${esc(K.STAND_NAMEN[s.stand] || '')}">${esc(K.STAND_ZEICHEN[s.stand] || '○')}</span>`).join('')}${k.schritt ? ` <span class="heute-schritt">${esc(k.schritt)}</span>` : ''}</p>
+        <p class="heute-kette" aria-label="Stand der Schritte">${k.kette.map(s => `<span data-stand="${esc(s.stand)}" title="${esc(s.voll || s.name)} – ${esc(K.STAND_NAMEN[s.stand] || '')}">${esc(K.STAND_ZEICHEN[s.stand] || '○')}</span>`).join('')}${k.schritt ? ` <span class="heute-schritt">${esc(k.schritt)}</span>` : ''}</p>
         <a class="b primaer heute-knopf" href="${href}">${k.knopf}</a></article>`; }).join('') : leer('Heute steht kein Termin an und kein Auftrag läuft.')}</section>`;
 }
 A.heuteAuf = el => { location.hash = el.dataset.ziel; };      // ganze Karte tippbar (Zeilenklick in app.js: nicht auf eigenen Verweisen und Knöpfen der Karte)
@@ -75,7 +82,7 @@ const leer = t => `<p class="leer">${esc(t)}</p>`;
 const zeile = (inhalt, attr = '') => `<li ${attr}>${inhalt}</li>`;
 /** Höchstens MAX Einträge, außer der Abschnitt ist aufgeklappt → [Einträge, Knopf] */
 const begrenzt = (teil, l) => (ME.alle[teil] || l.length <= MAX ? [l, ''] : [l.slice(0, MAX), `<button type="button" class="b klein mein-alle" data-a="meAlle" data-teil="${teil}">alle anzeigen (${l.length})</button>`]);
-export const ketteHtml = (KE, s) => `<span class="heute-kette" role="img" aria-label="${esc('Schritte: ' + KE.map(x => `${x.name} ${K.STAND_NAMEN[x.stand] || ''}`).join(', '))}">${KE.map(x => `<span data-stand="${esc(x.stand)}" title="${esc(x.name)} – ${esc(K.STAND_NAMEN[x.stand] || '')}">${esc(K.STAND_ZEICHEN[x.stand] || '○')}</span>`).join('')}</span>${s ? ` <span class="ma-schritt">${esc(s.name)}</span>` : ''}`;
+export const ketteHtml = (KE, s) => `<span class="heute-kette" role="img" aria-label="${esc('Schritte: ' + KE.map(x => `${x.voll || x.name} ${K.STAND_NAMEN[x.stand] || ''}`).join(', '))}">${KE.map(x => `<span data-stand="${esc(x.stand)}" title="${esc(x.voll || x.name)} – ${esc(K.STAND_NAMEN[x.stand] || '')}">${esc(K.STAND_ZEICHEN[x.stand] || '○')}</span>`).join('')}</span>${s ? ` <span class="ma-schritt">${esc(s.voll || s.name)}</span>` : ''}`;
 
 /** „Meine Aufträge“: je Auftrag eine Zeile im festen Raster (Auftrag · Schritte · Stand · Frist); seine Vorgänge stehen als Schritte in der Zeile */
 function auftraegeHtml(alle) {
@@ -86,17 +93,27 @@ function auftraegeHtml(alle) {
     const au = x.auftrag ? hol(x.auftrag) : null, P = au ? phasenVon(au.id) : [], KE = au && !x.intern ? ketteVon(au, P) : [], o = x.anlage ? F.objektVon(hol(x.anlage)) : null, ziel = auftragZiel(x);
     return zeile(`<div class="ma-titel"><a href="${ziel}">${esc([x.nummer && !x.intern ? x.nummer : '', x.titel].filter(Boolean).join(' ') || 'Auftrag')}</a> ${prioMarke(x.prio)}<br><small class="mut">${esc([...new Set([x.kunde, o?.name])].filter(Boolean).join(' · '))}</small></div>
       <div class="ma-schritte">${KE.length ? ketteHtml(KE, HE.aktuellerSchritt(KE)) : `<span class="mut">ohne Auftrag</span>`}</div>
-      <div class="ma-stand">${au ? standMarke(au, P) : `<span class="marke ${x.stand === 'pausiert' ? 'gelb' : 'blau'}">${esc(K.ABLAUF_NAMEN[x.stand])}</span>`}</div>
+      <div class="ma-stand">${x.vorgaenge.length === 1 && (!au || x.intern) && AF.offen(hol(x.vorgaenge[0])) ? AF.MARKE : au ? standMarke(au, P) : `<span class="marke ${x.stand === 'pausiert' ? 'gelb' : 'blau'}">${esc(K.ABLAUF_NAMEN[x.stand])}</span>`}</div>
       <div class="ma-frist"><small>${fristText(x.frist, x.frist && x.frist < heute())}</small></div>`, `data-mein="${esc(x.id)}" data-zeilenklick="heuteAuf" data-ziel="${esc(ziel)}"`);
   }).join('')}</ul>${knopf}`;
 }
 
+// Sicherung am zweiten Ablageort (30.12.2026): Karte nur, wenn der Server eine Warnung meldet – für Konten mit dem Recht „Datensicherung“, am Server
+let sicherung = { text: '', geholt: 0 };
+const sicherungText = () => sicherung.text ? `<section class="karte mein-teil" data-teil="sicherung"><div class="mein-kopf"><h2>Sicherung prüfen</h2></div><p>${esc(sicherung.text)}</p><p><a class="b" href="#/einstellungen/server/sicherung">Einstellungen</a></p></section>` : '';
+const sicherungKarte = () => !S.geraet && F.darfVerw('sicherung') ? `<div id="mein-sicherung">${sicherungText()}</div>` : '';
+async function sicherungHolen() {
+  if (!$('#mein-sicherung') || Date.now() - sicherung.geholt < 600000) return;
+  sicherung.geholt = Date.now();
+  try { sicherung.text = (await api('sicherung/hinweis')).warnung || ''; } catch { return; }
+  const z = $('#mein-sicherung'); if (z) z.innerHTML = sicherungText();
+}
 export function meinBereichAnsicht(el) {
   const D = daten();
-  const offenT = new Set(D.termineOffen), TE = [...D.termineOffen, ...D.termine];
-  const termine = TE.length ? `<ul class="mein-liste">${TE.map(t => { const a = hol(t.anlage), au = t.auftrag && hol(t.auftrag);
-    return zeile(`<b>${esc(de(t.datum))}${t.bisDatum > t.datum ? ' bis ' + esc(de(t.bisDatum)) : ''}${t.zeit ? ' ' + esc(t.zeit) : ''}</b> <a href="${terminZiel(t)}">${esc(t.art || t.titel || 'Termin')}</a>${offenT.has(t) ? ' <span class="marke gelb">nicht erledigt</span>' : ''}
-      <br><small class="mut">${a ? esc(F.anlageTitel(a)) : esc(t.titel || '')}${au ? ' · Auftrag ' + esc(au.nummer || '') : ''}</small>`, `data-termin="${esc(t.id)}"`); }).join('')}</ul>` : leer('Keine Termine ab heute.');
+  const FO = TZ.folgen(), offenT = new Set(D.termineOffen), TE = [...D.termineOffen, ...D.termine];
+  const termine = TE.length ? `<ul class="mein-liste">${TE.map(t => { 
+    return zeile(`<b>${TZ.terminZeitHtml(t)}</b> <a href="${terminZiel(t)}">${esc(TZ.terminOrt(t))}</a>${TZ.folgeMarke(t, FO)}${offenT.has(t) ? ' <span class="marke gelb">nicht erledigt</span>' : ''}
+      <small class="ta-liste">${TZ.arbeitenHtml(t, { links: true })}</small>`, `data-termin="${esc(t.id)}"`); }).join('')}</ul>` : leer('Keine Termine ab heute.');
   const [dl, dk] = begrenzt('dringend', D.dringend), [wl, wk] = begrenzt('wartungen', D.wartungen);
   const dringend = D.dringend.length ? `<ul class="mein-liste">${dl.map(d => { const b = d.bezug || {}, W = d.art === 'wartung';
     return zeile(`<a href="${dringendZiel(d)}">${esc(W ? d.titel : [b.nummer, d.titel].filter(Boolean).join(' '))}</a> ${prioMarke(d.prio)}
@@ -112,14 +129,16 @@ export function meinBereichAnsicht(el) {
   const gemeldet = F.stufe() >= 2 && (D.gemeldet || []).length ? `<section class="karte mein-teil" data-teil="gemeldet" id="mein-gemeldet"><div class="mein-kopf"><h2>Fertig gemeldet <span class="zaehler">${D.gemeldet.length}</span></h2></div>
     <ul class="mein-liste">${D.gemeldet.map(g => zeile(`<a href="#/auftrag/${encodeURIComponent(g.id)}/schritt-abschluss">${esc([g.nummer, g.titel].filter(Boolean).join(' ') || 'Auftrag')}</a>
       <br><small class="mut">${esc([g.kunde, g.von, g.zeit ? de(g.zeit.slice(0, 10)) : ''].filter(Boolean).join(' · '))}</small>${g.hinweis ? `<br><small>${esc(g.hinweis)}</small>` : ''}`, `data-auftrag="${esc(g.id)}"`)).join('')}</ul></section>` : '';
-  el.innerHTML = `<div class="titelzeile"><h1>Mein Bereich</h1></div>${anleitungLink('bedienung-mein-bereich')}${updateKarte()}
-    <div class="mein-raster">${heuteHtml(D)}${meinNotdienstHtml()}${gemeldet}
+  const LA = LO.meineAntraege(), la = [...LA.entscheiden, ...LA.eigene];      // Löschanträge (30.12.2026): entscheiden bzw. Ergebnis sehen
+  const antraege = la.length ? `<section class="karte mein-teil" data-teil="loeschantraege" id="mein-loeschantraege"><div class="mein-kopf"><h2>Löschanträge${LA.entscheiden.length ? ` <span class="zaehler">${LA.entscheiden.length}</span>` : ''}</h2></div><ul class="lo-liste">${la.map(x => LO.antragZeile(x, true)).join('')}</ul></section>` : '';
+  el.innerHTML = `<div class="titelzeile"><h1>Mein Bereich</h1>${anleitungLink('bedienung-mein-bereich')}</div>${updateKarte()}${sicherungKarte()}${schutzKarte()}
+    <div class="mein-raster">${heuteHtml(D)}${meinNotdienstHtml()}${gemeldet}${ANF.meinBereichKarten()}${antraege}${archivKarte()}
     ${abschnitt('termine', 'Meine nächsten Termine', termine, '<a class="b klein" href="#/kalender">alle</a>')}
     ${abschnitt('dringend', `Dringend${D.dringend.length ? ` <span class="zaehler">${D.dringend.length}</span>` : ''}`, dringend)}
     ${abschnitt('auftraege', `Meine Aufträge${D.auftraege.length ? ` <span class="zaehler">${D.auftraege.length}</span>` : ''}`, werkzeug + `<div id="me-au">${auftraegeHtml(D.auftraege)}</div>`)}
     ${abschnitt('wartungen', 'Meine fälligen Wartungen', wartungen)}
     ${abschnitt('kunden', 'Meine Kunden', kunden)}</div>`;
-  updateHolen();
+  updateHolen(); sicherungHolen(); schutzHolen(); archivHolen();
 }
 
 /** Nur die Liste der Aufträge neu zeichnen: das Suchfeld bleibt stehen und behält Fokus und Schreibmarke */

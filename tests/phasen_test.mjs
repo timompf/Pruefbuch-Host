@@ -15,7 +15,7 @@ t(j(A.abnahme) === E1 && j(A.sv) === j(A.abnahme), 'Abnahme, SV', A.abnahme);
 t(j(A.uebergabe) === 'checkliste bericht dokumente maengel', 'Übergabe: Checkliste zuerst', A.uebergabe);
 t(j(A.unterweisung) === 'checkliste bericht dokumente', 'Unterweisung: Checkliste zuerst, ohne Mängel', A.unterweisung);
 t(j(A.ibn) === 'ueberblick anlage pruefpunkte pruefung schallmessung maengel bericht plaene dokumentation', 'Inbetriebnahme: Reihenfolge nach Teil F (19.12.2026) – Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht, danach „Mehr“', A.ibn);
-t(P.ABSCHNITT_NAMEN.pruefung === 'Melder', 'Reiter „Prüfung“ heißt „Melder“', P.ABSCHNITT_NAMEN.pruefung);
+t(P.ABSCHNITT_NAMEN.pruefung === 'Melder prüfen' && P.ABSCHNITT_NAMEN.anlage === 'Anlagendaten erfassen', 'Abschnitte heißen „Anlagendaten erfassen“ und „Melder prüfen“ (30.12.2026)', P.ABSCHNITT_NAMEN.pruefung);
 t(P.abschnittZiel('ibn', 'checkliste').aktiv !== 'checkliste' && P.abschnittZiel('aufschaltung', 'checkliste').abschnitt === 'checkliste', '29.12.2026: Checkliste in der Aufschaltung, nicht in der Inbetriebnahme – alter Link öffnet den Hauptabschnitt', P.abschnittZiel('ibn', 'checkliste'));
 t(j(A.meldertausch) === 'ueberblick anlage pruefung dokumente maengel bericht', 'Meldertausch', A.meldertausch);
 t(j(A.wartung) === 'schritte dokumente maengel abschluss' && j(A.inspektion) === j(A.wartung), 'Wartung, Inspektion', A.wartung);
@@ -81,13 +81,20 @@ for (const art of Object.keys(P.ABSCHNITTE)) { const T = P.teilen(art), alle = [
   t(alle.length === P.ABSCHNITTE[art].length && P.ABSCHNITTE[art].every(k => alle.includes(k)) && new Set(alle).size === alle.length, 'teilen vollständig und disjunkt: ' + art, T);
   t(T.mehr.join() === P.ABSCHNITTE[art].filter(k => T.mehr.includes(k)).join(), 'Mehr in der Reihenfolge der Abschnitte: ' + art); }
 t(P.teilen('ibn').haupt.join() === 'ueberblick,anlage,pruefpunkte,pruefung,schallmessung,maengel,bericht' && P.teilen('ibn').mehr.join() === 'plaene,dokumentation', 'IBN: Hauptabschnitte und „Mehr“ (Teil F)', P.teilen('ibn'));
-t(P.teilen('stoerung').haupt.join() === 'bericht,dokumente' && P.teilen('abnahme').haupt.join() === 'bericht,dokumente' && P.teilen('errichtung').haupt.join() === 'ueberblick,bericht,dokumente', 'Einsatz: Hauptabschnitte', P.teilen('stoerung').haupt);
-t(P.teilen('unterweisung').haupt.join() === 'checkliste,bericht,dokumente' && P.teilen('meldertausch').haupt.join() === 'ueberblick,anlage,pruefung,bericht' && P.teilen('wartung').haupt.join() === 'schritte,maengel,abschluss', 'weitere Phasenarten');
+t(P.teilen('stoerung').haupt.join() === 'bericht,maengel' && P.teilen('abnahme').haupt.join() === 'bericht,maengel' && P.teilen('errichtung').haupt.join() === 'ueberblick,bericht,maengel', 'Einsatz: Hauptabschnitte', P.teilen('stoerung').haupt);
+t(P.teilen('unterweisung').haupt.join() === 'checkliste,bericht' && P.teilen('uebergabe').haupt.join() === 'checkliste,maengel,bericht' && P.teilen('meldertausch').haupt.join() === 'ueberblick,anlage,pruefung,maengel,bericht' && P.teilen('wartung').haupt.join() === 'schritte,maengel,abschluss', 'weitere Phasenarten');
+t(P.teilen('aenderung').haupt.join() === 'ueberblick,anlage,abschluss', 'Anlagenänderung: „Anlage“ und „Abschluss“ sind Hauptabschnitte (30.12.2026)', P.teilen('aenderung'));
+t(Object.keys(P.ABSCHNITTE).every(k => P.teilen(k).mehr.every(x => ['dokumente', 'plaene', 'dokumentation'].includes(x))), 'unter dem Strich stehen überall nur Pläne und Dokumente (30.12.2026)');
 t(P.teilen('gibtsnicht').haupt[0] === 'ueberblick', 'unbekannte Art wie Errichtung');
 // Lastenheft 16.12.2026 (1.0): Anlagenänderung als Phase – Überblick, Anlage und Abschluss sind Schritte des Vorgangs (ibn.js)
 { const z = P.abschnittZiel('aenderung', 'anlage'), z2 = P.abschnittZiel('aenderung', 'abschluss'), z3 = P.abschnittZiel('aenderung', 'ueberblick');
   t(z.ziel === 'vorgang' && z.schritt === 'anlage' && z2.ziel === 'vorgang' && z2.schritt === 'abschluss' && z3.schritt === 'kopf' && P.abschnittZiel('ibn', 'abschluss').aktiv === 'bericht', 'Anlagenänderung: Anlage/Abschluss/Überblick sind Vorgangsschritte; IBN bleibt bei „Bericht“', [z, z2, z3]); }
 // Teil F (19.12.2026): frühere SV-Begleitungen heißen wie die Sachverständigenabnahme – sie werden gemeinsam durchgezählt, damit jeder Schritt einen eigenen Namen hat
+// Mehrere Anlagen (30.12.2026): gezählt wird je Anlage, Listen nennen ihre Kennung
+{ const V3 = [['e1', 'a'], ['e2', 'b'], ['e3', 'b'], ['e4', '']].map(([id, anlage], i) => ({ id, anlage, quelle: 'einsatz', auftrag: 'au', art: 'uebergabe', datum: `2026-12-0${i + 1}` })), name = x => ({ a: '4711', b: '4712' })[x];
+  const M = P.phasenDesAuftrags('au', V3, { ids: ['a', 'b'], name }), N = P.phasenDesAuftrags('au', V3.filter(v => v.anlage === 'b'), { ids: ['b'], name });
+  t(M.map(P.listenName).join('|') === 'Übergabe an den Betreiber · 4711|Übergabe an den Betreiber · 4712|Übergabe an den Betreiber 2 · 4712|Übergabe an den Betreiber', 'mehrere Anlagen: Nummer je Anlage, Kennung in Listen', M.map(P.listenName));
+  t(N.map(P.listenName).join('|') === 'Übergabe an den Betreiber|Übergabe an den Betreiber 2', 'eine Anlage: Namen wie bisher', N.map(P.listenName)); }
 { const Z = P.phasenDesAuftrags('au', [{ id: 'e1', quelle: 'einsatz', auftrag: 'au', art: 'abnahme', datum: '2026-12-10' }, { id: 'e2', quelle: 'einsatz', auftrag: 'au', art: 'sv', datum: '2026-12-11' }, { id: 'e3', quelle: 'einsatz', auftrag: 'au', art: 'unterweisung', datum: '2026-12-12' }]);
   t(Z.map(P.reiterName).join(' | ') === 'Begleitung Sachverständigenabnahme | Begleitung Sachverständigenabnahme 2 | Unterweisung', 'Abnahme und frühere SV-Begleitung werden gemeinsam gezählt', Z.map(P.reiterName)); }
 console.log(`Phasen: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

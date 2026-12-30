@@ -6,6 +6,47 @@ from ibn_helfer import *
 from server_test_update import vorbereiten, anbieten
 
 L = Lauf("browser_update")
+# statt GitHub: netz.zip in kleinen Stücken; „netz.zip.langsam“ bremst, „netz.zip.weg“ trennt mitten im Laden
+NETZ_ERSATZ = """
+_info = oeffnen
+warten = lambda s: time.sleep(1.5)      # länger als der Sekundentakt der Oberfläche, sonst verpasst ein langsamer Rechner die Anzeige
+
+
+class _Stueck:
+    status = 206
+
+    def __init__(self, ab):
+        self.f = open(%r, "rb")
+        self.f.seek(ab)
+
+    def read(self, k=-1):
+        if os.path.exists(%r + ".weg") and self.f.tell() > 60000:
+            raise TimeoutError()
+        if os.path.exists(self.f.name + ".langsam"):
+            time.sleep(0.25)
+        return self.f.read(20000)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.f.close()
+
+
+def oeffnen(url, ab=0):
+    return _Stueck(ab) if url.endswith((".zip", ".apk")) else _info(url)
+"""
+
+
+def popup(pg, text, bild="", wahl="Später"):
+    """Popup beim Start abwarten, prüfen und schließen"""
+    d = pg.locator("dialog[open]:has(#update-popup)"); expect(d).to_contain_text(text)
+    L.pruefe(d.evaluate("e => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().right <= innerWidth"), "Popup beim Start: " + text)
+    if bild and os.environ.get("BILDER"):
+        pg.wait_for_timeout(800); pg.screenshot(path="%s/popup-%s.png" % (os.environ["BILDER"], bild))
+    d.get_by_role("button", name=wahl, exact=True).click(); expect(d).to_have_count(0)
+
+
 U = Umgebung()
 try:
     vorbereiten(U); U.start_host(); U.einrichten()
@@ -21,7 +62,7 @@ try:
                     pg.goto(U.host + "/#/einstellungen/server"); expect(pg.locator("#updates")).to_contain_text("Noch nicht gesucht"); anbieten(U, "99.0.0")
                     pg.click('[data-a="upSuchen"]')
                 else:
-                    pg.goto(U.host + "/#/einstellungen/server")
+                    popup(pg, "Version 99.0.0 ist verfügbar", "server"); pg.goto(U.host + "/#/einstellungen/server")
                 expect(pg.locator("#updates")).to_contain_text("Version 99.0.0"); L.gut(bild + ": neue Version unter „Updates“")
                 L.pruefe(pg.locator("#updates ul b").count() == 0 and "<b>Neu</b>" in pg.inner_text("#updates ul"), bild + ": Neuerungen nur als Text")
                 a = pg.locator("#updates a.primaer"); L.pruefe(a.get_attribute("href") == "https://github.com/timompf/Pruefbuch-Host/releases/tag/v99.0.0", bild + ": Link zum Release")
@@ -32,7 +73,7 @@ try:
                 if os.environ.get("BILDER"):
                     pg.screenshot(path="%s/mein-%s.png" % (os.environ["BILDER"], bild))
             else:
-                pg.goto(U.host + "/#/mein"); pg.wait_for_selector("#mein-heute"); pg.wait_for_timeout(500); L.pruefe(pg.locator("#mein-update").count() == 0, "Techniker: keine Karte")
+                pg.goto(U.host + "/#/mein"); pg.wait_for_selector("#mein-heute"); pg.wait_for_timeout(500); L.pruefe(pg.locator("#mein-update, #update-popup").count() == 0, "Techniker: keine Karte, kein Popup")
             if bild == "handy":
                 pg.goto(U.host + "/#/einstellungen/server"); pg.uncheck('[data-c="upAn"]'); pg.wait_for_timeout(500)
                 L.pruefe(req(U.host, "/api/update", None, U.A)[1]["suchen"] is False, "Suche abgeschaltet")
@@ -43,7 +84,7 @@ try:
         for breite, bild in ((1300, "pc"), (390, "handy")):
             pg = b.new_page(viewport={"width": breite, "height": 850}); pg.fehler = []; pg.on("pageerror", lambda e: pg.fehler.append(str(e)))
             pg.goto(U.host); pg.fill("#f-login", "admin"); pg.fill("#f-passwort", PW["admin"]); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt h1")
-            pg.goto(U.host + "/#/einstellungen/server"); u = pg.locator("#updates"); expect(u.locator('[data-a="upJetzt"]')).to_be_visible()
+            popup(pg, "Version 99.0.0 ist verfügbar"); pg.goto(U.host + "/#/einstellungen/server"); u = pg.locator("#updates"); expect(u.locator('[data-a="upJetzt"]')).to_be_visible()
             if bild == "pc":
                 L.pruefe("Wird automatisch" not in u.inner_text() and pg.locator("#up-von").count() == 0, "nur melden: kein Zeitfenster")
                 pg.select_option('[data-c="upModus"]', "auto"); expect(u).to_contain_text("Wird automatisch zwischen 02:00 und 04:00 Uhr eingespielt")
@@ -65,12 +106,14 @@ try:
         open(g, "w", encoding="utf-8").write(s.replace("    import server\n", "    import server\n    if os.path.exists(%r):\n        server.GU.EIN.update(art=open(%r).read(), ordner=%r, huelle=1)\n" % (o, o + '/art', o), 1))
         l = os.path.join(U.tmp, "lib", "aktualisierung.py"); s = open(l, encoding="utf-8").read()
         zipd = os.path.join(U.tmp, "netz.zip")
-        open(l, "w", encoding="utf-8").write(s + "\n_info = oeffnen\n\n\ndef oeffnen(url):\n    return open(%r, 'rb') if url.endswith(('.zip', '.apk')) else _info(url)\n" % zipd)
+        open(l, "w", encoding="utf-8").write(s + NETZ_ERSATZ % (zipd, zipd))
         from server_test_zipupdate import bauen
         bauen(U, hv); U.koppeln("G1", "tom"); W = U.url("G1")
         for breite, bild in ((1300, "pc"), (390, "handy")):
             pg = b.new_page(viewport={"width": breite, "height": 850}); pg.fehler = []; pg.on("pageerror", lambda e: pg.fehler.append(str(e)))
             pg.goto(W); pg.fill("#f-login", "tom"); pg.fill("#f-passwort", PW["tom"]); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt h1")
+            if bild == "handy":
+                popup(pg, "sobald du das Servicebuch schließt", "laptop"); pg.reload(); popup(pg, "sobald du das Servicebuch schließt")       # jeder Start
             pg.goto(W + "/#/einstellungen/abgleich"); u = pg.locator("#geraet-update"); expect(u).to_contain_text("Installiert: 1.0.0")
             if bild == "pc":
                 pg.select_option('[data-c="guModus"]', "melden"); pg.click('[data-a="guSuchen"]'); expect(u).to_contain_text("Version %s ist verfügbar" % hv); L.gut("Laptop: nur melden, Hinweis auf die Version des Servers")
@@ -94,10 +137,46 @@ try:
         pg.goto(W + "/#/einstellungen/abgleich"); u = pg.locator("#geraet-update"); expect(u).to_contain_text("Installiert: 1.0.0"); pg.click('[data-a="guSuchen"]')
         expect(u.locator('[data-a="guErlauben"]')).to_be_visible(timeout=20000); L.pruefe(u.locator("a[target]").count() == 0, "App: kein Link nach außen, den die App nicht öffnet"); pg.click('[data-a="guErlauben"]')
         expect(u).to_contain_text("wenn die App eine halbe Stunde nicht benutzt wird"); L.gut("App: nach der Erlaubnis automatisch")
+        pg.reload(); popup(pg, "Android fragt vor der Installation einmal um Erlaubnis", "app"); pg.reload(); popup(pg, "Android fragt", "", "Installieren erlauben …")
+        pg.evaluate("rufe.length=1"); u = pg.locator("#geraet-update"); expect(u.locator('[data-a="guInstallieren"]')).to_be_visible()
+        # wieder nach vorn geholt: erst nach einer halben Stunde
+        vor = """min => { const jetzt = Date.now; Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange'));
+          Date.now = () => jetzt() + min * 60000; Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); Date.now = jetzt; }"""
+        pg.evaluate(vor, 5); pg.wait_for_timeout(700); L.pruefe(pg.locator("#update-popup").count() == 0, "App: kurz weg, kein Popup")
+        pg.evaluate(vor, 31); popup(pg, "eine halbe Stunde nicht benutzt")
         if os.environ.get("BILDER"):
             pg.wait_for_timeout(800); u.scroll_into_view_if_needed(); pg.screenshot(path="%s/app.png" % os.environ["BILDER"])
         pg.click('#geraet-update [data-a="guInstallieren"]'); pg.click('dialog[open] button:has-text("Installieren")'); pg.wait_for_timeout(300)
         L.pruefe(pg.evaluate("rufe.join()") == "erlauben,installieren", "App: „Jetzt installieren“ ruft die Hülle", pg.evaluate("rufe"))
+        # Laden mit Fortschritt, Abriss und Fortsetzen (30.12.2026)
+        req(W, "/api/geraet/update", {"modus": "melden"}, pg.evaluate("(async()=>(await import('./js/speicher.js')).S.token)()"))
+        U.stopp("G1"); shutil.rmtree(o + "/update"); os.makedirs(o + "/update"); open(o + "/update/stand.json", "w").write('{"modus":"melden"}'); U.start_geraet("G1")
+        pg.goto(W); pg.reload(); pg.fill("#f-login", "tom"); pg.fill("#f-passwort", PW["tom"]); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt h1")
+        pg.goto(W + "/#/einstellungen/abgleich"); pg.reload(); u = pg.locator("#geraet-update"); expect(u).to_contain_text("Installiert: 1.0.0"); pg.click('[data-a="guSuchen"]')
+        expect(u.locator('[data-a="guLaden"]')).to_have_text(re.compile(r"Laden \(\d+,\d MB\)")); L.gut("App, nur melden: Größe steht am Knopf")
+        open(zipd + ".langsam", "w").close(); pg.reload(); d = pg.locator("dialog[open]:has(#update-popup)"); expect(d).to_contain_text("ist verfügbar")
+        d.locator('[data-a="guLaden"]').hover(); pg.mouse.down(); pg.evaluate("(async()=>(await import('./js/updates.js')).geraetUpdateHolen())()"); pg.mouse.up()      # während des Tippens kommt eine Antwort an
+        expect(d.locator("progress")).to_be_visible(timeout=900); L.gut("Popup: Fortschritt sofort nach dem Tippen")
+        expect(d.locator(".up-lauf-text")).to_have_text(re.compile(r"\d,\d von \d+,\d MB geladen")); w1 = d.locator("progress").evaluate("e=>e.value"); pg.wait_for_timeout(1600)
+        L.pruefe(d.locator("progress").evaluate("e=>e.value") > w1, "Balken läuft weiter"); L.pruefe(pg.locator('[data-a="guLaden"]').count() == 0, "beim Laden nirgends ein Knopf „Laden“")
+        expect(d).not_to_contain_text("sind schon geladen"); L.gut("beim Laden steht die Menge nur einmal da")
+        if os.environ.get("BILDER"):
+            for art, b_, h_ in (("light", 390, 850), ("dark", 390, 850), ("dark", 1366, 800), ("light", 320, 640)):
+                pg.emulate_media(color_scheme=art); pg.set_viewport_size({"width": b_, "height": h_}); pg.wait_for_timeout(250); pg.screenshot(path="%s/laden-popup-%s-%d.png" % (os.environ["BILDER"], art, b_))
+            pg.emulate_media(color_scheme="light"); pg.set_viewport_size({"width": 390, "height": 850})
+        d.get_by_role("button", name="Weiterarbeiten").click(); expect(u.locator("progress")).to_be_visible(); L.pruefe(u.locator('[data-a="guSuchen"]').count() == 0, "beim Laden kein „Jetzt prüfen“")
+        if os.environ.get("BILDER"):
+            u.scroll_into_view_if_needed(); pg.screenshot(path="%s/laden-abschnitt.png" % os.environ["BILDER"])
+        u.locator(".up-lauf").scroll_into_view_if_needed()      # im Bild: die Ursache steht dort, eine Meldung darüber wäre doppelt
+        open(zipd + ".weg", "w").close(); expect(u).to_contain_text("Verbindung unterbrochen, nächster Versuch folgt"); L.gut("Abriss: sagt, dass es weiter versucht")
+        expect(u.locator('[data-a="guLaden"]')).to_have_text("Weiterladen", timeout=15000); expect(u).to_contain_text("GitHub antwortet nicht rechtzeitig"); expect(u).to_contain_text("MB sind schon geladen"); L.gut("danach: Ursache, Menge und „Weiterladen“")
+        L.pruefe(pg.locator("#toasts .toast.fehler").count() == 0, "Ursache steht schon da, keine zweite Meldung darüber")
+        if os.environ.get("BILDER"):
+            u.locator('[data-a="guLaden"]').scroll_into_view_if_needed(); pg.emulate_media(color_scheme="dark"); pg.wait_for_timeout(250); pg.screenshot(path="%s/laden-abriss-dark.png" % os.environ["BILDER"]); pg.emulate_media(color_scheme="light")
+        if os.environ.get("BILDER"):
+            pg.wait_for_timeout(700); u.scroll_into_view_if_needed(); pg.screenshot(path="%s/laden-abriss.png" % os.environ["BILDER"])
+        os.remove(zipd + ".weg"); u.locator('[data-a="guLaden"]').focus(); pg.keyboard.press("Enter"); expect(u.locator("progress")).to_be_visible(); L.pruefe(u.evaluate("e=>e.contains(document.activeElement)"), "Tastatur: Fokus bleibt im Abschnitt"); os.remove(zipd + ".langsam"); expect(u.locator('[data-a="guInstallieren"], [data-a="guErlauben"]')).to_be_visible(timeout=20000); L.gut("Weiterladen führt zu Ende")
+        expect(pg.locator("#toasts")).to_contain_text("ist geladen"); L.gut("Ende wird gemeldet")
         pg.goto(W + "/#/mein"); expect(pg.locator("#mein-update")).to_contain_text("Neue Version " + hv); L.pruefe(not pg.fehler, "keine Fehler im Browser (App)", pg.fehler); pg.close()
         b.close()
 finally:

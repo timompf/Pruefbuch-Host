@@ -6,12 +6,15 @@ import { A, UI, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pfl
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
+import * as AF from './abschlussanfrage.js';
 import * as V from './vorort.js';
 import * as PE from './personen.js';
 import * as BU from './buchung.js';
 import * as ZW from './zuweisung.js';
 import * as AG from './angaben.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
+import { artText } from './terminarten.js';
+import * as AR from './arbeiten.js';
 
 const gleich = (a, b) => PE.schluessel(a) === PE.schluessel(b);
 const jetzt = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${heute()}T${p(d.getHours())}:${p(d.getMinutes())}`; };
@@ -36,7 +39,7 @@ const laeuft = r => V.laeuftFuer(r, techniker(), heute(), gleich);
 const zeitKnopf = (a, attr, zeichen, tun, titel) => `<button type="button" class="b vo-knopf" data-a="${a}" ${attr} title="${titel}" aria-label="Zeit ${tun}">${zeichen} Zeit<span class="nurpc"> ${tun}</span></button>`;
 export function voKnopf(quelle, id) {
   const z = ziel(quelle, id), r = z && hol(z.id);
-  if (!F.darf(1)) return '';
+  if (!F.darf(1) || quelle === 'pruefung' && F.anfrageGesperrt(hol(id))) return '';
   if (r && z.art === 'auftrag' && F.auftragFertig(r)) return '';      // abgeschlossener Auftrag: nichts mehr zu starten oder zu pausieren (Fehler 21.12.2026)
   if (!r) return auftragFehlt(quelle, id) ? zeitKnopf('voWeiter', `data-q="${esc(quelle)}" data-id="${esc(id)}"`, '▶', 'starten', FEHLT) : '';
   const d = `data-q="${esc(quelle)}" data-id="${esc(id)}"`;
@@ -53,7 +56,7 @@ export function vorgangStarten(quelle, id) {
   if (quelle === 'einsatz' && v?.geplantAm && v.status === 'offen' && !v.rev && !v.rev_nr && !Object.keys(v.unterschriften || {}).length) speichere('einsatz', id, { geplantAm: '', ...(v.datum === v.geplantAm && v.datum < heute() ? { datum: heute() } : {}) });   // geplanter Schritt: Datum = erster Tag vor Ort, außer es wurde selbst gewählt
   if (quelle === 'pruefung' && v && v.status === 'laufend' && !(v.tage || []).includes(heute())) speichere('pruefung', id, { tage: [...(v.tage || []), heute()].sort() });   // wie „＋ Tag“
   // am Auftrag: heute auch in „tage“ meiner übrigen laufenden Prüfungsphasen dieses Auftrags
-  if (z.art === 'auftrag') for (const x of V.tageNachtragen(liste('pruefung'), z.id, heute(), istMeinName())) speichere('pruefung', x.id, { tage: x.tage });
+  if (z.art === 'auftrag') for (const x of V.tageNachtragen(liste('pruefung', p => !AF.offen(p)), z.id, heute(), istMeinName())) speichere('pruefung', x.id, { tage: x.tage });
 }
 /** Starten beim Anlegen eines Vorgangs: nur wenn er für heute und für mich angelegt wird (Techniker gehört zu meinen Namen).
  *  Nachträglich erfasste Vorgänge und Vorgänge für andere Techniker (Büro legt an) bekommen keinen Vor-Ort-Eintrag in meinem Namen. */
@@ -66,6 +69,12 @@ export function vorgangBeenden(quelle, id) {
   const r = hol(id); if (!r || (!laeuft(r) && r.pausiert !== true)) return;
   speichere(quelle, id, V.beenden(r, { jetzt: jetzt(), techniker: techniker() }, gleich));      // beendet ist nicht „pausiert“ (Fehler 21.12.2026)
 }
+/** Abschluss angefragt (30.12.2026): die eigene laufende Zeit dieses Schritts endet, auch wenn sie am Auftrag steht. Zeiten anderer Schritte laufen weiter. */
+export function schrittZeitBeenden(quelle, id) {
+  const z = ziel(quelle, id), r = z && hol(z.id); if (!r) return;
+  if (z.id === id) return vorgangBeenden(quelle, id);
+  if (V.eintraege(r).some(e => !e.bis && e.vorgang === id && e.datum === heute() && gleich(e.techniker, techniker()))) speichere(z.art, z.id, V.beenden(r, { jetzt: jetzt(), techniker: techniker() }, gleich));
+}
 /** Abschluss einer eigenständigen Prüfung: auch offene Einträge anderer Techniker schließen (mit der Abschlusszeit).
  *  Gehört die Prüfung zu einem Auftrag, bleiben die Einträge des Auftrags offen (andere Phasen laufen weiter). */
 export function vorgangAlleBeenden(quelle, id) {
@@ -75,10 +84,11 @@ export function vorgangAlleBeenden(quelle, id) {
 }
 /** Offene Termine eines Schritts (feld „vorgang“) oder Auftrags (feld „auftrag“) beim Abschluss (27.12.2026): bis heute → erledigt, spätere bleiben offen.
  *  Den Erledigt-Haken setzt jeder, auch ohne Terminrecht (server.py: nur_erledigt). */
-export const termineVon = (feld, id) => AG.termineBeimAbschluss(liste('termin', t => t[feld] === id), heute());
-export const termineErledigen = (feld, id) => { for (const t of termineVon(feld, id).erledigt) speichere('termin', t.id, { erledigt: true }); };
+export const termineVon = (feld, id) => AG.termineBeimAbschluss(F.terminTeile({ [feld]: id }), heute());
+/** erledigt nur die Arbeiten dieses Schritts bzw. Auftrags; andere Arbeiten desselben Termins bleiben offen (30.12.2026) */
+export const termineErledigen = (feld, id) => { for (const t of termineVon(feld, id).erledigt) speichere('termin', t.id, AR.erledigen(hol(t.id), { [feld]: id })); };
 /** noch offene Termine des Vorgangs als Zeile für die Rückfrage beim Abschließen (folgen.js) */
-export const termineZeile = id => { const O = termineVon('vorgang', id).offen; return O.length ? ['vorher', O.length === 1 ? 'Termin noch offen' : 'Termine noch offen', zeilenListe(O.map(t => [t.datum ? de(t.datum) : '', t.art || t.titel].filter(Boolean).join(' '))), O.length === 1 ? 'bleibt auch nach dem Abschließen offen' : 'bleiben auch nach dem Abschließen offen'] : null; };
+export const termineZeile = id => { const O = termineVon('vorgang', id).offen; return O.length ? ['vorher', O.length === 1 ? 'Termin noch offen' : 'Termine noch offen', zeilenListe(O.map(t => [t.datum ? de(t.datum) : '', artText(t)].filter(Boolean).join(' '))), O.length === 1 ? 'bleibt auch nach dem Abschließen offen' : 'bleiben auch nach dem Abschließen offen'] : null; };
 /** Lastenheft 16.12.2026 (1.0a): Ist der beendete Vorgang (Abschluss, Abbruch) der letzte offene seines internen Auftrags, ist der interne Auftrag
  *  fertig: letzter Status, offene Zeiten vor Ort aller Techniker mit der Abschlusszeit beendet – wie früher bei der eigenständigen Prüfung.
  *  Echte Aufträge bleiben unberührt (andere Phasen laufen weiter, fertig meldet der Auftrag selbst). */
@@ -90,6 +100,14 @@ export function internerAuftragFertig(id) {
   if (offen.length) return false;
   const st = F.listen().auftragstatus.at(-1);
   speichere('auftrag', au.id, { ...V.offeneSchliessen(au, jetzt().slice(11, 16)), pausiert: false, status: st, verlauf: [...(au.verlauf || []), { stand: st, zeit: jetztIso(), von: S.benutzer?.name || '' }] });
+  return true;
+}
+/** Gegenstück (30.12.2026): Wird ein abgebrochener Vorgang fortgesetzt, öffnet sich der interne Auftrag wieder, den der Abbruch geschlossen hat */
+export function internerAuftragOeffnen(id) {
+  const v = hol(id), au = v?.auftrag ? hol(v.auftrag) : null;
+  if (!au?.intern || au.archiv || !F.auftragFertig(au) || !F.darf(1)) return false;
+  const st = F.listen().auftragstatus[0];
+  speichere('auftrag', au.id, { status: st, verlauf: [...(au.verlauf || []), { stand: st, zeit: jetztIso(), von: S.benutzer?.name || '' }] });
   return true;
 }
 /** Pausieren: schließt den offenen Eintrag des eigenen Technikers von heute. Am Auftrag: fehlen für heute Stunden, fragt ein Dialog. */
@@ -141,7 +159,7 @@ export function zeitenTabelle(v, buchungen, art = 'auftrag', nurLesen = false, p
   };
   // Teil F (19.12.2026): aus Zeiten vor Ort Stunden erstellen – gezählt wird am ganzen Auftrag, auch wenn die Tabelle auf einen Schritt gefiltert ist
   const fehlt = ed && art === 'auftrag' && buchungen && hol(v.id) ? V.stundenVorschlaege(hol(v.id), liste('buchung', b => b.auftrag === v.id && !b.weg), gleich).length : 0;
-  return `<div class="karte" id="vo-zeiten-karte"><div class="titelzeile"><h3>Zeiten vor Ort</h3>${fehlt ? `<button type="button" class="b klein" data-a="voStundenAus" data-id="${esc(v.id)}" title="Für Tage ohne Stundenbuchung Stunden aus der Zeit vor Ort vorschlagen">Stunden übernehmen (${fehlt})</button>` : ''}</div>${anleitungLink('bedienung-zeiten')}<table class="liste eng vo-zeiten"><thead><tr><th>Datum</th><th>Beginn</th><th>Ende</th><th>Dauer</th><th>Stunden erfasst</th><th>Techniker</th>${phasen ? '<th>Schritt</th>' : ''}<th></th></tr></thead><tbody>${Z.map(zeile).join('')}</tbody>
+  return `<div class="karte" id="vo-zeiten-karte"><div class="titelzeile"><h3>Zeiten vor Ort</h3>${anleitungLink('bedienung-zeiten')}${fehlt ? `<button type="button" class="b klein" data-a="voStundenAus" data-id="${esc(v.id)}" title="Für Tage ohne Stundenbuchung Stunden aus der Zeit vor Ort vorschlagen">Stunden übernehmen (${fehlt})</button>` : ''}</div><table class="liste eng vo-zeiten"><thead><tr><th>Datum</th><th>Beginn</th><th>Ende</th><th>Dauer</th><th>Stunden erfasst</th><th>Techniker</th>${phasen ? '<th>Schritt</th>' : ''}<th></th></tr></thead><tbody>${Z.map(zeile).join('')}</tbody>
     <tfoot><tr><td colspan="${phasen ? 8 : 7}"><b>Summe ${hm(sm.minuten)}</b> · erfasst ${buchungen ? komma(erfasst, 2) + ' h' : '–'}</td></tr></tfoot></table></div>`;
 }
 /** Tabelle für einen Vorgang oder Auftrag: Einträge und Stundenbuchungen am Ziel (Prüfung im Auftrag → die des Auftrags) */
@@ -177,7 +195,7 @@ A.voStundenAus = async el => {
 A.voBearb = async el => {
   const { art, id, e } = el.dataset, r = hol(id), E = r && V.eintraege(r).find(x => x.id === e); if (!E) return;
   const knoepfe = '<button type="button" class="b" data-zu>Abbrechen</button><button class="b" value="loeschen" data-vo-loeschen>Eintrag löschen</button><button class="b primaer" value="ok">Speichern</button>';
-  const erg = await dialog('Zeit vor Ort bearbeiten', `<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['von', 'Beginn', 'zeit', { pflicht: true }], ['bis', 'Ende', 'zeit', { hilfe: 'leer = läuft noch' }], ['techniker', 'Techniker', 'liste', { werte: F.techniker, pflicht: true }]], E, 'vz-')}</div>`, {
+  const erg = await dialog('Zeit vor Ort bearbeiten', `<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['von', 'Beginn', 'zeit', { pflicht: true }], ['bis', 'Ende', 'zeit', { optional: 'leer: läuft noch' }], ['techniker', 'Techniker', 'liste', { werte: F.techniker, pflicht: true }]], E, 'vz-')}</div>`, {
     knoepfe, beiOk: d => {
       pflicht(d); const x = lesen(d), f = x.von === E.von && x.bis === (E.bis || '') ? '' : AG.zeitraumFehler(x.von, x.bis); if (f) throw new Error(`${f} Über Mitternacht bitte zwei Einträge.`);
       if (AG.inZukunft(x.datum, heute())) throw new Error('Das Datum darf nicht in der Zukunft liegen.');

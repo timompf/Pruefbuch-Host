@@ -14,7 +14,7 @@ const AM_AUFTRAG = ['zeiten', 'material', 'aufgaben', 'notizen', 'bemerkungen'];
 const PRUEFART = { inbetriebnahme: 'ibn', meldertausch: 'meldertausch', wartung: 'wartung', inspektion: 'inspektion', 'anlagenänderung': 'aenderung' };
 export const ABSCHNITT_NAMEN = {
   ueberblick: 'Angaben', bericht: 'Bericht', checkliste: 'Checkliste', aufgaben: 'Aufgaben', zeiten: 'Zeiten', material: 'Material', dokumente: 'Dokumente',
-  notizen: 'Notizen', maengel: 'Mängel', plaene: 'Pläne', anlage: 'Anlage', pruefung: 'Melder', pruefpunkte: 'Prüfpunkte',
+  notizen: 'Notizen', maengel: 'Mängel', plaene: 'Pläne', anlage: 'Anlagendaten erfassen', pruefung: 'Melder prüfen', pruefpunkte: 'Prüfpunkte',
   schallmessung: 'Schallmessung', dokumentation: 'Dokumentation', schritte: 'Prüfschritte', abschluss: 'Abschluss',
 };
 // „bericht“ ist bei Einsätzen der Einsatzbericht mit Unterschrift und Abschluss (Protokoll), bei IBN/Meldertausch der Abschluss – er bleibt in der Phase.
@@ -30,17 +30,19 @@ export const ABSCHNITTE = {
   aufschaltung: mitCheck(EINSATZ),      // 29.12.2026: zur Feuerwehr (Checkliste mit TAB) oder zur NSL
   uebergabe: mitCheck(EINSATZ),
   unterweisung: mitCheck(ohne(EINSATZ, 'maengel')),
-  // Teil F (19.12.2026): Reihenfolge wie die Arbeit vor Ort – Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht; der Rest unter „Mehr“
+  // Teil F (19.12.2026): Reihenfolge wie die Arbeit vor Ort – Angaben · Anlagendaten erfassen · Prüfpunkte · Melder prüfen · Schallmessung · Mängel · Checkliste · Bericht; der Rest unter „Mehr“
   ibn: ['ueberblick', 'anlage', 'pruefpunkte', 'pruefung', 'schallmessung', 'maengel', 'bericht', 'plaene', 'dokumentation'],
   meldertausch: ['ueberblick', 'anlage', 'pruefung', 'dokumente', 'maengel', 'bericht'],
   wartung: WARTUNG, inspektion: WARTUNG,
   aenderung: ['ueberblick', 'anlage', 'dokumente', 'abschluss'],   // Lastenheft 16.12. (1.0): Anlagenänderung
 };
 /** Hauptabschnitte je Phasenart (Spec 2026-12-11, B2); der Rest steht unter „Mehr“ */
-const EINSATZ_HAUPT = ['bericht', 'dokumente'];
+// 30.12.2026: überall gleich – oben die Arbeit samt Mängeln und Abschluss, unter dem Strich nur Pläne und Dokumente
+const EINSATZ_HAUPT = ['bericht', 'maengel'];
 export const HAUPT = { errichtung: ['ueberblick', ...EINSATZ_HAUPT], stoerung: EINSATZ_HAUPT, instandsetzung: EINSATZ_HAUPT, abnahme: EINSATZ_HAUPT, sv: EINSATZ_HAUPT,
-  unterweisung: ['checkliste', 'bericht', 'dokumente'], uebergabe: ['checkliste', 'bericht', 'dokumente'], aufschaltung: ['checkliste', 'bericht', 'dokumente'],
-  ibn: ['ueberblick', 'anlage', 'pruefpunkte', 'pruefung', 'schallmessung', 'maengel', 'bericht'], meldertausch: ['ueberblick', 'anlage', 'pruefung', 'bericht'],
+  unterweisung: ['checkliste', 'bericht'], uebergabe: ['checkliste', 'maengel', 'bericht'], aufschaltung: ['checkliste', 'maengel', 'bericht'],
+  ibn: ['ueberblick', 'anlage', 'pruefpunkte', 'pruefung', 'schallmessung', 'maengel', 'bericht'], meldertausch: ['ueberblick', 'anlage', 'pruefung', 'maengel', 'bericht'],
+  aenderung: ['ueberblick', 'anlage', 'abschluss'],
   wartung: ['schritte', 'maengel', 'abschluss'], inspektion: ['schritte', 'maengel', 'abschluss'] };
 /** Abschnitte einer Phasenart in Haupt- und Mehr-Abschnitte teilen */
 export function teilen(art) {
@@ -54,21 +56,25 @@ export function phasenArt(v, quelle) {
 }
 const datumVon = v => v.datum || (v.tage || [])[0] || (v.jahr ? `${v.jahr}-01-01` : '');
 /** Phasen eines Auftrags; vorgaenge = [{ quelle: 'einsatz'|'pruefung', ...Datensatz }] */
-export function phasenDesAuftrags(auftragId, vorgaenge) {
+/** anlagen { ids, name(id) }: Bei mehreren Anlagen wird je Anlage gezählt, und jede Phase trägt die Kennung ihrer Anlage (ort) für Listen ohne diese Gliederung (30.12.2026) */
+export function phasenDesAuftrags(auftragId, vorgaenge, anlagen = null) {
   if (!auftragId) return [];
   const L = (vorgaenge || []).filter(v => v && v.auftrag === auftragId && !v.geloescht)
     .map(v => ({ id: v.id, quelle: v.quelle, art: phasenArt(v, v.quelle), titel: v.titel || '', datum: datumVon(v), status: v.status || '', techniker: v.techniker || '', anlage: v.anlage || '' }))
     .sort((a, b) => a.datum.localeCompare(b.datum) || String(a.id).localeCompare(String(b.id)));
   // gezählt wird je Name – so bekommen Abnahme und frühere SV-Begleitung (beide „Begleitung Sachverständigenabnahme“) eigene Nummern (Teil F, 19.12.2026)
-  const n = {}; for (const p of L) { const k = PHASENARTEN[p.art] || p.art; p.nr = n[k] = (n[k] || 0) + 1; }
+  const je = !!anlagen && new Set([...anlagen.ids, ...L.map(p => p.anlage)].filter(Boolean)).size > 1;
+  const n = {}; for (const p of L) { const k = (PHASENARTEN[p.art] || p.art) + (je ? '|' + p.anlage : ''); if (je && p.anlage) p.ort = anlagen.name(p.anlage); p.nr = n[k] = (n[k] || 0) + 1; }
   return L;
 }
 export const reiterName = p => (PHASENARTEN[p.art] || p.art) + (p.nr > 1 ? ' ' + p.nr : '');
+/** Name in Listen, die nicht nach Anlagen gegliedert sind: mit Kennung der Anlage, wenn der Auftrag mehrere hat */
+export const listenName = p => reiterName(p) + (p.ort ? ` · ${p.ort}` : '');
 /** Lastenheft 16.12.2026 (1.0b): Link auf einen Vorgang – immer die Auftragsansicht; ohne Auftrag der Rahmen „Vorgang ohne Auftrag“ (#/auftrag/-/…) */
 export const vorgangLink = v => `#/auftrag/${v?.auftrag || '-'}/phase-${v?.id || ''}`;
 /** Alter Link auf einen Vorgang → Phasenreiter seines Auftrags (null: eigene Seite bleibt) */
 export const zielRoute = v => v && v.auftrag && v.id ? `#/auftrag/${v.auftrag}/phase-${v.id}` : null;
-const REITER = ['uebersicht', 'bericht', 'zeiten', 'material', 'aufgaben', 'anlagen', 'dokumente', 'termine', 'plaene', 'notizen', 'gesamt'];
+const REITER = ['uebersicht', 'bericht', 'zeiten', 'material', 'aufgaben', 'anlagen', 'dokumente', 'termine', 'plaene', 'notizen', 'anhaenge', 'gesamt'];
 /** Route `#/auftrag/<id>/<reiter>[/<abschnitt>]` zerlegen */
 export function auftragRoute(id, reiter = '', abschnitt = '') {
   if (/^schritt-[A-Za-z0-9_\-]{1,64}$/.test(reiter)) return { reiter, abschnitt: '', schritt: reiter.slice(8) };      // Schritt ohne eigenen Vorgang (Auftragskette Stufe 1)

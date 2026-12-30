@@ -3,10 +3,13 @@ import { werteNach } from './listenwahl.js';
 import { zustandSchluessel, gefahrErkannt } from './bedienung.js';
 import { folgenHtml } from './folgen.js';
 import { markeHtml } from './konfliktmarke.js';
+import { kennzeichnen, optMarke } from './optional.js';
+export { kennzeichnen, optMarke };
 /** Aktionen der Oberfläche: data-a="name" (Klick), data-c (Änderung), data-i (Eingabe) → A.name(element, ereignis) */
 export const A = {};
 /** von app.js gesetzt: aktuelle Seite neu zeichnen */
-export const UI = { neuZeichnen: () => {} };
+// dialogHinweis: Zeile über dem Inhalt der Dialoge, z. B. welcher Anhang gerade ausgewertet wird; neuZeichnenBald: wartet, bis niemand mehr in ein Feld tippt
+export const UI = { neuZeichnen: () => {}, neuZeichnenBald: () => {}, dialogHinweis: '' };
 export const $ = (s, w = document) => w.querySelector(s);
 export const $$ = (s, w = document) => [...w.querySelectorAll(s)];
 /** wie esc(), Zeilenumbrüche bleiben sichtbar – für Notizen, Bemerkungen und andere Texte mit mehreren Zeilen */
@@ -71,10 +74,13 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
     const d = document.createElement('dialog');
     d.className = 'dlg' + (breit ? ' breit' : ''); const tid = 'dlg-titel-' + (++DLG_NR); d.setAttribute('aria-labelledby', tid);
     d.innerHTML = `<form method="dialog" novalidate><header><h2 id="${tid}">${esc(titel)}</h2>${schliessbar ? '<button type="button" class="x" aria-label="Schließen" data-zu>×</button>' : ''}</header>
-      <div class="dlg-inhalt">${inhalt}</div><p class="fehler" aria-live="polite"></p>
+      <div class="dlg-inhalt">${UI.dialogHinweis ? `<p class="mut klein dlg-lauf">${esc(UI.dialogHinweis)}</p>` : ''}${inhalt}</div><p class="fehler" aria-live="polite"></p>
       <footer>${knoepfe ?? `${abbrechen ? `<button type="button" class="b" data-zu>${esc(abbrechen)}</button>` : ''}<button class="b primaer" value="ok">${esc(okText)}</button>`}</footer></form>`;
+    const hilfe = d.querySelector('.dlg-inhalt>.anleitung-zeile'); if (hilfe) d.querySelector('header h2').after(hilfe);      // „Hilfe“ steht rechts neben dem Titel (30.12.2026)
     document.body.append(d); offen.push(d);
-    const fertig = v => { offen = offen.filter(x => x !== d); d.close(); d.remove(); res(v); };
+    // Aus einem Menü „⋯“ geöffnet: Der Eintrag ist beim Schließen verborgen, der Fokus ginge verloren – zurück auf „⋯“ (30.12.2026)
+    const menue = document.activeElement?.closest?.('details.mehr')?.querySelector('summary');
+    const fertig = v => { offen = offen.filter(x => x !== d); d.close(); d.remove(); if (menue?.isConnected && (document.activeElement === document.body || !document.activeElement?.checkVisibility?.())) menue.focus({ preventScroll: true }); res(v); };
     d.addEventListener('cancel', e => { e.preventDefault(); if (schliessbar) fertig(null); });
     d.addEventListener('click', e => { if (e.target.closest('[data-zu]')) fertig(null); });
     d.querySelector('form').addEventListener('submit', async e => {
@@ -97,6 +103,7 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
       else if (!istGefahr && okKnopf && t.tagName === 'INPUT' && !/^(button|submit|reset|file)$/.test(t.type)) { e.preventDefault(); d.querySelector('form').requestSubmit(okKnopf); }
     });
     d.setAttribute('tabindex', '-1');
+    kennzeichnen(d.querySelector('.dlg-inhalt'));
     d.showModal();
     // erstes (29.12.2026): beim Neuanlegen am PC gleich ins erste Feld
     const start = istGefahr ? d.querySelector('footer [data-zu]') : (erstes && matchMedia('(hover:hover) and (pointer:fine)').matches && d.querySelector(erstes)) || okKnopf;
@@ -217,7 +224,7 @@ const nachAbgleich = e => {
   const el = e.target; if (!el?.dataset?.k) return;
   const box = el.closest('dialog') || el.closest('.raster') || document;
   for (const f of box.querySelectorAll(`input[data-nach="${el.dataset.k}"]`)) {
-    const lid = f.getAttribute('list'), n = NACH.get(lid), dl = lid && document.getElementById(lid);
+    const lid = f.dataset.liste, n = NACH.get(lid), dl = lid && document.getElementById(lid);
     if (n && dl) dl.innerHTML = werteNach(n.G, el.value, n.form).map(x => `<option value="${esc(x)}">`).join('');
   }
 };
@@ -254,38 +261,16 @@ if (typeof document !== 'undefined') document.addEventListener('click', e => {
   if (plus) { const m = plus.closest('[data-mehrfach]'); plus.insertAdjacentHTML('beforebegin', mfEintrag('', m.dataset.max, m.dataset.platz, m.dataset.name)); plus.previousElementSibling.querySelector('input').focus(); }
   else if (weg) { const m = weg.closest('[data-mehrfach]'), E = m.querySelectorAll('.mf-eintrag'); if (E.length > 1) weg.closest('.mf-eintrag').remove(); else weg.closest('.mf-eintrag').querySelector('input').value = ''; m.querySelector('input')?.focus(); }
 });
-// ---------- Lastenheft 16.12.2026 (2.2, C2): Combobox – Eingabefeld mit Vorschlägen (Teiltreffer, ohne Groß-/Kleinschreibung), Pfeiltasten und Enter,
-// freier Text bleibt erlaubt. Kein <datalist> (sieht am Handy uneinheitlich aus). Enter bei offener Liste wählt und löst den Dialog nicht aus.
+// ---------- Textfelder mit Vorschlägen (Lastenheft 16.12.2026, 2.2; vereinheitlicht 30.12.2026): Anzeige und Tasten in feldliste.js, Regeln in vorschlagsliste.js.
+// Freier Text bleibt erlaubt. Nie list="…": Das zeigt die Liste des Browsers, die sich nicht gestalten lässt.
+const FELD_ROLLE = 'autocomplete="off" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false"';
+/** Attribute eines <input>, dessen Vorschläge im <datalist id="lid"> stehen; trenner: mehrere Angaben in einem Feld (z. B. „;“ bei Mailadressen) */
+export const listenAttr = (lid, trenner = '') => `data-liste="${esc(lid)}"${trenner ? ` data-trenner="${esc(trenner)}"` : ''} ${FELD_ROLLE}`;
+/** Feld mit festen Werten (Prüfergebnis, Dokumentkopf): Enter nimmt gleich den ersten Treffer */
 export function combobox(name, werte, wert = '', { id = '', max = 120, platz = '' } = {}) {
-  const i = id || 'cb-' + name;
-  return `<div class="combobox"><input id="${esc(i)}" data-k="${esc(name)}" value="${esc(wert)}" maxlength="${max}" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="${esc(i)}-liste"
-    data-cb='${esc(JSON.stringify(werte || []))}' ${platz ? `placeholder="${esc(platz)}"` : ''}><ul class="cb-liste" id="${esc(i)}-liste" role="listbox" hidden></ul></div>`;
+  return `<div class="combobox"><input id="${esc(id || 'cb-' + name)}" data-k="${esc(name)}" value="${esc(wert)}" maxlength="${max}" ${FELD_ROLLE}
+    data-cb='${esc(JSON.stringify(werte || []))}' ${platz ? `placeholder="${esc(platz)}"` : ''}></div>`;
 }
-const cbNorm = s => String(s ?? '').toLowerCase().replace(/[\s.]+/g, '');
-const cbFeld = t => t && t.matches?.('input[data-cb]') ? t : null;
-function cbZeigen(inp, alle = false) {
-  const L = (() => { try { return JSON.parse(inp.dataset.cb); } catch { return []; } })(), s = inp.value.trim().toLowerCase(), n = cbNorm(inp.value);
-  const W = alle || !s ? L : L.filter(w => w.toLowerCase().includes(s) || (n && cbNorm(w).includes(n)));
-  const ul = inp.parentElement.querySelector('.cb-liste'); if (!ul) return;
-  ul.innerHTML = W.map((w, k) => `<li role="option" id="${esc(inp.id)}-o${k}" data-wert="${esc(w)}">${esc(w)}</li>`).join('');
-  ul.hidden = !W.length; inp.setAttribute('aria-expanded', W.length ? 'true' : 'false'); inp.removeAttribute('aria-activedescendant');
-}
-function cbZu(inp) { const ul = inp?.parentElement?.querySelector('.cb-liste'); if (ul) ul.hidden = true; inp?.setAttribute('aria-expanded', 'false'); }
-function cbWaehlen(inp, w) { inp.value = w; cbZu(inp); inp.dispatchEvent(new Event('change', { bubbles: true })); }
-document.addEventListener('focusin', e => { const f = cbFeld(e.target); if (f) cbZeigen(f, true); });
-document.addEventListener('input', e => { const f = cbFeld(e.target); if (f) cbZeigen(f); });
-document.addEventListener('focusout', e => { const f = cbFeld(e.target); if (f) setTimeout(() => { if (document.activeElement !== f) cbZu(f); }, 150); });
-document.addEventListener('mousedown', e => { const li = e.target.closest?.('.cb-liste li'); if (!li) return; e.preventDefault(); cbWaehlen(li.closest('.combobox').querySelector('input[data-cb]'), li.dataset.wert); });
-document.addEventListener('keydown', e => {
-  const f = cbFeld(e.target); if (!f) return;
-  const ul = f.parentElement.querySelector('.cb-liste'), offen = ul && !ul.hidden, L = offen ? [...ul.children] : [], akt = L.findIndex(x => x.classList.contains('aktiv'));
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault(); if (!offen) { cbZeigen(f, true); return; }
-    const n = (akt + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length; L.forEach((x, k) => x.classList.toggle('aktiv', k === n)); f.setAttribute('aria-activedescendant', L[n].id); L[n].scrollIntoView({ block: 'nearest' });
-  } else if (e.key === 'Enter' && offen && L.length && !e.ctrlKey && !e.metaKey) {
-    e.preventDefault(); e.stopPropagation(); cbWaehlen(f, (L[akt] || L[0]).dataset.wert);   // erster Vorschlag, wenn keiner markiert ist
-  } else if (e.key === 'Escape' && offen) { e.preventDefault(); e.stopPropagation(); cbZu(f); }
-}, true);
 /** Offene Konflikte (Datensatz → Feld → Konflikte) für die Marke „⚠“ an Feldern (21.12.2026); gesetzt von konfliktui.js */
 let KONFLIKTE = new Map();
 export const konflikteSetzen = m => { KONFLIKTE = m instanceof Map ? m : new Map(); };
@@ -297,7 +282,7 @@ export function felder(liste, werte = {}, praefix = 'f-') {
   const ds = werte && werte._v !== undefined && typeof werte.id === 'string' ? werte.id : '';
   return liste.map(([k, name, art = 'text', opt = {}]) => {
     const km = ds ? konfliktMarke(ds, k, name) : '', fuer = km ? ` for="${praefix + k}"` : '';   // for: die Beschriftung bleibt beim Feld, nicht beim Knopf der Marke
-    const v = werte[k] ?? opt.std ?? '', id = praefix + k, pf = opt.pflicht ? ' required' : '', ro = opt.nurLesen ? ' disabled' : '';
+    const v = werte[k] ?? opt.std ?? '', altleer = !!opt.altleer && !String(v).trim(), id = praefix + k, pf = opt.pflicht && !altleer ? ' required' : opt.stern ? ' aria-required="true"' : '', ro = opt.nurLesen ? ' disabled' : '';
     const hilfe = opt.hilfe ? `<small class="mut">${esc(opt.hilfe)}</small>` : '';
     const breit = art === 'textlang' || opt.breit ? ' breit' : '';
     if (art === 'mehrfach') {   // Liste 13.12.2026: mehrere Einträge als einzelne Felder mit ＋ / × statt einer durch Komma getrennten Liste; lesen() liefert string[]
@@ -322,13 +307,13 @@ export function felder(liste, werte = {}, praefix = 'f-') {
       const lid = id + '-l', nach = opt.nach;   // nach = { feld, gruppen, form? }: Werte abhängig vom Feld „feld“ (z. B. Typen des gewählten Herstellers)
       let W = typeof opt.werte === 'function' ? opt.werte() : opt.werte || [];
       if (nach) { const G = typeof nach.gruppen === 'function' ? nach.gruppen() : nach.gruppen; NACH.set(lid, { G, form: nach.form }); W = werteNach(G, werte[nach.feld], nach.form); }
-      feld = `<input id="${id}" data-k="${k}" list="${lid}" value="${esc(v)}" maxlength="${opt.max || 200}"${nach ? ` data-nach="${esc(nach.feld)}"` : ''}${pf}${ro}><datalist id="${lid}">${W.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+      feld = `<input id="${id}" data-k="${k}" ${listenAttr(lid)} value="${esc(v)}" maxlength="${opt.max || 200}"${nach ? ` data-nach="${esc(nach.feld)}"` : ''}${pf}${ro}><datalist id="${lid}">${W.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
     } else {
       const typ = { zahl: 'text', datum: 'date', zeit: 'time', email: 'email', tel: 'tel' }[art] || 'text';
       const im = art === 'zahl' ? ' inputmode="decimal"' : '';
       feld = `<input id="${id}" data-k="${k}" type="${typ}"${im} value="${esc(v)}" maxlength="${opt.max || 200}"${pf}${ro}${opt.platz ? ` placeholder="${esc(opt.platz)}"` : ''}>`;
     }
-    return `<label class="feld${breit}"${fuer}><span>${esc(name)}${opt.pflicht ? ' *' : ''}${km}</span>${feld}${hilfe}</label>`;
+    return `<label class="feld${breit}"${fuer}><span>${esc(name)}${altleer ? optMarke('fehlt noch') : opt.pflicht || opt.stern ? ' *' : opt.optional ? optMarke(opt.optional) : ''}${km}</span>${feld}${hilfe}</label>`;   // pflicht = „*“ · altleer = ältere Datensätze ohne Wert bleiben speicherbar · optional = true oder Text („leer: …“); ohne Zusatz = sollte ausgefüllt werden; Nebensächliches kennzeichnet optional.js (30.12.2026)
   }).join('');
 }
 /** Bemerkungsfeld in einer Zeile oder Tabelle: eine Zeile hoch, Enter macht einen Umbruch, wächst mit dem Text (taWachs; attr: fertige Attribute, wert: Text) */
@@ -345,8 +330,14 @@ export function lesen(bereich) {
   for (const m of $$('[data-mehrfach]', bereich)) o[m.dataset.mehrfach] = $$('input', m).map(i => i.value.trim()).filter(Boolean);
   return o;
 }
+/** Feld als fehlerhaft kennzeichnen (sichtbar und für Vorleseprogramme), bis es geändert wird */
+export function feldFalsch(el) {
+  el.setAttribute('aria-invalid', 'true');
+  const weg = () => { el.removeAttribute('aria-invalid'); el.removeEventListener('input', weg); el.removeEventListener('change', weg); };
+  el.addEventListener('input', weg); el.addEventListener('change', weg);
+}
 export function pflicht(bereich) {
-  for (const el of $$('[required]', bereich)) if (!el.value.trim()) { el.focus(); throw new Error(`Bitte „${el.closest('label')?.querySelector('span')?.textContent.replace(' *', '') || 'Pflichtfeld'}“ ausfüllen.`); }
+  for (const el of $$('[required]', bereich)) if (!el.value.trim()) { feldFalsch(el); el.focus(); throw new Error(`Bitte „${el.closest('label,.feld')?.querySelector('span')?.textContent.replace(' *', '') || 'Pflichtfeld'}“ ausfüllen.`); }
 }
 
 // ---------- SHA-256 (für Prüfreihenfolge und Offline-Anmeldung; läuft auch ohne https)
@@ -445,8 +436,8 @@ export function btListe() { try { return window.SBAndroid?.btGeraete ? JSON.pars
 /** Auswahlfeld für den PC; fehlt die Berechtigung „Geräte in der Nähe“, wird sie erfragt und die Liste danach neu aufgebaut */
 export function btAuswahl(id, gewaehlt = '') {
   const l = btListe(); if (!l) return '';
-  if (l.fehler === 'berechtigung') return `<span id="${id}-ber">Die App braucht dafür die Berechtigung „Geräte in der Nähe“. <button type="button" class="b mini" data-a="btBerechtigung">Erlauben</button></span>`;
-  if (l.fehler) return `<span class="fehler">${esc(l.fehler)}</span> <button type="button" class="b mini" data-a="btEinst">Bluetooth-Einstellungen</button>`;
+  if (l.fehler === 'berechtigung') return `<span id="${id}-ber">Die App braucht dafür die Berechtigung „Geräte in der Nähe“. <button type="button" class="b mini imtext" data-a="btBerechtigung">Erlauben</button></span>`;
+  if (l.fehler) return `<span class="fehler">${esc(l.fehler)}</span> <button type="button" class="b mini imtext" data-a="btEinst">Bluetooth-Einstellungen</button>`;
   return `<select id="${id}" aria-label="PC für Bluetooth"><option value="">– PC wählen –</option>${l.geraete.map(d => `<option value="${esc(d.adresse)}" ${d.adresse === gewaehlt ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select> <button type="button" class="b mini" data-a="btEinst">PC fehlt? Bluetooth-Einstellungen</button>`;
 }
 export const btGewaehlt = id => { const el = $('#' + id); return el?.value ? { adresse: el.value, name: el.selectedOptions[0].textContent, kanal: parseInt($('#' + id + '-kanal')?.value, 10) || 22 } : null; };
@@ -469,3 +460,11 @@ function leistenRichten() {
   }
 }
 new MutationObserver(leistenRichten).observe(document.documentElement, { childList: true, subtree: true });
+
+/** Lesezugriff in einem laufenden Vorgang (30.12.2026): Felder gesperrt, Knöpfe zum Ändern weg. Es bleibt nur, was etwas zeigt; der Server lehnt Änderungen ohnehin ab */
+const ZEIGT = ['wkZeigen', 'mxDetails', 'prSgAuf', 'iaReiter', 'ckDruck', 'prProtokollAuf', 'ibProtokollAuf', 'ibZurueckziehen', 'dokOeffnen'];
+export function nurLesen(w) {
+  if (!w) return;
+  w.querySelectorAll('input,select,textarea,button.mz').forEach(x => { x.disabled = true; });
+  w.querySelectorAll('[data-a]:not(.mz)').forEach(x => { if (!ZEIGT.includes(x.dataset.a)) x.remove(); });
+}

@@ -14,8 +14,10 @@ Aufgaben:
 Start:  python server.py               (Einstellungen in einstellungen.json)
         python server.py --admin       (Administrator anlegen oder Passwort zurücksetzen)
 """
+import base64
 import collections
 import datetime
+import gzip
 import hashlib
 import hmac
 import json
@@ -28,6 +30,7 @@ import shutil
 import socket
 import sqlite3
 import ssl
+import stat
 import sys
 import threading
 import time
@@ -36,14 +39,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-VERSION = "1.32.1"
+VERSION = "1.33.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
+import termine as TE  # noqa: E402  Arbeiten eines Termins, Verknüpfung mit Aufträgen (30.12.2026)
 import notdienst as ND  # noqa: E402  Notdienst: wirksamer Dienst, Prüfungen (27.12.2026)
+import geraetespeicher as GS  # noqa: E402  Speicher auf dem Gerät: Regeln (30.12.2026)
+import loeschen as LOE  # noqa: E402  Löschen im laufenden Auftrag, Papierkorb (30.12.2026)
 import listen as LI  # noqa: E402  Listenfelder je Id zusammenführen (P2.2)
 import phasen as PHS  # noqa: E402  Auftrag mit Phasen (1.9.0)
 import revision2 as R2  # noqa: E402  zweiter Abschluss wird Revision (P4)
+import anmeldeschutz as AS  # noqa: E402  Wartezeiten nach Fehlversuchen, bekannte Browser (30.12.2026)
+import passwortregeln as PWR  # noqa: E402  Regeln für neue Passwörter (30.12.2026)
+import protokoll as PK  # noqa: E402  Serverprotokoll: Bereiche, Fristen, Suche (30.12.2026)
 
 EINST = os.path.join(BASIS, "einstellungen.json")
 STANDARD = {
@@ -60,6 +69,8 @@ STANDARD = {
     "ghostscript": "",             # Pfad zu Ghostscript für „PDF verkleinern“ bei Plänen (leer = selbst suchen)
     "container": False, "aussen_adresse": "", "aussen_port": 0, "aussen_https_port": 0,   # setzt docker/start.py: Adresse und Ports, unter denen Geräte den Container erreichen
     "mail_takt_min": 5,            # so oft versucht der Server, wartende Mails aus dem Postausgang zu senden
+    "passwortregeln": "streng",    # neue Passwörter: „streng“ = 12 Zeichen, keine häufigen, kein eigener Name; „einfach“ = 8 Zeichen
+    "wartezeit_kopf": 30,          # Sekunden: so lange wartet der Server auf Anfragezeile und Kopfzeilen (auch im Leerlauf einer offenen Verbindung)
 }
 ROLLEN = ["Benutzer", "Monteur", "Techniker", "Projektleiter", "Administrator"]
 # Stufe der Rolle (Schreib-/Löschrechte je Datensatzart). Der Monteur (20.12.2026) steht auf der Stufe des Technikers;
@@ -79,32 +90,42 @@ SCHREIBEN = {
     "terminserie": 1,                 # Regel einer Terminserie; Vorkommen sind Termine (1.9.0)
     "einstellung": 3,
     "stammvorschlag": 1,              # Änderungsvorschläge zu Kunden-, Objekt- und Anlagendaten (21.12.2026), bestätigt von jemandem mit dem Stammdaten-Recht
+    "loeschantrag": 1,                # „Löschung beantragen“ bei fremden Anhängen und Dokumenten (30.12.2026), siehe loeschantrag_pruefen
     "notdienst": 2,                   # Notdienst, Grundplan (27.12.2026): Schreiben nach dem Recht „notdienst“ (VERW_SCHREIBEN), sehen dürfen alle
     "notdiensttausch": 1,             # Tausch, Übernahme, Vertretung: Anfrage und Antwort der Techniker (notdiensttausch_pruefen)
     "person": 2,                      # Technikerverwaltung: Personen (Name, Schreibweisen, Zusammenführung), ohne Anlagenbezug wie `wiki` (Liste 14.12.2026)
 }
 IMPORTPROTOKOLL = "importlog"         # Einstellung „Importprotokoll“: schreibt schon der Projektleiter (Import ab Projektleiter), löschen nur der Administrator
 LOESCHEN = {"kunde": 2, "objekt": 2, "anlage": 2, "pruefung": 2, "mangel": 2, "wiki": 2, "klaerung": 2, "einstellung": 3,
-           "buchung": 1, "lieferschein": 1, "plan": 2, "marker": 1, "messpunkt": 1, "dokument": 2, "aufgabe": 1, "terminserie": 1, "person": 3}   # Mängel werden als „gelöscht“ vermerkt, nicht entfernt
+           "buchung": 1, "lieferschein": 1, "plan": 2, "marker": 1, "messpunkt": 1, "dokument": 2, "aufgabe": 1, "terminserie": 1, "person": 3, "loeschantrag": 3}   # Mängel werden als „gelöscht“ vermerkt, nicht entfernt
 ARTEN = set(SCHREIBEN)
 ID_OK = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 FELD_OK = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")     # keine internen Felder mit „_“ am Anfang
 ENDUNGEN = {"jpg", "jpeg", "png", "gif", "webp", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv",
-            "dwg", "dxf", "zip", "msg", "eml", "odt", "ods", "rtf", "xml", "log", "mdb", "svg"}
-KATEGORIEN = ["Plan", "Feuerwehrlaufkarten", "Steuermatrix", "Brandschutzkonzept", "TAB", "Datenblatt", "Programmierung", "Prüfbericht", "Protokoll", "Foto", "Angebot", "Vertrag", "Unterschrift", "Lieferschein", "Dokumentation", "Vorlage", "Sonstiges"]
+            "dwg", "dxf", "zip", "msg", "eml", "odt", "ods", "rtf", "xml", "log", "mdb", "svg", "json"}
+KATEGORIEN = ["Plan", "Feuerwehrlaufkarten", "Steuermatrix", "Brandschutzkonzept", "TAB", "Datenblatt", "Programmierung", "Prüfbericht", "Protokoll", "Foto", "Angebot", "Vertrag", "Unterschrift", "Lieferschein", "Dokumentation", "Vorlage",
+              "Blockschaltbild", "Meldegruppenverzeichnis", "Lautsprecherverzeichnis", "Zentralendatei", "Sonstiges"]
+ANHANG_META = ("ausgewertet", "ziel", "ganzerAuftrag")      # zusätzliche Angaben zu einer Datei: Anhänge im Auftrag (30.12.2026)
 # feste Inhaltstypen: unter Windows liefert mimetypes je nach Registry z. B. „text/plain“ für .js – dann lädt der Browser die Module nicht
+# Antworten in Textform gehen gepackt (gzip) an Aufrufer, die das annehmen: Abgleich und Oberfläche brauchen dann einen Bruchteil der Datenmenge
+PACK_AB = 1024
+PACK_TYPEN = {"application/json", "text/html", "text/javascript", "text/css", "text/plain", "image/svg+xml", "application/manifest+json"}
+STATISCH = {}          # Datei der Oberfläche -> (Änderungszeit, Größe, ETag, Inhalt, gepackt): nicht bei jedem Aufruf neu lesen und packen
 TYPEN_WEB = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
              ".webmanifest": "application/manifest+json; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8",
              ".wasm": "application/wasm", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
 INLINE = {"pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "gif": "image/gif",
           "webp": "image/webp", "txt": "text/plain; charset=utf-8", "csv": "text/plain; charset=utf-8"}
 
+import archiv as AR       # noqa: E402  Regeln des Archivs (30.12.2026)
 import partner as P       # noqa: E402  Abgleich App ↔ Laptop ohne Server (seit 21.12.2026)
 import kopplung as K      # noqa: E402  Kopplung von Geräten (Einmal-Code, Gerätebindung, Abgleich Gerät ↔ Server)
 import tresor as T        # noqa: E402  Verschlüsselung der Daten auf Geräten
+import mailgeheim as MG   # noqa: E402  Kennwort des Mail-Kontos am Server verschlüsselt ablegen (30.12.2026)
 import aktualisierung as UPD  # noqa: E402  neue Versionen: Unterschrift prüfen, laden (28.12.2026)
 import zipupdate as ZU      # noqa: E402  Update im ZIP-Ordner (28.12.2026)
 import geraetupdate as GU   # noqa: E402  Updates auf Laptops (29.12.2026)
+import archivdienst as AD   # noqa: E402  Archiv für Gelöschtes, endgültiges Löschen (30.12.2026)
 import btbruecke           # noqa: E402  Bluetooth-Brücke (Kennzeichnung der Anfragen über Bluetooth)
 
 cfg = {}
@@ -114,6 +135,97 @@ schreib_sperre = threading.Lock()        # Abgleich-Schreibvorgänge nacheinande
 sicherung_sperre = threading.Lock()
 versuche = {}                             # (ip, login) -> [Anzahl, gesperrt_bis]
 versuche_sperre = threading.Lock()
+VERSUCHE_MAX = 20000                      # so viele Einträge höchstens; darüber entfallen alle ohne laufende Sperre
+WARTEZEIT_INHALT, WARTEZEIT_SENDEN = 300, 3600     # Sekunden: Pause beim Empfang des Inhalts; Dauer einer Antwort (große Dateien über langsame Leitungen)
+BLIND = {"salz": "p6$" + secrets.token_hex(16), "je_minute": 20, "zaehler": {}}      # Rechenzeit für unbekannte Anmeldenamen (siehe blind_rechnen)
+
+
+def versuch_beginnen(key):
+    """Fehlversuche je (Adresse, Anmeldename): fünf, dann eine Minute Sperre. Der Versuch zählt beim Beginn. Ein Erfolg nimmt den Eintrag
+    heraus (versuch_gelungen), ein Abbruch ohne Passwortprüfung zählt nicht (versuch_zurueck). → True, wenn mit diesem Versuch die Sperre beginnt"""
+    with versuche_sperre:
+        jetzt_ = time.time()
+        n, bis = versuche.get(key, (0, 0))
+        if bis > jetzt_:
+            raise Fehler(429, "Zu viele Fehlversuche. Bitte in einer Minute erneut versuchen.")
+        if len(versuche) > VERSUCHE_MAX:
+            for k in [k for k, v in versuche.items() if v[1] <= jetzt_]:
+                del versuche[k]
+        versuche[key] = (0, jetzt_ + 60) if n + 1 >= 5 else (n + 1, 0)
+        return n + 1 >= 5
+
+
+def versuch_gelungen(key):
+    with versuche_sperre:
+        versuche.pop(key, None)
+
+
+def versuch_zurueck(key):
+    with versuche_sperre:
+        n, bis = versuche.get(key, (0, 0))
+        n = 4 if bis else n - 1
+        if n > 0:
+            versuche[key] = (n, 0)
+        else:
+            versuche.pop(key, None)
+
+
+SCHUTZ = None                              # Anmeldeschutz des Servers (lib/anmeldeschutz.py); auf Geräten zählt versuch_beginnen
+
+
+def dauer_text(sek):
+    m = max(1, -(-int(sek) // 60))
+    return "%d Stunden" % -(-m // 60) if m > 90 else "1 Minute" if m == 1 else "%d Minuten" % m
+
+
+def schutz_beginnen(h, login, konto=None, **k):
+    """Darf jetzt ein Passwort geprüft werden? h: Anfrage, konto: Zeile des Kontos oder None → Versuch, sonst 429 mit der Restzeit"""
+    adresse, lokal = h.anmelde_adresse()
+    try:
+        return SCHUTZ.beginnen(login, adresse, konto=konto["id"] if konto else "", lokal=lokal, **k)
+    except AS.Warten as w:
+        if w.neu:
+            sperre_protokollieren(konto)
+        if w.art == "gesperrt":
+            t = "Zu viele Fehlversuche für diesen Anmeldenamen. Anmelden geht an einem Browser, an dem du schon angemeldet warst, nach Freigabe durch einen Administrator oder in %s." % dauer_text(w.sekunden)
+        else:
+            t = "Zu viele Fehlversuche%s. Bitte in %s erneut versuchen." % (" von diesem Anschluss" if w.art == "adresse" else "", dauer_text(w.sekunden))
+        raise Fehler(429, t, {"warten": w.sekunden, "art": w.art})
+
+
+def sperre_protokollieren(konto):
+    if konto and konto["aktiv"]:
+        verlauf(konto["name"], "Anmeldung für unbekannte Browser gesperrt", "%d Fehlversuche in 24 Stunden, gesperrt bis zur Freigabe, längstens 24 Stunden" % AS.SPERRE_AB, "anmeldung")
+
+
+def schutz_falsch(v, login, adresse, konto=None, art=""):
+    """Falsches Passwort am Server: zählen, protokollieren, ab 50 in 24 Stunden unbekannte Browser sperren."""
+    e = v.falsch()
+    fehlversuch(login, adresse, konto, e["wartet"], art)
+    if e["stufe"] == 4:
+        sperre_protokollieren(konto)
+
+
+def passwort_pruefen(pw, login="", name=""):
+    """Regeln für ein neues Passwort; am eigenständigen Gerät nur die einfachen."""
+    t = PWR.fehler(pw, login, name, streng=not cfg.get("geraet") and cfg.get("passwortregeln") != "einfach")
+    if t:
+        raise Fehler(400, t)
+
+
+def blind_rechnen(ip, pw):
+    """Unbekannter Anmeldename: dieselbe Rechenzeit wie bei einem bekannten. Je Adresse höchstens BLIND[je_minute] Mal in der Minute."""
+    with versuche_sperre:
+        z = BLIND["zaehler"]
+        if len(z) > 5000:
+            z.clear()
+        n, seit = z.get(ip, (0, 0))
+        if time.time() - seit > 60:
+            n, seit = 0, time.time()
+        z[ip] = (n + 1, seit)
+    if n < BLIND["je_minute"]:
+        pw_hash(pw, BLIND["salz"])
+    return False
 
 
 # ---------------------------------------------------------------- Einstellungen
@@ -167,6 +279,8 @@ def db():
         if cfg.get("geraet"):
             d.execute("PRAGMA secure_delete=ON")     # gelöschte Inhalte (Schlüsselpakete, Sitzungen) werden überschrieben
             K.funktionen(d)          # ver- und entschlüsseln in den Sichten (siehe kopplung.sichten)
+        else:
+            d.execute("PRAGMA secure_delete=FAST")   # ersetzte Fassungen nicht im freien Platz der Seiten stehen lassen (endgültiges Löschen, archivdienst.py)
         lokal.db = d
     return d
 
@@ -175,6 +289,8 @@ def db_start():
     os.makedirs(pfad(cfg["daten"]), exist_ok=True)
     for u in ("dateien", "sicherung", "postausgang"):
         os.makedirs(os.path.join(pfad(cfg["daten"]), u), exist_ok=True)
+    global SCHUTZ
+    SCHUTZ = None if cfg.get("geraet") else AS.Schutz(os.path.join(pfad(cfg["daten"]), "anmeldeschutz.db"))
     d = db()
     if cfg.get("geraet"):
         K.schema_geraet(d, SCHEMA + K.SCHEMA + P.SCHEMA)
@@ -199,6 +315,10 @@ def db_start():
         d.execute("ALTER TABLE sitzungen ADD COLUMN loeschen INTEGER NOT NULL DEFAULT 0")   # 1 = Gerät soll beim nächsten Kontakt seine Daten löschen
     if cfg.get("geraet"):
         K.sichten(d)
+    else:
+        PK.spalten(d)            # Serverprotokoll: Bereich, Adresse, Änderungen (30.12.2026); Geräte behalten ihren kurzen Verlauf
+        mail_pw_umstellen(d)
+        AD.start(d)
     sicht_ausloeser(d)
 
 
@@ -213,11 +333,176 @@ def naechste_seq(d):
     return n
 
 
-def verlauf(wer, aktion, ziel=""):
+def verlauf(wer, aktion, ziel="", bereich=None, adresse="", aend=None):
+    """Eintrag ins Serverprotokoll (lib/protokoll.py); ohne Bereich ergibt er sich aus dem Text. aend: [[Bezeichnung, vorher, nachher], …].
+    Nie Passwörter, Schlüssel oder Codes übergeben. Auf einem Gerät: kurzer eigener Verlauf."""
     try:
-        db().execute("INSERT INTO verlauf(zeit,wer,aktion,ziel) VALUES(?,?,?,?)", (jetzt(), wer, aktion, ziel[:300]))
+        if cfg.get("geraet"):
+            db().execute("INSERT INTO verlauf(zeit,wer,aktion,ziel) VALUES(?,?,?,?)", (jetzt(), wer, aktion, ziel[:300]))
+        else:
+            PK.schreiben(db(), jetzt(), wer, aktion, ziel, bereich, adresse, aend)
     except sqlite3.Error:
         pass
+
+
+FEHLVERSUCHE = PK.Fehlversuche()
+
+
+def fehlversuch(name, adresse, konto=None, wartet=0, art=""):
+    """Fehlgeschlagene Anmeldung am Server mit eingetipptem Namen und Adresse; wartet: mit diesem Versuch begann eine Wartezeit (Sekunden)."""
+    if cfg.get("geraet"):
+        return
+    ziel = "Konto von %s%s" % (konto["name"], "" if konto["aktiv"] else " (nicht aktiv)") if konto else "kein Konto mit diesem Namen"
+    try:
+        FEHLVERSUCHE.melden(db(), jetzt(), name, adresse, ziel, art, bool(konto))
+        if wartet:
+            FEHLVERSUCHE.melden(db(), jetzt(), name, adresse, "%s Wartezeit; %s" % (dauer_text(wartet), ziel), "gesperrt", bool(konto))
+    except sqlite3.Error:
+        pass
+
+
+# ---------------------------------------------------------------- Kennwort des Mail-Kontos (am Server verschlüsselt, siehe lib/mailgeheim.py)
+MAIL_PW_NEU = "Das Kennwort des E-Mail-Kontos ist auf diesem Server nicht mehr lesbar (zum Beispiel nach einem Umzug auf einen anderen Rechner). Bitte unter Einstellungen › Mein Konto › E-Mail neu eintragen."
+
+
+def mail_pw_ein(benutzer, klar):
+    """Kennwort → Wert für kontomail.pw. Auf einem Gerät verschlüsselt die Sicht der Tabelle (Schlüssel des Geräts)."""
+    if cfg.get("geraet") or not klar:
+        return klar or ""
+    return MG.ein(MG.schluessel(pfad(cfg["daten"]), anlegen=True), benutzer, klar)
+
+
+def mail_pw_aus(benutzer, wert):
+    """Wert aus kontomail.pw → Kennwort; None, wenn es sich am Server nicht mehr lesen lässt (dann: neu eintragen)"""
+    if cfg.get("geraet") or not wert:
+        return wert or ""
+    return MG.aus(MG.schluessel(pfad(cfg["daten"])), benutzer, wert)
+
+
+MAIL_ALLGEMEIN = "@allgemein"          # Zeile in kontomail: das allgemeine Postfach, das der Administrator einstellt (30.12.2026)
+
+
+def mail_allgemein(d):
+    """Allgemeines Postfach → (Einstellungen, gespeichertes Kennwort) oder (None, None), wenn keines eingetragen ist"""
+    import post
+    if cfg.get("geraet"):       # gekoppeltes Gerät: kennt nur Adresse und Name (vom Server beim Abgleich); gesendet wird über den Server
+        c = _json(meta("hub_mail_allgemein"), {})
+        return (dict(c, ueber_server=True), None) if c.get("absender") else (None, None)
+    r = d.execute("SELECT d,pw FROM kontomail WHERE benutzer=?", (MAIL_ALLGEMEIN,)).fetchone()
+    c = _json(r["d"], {}) if r else {}
+    return (c, r["pw"]) if post.bereit(c) else (None, None)
+
+
+def mail_abschicken(c, an, kopie, betreff, text, anh, bcc=()):
+    """Eine Mail hinausgeben: über den Ausgangsserver aus c oder, auf einem gekoppelten Gerät mit allgemeinem Postfach, über den Server
+    (das Kennwort des Postfachs bleibt dort). post.MailFehler(netz=True), wenn Ausgangsserver bzw. Server gerade nicht erreichbar sind."""
+    import post
+    if not c.get("ueber_server"):
+        return post.senden_roh(c, an, kopie, betreff, text, anh, bcc)
+    try:
+        K.anfrage("POST", "/api/hub/mail", {"an": an, "kopie": kopie, "betreff": betreff, "text": text, "eigene": c.get("eigene") or "", "antwort_an": c.get("antwort_an") or "",
+                                            "absender_name": c.get("absender_name") or "", "anhaenge": [[n, mime, base64.b64encode(b).decode("ascii")] for n, mime, b in anh]}, timeout=120)
+    except K.Netz:
+        raise post.MailFehler("Der Server ist gerade nicht erreichbar; das allgemeine Postfach sendet über ihn.", netz=True)
+    except K.HostFehler as e:
+        raise post.MailFehler(e.text, netz=bool(e.extra.get("netz")))
+
+
+def mail_vom_geraet(d, ich, x):
+    """Mail eines gekoppelten Geräts über das allgemeine Postfach senden (lib/kopplung.py, /api/hub/mail). x wie in mail_abschicken."""
+    import post
+    if not darf_taetig(ich, "mail"):
+        raise Fehler(403, "Der Mail-Versand ist für dich nicht freigegeben.")
+    allg, apw = mail_allgemein(d)
+    if not allg:
+        raise Fehler(409, "Am Server ist kein allgemeines Postfach mehr eingestellt. Bitte abgleichen und den eigenen Ausgangsserver verwenden.")
+    pw = mail_pw_aus(MAIL_ALLGEMEIN, apw)
+    if pw is None and allg.get("benutzer"):
+        raise Fehler(409, "Das Kennwort des allgemeinen Postfachs ist am Server nicht mehr lesbar. Bitte den Administrator, es neu einzutragen.")
+    try:
+        an, kopie = post.adressen(x.get("an")), post.adressen(x.get("kopie"))
+        eigene, antwort = (post.adressen(x.get("eigene")) + [""])[0], (post.adressen(x.get("antwort_an")) + [""])[0]
+    except ValueError as e:
+        raise Fehler(400, str(e))
+    betreff, text = str(x.get("betreff") or "").strip()[:200], str(x.get("text") or "")[:TEXT_MAX]
+    if not an or not betreff:
+        raise Fehler(400, "Empfänger und Betreff fehlen.")
+    anh = []
+    try:
+        for n, mime, b in (x.get("anhaenge") or [])[:50]:
+            anh.append((str(n)[:200], str(mime)[:100], base64.b64decode(b, validate=True)))
+    except (TypeError, ValueError):
+        raise Fehler(400, "Ungültiger Anhang.")
+    if sum(len(b) for _, _, b in anh) > 30 * 1048576:
+        raise Fehler(413, "Die Anhänge sind zusammen größer als 30 MB.")
+    c = dict(allg, pw=pw or "", absender_name=str(x.get("absender_name") or "").strip()[:100] or allg.get("absender_name") or "", antwort_an=antwort or eigene)
+    try:
+        post.senden_roh(c, an, kopie, betreff, text, anh, [eigene] if eigene else [])
+    except post.MailFehler as e:
+        raise Fehler(503 if e.netz else 502, e.text, {"netz": bool(e.netz)})
+    verlauf(ich["name"], "Mail gesendet", mail_ziel(betreff, an + kopie))
+    return {"ok": True}
+
+
+def mail_wirksam(d, benutzer):
+    """Womit die Mails dieses Benutzers hinausgehen → (Einstellungen mit pw und bcc, Fehlertext oder '').
+    Mit allgemeinem Postfach: dessen Server, Adresse und Kennwort; vom Benutzer kommen Name, Signatur, Antwortadresse und die eigene
+    Adresse (Blindkopie jeder Mail, Antwortadresse). Ohne: der eigene Ausgangsserver des Benutzers, wie bisher."""
+    import post
+    r = d.execute("SELECT d,pw FROM kontomail WHERE benutzer=?", (benutzer,)).fetchone()
+    eigen = _json(r["d"], {}) if r else {}
+    allg, apw = mail_allgemein(d)
+    if allg:
+        c = dict(allg, absender_name=eigen.get("absender_name") or allg.get("absender_name") or "", signatur=eigen.get("signatur") or "",
+                 antwort_an=eigen.get("antwort_an") or eigen.get("absender") or "", eigene=eigen.get("absender") or "", allgemein=True)
+        c["bcc"] = [c["eigene"]] if c["eigene"] else []
+        if c.get("ueber_server"):
+            return dict(c, server="", pw=""), ""
+        pw, wessen = mail_pw_aus(MAIL_ALLGEMEIN, apw), "Das Kennwort des allgemeinen Postfachs ist am Server nicht mehr lesbar. Bitte den Administrator, es unter Einstellungen › Server & Sicherung › Mail-Postfach neu einzutragen."
+    else:
+        c = dict(eigen, eigene=eigen.get("absender") or "", allgemein=False)
+        c["bcc"] = [c["eigene"]] if c.get("kopie_an_mich") and c["eigene"] else []
+        if not post.bereit(c):
+            return c, "Bitte zuerst unter Einstellungen › Mein Konto › E-Mail den eigenen Ausgangsserver eintragen."
+        pw, wessen = mail_pw_aus(benutzer, r["pw"]), MAIL_PW_NEU
+    if pw is None and not c.get("benutzer"):
+        pw = ""                 # ohne Anmeldung am Ausgangsserver wird es nicht gebraucht
+    c["pw"] = pw or ""
+    return c, (wessen if pw is None else "")
+
+
+def mail_pw_umstellen(d):
+    """Einträge im früheren Format (bis Version 1.32.1) beim Start in das neue bringen; der alte Inhalt wird überschrieben."""
+    rows = d.execute("SELECT benutzer, pw FROM kontomail WHERE pw IS NOT NULL AND pw<>'' AND substr(pw,1,?)<>?", (len(MG.VOR), MG.VOR)).fetchall()
+    if not rows:
+        return
+    d.execute("PRAGMA secure_delete=ON")
+    d.execute("BEGIN IMMEDIATE")
+    try:
+        for r in rows:
+            d.execute("UPDATE kontomail SET pw=? WHERE benutzer=?", (mail_pw_ein(r["benutzer"], r["pw"]), r["benutzer"]))
+        d.execute("COMMIT")
+    except BaseException:
+        d.execute("ROLLBACK")
+        raise
+    d.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    d.execute("PRAGMA secure_delete=OFF")
+    log.info("E-Mail-Einstellungen: %d Kennwörter verschlüsselt abgelegt", len(rows))
+
+
+def abmeldung_server(name, anzahl, grund):
+    """Der Server beendet Anmeldungen einer Person (Konto deaktiviert, Passwort neu, abgelaufen …)."""
+    if anzahl > 0 and not cfg.get("geraet"):
+        verlauf(name, "Abmeldung durch den Server", "%s (%s)" % (grund, "1 Anmeldung" if anzahl == 1 else "%d Anmeldungen" % anzahl))
+
+
+def anmeldungen(d, bid):
+    return d.execute("SELECT COUNT(*) FROM sitzungen WHERE benutzer=? AND ablauf>?", (bid, time.time())).fetchone()[0]
+
+
+def protokoll_fristen():
+    w = {a: meta("protokoll_" + a) for a in PK.STANDARD}
+    return {a: int(w[a]) if w[a].isdigit() and PK.frist_ok(a, int(w[a])) else PK.STANDARD[a] for a in w}
 
 
 # ---------------------------------------------------------------- Passwörter
@@ -241,6 +526,8 @@ def pw_setzen(d, bid, pw, wechseln):
     salz = "p6$" + secrets.token_hex(16)
     d.execute("UPDATE benutzer SET salz=?, hash=?, wechseln=?, geaendert=?, pw_stand=pw_stand+1 WHERE id=?", (salz, pw_hash(pw, salz), 1 if wechseln else 0, jetzt(), bid))
     d.execute("DELETE FROM sitzungen WHERE benutzer=?", (bid,))   # alte Anmeldungen enden
+    if SCHUTZ:
+        SCHUTZ.browser_vergessen(bid)
     if cfg.get("geraet"):
         K.konto_merken(bid, pw)        # Gerät: Schlüssel der Daten auch mit dem neuen Passwort einpacken
 
@@ -303,7 +590,8 @@ VERW_RECHTE = {"loeschen": "Kunden, Objekte, Anlagen und Prüfungen löschen", "
                "kataloge": "Auswahllisten, Anlagentypen, Fristen, Checklisten und Import-Begriffe pflegen", "dateien": "alle Fotos, Dateien, Pläne, Mängel und Ereignisse löschen",
                "personen": "Technikerliste pflegen (anlegen, ändern, zusammenführen)", "geraete": "Geräte koppeln und gekoppelte Geräte verwalten",
                "sicherung": "Datensicherung, Export und Import eines anderen Servicebuchs", "buchen": "an allen Aufträgen Stunden und Material buchen",
-               "notdienst": "Notdienst vergeben, übliche Dauer und Arbeitszeiten einstellen"}
+               "notdienst": "Notdienst vergeben, übliche Dauer und Arbeitszeiten einstellen",
+               "protokoll": "Serverprotokoll ansehen"}
 VERW_PL = ["loeschen", "import", "wiki", "kopplung", "dateien", "personen", "buchen", "notdienst"]           # Auslieferung Projektleiter: was vorher ab Projektleiter ging
 VERW_SCHREIBEN = {"klaerung": "import", "wiki": "wiki", "notdienst": "notdienst"}                                       # Schreiben dieser Arten: Recht statt Stufe Projektleiter
 VERW_LOESCHEN = {"kunde": "loeschen", "objekt": "loeschen", "anlage": "loeschen", "pruefung": "loeschen", "klaerung": "import", "wiki": "wiki",
@@ -313,26 +601,32 @@ VERW_LOESCHEN = {"kunde": "loeschen", "objekt": "loeschen", "anlage": "loeschen"
 EINST_VERW = {"listen": "kataloge", "katalog": "kataloge", "checklisten": "kataloge", "importvorlagen": "kataloge", "tabzuordnung": "kataloge",
               "wikikat": "wiki", "technikerverschieden": "personen", "notdienst": "notdienst", IMPORTPROTOKOLL: "import"}
 VORGABEN_VERW = {"akkuJahre": "kataloge", "ohneKomp": "kataloge", "lebensdauer": "kataloge", "pruefergebnisse": "kataloge",
-                 "umfang": "geraete", "vorschauTage": "geraete", "sperrfristTage": "geraete"}
+                 "umfang": "geraete", "vorschauTage": "geraete", "sperrfristTage": "geraete",
+                 "speicherApp": "geraete", "speicherLaptop": "geraete", "speicherLaufend": "geraete", "papierkorbTage": "sicherung"}
 # Termine planen je Rolle bzw. Konto (rollenrechte[Rolle].termine, rechte.termine); sehen dürfen alle
 TERMINE = {"alle": "alle Termine planen", "eigene": "nur eigene Termine planen", "keine": "keine Termine planen"}
+# Inbetriebnahme abschließen (30.12.2026): selbst oder als Anfrage an den Projektleiter; ab Projektleiter immer selbst
+ABSCHLUSS = {"selbst": "Inbetriebnahme selbst abschließen", "anfrage": "Abschluss der Inbetriebnahme beim Projektleiter anfragen"}
 # Eigene Fotos selbst löschen: Stunden nach dem Hochladen (0 = nie), je Rolle bzw. Konto (fotofrist); mit Recht „dateien“ jederzeit alle
 FOTOFRIST_STD = [0, 1, 4, 24, 72, 168]
 FOTOFRIST_VORGABE = 24
+# Im laufenden Auftrag Anhänge und Dokumente löschen (30.12.2026), je Rolle bzw. Konto (anhaenge); ohne Wert: alle mit dem Recht „dateien“, sonst eigene
+ANHAENGE = ("alle", "eigene", "keine")
 # Sperrfrist je Rolle (rollenrechte[Rolle].sperrfrist) und Konto (rechte.sperrfrist) in Tagen, 0 = unbegrenzt; ohne Wert gilt die allgemeine Vorgabe
 SPERRFRIST_TAGE = [0, 1, 3, 7, 14, 30, 60, 90]
 ROLLEN_VORGABE = {
-    "Benutzer": {"taetig": ["mail"], "selbst": [], "stamm": [], "dok": [], "verw": [], "termine": "keine"},
+    "Benutzer": {"taetig": ["mail"], "selbst": [], "stamm": [], "dok": [], "verw": [], "termine": "keine", "abschluss": "anfrage"},
     "Monteur": {"taetig": ["wartung", "inspektion", "meldertausch", "stoerung", "instandsetzung", "maengel", "mail"], "selbst": ["wartung", "inspektion"], "stamm": ["vorschlag"],
-                "dok": [k for k, v in DOK_RECHTE.items() if v <= 1], "verw": [], "termine": "eigene"},
+                "dok": [k for k, v in DOK_RECHTE.items() if v <= 1], "verw": [], "termine": "eigene", "abschluss": "anfrage"},
     "Techniker": {"taetig": [t for t in TAETIGKEITEN if t != "auftraege"], "selbst": ["wartung", "inspektion", "meldertausch", "stoerung", "aenderung"],
                   "stamm": list(STAMM_RECHTE) + ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 1], "verw": [],
-                  "termine": "eigene"},
+                  "termine": "eigene", "abschluss": "selbst"},
     "Projektleiter": {"taetig": list(TAETIGKEITEN), "selbst": list(VORGAENGE), "stamm": list(STAMM_RECHTE) + ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 2], "verw": list(VERW_PL),
-                      "termine": "alle"},
+                      "termine": "alle", "abschluss": "selbst"},
 }
 # Automatisch abmelden nach Minuten ohne Eingabe (21.12.2026): je Rolle (rollenrechte[Rolle].abmelden) und je Konto (rechte.abmelden); 0 = keine Vorgabe.
-# Das Abmelden selbst übernimmt die Oberfläche (web/js/app.js); die Vorgabe ist eine Obergrenze für die Wahl auf dem Gerät.
+# Die Oberfläche meldet nach dieser Zeit ohne Eingabe ab (web/js/app.js); die Vorgabe ist eine Obergrenze für die Wahl auf dem Gerät.
+# Der Server beendet eine Sitzung außerdem selbst, wenn sie so lange keinen Kontakt hatte (30.12.2026, siehe ich()) – etwa nach geschlossenem Browser.
 ABMELDEN_MIN = [0, 5, 15, 30, 60, 120, 240, 480]
 # Anlagendaten im Sinn des Stammdaten-Rechts: was „Anlage bearbeiten“, „Vertragskunde“ und „Objekt der Anlage“ ändern. Die Technik (Meldegruppen,
 # Netzteile, Steuergruppen, Ringe, Firmware, Schnittstelle …) pflegen Prüfung, Inbetriebnahme und Einsätze mit – sie bleibt frei.
@@ -456,7 +750,10 @@ def auftrag_fertig_regel(d):
                 _KATALOG_STATUS[pf] = []
         l = _KATALOG_STATUS[pf]
     letzter = l[-1] if l else None
-    return lambda x: bool(x.get("archiv")) or (letzter is not None and x.get("status") == letzter) or str(x.get("status") or "").lower() == "abgeschlossen"
+    def fertig(x):
+        return bool(x.get("archiv")) or (letzter is not None and x.get("status") == letzter) or str(x.get("status") or "").lower() == "abgeschlossen"
+    fertig.stand = letzter or "abgeschlossen"      # damit wird ein Auftrag fertig (wie F.listen().auftragstatus.at(-1))
+    return fertig
 
 
 # ---------------------------------------------------------------- Zwischenspeicher für sicht()/sicht_filter() (P1.3 vom 15.12.2026)
@@ -516,6 +813,8 @@ class _Verbindung(sqlite3.Connection):
         if type(sql) is str and sql.lstrip()[:8].upper() == "ROLLBACK":
             sicht_leeren()
             try:
+                if not self.in_transaction:      # SQLite hat schon selbst zurückgerollt (z. B. Datenträger voll): der eigentliche Fehler soll sichtbar bleiben
+                    return None
                 return super().execute(sql, *a)
             finally:
                 sicht_leeren()
@@ -597,12 +896,12 @@ def _sicht_rechnen(d, ich, geraet=None):
     if zug or gz:
         tage = int(vorgaben_server(d).get("vorschauTage") or 14)
         von, bis = (datetime.date.today() - datetime.timedelta(days=7)).isoformat(), (datetime.date.today() + datetime.timedelta(days=tage)).isoformat()
-        for r in d.execute("SELECT anlage,d FROM daten WHERE art IN ('termin','pruefung') AND weg=0 AND anlage IS NOT NULL"):
+        for r in d.execute("SELECT art,anlage,d FROM daten WHERE art IN ('termin','pruefung') AND weg=0 AND anlage IS NOT NULL"):
             x = _json(r["d"], {})
             tech = x.get("techniker")
             techs = tech if isinstance(tech, list) else [tech]
-            if any(isinstance(t, str) and ST.schluessel(t) in namen for t in techs) and (x.get("status") == "laufend" or von <= str(x.get("datum") or "") <= bis):
-                nahe.add(r["anlage"])
+            if any(isinstance(t, str) and ST.schluessel(t) in namen for t in techs) and (x.get("status") == "laufend" or x.get("datum") and str(x["datum"]) <= bis and max(str(x["datum"]), str(x.get("bisDatum") or "")) >= von):   # mehrtägig: bis zum letzten Tag
+                nahe |= TE.alle_anlagen(x) if r["art"] == "termin" else {r["anlage"]}
         # offene Aufträge und offene Einsätze mit mir als Techniker (Spec C, Abschluss-Review): ihre Anlagen gehören dazu, unabhängig vom Datum
         mein = lambda t: isinstance(t, str) and ST.schluessel(t) in namen
         fertig = auftrag_fertig_regel(d)
@@ -781,7 +1080,7 @@ def dok_pruefen(alt, felder, ich):
                 raise Fehler(400, "Die Unterschrift „%s“ passt nicht zum Stand des Dokuments (inzwischen geändert). Bitte neu unterschreiben." % k[3:])
 
 
-TECHNIKER_VORSILBEN_AUFTRAG = ("vo_", "be_", "no_")
+TECHNIKER_VORSILBEN_AUFTRAG = ("vo_", "be_", "no_")      # dw_<id> (gelöschtes Protokoll) setzt nur der Server
 TECHNIKER_FELDER_AUFTRAG = ("pausiert", "gemeldet", "dokuRev")
 
 
@@ -849,7 +1148,8 @@ def stamm_pruefen(art, felder, alt=None):
         raise Fehler(400, "Ungültiger Kunde.")
     if art == "einstellung":   # Darstellung je Konto (22.12.2026): b_<Konto> = {modus, farbe, form, aufbau}, sonst nichts
         for k, v in felder.items():
-            if k.startswith("b_") and v is not None and not (isinstance(v, dict) and set(v) <= {"modus", "farbe", "form", "aufbau"} and all(isinstance(x, str) and re.match(r"^[a-z]{0,20}$", x) for x in v.values())):
+            if k.startswith("b_") and v is not None and not (isinstance(v, dict) and set(v) <= {"modus", "farbe", "form", "aufbau"} and all(isinstance(x, str) and re.match(r"^[a-z]{0,20}$", x) for x in v.values())) \
+                    and not (isinstance(v, dict) and set(v) <= {"tage", "laufend"} and GS.tage_ok(v.get("tage")) and isinstance(v.get("laufend", True), bool)):      # Speicher auf den Geräten (30.12.2026)
                 raise Fehler(400, "Ungültige Darstellung.")
     if art == "person":   # Technikerverwaltung (B3): Name, Schreibweisen, Konto, Zusammenführung
         al = felder.get("aliase")
@@ -876,9 +1176,15 @@ def stamm_pruefen(art, felder, alt=None):
                 raise Fehler(400, "Ungültiger Schritt (Art, Position, Vorgang).")
             if k.startswith("at_") and not zuweisung_gueltig(k, v):
                 raise Fehler(400, "Ungültige Zuweisung der Techniker einer Anlage.")
-        t = felder.get("techniker")      # mehrere Techniker (29.12.2026): Text oder Liste von Namen
+    if art == "termin":
+        for k, v in felder.items():
+            if (k.startswith("vk_") or k == "anlagen") and not TE.gueltig(k, v):
+                raise Fehler(400, "Ungültige Arbeit am Termin.")
+    if art in ("auftrag", "termin", "terminserie"):
+        t = felder.get("techniker")      # mehrere Techniker (29.12.2026, am Termin 30.12.2026): Text oder Liste von Namen
         if isinstance(t, (dict, bool)) or (isinstance(t, list) and not namensliste_ok(t)):
             raise Fehler(400, "Ungültige Technikerliste (höchstens %d Namen)." % MAX_TECHNIKER)
+    if art == "auftrag":
         if felder.get("hauptzustaendig") is not None and (not isinstance(felder["hauptzustaendig"], str) or len(felder["hauptzustaendig"]) > 200):
             raise Fehler(400, "Ungültiger Hauptzuständiger.")
         for k in ("gemeldet", "zurueck"):
@@ -971,6 +1277,18 @@ def _abmelden_ok(m):
     return isinstance(m, int) and not isinstance(m, bool) and m in ABMELDEN_MIN
 
 
+def abmelden_min(ich):
+    """Vorgabe „Automatisch abmelden“ in Minuten für ein Konto: eigener Wert (rechte.abmelden, auch 0 = „ohne Vorgabe“), sonst der Wert der Rolle; 0 = keine.
+    Dieselbe Regel wie abmeldenVorgabe in web/js/rollenrechte.js."""
+    k = _json(ich["rechte"], {}).get("abmelden")
+    return k if _abmelden_ok(k) else rollen_vorgabe(ich["rolle"])["abmelden"]
+
+
+def abmelden_text(m):
+    """„15 Minuten“, „1 Stunde“, „2 Stunden“ – wie abmeldenText in web/js/rollenrechte.js"""
+    return "%d Minuten" % m if m < 60 else ("1 Stunde" if m == 60 else "%d Stunden" % (m // 60))
+
+
 def taetig_ergaenzen(tl):
     """Listen von vor dem 23.12.2026 kennen Störung, Meldertausch und Anlagenänderung nicht: sie folgen den Tätigkeiten, unter denen sie bis dahin
     liefen („einsaetze“: Rechte aus Version 1.3). Wie taetigErgaenzen in web/js/rollenrechte.js."""
@@ -995,9 +1313,9 @@ def rollen_vorgabe(rolle):
     """Vorgabe der Rolle {taetig, selbst, stamm, dok, abmelden}: eingestellt (Einstellung „rollenrechte“), sonst ROLLEN_VORGABE (abmelden: 0 = keine Vorgabe)."""
     adm = STUFE.get(rolle, 0) >= 3
     v = ROLLEN_VORGABE.get(rolle) or {"taetig": [], "selbst": [], "stamm": [], "dok": list(DOK_RECHTE) if adm else [], "verw": list(VERW_RECHTE) if adm else [],
-                                      "termine": "alle" if adm else "keine"}
+                                      "termine": "alle" if adm else "keine", "abschluss": "selbst" if adm else "anfrage"}
     out = {"taetig": list(v["taetig"]), "selbst": list(v["selbst"]), "stamm": list(v["stamm"]), "dok": list(v["dok"]), "abmelden": 0, "verw": list(v["verw"]), "sperrfrist": None,
-           "termine": v["termine"], "fotofrist": FOTOFRIST_VORGABE}
+           "termine": v["termine"], "fotofrist": FOTOFRIST_VORGABE, "anhaenge": "", "abschluss": v["abschluss"]}
     r = db().execute("SELECT d FROM daten WHERE id='rollenrechte' AND art='einstellung' AND weg=0").fetchone()
     e = _json(r["d"], {}).get(rolle) if r else None
     if isinstance(e, dict):
@@ -1018,6 +1336,10 @@ def rollen_vorgabe(rolle):
             out["termine"] = e["termine"]
         if _foto_ok(e.get("fotofrist")):
             out["fotofrist"] = e["fotofrist"]
+        if e.get("anhaenge") in ANHAENGE:
+            out["anhaenge"] = e["anhaenge"]
+        if STUFE.get(rolle, 0) < 2 and e.get("abschluss") in ABSCHLUSS:
+            out["abschluss"] = e["abschluss"]
     return out
 
 
@@ -1040,10 +1362,27 @@ def termine_recht(ich):
     return k if k in TERMINE else rollen_vorgabe(ich["rolle"])["termine"]
 
 
+def abschluss_recht(ich):
+    """Inbetriebnahme abschließen: "selbst" | "anfrage" – ab Projektleiter immer selbst; sonst Konto (rechte.abschluss) vor Rolle. Wie abschlussRecht in web/js/rollenrechte.js."""
+    if STUFE.get(ich["rolle"], 0) >= 2:
+        return "selbst"
+    k = _json(ich.get("rechte"), {}).get("abschluss")
+    return k if k in ABSCHLUSS else rollen_vorgabe(ich["rolle"])["abschluss"]
+
+
 def fotofrist(ich):
     """Stunden, in denen ein Konto eigene Fotos selbst löschen darf (Konto vor Rolle, 0 = nie)."""
     k = _json(ich.get("rechte"), {}).get("fotofrist")
     return k if _foto_ok(k) else rollen_vorgabe(ich["rolle"])["fotofrist"]
+
+
+def anhaenge_recht(ich, dok=False):
+    """Im laufenden Auftrag löschen: "alle" | "eigene" | "keine" – Konto vor Rolle, ohne Wert alle mit dem Recht „dateien“, bei Dokumenten auch mit „Dokumente löschen“. Wie anhaengeRecht in web/js/rollenrechte.js."""
+    st = STUFE.get(ich["rolle"], 0)
+    if st >= 3 or st < 1:
+        return "alle" if st >= 3 else "keine"
+    k = _json(ich.get("rechte"), {}).get("anhaenge")
+    return k if k in ANHAENGE else rollen_vorgabe(ich["rolle"])["anhaenge"] or ("alle" if darf_verw(ich, "dateien") or (dok and darf_dok(ich, "dok_loeschen")) else "eigene")
 
 
 def _namen(v):
@@ -1123,6 +1462,182 @@ def auftrag_zustaendig(d, ich, aid, nur_vorgaenge=False, ausser=None):
     return False
 
 
+# ---------------------------------------------------------------- Löschen im laufenden Auftrag, Papierkorb (30.12.2026, Regeln in lib/loeschen.py)
+ZU_TEXT = "Der Auftrag ist abgeschlossen. Anhänge und Dokumente lassen sich nicht mehr löschen."
+
+
+def _satz(d, rid):
+    """Datensatz als dict mit id; Gelöschtes nur bei Dokumenten (ihre PDF liegt mit im Papierkorb)."""
+    r = d.execute("SELECT id,art,d,weg FROM daten WHERE id=?", (rid,)).fetchone() if rid and isinstance(rid, str) else None
+    return dict(_json(r["d"], {}), id=r["id"], art_=r["art"]) if r and (not r["weg"] or r["art"] == "dokument") else None
+
+
+def _phasen(d, aid):
+    return [p for p in (_json(r["d"], {}) for r in d.execute("SELECT d FROM daten WHERE art IN ('einsatz','pruefung') AND weg=0")) if p.get("auftrag") == aid]
+
+
+def loesch_stand(d, x):
+    """→ (stand, (auftrag, vorgang)) einer Datei bzw. eines Datensatzes."""
+    ort = LOE.ort_von(x, lambda i: _satz(d, i))
+    return LOE.stand(ort, auftrag_fertig_regel(d), lambda i: _phasen(d, i)), ort
+
+
+def foto_frei(ich, r):
+    """Eigenes Foto innerhalb der Frist (Fotofrist, Stunden nach dem Hochladen)."""
+    h = fotofrist(ich)
+    try:
+        alter = (datetime.datetime.now() - datetime.datetime.fromisoformat(str(r.get("zeit") or "")[:19])).total_seconds() / 3600
+    except ValueError:
+        return False
+    return bool(r.get("kat") == "Foto" and h and r.get("von") == ich["name"] and alter <= h)
+
+
+def loesch_urteil(d, ich, art, x, antrag=None):
+    """Was darf das Konto mit dieser Datei (art „datei“) bzw. diesem Dokument? → 'loeschen' | 'antrag' | 'zu' | ''."""
+    st, ort = loesch_stand(d, x)
+    dok = art == "dokument"
+    eigen = x.get("von") == ich["name"] or (dok and x.get("ersteller") == ich["name"])
+    if antrag is None:
+        antrag = st == "laufend" and eigen and bool(antraege_offen(d, x["id"]))
+    return LOE.urteil(stand=st, stufe=STUFE.get(ich["rolle"], 0), recht=anhaenge_recht(ich, dok), eigen=eigen, antrag=antrag,
+                      pl=bool(st == "laufend" and ort[0] and _namen(ort[0].get("projektleiter")) & meine_namen(d, ich)),
+                      alt=darf_dok(ich, "dok_loeschen") if dok else darf_verw(ich, "dateien") or foto_frei(ich, x))
+
+
+def antraege_offen(d, ziel=None, auftrag=None):
+    """Offene Löschanträge zu einem Eintrag bzw. in einem Auftrag → [(id, Inhalt)]."""
+    L = [(r["id"], _json(r["d"], {})) for r in d.execute("SELECT id,d FROM daten WHERE art='loeschantrag' AND weg=0")]
+    return [(i, x) for i, x in L if x.get("status") == "offen" and (ziel is None or x.get("ziel") == ziel) and (auftrag is None or x.get("auftrag") == auftrag)]
+
+
+def felder_vom_server(d, rid, felder):
+    """Felder eines Datensatzes setzen, ohne sie als Änderung des Geräts vorzumerken: Der Server zieht denselben Schluss selbst."""
+    r = d.execute("SELECT d,fv FROM daten WHERE id=?", (rid,)).fetchone()
+    seq, fv = naechste_seq(d), _json(r["fv"], {})
+    fv.update({k: seq for k in felder})
+    d.execute("UPDATE daten SET d=?, fv=?, v=? WHERE id=?", (json.dumps(dict(_json(r["d"], {}), **felder), ensure_ascii=False), json.dumps(fv), seq, rid))
+
+
+def antraege_schliessen(d, status, wer, ziel=None, auftrag=None):
+    for i, _ in antraege_offen(d, ziel, auftrag):
+        felder_vom_server(d, i, {"status": status, "durch": wer, "erledigt": jetzt()})
+
+
+def loeschantrag_pruefen(d, ich, row, felder, weg):
+    """„Löschung beantragen“: anlegen für einen fremden Anhang im laufenden Auftrag; ablehnen, wer ihn löschen dürfte (Projektleiter, Hochladender);
+    zurückziehen, wer beantragt hat. „angenommen“ und „verfallen“ setzt nur der Server (Löschen bzw. Abschluss). → bereinigte Felder"""
+    alt = _json(row["d"], {}) if row and not row["weg"] else {}
+    if weg:
+        return felder
+    if alt:
+        felder = {k: v for k, v in felder.items() if k in ("status", "antwort")}
+        if alt.get("status") != "offen" or not felder:
+            return {}            # inzwischen entschieden: nichts mehr zu ändern
+    x = dict(alt, **felder)
+    if x.get("ziel_art") not in ("datei", "dokument") or not isinstance(x.get("ziel"), str) or not ID_OK.match(x["ziel"]):
+        raise Fehler(400, "Löschantrag ohne gültiges Ziel.")
+    z = d.execute("SELECT * FROM dateien WHERE id=? AND weg=0", (x["ziel"],)).fetchone() if x["ziel_art"] == "datei" else d.execute("SELECT * FROM daten WHERE id=? AND art='dokument' AND weg=0", (x["ziel"],)).fetchone()
+    if z:
+        z = dict(z) if x["ziel_art"] == "datei" else dict(_json(z["d"], {}), id=z["id"], anlage=z["anlage"])
+        V = sicht(d, ich)
+        if V is not None and z.get("anlage") and z["anlage"] not in V:
+            raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")
+    if not alt:
+        if not z:
+            raise Fehler(409, "Diesen Eintrag gibt es nicht mehr.")
+        u = loesch_urteil(d, ich, x["ziel_art"], z, antrag=False)
+        if u == "zu":
+            raise Fehler(409, ZU_TEXT)
+        if x.get("status") != "offen" or u not in ("antrag", "loeschen"):
+            raise Fehler(403, "Löschungen beantragen ist für dich nicht freigegeben.")
+        au, v = loesch_stand(d, z)[1]
+        return {"ziel": x["ziel"], "ziel_art": x["ziel_art"], "status": "offen", "titel": str(z.get("name") or z.get("titel") or z.get("art") or "Dokument")[:200], "anlage": z.get("anlage") or "",
+                "auftrag": (au or {}).get("id", ""), "vorgang": (v or {}).get("id", ""), "eigner": z.get("von") or z.get("ersteller") or "", "von": ich["name"], "zeit": jetzt(), "grund": str(x.get("grund") or "")[:500]}
+    if x["status"] == "zurueckgezogen" and alt.get("von") == ich["name"]:
+        return {"status": "zurueckgezogen", "erledigt": jetzt()}
+    if x["status"] == "abgelehnt" and (not z or loesch_urteil(d, ich, x["ziel_art"], z, antrag=True) == "loeschen"):
+        return {"status": "abgelehnt", "durch": ich["name"], "erledigt": jetzt(), "antwort": str(x.get("antwort") or "")[:500]}
+    raise Fehler(403, "Über diesen Antrag entscheidet der Projektleiter oder wer den Anhang hochgeladen hat.")
+
+
+def nach_dokument_weg(d, ich, x, wer):
+    """Dokument gelöscht: abgelegte PDF mit in den Papierkorb, fertiges Protokoll am Auftrag vermerken (dw_<id>), offene Anträge schließen."""
+    for r in d.execute("SELECT * FROM dateien WHERE bezug=? AND weg=0", ("dokument:" + x["id"],)).fetchall():
+        datei_weg(d, r, wer)
+    st, (au, _) = loesch_stand(d, x)
+    if x.get("fertig") and x.get("art") in LOE.PROTOKOLL_ARTEN and st == "laufend" and au and not au.get("intern"):
+        felder_vom_server(d, au["id"], {"dw_" + x["id"][:36]: {"art": x["art"], "titel": str(x.get("titel") or "")[:200], "schritt": LOE.schritt_von(x), "zeit": jetzt(), "von": wer}})
+    antraege_schliessen(d, "angenommen", wer, ziel=x["id"])
+
+
+def datei_weg(d, r, wer):
+    d.execute("UPDATE dateien SET weg=1, weg_am=?, meta=? WHERE id=?", (jetzt(), json.dumps(dict(_json(r["meta"], {}), geloeschtVon=wer), ensure_ascii=False), r["id"]))
+
+
+def datei_zurueck(d, r):
+    d.execute("UPDATE dateien SET weg=0, weg_am=NULL, meta=? WHERE id=?", (json.dumps({k: v for k, v in _json(r["meta"], {}).items() if k != "geloeschtVon"}, ensure_ascii=False), r["id"]))
+
+
+def protokolle_fehlen(d, aid, au):
+    if not any(k.startswith("dw_") for k in au):
+        return []
+    P = {r["id"] for r in d.execute("SELECT id,d FROM daten WHERE art IN ('einsatz','pruefung') AND weg=0") if _json(r["d"], {}).get("auftrag") == aid}
+    D = [_json(r["d"], {}) for r in d.execute("SELECT d FROM daten WHERE art='dokument' AND weg=0")]
+    return LOE.fehlende_protokolle(au, [x for x in D if x.get("auftrag") == aid or LOE.schritt_von(x) in P])
+
+
+def papierkorb_tage(d):
+    t = vorgaben_server(d).get("papierkorbTage")
+    return t if t in LOE.PAPIERKORB_TAGE else int(cfg["papierkorb_tage"])
+
+
+def zurueck_darf(d, ich, art, x, geloescht_von):
+    """Wiederherstellen: wer löschen dürfte oder selbst gelöscht hat; nach dem Abschluss mit dem Recht „dateien“."""
+    if STUFE.get(ich["rolle"], 0) < 1:
+        return False
+    u = loesch_urteil(d, ich, art, x)
+    return darf_verw(ich, "dateien") if u == "zu" else u == "loeschen" or geloescht_von == ich["name"]
+
+
+def satz_zurueck_darf(ich, art):
+    """Übrige Einträge aus dem Papierkorb holen: wer diese Art löschen darf."""
+    return STUFE.get(ich["rolle"], 0) >= loesch_stufe(ich, art) and (art not in STAMM_RECHTE or darf_stamm(ich, art))
+
+
+def papierkorb_liste(d, ich, auftrag=""):
+    """Gelöschtes, das sich noch wiederherstellen lässt: Dateien und Dokumente, ohne auftrag am Server auch alle übrigen Einträge (30.12.2026, Archiv).
+    Ersetzte PDF und die PDF gelöschter Dokumente erscheinen nicht eigens. frei: keine gesetzliche Frist, vorzeitig löschbar."""
+    V, tage, L = sicht(d, ich), papierkorb_tage(d), []
+    sichtbar = lambda a: V is None or not a or a in V
+    weg_dok = {r["id"]: r for r in d.execute("SELECT * FROM daten WHERE art='dokument' AND weg=1")}
+
+    def dazu(art, x, name, kat, von, am):
+        au, v = loesch_stand(d, x)[1]
+        if auftrag and auftrag not in ((au or {}).get("id"), (v or {}).get("id")):
+            return
+        try:
+            bis = (datetime.datetime.fromisoformat(am[:19]) + datetime.timedelta(days=tage)).date().isoformat()
+        except ValueError:
+            bis = ""
+        L.append({"art": art, "id": x["id"], "name": name, "kat": kat, "anlage": x.get("anlage") or "", "auftrag": (au or {}).get("id", ""), "nummer": (au or {}).get("nummer", ""), "am": am, "von": von, "bis": bis,
+                  "darf": zurueck_darf(d, ich, art, x, von) if art in ("datei", "dokument") else satz_zurueck_darf(ich, art), "artname": AR.ART_NAMEN.get(art, art), "frei": AR.klasse(art, x) == "andere"})
+    for r in d.execute("SELECT * FROM dateien WHERE weg=1 AND weg_am IS NOT NULL"):
+        b = str(r["bezug"] or "")
+        if sichtbar(r["anlage"]) and not b.startswith("vorlage:") and not (b.startswith("dokument:") and b[9:] in weg_dok):
+            dazu("datei", dict(r), r["name"], r["kat"], _json(r["meta"], {}).get("geloeschtVon") or "", str(r["weg_am"]))
+    for r in weg_dok.values():
+        x = _json(r["d"], {})
+        g = x.get("geloescht") or {}
+        if x and sichtbar(r["anlage"]):
+            dazu("dokument", dict(x, id=r["id"], anlage=r["anlage"]), x.get("titel") or "Dokument", x.get("art") or "", g.get("von") or r["von"] or "", str(g.get("zeit") or r["zeit"] or ""))
+    if not auftrag and not cfg.get("geraet"):
+        for r in d.execute("SELECT * FROM daten WHERE weg=1 AND d<>'{}' AND art NOT IN ('dokument','einstellung','eigennotiz','loeschantrag')"):
+            if V is None or (r["anlage"] and r["anlage"] in V):
+                x = _json(r["d"], {})
+                dazu(r["art"], dict(x, id=r["id"], anlage=r["anlage"]), AR.titel(r["art"], x), "", r["von"] or "", str(r["zeit"] or ""))
+    return sorted(L, key=lambda x: x["am"], reverse=True)
+
+
 def buchung_erlaubt(d, ich, b):
     """Buchung bzw. Lieferschein ohne Recht „buchen“: am Auftrag, für den das Konto zuständig ist, oder die eigenen Stunden (wer vor Ort war, bucht seine Zeit)."""
     if auftrag_zustaendig(d, ich, b.get("auftrag")):
@@ -1137,7 +1652,7 @@ def termin_erlaubt(d, ich, t):
         return True
     if r != "eigene":
         return False
-    return bool(_namen(t.get("techniker")) & meine_namen(d, ich)) or auftrag_zustaendig(d, ich, t.get("auftrag"))
+    return bool(_namen(t.get("techniker")) & meine_namen(d, ich)) or any(auftrag_zustaendig(d, ich, a) for a in TE.auftraege(t))
 
 
 def _sperr_ok(t):
@@ -1368,9 +1883,10 @@ def vorgang_zugewiesen(d, ich, art, rid, x):
             return True
     if vorgang_taetigkeit(art, x.get("art")) in ("wartung", "inspektion"):
         meine = meine_namen(d, ich)
-        for t in d.execute("SELECT d FROM daten WHERE anlage=? AND art='termin' AND weg=0", (x.get("anlage"),)):
+        aid = str(x.get("anlage") or "")
+        for t in d.execute("SELECT d FROM daten WHERE art='termin' AND weg=0 AND (anlage=? OR instr(d,?)>0)", (aid, json.dumps(aid))) if aid else ():      # auch als weitere Anlage des Termins
             td = _json(t["d"], {})
-            if not td.get("erledigt") and wartungstermin(td.get("art")) and _namen(td.get("techniker")) & meine:
+            if _namen(td.get("techniker")) & meine and any(aid in a["anlagen"] and not a.get("erledigt") and wartungstermin(a.get("art")) for a in TE.arbeiten(td)):
                 return True
     return False
 
@@ -1412,8 +1928,32 @@ def auftrag_anlagen(dd):
     return out
 
 
+# Verweise auf andere Datensätze: immer eine Kennung (Text) oder leer
+VERWEIS_FELDER = ("anlage", "objekt", "kunde", "auftrag", "pruefung", "vorgang")
+VERWEIS_ARTEN = {"anlage", "objekt", "termin", "auftrag", "notiz", "pruefung", "mangel", "einsatz", "ereignisse", "buchung", "lieferschein", "plan", "marker",
+                 "messpunkt", "dokument", "aufgabe", "terminserie"}
+
+
+def bezug_frei(d, V, felder):
+    """Eingeschränkte Sicht: Ein Eintrag hängt nur an Aufträgen und Vorgängen, die der Benutzer sieht. Ein Bezug auf einen Datensatz, den der
+    Server noch nicht kennt (offline angelegt, folgt im selben Abgleich), bleibt möglich."""
+    for k in ("auftrag", "pruefung", "vorgang"):
+        ref = felder.get(k)
+        if not isinstance(ref, str) or not ID_OK.match(ref):
+            continue
+        r = d.execute("SELECT art,anlage,d FROM daten WHERE id=? AND art IN ('auftrag','pruefung','einsatz')", (ref,)).fetchone()
+        if r and r["anlage"] and r["anlage"] not in V and not sichtbar_mehrfach(r, V):
+            return False
+    return True
+
+
+DATEI_META = ("titel", "rev", "datum", "notiz", "ersetzt", "gueltig", "planart") + ANHANG_META     # Angaben zu einer Datei, die der Server übernimmt
+
+
 def sichtbar_mehrfach(r, V):
-    """Auftrag mit mehreren Anlagen: sichtbar, wenn eine seiner Anlagen freigegeben ist."""
+    """Auftrag oder Termin mit mehreren Anlagen: sichtbar, wenn eine seiner Anlagen freigegeben ist."""
+    if r["art"] == "termin":
+        return bool(TE.alle_anlagen(_json(r["d"], {})) & V)
     if r["art"] != "auftrag":
         return False
     return bool(auftrag_anlagen(_json(r["d"], {})) & V)
@@ -1554,7 +2094,7 @@ def storno_pruefen(alt, felder, text, fv=None, basis=None):
     Ausnahme: das neu erzeugte Protokoll nach einem zweiten Abschluss (`protokoll_neu_erzeugt`)."""
     if protokoll_neu_erzeugt(alt, felder, fv, basis):
         return
-    geaendert = {k for k, v in felder.items() if alt.get(k) != v} - {"ohne_zuweisung"}      # Vermerk zur Kenntnis genommen (23.12.2026): gehört nicht zum Protokoll
+    geaendert = {k for k, v in felder.items() if alt.get(k) != v} - {"ohne_zuweisung", "ab_spaet"}      # Vermerk zur Kenntnis genommen (23.12.2026): gehört nicht zum Protokoll
     if not geaendert:
         return
     if geaendert - {"storno"}:
@@ -1564,6 +2104,147 @@ def storno_pruefen(alt, felder, text, fv=None, basis=None):
         raise Fehler(409, "Das Protokoll ist bereits storniert.")
     if not isinstance(st, dict) or not str(st.get("grund") or "").strip():
         raise Fehler(409, "Ein Storno braucht eine Begründung.")
+
+
+AB_FELDER = ("ab_anfrage", "ab_antwort", "ab_geaendert", "ab_spaet")
+AB_ANTWORTEN = ("zurueck", "zurueckgezogen", "abgeschlossen", "abgebrochen")
+# gehört zum Abschluss selbst und nicht zu den Ergebnissen: entfällt, wenn daraus eine Anfrage wird
+AB_ABSCHLUSS = ("status", "abgeschlossen", "neueMaengel", "planstand", "protokoll")
+# keine Änderung an den Ergebnissen
+AB_NEBENBEI = ("pausiert", "protokoll", "ohne_zuweisung", "status", "abgebrochen", "abbrueche")
+
+
+def abschlussanfrage_offen(p):
+    """Wartet die Inbetriebnahme auf den Projektleiter? Wie offen in web/js/abschlussanfrage.js."""
+    q, a = p.get("ab_anfrage"), p.get("ab_antwort")
+    return (p.get("art") == "Inbetriebnahme" and p.get("status") == "laufend" and not p.get("rev") and isinstance(q, dict) and bool(q.get("id"))
+            and not (isinstance(a, dict) and a.get("zu") == q["id"]))
+
+
+def abschlussanfrage_regeln(d, ich, alt, felder):
+    """Abschluss einer Inbetriebnahme beim Projektleiter anfragen (30.12.2026, Entwurf 2026-12-30-ibn-abschluss-anfrage-design.md) → (felder, vom Server gesetzt).
+    Name und Vermerke setzt der Server. Die erste Antwort auf eine Anfrage gilt, eine zweite entfällt ohne Konflikt. Den Abschluss eines Kontos, das nur
+    anfragen darf (Gerät mit älterer Version), macht der Server zur Anfrage: Die Ergebnisse bleiben, abgeschlossen wird erst vom Projektleiter."""
+    anfrage, antwort, eigene = felder.get("ab_anfrage"), felder.get("ab_antwort"), any(k in felder for k in AB_FELDER)
+    neu = {k: v for k, v in felder.items() if k not in AB_FELDER}
+    if (alt.get("art") or felder.get("art")) != "Inbetriebnahme" or alt.get("rev") or felder.get("rev"):
+        return neu, set()
+    stufe, recht, text = STUFE[ich["rolle"]], abschluss_recht(ich), lambda x, n: isinstance(x, str) and len(x) <= n
+    if anfrage is not None and not (isinstance(anfrage, dict) and text(anfrage.get("id"), 64) and ID_OK.match(anfrage["id"]) and text(anfrage.get("zeit"), 40) and text(anfrage.get("hinweis", ""), 2000)
+                                    and isinstance(anfrage.get("offen", []), list) and len(anfrage.get("offen", [])) <= 20 and all(text(x, 300) for x in anfrage.get("offen", []))):
+        raise Fehler(400, "Ungültige Anfrage zum Abschluss.")
+    if antwort is not None and not (isinstance(antwort, dict) and text(antwort.get("zu"), 64) and antwort.get("art") in AB_ANTWORTEN and text(antwort.get("zeit", ""), 40) and text(antwort.get("hinweis", ""), 2000)):
+        raise Fehler(400, "Ungültige Antwort auf die Anfrage zum Abschluss.")
+    wieder = wiederaufnahme(alt, felder)
+    if alt.get("status") in ("abgeschlossen", "abgebrochen") and not wieder:
+        if eigene and not neu and (anfrage or (antwort and antwort["art"] == "zurueckgezogen")) and alt["status"] == "abgeschlossen":
+            neu["ab_spaet"] = {"zeit": jetzt(), "von": ich["name"]}      # kam zu spät: Der Abschluss gilt, das Konto bekommt in „Mein Bereich“ einen Hinweis
+        return neu, set(neu) & set(AB_FELDER)
+    if neu.get("status") == "abgeschlossen" and recht == "anfrage" and not (not alt and neu.get("importiert") and darf_verw(ich, "import")):
+        zeit = str(neu.get("abgeschlossen") or "")[:40] or jetzt()
+        neu = {k: v for k, v in neu.items() if k not in AB_ABSCHLUSS}
+        if alt.get("status") != "laufend":
+            neu["status"] = "laufend"
+        if not abschlussanfrage_offen(alt):
+            anfrage = {"id": "s" + re.sub(r"\D", "", zeit), "zeit": zeit, "hinweis": "", "offen": []}
+    if anfrage and anfrage["id"] != (alt.get("ab_anfrage") or {}).get("id"):
+        neu["ab_anfrage"] = {"id": anfrage["id"], "zeit": anfrage["zeit"], "von": ich["name"], "hinweis": anfrage.get("hinweis", ""), "offen": anfrage.get("offen", [])}
+        if alt.get("ab_geaendert"):
+            neu["ab_geaendert"] = None
+    q = neu.get("ab_anfrage") or alt.get("ab_anfrage") or {}
+    unbeantwortet = bool(q.get("id")) and (alt.get("ab_antwort") or {}).get("zu") != q["id"]
+    ende = neu.get("status") if neu.get("status") in ("abgeschlossen", "abgebrochen") else ""
+    if unbeantwortet and antwort and antwort["zu"] == q["id"] and antwort["art"] in ("zurueck", "zurueckgezogen") and not ende:
+        if antwort["art"] == "zurueck":
+            if stufe < 2:
+                raise Fehler(403, "Zurückgeben können nur Projektleiter und Administratoren.")
+            if not antwort.get("hinweis", "").strip():
+                raise Fehler(400, "Zum Zurückgeben gehört eine Bemerkung.")
+        elif stufe < 2 and recht != "selbst" and ST.schluessel(q.get("von") or "") not in meine_namen(d, ich):
+            raise Fehler(403, "Die Anfrage zieht zurück, wer sie gestellt hat.")
+        neu["ab_antwort"] = {"zu": q["id"], "art": antwort["art"], "von": ich["name"], "zeit": antwort.get("zeit") or jetzt(), "hinweis": antwort.get("hinweis", "").strip()}
+    elif unbeantwortet and ende:
+        neu["ab_antwort"] = {"zu": q["id"], "art": ende, "von": ich["name"], "zeit": jetzt(), "hinweis": ""}
+    if abschlussanfrage_offen(alt) and "ab_anfrage" not in neu and "ab_antwort" not in neu and stufe < 2 \
+            and any(alt.get(k) != v for k, v in neu.items() if k not in AB_NEBENBEI and not k.startswith(("vo_", "no_"))):
+        neu["ab_geaendert"] = {"zeit": jetzt(), "von": ich["name"]}      # Ergebnisse eines anderen Geräts: nichts geht verloren, der Projektleiter sieht es
+    return neu, set(neu) & set(AB_FELDER)
+
+
+WIEDER_ARTEN = ("Inbetriebnahme", "Meldertausch", "Anlagenänderung")      # wie ARTEN in web/js/wiederaufnahme.js
+
+
+def wiederaufnahme(alt, felder):
+    """Nimmt diese Änderung eine abgebrochene Inbetriebnahme (Meldertausch, Anlagenänderung) wieder auf (30.12.2026)? Erkennbar am neuen Eintrag in
+    „abbrueche“, der den bisherigen Abbruch festhält. Ohne Verbindung kann der Vorgang danach schon abgeschlossen oder erneut abgebrochen sein."""
+    if alt.get("status") != "abgebrochen" or alt.get("art") not in WIEDER_ARTEN:
+        return False
+    bisher, neu, ab = alt.get("abbrueche") or [], felder.get("abbrueche"), alt.get("abgebrochen") or {}
+    if not isinstance(neu, list) or len(neu) <= len(bisher) or neu[:len(bisher)] != bisher or not isinstance(ab, dict):
+        return False
+    if not all(isinstance(e, dict) and str(e.get("weiterVon") or "").strip() and str(e.get("weiterZeit") or "").strip() for e in neu[len(bisher):]):
+        return False
+    if any(neu[len(bisher)].get(k) != ab.get(k) for k in ("grund", "zeit", "von")):
+        return False
+    status = felder.get("status", "abgebrochen")
+    if status == "abgebrochen":
+        return isinstance(felder.get("abgebrochen"), dict)
+    return status in ("laufend", "abgeschlossen") and "abgebrochen" in felder and not felder["abgebrochen"]
+
+
+def wiederaufnahme_pruefen(d, ich, rid, alt, felder):
+    """Sperren wie sperre() in web/js/wiederaufnahme.js. Fertige Arbeit (ohne Verbindung fortgesetzt und beendet) scheitert nicht mehr an einem anderen
+    laufenden Vorgang oder am Auftrag. Abgelehntes steht unter Konflikte."""
+    def nein(code, text):
+        raise Fehler(code, text, {"ablegen": True})
+    if alt.get("storno"):
+        nein(409, "Der Vorgang ist storniert und lässt sich nicht fortsetzen.")
+    aid = alt.get("anlage")
+    if not d.execute("SELECT 1 FROM daten WHERE id=? AND art='anlage' AND weg=0", (aid,)).fetchone():
+        nein(409, "Die Anlage gibt es nicht mehr.")
+    t = vorgang_taetigkeit("pruefung", alt.get("art"))
+    if not darf_taetig(ich, t, anlage_daten(d, aid)):
+        nein(403, "Die Tätigkeit „%s“ ist für dich nicht freigegeben." % TAETIGKEITEN[t])
+    if felder.get("status") != "laufend":
+        return
+    for r in d.execute("SELECT d FROM daten WHERE anlage=? AND art='pruefung' AND weg=0 AND id<>?", (aid, rid)):
+        x = _json(r["d"], {})
+        if x.get("status") == "laufend":
+            nein(409, "An der Anlage läuft schon ein anderer Vorgang (%s)." % (x.get("art") or "Prüfung"))
+    r = d.execute("SELECT d FROM daten WHERE id=? AND art='auftrag' AND weg=0", (alt.get("auftrag"),)).fetchone() if alt.get("auftrag") else None
+    au = _json(r["d"], {}) if r else {}
+    if au.get("archiv") or (not au.get("intern") and auftrag_fertig_regel(d)(au)):
+        nein(409, "Der Auftrag ist abgeschlossen.")
+
+
+def interne_wieder_schliessen(d, wer, ich, abgelehnt):
+    """Wiederaufnahme abgelehnt: Den internen Auftrag hat das Gerät dafür schon geöffnet und eine Zeit begonnen (eigener Datensatz, angenommen). Ohne
+    anderen offenen Vorgang schließt er sich hier wieder, sonst bliebe er mit laufender Zeit unbemerkt offen. abgelehnt = Änderungen dieses Pakets."""
+    fertig = None
+    for a in abgelehnt:
+        if not (isinstance(a, dict) and a.get("art") == "pruefung" and isinstance(a.get("felder"), dict) and a["felder"].get("abbrueche")):
+            continue
+        r = d.execute("SELECT d FROM daten WHERE id=? AND art='pruefung' AND weg=0", (a.get("id"),)).fetchone()
+        p = _json(r["d"], {}) if r else {}
+        au = d.execute("SELECT d,v FROM daten WHERE id=? AND art='auftrag' AND weg=0", (p.get("auftrag"),)).fetchone() if p.get("status") == "abgebrochen" and p.get("auftrag") else None
+        A = _json(au["d"], {}) if au else {}
+        fertig = fertig or auftrag_fertig_regel(d)
+        if not A.get("intern") or fertig(A):
+            continue
+        offen = [x for x in (_json(z["d"], {}) for z in d.execute("SELECT d FROM daten WHERE art IN ('pruefung','einsatz') AND weg=0 AND d LIKE ?", ("%" + p["auftrag"] + "%",)))
+                 if x.get("auftrag") == p["auftrag"] and x.get("status") not in ("abgeschlossen", "abgebrochen", "storniert")]
+        if offen:
+            continue
+        zeit = jetzt()
+        felder = {"status": fertig.stand, "pausiert": False, "verlauf": (A.get("verlauf") or []) + [{"stand": fertig.stand, "zeit": zeit, "von": wer}]}
+        for k, v in A.items():
+            if k.startswith("vo_") and isinstance(v, dict) and not v.get("bis"):
+                heute_auf = v.get("datum") == zeit[:10] and str(v.get("von") or "") <= zeit[11:16]
+                felder[k] = dict(v, bis=zeit[11:16] if heute_auf else v.get("von"))
+        try:
+            zusammenfuehren(d, wer, {"id": p["auftrag"], "art": "auftrag", "basis": au["v"], "felder": felder}, ich)
+        except Fehler:
+            pass      # z. B. fehlendes Recht: dann bleibt er offen wie bisher
 
 
 ZUSAMMEN_GRUND = "Zusammenführung zweier Abschlüsse"
@@ -1690,6 +2371,110 @@ def abschluss_als_revision(d, art, rid, alt, felder, ich, wer, roh=None):
     return zus, {k for k in zus if r2(k)} | {"status", "protokoll_neu", "rev_nr", "rev_log", "rev_alt", "sig_frueher"}, nr
 
 
+# ---------------------------------------------------------------- Serverprotokoll: was von den Datensätzen hineingehört (30.12.2026)
+RECHTE_NAMEN = {"kunden": "Kunden", "anlagen": "Anlagen", "typen": "Anlagentypen", "hersteller": "Hersteller", "zugewiesen": "Nur zugewiesene Anlagen", "taetig": "Tätigkeiten",
+                "selbst": "Ohne Zuweisung beginnen", "taetigHer": "Tätigkeiten je Hersteller", "stamm": "Stammdaten", "dok": "Dokumente", "verw": "Verwaltung",
+                "abmelden": "Automatisch abmelden (Minuten)", "sperrfrist": "Sperrfrist (Tage)", "termine": "Termine planen", "fotofrist": "Eigene Fotos löschen (Stunden)"}
+RECHTE_VORGABE = {"taetig", "selbst", "stamm", "dok", "verw", "abmelden", "sperrfrist", "termine", "fotofrist", "zugewiesen"}      # ohne eigenen Wert gilt die Vorgabe der Rolle
+RECHTE_TEXT = {"taetig": TAETIGKEITEN, "selbst": TAETIGKEITEN, "stamm": dict(STAMM_RECHTE, **STAMM_ZUSATZ), "dok": DOK_RECHT_NAMEN, "verw": VERW_RECHTE}
+EINST_NAMEN = {"vorgaben": "Vorgaben", "listen": "Auswahllisten", "katalog": "Anlagentypen", "checklisten": "Checklisten & TAB", "importvorlagen": "Import-Begriffe",
+               "tabzuordnung": "TAB-Zuordnung", "wikikat": "Wiki-Kategorien", "technikerverschieden": "Verschiedene Techniker", "notdienst": "Arbeitszeit & Notdienst", "darstellung": "Darstellung"}
+EINST_FELDER = {"firma": "Firma", "nachweis": "Nachweis", "registrierung": "Registrierung", "sperrfristTage": "Sperrfrist (Tage)", "umfang": "Abgleichsumfang", "vorschauTage": "Vorschau (Tage)",
+                "akkuJahre": "Akkus tauschen (Jahre)", "ohneKomp": "Melder ohne Kompensation (Jahre)", "lebensdauer": "Lebensdauer der Melder", "pruefergebnisse": "Prüfergebnisse", "art": "Wartungsarten",
+                "punkt": "Ergebnisse der Prüfpunkte", "zustand": "Anlagenzustände", "frist": "Austauschfristen", "din": "Überbrückungszeiten BMA", "emaDin": "Überbrückungszeiten EMA",
+                "faktor": "Bemessungsfaktor", "auftragstatus": "Auftragsstatus", "vertrag": "Vertragsarten", "terminart": "Terminarten", "zone": "Fahrzonen", "kundenrolle": "Kundenrollen",
+                "emaAlarm": "EMA Alarmtypen", "emaMelder": "EMA Meldertypen", "kabel": "Kabeltypen", "steuerart": "Steuerungsarten", "geraetetypen": "Gerätetypen", "symbole": "Symbole",
+                "startTag": "Dienst beginnt (Wochentag, 1 = Montag)", "startZeit": "Dienst beginnt (Uhrzeit)", "endeTag": "Dienst endet (Wochentag, 1 = Montag)", "endeZeit": "Dienst endet (Uhrzeit)",
+                "vorlauf": "Erinnerung (Tage vorher)", "kurz": "Zweite Erinnerung (Tage vorher)", "land": "Bundesland",
+                **{"az_%d" % i: "Arbeitszeit " + t for i, t in enumerate(("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"), 1)},
+                "hersteller": "Hersteller BMA", "emaHersteller": "Hersteller EMA", "ueHersteller": "Hersteller ÜE", "akkus": "Akkus", "liste": "Liste"}
+IMPORT_ZAHLEN = {"kundenNeu": "Kunden neu", "kundenGeaendert": "Kunden geändert", "kundenUmbenannt": "Kunden umbenannt", "objekteNeu": "Objekte neu", "objekteGeaendert": "Objekte geändert",
+                 "anlagenNeu": "Anlagen neu", "anlagenGeaendert": "Anlagen geändert", "kuendigungenDatei": "Kündigungen laut Datei", "kuendigungenVorschlag": "Kündigungen (fehlt in der Liste)",
+                 "reaktivierungen": "Wieder aktiv", "klaerungenNeu": "Klärungsfälle neu", "klaerungenAktualisiert": "Klärungsfälle aktualisiert", "klaerungenWiederOffen": "Klärungsfälle wieder offen"}
+PROT_ARTEN = {"kunde": ("Kunde", "Kunden"), "objekt": ("Objekt", "Objekte"), "anlage": ("Anlage", "Anlagen"), "pruefung": ("Prüfung", ""), "person": ("Techniker", "Techniker")}
+
+
+def datensatz_titel(d, art, rid, x=None):
+    """Lesbarer Name eines Datensatzes für das Serverprotokoll."""
+    if x is None:
+        r = d.execute("SELECT d FROM daten WHERE id=?", (rid,)).fetchone()
+        x = _json(r["d"], {}) if r else {}
+    if art == "anlage":
+        ob = d.execute("SELECT d FROM daten WHERE id=?", (str(x.get("objekt") or ""),)).fetchone()
+        return " · ".join(str(t) for t in (x.get("bez") or x.get("name"), x.get("anr"), _json(ob["d"], {}).get("name") if ob else "") if t) or rid
+    if art == "pruefung":
+        return ", ".join(str(t) for t in (x.get("art"), ".".join(reversed(str(x.get("datum") or "")[:10].split("-"))), datensatz_titel(d, "anlage", x["anlage"]) if x.get("anlage") else "") if t) or rid
+    return str(x.get("name") or rid)
+
+
+def rechte_unterschied(d, alt, neu, vorgabe="Vorgabe der Rolle"):
+    aus = []
+    text = lambda k, x: datensatz_titel(d, "kunde" if k == "kunden" else "anlage", x) if k in ("kunden", "anlagen") else RECHTE_TEXT.get(k, {}).get(x, x)
+    lesbar = lambda k, v: TERMINE.get(v, v) if k == "termine" else v
+    for k, name in RECHTE_NAMEN.items():
+        a, n = lesbar(k, alt.get(k)), lesbar(k, neu.get(k))
+        if a == n:
+            continue
+        if k in RECHTE_VORGABE and (a is None or n is None):
+            zeig = lambda v: vorgabe if v is None else ", ".join(text(k, x) for x in v[:6]) + (" und %d weitere" % (len(v) - 6) if len(v) > 6 else "") or "nichts" if isinstance(v, list) else PK.wert(v)
+            aus.append([name, zeig(a), zeig(n)])
+        else:
+            aus += PK.unterschied({k: a}, {k: n}, RECHTE_NAMEN, text)
+    return aus
+
+
+def notdienst_lesbar(x):
+    """Arbeitszeiten und eigene Feiertage der Einstellung „notdienst“ als Text."""
+    def text(k, v):
+        if k.startswith("az_") and isinstance(v, dict):
+            return "%s–%s" % (v.get("von"), v.get("bis")) if v.get("von") or v.get("bis") else "keine"
+        if k.startswith("ft_") and isinstance(v, dict):
+            return "%s %s" % (".".join(reversed(str(v.get("datum") or "")[:10].split("-"))), v.get("name") or "")
+        return v
+    return {k: text(k, v) for k, v in x.items()}
+
+
+def aenderung_protokollieren(d, wer, art, rid, alt, neu, war_weg, ist_weg, angelegt):
+    """Nach einer übernommenen Änderung: Einstellungen, Importe, Gelöschtes, Wiederhergestelltes und Zusammengeführtes. Alles andere bleibt draußen."""
+    if art == "einstellung":
+        if rid == "rollenrechte":
+            objekt = lambda v: v if isinstance(v, dict) else {}
+            alt, neu = {} if war_weg else alt, {} if ist_weg else neu
+            for rolle in dict.fromkeys(list(alt) + list(neu)):
+                std = dict(ROLLEN_VORGABE.get(rolle) or {}, abmelden=0, fotofrist=FOTOFRIST_VORGABE)
+                u = rechte_unterschied(d, dict(std, **objekt(alt.get(rolle))), dict(std, **objekt(neu.get(rolle))), "allgemeine Vorgabe") if alt.get(rolle) != neu.get(rolle) else []
+                if u:
+                    verlauf(wer, "Vorgaben der Rolle geändert", rolle, "konten", aend=u)
+        elif rid == IMPORTPROTOKOLL:
+            for e in neu.get("liste") if isinstance(neu.get("liste"), list) else []:
+                if isinstance(e, dict) and e not in (alt["liste"] if isinstance(alt.get("liste"), list) else []):
+                    z = e.get("zahlen") if isinstance(e.get("zahlen"), dict) else {}
+                    verlauf(wer, "Kundenliste importiert", str(e.get("datei") or ""), "import", aend=[[t, "", z[k]] for k, t in IMPORT_ZAHLEN.items() if z.get(k)])
+        else:
+            weg = lambda x: {k: v for k, v in x.items() if not (rid == "darstellung" and k.startswith("b_"))}      # Darstellung des eigenen Kontos
+            alt, neu = weg(alt), {} if ist_weg else weg(neu)
+            if rid == "notdienst":
+                alt, neu = notdienst_lesbar(alt), notdienst_lesbar(neu)
+            u = PK.unterschied(alt, neu, dict(EINST_FELDER, **{k: "Eigener Feiertag" for k in list(alt) + list(neu) if k.startswith("ft_")}))
+            if u:
+                verlauf(wer, "Einstellung geändert: " + EINST_NAMEN.get(rid, rid), "", "einstellungen", aend=u)
+        return
+    if art not in PROT_ARTEN:
+        return
+    ein, mehr = PROT_ARTEN[art]
+    if not angelegt and ist_weg != war_weg:
+        verlauf(wer, "%s %s" % (ein, "gelöscht" if ist_weg else "wiederhergestellt"), datensatz_titel(d, art, rid, neu), "import")
+    a, n = alt.get("zusammengefuehrt"), neu.get("zusammengefuehrt")
+    if mehr and bool(a) != bool(n):
+        ziel = (n or a).get("in") if isinstance(n or a, dict) else (n or a)
+        verlauf(wer, mehr + (" zusammengeführt" if n else ": Zusammenführung aufgehoben"), "%s → %s" % (datensatz_titel(d, art, rid, neu), datensatz_titel(d, art, str(ziel))), "import")
+    if art == "anlage":
+        for k, v in neu.items():
+            if k.startswith("imp_") and k not in alt and isinstance(v, dict):
+                txt = lambda L: ", ".join(str(x) for x in L) if isinstance(L, list) else ""
+                verlauf(wer, "Anlagendaten importiert", datensatz_titel(d, art, rid, neu), "import", aend=[[t, "", txt(v.get(f))] for t, f in (("Dateien", "dateien"), ("Übernommen", "was")) if txt(v.get(f))])
+
+
 def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
     """Eine Änderung einarbeiten. aend = {id, art, basis, felder:{…}, weg?}.
     Je Feld gilt: wurde es seit dem Stand des Geräts (basis) am Server nicht geändert, wird es übernommen.
@@ -1706,6 +2491,8 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
     felder = aend.get("felder") or {}
     if not isinstance(felder, dict) or any(not FELD_OK.match(k) for k in felder):
         raise Fehler(400, "Ungültige Felder.")
+    if art in VERWEIS_ARTEN and any(felder.get(k) is not None and not isinstance(felder[k], str) for k in VERWEIS_FELDER):
+        raise Fehler(400, "Ungültige Felder.")      # Verweise sind Kennungen (Text) oder leer – sonst scheiterte die Sichtprüfung am ganzen Paket
     basis = aend.get("basis") or 0
     if not isinstance(basis, int):
         raise Fehler(400, "Ungültiger Stand.")
@@ -1713,6 +2500,15 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
     if row and row["art"] != art:
         raise Fehler(409, "Die Kennung gehört zu einem anderen Datensatz.")
     weg = bool(aend.get("weg"))
+    if row and row["weg"] and row["d"] == "{}" and art != "einstellung":
+        # leere Kennung: Inhalt im Archiv oder endgültig gelöscht (lib/archivdienst.py) – sie bleibt leer, auch wenn ein Gerät noch Felder schickt
+        if weg or not felder:
+            return {"id": rid, "v": row["v"], "d": {}, "weg": True, "konflikt": []}
+        wo = AD.bekannt(d, "satz", rid)
+        if wo == "endgueltig":
+            raise Fehler(409, "Dieser Eintrag ist endgültig gelöscht.", {"geloescht": True})
+        if aend.get("wiederherstellen") is True:
+            raise Fehler(409, "Dieser Eintrag liegt im Archiv. Ein Administrator kann ihn dort wiederherstellen." if wo else "Dieser Eintrag ist gelöscht. Ein Administrator kann ihn am Server wiederherstellen, solange er im Archiv liegt.", {"geloescht": True})
     # Feldprüfung je Feld: ein ungültiges Feld verwirft nicht den ganzen (womöglich neuen) Datensatz, sondern nur sich selbst;
     # es wird am Ende als Konflikt aufgehoben (abgelehnt_ablegen). Sind alle gesendeten Felder ungültig, bleibt es beim 400.
     felder, abgelehnt = felder_trennen(art, felder, _json(row["d"], {}) if row and art == "person" else None)
@@ -1738,13 +2534,15 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
     if art == "einstellung" and rid == "vorgaben" and not weg and felder and stufe < 3 \
             and all(k in VORGABEN_VERW and darf_verw(ich, VORGABEN_VERW[k]) for k in felder):
         schreib = 1          # Fristen (Recht „kataloge“) bzw. Vorgaben für alle Geräte (Recht „geraete“); die übrigen Vorgaben bleiben beim Administrator
-    if art == "einstellung" and rid == "darstellung" and not weg and felder and set(felder) == {"b_" + str(ich.get("id"))}:
-        schreib = 0          # Darstellung des eigenen Kontos (22.12.2026): auch ein Benutzer ohne Schreibrechte, aber nie die eines anderen
+    if art == "einstellung" and rid in ("darstellung", "geraetespeicher") and not weg and felder and set(felder) == {"b_" + str(ich.get("id"))}:
+        schreib = 0          # Darstellung (22.12.2026) und Speicher auf den Geräten (30.12.2026) des eigenen Kontos: auch ein Benutzer ohne Schreibrechte, aber nie die eines anderen
     if art == "person" and not weg:
         schreib = 1 if darf_verw(ich, "personen") or darf_verw(ich, "import") else 99    # Kundenlisten-Import legt Personen an
     if weg and art == "dokument" and stufe >= schreib:   # Lastenheft 16.12.2026 (2.6 E): Recht „Dokumente löschen“ (Rolle oder Einzelrecht)
-        if not darf_dok(ich, "dok_loeschen"):
-            raise Fehler(403, "Dokumente löschen ist für dich nicht freigegeben.")
+        if not row["weg"] if row else not darf_dok(ich, "dok_loeschen"):
+            u = loesch_urteil(d, ich, "dokument", dict(_json(row["d"], {}), id=rid)) if row else ""
+            if u != "loeschen":
+                raise Fehler(403, ZU_TEXT if u == "zu" else "Das Dokument hat jemand anders erstellt. Du kannst die Löschung beantragen." if u == "antrag" else "Dokumente löschen ist für dich nicht freigegeben.")
     elif stufe < schreib or (weg and stufe < noetig):
         raise Fehler(403, "Dafür fehlt die Berechtigung (Rolle %s)." % ich["rolle"] if stufe < 1 or (99 not in (schreib, noetig if weg else 0)) else "Dafür fehlt dir das Recht (Einstellungen › Benutzer & Rechte › Rechte).")
     if art in STAMM_RECHTE and not darf_stamm(ich, art):
@@ -1753,6 +2551,13 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             raise Fehler(403, "%s ist für dich nicht freigegeben." % STAMM_RECHTE[art], {"ablegen": True} if row and felder and not weg else None)
     if art == "stammvorschlag":
         stammvorschlag_pruefen(d, ich, row, felder, weg, sicht(d, ich))
+    if art == "loeschantrag":
+        felder = loeschantrag_pruefen(d, ich, row, felder, weg)
+    if art == "plan" and weg and row and loesch_stand(d, dict(_json(row["d"], {}), id=rid))[0] == "zu":
+        raise Fehler(403, ZU_TEXT)
+    if art == "dokument" and row and not weg and any(k in felder and _json(row["d"], {}).get(k) and felder[k] != _json(row["d"], {})[k] for k in ("auftrag", "vorgang", "pruefung")) \
+            and loesch_stand(d, dict(_json(row["d"], {}), id=rid))[0] == "zu":
+        raise Fehler(403, "Der Auftrag ist abgeschlossen. Das Dokument bleibt bei ihm.")
     if art == "einstellung" and rid == "notdienst" and not weg and not all(ND.einstellung_ok(k, v) for k, v in felder.items()):
         raise Fehler(400, "Ungültige Angabe in den Einstellungen zum Notdienst.")
     if art == "notdienst" and not weg:
@@ -1761,7 +2566,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
         felder = notdiensttausch_pruefen(d, ich, rid, row, felder)
     if art in ("termin", "terminserie") and termine_recht(ich) != "alle":
         alt_t = _json(row["d"], {}) if row and not row["weg"] else None
-        nur_erledigt = bool(row) and not weg and bool(felder) and set(felder) <= {"erledigt"}   # Erledigt-Haken (z. B. beim Abschluss einer Prüfung) setzt jeder
+        nur_erledigt = bool(row) and not weg and TE.nur_erledigt(alt_t, felder)   # Erledigt-Haken (z. B. beim Abschluss einer Prüfung) setzt jeder
         if not nur_erledigt and ((alt_t is not None and not termin_erlaubt(d, ich, alt_t)) or (not weg and not termin_erlaubt(d, ich, {**(alt_t or {}), **felder}))):
             raise Fehler(403, "Diesen Termin darfst du nicht planen (Einstellungen › Benutzer & Rechte › Rechte › Termine).", {"ablegen": True} if row and felder and not weg else None)
     if art in ("buchung", "lieferschein") and not darf_verw(ich, "buchen"):
@@ -1801,7 +2606,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             ob, ku = sicht_filter(d, V, ich)
             if rid not in (ob if art == "objekt" else ku):
                 raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")
-        elif ziel and ziel not in V and not (nur_vo and sichtbar_mehrfach(row, V)):
+        elif ziel and ziel not in V and not ((nur_vo or art == "termin") and sichtbar_mehrfach(row, V)):
             # K2.3: die Änderung geht nicht verloren (z. B. Anlage inzwischen gelöscht oder nicht mehr zugewiesen) – der Aufrufer legt die Felder
             # unter Einstellungen › Geräte & Abgleich › Konflikte ab; sichtbar nur für Konten mit Sicht auf diese Anlage
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.", {"ablegen": True} if felder and not weg else None)
@@ -1816,11 +2621,22 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             datum = ".".join(reversed(z.split("-"))) if z else "?"
             raise Fehler(409, "Dieser Eintrag wurde inzwischen gelöscht (am %s von %s). Deine Änderung wurde nicht übernommen; "
                               "sie ist unter Einstellungen › Geräte & Abgleich › Konflikte aufgehoben." % (datum, row["von"] or "?"), {"ablegen": True, "geloescht": True})
-        if stufe < loesch_stufe(ich, art):
+        if art == "dokument":
+            x = _json(row["d"], {})
+            if not zurueck_darf(d, ich, art, dict(x, id=rid), (x.get("geloescht") or {}).get("von") or row["von"]):
+                raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.", {"ablegen": True})
+            felder = dict(felder, geloescht=None)
+        elif stufe < loesch_stufe(ich, art):
             raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.", {"ablegen": True})
+    if art == "termin" and row and weg and TE.hat_fremdes(_json(row["d"], {}), V):
+        raise Fehler(403, "Zu diesem Termin gehört eine Arbeit an einer Anlage, die für dich nicht freigegeben ist. Nimm nur deine Arbeiten heraus.")
     if V is not None and not weg:
+        if art == "termin" and not {a for k, v in felder.items() if v and (k == "anlagen" or TE.VK.match(k)) for a in (v if k == "anlagen" else v.get("anlagen") or [])} <= V:
+            raise Fehler(403, "Der Termin umfasst eine Anlage, die für dich nicht freigegeben ist.")
         if art not in ("anlage", "objekt", "kunde", "einstellung", "wiki", "wikivorschlag", "person") and felder.get("anlage") and felder["anlage"] not in V:
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")   # neuer Eintrag oder Umhängen an eine fremde Anlage
+        if art not in ("anlage", "objekt", "kunde", "einstellung", "wiki", "wikivorschlag", "person") and not bezug_frei(d, V, felder):
+            raise Fehler(403, "Der Auftrag oder Vorgang, zu dem dieser Eintrag gehört, ist für dich nicht freigegeben.")
         if art == "auftrag" and isinstance(felder.get("anlagen"), list) and not set(x for x in felder["anlagen"] if isinstance(x, str)) <= V:
             raise Fehler(403, "Der Auftrag umfasst eine Anlage, die für dich nicht freigegeben ist.")
         if art == "anlage" and felder.get("objekt"):
@@ -1849,6 +2665,9 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
                 # Startrecht „nur zugewiesen“ (23.12.2026): begonnene Arbeit geht nicht verloren (offline begonnen, Auftrag inzwischen umverteilt) – das Büro sieht den Vermerk
                 felder["ohne_zuweisung"] = {"von": ich["name"], "zeit": jetzt()}
     vom_server = set()
+    if art == "termin" and not weg:      # fremde Arbeiten bewahren, Abbild für ältere App-Stände rechnen
+        gesendet, felder = set(felder), TE.schreiben(_json(row["d"], {}) if row else {}, felder, V)
+        vom_server |= (set(felder) - gesendet) | (set(TE.ABBILD) & set(felder) if TE.eintraege({**(_json(row["d"], {}) if row else {}), **felder}) else set())
     if art == "aufgabe" and not weg:
         a_neu = {**(_json(row["d"], {}) if row else {}), **felder}
         ab = aufgabe_anlage(d, a_neu)
@@ -1858,6 +2677,9 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             if ab:
                 felder = dict(felder, anlage=ab)
                 vom_server.add("anlage")
+    ab_server = set()
+    if art == "pruefung" and not weg and not umzug:
+        felder, ab_server = abschlussanfrage_regeln(d, ich, _json(row["d"], {}) if row else {}, felder)
     zusammen = None
     if art in ("pruefung", "einsatz") and row:
         roh_felder = felder
@@ -1874,6 +2696,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
                 if cfg.get("geraet"):
                     K.merken(d, dict(aend, zweiterAbschluss=True))
                 return abgelehnt_ablegen(d, rid, art, abgelehnt, alt_z, wer, {"id": rid, "v": row["v"], "d": alt_z, "weg": bool(row["weg"]), "konflikt": []})
+    vom_server = vom_server | ab_server
     # M5: „erledigt (doppelt)“ setzt der Server selbst; vom Client nur mit dem Recht „Mängel abstellen“ (wie „behoben“)
     doppelt_vom_client = art == "mangel" and felder.get("status") == DOPPELT and not (row and _json(row["d"], {}).get("status") == DOPPELT)
     if art == "mangel" and not row and not weg:
@@ -1891,8 +2714,10 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
         dok_pruefen(_json(row["d"], {}) if row else {}, felder, ich)     # Lastenheft 16.12.2026 (2.6 E)
     if art == "pruefung" and row and not weg:
         alt = json.loads(row["d"])
-        # abgeschlossene Prüfungen sind unveränderlich; erlaubt ist nur das Stornieren (mit Begründung)
-        if alt.get("status") in ("abgeschlossen", "abgebrochen") and "rev" not in vom_server and zusammen is None:
+        # abgeschlossene Prüfungen sind unveränderlich; erlaubt ist nur das Stornieren (mit Begründung), bei abgebrochenen die Wiederaufnahme
+        if wiederaufnahme(alt, felder):
+            wiederaufnahme_pruefen(d, ich, rid, alt, felder)
+        elif alt.get("status") in ("abgeschlossen", "abgebrochen") and "rev" not in vom_server and zusammen is None:
             storno_pruefen(alt, felder, "Die Prüfung ist abgeschlossen bzw. abgebrochen und kann nicht mehr geändert werden.", json.loads(row["fv"] or "{}"), basis)
     if art in ("kunde", "objekt", "anlage") and row and weg and not row["weg"]:
         jung = juengstes_protokoll(d, art, rid)
@@ -1916,6 +2741,20 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
         alt = json.loads(row["d"])
         if alt.get("status") == "abgeschlossen" and "rev" not in vom_server and zusammen is None:
             storno_pruefen(alt, felder, "Der Einsatz ist abgeschlossen und kann nicht mehr geändert werden.", json.loads(row["fv"] or "{}"), basis)
+    if art == "auftrag" and row and not weg and "status" in felder and not _json(row["d"], {}).get("intern"):
+        fertig, alt_a = auftrag_fertig_regel(d), _json(row["d"], {})
+        if not fertig(alt_a) and fertig(dict(alt_a, status=felder["status"], archiv=None)):
+            fehlt = protokolle_fehlen(d, rid, alt_a)
+            if fehlt:
+                raise Fehler(409, "Für den Abschluss fehlt: %s. Es wurde gelöscht und muss neu erstellt werden." % ", ".join(x.get("titel") or x["art"] for x in fehlt), {"ablegen": True})
+            nach_schluss = True
+        else:
+            nach_schluss = False
+    else:
+        nach_schluss = art == "auftrag" and bool(felder.get("archiv")) and not weg
+    if art == "dokument" and weg and row and not row["weg"]:
+        felder = dict(felder, geloescht={"von": ich["name"], "zeit": jetzt()})
+        vom_server.add("geloescht")
     seq = naechste_seq(d)
     konflikt = []
     # gekoppeltes Gerät (P2.2): je Id geführte Listen gehen in der hier zusammengeführten Fassung an den Server, mit der Basis = Stand vor
@@ -1954,6 +2793,13 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
         anlage = dd.get("anlage") if art != "anlage" else rid
         d.execute("INSERT INTO daten(id,art,d,v,fv,weg,anlage,von,zeit) VALUES(?,?,?,?,?,?,?,?,?)",
                   (rid, art, json.dumps(dd, ensure_ascii=False), seq, json.dumps(fv), 1 if weg else 0, anlage, wer, jetzt()))
+    if art == "dokument" and weg and row and not row["weg"]:
+        nach_dokument_weg(d, ich, dict(dd, id=rid), ich["name"])
+    if art == "dokument" and wieder:
+        for r in d.execute("SELECT * FROM dateien WHERE bezug=? AND weg=1 AND weg_am IS NOT NULL ORDER BY zeit DESC LIMIT 1", ("dokument:" + rid,)).fetchall():
+            datei_zurueck(d, r)
+    if nach_schluss:
+        antraege_schliessen(d, "verfallen", ich["name"], auftrag=rid)
     if art == "klaerung" and not weg and isinstance(felder.get("verlauf"), list):
         # Klärungsliste (1.6.0, Spec 4.5): jede Entscheidung (Eintrag mit „aktion“) auch im Verlauf des Servers – wer, wann, was; nur neue Einträge
         # neu = Einträge, die im bisherigen Stand noch nicht stehen (Vergleich der Einträge, nicht der Position: Geräte mit älterem Stand)
@@ -1962,8 +2808,12 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
         for e in felder["verlauf"]:
             if isinstance(e, dict) and e.get("aktion") and schl(e) not in alt:
                 alt.add(schl(e))
-                d.execute("INSERT INTO verlauf(zeit,wer,aktion,ziel) VALUES(?,?,?,?)",
-                          (jetzt(), wer, "Klärungsfall", ("%s: %s" % (dd.get("grund") or rid, str(e.get("was") or "")))[:300]))
+                verlauf(wer, "Klärungsfall", "%s: %s" % (dd.get("grund") or rid, str(e.get("was") or "")))
+    if not cfg.get("geraet") and not umzug:
+        try:
+            aenderung_protokollieren(d, wer, art, rid, alt_d, dd, bool(row and row["weg"]), bool(weg or (row and row["weg"] and not wieder)), not row)
+        except Exception:      # ungewöhnliche Werte: die Änderung selbst gilt trotzdem
+            log.exception("Serverprotokoll: Eintrag zu %s nicht möglich", rid)
     if cfg.get("geraet"):
         # gekoppeltes Gerät: dieselbe Änderung später dem Server vorlegen (je Id geführte Listen zusammengeführt, siehe weiter_lb)
         weiter = dict(aend, felder=dict(aend.get("felder") or {}, **{k: dd.get(k) for k in weiter_lb}), listenBasis=weiter_lb) if weiter_lb else aend
@@ -1971,7 +2821,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             # hier erkannt (das Gerät kennt den Abschluss schon, die Oberfläche nicht): der Server erkennt es am Kennzeichen, nicht an der Basis
             weiter = dict(weiter, zweiterAbschluss=True)
         K.merken(d, weiter)
-    erg = {"id": rid, "v": seq, "d": dd, "weg": weg, "konflikt": konflikt}
+    erg = {"id": rid, "v": seq, "d": TE.fuer_sicht(dd, V) if art == "termin" else dd, "weg": weg, "konflikt": konflikt}
     if zusammen:
         erg["revision_zusammen"] = zusammen     # Hinweis für das Gerät: „… als Revision R0n zusammengeführt“
     return abgelehnt_ablegen(d, rid, art, abgelehnt, dd, wer, erg)
@@ -2010,6 +2860,7 @@ class Fehler(Exception):
 
 # ---------------------------------------------------------------- Sicherung und Aufräumen
 K.S, K.Fehler = sys.modules[__name__], Fehler
+AD.S = sys.modules[__name__]
 P.S, P.Fehler = sys.modules[__name__], Fehler
 
 
@@ -2043,22 +2894,213 @@ def sicherung_machen():
         return name
 
 
+# ---------------------------------------------------------------- Sicherung an einem zweiten Ablageort (30.12.2026)
+ZIEL_ORDNER = "servicebuch-sicherung"       # Unterordner, den der Server am zweiten Ablageort anlegt und pflegt
+auslagern_sperre = threading.Lock()
+auslagern_offen = 0                         # angestoßene, noch nicht beendete Läufe (für die Anzeige „läuft“)
+LIESMICH = """BMA Servicebuch – Sicherung am zweiten Ablageort
+
+Diesen Ordner pflegt der Server nach jeder Sicherung selbst. Bitte nichts darin ändern.
+
+  sicherung/    Sicherungen der Datenbank (servicebuch-JJJJMMTT-HHMMSS.db; mit Sicherungs-Passwort: .db.enc)
+  dateien/      Fotos, Dokumente und Pläne
+  zertifikat/   Zertifikat des Servers für https (damit gekoppelte Geräte den Server wiedererkennen)
+  stand.json    zuletzt gemerkter Stand (damit Geräte nach dem Wiederherstellen ihren Stand neu laden)
+
+Wiederherstellen auf einem neuen Rechner:
+  1. BMA Servicebuch installieren, aber noch nicht einrichten; den Server beenden.
+  2. Im Datenordner „daten“ des Servers die Ordner dateien und zertifikat sowie stand.json durch die von hier ersetzen.
+  3. Die neueste Datei aus sicherung/ als „servicebuch.db“ in den Datenordner legen
+     (eine .db.enc vorher entschlüsseln: python server.py --entschluesseln <Datei>).
+  4. Server starten. Die Anleitung „Server wiederherstellen“ im Programm beschreibt die Schritte ausführlich.
+
+Nicht enthalten: die Datei einstellungen.json im Programmordner (Port, Sicherungs-Passwort) und ein eigenes Zertifikat außerhalb des Datenordners.
+"""
+
+
+def sicherung_ziel():
+    """Zweiter Ablageort der Sicherung (Ordner auf einem anderen Laufwerk): in der Oberfläche eingetragen; '' = keiner"""
+    return (meta("sicherung_ziel") or "").strip()
+
+
+def sicherung_ziel_pruefen(p):
+    """Eingabe der Oberfläche prüfen → bereinigter Pfad ('' = abschalten); Fehler 400 mit Begründung"""
+    if not isinstance(p, str) or (p.strip() and not os.path.isabs(p.strip())):
+        raise Fehler(400, "Bitte den vollständigen Pfad des Ordners angeben, zum Beispiel /mnt/sicherung oder E:\\Servicebuch.")
+    p = p.strip()
+    if not p:
+        return ""
+    p = os.path.normpath(p)[:500]
+    if not os.path.isdir(p):
+        raise Fehler(400, "Diesen Ordner gibt es nicht am Server (oder das Laufwerk ist nicht eingehängt). Bitte zuerst anlegen.")
+    daten, echt = os.path.realpath(pfad(cfg["daten"])), os.path.realpath(p)
+    if echt == daten or echt.startswith(daten + os.sep):
+        raise Fehler(400, "Der zweite Ablageort darf nicht im Datenordner des Servers liegen – er soll auf einem anderen Laufwerk sein.")
+    probe = os.path.join(p, ZIEL_ORDNER, ".probe")
+    try:
+        os.makedirs(os.path.dirname(probe), exist_ok=True)
+        with open(probe, "wb") as f:
+            f.write(b"x")
+        os.remove(probe)
+    except OSError:
+        raise Fehler(400, "In diesen Ordner kann der Server nicht schreiben. Bitte dem Konto des Servers das Schreiben erlauben.")
+    return p
+
+
+def sicherung_ziel_info():
+    """Was die Oberfläche zum zweiten Ablageort zeigt: {ordner, stand, warnung, hinweis}"""
+    ordner = sicherung_ziel()
+    if not ordner or cfg.get("geraet"):
+        return {"ordner": "", "stand": None, "warnung": "", "hinweis": ""}
+    stand = _json(meta("sicherung_ziel_stand"), {}) or None
+    laeuft = auslagern_offen > 0
+    warnung = hinweis = ""
+    if stand and not laeuft:
+        if not stand.get("ok"):
+            warnung = "Zweiter Ablageort der Sicherung: " + str(stand.get("text") or "Fehler")
+        elif str(stand.get("zeit") or "") < (datetime.datetime.now() - datetime.timedelta(days=2)).isoformat(timespec="seconds"):
+            warnung = "Die letzte Sicherung am zweiten Ablageort ist vom %s." % ".".join(reversed(str(stand.get("zeit"))[:10].split("-")))
+    try:
+        if os.stat(ordner).st_dev == os.stat(pfad(cfg["daten"])).st_dev:
+            hinweis = "Der Ordner liegt auf demselben Laufwerk wie die Daten des Servers. Gegen den Ausfall des Laufwerks schützt nur ein anderes."
+    except OSError:
+        pass
+    if stand is not None or laeuft:
+        stand = dict(stand or {}, laeuft=laeuft)
+    return {"ordner": ordner, "stand": stand, "warnung": warnung, "hinweis": hinweis}
+
+
+def _kopie(quelle, ziel):
+    """Datei vollständig kopieren (erst daneben schreiben, dann umbenennen) → Größe"""
+    os.makedirs(os.path.dirname(ziel), exist_ok=True)
+    shutil.copyfile(quelle, ziel + ".tmp")
+    os.replace(ziel + ".tmp", ziel)
+    return os.path.getsize(ziel)
+
+
+def _baum(ordner):
+    """{Pfad relativ mit „/“: Größe} aller fertigen Dateien unter dem Ordner"""
+    aus = {}
+    for wurzel, _, dateien in os.walk(ordner):
+        for n in dateien:
+            if not n.endswith(".tmp"):
+                try:
+                    p = os.path.join(wurzel, n)
+                    aus[os.path.relpath(p, ordner).replace(os.sep, "/")] = os.path.getsize(p)
+                except OSError:
+                    pass
+    return aus
+
+
+def sicherung_auslagern():
+    """Nach einer Sicherung: Sicherungen der Datenbank, Dateien, Zertifikat und gemerkten Stand an den zweiten Ablageort bringen.
+    Kopiert nur, was dort fehlt oder eine andere Größe hat. Was am Server gelöscht wurde, bleibt dort noch so lange wie die Sicherungen der
+    Datenbank (sicherung_tage) und verschwindet dann. Das Ergebnis steht in meta sicherung_ziel_stand (Anzeige, Warnung)."""
+    global auslagern_offen
+    ordner = sicherung_ziel()
+    if not ordner or cfg.get("geraet"):
+        auslagern_offen = max(0, auslagern_offen - 1)
+        return
+    auslagern_sperre.acquire()              # ein zweiter Anstoß wartet und holt nach, was inzwischen dazukam
+    beginn, kopiert, groesse, anzahl = time.time(), 0, 0, 0
+    try:
+        try:
+            if not os.path.isdir(ordner):
+                raise FileNotFoundError(ordner)
+            daten, ziel = pfad(cfg["daten"]), os.path.join(ordner, ZIEL_ORDNER)
+            os.makedirs(ziel, exist_ok=True)
+            if os.name == "posix":
+                os.chmod(ziel, 0o700)
+            with open(os.path.join(ziel, "LIESMICH.txt"), "w", encoding="utf-8") as f:
+                f.write(LIESMICH)
+            # 1. Sicherungen der Datenbank: alle des Servers; was dort fehlt, verschwindet hier erst nach der Frist (Datum im Namen),
+            #    die drei jüngsten bleiben immer – ein Datenordner ohne „sicherung“ räumt den zweiten Ort also nicht leer
+            q, z = _baum(os.path.join(daten, "sicherung")), _baum(os.path.join(ziel, "sicherung"))
+            for n, g in q.items():
+                if z.get(n) != g:
+                    groesse += _kopie(os.path.join(daten, "sicherung", n), os.path.join(ziel, "sicherung", n))
+            grenze = "servicebuch-" + (datetime.date.today() - datetime.timedelta(days=int(cfg["sicherung_tage"]))).strftime("%Y%m%d")
+            for n in sorted(set(z) | set(q))[:-3]:
+                if n in z and n not in q and n < grenze:
+                    os.remove(os.path.join(ziel, "sicherung", n))
+            # 2. Dateien: was fehlt oder dort eine andere Größe hat
+            q, z = _baum(os.path.join(daten, "dateien")), _baum(os.path.join(ziel, "dateien"))
+            anzahl = len(q)
+            for n, g in q.items():
+                if z.get(n) != g:
+                    groesse += _kopie(os.path.join(daten, "dateien", n), os.path.join(ziel, "dateien", n))
+                    kopiert += 1
+            # 3. am Server Gelöschtes: erst nach Ablauf der Frist auch dort entfernen
+            merk = os.path.join(ziel, "entfernt.json")
+            try:
+                with open(merk, encoding="utf-8") as f:
+                    entfernt = {k: str(v) for k, v in json.load(f).items()}
+            except (OSError, ValueError, AttributeError):
+                entfernt = {}
+            heute = datetime.date.today()
+            grenze = (heute - datetime.timedelta(days=int(cfg["sicherung_tage"]))).isoformat()
+            for n in z:
+                if n in q:
+                    entfernt.pop(n, None)
+                elif entfernt.setdefault(n, heute.isoformat()) <= grenze:
+                    os.remove(os.path.join(ziel, "dateien", n))
+                    entfernt.pop(n)
+            entfernt = {k: v for k, v in entfernt.items() if k in z}
+            with open(merk + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(entfernt, f)
+            os.replace(merk + ".tmp", merk)
+            # 4. Zertifikat und gemerkter Stand
+            for n in _baum(os.path.join(daten, "zertifikat")):
+                _kopie(os.path.join(daten, "zertifikat", n), os.path.join(ziel, "zertifikat", n))
+            if os.path.exists(os.path.join(daten, "stand.json")):
+                _kopie(os.path.join(daten, "stand.json"), os.path.join(ziel, "stand.json"))
+            stand = {"ok": True, "text": "%d Dateien gesichert, %d davon neu kopiert (%.1f MB)" % (anzahl, kopiert, groesse / 1048576)}
+        except FileNotFoundError:
+            stand = {"ok": False, "text": "Der Ordner „%s“ ist nicht erreichbar (Laufwerk ausgeschaltet oder nicht eingehängt?)." % ordner}
+        except OSError as e:
+            stand = {"ok": False, "text": "Der Ablageort ist voll." if speicher_voll(e) else "Kopieren nach „%s“ fehlgeschlagen (%s)." % (ordner, e.strerror or type(e).__name__)}
+        stand.update(zeit=jetzt(), kopiert=kopiert, dateien=anzahl, mb=round(groesse / 1048576, 1), dauer=round(time.time() - beginn, 1))
+        if stand["ok"]:
+            stand["zuletzt_ok"] = stand["zeit"]
+        else:
+            stand["zuletzt_ok"] = _json(meta("sicherung_ziel_stand"), {}).get("zuletzt_ok", "")
+            log.warning("Sicherung am zweiten Ablageort: %s", stand["text"])
+        meta_setzen("sicherung_ziel_stand", json.dumps(stand, ensure_ascii=False))
+    except Exception:
+        log.exception("Fehler bei der Sicherung am zweiten Ablageort")
+    finally:
+        auslagern_offen = max(0, auslagern_offen - 1)
+        auslagern_sperre.release()
+
+
+def auslagern_starten():
+    """Sicherung am zweiten Ablageort im Hintergrund anstoßen (kann beim ersten Mal lange dauern)"""
+    global auslagern_offen
+    if sicherung_ziel() and not cfg.get("geraet"):
+        auslagern_offen += 1
+        threading.Thread(target=sicherung_auslagern, daemon=True).start()
+
+
 def papierkorb_leeren():
-    grenze = (datetime.datetime.now() - datetime.timedelta(days=int(cfg["papierkorb_tage"]))).isoformat(timespec="seconds")
+    """Jede Nacht am Server: Papierkorb ins Archiv, bestätigte Löschungen ausführen (lib/archivdienst.py), abgelaufene Sitzungen und alten Verlauf entfernen."""
     d = db()
-    for r in d.execute("SELECT id FROM dateien WHERE weg=1 AND weg_am<?", (grenze,)).fetchall():
-        p = datei_pfad(r["id"])
-        if os.path.exists(p):
-            os.remove(p)
-        d.execute("DELETE FROM dateien WHERE id=?", (r["id"],))
+    AD.nachts(d)
+    if not cfg.get("geraet"):
+        for r in d.execute("SELECT b.name, COUNT(*) AS n FROM sitzungen s JOIN benutzer b ON b.id=s.benutzer WHERE s.ablauf<? GROUP BY b.id", (time.time(),)).fetchall():
+            abmeldung_server(r["name"], r["n"], "lange nicht benutzt, abgelaufen")
+        PK.kuerzen(d, protokoll_fristen(), datetime.datetime.now())
     d.execute("DELETE FROM sitzungen WHERE ablauf<?", (time.time(),))
-    d.execute("DELETE FROM verlauf WHERE zeit<?", ((datetime.datetime.now() - datetime.timedelta(days=730)).isoformat(timespec="seconds"),))
 
 
 def mail_nachweis(d, anlage, wer, auftrag, status):
     d.execute("INSERT INTO mailversand(anlage,zeit,wer,an,betreff,anhaenge,dateien,status) VALUES(?,?,?,?,?,?,?,?)",
               (anlage, jetzt(), wer, ", ".join(auftrag.get("an") or []), auftrag.get("betreff") or "", json.dumps(auftrag.get("namen") or [], ensure_ascii=False),
                json.dumps(auftrag.get("ids") or []), status))
+
+
+def mail_ziel(betreff, an):
+    """Mail im Serverprotokoll: Betreff und Anzahl der Empfänger; die Adressen stehen im Versandnachweis der Anlage."""
+    return "%s (%s)" % (betreff or "ohne Betreff", "1 Empfänger" if len(an) == 1 else "%d Empfänger" % len(an))
 
 
 def postausgang_entfernen(d, pid):
@@ -2077,14 +3119,12 @@ def postausgang_senden(nur=None):
     with postausgang_sperre:
         rows = d.execute("SELECT * FROM postausgang" + (" WHERE benutzer=?" if nur else "") + " ORDER BY id", (nur,) if nur else ()).fetchall()
         for r in rows:
-            k = d.execute("SELECT d,pw FROM kontomail WHERE benutzer=?", (r["benutzer"],)).fetchone()
-            c = _json(k["d"], {}) if k else {}
+            c, hindert = mail_wirksam(d, r["benutzer"])
             a = _json(r["d"], {})
-            if not post.bereit(c):
-                d.execute("UPDATE postausgang SET fehler=? WHERE id=?", ("E-Mail-Einstellungen fehlen.", r["id"]))
+            if hindert:
+                d.execute("UPDATE postausgang SET fehler=? WHERE id=?", (hindert if post.bereit(c) else "E-Mail-Einstellungen fehlen.", r["id"]))
                 erg["fehler"] += 1
                 continue
-            c["pw"] = k["pw"] or ""
             ordner = os.path.join(pfad(cfg["daten"]), "postausgang", str(r["id"]))
             anh = []
             try:
@@ -2093,12 +3133,13 @@ def postausgang_senden(nur=None):
             except (OSError, ValueError, T.TresorFehler):
                 anh = []
             try:
-                post.senden_roh(c, a.get("an") or [], a.get("kopie") or [], a.get("betreff") or "", a.get("text") or "", anh, [c["absender"]] if c.get("kopie_an_mich") else [])
+                mail_abschicken(c, a.get("an") or [], a.get("kopie") or [], a.get("betreff") or "", a.get("text") or "", anh, c["bcc"])
             except post.MailFehler as e:
                 d.execute("UPDATE postausgang SET versuche=versuche+1, fehler=? WHERE id=?", (e.text, r["id"]))
                 erg["wartet" if e.netz else "fehler"] += 1
                 continue
             mail_nachweis(d, r["anlage"], r["wer"], a, "gesendet")
+            verlauf(r["wer"] or "", "Mail gesendet", mail_ziel(a.get("betreff"), (a.get("an") or []) + (a.get("kopie") or [])))
             postausgang_entfernen(d, r["id"])
             erg["gesendet"] += 1
     return erg
@@ -2219,18 +3260,19 @@ def geraet_update(x=None):
         elif a in ("suchen", "laden") and UPD.SCHLUESSEL and (a == "suchen" or GU.EIN):
             t = threading.Thread(target=L.durchlauf, args=(True, a == "laden"), daemon=True)
             t.start()
-            t.join(8)                   # suchen geht schnell; das Laden läuft im Hintergrund weiter
+            t.join(8 if a == "suchen" else 1)       # suchen geht schnell; beim Laden zeigt „laeuft“ den Fortschritt
         elif a == "neustart" and GU.EIN and L.stand()["lage"] == "bereit":
             if GU.EIN["art"] == "apk":
                 raise Fehler(400, "In der App installiert Android die neue Version.")
             L.neustart()
         else:
             raise Fehler(400, "Unbekannte Aktion.")
+    f = L.fortschritt               # vor dem Stand lesen: Ist das Laden dazwischen fertig, stimmt der Stand schon
     s = L.stand()
     neu = s["version"] if s["lage"] != "aktuell" else ""
     return {"version": VERSION, "bereit": bool(UPD.SCHLUESSEL), "art": GU.EIN.get("art"), "gekoppelt": K.gekoppelt(), "modus": s["modus"], "lage": s["lage"], "text": s["text"],
             "neu": {"version": neu, "datum": s.get("datum") or "", "neuerungen": s.get("neuerungen") or []} if neu else None, "geprueft": s.get("geprueft"),
-            "gescheitert": s["gescheitert"], "seite": "%s/releases/tag/v%s" % (UPD.HOST, neu) if neu else None}
+            "laeuft": f, "geladen": L.geladen(), "groesse": s.get("groesse") or 0, "gescheitert": s["gescheitert"], "seite": "%s/releases/tag/v%s" % (UPD.HOST, neu) if neu else None}
 
 
 def hintergrund():
@@ -2251,8 +3293,13 @@ def hintergrund():
             heute = datetime.date.today().isoformat()
             if datetime.datetime.now().strftime("%H:%M") >= cfg["sicherung_uhrzeit"] and zuletzt != heute and not cfg.get("geraet"):
                 zuletzt = heute
-                sicherung_machen()
+                try:
+                    verlauf("Server", "Nächtliche Sicherung", sicherung_machen())
+                except Exception as e:
+                    verlauf("Server", "Nächtliche Sicherung fehlgeschlagen", "%s: %s" % (type(e).__name__, e))
+                    raise
                 papierkorb_leeren()
+                auslagern_starten()
         except Exception:
             log.exception("Fehler bei der nächtlichen Sicherung")
         try:
@@ -2367,6 +3414,24 @@ def eigene_adressen(host):
     return adr, name, ""
 
 
+SPEICHER_VOLL = "Der Speicher dieses Rechners ist voll. Die Änderung wurde nicht gespeichert. Bitte Platz schaffen (Administrator) und es erneut versuchen."
+
+
+def speicher_voll(e):
+    """Schreiben gescheitert, weil der Datenträger voll ist (auch Kontingent oder Größengrenze)?"""
+    import errno
+    if isinstance(e, OSError) and e.errno in (errno.ENOSPC, errno.EDQUOT, errno.EFBIG):
+        return True
+    return isinstance(e, sqlite3.Error) and ("disk is full" in str(e).lower() or "disk i/o error" in str(e).lower() and frei_mb() < 1)
+
+
+def frei_mb():
+    try:
+        return shutil.disk_usage(pfad(cfg["daten"])).free / 1048576
+    except OSError:
+        return 1e9
+
+
 def stand_pfad():
     return os.path.join(pfad(cfg["daten"]), "stand.json")
 
@@ -2400,6 +3465,30 @@ def stand_pruefen():
     return False
 
 
+rueckstand_zuletzt = 0.0
+
+
+def rueckstand_pruefen(kennung, seit):
+    """Ein Gerät oder Browser nennt einen Stand, den diese Datenbank nie erreicht hat (gleiche Kennung, seit > seq): Dann wurde eine ältere
+    Datenbank zurückgespielt, ohne dass der Server es beim Start merken konnte (z. B. Datenordner aus einer Dateisicherung, neuer Rechner).
+    Der Server bekommt eine neue Kennung – alle Geräte und Browser laden seinen Stand daraufhin neu, statt an ihrem höheren Stand weiterzumachen
+    und Änderungen zu verpassen. Höchstens einmal in zehn Minuten. → True, wenn die Kennung gewechselt hat."""
+    global rueckstand_zuletzt
+    if cfg.get("geraet") or not kennung or not isinstance(seit, int) or isinstance(seit, bool):
+        return False
+    with schreib_sperre:
+        seq = int(meta("seq", "0"))
+        if kennung != meta("kennung") or seit <= seq or time.time() - rueckstand_zuletzt < 600:
+            return False
+        rueckstand_zuletzt = time.time()
+        neu = secrets.token_hex(8)
+        db().execute("UPDATE meta SET v=? WHERE k='kennung'", (neu,))
+        verlauf("Server", "Wiederherstellung erkannt", "Ein Gerät kennt Stand %d, die Datenbank nur %d – neue Serverkennung, Geräte laden den Stand neu" % (seit, seq))
+        log.warning("Ein Gerät kennt Stand %s, die Datenbank nur %s: ältere Datenbank zurückgespielt, neue Kennung %s", seit, seq, neu)
+    stand_merken()
+    return True
+
+
 def stand_takt():
     while True:
         time.sleep(5)
@@ -2429,9 +3518,16 @@ class Handler(BaseHTTPRequestHandler):
             body = daten.encode("utf-8")
         else:
             body = daten or b""
+        self.wartezeit(WARTEZEIT_SENDEN)
+        gepackt = self.nimmt_gzip(typ, len(body))
+        if gepackt:
+            body = gzip.compress(body, 5, mtime=0)
         self.send_response(code)
         self.send_header("Content-Type", typ)
         self.send_header("Content-Length", str(len(body)))
+        if gepackt:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cache-Control", "no-store")
@@ -2442,6 +3538,22 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
+
+    def nimmt_gzip(self, typ, laenge):
+        """Text ab PACK_AB Bytes, wenn der Aufrufer gzip annimmt (ältere Geräte nennen es nicht und bekommen die Antwort wie bisher)."""
+        return (laenge >= PACK_AB and typ.split(";")[0].strip().lower() in PACK_TYPEN
+                and bool(re.search(r"(^|,)\s*gzip\s*(,|$)", (self.headers.get("Accept-Encoding") or "").lower())))
+
+    def antwort_datei(self, p, name, typ):
+        """Große Datei in Stücken senden, ohne sie ganz in den Speicher zu nehmen."""
+        self.wartezeit(WARTEZEIT_SENDEN)
+        self.send_response(200)
+        for k, v in (("Content-Type", typ), ("Content-Length", str(os.path.getsize(p))), ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"),
+                     ("Cache-Control", "no-store"), ("Content-Disposition", "attachment; filename*=UTF-8''" + quote(name))):
+            self.send_header(k, v)
+        self.end_headers()
+        with open(p, "rb") as f:
+            shutil.copyfileobj(f, self.wfile, 1 << 20)
 
     def body(self, limit):
         try:
@@ -2468,7 +3580,7 @@ class Handler(BaseHTTPRequestHandler):
         b = self.body(limit)
         try:
             x = json.loads(b.decode("utf-8") or "{}")
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, UnicodeDecodeError, RecursionError):     # RecursionError: sehr tief geschachtelt
             raise Fehler(400, "Ungültige Daten.")
         if not isinstance(x, dict):   # alle Schnittstellen erwarten ein JSON-Objekt
             raise Fehler(400, "Ungültige Daten.")
@@ -2476,6 +3588,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def ip(self):
         return self.client_address[0]
+
+    def anmelde_adresse(self):
+        """→ (Adresse, am Server-PC selbst?) für die Zählung der Fehlversuche. Hinter einem Reverse-Proxy auf demselben Rechner zählt die Adresse, die
+        er zuletzt angehängt hat; solche Anfragen und die über Bluetooth gelten nie als „am Server-PC“."""
+        ip = self.ip()
+        if ip not in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+            return ip, False
+        fern = (self.headers.get("X-Forwarded-For") or self.headers.get("X-Real-IP") or "").split(",")[-1].strip()
+        if fern:
+            return (fern if AS.adresse_ok(fern) else ip), False
+        return ip, not (getattr(self, "bt", False) or any(self.headers.get(k) for k in ("X-Forwarded-Proto", "X-Forwarded-Host", "Forwarded", "Via")))
 
     # --- Anmeldung
     def ich(self, pflicht=True):
@@ -2499,8 +3622,18 @@ class Handler(BaseHTTPRequestHandler):
                 verlauf(r["name"], "Gerät gelöscht (Fernlöschung ausgeführt)", "")
                 raise Fehler(410, "Dieses Gerät wurde vom Administrator abgemeldet. Die Daten auf diesem Gerät werden gelöscht.", {"loeschen": True})
             if r and r["ablauf"] > time.time() and r["aktiv"]:
-                if (r["zuletzt"] or "") < (datetime.datetime.now() - datetime.timedelta(minutes=10)).isoformat():
-                    d.execute("UPDATE sitzungen SET zuletzt=?, ablauf=? WHERE h=?", (jetzt(), time.time() + int(cfg["sitzung_tage"]) * 86400, h))
+                dauer = int(cfg["sitzung_tage"]) * 86400
+                ruht = time.time() - (r["ablauf"] - dauer)        # Sekunden seit dem gemerkten letzten Kontakt (der Ablauf wird mit jedem Kontakt neu gesetzt)
+                m = 0 if cfg.get("geraet") else abmelden_min(r)   # Vorgabe „Automatisch abmelden“ gilt auch am Server (30.12.2026); auf dem Gerät übernimmt das die Oberfläche
+                if m and ruht > m * 60:
+                    # Nur diese Sitzung endet: Konto und Daten bleiben, neu anmelden genügt; gekoppelte Geräte (Anmeldung „Geraet“) betrifft das nicht.
+                    d.execute("DELETE FROM sitzungen WHERE h=?", (h,))
+                    abmeldung_server(r["name"], 1, "nach %s ohne Kontakt" % abmelden_text(m))
+                    if pflicht:
+                        raise Fehler(401, "Nach %s ohne Kontakt zum Server abgemeldet (Vorgabe des Administrators). Bitte neu anmelden." % abmelden_text(m), {"leerlauf": m})
+                    return None
+                if ruht > (30 if m else 600):                     # mit Vorgabe den Kontakt öfter merken, sonst wie bisher alle 10 Minuten
+                    d.execute("UPDATE sitzungen SET zuletzt=?, ablauf=? WHERE h=?", (jetzt(), time.time() + dauer, h))
                 return dict(r)
         if pflicht:
             raise Fehler(401, "Bitte anmelden.")
@@ -2533,7 +3666,20 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self):
         self.tun("DELETE")
 
+    def handle_one_request(self):
+        """Wartezeiten je Abschnitt: kurz für Anfragezeile und Kopfzeilen (auch im Leerlauf einer offenen Verbindung), länger für Pausen im
+        Inhalt (Hochladen über langsame Leitungen), lang für die Antwort (große Dateien)."""
+        self.wartezeit(float(cfg.get("wartezeit_kopf") or 30))
+        super().handle_one_request()
+
+    def wartezeit(self, sek):
+        try:
+            self.connection.settimeout(sek)
+        except OSError:
+            pass
+
     def tun(self, m):
+        self.wartezeit(WARTEZEIT_INHALT)
         try:
             self.rest = max(0, int(self.headers.get("Content-Length") or 0))
         except ValueError:
@@ -2552,6 +3698,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise Fehler(403, "Über Bluetooth nimmt dieses Gerät nur die verbundene App an.")     # Partnerabgleich (21.12.2026)
             if cfg.get("geraet") and (self.headers.get("Host") or "").split(":")[0] not in ("127.0.0.1", "localhost", "[::1]"):
                 raise Fehler(403, "Dieses Servicebuch ist nur auf dem Gerät selbst erreichbar.")      # schützt vor Aufrufen fremder Webseiten über einen Namen
+            if cfg.get("geraet") and (p.startswith("/geraet/") or p.startswith("/api/")) and not self.eigene_seite():
+                raise Fehler(403, "Diese Anfrage kommt nicht von der Oberfläche des Servicebuchs auf diesem Gerät.")
             if cfg.get("lokal_token") and (p.startswith("/geraet/") or (p.startswith("/api/") and p != "/api/status")) \
                     and not hmac.compare_digest(self.headers.get("X-SB-Lokal") or "", cfg["lokal_token"]):
                 raise Fehler(403, "Nur die App selbst spricht das Servicebuch auf diesem Gerät an.")     # andere Apps erreichen 127.0.0.1 ebenfalls
@@ -2574,17 +3722,35 @@ class Handler(BaseHTTPRequestHandler):
             self.antwort(e.code, dict({"fehler": e.text}, **e.extra))
         except (BrokenPipeError, ConnectionResetError):
             pass
+        except TimeoutError:                 # Inhalt kam nicht weiter oder die Antwort wurde nicht abgenommen
+            self.close_connection = True
         except (T.TresorZu, sqlite3.OperationalError) as e:
             if cfg.get("geraet") and not T.offen():      # Zugriff auf verschlüsselte Inhalte ohne geöffneten Schlüssel
                 return self.antwort(401, {"fehler": "Die Daten dieses Geräts sind verschlossen. Bitte anmelden."})
             log.exception("Fehler bei %s %s", m, p)
+            if speicher_voll(e):
+                return self.antwort(507, {"fehler": SPEICHER_VOLL})
             self.antwort(500, {"fehler": "Interner Fehler am Server (siehe daten/server.log)." if not isinstance(e, T.TresorZu) else str(e)})
-        except Exception:
+        except Exception as e:
             log.exception("Fehler bei %s %s", m, p)
             try:
-                self.antwort(500, {"fehler": "Interner Fehler am Server (siehe daten/server.log)."})
+                if speicher_voll(e):
+                    self.antwort(507, {"fehler": SPEICHER_VOLL})
+                else:
+                    self.antwort(500, {"fehler": "Interner Fehler am Server (siehe daten/server.log)."})
             except Exception:
                 pass
+
+    def eigene_seite(self):
+        """Gerät: Stammt die Anfrage einer Webseite von der Oberfläche dieses Geräts? Browser nennen die Herkunft (Origin, Sec-Fetch-Site);
+        eine andere Seite im selben Browser bekommt keine Antwort von /api und /geraet. Programme ohne diese Angaben (Abgleich mit der App,
+        Installation, Bluetooth-Brücke) sind keine Webseiten und nicht betroffen."""
+        sfs = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        if sfs and sfs not in ("same-origin", "none"):
+            return False
+        o = (self.headers.get("Origin") or "").strip().lower()
+        hier = (self.headers.get("Host") or "").strip().lower()
+        return not o or o in ("http://" + hier, "https://" + hier)
 
     # --- https ist Pflicht (Vorgabe 28.12.2026)
     def verschluesselt(self):
@@ -2644,14 +3810,34 @@ class Handler(BaseHTTPRequestHandler):
         if not ziel.startswith(web + os.sep) or not os.path.isfile(ziel):
             raise Fehler(404, "Nicht gefunden.")
         typ = TYPEN_WEB.get(os.path.splitext(ziel)[1].lower()) or mimetypes.guess_type(ziel)[0] or "application/octet-stream"
-        with open(ziel, "rb") as f:
-            inhalt = f.read()
-        extra = {"Cache-Control": "no-cache"}
+        st = os.stat(ziel)
+        e = STATISCH.get(ziel)
+        if not e or e[0] != st.st_mtime_ns or e[1] != st.st_size:
+            with open(ziel, "rb") as f:
+                inhalt = f.read()
+            packbar = len(inhalt) >= PACK_AB and typ.split(";")[0].strip().lower() in PACK_TYPEN
+            e = (st.st_mtime_ns, st.st_size, 'W/"%s"' % hashlib.sha256(inhalt).hexdigest()[:24], inhalt, gzip.compress(inhalt, 6, mtime=0) if packbar else None)
+            if len(inhalt) <= 4 * 1048576:
+                STATISCH[ziel] = e
+        etag, inhalt = e[2], e[3]
+        extra = {"Cache-Control": "no-cache", "ETag": etag}       # no-cache: der Browser fragt jedes Mal nach, bekommt Unverändertes aber nicht erneut (304)
+        if e[4] is not None:
+            extra["Vary"] = "Accept-Encoding"
+        if etag in [x.strip() for x in (self.headers.get("If-None-Match") or "").split(",")]:
+            self.send_response(304)
+            for k, v in extra.items():
+                self.send_header(k, v)
+            self.end_headers()
+            return
+        if e[4] is not None and self.nimmt_gzip(typ, len(inhalt)):
+            inhalt = e[4]
+            extra["Content-Encoding"] = "gzip"
         if ziel.endswith(".html"):
             extra["Content-Security-Policy"] = ("default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
                                                 "script-src 'self' 'wasm-unsafe-eval'; media-src 'self' blob:; connect-src 'self' http://127.0.0.1:8765 http://localhost:8765; "
                                                 "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
             extra["X-Frame-Options"] = "DENY"
+        self.wartezeit(WARTEZEIT_SENDEN)
         self.send_response(200)
         self.send_header("Content-Type", typ)
         self.send_header("Content-Length", str(len(inhalt)))
@@ -2703,16 +3889,21 @@ class Handler(BaseHTTPRequestHandler):
         if ger and K.gekoppelt() and ((a == "benutzer" and m != "GET") or a == "import"):
             raise Fehler(409, "Benutzer, Rollen und Übernahmen aus anderen Programmen führt der Server. Bitte dort ändern – dieses Gerät übernimmt es beim nächsten Abgleich.")
         if a == "abmelden" and m == "POST":
+            g = db().execute("SELECT geraet FROM sitzungen WHERE h=?", (ich["h"],)).fetchone()
             db().execute("DELETE FROM sitzungen WHERE h=?", (ich["h"],))
+            if not ger:
+                verlauf(ich["name"], "Abmeldung", (g["geraet"] if g else "") or "")
             if ger:
                 K.abgemeldet()
             return self.antwort(200, {"ok": True})
         if a == "ich" and m == "GET":
             import pdfwandler
             return self.antwort(200, {"benutzer": benutzer_info(ich), "offline_tage": offline_tage(ich), "taetigkeiten": TAETIGKEITEN, "dokRechte": {"namen": DOK_RECHT_NAMEN, "vorgabe": DOK_RECHTE},
-                                      "server": {"pdf": bool(pdfwandler.verfuegbar()), "pdf_klein": bool(pdfwandler.gs_pfad()), "rev_gruende": REV_GRUENDE, "geraet": ger}})
+                                      "server": {"pdf": bool(pdfwandler.verfuegbar()), "pdf_klein": bool(pdfwandler.gs_pfad()), "rev_gruende": REV_GRUENDE, "papierkorb_tage": papierkorb_tage(db()), "geraet": ger}})
         if a == "passwort" and m == "POST":
             return self.passwort(ich)
+        if a == "browser" and m == "POST" and not ger:      # vor dem Update angemeldet: dieser Browser gilt ab jetzt als bekannt
+            return self.antwort(200, {"browser": SCHUTZ.browser_merken(ich["id"], str(self.json_body(4096).get("browser") or ""))[0]})
         if ich["wechseln"]:
             raise Fehler(403, "Bitte zuerst ein eigenes Passwort festlegen.", {"wechseln": True})
         if a == "sync":
@@ -2733,12 +3924,16 @@ class Handler(BaseHTTPRequestHandler):
                         r = None
             if not r:
                 return self.antwort(200, {"id": teile[1], "fehlt": True})
-            return self.antwort(200, {"id": r["id"], "art": r["art"], "d": json.loads(r["d"]), "v": r["v"], "weg": bool(r["weg"])})
+            return self.antwort(200, {"id": r["id"], "art": r["art"], "d": TE.fuer_sicht(json.loads(r["d"]), V) if r["art"] == "termin" else json.loads(r["d"]), "v": r["v"], "weg": bool(r["weg"])})
         if a == "techniker" and m == "GET":
             rows = db().execute("SELECT id,name,kuerzel,rolle FROM benutzer WHERE aktiv=1 ORDER BY name").fetchall()
             return self.antwort(200, {"liste": [dict(r) for r in rows]})
         if a == "benutzer":
             return self.benutzer(m, teile[1] if len(teile) > 1 else "", ich)
+        if a == "papierkorb":
+            return self.papierkorb(m, q, ich)
+        if a == "archiv":
+            return AD.anfrage(self, m, teile[1] if len(teile) > 1 else "", ich, lambda k: (q.get(k) or [""])[0])
         if a == "dateien":
             return self.dateien(m, teile[1] if len(teile) > 1 else "", q, ich)
         if a == "plan" and len(teile) > 1 and teile[1] == "seiten" and m == "POST":
@@ -2751,13 +3946,29 @@ class Handler(BaseHTTPRequestHandler):
             return self.konflikte(m, teile[1] if len(teile) > 1 else "", ich, q)
         if a == "sicherung":
             self.darf_recht(ich, "sicherung")
+            if m == "GET" and teile[1:] == ["hinweis"]:        # für „Mein Bereich“: nur, was ein Eingreifen braucht
+                return self.antwort(200, {"warnung": sicherung_ziel_info()["warnung"]})
+            if m == "PUT":                                      # zweiten Ablageort eintragen oder entfernen
+                self.darf_recht(ich, "sicherung", voll=True)
+                if cfg.get("geraet"):
+                    raise Fehler(400, "Die Sicherung richtet der Administrator am Server ein.")
+                ziel = sicherung_ziel_pruefen(self.json_body(4096).get("ziel"))
+                meta_setzen("sicherung_ziel", ziel)
+                meta_setzen("sicherung_ziel_stand", "")
+                verlauf(ich["name"], "Zweiter Ablageort der Sicherung", ziel or "entfernt")
+                return self.antwort(200, {"ziel": sicherung_ziel_info()})
             if m == "POST":
-                name = sicherung_machen()
+                try:
+                    name = sicherung_machen()
+                except Exception as e:
+                    verlauf(ich["name"], "Sicherung fehlgeschlagen", "%s: %s" % (type(e).__name__, e))
+                    raise
                 verlauf(ich["name"], "Sicherung", name)
-                return self.antwort(200, {"datei": name})
+                auslagern_starten()
+                return self.antwort(200, {"datei": name, "ziel": bool(sicherung_ziel())})
             ziel_dir = os.path.join(pfad(cfg["daten"]), "sicherung")
             l = sorted((f for f in os.listdir(ziel_dir) if f.endswith(".db") or f.endswith(".db.enc")), reverse=True)
-            return self.antwort(200, {"liste": [{"name": f, "groesse": os.path.getsize(os.path.join(ziel_dir, f))} for f in l]})
+            return self.antwort(200, {"liste": [{"name": f, "groesse": os.path.getsize(os.path.join(ziel_dir, f))} for f in l], "ziel": sicherung_ziel_info()})
         if a == "export" and m == "GET":
             self.darf_recht(ich, "sicherung", voll=True)
             rows = db().execute("SELECT id,art,d,v,weg FROM daten WHERE art<>'eigennotiz' ORDER BY id").fetchall()      # siehe nicht_ausgeben
@@ -2791,7 +4002,11 @@ class Handler(BaseHTTPRequestHandler):
                 "dateien": d.execute("SELECT COUNT(*), COALESCE(SUM(groesse),0) FROM dateien WHERE weg=0").fetchone()[:],
                 "frei": du.free, "konflikte": d.execute("SELECT COUNT(*) FROM konflikte WHERE erledigt=0").fetchone()[0],
                 "geraete": [dict(r) for r in d.execute("SELECT substr(s.h,1,16) AS k, s.geraet, s.zuletzt, s.angelegt, s.loeschen, b.name FROM sitzungen s JOIN benutzer b ON b.id=s.benutzer ORDER BY s.zuletzt DESC LIMIT 100")],
-                "verlauf": [dict(r) for r in d.execute("SELECT zeit,wer,aktion,ziel FROM verlauf ORDER BY id DESC LIMIT 50")]})
+                "verlauf": [dict(r) for r in d.execute("SELECT zeit,wer,aktion,ziel FROM verlauf ORDER BY id DESC LIMIT 50")] if cfg.get("geraet") or darf_verw(ich, "protokoll") and sicht(d, ich) is None else []})
+        if a == "protokoll" and not cfg.get("geraet"):
+            return self.serverprotokoll(m, teile[1] if len(teile) > 1 else "", q, ich)
+        if a == "anmeldeschutz" and not ger:
+            return self.anmeldeschutz(m, teile[1] if len(teile) > 1 else "", ich)
         if a == "update" and not cfg.get("geraet"):
             self.darf_recht(ich, "sicherung")
             if m == "POST":
@@ -2806,7 +4021,9 @@ class Handler(BaseHTTPRequestHandler):
                 elif isinstance(x.get("von"), str) and isinstance(x.get("bis"), str) and update_art():
                     if not (UPD.UHR.fullmatch(x["von"]) and UPD.UHR.fullmatch(x["bis"])) or x["von"] == x["bis"]:
                         raise Fehler(400, "Bitte zwei verschiedene Uhrzeiten angeben.")
+                    alt = update_wunsch()
                     update_wunsch_setzen(von=x["von"], bis=x["bis"])
+                    verlauf(ich["name"], "Updates: Zeitfenster geändert", aend=PK.unterschied({k: alt.get(k) for k in ("von", "bis")}, {"von": x["von"], "bis": x["bis"]}))
                 elif x.get("aktion") == "einspielen" and update_art() and update_stand()["neu"]:
                     update_wunsch_setzen(jetzt=secrets.token_hex(8))
                     verlauf(ich["name"], "Update angestoßen", update_stand()["neu"]["version"])
@@ -2817,12 +4034,44 @@ class Handler(BaseHTTPRequestHandler):
             return self.antwort(200, update_stand())
         raise Fehler(404, "Unbekannte Anfrage.")
 
+    # --- Serverprotokoll (30.12.2026): Einsicht mit dem Recht „protokoll“ und Sicht auf alle Anlagen; Fristen stellt der Administrator ein
+    def serverprotokoll(self, m, was, q, ich):
+        d = db()
+        if was == "fristen" and m == "PUT":
+            self.darf(ich, 3)
+            x, alt = self.json_body(4096), protokoll_fristen()
+            neu = {a: x.get(a, alt[a]) for a in alt}
+            if not all(PK.frist_ok(a, t) for a, t in neu.items()):
+                raise Fehler(400, "Diese Aufbewahrung ist nicht vorgesehen.")
+            for a, t in neu.items():
+                meta_setzen("protokoll_" + a, str(t))
+            u = PK.unterschied(alt, neu, {"anmeldung": "Anmeldung (Tage)", "verwaltung": "Übrige Bereiche (Tage)"})
+            if u:
+                verlauf(ich["name"], "Aufbewahrung des Serverprotokolls geändert", aend=u)
+            return self.antwort(200, {"fristen": neu})
+        if m != "GET" or was not in ("", "csv"):
+            raise Fehler(405, "Nicht erlaubt.")
+        self.darf_recht(ich, "protokoll", voll=True)
+        g = lambda k: (q.get(k) or [""])[0].strip()[:200]
+        f = {"von": g("von") if re.fullmatch(r"\d{4}-\d\d-\d\d", g("von")) else "", "bis": g("bis") if re.fullmatch(r"\d{4}-\d\d-\d\d", g("bis")) else "",
+             "bereich": g("bereich") if g("bereich") in PK.BEREICHE else "", "person": g("person"), "suche": g("suche") if len(g("suche")) >= 2 else ""}
+        if was == "csv":
+            e = PK.suchen(d, f, 0)["eintraege"]
+            namen = {"von": "ab", "bis": "bis", "bereich": "Bereich", "person": "Person", "suche": "Suche"}
+            verlauf(ich["name"], "Serverprotokoll gespeichert", "%d Einträge%s" % (len(e), "".join(", %s: %s" % (namen[k], PK.BEREICHE.get(v, v) if k == "bereich" else v) for k, v in f.items() if v)))
+            return self.antwort(200, {"name": "serverprotokoll-%s.csv" % datetime.date.today().isoformat(), "text": PK.csv_text(e)})
+        if not d.execute("SELECT 1 FROM verlauf WHERE bereich='server' AND zeit>=? AND wer=? AND aktion='Serverprotokoll angesehen'", (datetime.date.today().isoformat(), ich["name"])).fetchone():
+            verlauf(ich["name"], "Serverprotokoll angesehen")
+        n = int(g("max")) if re.fullmatch(r"\d{1,6}", g("max")) else 100
+        return self.antwort(200, dict(PK.suchen(d, f, min(max(n, 1), 50000)), bereiche=PK.BEREICHE, fristen=protokoll_fristen(), auswahl=PK.FRISTEN))
+
     # --- Einrichtung und Anmeldung
     def einrichten(self):
         x = self.json_body(65536)
         login, name, pw = str(x.get("login", "")).strip(), str(x.get("name", "")).strip(), str(x.get("passwort", ""))
-        if not login or not name or len(pw) < 8 or pw.lower() == login.lower():
-            raise Fehler(400, "Bitte Anmeldename, vollständigen Namen und ein Passwort mit mindestens 8 Zeichen angeben (nicht gleich dem Anmeldenamen).")
+        if not login or not name:
+            raise Fehler(400, "Bitte Anmeldename, vollständigen Namen und ein Passwort angeben.")
+        passwort_pruefen(pw, login, name)
         d = db()
         with schreib_sperre:
             if d.execute("SELECT COUNT(*) FROM benutzer").fetchone()[0]:
@@ -2834,6 +4083,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.antwort(200, self.sitzung(d, bid, str(x.get("geraet", ""))))
 
     def sitzung(self, d, bid, geraet):
+        if cfg.get("geraet"):
+            K.anmeldung_fertig()
         token = secrets.token_urlsafe(32)
         d.execute("INSERT INTO sitzungen(h,benutzer,geraet,angelegt,zuletzt,ablauf) VALUES(?,?,?,?,?,?)",
                   (hashlib.sha256(token.encode()).hexdigest(), bid, geraet[:80], jetzt(), jetzt(), time.time() + int(cfg["sitzung_tage"]) * 86400))
@@ -2842,39 +4093,78 @@ class Handler(BaseHTTPRequestHandler):
 
     def anmelden(self):
         x = self.json_body(65536)
-        login, pw = str(x.get("login", "")).strip(), str(x.get("passwort", ""))
-        key = (self.ip(), login.lower())
-        with versuche_sperre:
-            n, bis = versuche.get(key, (0, 0))
-            if bis > time.time():
-                raise Fehler(429, "Zu viele Fehlversuche. Bitte in einer Minute erneut versuchen.")
+        login, pw = str(x.get("login", "")).strip().encode("utf-8", "replace").decode(), str(x.get("passwort", "")).encode("utf-8", "replace").decode()
         d = db()
+        if not cfg.get("geraet"):
+            return self.anmelden_server(d, x, login, pw)
+        key = (self.ip(), login.lower())
+        versuch_beginnen(key)
         if x.get("bio") and cfg.get("app"):      # Android-App: Geheimnis aus dem Keystore, freigegeben durch Fingerabdruck oder Gesicht (25.12.2026)
             r = K.bio_entsperren(str(x.get("benutzer") or ""), str(x["bio"]))
+            versuch_gelungen(key)
             verlauf(r["name"], "Anmeldung", (str(x.get("geraet", "")) + " (Fingerabdruck/Gesicht)")[:80])
             if K.gekoppelt():
                 K.anstossen()
             return self.antwort(200, self.sitzung(d, r["id"], str(x.get("geraet", ""))))
-        if cfg.get("geraet") and K.gekoppelt():
-            return self.anmelden_geraet(d, x, login, pw, key, n)
+        if K.gekoppelt():
+            try:
+                return self.anmelden_geraet(d, x, login, pw, key)
+            except Fehler as e:
+                if e.code != 401:
+                    versuch_zurueck(key)      # Sperrfrist, anderes Konto, Server nicht erreichbar: kein Fehlversuch
+                raise
         r = d.execute("SELECT * FROM benutzer WHERE login=?", (login,)).fetchone()
-        if r and not r["aktiv"] and r["antrag"] and pw_pruefen(r, pw):
-            raise Fehler(403, "Deine Registrierung ist noch nicht freigegeben. Ein Administrator muss sie bestätigen.")
         if not r or not r["aktiv"] or not pw_pruefen(r, pw):
-            with versuche_sperre:
-                n += 1
-                versuche[key] = (0, time.time() + 60) if n >= 5 else (n, 0)
-            log.warning("Anmeldung fehlgeschlagen: %s von %s", login, self.ip())
+            log.warning("Anmeldung fehlgeschlagen: %s", login)
             raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
-        with versuche_sperre:
-            versuche.pop(key, None)
+        versuch_gelungen(key)
         pw_aufwerten(d, r, pw)
-        if cfg.get("geraet"):
-            K.entsperren(r, pw)          # eigenständiges Gerät: Schlüssel der Gerätedaten mit dem Passwort öffnen
+        K.entsperren(r, pw)          # eigenständiges Gerät: Schlüssel der Gerätedaten mit dem Passwort öffnen
         verlauf(r["name"], "Anmeldung", str(x.get("geraet", ""))[:80])
         return self.antwort(200, self.sitzung(d, r["id"], str(x.get("geraet", ""))))
 
-    def anmelden_geraet(self, d, x, login, pw, key, n):
+    def anmelden_server(self, d, x, login, pw):
+        """Anmeldung am Server (Browser): Wartezeiten und Sperre nach lib/anmeldeschutz.py; ein bekannter Browser schickt seine Kennung mit."""
+        browser = str(x.get("browser") or "")
+        r = d.execute("SELECT * FROM benutzer WHERE login=?", (login,)).fetchone()
+        v, adresse = schutz_beginnen(self, login, r, browser=browser), self.anmelde_adresse()[0]
+        passt = pw_pruefen(r, pw) if r and r["hash"] and r["salz"] else blind_rechnen(adresse, pw)
+        if r and not r["aktiv"] and r["antrag"] and passt:
+            v.zurueck()
+            raise Fehler(403, "Deine Registrierung ist noch nicht freigegeben. Ein Administrator muss sie bestätigen.")
+        if not r or not r["aktiv"] or not passt:
+            log.warning("Anmeldung fehlgeschlagen: %s von %s", login, adresse)
+            schutz_falsch(v, login, adresse, r)
+            raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
+        v.gelungen()
+        pw_aufwerten(d, r, pw)
+        browser, neu = SCHUTZ.browser_merken(r["id"], browser)
+        verlauf(r["name"], "Anmeldung", " · ".join(t for t in (str(x.get("geraet", ""))[:80], "neuer Browser" if neu else "") if t))
+        aus, h = dict(self.sitzung(d, r["id"], str(x.get("geraet", ""))), browser=browser), SCHUTZ.hinweis(r["id"])
+        if h:
+            aus["fehlversuche"] = dict(h, zeit=datetime.datetime.fromtimestamp(h["zeit"]).isoformat(timespec="seconds"))
+        return self.antwort(200, aus)
+
+    def anmeldeschutz(self, m, was, ich):
+        """Viele Fehlversuche in 24 Stunden: Übersicht und Freigabe, nur für Administratoren (30.12.2026)."""
+        if ich["rolle"] != "Administrator":
+            raise Fehler(403, "Dafür fehlt die Berechtigung.")
+        d = db()
+        if m == "POST" and was == "freigeben":
+            login = str(self.json_body(4096).get("login") or "").lower()      # in Python: SQLite vergleicht Umlaute nicht ohne Groß- und Kleinschreibung
+            r = next((b for b in d.execute("SELECT login,name FROM benutzer") if b["login"].lower() == login), None)
+            if not r:
+                raise Fehler(404, "Unbekannter Benutzer.")
+            if SCHUTZ.freigeben(r["login"]):
+                verlauf(ich["name"], "Anmeldung freigegeben", r["name"], "anmeldung")
+            return self.antwort(200, {"ok": True})
+        if m != "GET" or was:
+            raise Fehler(405, "Nicht erlaubt.")
+        namen = {b["login"].lower(): b["name"] for b in d.execute("SELECT login,name FROM benutzer WHERE aktiv=1")}
+        zeit = lambda t: datetime.datetime.fromtimestamp(t).isoformat(timespec="seconds") if t else None
+        return self.antwort(200, {"liste": [dict(e, name=namen[e["login"]], zuletzt=zeit(e["zuletzt"]), bis=zeit(e["bis"])) for e in SCHUTZ.uebersicht() if e["login"] in namen]})
+
+    def anmelden_geraet(self, d, x, login, pw, key):
         """Anmeldung an einem gekoppelten Gerät (seit 1.5.2 ohne Passwort-Prüfwert): Das Passwort gilt als richtig, wenn es das Schlüsselpaket des
         gebundenen Kontos öffnet – oder, ohne Paket (erste Anmeldung, Sperrfrist abgelaufen, Passwort geändert), wenn der Server es bestätigt."""
         server_da = False
@@ -2899,13 +4189,9 @@ class Handler(BaseHTTPRequestHandler):
             K.entsperren(r, pw, ueber_server=frist)        # Frist abgelaufen, Server erreichbar: nur der Server öffnet
         except Fehler as e:
             if e.code == 401:
-                with versuche_sperre:
-                    n += 1
-                    versuche[key] = (0, time.time() + 60) if n >= 5 else (n, 0)
                 log.warning("Anmeldung am Gerät fehlgeschlagen: %s", login)
             raise
-        with versuche_sperre:
-            versuche.pop(key, None)
+        versuch_gelungen(key)
         verlauf(r["name"], "Anmeldung", str(x.get("geraet", ""))[:80])
         K.anstossen()
         return self.antwort(200, self.sitzung(d, r["id"], str(x.get("geraet", ""))))
@@ -2916,12 +4202,17 @@ class Handler(BaseHTTPRequestHandler):
         d = db()
         r = d.execute("SELECT * FROM benutzer WHERE id=?", (ich["id"],)).fetchone()
         gekoppelt = bool(cfg.get("geraet") and K.gekoppelt())
-        if not gekoppelt and not pw_pruefen(r, alt):          # gekoppeltes Gerät: das bisherige Passwort prüft der Server
-            raise Fehler(400, "Das bisherige Passwort stimmt nicht.")
-        if len(neu) < 8 or neu == alt:
-            raise Fehler(400, "Das neue Passwort braucht mindestens 8 Zeichen und muss sich vom bisherigen unterscheiden.")
-        if neu.strip().lower() == (r["login"] or "").lower():
-            raise Fehler(400, "Das Passwort darf nicht dem Anmeldenamen entsprechen.")
+        if not gekoppelt:          # gekoppeltes Gerät: das bisherige Passwort prüft der Server
+            v = schutz_beginnen(self, r["login"], r, geraet="konto:" + r["id"]) if SCHUTZ else None
+            if not pw_pruefen(r, alt):
+                if v:
+                    schutz_falsch(v, r["login"], self.anmelde_adresse()[0], r, "Passwort ändern")
+                raise Fehler(400, "Das bisherige Passwort stimmt nicht.")
+            if v:
+                v.gelungen()
+        if neu == alt:
+            raise Fehler(400, "Das neue Passwort muss sich vom bisherigen unterscheiden.")
+        passwort_pruefen(neu, r["login"], r["name"])
         if cfg.get("geraet") and K.gekoppelt():      # der Server führt die Konten: dort ändern, dann hier übernehmen
             try:
                 hs = K.anfrage_passwort("/api/hub/passwort", {"alt": alt, "neu": neu})
@@ -2933,9 +4224,14 @@ class Handler(BaseHTTPRequestHandler):
             d.execute("DELETE FROM sitzungen WHERE benutzer=?", (ich["id"],))
             K.konto_merken(ich["id"], neu)
             return self.antwort(200, self.sitzung(d, ich["id"], str(x.get("geraet", ""))))
+        n = anmeldungen(d, ich["id"]) - 1         # die eigene geht gleich weiter
         pw_setzen(d, ich["id"], neu, False)
         verlauf(ich["name"], "Passwort geändert")
-        return self.antwort(200, self.sitzung(d, ich["id"], str(x.get("geraet", ""))))
+        abmeldung_server(ich["name"], n, "Passwort geändert")
+        aus = self.sitzung(d, ich["id"], str(x.get("geraet", "")))
+        if SCHUTZ:                                # die übrigen Browser sind unbekannt, dieser bleibt
+            aus["browser"] = SCHUTZ.browser_merken(ich["id"], str(x.get("browser") or ""))[0]
+        return self.antwort(200, aus)
 
     # --- Abgleich
     def sync_holen(self, q, ich):
@@ -2944,6 +4240,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             raise Fehler(400, "Ungültiger Stand.")
         kennung = (q.get("kennung") or [""])[0]
+        rueckstand_pruefen(kennung, seit)
         if kennung and kennung != meta("kennung"):
             seit = 0   # anderer Server (z. B. nach Wiederherstellung): alles neu holen
         grenze = int(cfg["max_antwort_mb"]) * 1048576
@@ -2967,7 +4264,7 @@ class Handler(BaseHTTPRequestHandler):
         for r in d.execute("SELECT id,art,d,v,weg,anlage FROM daten WHERE v>? AND v<=? ORDER BY v LIMIT 5000", (seit, stand)):
             gezaehlt += 1
             zuletzt_v = r["v"]
-            if nur and not ((nur == "stamm" and r["art"] in K.STAMM_ARTEN) or r["anlage"] in voll or (r["art"] == "anlage" and r["id"] in voll)):
+            if nur and not ((nur == "stamm" and r["art"] in K.STAMM_ARTEN) or r["anlage"] in voll or (r["art"] == "anlage" and r["id"] in voll) or (r["art"] == "termin" and TE.alle_anlagen(_json(r["d"], {})) & voll)):
                 continue
             if nicht_ausgeben(r) or (r["art"] == "klaerung" and not kl_ok):
                 continue
@@ -2977,7 +4274,7 @@ class Handler(BaseHTTPRequestHandler):
                         or (a not in ("anlage", "objekt", "kunde") and r["anlage"] and r["anlage"] not in V and not sichtbar_mehrfach(r, V)) \
                         or (a == "stammvorschlag" and not r["weg"] and not stammvorschlag_sichtbar(_json(r["d"], {}), V, ob, ku)):
                     continue
-            e = {"id": r["id"], "art": r["art"], "d": json.loads(r["d"]), "v": r["v"], "weg": bool(r["weg"])}
+            e = {"id": r["id"], "art": r["art"], "d": TE.fuer_sicht(json.loads(r["d"]), V) if r["art"] == "termin" else json.loads(r["d"]), "v": r["v"], "weg": bool(r["weg"])}
             groesse += len(r["d"]) + 80
             aus.append(e)
             if groesse > grenze:
@@ -2995,7 +4292,10 @@ class Handler(BaseHTTPRequestHandler):
         aend = x.get("aenderungen")
         if not isinstance(aend, list) or len(aend) > 2000:
             raise Fehler(400, "Ungültige Daten.")
-        erg, fehler = [], []
+        st = x.get("stand")              # neuere Geräte nennen beim Senden ihren Stand: so fällt eine zurückgespielte Datenbank auf, bevor ihre Änderungen den Zähler erhöhen
+        if isinstance(st, dict):
+            rueckstand_pruefen(str(st.get("kennung") or ""), st.get("seit"))
+        erg, fehler, abgel = [], [], []
         d = db()
         with schreib_sperre:
             d.execute("BEGIN IMMEDIATE")
@@ -3005,16 +4305,16 @@ class Handler(BaseHTTPRequestHandler):
                     # Quittung verloren ging), gilt die Änderung als erledigt – nichts doppelt
                     uids = [u for u in (a.get("uids") or []) if isinstance(u, str) and len(u) <= 64][:500] if ich.get("hub") and isinstance(a, dict) and isinstance(a.get("uids"), list) else []
                     if uids and len(uids) == d.execute("SELECT COUNT(*) FROM hub_uid WHERE uid IN (%s)" % ",".join("?" * len(uids)), uids).fetchone()[0]:
-                        r0 = d.execute("SELECT id,v,d,weg FROM daten WHERE id=?", (a.get("id"),)).fetchone()
+                        r0 = d.execute("SELECT id,art,v,d,weg FROM daten WHERE id=?", (a.get("id"),)).fetchone()
                         if r0:
-                            erg.append({"id": r0["id"], "v": r0["v"], "d": json.loads(r0["d"]), "weg": bool(r0["weg"]), "konflikt": []})
+                            erg.append({"id": r0["id"], "v": r0["v"], "d": TE.fuer_sicht(json.loads(r0["d"]), sicht(d, ich, geraet)) if r0["art"] == "termin" else json.loads(r0["d"]), "weg": bool(r0["weg"]), "konflikt": []})
                         continue
                     try:
                         erg.append(zusammenfuehren(d, ich["name"], {k: v for k, v in a.items() if k != "uids"} if isinstance(a, dict) else a, ich, geraet))
                         for u in uids:
                             d.execute("INSERT OR IGNORE INTO hub_uid(uid,zeit) VALUES(?,?)", (u, time.time()))
                     except Fehler as e:
-                        fehler.append({"id": a.get("id") if isinstance(a, dict) else None, "code": e.code, "fehler": e.text})
+                        fehler.append({"id": a.get("id") if isinstance(a, dict) else None, "code": e.code, "fehler": e.text}); abgel.append(a)
                         # Revision und Abgleich: Hat ein Gerät an einem Protokoll weitergearbeitet, das am Server inzwischen abgeschlossen ist
                         # (oder umgekehrt), bleibt der Stand des Servers; die Fassung des Geräts wird als Konflikt aufgehoben statt verworfen.
                         # Seit 1.5.2 gilt das für jede abgelehnte Änderung eines gekoppelten Geräts (z. B. Rechte inzwischen geändert): nichts geht verloren.
@@ -3024,6 +4324,7 @@ class Handler(BaseHTTPRequestHandler):
                         if protokoll_konflikt or vom_hub or e.extra.get("ablegen"):
                             von = ich["name"] if not vom_hub else ("%s · %s (nicht übernommen: %s)" % (ich["name"], ich.get("hub_name") or "Gerät", e.text))[:300]
                             konflikt_ablegen(d, a, e, von, ohne_datensatz=vom_hub)
+                interne_wieder_schliessen(d, ich["name"], ich, abgel)
                 if ich.get("hub"):
                     d.execute("DELETE FROM hub_uid WHERE zeit<?", (time.time() - 60 * 86400,))      # Kennungen 60 Tage merken
                 d.execute("COMMIT")
@@ -3054,15 +4355,24 @@ class Handler(BaseHTTPRequestHandler):
                     if r["art"] == "objekt":
                         return ds in ob
                     return (ds if r["art"] == "anlage" else r["anlage"]) in V
-                rows = [r for r in rows if sichtbar(r["datensatz"])]
+                # Arbeiten eines Termins können andere Anlagen betreffen: nur, wer sie alle sieht
+                def arbeit_frei(r):
+                    if r["art"] != "termin" or not (r["feld"].startswith("vk_") or r["feld"] == "anlagen"):
+                        return True
+                    werte = [_json(r[k], None) for k in ("verworfen", "behalten")]
+                    return all(set(w if isinstance(w, list) else (w or {}).get("anlagen") or []) <= V and (isinstance(w, list) or not w or w.get("anlagen")) for w in werte)
+                rows = [r for r in rows if sichtbar(r["datensatz"]) and arbeit_frei(r)]
             if marken:
                 return self.antwort(200, {"liste": [{k: r[k] for k in ("id", "datensatz", "art", "feld", "verworfen", "behalten", "von", "zeit")} for r in rows]})
             # weg: der Datensatz ist am Server gelöscht – die Oberfläche bietet dann „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“ (P1.2)
-            weg = {r["id"] for r in d.execute("SELECT id FROM daten WHERE weg=1 AND id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else set()
-            return self.antwort(200, {"liste": [dict(r, weg=r["datensatz"] in weg) for r in rows]})
+            # archiv: der Inhalt liegt im Archiv (nur noch die leere Kennung da), zurück holt ihn dort der Administrator
+            weg = {r["id"]: r["d"] == "{}" for r in d.execute("SELECT id,d FROM daten WHERE weg=1 AND id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else {}
+            return self.antwort(200, {"liste": [dict(r, weg=r["datensatz"] in weg, archiv=bool(weg.get(r["datensatz"]))) for r in rows]})
         if m == "POST" and kid.isdigit():
             self.darf(ich, 2)
             d.execute("UPDATE konflikte SET erledigt=1 WHERE id=?", (int(kid),))
+            if not cfg.get("geraet"):
+                d.execute("UPDATE konflikte SET erledigt_am=? WHERE id=?", (jetzt(), int(kid)))
             return self.antwort(200, {"ok": True})
         raise Fehler(405, "Nicht erlaubt.")
 
@@ -3083,20 +4393,24 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(400, "Unbekannte Rolle.")
         if m == "POST" and not bid:
             login, name, pw = str(x.get("login", "")).strip(), str(x.get("name", "")).strip(), str(x.get("passwort", ""))
-            if not login or not name or len(pw) < 8 or not rolle:
-                raise Fehler(400, "Bitte Anmeldename, vollständigen Namen, Rolle und ein Startpasswort (mindestens 8 Zeichen) angeben.")
+            if not login or not name or not rolle:
+                raise Fehler(400, "Bitte Anmeldename, vollständigen Namen, Rolle und ein Startpasswort angeben.")
+            passwort_pruefen(pw, login, name)
             if d.execute("SELECT 1 FROM benutzer WHERE login=?", (login,)).fetchone():
                 raise Fehler(409, "Diesen Anmeldenamen gibt es schon.")
             norm = lambda t: re.sub(r"[^a-zäöüß]", "", t.lower())
             if not x.get("trotzdem") and any(norm(b["name"]) == norm(name) for b in d.execute("SELECT name FROM benutzer")):
                 raise Fehler(409, "Eine Person mit diesem Namen gibt es schon. Bitte prüfen (zum Anlegen trotzdem erneut senden mit „trotzdem“).", {"doppelt": True})
             nid = benutzer_anlegen(d, login, name, rolle, pw, str(x.get("kuerzel", "")))
-            verlauf(ich["name"], "Benutzer angelegt", name)
+            verlauf(ich["name"], "Benutzer angelegt", name, aend=[["Rolle", "", rolle]])
             return self.antwort(200, {"id": nid})
         if m == "PUT" and bid:
             r = d.execute("SELECT * FROM benutzer WHERE id=?", (bid,)).fetchone()
             if not r:
                 raise Fehler(404, "Unbekannter Benutzer.")
+            if x.get("passwort"):      # vor allen Änderungen prüfen
+                passwort_pruefen(str(x["passwort"]), r["login"], str(x.get("name") or r["name"]))
+            n_an = anmeldungen(d, bid)
             neu_rolle = rolle or r["rolle"]
             neu_aktiv = bool(x.get("aktiv", r["aktiv"]))
             if r["rolle"] == "Administrator" and (neu_rolle != "Administrator" or not neu_aktiv):
@@ -3136,18 +4450,34 @@ class Handler(BaseHTTPRequestHandler):
                     sauber["sperrfrist"] = rc["sperrfrist"]
                 if rc.get("termine") in TERMINE:        # Termine planen (21.12.2026)
                     sauber["termine"] = rc["termine"]
+                if rc.get("abschluss") in ABSCHLUSS:    # Inbetriebnahme abschließen (30.12.2026)
+                    sauber["abschluss"] = rc["abschluss"]
                 if _foto_ok(rc.get("fotofrist")):       # eigene Fotos löschen bis … Stunden (21.12.2026)
                     sauber["fotofrist"] = rc["fotofrist"]
+                if rc.get("anhaenge") in ANHAENGE:      # im laufenden Auftrag löschen (30.12.2026)
+                    sauber["anhaenge"] = rc["anhaenge"]
                 d.execute("UPDATE benutzer SET rechte=? WHERE id=?", (json.dumps(sauber, ensure_ascii=False), bid))
             if "antrag" in x and not x.get("antrag"):
                 d.execute("UPDATE benutzer SET antrag=NULL WHERE id=?", (bid,))
             if not neu_aktiv:
                 d.execute("DELETE FROM sitzungen WHERE benutzer=?", (bid,))
+                if SCHUTZ:
+                    SCHUTZ.browser_vergessen(bid)
             if x.get("passwort"):
-                if len(str(x["passwort"])) < 8:
-                    raise Fehler(400, "Das Startpasswort braucht mindestens 8 Zeichen.")
                 pw_setzen(d, bid, str(x["passwort"]), True)
-            verlauf(ich["name"], "Benutzer geändert", r["name"])
+            n = d.execute("SELECT * FROM benutzer WHERE id=?", (bid,)).fetchone()
+            stand = lambda b: {"Name": b["name"], "Kürzel": b["kuerzel"] or "", "Rolle": b["rolle"], "Aktiv": bool(b["aktiv"])}
+            frei = bool(r["antrag"] and not n["antrag"] and n["aktiv"])
+            u = PK.unterschied(stand(r), stand(n))
+            if frei or u:
+                verlauf(ich["name"], "Registrierung freigegeben" if frei else "Benutzer geändert", n["name"], aend=[["Rolle", "", n["rolle"]]] if frei else u)
+            u = rechte_unterschied(d, _json(r["rechte"], {}), _json(n["rechte"], {}))
+            if u:
+                verlauf(ich["name"], "Rechte geändert", n["name"], aend=u)
+            if x.get("passwort"):
+                verlauf(ich["name"], "Startpasswort gesetzt", n["name"])
+            if x.get("passwort") or not neu_aktiv:
+                abmeldung_server(n["name"], n_an, "neues Startpasswort" if neu_aktiv else "Konto deaktiviert")
             return self.antwort(200, {"ok": True})
         if m == "DELETE" and bid:
             r = d.execute("SELECT * FROM benutzer WHERE id=?", (bid,)).fetchone()
@@ -3175,8 +4505,7 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(400, "Anmeldename: 3 bis 40 Zeichen (Kleinbuchstaben, Ziffern, . _ -).")
         if len(name.split()) < 2 or len(name) > 80:
             raise Fehler(400, "Bitte Vor- und Nachnamen angeben.")
-        if len(pw) < 8 or pw.lower() == login:
-            raise Fehler(400, "Das Passwort braucht mindestens 8 Zeichen und darf nicht der Anmeldename sein.")
+        passwort_pruefen(pw, login, name)
         if d.execute("SELECT 1 FROM benutzer WHERE login=?", (login,)).fetchone():
             raise Fehler(409, "Diesen Anmeldenamen gibt es schon.")
         bid = benutzer_anlegen(d, login, name, "Benutzer", pw, "", wechseln=False)
@@ -3282,6 +4611,58 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(422, "Die PDF konnte nicht gelesen werden (%s)." % e)
         return self.antwort(200, {"texte": pdfwandler.pdf_texte(inhalt, [(b * 2, h * 2) for b, h in map(pdfwandler.png_groesse, bilder)])})
 
+    def papierkorb(self, m, q, ich):
+        """Papierkorb (30.12.2026): GET ?auftrag=… bzw. alles (Recht „dateien“ oder „sicherung“); POST {art, id, was: zurueck}. Endgültig gelöscht wird nur im Archiv (lib/archivdienst.py)."""
+        d = db()
+        if m == "GET":
+            au = (q.get("auftrag") or [""])[0]
+            if not au and not (darf_verw(ich, "dateien") or darf_verw(ich, "sicherung")):
+                raise Fehler(403, "Der Papierkorb ist für dich nicht freigegeben.")
+            return self.antwort(200, {"liste": papierkorb_liste(d, ich, au), "tage": papierkorb_tage(d)})
+        if m != "POST":
+            raise Fehler(405, "Nicht erlaubt.")
+        self.darf(ich, 1)
+        x = self.json_body(4096)
+        art, rid, was = x.get("art"), str(x.get("id") or ""), x.get("was")
+        e = next((y for y in papierkorb_liste(d, ich) if y["art"] == art and y["id"] == rid), None)
+        if not e:
+            raise Fehler(404, "Der Eintrag liegt nicht mehr im Papierkorb.")
+        if was == "zurueck":
+            if not e["darf"]:
+                raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.")
+            with schreib_sperre:
+                if art == "datei":
+                    datei_zurueck(d, d.execute("SELECT * FROM dateien WHERE id=?", (rid,)).fetchone())
+                elif art != "dokument":
+                    d.execute("UPDATE daten SET weg=0, v=?, von=?, zeit=? WHERE id=? AND weg=1 AND d<>'{}'", (naechste_seq(d), ich["name"], jetzt(), rid))
+                else:
+                    r = d.execute("SELECT * FROM daten WHERE id=?", (rid,)).fetchone()
+                    d.execute("BEGIN IMMEDIATE")
+                    try:
+                        zusammenfuehren(d, ich["name"], {"id": rid, "art": art, "basis": r["v"], "felder": {"titel": _json(r["d"], {}).get("titel") or ""}, "wiederherstellen": True}, ich)
+                        d.execute("COMMIT")
+                    except Exception:
+                        d.execute("ROLLBACK")
+                        raise
+            K.zustand["dateien"] = True
+        else:
+            raise Fehler(400, "Unbekannte Aktion.")
+        verlauf(ich["name"], "Aus dem Papierkorb geholt", e["name"])
+        return self.antwort(200, {"ok": True})
+
+    def datei_umhaengen(self, d, V, r, anlage, bezug):
+        """Anhang einer anderen Anlage oder einem anderen Schritt zuordnen: nur Dateien an Auftrag oder Schritt, nur im Sichtbereich des Benutzers.
+        Ein Vorgang, den der Server noch nicht kennt (offline angelegt), bleibt möglich."""
+        frei = re.compile(r"^(auftrag|vorgang):([A-Za-z0-9_\-]{1,64})$")
+        neu = frei.match(bezug)
+        if not neu or not frei.match(r["bezug"] or "") or not ID_OK.match(anlage) or anlage in ("vorlagen", "wiki"):
+            raise Fehler(400, "Diese Datei lässt sich nicht so zuordnen.")
+        if V is None:
+            return
+        v = d.execute("SELECT anlage FROM daten WHERE id=? AND art IN ('pruefung','einsatz')", (neu.group(2),)).fetchone() if neu.group(1) == "vorgang" else None
+        if anlage not in V or (v and v["anlage"] and v["anlage"] not in V):
+            raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
+
     def dateien(self, m, fid, q, ich):
         d = db()
         g = lambda k, s="": (q.get(k) or [s])[0]
@@ -3294,8 +4675,9 @@ class Handler(BaseHTTPRequestHandler):
         if m == "GET" and not fid:
             anlage, bezug = g("anlage"), g("bezug")
             anlage_frei(anlage)
-            if bezug:
-                rows = d.execute("SELECT * FROM dateien WHERE bezug=? AND weg=0 ORDER BY zeit", (bezug,)).fetchall()
+            if bezug or "bezuege" in q:       # bezuege: alle Dateien eines Auftrags samt seiner Schritte und Mängel in einer Abfrage
+                B = [bezug] if bezug else [x for x in dict.fromkeys(g("bezuege").split(",")) if x][:300]
+                rows = d.execute("SELECT * FROM dateien WHERE bezug IN (%s) AND weg=0 ORDER BY zeit" % ",".join("?" * len(B)), B).fetchall() if B else []
                 rows = [r for r in rows if V is None or r["anlage"] in allgemein or r["anlage"] in V]
             else:
                 rows = d.execute("SELECT * FROM dateien WHERE anlage=? AND weg=0 ORDER BY zeit DESC LIMIT 2000", (anlage,)).fetchall()
@@ -3314,7 +4696,7 @@ class Handler(BaseHTTPRequestHandler):
             nid = g("id") or ("f" + uuid.uuid4().hex)
             if not ID_OK.match(nid):
                 raise Fehler(400, "Ungültige Kennung.")
-            if d.execute("SELECT 1 FROM dateien WHERE id=?", (nid,)).fetchone():
+            if d.execute("SELECT 1 FROM dateien WHERE id=?", (nid,)).fetchone() or AD.bekannt(d, "datei", nid):
                 return self.antwort(200, {"id": nid, "schon": True})   # erneut gesendet (Warteschlange): nichts doppelt
             inhalt = self.body(int(cfg["max_upload_mb"]) * 1048576)
             if g("bezug") == "vorlage:logo" and (len(inhalt) > 512 * 1024 or (endung == "svg" and re.search(rb"<script|\son\w+\s*=", inhalt, re.I))):
@@ -3332,7 +4714,7 @@ class Handler(BaseHTTPRequestHandler):
             datei_schreiben(datei_pfad(nid), inhalt)
             K.zustand["dateien"] = True
             kat = g("kat") if g("kat") in KATEGORIEN else "Sonstiges"
-            meta = {k: str(v)[:300] if not isinstance(v, bool) else v for k, v in meta.items() if k in ("titel", "rev", "datum", "notiz", "ersetzt", "gueltig", "planart")}
+            meta = {k: str(v)[:300] if not isinstance(v, bool) else v for k, v in meta.items() if k in DATEI_META}
             meta.update(plan)
             d.execute("INSERT INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit,meta) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                       (nid, g("anlage")[:64], name, endung, kat, g("bezug")[:120], len(inhalt), hashlib.sha256(inhalt).hexdigest(), ich["name"], jetzt(), json.dumps(meta, ensure_ascii=False)))
@@ -3349,14 +4731,17 @@ class Handler(BaseHTTPRequestHandler):
             K.zustand["dateien"] = True          # am Gerät: Angaben bzw. Löschung beim nächsten Abgleich an den Server geben
         r = d.execute("SELECT * FROM dateien WHERE id=?", (fid,)).fetchone()
         if not r or (V is not None and r["anlage"] not in allgemein and r["anlage"] not in V):
-            raise Fehler(404, "Datei nicht gefunden.")
+            raise Fehler(404, "Datei nicht gefunden.", None if r else {"grund": "unterwegs"})     # Datensatz schon da, Datei noch nicht übertragen
         if m in ("PUT", "DELETE") and (r["bezug"] or "").startswith("vorlage:"):
             self.darf(ich, 3)
         if m == "GET":
             p = datei_pfad(fid)
-            if not os.path.exists(p) and not (cfg.get("geraet") and K.datei_nachladen(fid)):
-                raise Fehler(404, "Die Datei liegt noch nicht auf diesem Gerät und der Server ist nicht erreichbar." if cfg.get("geraet") else "Die Datei fehlt auf dem Server.")
+            grund = "" if os.path.exists(p) else K.datei_nachladen(fid) if cfg.get("geraet") else "fehlt"
+            if grund:
+                raise Fehler(404, "Die Datei fehlt auf dem Server." if grund == "fehlt" else "Die Datei liegt noch nicht auf diesem Gerät.", {"grund": grund})
             inhalt = datei_lesen(p)
+            if cfg.get("geraet") and not r["weg"]:
+                K.datei_genutzt(fid)
             typ = INLINE.get(r["endung"], "application/octet-stream")
             art = "inline" if r["endung"] in INLINE and g("download") != "1" else "attachment"
             return self.antwort(200, inhalt, typ, {"Content-Disposition": "%s; filename*=UTF-8''%s" % (art, quote(r["name"])),
@@ -3364,28 +4749,47 @@ class Handler(BaseHTTPRequestHandler):
         if m == "PUT":
             self.darf(ich, 1)
             x = self.json_body(65536)
+            if r["weg"]:
+                if x.get("weg") is not False:
+                    raise Fehler(409, "Die Datei liegt im Papierkorb.")
+                if not zurueck_darf(d, ich, "datei", dict(r), _json(r["meta"], {}).get("geloeschtVon")):
+                    raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.")
+                datei_zurueck(d, r)
+                verlauf(ich["name"], "Datei wiederhergestellt", r["name"])
+                return self.antwort(200, {"ok": True})
             am = _json(r["meta"], {})
             for k in ("titel", "rev", "datum", "notiz", "planart"):
                 if k in x:
                     am[k] = str(x[k])[:300]
             if "gueltig" in x:
                 am["gueltig"] = bool(x["gueltig"])
+            for k in ("ausgewertet", "ziel"):
+                if k in x:
+                    am[k] = str(x[k] or "")[:300]
+            if "ganzerAuftrag" in x:
+                am["ganzerAuftrag"] = bool(x["ganzerAuftrag"])
             kat = x.get("kat") if x.get("kat") in KATEGORIEN else r["kat"]
-            d.execute("UPDATE dateien SET meta=?, kat=? WHERE id=?", (json.dumps(am, ensure_ascii=False), kat, fid))
+            anlage, bezug = str(x.get("anlage", r["anlage"]) or "")[:64], str(x.get("bezug", r["bezug"]) or "")[:120]
+            if (anlage, bezug) != (r["anlage"] or "", r["bezug"] or ""):
+                if loesch_stand(d, dict(r))[0] == "zu":
+                    raise Fehler(403, "Der Auftrag ist abgeschlossen. Seine Anhänge bleiben bei ihm.")
+                self.datei_umhaengen(d, V, r, anlage, bezug)
+                am["zugeordnet"] = jetzt() + " " + uuid.uuid4().hex[:6]        # eindeutig; die Angaben ändern sich mit: Geräte erkennen das Umhängen am Fingerabdruck (kopplung.datei_fp)
+            d.execute("UPDATE dateien SET meta=?, kat=?, anlage=?, bezug=? WHERE id=?", (json.dumps(am, ensure_ascii=False), kat, anlage, bezug, fid))
             return self.antwort(200, {"ok": True})
         if m == "DELETE":
             self.darf(ich, 1)
-            if not darf_verw(ich, "dateien"):
-                # ohne Recht „dateien“ (21.12.2026): nur eigene Fotos innerhalb der Frist (rollenrechte.fotofrist bzw. rechte.fotofrist, Stunden)
+            if r["weg"]:
+                return self.antwort(200, {"ok": True})
+            u = loesch_urteil(d, ich, "datei", dict(r))
+            if u != "loeschen":
                 h = fotofrist(ich)
-                try:
-                    alter = (datetime.datetime.now() - datetime.datetime.fromisoformat(str(r["zeit"] or "")[:19])).total_seconds() / 3600
-                except ValueError:
-                    alter = None
-                if not (r["kat"] == "Foto" and h and r["von"] == ich["name"] and alter is not None and alter <= h):
-                    raise Fehler(403, "Löschen darfst du nur eigene Fotos, bis %s nach dem Hochladen (Einstellungen › Benutzer & Rechte › Rechte)." % fotofrist_text(h)
-                                 if h else "Dateien löschen ist für dich nicht freigegeben (Einstellungen › Benutzer & Rechte › Rechte).")
-            d.execute("UPDATE dateien SET weg=1, weg_am=? WHERE id=?", (jetzt(), fid))
+                raise Fehler(403, ZU_TEXT if u == "zu" else "Den Anhang hat jemand anders hochgeladen. Du kannst die Löschung beantragen." if u == "antrag"
+                             else "Löschen darfst du nur eigene Fotos, bis %s nach dem Hochladen (Einstellungen › Benutzer & Rechte › Rechte)." % fotofrist_text(h)
+                             if h else "Dateien löschen ist für dich nicht freigegeben (Einstellungen › Benutzer & Rechte › Rechte).")
+            with schreib_sperre:
+                datei_weg(d, r, ich["name"])
+                antraege_schliessen(d, "angenommen", ich["name"], ziel=fid)
             verlauf(ich["name"], "Datei gelöscht", r["name"])
             return self.antwort(200, {"ok": True})
         raise Fehler(405, "Nicht erlaubt.")
@@ -3418,14 +4822,55 @@ class Handler(BaseHTTPRequestHandler):
 
     # --- Mail-Versand: eigener Ausgangsserver je Benutzer, Anhänge als PDF, Postausgang, Versandnachweis
     def mail_cfg(self, ich, pflicht=True):
-        import post
-        r = db().execute("SELECT d,pw FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
-        c = _json(r["d"], {}) if r else {}
-        if pflicht and not post.bereit(c):
-            raise Fehler(409, "Bitte zuerst unter Einstellungen › Mein Konto › E-Mail den eigenen Ausgangsserver eintragen.")
-        if r:
-            c["pw"] = r["pw"] or ""
+        c, hindert = mail_wirksam(db(), ich["id"])
+        if pflicht and hindert:
+            raise Fehler(409, hindert)
         return c
+
+    def mail_allgemein_api(self, m, teile, ich):
+        """Allgemeines Postfach: Der Administrator trägt Server, Adresse und Kennwort einmal ein; dann gehen alle Mails darüber hinaus."""
+        import post
+        d = db()
+        self.darf(ich, 3)
+        if cfg.get("geraet"):
+            raise Fehler(400, "Das allgemeine Postfach stellt der Administrator am Server ein.")
+        alt = d.execute("SELECT d,pw FROM kontomail WHERE benutzer=?", (MAIL_ALLGEMEIN,)).fetchone()
+        if m == "GET" and not teile:
+            c = _json(alt["d"], {}) if alt else {}
+            return self.antwort(200, dict({"sicherheit": "starttls", "port": 587}, **c, aktiv=post.bereit(c), pw_gesetzt=bool(alt and mail_pw_aus(MAIL_ALLGEMEIN, alt["pw"]))))
+        if m == "PUT" and not teile:
+            x = self.json_body(65536)
+            try:
+                c = post.einstellungen_rein(x)
+            except ValueError as e:
+                raise Fehler(400, str(e))
+            if not post.bereit(c):
+                raise Fehler(400, "Bitte Adresse und Ausgangsserver des allgemeinen Postfachs angeben.")
+            c = {k: c[k] for k in ("absender", "absender_name", "server", "port", "sicherheit", "benutzer")}
+            pw = mail_pw_ein(MAIL_ALLGEMEIN, str(x["passwort"])[:500]) if isinstance(x.get("passwort"), str) and x["passwort"] != "" else (alt["pw"] if alt else "")
+            if x.get("passwort_loeschen"):
+                pw = ""
+            d.execute("INSERT OR REPLACE INTO kontomail(benutzer,d,pw) VALUES(?,?,?)", (MAIL_ALLGEMEIN, json.dumps(c, ensure_ascii=False), pw))
+            verlauf(ich["name"], "Allgemeines Mail-Postfach eingestellt", "%s über %s" % (c["absender"], c["server"]))
+            return self.antwort(200, {"ok": True})
+        if m == "DELETE" and not teile:
+            d.execute("DELETE FROM kontomail WHERE benutzer=?", (MAIL_ALLGEMEIN,))
+            if alt:
+                verlauf(ich["name"], "Allgemeines Mail-Postfach entfernt", "")
+            return self.antwort(200, {"ok": True})
+        if m == "POST" and teile == ["test"]:
+            c, apw = mail_allgemein(d)
+            if not c:
+                raise Fehler(409, "Es ist kein allgemeines Postfach eingetragen.")
+            pw = mail_pw_aus(MAIL_ALLGEMEIN, apw)
+            if pw is None and c.get("benutzer"):
+                raise Fehler(409, "Das Kennwort des allgemeinen Postfachs ist nicht mehr lesbar. Bitte neu eintragen.")
+            try:
+                post.senden_roh(dict(c, pw=pw or ""), [c["absender"]], [], "BMA Servicebuch – Testmail", "Diese Testmail bestätigt die Einstellungen des allgemeinen Postfachs im BMA Servicebuch.", [])
+            except post.MailFehler as e:
+                raise Fehler(502, e.text)
+            return self.antwort(200, {"ok": True, "an": c["absender"]})
+        raise Fehler(404, "Unbekannte Anfrage.")
 
     def mail(self, m, teile, q, ich):
         import post
@@ -3433,23 +4878,37 @@ class Handler(BaseHTTPRequestHandler):
         d = db()
         a = teile[0] if teile else ""
         self.darf(ich, 1)
+        if a == "allgemein":
+            return self.mail_allgemein_api(m, teile[1:], ich)
         if a == "einstellungen" and m == "GET":
-            c = self.mail_cfg(ich, False)
-            pw = bool(c.pop("pw", ""))
-            return self.antwort(200, dict({"sicherheit": "starttls", "port": 587}, **c, pw_gesetzt=pw, pdf=bool(pdfwandler.verfuegbar())))
+            r = d.execute("SELECT d,pw FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
+            c = _json(r["d"], {}) if r else {}
+            allg = mail_allgemein(d)[0]
+            return self.antwort(200, dict({"sicherheit": "starttls", "port": 587}, **c, pw_gesetzt=bool(r and mail_pw_aus(ich["id"], r["pw"])), pdf=bool(pdfwandler.verfuegbar()),
+                                          allgemein={"absender": allg["absender"], "absender_name": allg.get("absender_name") or ""} if allg else None))
         if a == "einstellungen" and m == "PUT":
             x = self.json_body(65536)
             try:
                 c = post.einstellungen_rein(x)
             except ValueError as e:
                 raise Fehler(400, str(e))
-            alt = d.execute("SELECT pw FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
-            pw = str(x["passwort"])[:500] if isinstance(x.get("passwort"), str) and x["passwort"] != "" else (alt["pw"] if alt else "")
+            alt = d.execute("SELECT d,pw FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
+            if mail_allgemein(d)[0]:        # mit allgemeinem Postfach gibt die Oberfläche nur die eigenen Angaben; der eigene Ausgangsserver bleibt gespeichert
+                c = dict(_json(alt["d"], {}) if alt else {"server": "", "port": 0, "sicherheit": "starttls", "benutzer": "", "kopie_an_mich": False},
+                         **{k: c[k] for k in ("absender", "absender_name", "antwort_an", "signatur")})
+            pw = mail_pw_ein(ich["id"], str(x["passwort"])[:500]) if isinstance(x.get("passwort"), str) and x["passwort"] != "" else (alt["pw"] if alt else "")
             if x.get("passwort_loeschen"):
                 pw = ""
             d.execute("INSERT OR REPLACE INTO kontomail(benutzer,d,pw) VALUES(?,?,?)", (ich["id"], json.dumps(c, ensure_ascii=False), pw))
             if cfg.get("geraet"):
                 K.m_setz("hub_mail_lokal", "1")
+            else:
+                u = PK.unterschied(*({k: b.get(k) for k in ("absender", "server", "port", "sicherheit", "benutzer")} for b in (_json(alt["d"], {}) if alt else {}, c)),
+                                   namen={"absender": "Absender", "server": "Ausgangsserver", "port": "Port", "sicherheit": "Verschlüsselung", "benutzer": "Benutzername"})
+                if x.get("passwort_loeschen") or (isinstance(x.get("passwort"), str) and x["passwort"] != ""):
+                    u.append(["Kennwort", "", "gelöscht" if x.get("passwort_loeschen") else "geändert"])
+                if u:
+                    verlauf(ich["name"], "E-Mail-Zugang geändert", aend=u)
             return self.antwort(200, {"ok": True})
         if a == "versand" and m == "GET":
             anlage = (q.get("anlage") or [""])[0]
@@ -3474,11 +4933,13 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(403, "Der Mail-Versand ist für dich nicht freigegeben.")
         if a == "test" and m == "POST":
             c = self.mail_cfg(ich)
+            if not c["eigene"]:
+                raise Fehler(409, "Bitte zuerst unter Einstellungen › Mein Konto › E-Mail die eigene Adresse eintragen: Dorthin geht die Testmail.")
             try:
-                post.senden_roh(c, [c["absender"]], [], "BMA Servicebuch – Testmail", "Diese Testmail bestätigt die E-Mail-Einstellungen von %s im BMA Servicebuch.\n\n%s" % (ich["name"], c.get("signatur") or ""), [])
+                mail_abschicken(c, [c["eigene"]], [], "BMA Servicebuch – Testmail", "Diese Testmail bestätigt die E-Mail-Einstellungen von %s im BMA Servicebuch.\n\n%s" % (ich["name"], c.get("signatur") or ""), [])
             except post.MailFehler as e:
                 raise Fehler(502, e.text)
-            return self.antwort(200, {"ok": True, "an": c["absender"]})
+            return self.antwort(200, {"ok": True, "an": c["eigene"]})
         if a == "vorschlag" and m == "GET":
             anlage = (q.get("anlage") or [""])[0]
             V = sicht(d, ich)
@@ -3505,8 +4966,8 @@ class Handler(BaseHTTPRequestHandler):
             for e in ST.kontakt_mails(kontakte):
                 if post.MAIL_RX.match(e["email"]) and e["email"].lower() not in (x["email"].lower() for x in emp):
                     emp.append(e)
-            c = self.mail_cfg(ich, False)
-            return self.antwort(200, {"empfaenger": emp, "signatur": c.get("signatur") or "", "bereit": post.bereit(c), "pdf": bool(pdfwandler.verfuegbar()),
+            c, hindert = mail_wirksam(d, ich["id"])
+            return self.antwort(200, {"empfaenger": emp, "signatur": c.get("signatur") or "", "bereit": post.bereit(c) or bool(c.get("ueber_server")), "allgemein": c["absender"] if c.get("allgemein") else "", "eigene": c.get("eigene") or "", "pdf": bool(pdfwandler.verfuegbar()),
                                       "anlage": " – ".join(x for x in (kd.get("name"), ob.get("name"), an.get("bez")) if x)})
         if a == "senden" and m == "POST":
             c = self.mail_cfg(ich)
@@ -3527,7 +4988,7 @@ class Handler(BaseHTTPRequestHandler):
             anh, ids = [], []
             for fid in x.get("dateien") if isinstance(x.get("dateien"), list) else []:
                 r = d.execute("SELECT * FROM dateien WHERE id=? AND weg=0", (str(fid),)).fetchone() if isinstance(fid, str) and ID_OK.match(fid) else None
-                if not r or (V is not None and r["anlage"] not in ("", "vorlagen", "wiki") and r["anlage"] not in V) or not os.path.exists(datei_pfad(r["id"])):
+                if not r or (V is not None and r["anlage"] not in ("", "vorlagen", "wiki") and r["anlage"] not in V) or not (os.path.exists(datei_pfad(r["id"])) or (cfg.get("geraet") and not K.datei_nachladen(r["id"]))):
                     raise Fehler(404, "Ein gewähltes Dokument gibt es nicht (mehr).")
                 anh.append((r["name"], INLINE.get(r["endung"], mimetypes.guess_type(r["name"])[0] or "application/octet-stream").split(";")[0], datei_lesen(datei_pfad(r["id"]))))
                 ids.append(r["id"])
@@ -3553,7 +5014,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise Fehler(413, "Die Anhänge sind zusammen größer als 30 MB.")
             auftrag = {"an": an, "kopie": kopie, "betreff": betreff, "text": text, "namen": [n for n, _, _ in anh], "ids": ids}
             try:
-                post.senden_roh(c, an, kopie, betreff, text, anh, [c["absender"]] if c.get("kopie_an_mich") else [])
+                mail_abschicken(c, an, kopie, betreff, text, anh, c["bcc"])
             except post.MailFehler as e:
                 if not e.netz:
                     raise Fehler(502, e.text)
@@ -3569,7 +5030,7 @@ class Handler(BaseHTTPRequestHandler):
                 datei_schreiben(os.path.join(ordner, "anhaenge.json"), json.dumps(merk).encode("utf-8"))
                 return self.antwort(202, {"wartet": True, "id": pid, "hinweis": e.text + " Die Mail liegt im Postausgang und wird automatisch erneut gesendet."})
             mail_nachweis(d, anlage, ich["name"], auftrag, "gesendet")
-            verlauf(ich["name"], "Mail gesendet", "%s → %s" % (betreff, ", ".join(an)))
+            verlauf(ich["name"], "Mail gesendet", mail_ziel(betreff, an + kopie))
             return self.antwort(200, {"ok": True})
         raise Fehler(404, "Unbekannte Anfrage.")
 
@@ -3578,7 +5039,7 @@ class Handler(BaseHTTPRequestHandler):
         self.darf(ich, 1)
         import importe as I
         name = unquote(self.headers.get("X-Dateiname", ""))
-        b = self.body(64 * 1048576)
+        b = self.body(100 * 1048576)
         try:
             r = I.ereignislog(b, name) if art == "ereignislog" else I.melderquelle(b, name)
         except I.ImportFehler as e:
@@ -3626,7 +5087,7 @@ class Handler(BaseHTTPRequestHandler):
         if x.get("kennung") and x["kennung"] != meta("kennung"):
             raise Fehler(409, "Die Abgleichsdatei stammt von einem Gerät, das mit einem anderen Server verbunden war.")
         wer = "%s (Abgleichsdatei von %s)" % (ich["name"], str(x.get("von", "?"))[:60])
-        erg, fehler = 0, []
+        erg, fehler, abgel = 0, [], []
         d = db()
         with schreib_sperre:
             d.execute("BEGIN IMMEDIATE")
@@ -3636,27 +5097,48 @@ class Handler(BaseHTTPRequestHandler):
                         zusammenfuehren(d, wer, a_, ich)
                         erg += 1
                     except Fehler as e:
-                        fehler.append({"id": a_.get("id") if isinstance(a_, dict) else None, "code": e.code, "fehler": e.text})
+                        fehler.append({"id": a_.get("id") if isinstance(a_, dict) else None, "code": e.code, "fehler": e.text}); abgel.append(a_)
                         protokoll_konflikt = e.code == 409 and isinstance(a_, dict) and a_.get("art") in ("pruefung", "einsatz")
                         if protokoll_konflikt or e.extra.get("ablegen"):
                             konflikt_ablegen(d, a_, e, wer)       # wie beim Abgleich: abgelehnte Felder unter Einstellungen › Geräte & Abgleich › Konflikte (P1.2)
+                interne_wieder_schliessen(d, wer, ich, abgel)
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")
                 raise
-        n_dat = 0
+        n_dat, V = 0, sicht(d, ich)
         for f in x.get("dateien") or []:
-            if not isinstance(f, dict) or not ID_OK.match(str(f.get("id", ""))) or d.execute("SELECT 1 FROM dateien WHERE id=?", (f["id"],)).fetchone():
+            if not isinstance(f, dict) or not ID_OK.match(str(f.get("id", ""))) or d.execute("SELECT 1 FROM dateien WHERE id=?", (f["id"],)).fetchone() \
+                    or AD.bekannt(d, "datei", f["id"]):
                 continue
             name = str(f.get("name") or "Datei")[:180]
             endung = name.rsplit(".", 1)[-1].lower() if "." in name else ""
             if endung not in ENDUNGEN:
                 continue
-            inhalt = base64.b64decode(str(f.get("inhalt", "")))
+            # dieselben Regeln wie beim Hochladen (dateien): Sicht auf die Anlage, Firmenvorlagen nur Administrator, Größe, Logo, bekannte Angaben
+            anlage, bezug = str(f.get("anlage") or "")[:64], str(f.get("bezug") or "")[:120]
+            try:
+                if bezug.startswith("vorlage:") and STUFE[ich["rolle"]] < 3:
+                    raise Fehler(403, "Firmenvorlagen legt nur ein Administrator ab.")
+                if V is not None and anlage and anlage not in ("vorlagen", "wiki") and anlage not in V:
+                    raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
+                try:
+                    inhalt = base64.b64decode(str(f.get("inhalt", "")), validate=True)
+                except ValueError:
+                    raise Fehler(422, "Der Inhalt der Datei ist beschädigt.")
+                if len(inhalt) > int(cfg["max_upload_mb"]) * 1048576:
+                    raise Fehler(413, "Die Datei ist zu groß.")
+                if bezug == "vorlage:logo" and (len(inhalt) > 512 * 1024 or (endung == "svg" and re.search(rb"<script|\son\w+\s*=", inhalt, re.I))):
+                    raise Fehler(422, "Das Firmenlogo muss eine PNG- oder SVG-Datei bis 512 KB ohne Skripte sein.")
+            except Fehler as e:
+                fehler.append({"id": f["id"], "code": e.code, "fehler": "%s: %s" % (name, e.text)})
+                continue
+            fm = f.get("meta") if isinstance(f.get("meta"), dict) else {}
+            fm = {k: str(v)[:300] if not isinstance(v, bool) else v for k, v in fm.items() if k in DATEI_META}
             datei_schreiben(datei_pfad(f["id"]), inhalt)
             d.execute("INSERT INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit,meta) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                      (f["id"], str(f.get("anlage") or "")[:64], name, endung, f.get("kat") if f.get("kat") in KATEGORIEN else "Sonstiges", str(f.get("bezug") or "")[:120],
-                       len(inhalt), hashlib.sha256(inhalt).hexdigest(), wer, jetzt(), json.dumps(f.get("meta") or {}, ensure_ascii=False)))
+                      (f["id"], anlage, name, endung, f.get("kat") if f.get("kat") in KATEGORIEN else "Sonstiges", bezug,
+                       len(inhalt), hashlib.sha256(inhalt).hexdigest(), wer, jetzt(), json.dumps(fm, ensure_ascii=False)))
             n_dat += 1
         verlauf(ich["name"], "Abgleichsdatei eingelesen", "%s: %d Änderungen, %d Dateien" % (x.get("von", ""), erg, n_dat))
         return self.antwort(200, {"uebernommen": erg, "dateien": n_dat, "fehler": fehler})
@@ -3666,7 +5148,7 @@ class Handler(BaseHTTPRequestHandler):
         self.darf_recht(ich, "sicherung", voll=True)
         x = self.json_body(512 * 1048576)
         if not isinstance(x, dict) or x.get("app") != "BMA Servicebuch" or not isinstance(x.get("daten"), list):
-            raise Fehler(422, "Das ist kein Export des BMA Servicebuchs (Einstellungen › Server & Sicherung › Export).")
+            raise Fehler(422, "Das ist kein Export des BMA Servicebuchs (Einstellungen › Server & Sicherung › Sicherung).")
         anzahl, hinweise, gueltig = {}, [], []
         for rec in x["daten"]:
             if not isinstance(rec, dict) or rec.get("art") not in ARTEN or not isinstance(rec.get("id"), str) or not ID_OK.match(rec["id"]) or not isinstance(rec.get("d"), dict):
@@ -3704,7 +5186,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 d.execute("ROLLBACK")
                 raise
-        verlauf(ich["name"], "Servicebuch-Export übernommen", json.dumps(anzahl, ensure_ascii=False))
+        verlauf(ich["name"], "Servicebuch-Export übernommen", PK.anzahl_text(anzahl))
         return self.antwort(200, {"bericht": bericht})
 
 
@@ -3732,24 +5214,64 @@ def admin_cli():
     d = db()
     login = input("Anmeldename des Administrators: ").strip()
     name = input("Vollständiger Name: ").strip()
-    pw = getpass.getpass("Neues Passwort (mindestens 8 Zeichen): ")
-    if len(pw) < 8 or not login or not name:
+    pw = getpass.getpass("Neues Passwort (mindestens %d Zeichen): " % PWR.MINDESTENS)
+    if not login or not name:
         print("Abgebrochen: Angaben unvollständig.")
+        return
+    try:
+        passwort_pruefen(pw, login, name)
+    except Fehler as e:
+        print("Abgebrochen: " + e.text)
         return
     r = d.execute("SELECT id FROM benutzer WHERE login=?", (login,)).fetchone()
     if r:
         d.execute("UPDATE benutzer SET rolle='Administrator', aktiv=1, name=? WHERE id=?", (name, r["id"]))
         pw_setzen(d, r["id"], pw, False)
+        verlauf("Server (Befehlszeile)", "Benutzer geändert", name, aend=[["Rolle", "", "Administrator"], ["Passwort", "", "neu gesetzt"]])
         print("Passwort und Rolle von %s neu gesetzt." % login)
     else:
         benutzer_anlegen(d, login, name, "Administrator", pw, wechseln=False)
+        verlauf("Server (Befehlszeile)", "Benutzer angelegt", name, aend=[["Rolle", "", "Administrator"]])
         print("Administrator %s angelegt." % login)
+    if SCHUTZ:
+        SCHUTZ.freigeben(login)      # eine Sperre nach Fehlversuchen endet damit
+        print("Wartezeiten und Sperren für %s sind aufgehoben. Falls die Anmeldung trotzdem wartet: Server neu starten." % login)
+
+
+def rechte_eng():
+    """Linux und macOS: Datenordner, Einstellungsdatei und alles, was das Programm anlegt, gehören nur dem Konto, unter dem es läuft
+    (30.12.2026) – bei jeder Installationsart gleich. Ein Datenordner, den Gruppe oder andere betreten dürfen, wird einmal samt Inhalt
+    umgestellt; was der Betreiber danach an einem Unterordner selbst freigibt, bleibt. In der Android-App regelt das System den Zugriff."""
+    if os.name != "posix" or cfg.get("app"):
+        return
+    os.umask(0o077)
+    ordner = pfad(cfg["daten"])
+
+    def eng(p):
+        try:
+            st = os.lstat(p)
+            if not stat.S_ISLNK(st.st_mode) and st.st_mode & 0o077:
+                os.chmod(p, stat.S_IMODE(st.st_mode) & 0o700)
+        except OSError:
+            pass                # gehört einem anderen Konto (z. B. Programmordner des Dienstes): bleibt, wie es ist
+    try:
+        os.makedirs(ordner, exist_ok=True)
+        if os.stat(ordner).st_mode & 0o077:
+            eng(ordner)
+            for wurzel, dirs, dateien in os.walk(ordner):
+                for n in dirs + dateien:
+                    eng(os.path.join(wurzel, n))
+    except OSError:
+        pass
+    if not cfg.get("geraet"):
+        eng(EINST)
 
 
 def vorbereiten(c):
     """Einstellungen übernehmen, Datenbank und Protokolldatei öffnen (Server und Gerät)."""
     global cfg
     cfg = c
+    rechte_eng()
     import pdfwandler
     pdfwandler.EIGEN.update(browser=str(cfg.get("pdf_browser") or ""), gs=str(cfg.get("ghostscript") or ""))
     db_start()
@@ -3772,6 +5294,7 @@ def geraet_start(daten, web, port, app=False, takt=10):
     c.update(adresse="127.0.0.1", port=int(port), daten=os.path.abspath(daten), web=os.path.abspath(web), geraet=True, app=bool(app), hub_takt=takt,
              lokal_token=secrets.token_urlsafe(24) if app else "")      # Android-App: nur die eigene Oberfläche darf den Dienst ansprechen (seit 1.5.2)
     vorbereiten(c)
+    db().execute("DELETE FROM sitzungen")         # frühere Anmeldungen gelten nach einem Neustart nicht mehr (siehe Handler.ich)
     srv = Server(("127.0.0.1", int(port)), Handler)
     cfg["port"] = srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -3880,6 +5403,10 @@ def main():
             HTTPS.update(port=int(cfg.get("aussen_https_port") or srv2.server_address[1]))
         except OSError as e:
             log.warning("https-Port %s nicht verfügbar: %s", cfg["https_port"], e)
+    if meta("protokoll_version") != VERSION:         # Serverprotokoll: erster Start mit dieser Version
+        if db().execute("SELECT 1 FROM benutzer LIMIT 1").fetchone():
+            verlauf("Server", "Neue Version", VERSION, aend=[["Version", meta("protokoll_version") or "früher", VERSION]])
+        meta_setzen("protokoll_version", VERSION)
     stamm_umstellen()
     phasen_umstellen()
     threading.Thread(target=hintergrund, daemon=True).start()

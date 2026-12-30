@@ -1,4 +1,4 @@
-// BMA Servicebuch – Office-Dateien ohne Zusatzbibliothek: ZIP lesen/schreiben, Excel (.xlsx) erzeugen, Word (.docx) lesen und füllen
+// BMA Servicebuch – Office-Dateien ohne Zusatzbibliothek: ZIP lesen/schreiben, Excel (.xlsx) erzeugen
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 export function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -61,75 +61,4 @@ export async function xlsxErzeugen(blaetter) {
     E.push([`xl/worksheets/sheet${i + 1}.xml`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${breit.map((w, c) => `<col min="${c + 1}" max="${c + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows}</sheetData>${b.rows.length > 1 ? `<autoFilter ref="A1:${spalte(Math.max(0, (b.rows[0] || []).length - 1))}${b.rows.length}"/>` : ''}</worksheet>`]);
   });
   return zipSchreiben(E, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-}
-
-// ---------- Word (.docx): Text und Tabellen lesen, Vorlagen füllen
-const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
-const kinder = (el, n) => [...el.childNodes].filter(c => c.localName === n);
-const alle = (el, n) => [...el.getElementsByTagNameNS(W, n)];
-const absatzText = p => alle(p, 't').map(t => t.textContent).join('');
-const zellText = tc => kinder(tc, 'p').map(p => { let s = ''; for (const r of alle(p, 'r')) { for (const c of r.childNodes) { if (c.localName === 't') s += c.textContent; else if (c.localName === 'tab') s += '\t'; else if (c.localName === 'br') s += '\n'; else if (c.localName === 'sym' && /F0FE|F078|2612|2611/i.test(c.getAttributeNS(W, 'char') || '')) s += '☒'; } } return s; }).join('\n').trim();
-/** Word-Dokument lesen → {absaetze:[Text], tabellen:[[[Zelltext]]], xml} */
-export async function docxLesen(buf) {
-  const z = await zipLesen(buf), d = z.get('word/document.xml');
-  if (!d) throw new Error('Das ist kein Word-Dokument (.docx).');
-  const doc = new DOMParser().parseFromString(dec.decode(d), 'application/xml'), body = alle(doc, 'body')[0];
-  const absaetze = alle(body, 'p').map(absatzText).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
-  const tabellen = alle(body, 'tbl').filter(t => !t.parentNode.closest?.('tbl')).map(t => kinder(t, 'tr').map(tr => kinder(tr, 'tc').map(zellText)));
-  return { absaetze, tabellen, doc, zip: z };
-}
-/**
- * Word-Vorlage füllen. werte: {Beschriftung: Text} – der Text kommt in die Zelle rechts neben (bzw. unter) der Zelle mit der Beschriftung
- * oder hinter die Beschriftung im selben Absatz; listen: [{kopf:[Spaltenüberschriften], zeilen:[[…]]}] – Zeilen werden an die Tabelle mit diesen Überschriften angehängt.
- * kreuze: [Text] – Kontrollkästchen vor diesem Text werden angekreuzt.
- */
-export async function docxFuellen(buf, { werte = {}, listen = [], kreuze = [] } = {}) {
-  const z = await zipLesen(buf), doc = new DOMParser().parseFromString(dec.decode(z.get('word/document.xml')), 'application/xml');
-  const norm = s => String(s).toLowerCase().replace(/[\s:*]/g, '');
-  const setzeText = (tc, text) => {
-    const ps = kinder(tc, 'p'); const p = ps[0] || tc.appendChild(doc.createElementNS(W, 'w:p'));
-    for (const q of ps.slice(1)) q.remove();
-    const rPr = alle(p, 'rPr')[0]?.cloneNode(true);
-    for (const r of kinder(p, 'r')) r.remove();
-    String(text ?? '').split('\n').forEach((zeile, i) => { const r = doc.createElementNS(W, 'w:r'); if (rPr) r.appendChild(rPr.cloneNode(true)); if (i) r.appendChild(doc.createElementNS(W, 'w:br')); const t = doc.createElementNS(W, 'w:t'); t.setAttribute('xml:space', 'preserve'); t.textContent = zeile; r.appendChild(t); p.appendChild(r); });
-  };
-  const gesetzt = new Set();
-  for (const [label, wert] of Object.entries(werte)) {
-    const nl = norm(label);
-    for (const tc of alle(doc, 'tc')) {
-      if (norm(zellText(tc)) !== nl) continue;
-      const tr = tc.parentNode, zellen = kinder(tr, 'tc'), i = zellen.indexOf(tc);
-      let ziel = zellen[i + 1];
-      if (!ziel || /:\s*$/.test(zellText(ziel))) { const nr = kinder(tr.parentNode, 'tr')[kinder(tr.parentNode, 'tr').indexOf(tr) + 1]; ziel = nr ? kinder(nr, 'tc')[i] : null; }
-      if (ziel) { setzeText(ziel, wert); gesetzt.add(label); break; }
-    }
-    if (gesetzt.has(label)) continue;
-    for (const p of alle(doc, 'p')) {   // Beschriftung im Fließtext: „Kunde: ______“
-      const t = absatzText(p); if (!norm(t).startsWith(nl)) continue;
-      const r = doc.createElementNS(W, 'w:r'), tt = doc.createElementNS(W, 'w:t'); tt.setAttribute('xml:space', 'preserve'); tt.textContent = ' ' + wert; r.appendChild(tt); p.appendChild(r); gesetzt.add(label); break;
-    }
-  }
-  for (const L of listen) {
-    const kopf = L.kopf.map(norm);
-    const tab = alle(doc, 'tbl').find(t => kinder(t, 'tr').some(tr => { const c = kinder(tr, 'tc').map(c => norm(zellText(c))); return kopf.filter(k => c.includes(k)).length >= Math.min(2, kopf.length); }));
-    if (!tab) continue;
-    const trs = kinder(tab, 'tr'), ki = trs.findIndex(tr => { const c = kinder(tr, 'tc').map(c => norm(zellText(c))); return kopf.filter(k => c.includes(k)).length >= Math.min(2, kopf.length); });
-    const kz = kinder(trs[ki], 'tc').map(c => norm(zellText(c))), muster = trs[ki + 1] || trs[ki];
-    for (const tr of trs.slice(ki + 1)) if (kinder(tr, 'tc').every(c => !zellText(c))) tr.remove();
-    for (const zeile of L.zeilen) {
-      const neu = muster.cloneNode(true), zellen = kinder(neu, 'tc');
-      zellen.forEach(c => setzeText(c, ''));
-      L.kopf.forEach((k, j) => { const i = kz.indexOf(norm(k)); if (i >= 0 && zellen[i]) setzeText(zellen[i], zeile[j]); });
-      tab.appendChild(neu);
-    }
-  }
-  if (kreuze.length) {   // Kontrollkästchen ☐ → ☒ im Absatz/der Zelle mit dem Text
-    for (const p of alle(doc, 'p')) {
-      const t = norm(absatzText(p)); if (!kreuze.some(k => t.includes(norm(k)))) continue;
-      for (const tt of alle(p, 't')) if (tt.textContent.includes('☐')) { tt.textContent = tt.textContent.replace('☐', '☒'); break; }
-      for (const e of [...p.getElementsByTagName('*')].filter(e => e.localName === 'checked')) e.setAttribute('w14:val', '1');
-    }
-  }
-  z.set('word/document.xml', new XMLSerializer().serializeToString(doc));
-  return zipSchreiben([...z.entries()], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 }

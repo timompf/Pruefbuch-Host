@@ -54,7 +54,7 @@ try:
             importieren(pg, ["STADTWERKE;Stadtwerke Hannover AG;30169 Hannover;Ihmeplatz 2;10001;Brandmeldeanlage;Lager Süd;20003;ADMIN ADA\n"], "pers3.csv")
             L.pruefe(len(personen(pg)) == 1, "Techniker mit Konto („Ada Admin“) legt keine Person an", personen(pg))
             pg.goto(U.host + "/#/"); pg.wait_for_selector("#haupt")
-            pg.evaluate("import('./js/termine.js').then(m => { m.terminDialog(null, {}); })")
+            pg.evaluate("import('./js/terminfenster.js').then(m => { m.terminDialog(null, {}); })")
             pg.wait_for_selector("dialog[open] #te-techniker-l", state="attached")
             namen = pg.evaluate("[...document.querySelectorAll('#te-techniker-l option')].map(o => o.value)")
             L.pruefe(namen.count("Karl Meier") == 1 and "Ada Admin" in namen, "Termin-Dialog bietet „Karl Meier“ einmal zur Auswahl an", namen)

@@ -11,8 +11,11 @@ import * as GT from './geraete.js';
 import * as PG from './punktgeraete.js';
 import * as PE from './personen.js';
 import * as RR from './rollenrechte.js';
+import * as AF from './abschlussanfrage.js';
 import * as ZW from './zuweisung.js';
-import { terminarten, artenFuer } from './terminarten.js';
+import * as LR from './loeschregeln.js';
+import { terminarten, artenFuer, letzterTag } from './terminarten.js';
+import * as AR from './arbeiten.js';
 import { nennSpannung, ladeGrenzen, ladeAusserhalb } from './angaben.js';
 
 export let KAT = null;
@@ -104,7 +107,7 @@ export function darfDok(recht, dok = null, ich = S.benutzer) {
 }
 /** Löschrecht je Art – Kopie von LOESCHEN in server.py (tests/fach_test.mjs vergleicht beide). Arten ohne Eintrag: Schreibrecht, überall Stufe 1. */
 export const LOESCHEN = { kunde: 2, objekt: 2, anlage: 2, pruefung: 2, mangel: 2, wiki: 2, klaerung: 2, einstellung: 3,
-  buchung: 1, lieferschein: 1, plan: 2, marker: 1, messpunkt: 1, dokument: 2, aufgabe: 1, terminserie: 1, person: 3 };
+  buchung: 1, lieferschein: 1, plan: 2, marker: 1, messpunkt: 1, dokument: 2, aufgabe: 1, terminserie: 1, person: 3, loeschantrag: 3 };
 /** Darf dieses Konto Datensätze der Art löschen – und damit auch gelöschte wiederherstellen (P1.2, ohne Sonderregel „laufende Prüfung verwerfen“)? */
 /** Arten, deren Löschen ein Verwaltungsrecht braucht (21.12.2026) – Kopie von VERW_LOESCHEN in server.py */
 export const VERW_LOESCHEN = { kunde: 'loeschen', objekt: 'loeschen', anlage: 'loeschen', pruefung: 'loeschen', klaerung: 'import', wiki: 'wiki',
@@ -114,6 +117,11 @@ export const darfLoeschen = art => VERW_LOESCHEN[art] ? darf(1) && darfVerw(VERW
 export const darfVerw = recht => RR.darfVerw(S.benutzer, recht, hol('rollenrechte'));
 export const VERW_RECHTE = RR.VERW_RECHTE;
 export const SPERRFRIST_TAGE = RR.SPERRFRIST_TAGE;
+export const ANHAENGE = RR.ANHAENGE;
+/** Inbetriebnahme abschließen (30.12.2026): 'selbst' oder 'anfrage' beim Projektleiter – wie abschluss_recht in server.py */
+export const abschlussRecht = () => RR.abschlussRecht(S.benutzer, hol('rollenrechte'));
+/** Wartet die Inbetriebnahme auf den Projektleiter, ist sie für alle darunter gesperrt */
+export const anfrageGesperrt = p => stufe() < 2 && AF.offen(p);
 export const TERMINE = RR.TERMINE, FOTOFRIST_STD = RR.FOTOFRIST_STD, fotofristText = RR.fotofristText;
 /** Namensschlüssel des angemeldeten Kontos (Name und Schreibweisen aus der Technikerliste) */
 const meineSchluessel = () => [...PE.meineNamen(S.benutzer, liste('person'), technikerKonten())];
@@ -125,6 +133,15 @@ export const darfBuchen = au => darf(1) && (darfVerw('buchen') || zustaendig(au)
 export const darfVerbuchen = (au, b) => darf(1) && ZW.darfVerbuchen(au, b, meineSchluessel(), PE.schluessel, stufe());
 /** Anlage der eigenen Zuweisung ('' = keine oder mehrere) – Vorbelegung beim Buchen */
 export const meineAnlage = au => ZW.meineAnlage(au, meineSchluessel(), PE.schluessel);
+/** Techniker, in deren Kalender der Termin steht: die eingetragenen, ohne Eintrag die Zugewiesenen seiner Aufträge (30.12.2026) */
+export const terminTechniker = t => ZW.terminTechniker(t, hol);
+export const meinTermin = t => { const M = new Set(meineSchluessel()); return terminTechniker(t).some(n => M.has(PE.schluessel(n))); };
+/** Termine aus Sicht einer Anlage, eines Auftrags oder Schritts: nur die Arbeiten, die sie betreffen (30.12.2026, arbeiten.js › teil) */
+export function terminTeile(w) {
+  const L = w.anlage || w.auftrag ? listeVon('termin', w.anlage ? 'anlage' : 'auftrag', w.anlage || w.auftrag) : liste('termin');
+  return L.map(t => AR.teil(t, w)).filter(Boolean);
+}
+export const terminTechnikerText = t => terminTechniker(t).join(', ');
 /** Diesen Termin planen (anlegen, ändern, löschen)? t = Termin bzw. geplante Fassung; ohne t: überhaupt Termine planen */
 export function darfTermin(t = null) {
   if (!darf(1)) return false;
@@ -132,12 +149,22 @@ export function darfTermin(t = null) {
   if (r === 'alle' || !t) return r !== 'keine';
   return RR.terminErlaubt(r, t, meineSchluessel(), PE.schluessel, id => zustaendig(hol(id)));
 }
-/** Datei löschen: mit Recht „dateien“ jede, sonst eigene Fotos innerhalb der Frist (Server: Route DELETE /api/dateien) */
-export function darfDateiLoeschen(f) {
-  if (!darf(1) || !f) return false;
-  if (darfVerw('dateien')) return true;
+/** Eigenes Foto innerhalb der Frist (Fotofrist) */
+function fotoFrei(f) {
   const h = RR.fotofrist(S.benutzer, hol('rollenrechte')), t = Date.parse(String(f.zeit || '').slice(0, 19));
   return f.kat === 'Foto' && !!h && f.von === S.benutzer?.name && Number.isFinite(t) && Date.now() - t <= h * 3600e3;
+}
+/** Auftrag und Vorgang einer Datei bzw. eines Dokuments */
+export const loeschOrt = x => LR.ortVon(x, hol);
+/** Was darf ich mit dieser Datei (art 'datei') bzw. diesem Dokument? 'loeschen' | 'antrag' | 'zu' | '' – wie loesch_urteil in server.py (30.12.2026).
+ *  antrag: es liegt ein offener Löschantrag vor (sonst wird nachgesehen) */
+export function loeschUrteil(x, art = 'datei', antrag = null) {
+  if (!x) return '';
+  if (x.warte) return darf(1) ? 'loeschen' : '';      // noch nicht hochgeladen: gehört nur diesem Gerät
+  const ort = loeschOrt(x), dok = art === 'dokument', ich = S.benutzer?.name, eigen = !!ich && (x.von === ich || dok && x.ersteller === ich), M = new Set(meineSchluessel());
+  const stand = LR.stand(ort, auftragFertig, id => [...liste('einsatz', e => e.auftrag === id), ...liste('pruefung', p => p.auftrag === id)]);
+  return LR.urteil({ stand, stufe: stufe(), recht: RR.anhaengeRecht(S.benutzer, hol('rollenrechte'), dok), eigen, pl: RR.namenVon(ort.auftrag?.projektleiter, PE.schluessel).some(n => M.has(n)),
+    alt: dok ? darfDok('dok_loeschen') : darfVerw('dateien') || fotoFrei(x), antrag: antrag ?? (eigen && liste('loeschantrag', y => y.ziel === x.id && y.status === 'offen').length > 0) });
 }
 /** Einstellungs-Reiter: Mindeststufe (Zahl) oder Verwaltungsrecht (Text) */
 export const darfReiter = x => typeof x === 'string' ? darf(1) && darfVerw(x) : darf(x);
@@ -178,7 +205,7 @@ export function darfStarten(v, anlage = null, auftrag = '') {
   const st = startStand(v, anlage); if (st !== 'zugewiesen') return st === 'selbst';
   const au = auftrag ? hol(auftrag) : null;
   if (au && ((!au.intern && darfTaetig('auftraege', anlage)) || zugewiesen(au))) return true;
-  return ['wartung', 'inspektion'].includes(v) && !!anlage && RR.terminZugewiesen(liste('termin', t => t.anlage === anlage.id), meineSchluessel(), PE.schluessel);
+  return ['wartung', 'inspektion'].includes(v) && !!anlage && RR.terminZugewiesen(terminTeile({ anlage: anlage.id, pruefung: true }), meineSchluessel(), PE.schluessel);
 }
 /** Womit das Konto diesen Vorgang an der Anlage beginnen darf: { ok, pflicht, AU } – AU = wählbare Aufträge; pflicht: nur zugewiesen, also mit einem davon */
 export function startAuswahl(v, anlage) {
@@ -202,6 +229,8 @@ export const STAMM_RECHTE = RR.STAMM_RECHTE;
 export const ROLLEN_EINSTELLBAR = RR.ROLLEN_EINSTELLBAR;
 /** Vorgabe der Rolle {taetig, stamm, dok, abmelden}, wie eingestellt (Benutzer & Rechte › Vorgaben der Rollen) */
 export const rollenVorgabe = rolle => RR.vorgabe(rolle, hol('rollenrechte'));
+/** Im laufenden Auftrag löschen: was ein Konto dieser Rolle ohne eigene Wahl darf */
+export const anhaengeVorgabe = (rolle, ohneWahl = false) => { const R = hol('rollenrechte'), e = R?.[rolle]; return RR.anhaengeRecht({ rolle }, ohneWahl && e ? { ...R, [rolle]: { ...e, anhaenge: '' } } : R); };
 /** Automatisch abmelden (21.12.2026): Wahl auf diesem Gerät (Minuten, 0 = nie) und wirksamer Wert mit der Vorgabe des Administrators als Obergrenze */
 export const abmeldenGeraet = () => { try { return +localStorage.getItem('servicebuch-sperre') || 0; } catch (e) { return 0; } };
 export const abmeldenWirksam = (ich = S.benutzer) => RR.abmeldenWirksam(ich, hol('rollenrechte'), abmeldenGeraet());
@@ -427,9 +456,12 @@ export const UEBERGABE_STD = ['Inbetriebsetzungsprotokoll liegt vor (DIN 14675-1
 /** Vorgaben des Administrators: Firma, Akku-Lebensdauer, Melder-Lebensdauer, Übergabe-Checkliste, Datenumfang */
 /** Lastenheft 16.12.2026 (2.2): Vorschläge „Prüfergebnisse“ mit Kategorie (Einstellungen › Kataloge › Prüfregeln) */
 export const pruefergebnisse = () => PE_.listeAus(vorgaben().pruefergebnisse);
+/** Lebensdauer in der Auslieferung: 8 Jahre für automatische punktförmige Melder mit Rauchsensor (DIN 14675-1, 11.5.3) und für die Sensorik von
+ *  Ansaugrauchmeldern (dort nach Herstellerangabe, je Hersteller änderbar). Linienförmige Rauchmelder nennt die Norm dort nicht (Vorgabe 30.12.2026). */
+const LEBENSDAUER_STD = ['ORM', 'O/T', 'RAS'];
 export function vorgaben() {
   const v = hol('vorgaben') || {};
-  return { firma: '', akkuJahre: 4, ohneKomp: 5, lebensdauer: ['ORM', 'O/T', 'RAS', 'LRM'].map(typ => ({ typ, her: '', j: 8 })), uebergabe: UEBERGABE_STD, umfang: 'alles', vorschauTage: 14, registrierung: false, ...v };
+  return { firma: '', akkuJahre: 4, ohneKomp: 5, lebensdauer: LEBENSDAUER_STD.map(typ => ({ typ, her: '', j: 8 })), uebergabe: UEBERGABE_STD, umfang: 'alles', vorschauTage: 14, registrierung: false, ...v };
 }
 /** Austauschfrist (Jahre) einer Meldegruppe bzw. eines Melders: Frist der Gruppe, sonst Lebensdauer aus den Vorgaben (Hersteller vor allgemein) */
 export function fristVon(g, a, m) {
@@ -532,12 +564,13 @@ export const KEINE_WARTUNG = new Set(['Inbetriebnahme', 'Meldertausch', AENDERUN
 export const terminMitQuartal = RR.wartungstermin;
 /** Anzeige „Q4/2026“ eines Termins; frühere Termine ohne Datum behalten ihr Quartal, sonst wüsste man nicht, wann sie geplant sind */
 export const terminQuartal = t => t.quartal && (terminMitQuartal(t.art) || !t.datum) ? `Q${t.quartal}/${t.jahr}` : '';
-export function quartalStatus(a, j, q) {
+/** h = heute: Von mehreren Terminen im Quartal (Folgetermine) zählt der nächste, der noch nicht vorbei ist */
+export function quartalStatus(a, j, q, h = heute()) {
   const soll = (a.soll || [true, true, true, true])[q - 1];
   const fertig = pruefungenVon(a.id).find(p => gueltig(p) && +p.jahr === +j && +p.quartal === q && !KEINE_WARTUNG.has(p.art))
     || ((a.stand || {})[j] || [])[q - 1]?.match?.(/^\d{4}-\d\d-\d\d|^\d\d\.\d\d\.\d{4}/);
   if (fertig) return { s: 'ok', p: fertig.id ? fertig : null };
-  const t = listeVon('termin', 'anlage', a.id, t => t.anlage === a.id && !t.erledigt && terminMitQuartal(t.art) && (+t.jahr === +j && +t.quartal === q || (!t.quartal && jahrVon(t.datum) === +j && quartalVon(t.datum) === q))).sort((x, y) => sortDe(x.datum, y.datum))[0];
+  const T = listeVon('termin', 'anlage', a.id, t => AR.arbeitenFuer(t, { anlage: a.id }).some(x => !x.erledigt && terminMitQuartal(x.art) && (+x.jahr === +j && +x.quartal === q || (!x.quartal && jahrVon(t.datum) === +j && quartalVon(t.datum) === q)))).sort((x, y) => sortDe(x.datum, y.datum)), t = T.find(x => letzterTag(x) >= h) || T[0];
   if (t) return { s: 'plan', t };
   if (pruefungenVon(a.id).some(p => p.status === 'laufend' && +p.jahr === +j && +p.quartal === q)) return { s: 'plan', laeuft: true };
   if (soll && +a.intervall > 12 && (a.soll || []).filter(Boolean).length === 1) {   // seltener als jährlich (z. B. alle 24 Monate): nicht fällig, solange die letzte Wartung jung genug ist
@@ -554,12 +587,12 @@ export function faelligVon(a, h = heute()) {
   for (const j of [y - 1, y, y + 1]) {
     const status = {};
     for (const m of monate) {
-      const q = Math.ceil(m / 3), st = status[q] ??= quartalStatus(a, j, q);
+      const q = Math.ceil(m / 3), st = status[q] ??= quartalStatus(a, j, q, h);
       if (st.s === 'ok' || st.s === '-') continue;
       if (st.t?.datum && status['t' + q]) continue;            // ein Termin gilt für das ganze Quartal
       const ende = `${j}-${pad(m)}-${pad(new Date(j, m, 0).getDate())}`;
       let d = `${j}-${pad(m)}-01`, vorbei = ende < h;
-      if (st.t?.datum) { status['t' + q] = 1; d = st.t.datum; vorbei = d < h; }
+      if (st.t?.datum) { status['t' + q] = 1; vorbei = letzterTag(st.t) < h; d = vorbei || st.t.datum > h ? st.t.datum : h; }      // läuft gerade: heute
       if (vorbei) { if (j >= y - 1) ueber.push(d); }
       else if (!naechste || d < naechste) naechste = d;
     }
@@ -613,8 +646,13 @@ export const auftragFertig = x => x.archiv || x.status === listen().auftragstatu
 /** offene echte Aufträge; interne Aufträge (zu Einsätzen ohne Auftrag) zählen hier nicht */
 export const offeneAuftraege = aid => { const f = x => (!aid || auftragHat(x, aid)) && !x.intern && !auftragFertig(x); return aid ? listeVon('auftrag', 'anlage', aid, f) : liste('auftrag', f); };
 /** Anlagen eines Auftrags (seit 1.7.0 mehrere; anlage bleibt die erste) */
-/** Termine, die der Abschluss einer Wartung/Inspektion erledigt: offene Prüfungstermine der Anlage im Quartal – ohne Auftrags- und Serientermine (1.9.0) */
-export const quartalsTermine = (aid, jahr, quartal) => liste('termin', t => t.anlage === aid && !t.erledigt && !t.auftrag && !t.serie && terminMitQuartal(t.art) && +t.jahr === +jahr && +t.quartal === +quartal);
+/** Was der Abschluss einer Wartung/Inspektion am Termin erledigt: offene Prüfungen dieser Anlage im Quartal – ohne Arbeiten eines Auftrags und ohne Serientermine (1.9.0) */
+export const quartalsArbeiten = (t, aid, jahr, quartal) => (t.serie ? [] : AR.arbeitenFuer(t, { anlage: aid }).filter(a => !a.erledigt && !a.auftrag && terminMitQuartal(a.art) && +a.jahr === +jahr && +a.quartal === +quartal));
+export const quartalsTermine = (aid, jahr, quartal) => listeVon('termin', 'anlage', aid, t => quartalsArbeiten(t, aid, jahr, quartal).length > 0);
+/** Anlagen eines Auftrags für phasenDesAuftrags: Kennung (Anlagennummer, sonst Name) je Anlage */
+export const anlagenKennung = auId => ({ ids: auftragAnlagen(hol(auId)), name: id => hol(id)?.anr || (hol(id) ? anlageTitel(hol(id), true) : 'Anlage nicht verfügbar') });
+/** Gliedert der Auftrag nach Anlagen? Eigene und solche, an denen Vorgänge des Auftrags hängen */
+export const mehrereAnlagen = (au, V) => new Set([...auftragAnlagen(au), ...V.map(v => v.anlage)].filter(Boolean)).size > 1;
 export const auftragAnlagen = au => au?.anlagen?.length ? [...au.anlagen] : au?.anlage ? [au.anlage] : [];
 export const auftragHat = (au, aid) => auftragAnlagen(au).includes(aid);
 /** Vorgänge, die mit einem Auftrag verknüpft sind (Prüfungen wie IBN/Meldertausch und Einsätze), nach Datum */

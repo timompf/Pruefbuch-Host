@@ -99,7 +99,7 @@ def zentrale_waehlen(pg, hersteller="Esser", typ=None):
     """Im Dialog „Inbetriebnahme starten“ Hersteller und Zentralentyp setzen (erster Katalogtyp des Herstellers, sonst Freitext)"""
     pg.locator('dialog[open] [data-k="zhersteller"]').fill(hersteller) if pg.locator('dialog[open] input[data-k="zhersteller"]').count() else pg.select_option('dialog[open] [data-k="zhersteller"]', label=hersteller)
     pg.locator('dialog[open] [data-k="zhersteller"]').dispatch_event("change")
-    t = typ or pg.evaluate("""() => { const s = document.querySelector('dialog[open] [data-k="ztyp"]'); const o = s && [...(s.list ? s.list.options : s.options)].map(x => x.value).find(v => v && !v.startsWith('\\u0001')); return o || ''; }""")
+    t = typ or pg.evaluate("""() => { const s = document.querySelector('dialog[open] [data-k="ztyp"]'); const o = s && [...((s.dataset.liste ? document.getElementById(s.dataset.liste) : s).options)].map(x => x.value).find(v => v && !v.startsWith('\\u0001')); return o || ''; }""")
     if t:
         f = pg.locator('dialog[open] [data-k="ztyp"]')
         if f.evaluate("e => e.tagName") == "SELECT": pg.select_option('dialog[open] [data-k="ztyp"]', t)
@@ -264,3 +264,15 @@ def vorgang_offen(pg):
     (internen) Auftrag und öffnet als Phasenreiter (#/auftrag/<au>/phase-<id>/…), früher als #/pruefung/<id> bzw. #/ibn/<id>."""
     warte(pg, "location.hash.includes('/phase-') || /^#\\/(ibn|pruefung)\\/[^/]+/.test(location.hash)")
     return pg.evaluate("location.hash.includes('/phase-') ? location.hash.split('phase-')[1].split('/')[0] : location.hash.split('/')[2]")
+
+
+def steuer_uebernehmen(pg, wahl=None, alle="", oeffnen='#sg-vorschlag [data-a="sgUebernehmen"]'):
+    """Geführter Import der Steuerungen (30.12.2026): öffnen, je Vorschlag zuordnen (wahl = {vid: "neu" | "ignorieren" | "zu:<id>"}), Unterschiede (alle = "eigen" | "datei"), übernehmen."""
+    pg.click(oeffnen); pg.wait_for_selector("dialog[open] #si .nd-frage")
+    for vid, w in (wahl or {}).items(): pg.select_option(f'dialog[open] [data-si="ziel"][data-id="{vid}"]', w)
+    for _ in range(3):
+        if alle and pg.locator('dialog[open] [data-si="alle"]').count(): pg.click(f'dialog[open] [data-si="alle"][data-w="{alle}"]')
+        fertig = pg.inner_text("dialog[open] footer .primaer") == "Übernehmen"
+        pg.click("dialog[open] footer .primaer")
+        if fertig: break
+    pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")

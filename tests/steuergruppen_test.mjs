@@ -299,7 +299,7 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
 // Zuordnung über Nummer bzw. Übertragung
 { const tn = [{ zentrale: '1', rolle: 'steuerung', adresse: 'S1', ort: 'Ausgang ÜE Störung', sg: { nr: '1' } }, { zentrale: '1', rolle: 'steuerung', adresse: 'S9', ort: 'Irgendwas', sg: { nr: '9' } }], V = S.vorschlag(tn);
   const G = S.gegenueberstellung(V, [{ id: 'u', gruppe: 'ÜE TUE: Störung', art: 'ÜE-Meldung', meldungen: ['Störung'] }, { id: 'n', gruppe: 'Tor Süd', art: 'Tor/Schranke', nr: '9' }], tn);
-  t(G.zuordnung[0].ziel === 'u' && G.zuordnung[0].grund === 'gleiche Übertragung' && G.zuordnung[1].ziel === 'n' && G.zuordnung[1].grund === 'gleiche Nummer: 9', 'Zuordnung über Übertragung und Nummer', G);
+  t(G.zuordnung[0].ziel === 'u' && G.zuordnung[0].grund === 'gleiche Übertragung' && G.zuordnung[1].ziel === 'n' && G.zuordnung[1].grund === 'gleiche Nr. 9', 'Zuordnung über Übertragung und Nummer', G);
   t(S.gegenueberstellung(V, [{ id: 'n', gruppe: 'Tor Süd', art: 'Tor/Schranke', nr: '9', znr: '2' }], tn).zuordnung[1].wahl === 'neu', 'gleiche Nummer an anderer Zentrale: keine Zuordnung'); }
 // Steuergruppen auf einem Koppler (Esser): je Steuergruppe ein Vorschlag; eine einzige behält den Schlüssel des Kopplers
 { const k = (pos, x) => ({ zentrale: '1', ring: '1', pos, adresse: String(pos), rolle: 'signalgeber', typ: '4Gr/2Rel', ort: 'Koppler', ...x });

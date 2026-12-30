@@ -16,11 +16,11 @@ const nameVon = (id, ST) => techniker().find(t => t[0] === id)?.[1] || ST.name(i
 const besetzt = (d, ST) => `Überschneidet sich mit dem Dienst von ${ST.name(d.person)} (${N.spanne(d.von, d.bis, ST.E)}).`;
 
 // ---------- einzelner Dienst
-export async function dienstDialog(D, s = null) {
+export async function dienstDialog(D, s = null, feiertag = '') {
   const ST = stand(), T = techniker(), w = D || s, akt = D && (T.find(([id]) => ST.K(id) === ST.K(D.person))?.[0] || D.person);
   if (D && !T.some(t => t[0] === akt)) T.push([akt, ST.name(D.person)]);
   const wechsel = D && ST.T.some(x => ['offen', 'angenommen'].includes(x.stand) && x.teile.some(t => t.von < D.bis && t.bis > D.von));
-  const erg = await dialog(D ? 'Notdienst bearbeiten' : 'Notdienst vergeben', `<div class="raster">${felder([['person', 'Techniker', 'auswahl', { werte: [['', '– bitte wählen –'], ...T], pflicht: true, breit: true }]], { person: akt || '' })}
+  const erg = await dialog(D ? 'Notdienst bearbeiten' : 'Notdienst vergeben', `${feiertag ? `<p class="mut">${esc(feiertag)}</p>` : ''}<div class="raster">${felder([['person', 'Techniker', 'auswahl', { werte: [['', '– bitte wählen –'], ...T], pflicht: true, breit: true }]], { person: akt || '' })}
       ${[['von', 'Beginn'], ['bis', 'Ende']].map(([k, n]) => `<label class="feld"><span>${n} *</span><input type="date" data-k="${k}" required value="${w[k].slice(0, 10)}"></label>`).join('')}
       <p class="feld breit nd-auswahl" id="nd-spanne" aria-live="polite">${esc(N.spanne(w.von, w.bis, ST.E))}</p><details class="feld breit nd-genau"><summary>Uhrzeiten ändern</summary><div class="raster">${[['vonUhr', 'Beginn', w.von], ['bisUhr', 'Ende', w.bis]].map(([k, n, v]) => `<label class="feld"><span>${n}: Uhrzeit</span><input type="time" data-k="${k}" required value="${v.slice(11)}"></label>`).join('')}</div></details>
       ${felder([['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 500 }]], D || {})}</div>${wechsel ? '<p class="hinweis">Für diesen Zeitraum gibt es einen Tausch oder eine Anfrage. Er gilt nur weiter, wenn Techniker und Zeitraum dazu passen.</p>' : ''}`, {
@@ -44,11 +44,11 @@ A.ndVorplanen = async () => {
   let ab = letzter.slice(0, 10) > heute() && letzter.slice(0, 4) >= String(j) ? letzter.slice(0, 10) : `${j}-01-01` > heute() ? `${j}-01-01` : heute(), bis = `${ab.slice(0, 4)}-12-31`;
   const plan = () => N.vorplanen(ST.D, ab, bis, reihe, ST.E);
   const reiheHtml = () => `<ol class="nd-reihe">${reihe.map((id, i) => `<li><span>${esc(nameVon(id, ST))}</span><button type="button" class="b klein" data-r="hoch" data-i="${i}" ${i ? '' : 'disabled'} aria-label="${esc(nameVon(id, ST))} nach oben">↑</button><button type="button" class="b klein" data-r="runter" data-i="${i}" ${i < reihe.length - 1 ? '' : 'disabled'} aria-label="${esc(nameVon(id, ST))} nach unten">↓</button><button type="button" class="b klein" data-r="weg" data-i="${i}" aria-label="${esc(nameVon(id, ST))} aus der Reihe nehmen">×</button></li>`).join('')}</ol>
-    <label class="feld"><span>Techniker hinzufügen</span><select data-r="dazu"><option value="">– wählen –</option>${T.filter(t => !reihe.includes(t[0])).map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('')}</select></label>`;
+    <label class="feld" data-ohneopt><span>Techniker hinzufügen</span><select data-r="dazu"><option value="">– wählen –</option>${T.filter(t => !reihe.includes(t[0])).map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('')}</select></label>`;
   const vorschau = () => { const P = plan(); return `<p><b>${mehrzahl(P.neu.length, 'Dienst wird', 'Dienste werden')} angelegt</b>${P.belegt ? `, ${mehrzahl(P.belegt, 'Woche ist', 'Wochen sind')} schon vergeben und ${P.belegt === 1 ? 'bleibt' : 'bleiben'}` : ''}.</p>${P.neu.length ? `<ul class="schlicht nd-vorschau">${P.neu.slice(0, 60).map(s => `<li>${esc(N.spanne(s.von, s.bis, ST.E))} <b>${esc(nameVon(s.person, ST))}</b></li>`).join('')}</ul>` : ''}`; };
-  const P = await dialog('Notdienste vorplanen', `<div class="raster"><label class="feld"><span>ab</span><input type="date" id="vp-ab" value="${ab}"></label><label class="feld"><span>bis</span><input type="date" id="vp-bis" value="${bis}"></label></div>
-    <h3>Reihenfolge</h3><div id="vp-reihe">${reiheHtml()}</div><h3>Vorschau</h3><div id="vp-vor">${vorschau()}</div>`, { breit: true, okText: 'Anlegen', beiOk: () => {
-      if (!reihe.length) throw new Error('Bitte mindestens einen Techniker hinzufügen.'); if (!(ab <= bis)) throw new Error('Das Ende liegt vor dem Beginn.');
+  const P = await dialog('Notdienste vorplanen', `<div class="raster"><label class="feld"><span>ab *</span><input type="date" id="vp-ab" required value="${ab}"></label><label class="feld"><span>bis *</span><input type="date" id="vp-bis" required value="${bis}"></label></div>
+    <h3>Reihenfolge *</h3><div id="vp-reihe">${reiheHtml()}</div><h3>Vorschau</h3><div id="vp-vor">${vorschau()}</div>`, { breit: true, okText: 'Anlegen', beiOk: d => {
+      pflicht(d); if (!reihe.length) throw new Error('Bitte mindestens einen Techniker hinzufügen.'); if (!(ab <= bis)) throw new Error('Das Ende liegt vor dem Beginn.');
       if (Date.parse(bis) - Date.parse(ab) > 800 * 86400000) throw new Error('Bitte höchstens zwei Jahre auf einmal planen.');
       const p = plan(); if (!p.neu.length) throw new Error('In diesem Zeitraum ist keine Woche mehr frei.'); return p; } },
   d => {
@@ -112,7 +112,7 @@ export function notdienstEinstellungen(c) {
   const uhr = (k, v, n) => `<input type="time" value="${v}" data-c="neUhr" data-k="${k}" aria-label="${n}">`, zahl = (k, v, n) => `<label class="feld"><span>${n}</span><input type="number" min="0" max="90" value="${v}" data-c="neZahl" data-k="${k}"></label>`;
   const eigene = Object.entries(E.eigene).sort(), ft = Object.entries({ ...N.feiertage(j, E.land, E.eigene), ...N.feiertage(j + 1, E.land, E.eigene) });
   c.innerHTML = `<h2>Arbeitszeit & Notdienst</h2>${anleitungLink('bedienung-notdienst')}
-    <div class="karte" id="ne-zeiten"><h3>Arbeitszeiten</h3><p class="mut klein">In der Arbeitszeit hat niemand Notdienst. An Feiertagen gilt das nicht.</p>
+    <div class="karte" id="ne-zeiten"><h3>Arbeitszeiten</h3><p class="mut klein">In der Arbeitszeit hat niemand Notdienst. An Feiertagen gilt das nicht. Termine über mehrere Tage übernehmen diese Zeiten.</p>
       <ul class="nd-az">${N.TAGE.slice(1).map((t, i) => { const w = i + 1, a = E.zeiten[w]; return `<li data-tag="${w}"><label class="check"><input type="checkbox" data-c="neTag" data-w="${w}" ${a ? 'checked' : ''}> ${t}</label>${a ? `<span class="nd-zeit"><input type="time" value="${a.von}" data-c="neArbeit" data-w="${w}" data-e="von" aria-label="${t} von"> bis <input type="time" value="${a.bis}" data-c="neArbeit" data-w="${w}" data-e="bis" aria-label="${t} bis"></span>` : '<span class="mut nd-zeit">keine Arbeitszeit</span>'}</li>`; }).join('')}</ul></div>
     <div class="karte" id="ne-dauer"><h3>Übliche Dauer eines Notdienstes</h3><div class="raster"><div class="feld"><span>Beginn</span><div class="nd-paar">${tagWahl('startTag', E.startTag)}${uhr('startZeit', E.startZeit, 'Beginn: Uhrzeit')}</div></div><div class="feld"><span>Ende</span><div class="nd-paar">${tagWahl('endeTag', E.endeTag)}${uhr('endeZeit', E.endeZeit, 'Ende: Uhrzeit')}</div></div></div><p class="mut klein">Gilt für neue Dienste; vorhandene bleiben, wie sie sind.</p></div>
     <div class="karte" id="ne-vorlauf"><h3>Erinnerung</h3><div class="raster">${zahl('vorlauf', E.vorlauf, 'Tage vorher')}${zahl('kurz', E.kurz, 'Noch einmal, Tage vorher')}</div><p class="mut klein">In „Mein Bereich“ und als Meldung der Android-App um 9 Uhr; 0 schaltet die Erinnerung aus.</p></div>

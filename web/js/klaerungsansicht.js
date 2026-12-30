@@ -1,7 +1,7 @@
 // BMA Servicebuch – Klärungsliste (Spec 4.5): Liste der Fälle (Vorgänge › Klärung) und Fallansicht #/vorgaenge/klaerung/<id>.
 // Darstellung und Bedienung; die Regeln (Gegenüberstellung, Feldwahl, Entscheidungen, Doppelsuche) stehen rein in klaerung.js.
 import { folgenHtml } from './folgen.js';
-import { anleitungA } from './wiki.js';
+import { anleitungLink } from './wiki.js';
 import { A, UI, $, $$, esc, de, dialog, toast, klein, sortDe, heute, uid, jetztIso, mehrzahl } from './kern.js';
 import { hol, liste, speichere, S, schnappschuss, zuruecksetzen, verwerfeNeu, stapel, dateienListe, warteschlange } from './speicher.js';
 import { suchwort, tippen } from './suche.js';
@@ -50,8 +50,8 @@ function listeHtml() {
   // Lastenheft 16.12.2026 (G4): alle Felder der sichtbaren offenen Fälle gesammelt auf „vorhanden“ oder „importiert“ (eigene Werte bleiben)
   const offenL = L.filter(f => f.status !== 'erledigt'), stand = offenL.length && offenL.length <= 200 ? KL.wahlStand(wahlenVon(offenL)) : '';   // Stand nur bei überschaubarer Liste berechnen (Laufzeit)
   const alleK = offenL.length ? `<div class="schalterreihe" id="kl-alle" role="group" aria-label="Alle Felder der angezeigten Fälle"><span class="pw-name">Alle Felder:</span>${[['vorhanden', 'vorhanden'], ['importiert', 'importiert']].map(([w, t]) => `<button type="button" class="b schalter" data-a="klAlle" data-w="${w}" aria-pressed="${stand === w}">${t}</button>`).join('')}<small class="mut" id="kl-alle-stand">${stand === 'gemischt' ? 'gemischt' : ''}${Z.eigeneBleiben ? ` · ${mehrzahl(Z.eigeneBleiben, 'Feld mit eigenem Wert bleibt', 'Felder mit eigenem Wert bleiben')}` : ''}</small></div>` : '';
-  return `<div class="titelzeile"><h2>Klärungsliste <small class="mut">(<span id="kl-offen">${n}</span> offen)</small></h2><div class="knopfreihe"><button class="b" data-a="kundeZusammen">Kunden zusammenführen …</button><button class="b" data-a="klDoppel">Mögliche Doppel suchen</button></div></div>
-    <p class="mut kl-erklaerung">Unklare Kunden und Anlagen aus dem Import und mögliche Doppel im Bestand. Je Fall vergleichen und entscheiden. ${anleitungA('bedienung-importbegriffe')}</p>
+  return `<div class="titelzeile"><h2>Klärungsliste <small class="mut">(<span id="kl-offen">${n}</span> offen)</small></h2>${anleitungLink('bedienung-importbegriffe')}<div class="knopfreihe"><button class="b" data-a="kundeZusammen">Kunden zusammenführen …</button><button class="b" data-a="klDoppel">Mögliche Doppel suchen</button></div></div>
+    <p class="mut kl-erklaerung">Unklare Kunden und Anlagen aus dem Import und mögliche Doppel im Bestand. Je Fall vergleichen und entscheiden.</p>
     ${Z.meldung ? `<p class="hinweis" id="kl-meldung">${esc(Z.meldung)}</p>` : ''}
     <div class="werkzeug"><input type="search" id="kl-suche" placeholder="Suchen ab 2 Zeichen: Kunde, Kunden-Nr., Objekt, Anlagennummer, Datei …" value="${esc(Z.suche)}" data-i="klSuche" aria-label="Klärungsfälle suchen">
       <select data-c="klArt" aria-label="Art">${opt('', 'Kunden und Anlagen', Z.art)}${opt('kunde', 'Kunden', Z.art)}${opt('anlage', 'Anlagen', Z.art)}</select>
@@ -151,8 +151,6 @@ export function klaerungAnsicht(el, kopf, fid = '') {
   const f = hol(fid);
   el.innerHTML = kopf + (f ? fallHtml(f) : '<p class="hinweis">Dieser Klärungsfall ist nicht (mehr) vorhanden.</p><p><a class="b" href="#/vorgaenge/klaerung">Zur Klärungsliste</a></p>');
 }
-/** Fallansicht #/vorgaenge/klaerung/<id> neu zeichnen (z. B. nach dem Bearbeiten eines Datensatzes) */
-export function klaerungFall(id) { location.hash = '#/vorgaenge/klaerung/' + encodeURIComponent(id); UI.neuZeichnen(); }
 
 const fallId = () => decodeURIComponent((location.hash.match(/^#\/vorgaenge\/klaerung\/([^/]+)/) || [])[1] || '');
 const still = () => UI.neuZeichnen();

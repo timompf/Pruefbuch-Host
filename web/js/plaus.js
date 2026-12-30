@@ -2,7 +2,7 @@
 // Weicht eine Eintragung von Norm oder Erfahrungswert ab, erscheint ein Hinweis. Mit dem Haken wird eine zulässige Abweichung
 // bestätigt (Begründung freiwillig); sie wird gespeichert, im Protokoll vermerkt und erzeugt keinen Mangel.
 // Unbestätigte Hinweise werden vor dem Abschließen genannt und erscheinen so im Protokoll.
-import { A, UI, esc, de, heute, zahl, komma, frage } from './kern.js';
+import { A, UI, esc, de, heute, zahl, komma, frage, optMarke } from './kern.js';
 import { PLAUS_ARTEN, plausArt, plausZeile } from './plausstand.js';
 import { hol, speichere, S } from './speicher.js';
 import * as F from './fach.js';
@@ -87,7 +87,7 @@ export function plausHtml(l, abw = {}, ziel, nurLesen = false) {
     const i = sid(h.id), b = abw?.[i] || {}, art = plausArt(b), wert = art === 'abw' ? b.grund || '' : b.bem || '';
     return `<div class="plaus ${art ? 'plok' : ''}" data-plaus-art="${art}"><p>⚠ ${esc(h.text)} <small class="mut">(${esc(h.quelle)})</small></p>
       <div class="plaus-wahl"><label class="feld"><span>Umgang mit dem Hinweis</span><select data-c="plArt" data-z="${esc(ziel)}" data-id="${i}" data-t="${esc(h.text)}" ${dis}>${PLAUS_ARTEN.map(([k, t]) => `<option value="${k}" ${k === art ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
-      ${art ? `<label class="feld plaus-text"><span>${art === 'abw' ? 'Begründung (freiwillig)' : art === 'mangel' ? 'Text des Mangels' : 'Bemerkung (erscheint im Protokoll)'}</span><textarea data-c="plText" data-z="${esc(ziel)}" data-id="${i}" rows="2" maxlength="500" ${dis}>${esc(wert)}</textarea></label>` : ''}
+      ${art ? `<label class="feld plaus-text"><span>${art === 'abw' ? 'Begründung' + optMarke() : art === 'mangel' ? 'Text des Mangels' : 'Bemerkung (erscheint im Protokoll)'}</span><textarea data-c="plText" data-z="${esc(ziel)}" data-id="${i}" rows="2" maxlength="500" ${dis}>${esc(wert)}</textarea></label>` : ''}
       ${art === 'mangel' && b.mangel && aid ? `<a class="plaus-link" href="#/anlage/${esc(aid)}/maengel">Zum Mangel</a>` : ''}</div></div>`;
   }).join('');
 }

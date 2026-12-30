@@ -119,12 +119,12 @@ try:
             # P1.9: je ein Pfad von vorgangBeenden schließt den offenen Eintrag von heute (bis gesetzt)
             geschl = lambda r: all(e["bis"] for e in vo(r).values())
             # Abbruch einer eigenständigen Prüfung
-            pg.goto(U.host + "/#/pruefung/pb1/abschluss"); pg.wait_for_selector('[data-a="prAbbrechen"]')
-            pg.click('[data-a="prAbbrechen"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            pg.goto(U.host + "/#/pruefung/pb1/abschluss"); pg.wait_for_selector('.phasenkopf details.punkte')   # 30.12.2026 (gewollt): „Abbrechen“ liegt auch ohne Auftrag unter „⋯“
+            pg.click('.phasenkopf details.punkte > summary'); pg.click('[data-a="prAbbrechen"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
             r = hol(pg, "pb1"); L.pruefe(r["status"] == "abgebrochen" and geschl(r) and len(vo(r)) == 1, "Abbruch: offener Eintrag geschlossen", r)
             # IBN abbrechen
-            pg.goto(U.host + "/#/ibn/ib1/abschluss"); pg.wait_for_selector('[data-a="ibVerwerfen"]')
-            pg.click('[data-a="ibVerwerfen"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            pg.goto(U.host + "/#/ibn/ib1/abschluss"); pg.wait_for_selector('.phasenkopf details.punkte')
+            pg.click('.phasenkopf details.punkte > summary'); pg.click('[data-a="ibVerwerfen"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
             r = hol(pg, "ib1"); L.pruefe(r["status"] == "abgebrochen" and geschl(r), "IBN abbrechen: offener Eintrag geschlossen", r)
             # Einsatz ohne Auftrag (Abschluss verlangt Unterschriften: hier der Aufruf, den esAbschluss macht)
             pg.goto(U.host + "/#/einsatz/es1"); pg.wait_for_selector("#haupt h1")

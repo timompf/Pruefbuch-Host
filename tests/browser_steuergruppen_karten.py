@@ -55,7 +55,7 @@ try:
         alle = pg.locator('[data-a="prSteuerOk"]').bounding_box(); erste = pg.locator("#sg-pruefung .sg-zeile").first.bounding_box()
         L.pruefe(alle["y"] < erste["y"] and "Alle offenen Gruppen i. O." in pg.inner_text('[data-a="prSteuerOk"]'), "„Alle offenen Gruppen i. O.“ oben")
         f = '#sg-pruefung .sg-zeile[data-id="s1"] input[data-cb]'
-        pg.fill(f, "def"); pg.wait_for_selector('#sg-pruefung .sg-zeile[data-id="s1"] .cb-liste li'); pg.keyboard.press("Enter"); ruhe(pg)
+        pg.fill(f, "def"); pg.wait_for_selector('.fl [role=option]'); pg.keyboard.press("Enter"); ruhe(pg)
         e = hol(pg, pid).get("steuer", {}).get("s1", {})
         L.pruefe(e.get("e") == "Defekt" and e.get("einheiten") == {"1": "Defekt", "2": "Defekt", "3": "Defekt"}, "Combobox setzt das Ergebnis für alle Einheiten", e)
         pg.click('#sg-pruefung .sg-zeile[data-id="s1"] [data-a="prSgAuf"]'); pg.wait_for_selector('#sg-pruefung .einheiten[data-id="s1"]')

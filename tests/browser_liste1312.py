@@ -101,7 +101,8 @@ try:
             ia = info("#at-matrix", 3); ma = pg.evaluate("() => [...document.querySelectorAll('#at-matrix > .mzeile')].map(z => [Math.round(z.querySelector('.mkopf').getBoundingClientRect().height), Math.round(z.querySelector('.mkopf').getBoundingClientRect().width), Math.round(z.querySelector('.minfo').getBoundingClientRect().left)])")
             L.pruefe(ia[0] == "DKM" and ia[1].endswith("/03") and ia[2] == "2" and len({str(x) for x in ma}) == 1, "Anlagentechnik: derselbe Gruppenkopf (Typ · im Jahr geprüft/von · Ring), feste Größen", [ia, ma])
             # große Gruppen: Matrix mit der Maus ziehen (drag-and-drop), ohne dass dabei ein Melder angeklickt wird
-            pg.set_viewport_size({"width": 900, "height": 900}); pg.goto(U.host + "/#/pruefung/pw/melder"); pg.wait_for_selector("#pr-matrix.ziehbar .mz")
+            pg.set_viewport_size({"width": 900, "height": 1300}); pg.goto(U.host + "/#/pruefung/pw/melder"); pg.wait_for_selector("#pr-matrix.ziehbar .mz")
+            schmal = pg.add_style_tag(content="#pr-matrix{max-width:480px}"); ruhe(pg)      # seit 30.12.2026 ohne Spalte „Schritte“: die Matrix passt sonst ganz ins Bild
             vor = pg.evaluate("() => [...document.querySelectorAll('#pr-matrix .mz.ok')].length"); bx = box(pg, zelle(pg, "2/4"))
             cur = pg.evaluate("() => getComputedStyle(document.querySelector('#pr-matrix .mzellen')).cursor")
             pg.mouse.move(bx["x"] + 10, bx["y"] + 10); pg.mouse.down(); pg.mouse.move(bx["x"] - 150, bx["y"] + 12, steps=6); pg.mouse.up(); ruhe(pg)
@@ -114,6 +115,7 @@ try:
             pg.mouse.move(bx["x"] - 150, bx["y"] + 12, steps=3); pg.mouse.up(); ruhe(pg)
             sl2 = pg.evaluate("() => document.querySelector('#pr-matrix').scrollLeft")
             L.pruefe(sl2 >= 100, "K4.2: Neuzeichnen mitten im Ziehen – die Matrix folgt weiter der Maus", sl2)
+            schmal.evaluate("s => s.remove()")
             pg.set_viewport_size({"width": 1280, "height": 950})
         if teil("technik"):
             # A1 – ein Reiter „Meldegruppen und Melder“ in der Optik der Matrix mit allen Funktionen; A2 – Steuermatrix als Reiter
@@ -169,7 +171,7 @@ try:
             L.pruefe(pg.evaluate("location.hash") == adr, "Adresse bleibt: die Wartung wird nicht verlassen", pg.evaluate("location.hash"))
             L.pruefe(pg.locator('#plan-popup [data-marker].hervor').count() == 1 and pg.locator('#plan-popup [data-marker]').count() == 2 and pg.locator('#plan-popup [data-marker].hervor').is_visible(), "Popup zeigt den Plan mit hervorgehobenem Melder und den übrigen Markern")
             L.pruefe(pg.locator('#plan-popup [data-pp="editor"]').count() == 1 and "2/4" in pg.inner_text("#plan-popup header"), "Knopf „Im Planeditor öffnen“, Titel nennt den Melder", pg.inner_text("#plan-popup header"))
-            b0 = pg.locator("#plan-popup .planinhalt").evaluate("e => e.getBoundingClientRect().width"); pg.click('#plan-popup [data-pp="plus"]'); ruhe(pg)
+            b0 = pg.locator("#plan-popup .planinhalt").evaluate("e => e.getBoundingClientRect().width"); pg.click('#plan-popup [data-zoom="1"]'); ruhe(pg)
             L.pruefe(pg.locator("#plan-popup .planinhalt").evaluate("e => e.getBoundingClientRect().width") > b0 * 1.3, "Zoom im Popup")
             pg.locator("#plan-popup [data-zu]").last.click(); pg.wait_for_selector("#plan-popup", state="detached")
             L.pruefe(pg.input_value("#mx-text") == "2" and zelle(pg, "2/4").is_visible() and not zelle(pg, "1/1").is_visible() and hol(pg, "pw").get("m_2") == m2vor, "nach dem Schließen: Filter steht, nichts wurde geprüft")
@@ -291,10 +293,10 @@ try:
                 const E = [...document.querySelectorAll(S)].filter(e => e.offsetParent), R = E.map(e => e.getBoundingClientRect()), x0 = Math.min(...R.map(r => r.left));
                 const cs = getComputedStyle(document.querySelector('.planleiste')), u = parseFloat(cs.getPropertyValue('--pe')) * parseFloat(getComputedStyle(document.documentElement).fontSize), g = parseFloat(cs.getPropertyValue('--pg'));
                 const N = [...document.querySelectorAll('#pl-vmelder .pv-name')].map(e => Math.round(e.getBoundingClientRect().left));
-                return { n: E.length, u, g, schief: E.map((e, i) => [e.id || e.className, Math.round(R[i].left - x0), Math.round(R[i].width), Math.round(R[i].height)]).filter(([, l, w]) => Math.abs(l % (u + g)) > 1.5 && Math.abs(l % (u + g) - (u + g)) > 1.5 || Math.abs((w + g) % (u + g)) > 1.5 && Math.abs((w + g) % (u + g) - (u + g)) > 1.5),
+                return { n: E.length, u, g, schief: E.map((e, i) => e.closest("#pl-ebenen") ? [] : [e.id || e.className, Math.round(R[i].left - x0), Math.round(R[i].width), Math.round(R[i].height)]).filter(([, l, w]) => Math.abs(l % (u + g)) > 1.5 && Math.abs(l % (u + g) - (u + g)) > 1.5 || Math.abs((w + g) % (u + g)) > 1.5 && Math.abs((w + g) % (u + g) - (u + g)) > 1.5),
                     hoch: [...new Set(R.map(r => Math.round(r.height)))], drin: E.concat([...document.querySelectorAll('#pl-vmelder .pv-felder>*')]).every(e => { const r = e.getBoundingClientRect(), l = document.querySelector('.planleiste').getBoundingClientRect(); return r.bottom <= l.bottom + 1 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.planleiste'); }), namen: [...new Set(N)], zeilen: [...new Set([...document.querySelectorAll('#pl-vmelder .pv-zeile')].map(e => Math.round(e.getBoundingClientRect().height)))], breit: document.querySelector('.planleiste').scrollWidth <= document.querySelector('.planleiste').clientWidth + 1,
                     eng: E.filter(e => [...e.querySelectorAll('select,input:not([type=range]),button')].concat(e.matches('button') ? [e] : []).some(c => c.scrollWidth > c.clientWidth + 2 && !c.matches('select'))).map(e => e.id || e.className) }; }""")
-            L.pruefe(rs["n"] >= 18 and rs["u"] > 0 and not rs["schief"], "Planleiste: jedes Feld beginnt auf einer Rasterspalte und ist ein Vielfaches der Rasterbreite", rs)
+            L.pruefe(rs["n"] >= 18 and rs["u"] > 0 and not rs["schief"], "Planleiste: jedes Feld beginnt auf einer Rasterspalte und ist ein Vielfaches der Rasterbreite (Ebenen: so breit wie ihr Name, 30.12.2026)", rs)
             L.pruefe(len(rs["hoch"]) == 1 and len(rs["namen"]) == 1 and all((z + rs["g"]) % (rs["hoch"][0] + rs["g"]) == 0 and z <= 2 * rs["hoch"][0] + rs["g"] for z in rs["zeilen"]) and rs["drin"] and rs["breit"] and not rs["eng"], "Planleiste: alle Felder gleich hoch und innerhalb der Leiste, Zeilen der Voreinstellungen ohne Leerraum (höchstens ein Umbruch im Raster), Zeilennamen fluchten, kein Text abgeschnitten", rs)
             if not war: pg.click("#pl-setzen"); ruhe(pg)
             pg.set_viewport_size({"width": 1280, "height": 950}); ruhe(pg)
@@ -425,9 +427,9 @@ try:
             L.pruefe(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Dokumente" and pg.locator("#haupt [data-zurueck]").count() == 1 and pg.locator("#bsb-svg svg").count() >= 1, "Blockschaltbild der Anlage: Seitenmenü der Anlage, „Dokumente“ aktiv, Zurück-Schaltfläche")
             pg.click("#haupt [data-zurueck]"); warte(pg, "location.hash.startsWith('#/anlage/a1/dokumente')"); L.gut("„← Zurück“ aus dem Blockschaltbild")
             pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg); pg.goto(U.host + "/#/ibn/%s/plaene" % pid); pg.wait_for_selector('[data-plan="%s"]' % PL); pg.click('[data-plan="%s"]' % PL); pg.wait_for_selector("#pl-svg")
-            IM = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
-            L.pruefe(any(x.startswith("Schallmessung") for x in IM) and pg.locator(".seitenmenue a.aktiv").get_attribute("data-reiter") == "plaene" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/ibn/%s/plaene" % pid, "Plan aus der Inbetriebnahme: Menü der Inbetriebnahme bleibt, Zurück führt in ihren Reiter Pläne", IM[:6])
-            pg.click('.seitenmenue a[data-reiter="anlage"]'); warte(pg, "location.hash.endsWith('/anlage')"); L.gut("aus dem Plan in einen Reiter der Inbetriebnahme gewechselt")
+            IM = [x.strip() for x in pg.locator("#ph-abschnitte a").all_inner_texts()]   # 30.12.2026 (gewollt): Rahmen des Auftrags statt der alten Vorgangsseite
+            L.pruefe(any(x.startswith("Schallmessung") for x in IM) and pg.locator("#ph-abschnitte a.aktiv").get_attribute("data-abschnitt") == "plaene" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/ibn/%s/plaene" % pid, "Plan aus der Inbetriebnahme: Menü der Inbetriebnahme bleibt, Zurück führt in ihren Reiter Pläne", IM[:6])
+            pg.click('#ph-abschnitte a[data-abschnitt="anlage"]'); warte(pg, "location.hash.endsWith('/anlage')"); L.gut("aus dem Plan in einen Reiter der Inbetriebnahme gewechselt")
             pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.wait_for_selector("#dk-erzeugen"); pg.click('#dk-erzeugen [data-art="mgverz"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#dk-bloecke")
             # 16.12.2026 (1.0a): die IBN hat einen internen Auftrag – das Dokument steht im Rahmen des Auftrags, Phase der IBN aktiv, zurück zur Dokumentation der Phase
             zr = pg.locator("#haupt [data-zurueck]").get_attribute("href") or ""
@@ -436,9 +438,9 @@ try:
             L.pruefe(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Pläne", "Adresse ohne Herkunft (Lesezeichen): Rahmen der Anlage")
             # eigener Rahmen bei Herkunft Wartung und Auftrag (offener Punkt aus Teil 1)
             pg.goto(U.host + "/#/plan/" + PL + "?zurueck=" + "%23%2Fpruefung%2Fpw%2Fmelder"); pg.wait_for_selector("#pl-svg")
-            WM = pg.locator(".seitenmenue a").evaluate_all("E => E.map(e => e.getAttribute('href'))")
-            L.pruefe("#/pruefung/pw/melder" in WM and pg.locator(".seitenmenue a.aktiv").get_attribute("href") == "#/pruefung/pw/melder" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/pruefung/pw/melder" and pg.locator(".weiterleiste").count() == 0, "Plan aus der Wartung: die Schritte der Wartung bleiben als Menü, „← Zurück“ führt in die Melderprüfung", WM[:4])
-            pg.click('.seitenmenue a[href="#/pruefung/pw/netz"]'); warte(pg, "location.hash === '#/pruefung/pw/netz' || /phase-pw\\/netz$/.test(location.hash)")   # 16.12.2026 (1.0a): Vorgang ohne Auftrag öffnet im Rahmen #/auftrag/-/phase-…; L.gut("aus dem Plan in einen Schritt der Wartung gewechselt")
+            WM = pg.locator("#ph-abschnitte a").evaluate_all("E => E.map(e => e.getAttribute('href'))")
+            L.pruefe(any(x.endswith("/phase-pw/schritte") for x in WM) and pg.locator("#ph-abschnitte a.aktiv").get_attribute("data-abschnitt") == "schritte" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/pruefung/pw/melder" and pg.locator(".weiterleiste").count() == 0, "Plan aus der Wartung: Leiste des Vorgangs bleibt, „Prüfschritte“ markiert, „← Zurück“ führt in die Melderprüfung", WM[:4])
+            pg.click('#ph-abschnitte a[data-abschnitt="schritte"]'); pg.select_option("#pp-abschnitt", "netz"); warte(pg, "/phase-pw\\/netz$/.test(location.hash)")   # 16.12.2026 (1.0a): Vorgang ohne Auftrag öffnet im Rahmen #/auftrag/-/phase-…; L.gut("aus dem Plan in einen Schritt der Wartung gewechselt")
             speichere(pg, "auftrag", "auT", {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-77", "titel": "Testauftrag", "status": "offen"})
             pg.goto(U.host + "/#/plan/" + PL + "?zurueck=" + "%23%2Fauftrag%2FauT%2Fplaene"); pg.wait_for_selector("#pl-svg")
             L.pruefe(pg.locator("#au-reiter a.aktiv").get_attribute("data-reiter") == "plaene" and "A-77" in pg.inner_text("#haupt h1") and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/auftrag/auT/plaene", "Plan aus dem Auftrag: Kopf und Reiter des Auftrags bleiben, „← Zurück“ führt zu seinen Plänen")

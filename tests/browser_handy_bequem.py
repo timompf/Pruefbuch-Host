@@ -11,8 +11,9 @@ WEITERE = (
     {"id": "e1", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au1", "art": "stoerung", "titel": "Störung Ring 1", "datum": "2026-12-02", "status": "offen", "techniker": "Ada Admin"}},
 )
 # sichtbare Bedienelemente unter 44 px Höhe (Kästchen, Schalter in Fließtext und Melder-Matrix ausgenommen)
+# Knopf im Satz (.b.imtext): sichtbar so hoch wie die Zeile, getippt wird auf die 44 px hohe Fläche ::after
 KLEIN = """() => [...document.querySelectorAll('.b, select, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]), .seitenmenue:not(.wikinav) a, .unterreiter > *, .reiterleiste > *, details.mehr > summary, .kopf .chip')]
-  .filter(e => e.checkVisibility() && !e.closest('.mx, svg, p, li, .planflaeche') && e.getBoundingClientRect().width > 1).filter(e => e.getBoundingClientRect().height < 43.5)
+  .filter(e => e.checkVisibility() && !e.closest('.mx, svg, p, li, .planflaeche') && e.getBoundingClientRect().width > 1).filter(e => Math.max(e.getBoundingClientRect().height, e.matches('.b.imtext') ? parseFloat(getComputedStyle(e, '::after').height) || 0 : 0) < 43.5)
   .map(e => e.tagName + '.' + e.className + ' ' + (e.dataset.a || e.id || '') + ' ' + Math.round(e.getBoundingClientRect().height))"""
 
 
@@ -38,8 +39,8 @@ try:
         L.pruefe(y < 520, "erstes Eingabefeld der Prüfpunkte steht oben (vorher 827 px)", y)
         L.pruefe(not pg.is_visible("#haupt .pfad"), "Pfad am Handy ausgeblendet")
         h = pg.evaluate("document.querySelector('.phasenkopf').getBoundingClientRect().height"); L.pruefe(h <= 64, "Schrittkarte einzeilig", h)
-        t = pg.evaluate("(() => { const a = document.querySelector('.titelzeile h1').getBoundingClientRect(), k = document.querySelector('.titelzeile .b').getBoundingClientRect(); return k.top < a.bottom && k.left >= a.right - 1; })()")
-        L.pruefe(t, "„Starten“ steht neben dem Titel")
+        t = pg.evaluate("(() => { const m = document.querySelector('.pk-kopf > .marke').getBoundingClientRect(), k = document.querySelector('.pk-kopf > .vo-knopf').getBoundingClientRect(); return k.top < m.bottom && k.left >= m.right - 1; })()")
+        L.pruefe(t, "„Zeit“ steht im Kopf des Schritts neben dem Stand")      # 30.12.2026 (gewollt): der Titel des Auftrags entfällt im Schritt
         L.pruefe(not any(pg.locator(s).first.is_visible() for s in ("#ph-kunde", '[data-a="prVorschau"]', '[data-a="prAbbrechen"]')), "Kunde, Protokoll und Abbrechen liegen unter „⋯“")
         pg.click(".phasenkopf details.mehr.punkte > summary")
         L.pruefe(all(pg.locator(s).first.is_visible() for s in ("#ph-kunde", '[data-a="prVorschau"]', '[data-a="prAbbrechen"]')), "„⋯“ zeigt Kunde, Protokoll, Abbrechen")

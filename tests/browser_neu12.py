@@ -4,7 +4,7 @@ Primärleitungen und Melderalter schnell, Matrixfilter, Akku-Referenzwerte, Aufb
 Aufruf: python tests/browser_neu12.py http://localhost:8094   (Server mit leerem Datenordner)"""
 import sys, time, os, json, urllib.request
 from playwright.sync_api import sync_playwright, expect
-from vorgang_hilfe import unterschrift_spaeter, beispielbestand   # 16.12.2026 (2.8)
+from vorgang_hilfe import unterschrift_spaeter, beispielbestand, pruefschritt   # 16.12.2026 (2.8)
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8094"
 BSP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten")
@@ -98,7 +98,7 @@ with sync_playwright() as p:
     # Kalender mit eigenem Termin
     pg.goto(URL + "/#/kalender")
     pg.click(".titelzeile >> text=＋ Termin"); d = pg.locator("dialog[open]")
-    d.locator("#f-titel").fill("Schulung Hekatron"); ok(pg)
+    d.locator("#te-titel").fill("Schulung Hekatron"); ok(pg)
     expect(pg.locator(".kterm.eigen", has_text="Schulung Hekatron")).to_be_visible()
     pg.goto(URL + "/#/termine")
     expect(pg.locator("b", has_text="Schulung Hekatron")).to_be_visible()
@@ -129,14 +129,14 @@ with sync_playwright() as p:
 
     # Wartung: Steuergruppe mit Einheiten, funktionale Kette, Referenzwerte
     pg.goto(URL + "/#/anlage/a1"); pg.click("#an-vorgang > summary"); pg.click('#an-vorgang [data-art="Wartung"]'); ok(pg)
-    pg.click(".seitenmenue >> text=Steuergruppen")
+    pruefschritt(pg, "Steuergruppen")
     pg.locator('[data-a="prSgAuf"]').first.click()   # 16.12.2026 (3.2 B2): Einheiten erst mit ⌄
     expect(pg.locator(".einheiten tr")).to_have_count(3)
     pg.locator('[data-c="prSteuerE"][data-n="2"]').select_option("Defekt"); time.sleep(0.3)
     expect(pg.locator(".punkt.mangel", has_text="SG 1")).to_be_visible()
     pg.click("text=Offene Einheiten: Geprüft"); time.sleep(0.3)
     pg.locator('[data-c="prSteuerKette"]').check(); time.sleep(0.3)
-    pg.click(".seitenmenue >> text=Netzteile")
+    pruefschritt(pg, "Netzteile")
     expect(pg.locator(".vergleich", has_text="Referenz Inbetriebnahme").first).to_be_visible()
     pg.locator('[id="nt-nref-ir"]').fill("150"); pg.locator('[id="nt-nref-ir"]').blur(); time.sleep(0.5)
     expect(pg.locator(".vergleich b.rot", has_text="weicht um 50 %")).to_be_visible()

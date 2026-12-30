@@ -3,6 +3,7 @@
 // nächsten Abgleich gesendet; der Server führt je Feld zusammen. Dateien (Fotos, Dokumente) warten in einer Warteschlange.
 import { sha256, toast, uid } from './kern.js';
 import { zusammenText } from './abschluss.js';
+import * as AR from './arbeiten.js';
 import { wartezeit, dateiErlaubt, gemessen } from './abgleichtakt.js';
 
 const DBNAME = 'bma-servicebuch', TAKT = 20000, VERZUG = 1200;   // VERZUG: auf einem Gerät (App, Laptop) geht jede Änderung gleich an dessen eigenes Servicebuch – die Oberfläche hält sie sonst nur im Arbeitsspeicher; gesammelt wird dort (lib/abgleichtakt.py)
@@ -111,6 +112,8 @@ export async function start() {
 // Bezug (Anlage bzw. Auftrag) → Datensätze, je Art beim ersten Lesen gebildet und nach jeder Änderung der Art verworfen (22.12.2026):
 // Sonst liest jede Anlage der Übersicht alle Prüfungen, Termine, Mängel und Aufträge durch.
 const BEZUG = { anlage: d => Array.isArray(d.anlagen) ? [d.anlage, ...d.anlagen] : [d.anlage], auftrag: d => [d.auftrag] };
+// Termine: Anlagen und Aufträge aller Arbeiten (30.12.2026)
+const BEZUG_TERMIN = { anlage: d => [...AR.anlagenVon(d), ...AR.arbeitenVon(d).flatMap(a => a.anlagen)], auftrag: AR.auftraegeVon };
 const jeBezug = new Map();               // art -> { feld: Map(Kennung -> Set(id)) }
 const veraltet = r => jeBezug.delete(r.art);
 function entfernen(r) { alle.delete(r.id); nachArt.get(r.art)?.delete(r.id); veraltet(r); }
@@ -135,7 +138,7 @@ export function listeVon(art, feld, wert, filter) {
   if (!wert) return [];
   let B = jeBezug.get(art); if (!B) jeBezug.set(art, B = {});
   let m = B[feld];
-  if (!m) { m = B[feld] = new Map(); for (const id of nachArt.get(art) || []) { const r = alle.get(id); if (r && !r.weg) for (const k of BEZUG[feld](r.d)) if (k) { if (!m.has(k)) m.set(k, new Set()); m.get(k).add(id); } } }
+  if (!m) { m = B[feld] = new Map(); for (const id of nachArt.get(art) || []) { const r = alle.get(id); if (r && !r.weg) for (const k of (art === 'termin' ? BEZUG_TERMIN : BEZUG)[feld](r.d)) if (k) { if (!m.has(k)) m.set(k, new Set()); m.get(k).add(id); } } }
   const out = []; for (const id of m.get(wert) || []) { const x = hol(id); if (x && (!filter || filter(x))) out.push(x); }
   return out;
 }
@@ -259,7 +262,12 @@ let abmeldeHoerer = () => {};
 export const beiAbmeldung = f => { abmeldeHoerer = f; };
 function ausgeloggt() { abmeldeHoerer(); }
 
+/** Kennung dieses Browsers (30.12.2026): Der Server erkennt daran einen bekannten Browser. Kein Zugang, nur ein Merkmal; bleibt beim Abmelden */
+const BROWSER = 'servicebuch-browser';
+export const browserKennung = () => { try { return localStorage.getItem(BROWSER) || ''; } catch (e) { return ''; } };
+export const browserMerken = k => { try { if (k) localStorage.setItem(BROWSER, k); } catch (e) { /* ohne Speicher: gilt als unbekannt */ } };
 export async function sitzungSetzen(x, login, passwort) {
+  browserMerken(x.browser);
   if (S.kennung && x.kennung && S.kennung !== x.kennung) await allesLeeren();   // anderer Server: lokale Daten verwerfen
   Object.assign(S, { token: x.token, benutzer: x.benutzer, kennung: x.kennung || S.kennung });
   await metaSetz('sitzung', { token: S.token, benutzer: S.benutzer, kennung: S.kennung });
@@ -420,7 +428,7 @@ async function senden() {
     const paket = ausstehend(300);
     if (!paket.length) return;
     if (S.geraet) abschluesseMerken(paket);   // ein gekoppeltes Gerät reicht sie später an den Server weiter
-    const x = await api(S.umfang === 'zugewiesen' ? 'sync?umfang=zugewiesen' : 'sync', { methode: 'POST', daten: { aenderungen: paket } });   // Umfang nennen: Server nimmt dann keine Klärungsfälle an
+    const x = await api(S.umfang === 'zugewiesen' ? 'sync?umfang=zugewiesen' : 'sync', { methode: 'POST', daten: { aenderungen: paket, stand: { kennung: S.kennung, seit: S.seq } } });   // Umfang nennen: Server nimmt dann keine Klärungsfälle an
     const snap = new Map(paket.map(p => [p.id, { ...p, _snap: JSON.stringify(p.felder) }])), geaenderte = [];
     for (const e of x.ergebnisse) {
       const r = alle.get(e.id), p = snap.get(e.id); if (!r) continue;
@@ -518,21 +526,38 @@ async function hochladen() {
   const mobil = !S.geraet && gemessen(navigator.connection), regel = dateiregel();
   for (const f of l) {
     if (mobil && !dateiErlaubt(regel, true, Date.now() - (f.zeit || 0))) { S.wlanWartet++; continue; }   // wartet auf WLAN
+    const jetzt = await req(tx('warteschlange').get(f.id)); if (!jetzt) continue;   // inzwischen entfernt
+    Object.assign(f, jetzt); let ok = true;                                         // inzwischen geänderte Angaben (Anhänge im Auftrag)
     const q = new URLSearchParams({ id: f.id, anlage: f.anlage || '', name: f.name, kat: f.kat, bezug: f.bezug || '', ...(f.meta ? { meta: JSON.stringify(f.meta) } : {}) });
     try { await api('dateien?' + q, { methode: 'POST', roh: f.blob, kopf: { 'Content-Type': 'application/octet-stream' } }); }
     catch (e) {   // endgültig abgelehnt (Dateityp, Größe, Berechtigung): aus der Warteschlange nehmen, sonst blockiert sie alle weiteren
       if (![400, 403, 413, 422].includes(e.code)) throw e;
-      toast(`Datei „${f.name}“ wurde nicht übernommen: ${e.message}`, 'fehler');
+      toast(`Datei „${f.name}“ wurde nicht übernommen: ${e.message}`, 'fehler'); ok = false;
     }
-    await req(tx('warteschlange', 'readwrite').delete(f.id));
+    for (;;) {   // während des Hochladens geändert: Angaben nachreichen; prüfen und entfernen in einem Zug, sonst ginge eine Änderung dazwischen verloren
+      const st = tx('warteschlange', 'readwrite'), nach = await req(st.get(f.id));
+      if (!ok || !nach || nach.stand === f.stand) { if (nach) await req(st.delete(f.id)); break; }
+      await api('dateien/' + encodeURIComponent(f.id), { methode: 'PUT', daten: { anlage: nach.anlage, bezug: nach.bezug, kat: nach.kat, ...(nach.meta || {}) } }); f.stand = nach.stand;
+    }
     S.warte--;
   }
 }
+/** Inhalt einer Datei (Warteschlange oder Server). Nicht über fetch(dateiUrl): Das sperrt die Sicherheitsregel der Seite (connect-src). */
+export async function dateiBlob(id) { const w = await req(tx('warteschlange').get(id)); return w ? w.blob : api('dateien/' + encodeURIComponent(id), { antwort: 'blob' }); }
 /** URL zum Anzeigen einer Datei (aus der Warteschlange oder vom Server, mit Anmeldung) */
 export async function dateiUrl(id) {
   if (urls.has(id)) return urls.get(id);
-  const w = await req(tx('warteschlange').get(id));
-  const blob = w ? w.blob : await api('dateien/' + encodeURIComponent(id), { antwort: 'blob' });
-  const u = URL.createObjectURL(blob); urls.set(id, u); return u;
+  const blob = await dateiBlob(id), u = URL.createObjectURL(blob); urls.set(id, u); return u;
 }
+/** Alle Dateien zu mehreren Bezügen (Auftrag, seine Schritte und Mängel) in einer Abfrage */
+export const dateienZu = bezuege => api('dateien?' + new URLSearchParams({ bezuege: bezuege.join(',') }));
+/** Angaben einer Datei ändern: { anlage, bezug, kat, … } – auch solange sie noch auf das Hochladen wartet */
+export async function dateiAngaben(id, x) {
+  const st = tx('warteschlange', 'readwrite'), w = await req(st.get(id));
+  if (!w) return api('dateien/' + encodeURIComponent(id), { methode: 'PUT', daten: x });
+  const { anlage = w.anlage, bezug = w.bezug, kat = w.kat, ...meta } = x;
+  await req(st.put({ ...w, anlage, bezug, kat, meta: { ...(w.meta || {}), ...meta }, stand: (w.stand || 0) + 1 }));
+}
+/** Datei aus der Warteschlange nehmen (noch nicht hochgeladen) */
+export async function warteschlangeWeg(id) { await req(tx('warteschlange', 'readwrite').delete(id)); S.warte = Math.max(0, S.warte - 1); melden(); }
 export const dateienListe = (anlage, bezug) => api('dateien?' + new URLSearchParams(bezug ? { bezug } : { anlage }));

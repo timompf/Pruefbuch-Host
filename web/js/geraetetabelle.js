@@ -1,6 +1,7 @@
 // BMA Servicebuch – Geräte wie im Geräteverzeichnis: eine Tabelle, oben die Eingabezeile, darunter die erfassten Geräte in denselben Spalten (Entwurf 29.12.2026, Gerätetabelle).
 // Jede Spalte hat eine Auswahl, die sich nach den übrigen richtet (geraetewahl.js); freie Eingaben bleiben erlaubt. Am PC klappt sie unter dem Feld auf, am Handy öffnet sich eine
 // Auswahl über die ganze Höhe. Dieselben Felder stehen im Geräte-Dialog (dialogBinden). Gemeinsam für Anlagentechnik (anlage.js) und Vorgang (ibnanlage.js).
+import { platziere } from './feldliste.js';
 import { A, UI, $, $$, esc, klein, dialog, mehrzahl, toast, feldSetzen } from './kern.js';
 import * as F from './fach.js';
 import * as W from './geraetewahl.js';
@@ -72,21 +73,19 @@ const suchtext = (el, x) => el.value.trim() === anzeige(x.z, el.dataset.gt) ? ''
 function oeffnen(el, frei = false) {
   const x = zu(el), sp = el.dataset.gt; if (!x || sp === 'anz') return;
   const q = suchtext(el, x), { liste, filter } = vorschlaege(x, sp, q, frei ? { ...LEER(), [sp]: x.z[sp] } : x.z);
-  if (OFFEN?.el !== el) { schliessen(); const box = document.createElement('div'); box.className = 'gt-auswahl'; box.id = 'gt-auswahl-' + (++NR); (el.closest('dialog') || document.body).append(box); OFFEN = { el, box }; el.setAttribute('aria-controls', box.id + '-l'); el.setAttribute('aria-expanded', 'true');
+  if (OFFEN?.el !== el) { schliessen(); const box = document.createElement('div'); box.className = 'fl gt-auswahl'; box.id = 'gt-auswahl-' + (++NR); (el.closest('dialog') || document.body).append(box); OFFEN = { el, box }; el.setAttribute('aria-controls', box.id + '-l'); el.setAttribute('aria-expanded', 'true');
     box.addEventListener('mousedown', e => e.preventDefault());      // Fokus bleibt im Feld
     box.addEventListener('click', e => { if (e.target.closest('[data-gtfrei]')) return oeffnen(el, true); const o = e.target.closest('[data-i]'); if (o) waehlen(+o.dataset.i); }); }
   const L = liste.slice(0, MAX), vorn = q && (sp === 'art' || sp === 'hersteller') && L.length ? 0 : -1; Object.assign(OFFEN, { liste: L, akt: -1 });
   OFFEN.box.innerHTML = `${filter.length ? `<p class="gt-filter"><span>${filterText(filter)}</span><button type="button" class="b mini" data-gtfrei tabindex="-1">Alle zeigen</button></p>` : ''}
-    ${L.length ? `<ul role="listbox" id="${OFFEN.box.id}-l" aria-label="${esc(NAME[sp])}">${L.map((e, i) => `${trenner(L, i) ? `<li class="gt-trenner" role="presentation">${trenner(L, i)}</li>` : ''}<li role="option" id="${OFFEN.box.id}-${i}" data-i="${i}" class="gt-eintrag" aria-selected="false">${eintragHtml(e)}</li>`).join('')}</ul>` : `<p class="mut klein gt-nichts">${sp === 'art' ? 'Diese Art gibt es nicht.' : 'Nichts Passendes in der Liste. Deine Eingabe wird so übernommen.'}</p>`}
+    ${L.length ? `<ul role="listbox" id="${OFFEN.box.id}-l" aria-label="${esc(NAME[sp])}">${L.map((e, i) => `${trenner(L, i) ? `<li class="gt-trenner" role="presentation">${trenner(L, i)}</li>` : ''}<li role="option" id="${OFFEN.box.id}-${i}" data-i="${i}" class="fl-eintrag gt-eintrag" aria-selected="false">${eintragHtml(e)}</li>`).join('')}</ul>` : `<p class="mut klein gt-nichts">${sp === 'art' ? 'Diese Art gibt es nicht.' : 'Nichts Passendes in der Liste. Deine Eingabe wird so übernommen.'}</p>`}
     ${liste.length > MAX ? `<p class="mut klein gt-nichts">${liste.length - MAX} weitere. Tippe, um einzugrenzen.</p>` : ''}`;
   if (vorn >= 0) markiere(0); else el.removeAttribute('aria-activedescendant');
   legen();
 }
 function legen() {
   if (!OFFEN) return; const { el, box } = OFFEN; if (!el.isConnected) return schliessen();
-  const r = el.getBoundingClientRect(), b = Math.min(Math.max(r.width, 420), innerWidth - 16), unten = innerHeight - r.bottom - 12, oben = r.top - 12, hoch = unten < 220 && oben > unten;
-  box.style.width = b + 'px'; box.style.left = Math.max(8, Math.min(r.left, innerWidth - b - 8)) + 'px'; box.style.maxHeight = Math.min(380, hoch ? oben : unten) + 'px';
-  box.style.top = hoch ? 'auto' : r.bottom + 4 + 'px'; box.style.bottom = hoch ? innerHeight - r.top + 4 + 'px' : 'auto';
+  platziere(el, box, 420);
 }
 function schliessen() { if (!OFFEN) return; const { el, box } = OFFEN; OFFEN = null; box.remove(); el.setAttribute('aria-expanded', 'false'); el.removeAttribute('aria-controls'); el.removeAttribute('aria-activedescendant'); }
 function markiere(i) {

@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.32.1
+BMA Servicebuch – Version 1.33.0
 ================================
 
 Programm für Wartung, Inspektion, Inbetriebnahme und Instandsetzung von Brandmelde- und weiteren
@@ -115,6 +115,21 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
 - Dokumentversionen (Revision, Gültig ab, ersetzte Versionen), Vorgaben (Firma im Protokoll, Akkutausch-Jahre …),
   Ansprechpartner mit Vor- und Nachname, Designs je Gerät, „Abgleich per Datei“ für Geräte ohne Netz,
   verschlüsselte Sicherungen.
+
+
+Neu in Version 1.33.0 (30.12.2026)
+- WICHTIG: Zuerst den Server aktualisieren, danach alle Handys und Laptops. Ältere App-Stände zeigen je Termin nur die
+  erste Arbeit.
+- WICHTIG: Beim Umzug des Servers auch daten\mail.schluessel mitnehmen. Neue Passwörter brauchen 12 Zeichen.
+- Termine über mehrere Tage, Uhrzeit von-bis, Folgetermine; ein Termin kann mehrere Arbeiten, Anlagen und Aufträge haben.
+- Mehrere Anlagen je Auftrag mit eigenen Schritten. Inbetriebnahme unterbrechen und fortsetzen; Monteure fragen den
+  Abschluss beim Projektleiter an (einstellbar).
+- Anhänge zentral im Auftrag hochladen, zuordnen und auswerten. Pläne, Dokumente und Fotos zoomen und bewegen.
+- Löschen im laufenden Auftrag, Papierkorb, Archiv mit gesetzlichen Fristen, Export und Löschen nach Bestätigung.
+- Importe überschreiben keine eigenen Angaben; Steuerungen in drei Schritten, Stand vor dem Import zurückholen.
+- Allgemeines Mail-Postfach, zweiter Ablageort für die Sicherung, Serverprotokoll, Hinweise auf Fehlversuche.
+- App: Abgleich im Hintergrund, solange sie geöffnet ist. Neue Versionen erscheinen bei jedem Start als Fenster.
+- Pflichtfelder mit * gekennzeichnet, einheitliche Vorschlagslisten, ein Aufbau für alle Vorgänge.
 
 
 Neu in Version 1.32.1 (29.12.2026)
@@ -881,7 +896,7 @@ Eigenes Zertifikat der Firma: Zertifikat und Schlüssel (PEM) in den Programmord
   "zertifikat": "server.crt", "schluessel": "server.key"
 Es muss auf den Geräten als vertrauenswürdig gelten (Firmen-Zertifizierungsstelle oder öffentliches Zertifikat).
 „https_port“ (Standard 8443, 0 = keiner) ist ein zusätzlicher Port für Geräte, die mit einer früheren Version gekoppelt wurden.
-Reverse-Proxy (IIS, nginx, Caddy) davor: Er muss die Kopfzeile „X-Forwarded-Proto: https“ mitsenden oder den Server über https ansprechen.
+Reverse-Proxy (IIS, nginx, Caddy) davor: Auf demselben Rechner bitte auch „X-Forwarded-For“ anhängen, damit Wartezeiten nach Fehlversuchen je Besucher zählen. Er muss die Kopfzeile „X-Forwarded-Proto: https“ mitsenden oder den Server über https ansprechen.
 
 
 SCHNITTSTELLE MITHÖREN
@@ -914,7 +929,8 @@ EINSTELLUNGEN (einstellungen.json, alle optional)
 pdf_browser (Pfad zu Edge/Chrome/Chromium für Protokolle als PDF im Mail-Versand; leer = selbst suchen), ghostscript (Pfad für „PDF
 verkleinern“; leer = selbst suchen), mail_takt_min (5 – so oft versucht der Server den Postausgang),
 adresse, port, daten (Datenordner, z. B. "D:\\Servicebuch-Daten"), zertifikat, schluessel, max_upload_mb (200),
-sicherung_uhrzeit ("02:00"), sicherung_tage (14), papierkorb_tage (30), sitzung_tage (30 – so lange bleibt ein
+sicherung_uhrzeit ("02:00"), sicherung_tage (14), papierkorb_tage (30; gilt nur,
+solange unter Einstellungen › Server & Sicherung › Papierkorb nichts gewählt ist), sitzung_tage (30 – so lange bleibt ein
 Gerät angemeldet, auch ohne Verbindung), max_antwort_mb (16), offline_tage (14 – so lange nach dem letzten
 Kontakt mit dem Server ist eine Anmeldung ohne Verbindung möglich; 0 = ohne Frist), aufbewahrung_jahre (10 – so
 lange sind Anlagen mit Protokollen vor dem Löschen geschützt), sicherung_passwort (leer = unverschlüsselt), https_port (8443 – zusätzlicher https-Port für früher

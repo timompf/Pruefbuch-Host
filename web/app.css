@@ -1,10 +1,10 @@
 /* BMA Servicebuch – Gestaltung (hell/dunkel nach Systemeinstellung) */
-:root{--grund:#f6f6f4;--flaeche:#fff;--text:#1c1b1a;--mut:#62605c;--linie:#dcdad5;--akzent:#b3261e;--akzent-t:#fff;--akzent-h:#fbe9e7;
+:root{--grund:#f6f6f4;--flaeche:#fff;--text:#1c1b1a;--mut:#62605c;--linie:#dcdad5;--eingabe:#878580;--akzent:#b3261e;--akzent-t:#fff;--akzent-h:#fbe9e7;
   --gruen:#1e7a3c;--gruen-h:#e3f3e8;--gelb:#8a6400;--gelb-h:#fff3cd;--rot:#b3261e;--rot-h:#fde7e5;--blau:#1d5fa8;--blau-h:#e3eefb;--grau-h:#ecebe8;
   --radius:8px;--schatten:0 1px 2px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.04);color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root:not([data-modus=hell]){--grund:#161615;--flaeche:#201f1e;--text:#ecebe8;--mut:#a5a29c;--linie:#3a3936;--akzent:#ef6f62;--akzent-t:#1b0d0b;--akzent-h:#3a1d1a;
+@media (prefers-color-scheme:dark){:root:not([data-modus=hell]){--grund:#161615;--flaeche:#201f1e;--text:#ecebe8;--mut:#a5a29c;--linie:#3a3936;--eingabe:#7a7771;--akzent:#ef6f62;--akzent-t:#1b0d0b;--akzent-h:#3a1d1a;
   --gruen:#6cc68a;--gruen-h:#1b3324;--gelb:#e3b84d;--gelb-h:#3a2f12;--rot:#ef6f62;--rot-h:#3d1f1c;--blau:#7fb2ee;--blau-h:#1a2b40;--grau-h:#2c2b29}}
-:root[data-modus=dunkel]{--grund:#161615;--flaeche:#201f1e;--text:#ecebe8;--mut:#a5a29c;--linie:#3a3936;--akzent:#ef6f62;--akzent-t:#1b0d0b;--akzent-h:#3a1d1a;
+:root[data-modus=dunkel]{--grund:#161615;--flaeche:#201f1e;--text:#ecebe8;--mut:#a5a29c;--linie:#3a3936;--eingabe:#7a7771;--akzent:#ef6f62;--akzent-t:#1b0d0b;--akzent-h:#3a1d1a;
   --gruen:#6cc68a;--gruen-h:#1b3324;--gelb:#e3b84d;--gelb-h:#3a2f12;--rot:#ef6f62;--rot-h:#3d1f1c;--blau:#7fb2ee;--blau-h:#1a2b40;--grau-h:#2c2b29;color-scheme:dark}
 :root[data-modus=hell]{color-scheme:light}
 *{box-sizing:border-box}
@@ -45,7 +45,9 @@ main#haupt:focus{outline:none}
 .weiterleiste{display:flex;justify-content:space-between;margin-top:18px}
 
 /* Eingaben */
-input,select,textarea{font:inherit;color:var(--text);background:var(--flaeche);border:1px solid var(--linie);border-radius:6px;padding:6px 8px;max-width:100%}
+/* Rahmen der Eingabefelder: mindestens 3 : 1 zur Umgebung (--eingabe, 30.12.2026); die Felder der Melder-Matrix bleiben unverändert */
+input,select,textarea{font:inherit;color:var(--text);background:var(--flaeche);border:1px solid var(--eingabe);border-radius:6px;padding:6px 8px;max-width:100%}
+:where(.melder-matrix,.matrix) :is(input,select,textarea){border-color:var(--linie)}
 textarea{resize:vertical;width:100%}textarea[data-waechst]{field-sizing:content;min-height:2.3em;max-height:16em;min-width:9em}input[type=checkbox],input[type=radio]{width:auto;accent-color:var(--akzent)}
 .raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 14px;align-items:start}
 .feld{display:flex;flex-direction:column;gap:3px}.feld>span,.feld legend{font-size:.86rem;color:var(--mut);font-weight:600}.feld input,.feld select,.feld textarea{width:100%}
@@ -113,7 +115,7 @@ details.block summary{cursor:pointer;font-weight:600;padding:6px 0}
 .pname small{display:block}.pbem{width:100%}
 .ibzeile{grid-template-columns:1fr 1.3fr}.ibfeld{display:flex;gap:5px;flex-wrap:wrap;align-items:center}.ibfeld .anders{flex:1;min-width:140px}.ibfeld .pbem{flex-basis:100%}.anz{width:80px}.wert{width:100px}
 .quelle{display:block;font-size:.8rem;color:var(--mut)}
-@media (max-width:820px),(max-width:960px) and (max-height:480px){.punkt,.ibzeile{grid-template-columns:1fr}}
+@media (max-width:820px),(max-width:960px) and (max-height:480px){.punkt,.ibzeile{grid-template-columns:minmax(0,1fr)}}
 
 /* Melder-Matrix */
 .kennzahlen{display:flex;gap:16px;flex-wrap:wrap;margin:6px 0 8px}.kennzahlen b{font-size:1.15rem}
@@ -165,7 +167,7 @@ dialog.vorschau iframe.protokoll{height:72vh;border:0;border-radius:0}
 
 /* Meldungen */
 #toasts{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:100;width:min(560px,92vw)}
-.toast{background:var(--text);color:var(--grund);padding:9px 14px;border-radius:8px;box-shadow:var(--schatten);transition:opacity .5s}.toast.fehler{background:var(--rot);color:#fff}.toast.weg{opacity:0}
+.toast{background:var(--text);color:var(--grund);padding:9px 14px;border-radius:8px;box-shadow:var(--schatten);transition:opacity .5s}.toast.fehler{background:var(--rot);color:var(--akzent-t)}.toast.weg{opacity:0}
 .notizen{list-style:none;padding:0}.notizen li{background:var(--flaeche);border:1px solid var(--linie);border-radius:6px;padding:7px 10px;margin:5px 0}.notizen p{margin:3px 0;white-space:pre-wrap}
 .fehlerseite{padding:30px;max-width:600px;margin:auto}
 @media print{.kopf,.seitenmenue,.knopfreihe,.weiterleiste{display:none}}
@@ -203,7 +205,7 @@ td.zahl{text-align:right;font-variant-numeric:tabular-nums}
 :root[data-form=rund]{--radius:14px}:root[data-form=rund] .b{border-radius:999px}
 /* Design „Papier“ (Entwurf 18.12.2026): Papierfarben, dunkle Hauptknöpfe, eckige Formen ohne Schatten,
    rote Linie unter der Kopfzeile. Nur Farben und Formen, der Aufbau bleibt; die Zustandsfarben (--gruen, --gelb, --rot …) bleiben wie im Standard. */
-:root[data-farbe=papier]{--grund:#f3f1ee;--flaeche:#fdfcfa;--text:#272b31;--mut:#666c74;--linie:#dbd6cf;--akzent:#a5524b;--akzent-h:#efe9e5;--eingabe:#8b9098;--schatten:none}
+:root[data-farbe=papier]{--grund:#f3f1ee;--flaeche:#fdfcfa;--text:#272b31;--mut:#666c74;--linie:#dbd6cf;--akzent:#a5524b;--akzent-h:#efe9e5;--eingabe:#82878f;--schatten:none}
 @media (prefers-color-scheme:dark){:root[data-farbe=papier]:not([data-modus=hell]){--grund:#1a1c1f;--flaeche:#222529;--text:#e4e2de;--mut:#a3a8b0;--linie:#363a40;--akzent:#dc9d96;--akzent-h:#2f2a2a;--eingabe:#737a85}}
 :root[data-modus=dunkel][data-farbe=papier]{--grund:#1a1c1f;--flaeche:#222529;--text:#e4e2de;--mut:#a3a8b0;--linie:#363a40;--akzent:#dc9d96;--akzent-h:#2f2a2a;--eingabe:#737a85}
 /* „Form: wie das Design“ heißt hier eckig; eine ausdrücklich gewählte Form (rund, eckig) hat Vorrang */
@@ -265,7 +267,7 @@ input.kurz{width:4.5em}
   table.liste.karten>tbody{display:block}
   table.liste.karten>tbody>tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;align-items:start;background:var(--flaeche);
     border:1px solid var(--linie);border-radius:var(--radius);padding:10px 12px;margin:0 0 8px;box-shadow:var(--schatten)}
-  table.liste.karten>tbody>tr>td,table.liste.karten>tbody>tr>th{display:block;padding:0;border:0;min-width:0;text-align:left;overflow-wrap:anywhere;background:none}
+  table.liste.karten>tbody>tr>td,table.liste.karten>tbody>tr>th{display:block;padding:0;border:0;min-width:0;text-align:left;overflow-wrap:anywhere;hyphens:auto;background:none}
   table.liste.karten>tbody>tr>:first-child,table.liste.karten .aktion,table.liste.karten .voll{grid-column:1/-1}
   table.liste.karten>tbody>tr>:first-child{font-weight:600}
   table.liste.karten td[data-l]:not([data-l=""]):not(.voll):not(:first-child)::before{content:attr(data-l);display:block;font-size:.8rem;font-weight:600;color:var(--mut);margin-bottom:1px}
@@ -284,7 +286,8 @@ input.kurz{width:4.5em}
   table.liste.karten.k-termin>tbody>tr>td[data-l="Datum"]{order:1;font-weight:600}
   table.liste.karten.k-termin>tbody>tr>td[data-l="Datum"]::before{display:none!important}
   table.liste.karten.k-termin>tbody>tr>td[data-l="Quartal"]{order:2}
-  table.liste.karten.k-termin>tbody>tr>td[data-l="Anlage"]{order:3;grid-column:1/-1}
+  table.liste.karten.k-termin>tbody>tr>td:is([data-l="Anlage"],[data-l="Ort"]){order:3;grid-column:1/-1}
+  table.liste.karten.k-termin>tbody>tr>td[data-l="Arbeiten"]{order:4;grid-column:1/-1}
   table.liste.karten.k-termin>tbody>tr>td[data-l="Art"]{order:4}
   table.liste.karten.k-termin>tbody>tr>td[data-l="Techniker"]{order:5}
   table.liste.karten.k-termin>tbody>tr>td[data-l="Notiz"]{order:6;grid-column:1/-1}
@@ -425,11 +428,14 @@ ul.kontakte li a{overflow-wrap:anywhere}
 @media (min-width:961px) and (max-width:1300px),(min-width:701px) and (max-width:1300px) and (min-height:481px){.kopf .wer small{display:none}}
 /* Version 1.5.5: Wartungsfelder je Intervall (1–4 Felder in einer Zelle), ganze Zeile der Übersicht anklickbar */
 summary{min-height:24px}label.check{min-height:24px}
-td.qzelle{min-width:13rem;padding-top:6px;padding-bottom:6px}
-.qfelder{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:4px}
-.qfelder .q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:2.6rem;padding:3px 2px;border-radius:6px;font-weight:600;line-height:1.15}
+td.qzelle{min-width:13rem;padding:6px 7px}
+/* Wartungsfelder (30.12.2026): kein Feld ist schmaler als sein Inhalt. Jedes Feld hält den Platz für ein Datum frei (::after, unsichtbar),
+   damit gleiche Felder in jeder Zeile gleich breit sind – ob ein Datum darin steht oder nicht – und das Datum in jeder Schrift in einer Zeile bleibt */
+.qfelder{display:grid;grid-template-columns:repeat(var(--n,4),minmax(min-content,1fr));gap:3px;min-width:max-content}      /* max-content: alle Felder so breit wie das breiteste, auch in schmaler Spalte */
+.qfelder .q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:2.6rem;padding:3px 1px;border-radius:6px;font-weight:600;line-height:1.15}
 .qfelder .q small{font-size:.8rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.qfelder .q b{font-size:.8rem}
+.qfelder .q b{font-size:.8rem;white-space:nowrap;font-variant-numeric:tabular-nums}      /* Ziffern gleich breit: jedes Datum ist so breit wie der Platzhalter */
+.qfelder .q::after{content:"00.00.";font-size:.8rem;font-weight:bolder;font-variant-numeric:tabular-nums;white-space:nowrap;height:0;margin-top:-1px;overflow:hidden;visibility:hidden}
 table.k-ue tbody tr[data-anlage]{cursor:pointer}/* 25.12.2026: Markierung der Zeile durchgehend über alle Zellen, neutral getönt (die rötliche Tönung glich den Feldern „überfällig“, deshalb war die Zelle der Wartungsfelder ausgenommen und die Markierung unterbrochen); roter Strich links als Kennzeichen */
 @media (hover:hover){table.k-ue:not(.karten) tbody tr[data-anlage]:hover>td{background:color-mix(in srgb,var(--text) 6%,var(--flaeche))}table.k-ue:not(.karten) tbody tr[data-anlage]:hover>td:first-child{box-shadow:inset 3px 0 0 var(--akzent)}}
 table.k-ue td[data-l="Intervall"] small{white-space:nowrap}
@@ -583,7 +589,7 @@ table.liste.karten.k-klzeilen>tbody>tr{grid-template-columns:repeat(3,minmax(0,1
 tr.gesperrt td{color:var(--mut)}
 .notizliste{list-style:none;padding:0;margin:.4rem 0}.notizliste li{padding:4px 0;border-bottom:1px solid var(--linie)}
 /* Notizen und Bemerkungen in jedem Schritt (29.12.2026, notizenui.js) */
-.nz h3{margin-top:0}.nz h4{margin:var(--a3) 0 0}.nz-neu{display:grid;gap:var(--a2);margin-bottom:var(--a3)}.nz-neu textarea{width:100%;box-sizing:border-box}
+.nz h3{margin-top:0}.nz h4{margin:var(--a3) 0 0}.nz-neu{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--a2);margin-bottom:var(--a3)}.nz-neu textarea{width:100%;box-sizing:border-box}
 .nz-wahl{display:flex;flex-wrap:wrap;gap:var(--a1) var(--a3)}.nz-wahl label{display:inline-flex;align-items:center;gap:6px;min-height:32px;cursor:pointer}
 .nz-fuss{display:flex;align-items:center;justify-content:space-between;gap:var(--a3)}.nz-fuss .b{flex:none}
 .nz-liste{list-style:none;padding:0;margin:0}.nz-liste>li{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:var(--a2);align-items:start;padding:var(--a2) 0;border-bottom:1px solid var(--linie)}.nz-liste>li:last-child{border-bottom:0}
@@ -652,7 +658,7 @@ table.k-klaer th,table.k-imp th,table.kl-feld th{white-space:normal;overflow-wra
 /* Kennzahlen der Statistik: mehrere je Zeile, auch am Handy */
 .zahlkacheln{grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))}
 a.kachel{color:var(--text);text-decoration:none}a.kachel:hover{border-color:var(--mut)}a.kachel>b{color:var(--blau)}
-.sortkopf{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}.sortkopf:hover{text-decoration:underline}
+.sortkopf{font:inherit;color:inherit;background:none;border:0;padding:4px 0;min-height:24px;cursor:pointer;text-align:left}.sortkopf:hover{text-decoration:underline}
 #ue-werkzeug>select[data-c=ueTyp]{max-width:9rem}
 #se-auswertung th.zahl,.se-quartale th.zahl{text-align:right}
 /* Statistik am Handy: Sprünge mit 44 px Tippfläche, Quartale ohne Balken als Tabelle */
@@ -884,11 +890,29 @@ table.mx-tab.karten>caption{display:block;padding-left:2px}table.mx-tab.mx-ring.
 #at-matrix .mzeile.warn>.mkopf>b{border-color:var(--rot);color:var(--rot)}
 .melder-matrix.raster .mrechts>[data-s="art"],.melder-matrix.raster .mrechts>[data-s="alter"]{width:6.2rem;white-space:normal;line-height:1.15;font-size:.8rem}
 /* Liste 13.12.2026 – Plan als Popup */
-dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inhalt{padding-top:4px}
-/* Link „Hilfe“ zur Anleitung: eine kleine Zeile, die nichts verschiebt (Kurzanleitungen 20.12.2026) */
-.anleitung-zeile{margin:.15rem 0 .6rem;font-size:.875rem;line-height:1.3}
+dialog.zoomfenster{width:min(1500px,96vw);max-width:96vw}dialog.zoomfenster .dlg-inhalt{padding-top:4px}
+/* Link „Hilfe“ zur Anleitung: rechts neben der Überschrift, zu der er gehört (30.12.2026) – in der Titelzeile, im Kopf eines Fensters oder direkt hinter h1–h3 */
+.anleitung-zeile{margin:.15rem 0 .6rem;font-size:.875rem;line-height:1.3}.anleitung-zeile>a{display:inline-block;padding:4px 0;margin:-4px 0}
+:is(h1,h2,h3):has(+.anleitung-zeile){display:inline-block;margin-right:12px;vertical-align:baseline}:is(h1,h2,h3)+.anleitung-zeile{display:inline-block;margin:0;vertical-align:baseline}
+.titelzeile>:is(h1,h2,h3):has(+.anleitung-zeile){flex:0 1 auto;min-width:0;margin-right:0}.titelzeile>.anleitung-zeile{flex:1 0 auto;margin:0;padding-top:.2em}
+.titelzeile>h2+.anleitung-zeile{margin-top:var(--a4)}.titelzeile>h3+.anleitung-zeile{margin-top:var(--a3)}:is(.karte,#ia-inhalt)>.titelzeile:first-child>.anleitung-zeile{margin-top:0}
+dialog.dlg header>.anleitung-zeile{flex:1 0 auto;margin:0 12px;padding-top:.15em}
 dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wikitext table{display:block;overflow-x:auto;max-width:100%}
-.pp-leiste{align-items:center;margin:0 0 8px}.pp-flaeche{max-height:72vh;cursor:grab}.pp-flaeche.zieht{cursor:grabbing;user-select:none}
+/* Zoomen und Bewegen (30.12.2026, web/js/zoomflaeche.js): ein Finger rollt, zwei Finger zoomen, die Maus zieht. Die Fläche behält ihre Höhe. */
+.zoomleiste{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px}.zoomleiste .zoomwert{min-width:3.6em;text-align:center;font-variant-numeric:tabular-nums}
+.zoomflaeche{display:grid;overflow:auto;height:max(140px,min(72vh,calc(100vh - 246px)));height:max(140px,min(72vh,calc(100dvh - 246px)));max-height:none;border:1px solid var(--linie);background:#8a8a8a;touch-action:pan-x pan-y;overscroll-behavior:contain;user-select:none;-webkit-user-select:none}.zoomflaeche>*{margin:auto}.zoomflaeche .planinhalt{min-width:0}
+/* im Fenster: so viel Höhe, wie Kopf, Leiste und Knöpfe übrig lassen (breite Schrift bricht sie um) */
+dialog.zoomfenster .dlg-inhalt{display:flex;flex-direction:column}dialog.zoomfenster .dlg-inhalt>*{flex-shrink:0}dialog.zoomfenster .dlg-inhalt>.zoomflaeche{height:72vh;min-height:140px;flex-shrink:1}
+.zoomflaeche .foto-gross{max-width:none;max-height:none}.ziehbar{cursor:grab}.zieht{cursor:grabbing}
+.bsbflaeche{touch-action:pan-x pan-y}
+/* Plan oder Bild noch nicht geladen (web/js/bildladen.js): Hinweis statt kaputtem Bild */
+.ohnebild{min-height:280px;overflow:hidden;position:relative;background:var(--flaeche)}.ohnebild>:not(.ladehinweis){visibility:hidden}
+.ladehinweis{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin:0;padding:16px;text-align:center}.ladehinweis>span:not(.ladering){max-width:46ch;color:var(--mut)}.planflaeche .ladehinweis .b,.ladehinweis .b{margin-top:8px;min-height:44px}
+.ladering{width:32px;height:32px;border:3px solid var(--linie);border-top-color:currentColor;border-radius:50%;animation:ladering 1s linear infinite}@keyframes ladering{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.ladering{animation-duration:6s}}
+.zoomleiste[inert],.zoomwahl[inert]{opacity:.45}
+dialog.vorschau .zoomleiste{padding:8px 16px 0}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){.sortkopf{min-height:44px}.zoomleiste{gap:4px}.zoomleiste .zoomwert{min-width:3.2em}.zoomleiste .b{padding-left:8px;padding-right:8px;white-space:nowrap}}
 /* Liste 13.12.2026 – Hinweis der Plausibilitätsprüfung: Auswahl (offen, Abweichung, Mangel, Bemerkung) und Text in festem Raster */
 .plaus-wahl{display:grid;grid-template-columns:minmax(14rem,22rem) minmax(0,1fr) max-content;gap:6px 12px;align-items:end}.plaus-wahl .feld{margin:0}.plaus-wahl textarea{min-height:2.6rem}
 .plaus-link{align-self:center;white-space:nowrap}@media (max-width:820px),(max-width:960px) and (max-height:480px){.plaus-wahl{grid-template-columns:1fr}}
@@ -920,7 +944,7 @@ dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wi
 .b.schalter .farbpunkt{box-shadow:0 0 0 1.5px #fff}.zoomwahl #pl-zoomwert{display:inline-block;min-width:3.4rem;text-align:center;font-variant-numeric:tabular-nums}
 @media (max-width:820px),(max-width:960px) and (max-height:480px){.planwerkzeug>.schalterreihe{grid-column:1/-1;flex-direction:row!important;flex-wrap:wrap;align-items:center!important}.planwerkzeug>.b.schalter{justify-content:center}}
 /* Liste 13.12.2026 – Editoren (Plan, Blockschaltbild, Dokument) im Rahmen ihrer Herkunft: Zurück-Schaltfläche vor dem Titel */
-.editorkopf .zurueck{vertical-align:middle;margin-right:8px;font-weight:400;text-decoration:none}.editorkopf h2{margin:0}
+.editorkopf .zurueck{flex:none;font-weight:400;text-decoration:none}.editorkopf>:is(h1,h2):has(>.zurueck){display:flex;align-items:center;gap:8px;min-width:0}.editorkopf>:is(h1,h2)>span{min-width:0;overflow-wrap:anywhere}.editorkopf h2{margin:0}
 /* Auftraggeber 13.12.2026 (18:18): Auswahlfelder über dem Plan geordnet – je Zeile, was zusammengehört: Ansicht (Abdunkeln, Zoom) · Anzeigen (nur MG,
    nur ungeprüfte, Meine Marker aus) · Beschriftung · Ebenen · Setzen mit den Voreinstellungen in den Zeilen Melder / Nummer / Adresse / Setzen */
 .planleiste>.werkzeug{gap:8px 12px}.zoomwahl{gap:6px;row-gap:6px}.ebenenwahl{gap:4px}
@@ -965,7 +989,7 @@ dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wi
 /* Planeditor: alle Felder der Leiste in einem einheitlichen Raster (Auftraggeber 13.12.2026, 19:59) – jede Zeile hat dieselben Spalten (--pe breit, --pg Abstand), jedes Feld füllt eine oder mehrere Spalten und ist gleich hoch */
 .planleiste{--pe:9rem;--pg:8px;--ph:2.25rem}.pv-felder{display:contents}
 @media (min-width:961px),(min-width:821px) and (min-height:481px){
-  .planleiste>.werkzeug,.planleiste>#pl-ebenen,.planleiste .pv-felder{display:grid;grid-template-columns:repeat(auto-fill,var(--pe));grid-auto-rows:minmax(var(--ph),auto);gap:var(--pg);align-items:stretch;justify-content:start;min-height:0}
+  .planleiste>.werkzeug:not(#pl-ebenen),.planleiste .pv-felder{display:grid;grid-template-columns:repeat(auto-fill,var(--pe));grid-auto-rows:minmax(var(--ph),auto);gap:var(--pg);align-items:stretch;justify-content:start;min-height:0}
   .planleiste .pv-zeile{display:flex;flex-wrap:nowrap;gap:var(--pg);align-items:flex-start;position:static;padding-left:0}
   .planleiste .planvor[open] .planvor-felder{display:block!important}.planleiste .pv-zeile+.pv-zeile,.planleiste .pv-zeile+.pw-breit{margin-top:var(--pg)}   /* als Spalten-Flex nähme jede Zeile die Höhe ihrer schmalsten Fassung an */
   .planleiste .pv-name{position:static;flex:none;width:var(--pe);line-height:var(--ph)}.planleiste .pv-felder{flex:1 1 0;min-width:0}
@@ -975,8 +999,9 @@ dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wi
   .planleiste .zoomwahl.pw-feld{grid-template-columns:max-content 2rem 3.4rem 2rem minmax(0,1fr)}.planleiste .zoomwahl.pw-feld>.b{padding-left:0;padding-right:0;justify-content:center;height:100%}
   .planleiste .pw-feld>select,.planleiste .pw-feld>input:not([type=range]){width:100%;min-width:0;max-width:none!important;height:100%;box-sizing:border-box}.planleiste .pw-feld>input[type=range]{width:100%;min-width:0}
   .planleiste .b.schalter{width:100%;justify-content:center;overflow:hidden;text-overflow:ellipsis}
+  .planleiste>#pl-ebenen{display:flex;flex-wrap:wrap;gap:var(--pg);align-items:stretch}.planleiste>#pl-ebenen>*{width:auto;min-width:var(--pe)}      /* so breit wie der Name der Ebene, mindestens eine Spalte */
   .planleiste .ebenenwahl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px;align-items:stretch}.planleiste .ebenenwahl>.b.schalter{justify-content:flex-start}
-  .planleiste [data-a="plEbeneNeu"]{width:100%;justify-content:center;display:inline-flex;align-items:center}
+  .planleiste [data-a="plEbeneNeu"]{justify-content:center;display:inline-flex;align-items:center}
   .planleiste .pw-feld:has(#pl-dunkel),.planleiste .zoomwahl,#pl-adrhinweis,.planleiste .pw-feld:has(#pl-ebene),.planleiste .pw-feld:has(#pl-vtyp),.planleiste .pw-feld:has(#pl-darstellung),.planleiste .pw-feld:has(#pl-vzusatz),#pl-vdirekt,#pl-vmdirekt,.planleiste .pw-feld:has(#pl-vmart),.planleiste .pw-feld:has(#pl-mg),.planleiste .pw-feld:has(#pl-vzaehlen){grid-column:span 2}
   .planleiste .pw-feld:has(#pl-vtyp){grid-column:span 3}
 }
@@ -1008,7 +1033,7 @@ th>input[data-c=plGAlleWahl]{width:22px;height:22px}.pe-unsicher{margin-top:12px
 #mess-tabelle{margin-top:14px}.mt-tab td{vertical-align:middle}.mt-tab input:not([type=checkbox]){width:100%;min-width:4rem;box-sizing:border-box}.mt-tab .mt-ruhe,.mt-tab .mt-alarm,.mt-tab .mt-sti{min-width:4.2rem;text-align:right}
 .mt-tab .mt-ort,.mt-tab .mt-bem{min-width:9rem}.mt-tab input.ungueltig{border-color:var(--rot);outline:1px solid var(--rot)}.mt-tab .mt-bew{white-space:nowrap}
 /* Felder statt Komma-Listen (Liste 13.12.2026): mehrere Einträge als einzelne Felder mit ＋ / × */
-.mehrfach{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.mf-eintrag{display:inline-flex;align-items:center;gap:0;border:1px solid var(--linie);border-radius:999px;padding:0 2px 0 4px;background:var(--flaeche)}
+.mehrfach{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.mf-eintrag{display:inline-flex;align-items:center;gap:0;border:1px solid var(--eingabe);border-radius:999px;padding:0 2px 0 4px;background:var(--flaeche)}
 .mf-eintrag>input{border:0;background:none;min-width:6rem;width:9rem;padding:4px 6px;box-shadow:none}.mf-eintrag>input:focus{outline:none}.mf-eintrag:focus-within{outline:2px solid var(--akzent);outline-offset:1px}
 .dk-tab{border-collapse:collapse;width:100%}.dk-tab th,.dk-tab td{padding:2px;vertical-align:middle;white-space:nowrap}.dk-tab input{width:calc(100% - 4px);min-width:6rem;box-sizing:border-box}.dk-tab th input{font-weight:600;width:calc(100% - 2rem)}
 .kl-zeile{display:grid;grid-template-columns:5rem auto 5rem 2.4rem 2.4rem 2.4rem;gap:6px;align-items:center;margin-bottom:6px;justify-content:start}.kl-zeile input{width:100%;box-sizing:border-box}
@@ -1051,18 +1076,7 @@ th>input[data-c=plGAlleWahl]{width:22px;height:22px}.pe-unsicher{margin-top:12px
 #sg-vorschlag .sg-mitglieder li{margin:3px 0;overflow-wrap:anywhere;display:grid;grid-template-columns:minmax(0,1fr) minmax(8rem,13rem);gap:6px;align-items:center}
 #sg-vorschlag .sg-mitglieder select{width:100%;min-width:0}
 /* P2.3: Gegenüberstellung Import ↔ Anlage – festes Raster: links Import, rechts vorhandene Gruppen; schmal untereinander */
-#sg-vorschlag .sg-abgleich{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;align-items:start}
-#sg-vorschlag .sg-abgleich h4{margin:6px 0 0}
-#sg-vorschlag .sg-vorhanden>.sg-liste>li,#sg-nur-anlage .sg-liste>li{overflow-wrap:anywhere}
-#sg-vorschlag .sg-vorhanden small{display:block}
 #sg-nur-anlage{margin-top:8px;padding:6px 8px;border:1px dashed var(--linie);border-radius:6px}
-#sg-vorschlag .sg-zuordnung{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin:6px 0 0 1.6em}
-#sg-vorschlag .sg-zuordnung select{width:100%;min-width:0}
-#sg-vorschlag .sg-vergleich{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:6px 0 0 1.6em;padding:6px;background:var(--grau-h);border-radius:6px}
-#sg-vorschlag .sg-vergleich>div{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
-#sg-vorschlag .sg-orte{list-style:none;padding:0;margin:2px 0;font-size:.88rem}
-#sg-vorschlag .sg-orte li{overflow-wrap:anywhere}
-@media (max-width:700px),(max-width:960px) and (max-height:480px){#sg-vorschlag .sg-abgleich{grid-template-columns:minmax(0,1fr)}}
 /* P5.3: Geräte im Blockschaltbild frei verschieben – Schatten am Rasterpunkt, gezogenes Gerät, Fokus; langer Druck markiert nichts */
 #bsb-svg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.bsbflaeche .geraet[tabindex]{cursor:move}#bsb-svg .geraet[tabindex]:focus{outline:none}#bsb-svg .geraet[tabindex]:focus-visible{filter:drop-shadow(0 0 3px var(--akzent)) drop-shadow(0 0 3px var(--akzent))}#bsb-svg .geraet.wird-gezogen{opacity:.45}#bsb-svg .bsb-schatten{fill:rgba(255,111,0,.15);stroke:#e65100;stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
 tr.zeilenklick,[data-zeilenklick]{cursor:pointer}tr.zeilenklick:focus-visible,[data-zeilenklick]:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
@@ -1071,10 +1085,6 @@ tr.zeilenklick,[data-zeilenklick]{cursor:pointer}tr.zeilenklick:focus-visible,[d
 /* Lastenheft 16.12.2026 (2.2): Combobox */
 .combobox { position: relative; }
 .combobox input { width: 100%; }
-.cb-liste { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 4px 0; list-style: none; max-height: 14em; overflow-y: auto;
-  background: var(--karte, #fff); border: 1px solid var(--rand, #ccc); border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
-.cb-liste li { padding: 6px 10px; cursor: pointer; min-height: 32px; display: flex; align-items: center; }
-.cb-liste li.aktiv, .cb-liste li:hover { background: var(--hover, #eef3fb); }
 /* Lastenheft 16.12.2026 (2.1, C1): Nummer der Klickfolge am Melder, Reihenfolge bestätigt bzw. abweichend */
 .mz[data-klick]:not([data-klick=""]) { position: relative; }
 .mz[data-klick]:not([data-klick=""])::after { content: attr(data-klick); position: absolute; top: 1px; right: 2px; font-size: 9px; line-height: 1; opacity: .75; }
@@ -1142,10 +1152,9 @@ input.unbekannt{outline:2px dashed #c77700}
 .gt-neu .gt-feld{position:relative;min-width:0}
 .gt-neu input{width:100%;min-width:0;min-height:38px;text-overflow:ellipsis}.gt-aktion{grid-column:7/-1;display:flex;gap:6px;justify-content:flex-end;padding-right:8px}
 .gt-stand{margin:0;padding:0 12px 8px}.gt-stand:empty{display:none}
-.gt-auswahl{position:fixed;z-index:60;display:flex;flex-direction:column;overflow:hidden;background:var(--flaeche);color:var(--text);border:1px solid var(--linie);border-radius:7px;box-shadow:0 8px 24px rgb(0 0 0/.22);font-size:.93rem}
-.gt-auswahl ul{list-style:none;margin:0;padding:4px;overflow-y:auto;min-height:0}.gt-aktion .gt-leeren{min-width:38px;min-height:38px}.gt-eintrag,.gt-treffer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;align-items:baseline}.gt-eintrag{padding:7px 9px;border-radius:5px;cursor:pointer}
+.gt-auswahl{font-size:.93rem}
+.gt-aktion .gt-leeren{min-width:38px;min-height:38px}.gt-eintrag,.gt-treffer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;align-items:baseline}
 .gt-eintrag b,.gt-treffer b{overflow-wrap:anywhere}.gt-eintrag small,.gt-treffer small{grid-column:1/-1;color:var(--mut);font-size:.86rem}.gt-neben{color:var(--mut);text-align:right}
-.gt-eintrag.akt,.gt-eintrag:hover{background:var(--akzent-h)}.gt-eintrag.akt{outline:2px solid var(--akzent);outline-offset:-2px}
 .gt-filter{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0;padding:8px 9px;border-bottom:1px solid var(--linie);color:var(--mut)}.gt-filter>span{min-width:0;overflow-wrap:anywhere}.gt-filter .b{flex:none}
 .gt-nichts{margin:0;padding:9px}.gt-trenner{margin:0;padding:9px 9px 3px;color:var(--mut);font-size:.86rem;font-weight:600}
 .gt-dialogwahl #gt-suche{width:100%;min-height:44px}.gt-blatt{display:grid;gap:6px;align-content:start;margin-top:8px}.gt-blatt .gt-filter{padding:4px 0 8px}.gt-treffer{min-height:52px;align-items:center}.gt-eigen{border-style:dashed}
@@ -1158,7 +1167,7 @@ input.unbekannt{outline:2px dashed #c77700}
 .sd{display:grid;gap:14px}.sd-teil{border:0;padding:0;margin:0;min-width:0}.sd-teil[hidden],.sd .feld[hidden]{display:none}.sd-teil>legend{font-weight:700;padding:0;margin-bottom:6px}
 /* Dialog „Netzteil“ (29.12.2026): sechs Spalten, je Zeile drei Felder (Handy zwei); das Ergebnis steht fest über den Knöpfen */
 dialog.dlg.nt-dlg{width:min(860px,97vw)}
-.nt-raster{clear:both;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px;align-items:start}.nt-raster>*{min-width:0}.nt-raster>[hidden]{display:none}
+.nt-raster{clear:both;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px;align-items:start}.nt-raster>*{min-width:0}.nt-raster>.feld{align-self:end}.nt-raster>[hidden]{display:none}
 .nt-voll{grid-column:1/-1}.nt-intern{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer}.nt-intern input{flex:none;width:18px;height:18px;margin:0}.nt-intern small{display:block;font-weight:400;color:var(--mut)}.nt-wahl [hidden]{display:none}.nt .feld:has(>#f-ort){grid-column:1/-1}.nt .feld:has(>#f-bem){grid-column:span 2}
 .nt-wahl{border:0;padding:0;margin:0;min-width:0}.nt-wahl>legend{padding:0;margin-bottom:3px;font-size:.86rem;font-weight:600;color:var(--mut)}
 .nt-wahl>div{display:flex;flex-wrap:wrap;gap:6px}.nt-wahl label{flex:1 1 0;display:flex;align-items:center;gap:7px;min-width:0;min-height:2.3rem;padding:4px 10px;border:1px solid var(--linie);border-radius:6px;cursor:pointer}
@@ -1190,17 +1199,20 @@ dialog.dlg.nt-dlg{width:min(860px,97vw)}
 }
 /* Karte: Kunde · Objekt und Ort · Anlage neben den Wartungsfeldern · Techniker, Mängel, Aufträge. Feste Spalten, damit jede Angabe an ihrem Platz bleibt. */
 table.liste.karten.k-ue .nur-karte{display:inline}
-table.liste.karten.k-ue>tbody>tr{grid-template-columns:minmax(0,1fr) 5.3rem 5.3rem;grid-template-areas:"ku ku ku" "ob ob ob" "an wa wa" "te mg au";gap:3px 6px;padding:8px 10px;margin-bottom:6px;align-items:start}
+table.liste.karten.k-ue>tbody>tr{grid-template-columns:minmax(0,1fr) minmax(5.3rem,min-content) minmax(5.3rem,min-content);grid-template-areas:"ku ku ku" "ob ob ob" "an wa wa" "te mg au";gap:2px 6px;padding:7px 10px;margin-bottom:6px;align-items:start}
 table.liste.karten.k-ue>tbody>tr>td::before{display:none!important}
 table.liste.karten.k-ue>tbody>tr>td::after{content:none!important}
 table.liste.karten.k-ue>tbody>tr>td[data-l="Intervall"],table.liste.karten.k-ue>tbody>tr>td.aktion,table.liste.karten.k-ue>tbody>tr>td br{display:none}
 table.liste.karten.k-ue>tbody>tr>td[data-l="Kunde"] small{margin-left:6px}
 table.liste.karten.k-ue>tbody>tr>td[data-l="Objekt"] small{display:none}
-table.liste.karten.k-ue>tbody>tr>td[data-l="Anlage"] small{display:none}
+table.liste.karten.k-ue>tbody>tr>td[data-l="Anlage"] small{display:none}table.liste.karten.k-ue>tbody>tr>td[data-l="Anlage"]{font-size:.9rem;line-height:1.3}
 table.liste.karten.k-ue>tbody>tr>td[data-l="Techniker"]{color:var(--mut);font-size:.9rem;min-height:1.5rem}
 table.liste.karten.k-ue>tbody>tr>td[data-l="Mängel"],table.liste.karten.k-ue>tbody>tr>td[data-l="Aufträge"]{text-align:right;white-space:nowrap}
-table.liste.karten.k-ue>tbody>tr>td.qzelle .q{min-height:2.1rem;padding:2px 1px}
+table.liste.karten.k-ue>tbody>tr>td.qzelle .q{min-height:2.1rem;padding:2px 0}      /* eng, damit vier Felder mit Datum neben den Namen der Anlage passen (30.12.2026) */
 table.liste.karten.k-ue>tbody>tr>td.qzelle .q small{font-size:.8rem}table.liste.karten.k-ue>tbody>tr>td.qzelle .q b{font-size:.8rem}
+/* Die Zelle der Wartungsfelder ist in jeder Karte so breit wie vier Felder mit Datum (unsichtbarer Platzhalter: vier Daten in der Schrift der Felder, 900 = „bolder“ im Feld,
+   getrennt durch ein Zeichen ohne Breite, damit sie so breit sind wie vier einzelne; dazu drei Abstände zu 3 px), damit Mängel und Aufträge in jeder Karte an derselben Stelle stehen – ob die Anlage ein, zwei, drei oder vier Felder hat */
+table.liste.karten.k-ue>tbody>tr>td.qzelle::after{content:"00.00.\200B 00.00.\200B 00.00.\200B 00.00."!important;display:block;height:0;padding-right:9px;overflow:hidden;visibility:hidden;white-space:nowrap;font-size:.8rem;font-weight:900;font-variant-numeric:tabular-nums}
 /* Paket 2 (E16): kleine Kundenübersicht „Vor Ort“ in den Vorgängen */
 .vorort p{margin:.2rem 0 .5rem}.vorort .vo-hinweis{margin:.3rem 0 .6rem}
 ul.vo-kontakte{list-style:none;margin:.2rem 0 .6rem;padding:0}
@@ -1211,6 +1223,12 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
 #au-schritte .sc-zeile{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 8px;border:1px solid var(--linie);border-radius:6px;background:var(--flaeche)}
 #au-schritte .sc-zeile>.check{flex:1 1 auto;min-width:0;margin:0}#au-schritte .sc-knoepfe{display:flex;gap:4px;flex:none}
 #au-schritte .sc-weitere>summary{cursor:pointer;color:var(--mut);padding:4px 0}
+/* Mehrere Anlagen im Auftragsdialog (30.12.2026): Liste der weiteren Anlagen, je Schritt ein Haken je Anlage in einer eigenen Zeile */
+#au-schritte .sc-zeile{flex-wrap:wrap}#au-schritte .sc-zeile>.check{flex:1 1 0}#au-schritte .sc-zeile[hidden]{display:none}#au-schritte .sc-anlagen{flex:1 0 100%;padding-left:26px}#au-schritte .sc-anlagen:empty{display:none}
+#au-schritte .sc-anlagen>span{display:flex;flex-wrap:wrap;gap:2px 16px}#au-schritte .sc-anlagen .check{margin:0;min-width:0;overflow-wrap:anywhere}#au-schritte .sc-zeile:has(>.check [data-schritt]:not(:checked)) .sc-anlagen{display:none}
+.au-weitere{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}.au-weitere:empty{display:none}
+.au-weitere>li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border:1px solid var(--linie);border-radius:7px;background:var(--flaeche)}.au-weitere>li>span{min-width:0;overflow-wrap:anywhere}#au-anlageplus{align-self:flex-start;justify-self:start;width:fit-content;margin-top:6px}
+@media(max-width:700px){.au-weitere .b,#au-anlageplus{min-height:44px;min-width:44px}}
 /* Navigationsleiste links im Auftrag (Entwurf 2026-12-20-vorgangsnavigation-design.md); am Handy Schublade mit ☰ */
 .auftragsseite.mit-nav{display:grid;grid-template-columns:minmax(200px,236px) minmax(0,1fr);gap:14px;align-items:start}
 .au-rechts{min-width:0}.an-handy,.an-schleier{display:none}
@@ -1221,14 +1239,24 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
 .an-name .al-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.an-name:hover{color:var(--akzent)}
 .an-name[data-stand=geplant],.an-name[data-stand=fehlt]{color:var(--mut)}.an-gruppe.hier .an-name{color:var(--text)}
 .an-name .al-z{flex:none;width:1em;text-align:center;line-height:1}
-.an-name[data-stand=fertig] .al-z{color:var(--gruen)}.an-name[data-stand=laeuft] .al-z{color:var(--akzent)}.an-name[data-stand=pausiert] .al-z,.an-name[data-stand=revision] .al-z{color:var(--gelb)}
-.an-name[aria-current=page]{background:var(--akzent-h);color:var(--akzent);box-shadow:inset 3px 0 0 var(--akzent)}
+.an-name[data-stand=fertig] .al-z{color:var(--gruen)}.an-name[data-stand=laeuft] .al-z{color:var(--akzent)}.an-name[data-stand=pausiert] .al-z,.an-name[data-stand=angefragt] .al-z,.an-name[data-stand=revision] .al-z{color:var(--gelb)}
+.an-name[aria-current=page]{color:var(--akzent)}.an-kopf:has(>.an-name[aria-current=page]){background:var(--akzent-h);box-shadow:inset 3px 0 0 var(--akzent)}
 .an-abschnitte{padding:2px 0 4px}.an-abschnitte>a{display:block;padding:5px 8px 5px 34px;border-radius:6px;color:var(--text);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .an-abschnitte>a:hover{background:var(--grund)}.an-abschnitte>a.neben{color:var(--mut)}
+.pk-nr{white-space:nowrap}.an-abschnitte .stand{color:var(--mut);font-size:.8rem;font-weight:400}.an-abschnitte>a.aktiv .stand{color:inherit}
 .an-abschnitte>a.aktiv{background:var(--akzent-h);color:var(--akzent);font-weight:600;box-shadow:inset 3px 0 0 var(--akzent)}
 .an-trenner{border:0;border-top:1px solid var(--linie);margin:4px 8px 4px 34px}
 .an-neu{display:block;width:100%;margin-top:6px;min-height:36px;padding:6px 10px;border:1px dashed var(--akzent);border-radius:6px;background:none;color:var(--akzent);font:inherit;text-align:left;cursor:pointer}.an-neu:hover{background:var(--akzent-h)}
 .auftragsnav a:focus-visible,.auftragsnav button:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
+/* Mehrere Anlagen (30.12.2026): die Anlage ist die obere Ebene – Block mit eigenem Kopf, die Schritte darunter */
+.an-anlage{margin:8px 0;border:1px solid var(--linie);border-radius:var(--radius);overflow:hidden}.an-anlage+.an-anlage{margin-top:10px}
+.an-akopf{display:flex;align-items:stretch;background:var(--grau-h)}
+.an-anl{flex:1;min-width:0;display:flex;align-items:center;gap:6px;min-height:38px;padding:5px 4px 5px 6px;border:0;background:none;color:var(--text);font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.an-apf{flex:none;display:grid;color:var(--mut);transition:transform .12s ease}.an-anl[aria-expanded=true] .an-apf{transform:rotate(90deg)}
+.an-aname{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.25}.an-aname small{display:block;font-weight:400;font-size:.8rem;color:var(--mut)}.an-aname small.fertig{color:var(--gruen);font-weight:600}
+.an-plus{flex:none;width:34px;border:0;border-left:1px solid var(--linie);background:none;color:var(--akzent);font:inherit;font-size:1.05rem;cursor:pointer}.an-anl:hover,.an-plus:hover{background:color-mix(in srgb,var(--text) 6%,transparent)}
+.an-schritte{padding:4px}.an-gruppe.hier>.an-kopf:has([aria-current=page]){background:none}.an-leer{margin:0;padding:6px 8px;color:var(--mut);font-size:.88rem}
+@media (prefers-reduced-motion:reduce){.an-apf{transition:none}}
 @media (max-width:820px),(max-width:960px) and (max-height:480px){
   .auftragsseite.mit-nav{grid-template-columns:minmax(0,1fr);gap:0}
   .an-handy{display:block;position:sticky;top:0;z-index:15;margin-bottom:8px}
@@ -1236,12 +1264,14 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
   .an-handy .an-auf:active{background:var(--akzent-h)}.an-handy .an-auf:focus-visible{outline:2px solid var(--akzent);outline-offset:2px}
   .an-symbol{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:8px;background:var(--akzent-h);color:var(--akzent)}
   .an-wo{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}.an-wo small{color:var(--mut);font-size:.8rem}.an-wo b{font-size:1.02rem}.an-wo b,.an-wo small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .an-wo small .al-z{display:inline-block;width:1em;text-align:center}.an-wo small[data-stand=fertig] .al-z{color:var(--gruen)}.an-wo small[data-stand=laeuft] .al-z{color:var(--akzent)}.an-wo small[data-stand=pausiert] .al-z,.an-wo small[data-stand=revision] .al-z{color:var(--gelb)}
+  .an-wo small .al-z{display:inline-block;width:1em;text-align:center}.an-wo small[data-stand=fertig] .al-z{color:var(--gruen)}.an-wo small[data-stand=laeuft] .al-z{color:var(--akzent)}.an-wo small[data-stand=pausiert] .al-z,.an-wo small[data-stand=angefragt] .al-z,.an-wo small[data-stand=revision] .al-z{color:var(--gelb)}
   .an-mehr{flex:none;display:inline-flex;align-items:center;gap:2px;color:var(--akzent);font-size:.82rem;font-weight:600}
   @media (max-width:360px){.an-mehr{font-size:0}.an-mehr svg{width:20px;height:20px}}
   .auftragsnav{position:fixed;top:0;bottom:0;left:0;width:min(84vw,340px);max-height:none;z-index:60;border-radius:0;border-width:0 1px 0 0;padding:10px 8px;transform:translateX(-102%);visibility:hidden;transition:transform .18s ease,visibility 0s linear .18s}
   body.nav-offen .auftragsnav{transform:none;visibility:visible;transition:transform .18s ease}
   body.nav-offen .an-schleier{display:block;position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.4)}
+  .an-wo.umbruch small{white-space:normal;overflow-wrap:anywhere}
+  .an-anl,.an-plus{min-height:48px}.an-plus{width:48px}
   .an-pf{width:40px;min-height:44px}.an-name{min-height:44px}.an-abschnitte>a{padding:11px 10px 11px 46px}.an-trenner{margin-left:46px}.an-neu{min-height:44px}
 }
 @media (prefers-reduced-motion:reduce){.auftragsnav{transition:none!important}}
@@ -1277,7 +1307,7 @@ dialog.fuehrung[open]{display:flex;flex-direction:column}dialog.fuehrung::backdr
 /* „Heute“ im Mein Bereich: Karten für den Tag des Technikers */
 .heute-karte{border:1px solid var(--linie);border-radius:8px;padding:10px 12px;margin:8px 0;cursor:pointer;background:var(--flaeche)}
 .heute-karte p{margin:.15rem 0;overflow-wrap:anywhere}.heute-karte .heute-zeit{color:var(--akzent)}.heute-karte .heute-auftrag{color:var(--mut)}
-.heute-kette>span[data-stand]{display:inline-block;min-width:1.1em;text-align:center;color:var(--mut)}.heute-kette>span[data-stand=fertig]{color:var(--gruen)}.heute-kette>span[data-stand=laeuft]{color:var(--akzent)}.heute-kette>span[data-stand=pausiert],.heute-kette>span[data-stand=revision]{color:var(--gelb)}
+.heute-kette>span[data-stand]{display:inline-block;min-width:1.1em;text-align:center;color:var(--mut)}.heute-kette>span[data-stand=fertig]{color:var(--gruen)}.heute-kette>span[data-stand=laeuft]{color:var(--akzent)}.heute-kette>span[data-stand=pausiert],.heute-kette>span[data-stand=angefragt],.heute-kette>span[data-stand=revision]{color:var(--gelb)}
 .heute-kette .heute-schritt{font-weight:600;margin-left:.3rem}
 .heute-knopf{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:.4rem;text-decoration:none}
 table.k-auftrag tbody tr[data-zeilenklick]{cursor:pointer}
@@ -1309,9 +1339,10 @@ ul.knopfspalte li>.knopfreihe{width:auto}ul.knopfspalte li>.knopfreihe>.b,ul.kno
 @media (max-width:600px){.pe-vorschlaege ul.knopfspalte li{grid-template-columns:minmax(0,1fr)}.pe-vorschlaege ul.knopfspalte li>.knopfreihe{justify-content:flex-start;flex-wrap:wrap}}   /* Techniker-Vorschläge: lange Namenslisten am Handy über den Knöpfen */
 @media (max-width:700px),(max-width:960px) and (max-height:480px){.ki-raster{grid-template-columns:minmax(0,1fr) max-content}.ki-raster>.ki-namen{grid-column:1/-1}.ki-raster>.ki-ziel,.ki-raster>.ki-knopf{border-top:0;padding-top:0}.ki-raster>.ki-kopf{display:none}}
 /* Import & Zentrale (20.12.2026): Bereichskarten im festen Raster, Knöpfe unten an fester Stelle */
-.iz-karten{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:stretch}
+.iz-karten{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch}#iz-zentrale,#iz-melder:not(:has(+#iz-steuer)),#iz-zentrale+#iz-geraete{grid-column:1/-1}#iz-verlauf{margin-top:16px}
+@media (max-width:820px),(max-width:960px) and (max-height:480px){.iz-karten{grid-template-columns:minmax(0,1fr)}.iz-fuss .b{min-height:44px}#iz-verlauf li{grid-template-columns:minmax(0,1fr)}#iz-verlauf li>.b{justify-self:start}.sortkopf{min-height:44px}}
 .iz-karte{display:flex;flex-direction:column;margin:0;min-width:0}.iz-karte h4{margin:0 0 4px}.iz-fuss{margin-top:auto;padding-top:8px}
-.iz-zentrale{border-top:1px solid var(--linie);padding-top:6px;margin-top:6px}.iz-zentrale .titelzeile{gap:8px;flex-wrap:wrap;align-items:center}
+.iz-zentrale{border-top:1px solid var(--linie);padding-top:6px;margin-top:6px}.iz-zentrale .titelzeile{gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-start}
 .iz-datei{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}
 /* Einstellungen in Gruppen (20.12.2026): lange Seitenleiste bleibt am Rechner ganz erreichbar (eigene Bildlaufleiste statt abgeschnitten) */
 @media (min-width:961px),(min-width:821px) and (min-height:481px){.seitenmenue{max-height:calc(100vh - 76px);overflow-y:auto}}
@@ -1392,6 +1423,9 @@ table.liste:not(.karten) .marke{white-space:nowrap;overflow-wrap:normal}
   .phasenkopf.kompakt h2{flex:0 1 auto;min-width:0;font-size:1rem}.phasenkopf.kompakt h2,.phasenkopf.kompakt .pk-kopf>.mut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.phasenkopf.kompakt .pk-kopf>.mut{flex:1 1 0;min-width:0;font-size:.85rem}
   .phasenkopf.kompakt .pk-kopf>.marke{flex:none}.phasenkopf.kompakt .pk-tab,.phasenkopf.kompakt .pk-wer{display:none}
   .phasenkopf.kompakt .pk-kopf>details.mehr{position:absolute;right:4px;top:4px}.phasenkopf.kompakt .pk-kopf>.nz-knopf{flex:none;margin-left:auto;min-height:44px;padding:6px 10px}
+  .phasenkopf.kompakt .pk-kopf>.vo-knopf{flex:none;width:auto;margin-left:auto;min-height:44px;padding:6px 12px;white-space:nowrap}.phasenkopf.kompakt .pk-kopf>.vo-knopf+.nz-knopf{margin-left:0}
+  @media (max-width:360px){.phasenkopf.kompakt .pk-kopf{gap:6px}.phasenkopf.kompakt .pk-kopf>.vo-knopf,.phasenkopf.kompakt .pk-kopf>.nz-knopf{padding:6px 7px}}
+  :root[data-aufbau=app] .an-auftrag{display:none}
   .nz-wahl label,.nz-liste .check{min-height:44px}.nz-liste>li{grid-template-columns:minmax(0,1fr)}
   .phasenkopf.kompakt .pk-kopf>details.mehr>summary{display:grid;place-items:center;width:44px;height:44px;padding:0;font-size:1.2rem;box-sizing:border-box}
   .phasenkopf.kompakt .pk-knoepfe{margin:4px 0;padding-top:8px}.phasenkopf.kompakt .pk-neben{display:none}
@@ -1414,6 +1448,7 @@ table.liste:not(.karten) .marke{white-space:nowrap;overflow-wrap:normal}
   .mehr-liste>*{min-height:44px;display:flex!important;align-items:center}.seitenmenue:not(.wikinav) a,.unterreiter>a{gap:.3em}
   .kopf .chip{min-width:44px}
   .karte>label.check{min-height:44px;margin-right:0}
+  #au-status select{min-height:44px}
   /* Einstellungen und Popups (29.12.2026): „×“, Haken und Auswahlpunkte */
   dialog.dlg header .x{min-width:44px;min-height:44px;margin:-8px -12px -8px 0}dialog.dlg .check,dialog.dlg .radio,#einh .check,#einh .radio,.anmelden .radio{min-height:44px;min-width:44px;box-sizing:border-box}
   dialog.dlg .check input,dialog.dlg .radio input,#einh .check input,#einh .radio input{width:20px;height:20px}
@@ -1450,8 +1485,6 @@ small{font-size:max(.8rem,.85em)}
 :where(.b){justify-content:center;text-align:center}
 /* Auftragsliste: Trennlinie und Hintergrund der Knopfspalte über die ganze Zeilenhöhe */
 table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}table.k-auftrag:not(.karten) td.aktionen>.b{display:flex;width:100%;box-sizing:border-box;margin:0 0 4px}
-/* Vorgang ohne Auftrag: Pfad und Titel stehen im Rahmen, die eingebettete Seite zeigt nur ihre Knöpfe */
-.ohne-auftrag>.pfad,.ohne-auftrag>.titelzeile>:is(h1,h2,h3),.ohne-auftrag>.esauftrag{display:none}.ohne-auftrag>.titelzeile{justify-content:flex-end;margin-bottom:10px}
 /* Abschluss: Hinweise mit Abstand zu Feldern, Unterschriften und Knöpfen */
 .hinweis+.sigs,.sigs+*,.feld+.hinweis,.plaus+.hinweis,div.hinweis{margin-top:14px}div.hinweis{margin-bottom:14px}
 .hinweis>ul{margin:6px 0}
@@ -1474,7 +1507,7 @@ table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}tab
 .nb-e2{font-size:.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nb-e2:empty{display:none}
 .nb-name{flex:1 1 0;min-width:0;overflow-wrap:anywhere}.nb-name>b{margin-right:4px}.nb-e2 .marke{font-size:.8rem}
 /* Anlage links, Wartungsfelder rechts in fester Breite (gleiche Felder genau untereinander); die Felder selbst bleiben wie überall */
-.nb-e3{display:flex;align-items:center;gap:8px;font-size:.88rem}.nb-e3>.mut{flex:1 1 0;min-width:0;overflow-wrap:anywhere;line-height:1.3}.nb-e3>.qfelder{flex:none;width:calc(var(--n,4)*46px)}
+.nb-e3{display:flex;align-items:center;gap:8px;font-size:.88rem}.nb-e3>.mut{flex:1 1 0;min-width:0;overflow-wrap:anywhere;line-height:1.3}.nb-e3>.qfelder{flex:none;width:min-content;min-width:calc(var(--n,4)*46px)}
 @media (min-width:1000px) and (min-height:481px){
   .nb-wahl{display:inline-flex;margin-left:auto;flex:none}
   .nb-wahl .b{border-radius:0;gap:6px;min-height:36px}.nb-wahl .b:first-child{border-radius:7px 0 0 7px}.nb-wahl .b:last-child{border-radius:0 7px 7px 0;border-left:0}
@@ -1510,6 +1543,8 @@ table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}tab
   body.nb-an .an-gruppe.hier .an-name{background:var(--akzent-h);border-color:var(--akzent);color:var(--akzent)}
   body.nb-an .an-neu{order:1;width:auto;margin:0;min-height:40px;border-radius:var(--radius)}
   body.nb-an .an-abschnitte{display:none}
+  body.nb-an .an-anlage{order:1;flex:1 1 100%;margin:0;border:0;border-left:3px solid var(--linie);border-radius:0;padding-left:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;overflow:visible}body.nb-an .an-anlage.hier{border-left-color:var(--akzent)}
+  body.nb-an .an-akopf{background:none;align-items:center}body.nb-an .an-anl{flex:0 1 auto;min-height:40px;padding:4px 8px 4px 0}body.nb-an .an-plus{min-height:40px;border:0}body.nb-an .an-schritte:not([hidden]){display:contents}
   body.nb-an .an-gruppe.hier>.an-abschnitte,body.nb-an .an-gruppe.hier>.an-abschnitte[hidden]{order:2;flex:1 1 100%;display:flex;flex-wrap:wrap;gap:0 2px;margin:0;padding:0;border-bottom:1px solid var(--linie)}
 }
 /* Tablet quer und schmale Fenster: Listenspalte schmaler, Wartungsfelder unter dem Namen der Anlage (sonst bricht der Name mitten im Wort um) */
@@ -1671,10 +1706,10 @@ body.nb-an .sk{grid-template-columns:repeat(4,minmax(0,1fr))}body.nb-an .sk-id{g
   .sk{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:dense}.sk-a,.sk-a.neu:nth-child(n),.sk-k.mit{grid-column:1/-1}.sk-id .sk-dl{grid-template-columns:minmax(0,1fr)}
   .sk-k{min-height:44px;padding:4px 12px}.sk-k>b{font-size:1.2rem}.sk-k:not(.wort,.mit)>small{display:none}.sk-k:not(.wort,.mit)>b{grid-row:auto}
   .st-felder{grid-template-columns:minmax(0,1fr)}
-  .sk-k.mit{padding-block:0}.sk-k.mit>:is(.sk-l,span){align-self:end}
+  #ob-stand>.sk-k.mit{grid-column:auto}.sk-k.mit{padding-block:0}.sk-k.mit>:is(.sk-l,span){align-self:end}
 }
 @media (max-width:700px),(max-width:960px) and (max-height:480px){
-  .ld-karte{--r:var(--a3)}.sk-id a,.ld-i :is(p,h3,dd,.st-tel,.st-mail)>a,.kd-liste span>a{display:inline-flex;align-items:center;min-height:44px}ul.kd-anlagen .az>a:not(.marke){display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:44px}.st-knoepfe>.b{flex:1 1 auto!important;white-space:nowrap}.seitenlayout.oben{gap:12px}.sk-k>.sk-plus{width:44px;height:44px}.ld-g{min-height:44px}.st-weitere>summary{margin:-8px 0;padding:12px 0}
+  .ld-karte{--r:var(--a3)}.sk-id a,.ld-i :is(h3,dd,.st-tel,.st-mail)>a,.kd-liste span>a{display:inline-flex;align-items:center;min-height:44px}ul.kd-anlagen .az>a:not(.marke){display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:44px}.st-knoepfe>.b{flex:1 1 auto!important;white-space:nowrap}.seitenlayout.oben{gap:12px}.sk-k>.sk-plus{width:44px;height:44px}.ld-g{min-height:44px}.st-weitere>summary{margin:-8px 0;padding:12px 0}
   .ld-k h3{flex-basis:7rem}.ld-i{padding-block:4px 12px}.ld-i .notiz{margin:4px 0}.ld-k.ap{margin-top:4px}
 }
 /* Notdienst (27.12.2026): Jahresübersicht mit zwölf Monatsspalten am PC, Wochenliste am Handy; Dialoge für Tausch, Vorplanen, Import; Zeile im Monatskalender */
@@ -1682,7 +1717,7 @@ body.nb-an .sk{grid-template-columns:repeat(4,minmax(0,1fr))}body.nb-an .sk-id{g
 .nd-kopf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 14px;margin-top:10px}.nd-kopf h2{font-size:1rem;color:var(--mut);margin:0 0 4px}.nd-kopf p{margin:0 0 8px}.nd-gross{font-size:1.25rem}
 .nd-anfrage{padding-block:8px}.nd-anfrage p{margin:0 0 4px}.nd-teile{margin:0 0 6px;padding-left:1.2em}.nd-neu ul{margin:0 0 6px;padding-left:1.2em}
 table.nd-jahr{border-collapse:collapse;table-layout:fixed;width:100%;min-width:1080px;font-size:.8rem}.nd-jahr th{padding:5px 4px;text-align:left;color:var(--mut)}
-.nd-jahr td{border:1px solid var(--linie);background:var(--flaeche);height:27px;padding:0 3px;white-space:nowrap;overflow:hidden;cursor:pointer}.nd-jahr td:hover{outline:2px solid var(--linie);outline-offset:-2px}.nd-jahr td.leer{background:none;border-color:transparent;cursor:default;outline:0}
+.nd-jahr td{text-overflow:ellipsis;border:1px solid var(--linie);background:var(--flaeche);height:27px;padding:0 3px;white-space:nowrap;overflow:hidden;cursor:pointer}.nd-jahr td:hover{outline:2px solid var(--linie);outline-offset:-2px}.nd-jahr td.leer{background:none;border-color:transparent;cursor:default;outline:0}
 .nd-jahr td.we,.nd-jahr td.ft{background:var(--grau-h)}.nd-jahr td.ft .t,.nd-jahr td.ft .w,.kz.ft{color:var(--rot);font-weight:700}.nd-jahr td.nd-d0{box-shadow:inset 4px 0 0 var(--blau)}.nd-jahr td.nd-d1{box-shadow:inset 4px 0 0 var(--gruen)}
 .nd-jahr td.mein{background:var(--gelb-h);box-shadow:inset 4px 0 0 var(--gelb)}.nd-jahr td.heute{outline:2px solid var(--akzent);outline-offset:-2px}
 .nd-jahr .t{display:inline-block;width:1.6em;text-align:right;margin-right:3px;font-variant-numeric:tabular-nums}.nd-jahr .w{display:inline-block;width:1.95em;color:var(--mut)}.nd-jahr small{color:var(--mut);font-size:.8rem}
@@ -1708,12 +1743,14 @@ table.nd-jahr{border-collapse:collapse;table-layout:fixed;width:100%;min-width:1
 .schalterreihe.as-ziel{display:flex;margin:6px 0 12px}
 /* Mehrere Techniker je Auftrag und Anlage (29.12.2026): je Name eine Zeile mit festem Raster, darunter „＋ Techniker“; „Je Anlage“ mit zwei Tabellen nebeneinander */
 .zuw{display:grid;gap:6px}.zuw-zeile{display:grid;grid-template-columns:minmax(0,1fr) 9rem 44px;gap:6px;align-items:center;max-width:560px}.zuw-zeile input{width:100%;min-width:0}
+.zuw.ohne-haupt .zuw-zeile{grid-template-columns:minmax(0,1fr) 44px}
 .zuw-haupt[aria-pressed=true]{background:var(--akzent-h);border-color:var(--akzent);color:var(--akzent);font-weight:600}
 .zuw-haupt,.zuw-weg{justify-content:center;text-align:center;padding-left:4px;padding-right:4px}
 .zuw-anzeige{overflow-wrap:anywhere}#au-anlagen li.mit-zuw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}#au-anlagen li.mit-zuw .knopfreihe{flex-wrap:nowrap;margin:0}
 .ja-anlage>.knopfreihe{margin-top:10px}
 .ja-tabellen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
 @media(max-width:700px){.zuw-zeile .b,#au-anlagen li.mit-zuw .b{min-height:44px;min-width:44px}.ja-tabellen{grid-template-columns:1fr}}
+@media(max-width:700px){#au-anlagen li.mit-zuw{grid-template-columns:minmax(0,1fr)}}
 
 /* ===== Auftragsdarstellung (29.12.2026, Entwurf 2026-12-29-auftragsdarstellung-design.md) ===== */
 /* Ein Stand, eine Farbe: „läuft“ ist überall blau, Rot heißt überfällig, Mangel oder dringend */
@@ -1734,20 +1771,20 @@ table.nd-jahr{border-collapse:collapse;table-layout:fixed;width:100%;min-width:1
 /* Ruhige Zeilen: Schritte in der Übersicht, Auftragsliste */
 table.zeilen{width:100%;border-collapse:collapse;background:var(--flaeche)}table.zeilen th{text-align:left;font-size:.8rem;font-weight:600;color:var(--mut);padding:4px 10px;white-space:nowrap}
 table.zeilen td{padding:9px 10px;border-top:1px solid var(--linie);vertical-align:middle;overflow-wrap:anywhere}table.zeilen td a{font-weight:600}table.zeilen .marke{white-space:nowrap;overflow-wrap:normal}
-table.k-phasen td>a{display:inline-block;padding:3px 0}
+table.k-phasen td>a{padding:3px 0}
 table.zeilen tr.jetzt>td{background:color-mix(in srgb,var(--blau-h) 45%,transparent)}table.zeilen tr.jetzt>td:first-child{box-shadow:inset 3px 0 0 var(--blau)}
 table.zeilen tr[data-zeilenklick]{cursor:pointer}table.zeilen tr[data-zeilenklick]:hover>td{background:var(--grund)}table.zeilen tr[data-zeilenklick]:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
 table.k-auftrag.zeilen{border:1px solid var(--linie);border-radius:var(--radius)}table.k-auftrag.zeilen thead th{padding-top:10px}
 .za-schritt .heute-kette{white-space:nowrap}.za-schritt .heute-kette>span{font-size:.92rem}.za-termin,.za-frist{white-space:nowrap}.za-mehr{width:44px}
 /* Kopf eines Schritts am PC: eine Zeile */
 @media not all and (max-width:700px){@media not all and (max-width:960px) and (max-height:480px){
-  .phasenkopf{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.phasenkopf .pk-kopf{flex:1 1 20rem;min-width:0;flex-wrap:nowrap}.phasenkopf .pk-kopf>h2{flex:0 1 auto;min-width:0}
+  .phasenkopf{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.phasenkopf .pk-kopf{flex:1 1 20rem;min-width:0;flex-wrap:nowrap}.phasenkopf .pk-kopf>h2{flex:0 1 auto;min-width:min-content;overflow-wrap:break-word;hyphens:manual}
   .phasenkopf .pk-info{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem}.phasenkopf .pk-tab{margin-left:0;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .phasenkopf .pk-knoepfe{flex:0 1 auto;flex-wrap:wrap;margin:0;padding:0;border:0}.phasenkopf #ph-kennzahlen{flex:1 1 100%;margin:0}
 }}
 .phasenkopf .kennzahlen .kz.null,.phasenkopf .kennzahlen:not(:has(.kz:not(.null))){display:none}
 /* Prüfpunkte: Abschnitt oben wählen, Fortschritt daneben */
-.pp-wahl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}.pp-wahl>.pp-pfeil{flex:none;width:44px;min-height:44px;display:grid;place-items:center;padding:0;box-sizing:border-box;font-size:1.3rem}.pp-pfeil[data-leer]{opacity:.35}
+.pp-wahl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}.pp-wahl>.pp-pfeil{flex:none;width:44px;min-height:44px;display:grid;place-items:center;padding:0;box-sizing:border-box;font-size:1.3rem}.pp-pfeil[data-leer]{opacity:.35}.pp-hier{display:none}
 .pp-wahl>select{flex:0 1 26rem;min-width:0;min-height:44px;font-weight:600}.pp-stand{flex:1 1 12rem;min-width:0;text-align:right;font-size:.86rem;color:var(--mut)}
 .pp-stand progress{display:block;width:100%;height:6px;margin-top:4px;border:0;border-radius:3px;overflow:hidden;background:var(--linie);appearance:none}.pp-stand progress::-webkit-progress-bar{background:var(--linie)}.pp-stand progress::-webkit-progress-value{background:var(--blau)}.pp-stand progress::-moz-progress-bar{background:var(--blau)}
 /* Abschluss: offene Punkte nach Gruppen, je Zeile ein Knopf */
@@ -1755,7 +1792,7 @@ table.k-auftrag.zeilen{border:1px solid var(--linie);border-radius:var(--radius)
 #ab-liste li.ok i{font-style:normal;color:var(--gruen)}#ab-erledigt{margin-top:12px}#ab-erledigt>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--mut)}
 #ab-aktionen{justify-content:space-between}
 /* Notizen beim Auftrag */
-.nz-ziel{display:flex;align-items:center;gap:8px}.nz-ziel select{min-height:44px;max-width:100%;min-width:0}.an-abschnitte .nz-zahl{margin-left:6px}
+.nz-ziel{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}.nz-ziel select{flex:1 1 auto;min-height:44px;max-width:100%;min-width:0;width:auto}.an-abschnitte .nz-zahl{margin-left:6px}
 /* Stunden und Material am Handy: eine Buchung ist eine Zeile */
 .bu-kopf{text-align:right;margin:2px 0 0}.bu-zeilen{list-style:none;margin:0;padding:0}.bu-zeilen>li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--linie)}
 .bu-auf{flex:1;min-width:0;min-height:52px;padding:6px 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}.bu-auf>b,.bu-auf>small{display:block;overflow-wrap:anywhere}.bu-auf>b{font-weight:600}.bu-menge{white-space:nowrap}
@@ -1765,25 +1802,32 @@ table.k-auftrag.zeilen{border:1px solid var(--linie);border-radius:var(--radius)
 @media (max-width:1100px){.ue-kopf{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:700px),(max-width:960px) and (max-height:480px){
   .auftragsseite-titel .vo-knopf,.auftragsseite-titel .nz-knopf{flex:none!important;width:auto!important;min-height:44px}
-  .ue-kacheln>.kz{padding:8px 10px}.au-weiter{padding:12px;gap:10px}.au-weiter>.b{padding:8px 14px}
+  .ue-kacheln>.kz{padding:8px 10px}.au-weiter{padding:12px;gap:10px}.au-weiter>.b{padding:8px 14px}#ib-abgebrochen,#ib-angebot{flex-direction:column;align-items:stretch}#ib-abgebrochen>.b,#ib-angebot>.b{justify-content:center}
   .bu-fahrt>summary,#au-details>summary{min-height:44px;display:flex;align-items:center}.ue-kopf{gap:8px;margin-bottom:8px}
   #au-auftragsdaten details.mehr>summary,.za-mehr details.mehr>summary{width:44px;height:44px}#au-auftragsdaten .knopfreihe .b{min-height:44px}
   /* Schritte und Aufträge als kompakte Karten */
   table.zeilen thead{display:none}table.zeilen,table.zeilen>tbody{display:block}table.zeilen>tbody>tr{display:grid}table.zeilen>tbody>tr>td{border:0;padding:0}table.zeilen td.leerwert{display:none!important}
   table.k-phasen.zeilen>tbody>tr{grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:6px 0;border-top:1px solid var(--linie);min-height:48px;box-sizing:border-box}table.k-phasen.zeilen>tbody>tr:first-child{border-top:0}
   table.k-phasen.zeilen>tbody>tr>td{grid-column:1/-1;font-size:.86rem;color:var(--mut)}table.k-phasen.zeilen>tbody>tr>td:first-child{grid-column:1;grid-row:1;font-size:1rem}table.k-phasen.zeilen>tbody>tr>td:has(>.marke){grid-column:2;grid-row:1}
-  table.k-phasen.zeilen tr.jetzt{box-shadow:inset 3px 0 0 var(--blau);padding-left:10px}table.k-phasen.zeilen tr.jetzt>td{background:none}table.k-phasen.zeilen tr.jetzt>td:first-child{box-shadow:none}table.k-phasen td>a{padding:6px 0}
+  table.k-phasen.zeilen tr.jetzt{box-shadow:inset 3px 0 0 var(--blau);padding-left:10px}table.k-phasen.zeilen tr.jetzt>td{background:none}table.k-phasen.zeilen tr.jetzt>td:first-child{box-shadow:none}table.k-phasen td>a{padding:11px 0}
   table.k-auftrag.zeilen{background:none;border:0}table.k-auftrag.zeilen>tbody>tr{grid-template-columns:minmax(0,1fr) auto 44px;grid-template-areas:"t s m" "p p p" "d d d";gap:2px 8px;align-items:center;margin:0 0 8px;padding:8px 8px 8px 12px;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius)}
   .za-titel{grid-area:t}.za-stand{grid-area:s}.za-mehr{grid-area:m;width:auto}.za-schritt{grid-area:p;font-size:.92rem}.za-tech{display:none}
   table.k-auftrag.zeilen>tbody>tr>.za-termin,table.k-auftrag.zeilen>tbody>tr>.za-frist{font-size:.86rem;color:var(--mut);grid-row:3}.za-termin{grid-column:1}.za-frist{grid-column:2/-1}.za-termin::before{content:"Termin "}.za-frist::before{content:"Frist "}
   #au-werkzeug>.ue-filterknopf{display:inline-flex;flex:none}#au-werkzeug>input[type=search]{flex:1 1 100%}#au-werkzeug>select[data-c="auFilter"]{flex:1 1 0;min-width:0;width:auto}#au-werkzeug:not([data-auf])>:is(#au-f-stand,#au-f-tech){display:none}#au-werkzeug>:is(#au-f-stand,#au-f-tech){flex:1 1 calc(50% - 6px);min-width:0}
 }
+.aw-sperre{margin-top:4px;color:var(--text)!important}#ib-angebot{margin-top:12px}
 @media print{.au-weiter,.pp-wahl{display:none}}
 /* Feinheiten nach der Durchsicht am Gerät */
 #ab-erledigt>summary::before,.bu-fahrt>summary::before,#au-details>summary::before{content:"▸";display:inline-block;width:1.1em;color:var(--mut)}#ab-erledigt[open]>summary::before,.bu-fahrt[open]>summary::before,#au-details[open]>summary::before{content:"▾"}
 #ab-erledigt>summary,.bu-fahrt>summary,#au-details>summary{list-style:none}#ab-erledigt>summary::-webkit-details-marker,.bu-fahrt>summary::-webkit-details-marker,#au-details>summary::-webkit-details-marker{display:none}
 #au-anlagen .b{white-space:nowrap;overflow-wrap:normal}
-@media (max-width:700px),(max-width:960px) and (max-height:480px){.pp-wahl{flex-flow:row wrap}.pp-wahl>select{flex:1 1 0;width:0}.pp-wahl>.pp-stand{flex:1 1 100%}.pp-wahl>.pp-pfeil{order:0}.phasenkopf.kompakt .pk-info{display:none}}
+/* Übersicht mit mehreren Anlagen: je Anlage eine Karte mit eigenem Kopf */
+.au-gliederung .titelzeile>.knopfreihe{flex:none;width:auto;margin:0}.au-gliederung .titelzeile .b{flex:none;width:auto}.au-anlage>.leer{margin:0;padding:4px 0 6px}.au-gliederung .titelzeile{margin:4px 0 8px}.au-anlage{padding-top:0;overflow:hidden}
+.au-akopf{display:flex;justify-content:space-between;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:0 calc(-1*var(--kp,16px)) 6px;padding:10px var(--kp,16px);background:var(--grau-h);border-bottom:1px solid var(--linie)}
+.au-akopf>div:first-child{flex:1 1 220px;min-width:0}.au-akopf h4{margin:0;font-size:1.08rem;overflow-wrap:anywhere}.au-akopf small{display:block}.au-akopf .knopfreihe{margin:0;flex-wrap:nowrap}
+.au-gliederung table.k-phasen{table-layout:fixed}.au-gliederung table.k-phasen th:nth-child(1){width:42%}.au-gliederung table.k-phasen th:nth-child(2){width:16%}.au-gliederung table.k-phasen th:nth-child(3){width:20%}
+@media(max-width:700px){.ja-anlage h3 a,.ja-anlage dd a{display:inline-block;padding:12px 0}.ja-anlage dd br{display:none}.ja-anlage dd a{display:block}.au-akopf{--kp:var(--a3)}.au-akopf h4 a{display:block;padding:11px 0;margin:-11px 0}.au-akopf [data-a=auAnlageWeg]{flex:0 0 44px}.au-dateien a{display:inline-block;padding:13px 2px}.kf-marke.kf-kopf{min-height:44px}.phasenkopf .kennzahlen .kz{min-height:44px;align-items:center}.au-akopf .b,.au-gliederung .titelzeile .b{min-height:44px;min-width:44px}}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){.pp-wahl{flex-flow:row wrap}.pp-wahl>select{flex:1 1 0;width:0}.pp-wahl>.pp-stand{flex:1 1 100%}.pp-hier{display:inline}.pp-wahl>.pp-pfeil{order:0}.phasenkopf.kompakt .pk-info{display:none}}
 /* Prüfung der Oberfläche 29.12.2026: Schließen im Dialog und Marken mit Verweis am Handy gut antippbar */
 @media (max-width:700px),(max-width:960px) and (max-height:480px){dialog.dlg header{padding-block:6px}dialog.dlg header .x{min-width:44px;min-height:44px;margin-right:-10px}a.marke:not(.kopf a){display:inline-block;padding-top:5px;padding-bottom:5px}}
 /* 29.12.2026: Listen zum Antippen (wahlliste in kern.js) statt mehrzeiliger Auswahlfelder, mitwachsende Textfelder, Checklisten-Editor, Menü am Tablet */
@@ -1800,3 +1844,137 @@ textarea.wachs{display:block;width:100%;box-sizing:border-box;min-height:0;resiz
 @media (max-width:1180px),(pointer:coarse){.ck-block table.liste:not(.karten) :is(th,td):nth-child(2){width:10rem}.ck-block table.liste:not(.karten) :is(th,td):nth-child(3){width:10rem}.ck-block table.liste:not(.karten) :is(th,td):nth-child(4){width:11.5rem}}
 table.karten td:has(>textarea.wachs){grid-column:1/-1}
 @media (min-width:701px) and (max-width:820px) and (min-height:481px){.kopf nav{flex-wrap:wrap;overflow:visible}.kopf nav a{padding:8px 6px}}
+/* Serverprotokoll (30.12.2026) */
+.spr-filter{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0}
+.spr-knoepfe{display:flex;flex-wrap:wrap;gap:8px}
+ul.spr{list-style:none;margin:6px 0;padding:0}
+ul.spr>li{display:grid;grid-template-columns:5.6rem 8.4rem minmax(0,1fr);gap:4px 12px;padding:10px 4px;border-top:1px solid var(--linie);align-items:start}
+.spr-zeit{font-variant-numeric:tabular-nums;font-size:.9rem}.spr-zeit b{display:block}
+.spr-text{min-width:0;overflow-wrap:anywhere}.spr-text>small{display:block;color:var(--mut);font-size:.82rem;margin-top:2px}
+table.spr-aend{border-collapse:collapse;margin-top:6px;font-size:.86rem}table.spr-aend :is(th,td){text-align:left;vertical-align:top;padding:2px 16px 2px 0;font-weight:400;overflow-wrap:break-word}table.spr-aend thead th{font-weight:600}table.spr-aend tbody th{color:var(--mut)}
+#spr-liste[aria-busy]{opacity:.65}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){.spr-filter{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.spr-filter :is(select,input),.spr-knoepfe .b{min-height:44px}ul.spr>li{grid-template-columns:1fr auto}.spr-zeit b{display:inline}.spr-text{grid-column:1/-1}table.spr-aend :is(th,td){padding-right:10px}}
+/* Schaltflächen im Text (30.12.2026): Nebenaktion im Satz, nie höher als die Textzeile – der Zeilenabstand bleibt gleich.
+   Tippfläche auf Handy und Touch-Tablet trotzdem 44 px hoch (::after, ohne Einfluss auf die Zeile). Mehrere oder wichtige Aktionen: eigene .knopfreihe unter dem Text. */
+.b.imtext{display:inline-block;position:relative;box-sizing:border-box;min-width:0;min-height:0;max-width:100%;padding:0 .5em;margin:-3px 0;font-size:max(.8rem,.9em);line-height:1.25;vertical-align:baseline;white-space:nowrap}
+.b.imtext.wikiknopf{padding:0 4px}
+@media (max-width:700px),(max-width:960px) and (max-height:480px),(pointer:coarse){.b.imtext::after,.ld-i p>a:not(.b)::after{content:"";position:absolute;left:-4px;right:-4px;top:calc(50% - 22px);height:44px}.ld-i p>a:not(.b){position:relative}.b.imtext.wikiknopf::after{left:-9px;right:-9px}.punkt .b.imtext::after{top:calc(50% - 28px)}.punkt>.pname:has(>.imtext){padding-top:6px}}
+/* Update laden (30.12.2026): Balken über die ganze Breite, Zahlen gleich breit, damit der Text beim Zählen nicht wackelt */
+.up-lauf{margin:.6rem 0}.up-lauf:focus{outline:0}.up-lauf progress{display:block;width:100%;height:10px;accent-color:var(--akzent)}.up-lauf-text{margin:.35rem 0 0;font-variant-numeric:tabular-nums}
+
+/* ---- Anhänge im Auftrag (30.12.2026, web/js/anhaengeui.js): Seite mit Fotos als Kacheln und Dateien als Zeilen, Dialog „Anhänge hinzufügen“ ---- */
+.ah-werf{border:1.5px dashed var(--linie);border-radius:8px;padding:12px 14px;margin:0 0 14px;color:var(--mut)}#au-anhaenge.zieht .ah-werf{border-color:var(--akzent);background:var(--akzent-h);color:var(--text)}
+.ah-filter{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+:is(.ah-fotos,.ah-zeilen,#ah-dateien){list-style:none;margin:0;padding:0}
+.ah-fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 12px}.ah-foto{min-width:0}
+.ah-bild{display:grid;place-items:center;overflow:hidden;border:1px solid var(--linie);border-radius:7px;background:var(--grund);color:var(--mut);font-weight:600;font-size:.85rem}.ah-bild img{width:100%;height:100%;object-fit:cover;display:block}
+button.ah-bild{width:100%;aspect-ratio:4/3;padding:0;cursor:pointer}.ah-bild img:not([src]){visibility:hidden}.ah-bild.fehlt::after{content:"Bild nicht geladen";grid-area:1/1;font-weight:400}.ah-bild.fehlt img{grid-area:1/1}
+.ah-fuss{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:start;margin-top:4px;overflow-wrap:anywhere}
+.ah-zeile{display:grid;grid-template-columns:minmax(0,1fr) auto 9.8rem auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--linie)}.ah-zeile:first-child{border-top:0}
+.ah-text{min-width:0;overflow-wrap:anywhere}.ah-text small{display:block}.ah-marke .marke{white-space:nowrap}.ah-zeile>.b{justify-content:center;text-align:center;white-space:nowrap}
+.ah-zeile details.mehr>summary{min-width:38px;min-height:36px;box-sizing:border-box;display:grid;place-items:center;border:1px solid var(--linie);border-radius:7px}
+.ah-ziel{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 6px}.ah-ziel[hidden]{display:none}.ah-ziel select,.ah-eigen select{width:100%;min-width:0}
+dialog.ah-dlg{width:min(680px,calc(100vw - 24px))}.ah-nein{color:var(--rot);margin:10px 0 0;overflow-wrap:anywhere}.ah-nein:empty{display:none}.ah-dlg .ah-wahl{margin-top:12px}.ah-dlg .ah-hin{margin:8px 0 0}
+.ah-datei{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:2px 12px;padding:12px 0;border-top:1px solid var(--linie)}.ah-datei>.ah-bild{width:72px;height:72px;grid-row:1/3;box-sizing:border-box}
+.ah-kopf{min-width:0;overflow-wrap:anywhere;align-self:center}.ah-kopf small{white-space:nowrap}.ah-x{border:0;background:none;color:var(--mut);font-size:1.4rem;line-height:1;min-width:36px;min-height:36px;cursor:pointer;border-radius:7px}.ah-x:hover{background:var(--akzent-h);color:var(--text)}
+.ah-unten{grid-column:2/4;min-width:0}.ah-art{display:flex;gap:10px;align-items:center}.ah-art select{flex:0 1 17rem;min-width:0}.ah-art select[aria-invalid=true]{border-color:var(--rot);outline:1px solid var(--rot)}
+.ah-folge,.ah-wie{margin:6px 0 0;font-size:.88rem;color:var(--mut)}.ah-folge:empty{display:none}.ah-wie .b{text-decoration:underline;color:inherit}
+.ah-eigen{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-top:8px}.ah-eigen .feld{margin:0;min-width:0}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){
+  .ah-filter{flex-wrap:nowrap;overflow-x:auto;margin-right:-12px;padding:2px 12px 2px 2px;scrollbar-width:none}.ah-filter .b{flex:none;min-height:44px}
+  .ah-fotos{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}
+  .ah-zeile{grid-template-columns:minmax(0,1fr) auto auto;gap:6px 8px}.ah-zeile>.ah-text{grid-column:1/-1}.ah-zeile>.ah-marke{grid-column:1}.ah-zeile>.b{min-width:7.6rem}
+  .ah-zeile>.b,.ah-zeile details.mehr>summary,.ah-foto details.mehr>summary,.ah-x{min-width:44px;min-height:44px}
+}
+@media (max-width:560px){
+  .ah-ziel{grid-template-columns:1fr;gap:6px}.ah-datei{grid-template-columns:52px minmax(0,1fr) auto}.ah-datei>.ah-bild{width:52px;height:52px;grid-row:1}.ah-unten{grid-column:1/-1;margin-top:6px}
+  .ah-art{display:grid;grid-template-columns:1fr}.ah-art select{width:100%}.ah-schalter:empty{display:none}.ah-schalter .b{width:100%;justify-content:center;min-height:44px}.ah-eigen{grid-template-columns:1fr}.ah-wie .b{min-height:44px;padding-inline:10px}
+  .ah-dlg .ah-wahl .b{flex:1 1 0;justify-content:center;min-height:44px}
+}
+/* Schalter „Auswerten“ leiser als „Hochladen“: Je Datei steht einer da, gefüllt ist nur die Hauptaktion des Fensters */
+.ah-dlg .b.schalter.an{background:var(--akzent-h);border-color:var(--akzent);color:var(--akzent)}.ah-foto .ah-fuss small{hyphens:auto}
+/* Anzahl der Anhänge ist eine Angabe, kein Hinweis auf Offenes wie bei „Notizen“ */
+[data-reiter=anhaenge]:not([aria-current]) .nz-zahl{background:none;color:var(--mut)}
+/* Spaltenköpfe zum Sortieren: Tippfläche 44 px, ohne die Zeile höher zu machen */
+@media (max-width:820px),(pointer:coarse){.sortkopf{position:relative}.sortkopf::before{content:"";position:absolute;inset:calc(50% - 22px) -4px auto;height:44px}}
+@media print{:is(.ah-werf,.ah-filter){display:none}}
+/* Löschen, Löschanträge und Papierkorb (30.12.2026) */
+.lo-liste{list-style:none;margin:0;padding:0}.lo-liste>li{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--linie)}.lo-liste>li:first-child{border-top:0}
+.lo-liste>li>span:first-child{flex:1 1 16rem;min-width:0;overflow-wrap:anywhere}.lo-liste small{display:block}.lo-liste .knopfreihe{margin:0;flex:0 0 auto}
+#lo-papierkorb>summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;margin:-6px 0}#lo-papierkorb>summary::before{content:"▸";color:var(--mut)}#lo-papierkorb[open]>summary::before{content:"▾"}#lo-papierkorb>summary::-webkit-details-marker{display:none}
+#ab-sperre{margin:14px 0 0}
+@media (max-width:820px),(pointer:coarse){.lo-liste .b{min-height:44px}}
+@media (max-width:560px){.lo-liste .knopfreihe{flex:1 1 100%}.lo-liste .knopfreihe .b{flex:1 1 auto;white-space:nowrap;justify-content:center}}
+/* Speicher auf diesem Gerät, Papierkorb unter „Server & Sicherung“ (30.12.2026): Felder nicht breiter als ihr Inhalt braucht */
+.gs-gilt{margin:0 0 12px;max-width:460px}.gs-gilt .radio{display:flex;align-items:flex-start;margin:4px 0}.gs-gilt .radio small{display:block}
+.gs-frist{max-width:460px;margin-bottom:8px}#gs-inhalt>.check{margin:2px 0}
+/* Archiv für Gelöschtes (30.12.2026, archivui.js) */
+#gz-kopf h3,#gz-archiv h3{margin:0}#gz-archiv h3 small{font-weight:400}.gz-r{display:flex;align-items:center;gap:12px}.gz-seiten{align-items:center;margin-top:10px}#gz-archiv .werkzeug input{flex:1 1 16rem;min-width:0}
+#mein-archiv{display:contents}.gz-wahl{max-width:none}.gz-wahl .check{margin:6px 0}.gz-wahl small{display:block}
+.gz-fristen{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:14px 20px;max-width:900px;align-items:start}.gz-fristen .feld{margin:0}.gz-fristen+h3,.gz-fristen+div>h3:first-child{margin-top:26px}
+@media (max-width:560px){.gz-r{flex:1 1 100%;justify-content:space-between}#gz-faellig .titelzeile .knopfreihe{flex:1 1 100%}#gz-faellig .titelzeile .b{flex:1 1 auto;justify-content:center}}
+/* Handy (30.12.2026): aufklappbare Zeilen und sortierbare Spaltenköpfe in Daumengröße */
+@media (max-width:820px),(max-width:960px) and (max-height:480px){#haupt details>summary{min-height:44px;box-sizing:border-box;align-content:center}#haupt .sortkopf{min-height:44px}}
+
+/* Abschluss einer Inbetriebnahme anfragen (30.12.2026) */
+#ab-kasten p{margin:4px 0 0}#ab-kasten .knopfreihe{margin-top:10px}#ab-kasten,#ab-gesperrt,#ab-offen{overflow-wrap:anywhere}#ab-offen ul{margin:4px 0 0}
+@media (max-width:640px){#ab-kasten .knopfreihe>.b{flex:1}}
+/* Geführter Import der Steuerungen (30.12.2026) */
+.si-gr{margin:16px 0 0}.si-liste{list-style:none;margin:4px 0 0;padding:0}.si-liste>li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--linie)}
+.si-liste b,.si-liste small,.si-w span,.si-kopf h4{overflow-wrap:anywhere}.si-liste small{display:block;margin-top:2px}.si-wahl select{width:100%;min-width:0}
+.si-karte{border:1px solid var(--linie);border-radius:var(--radius);margin:12px 0 0;padding:12px}.si-kopf{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}.si-kopf h4{margin:0}
+.si-spalten,.si-feld{display:grid;grid-template-columns:8.5rem minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}.si-spalten{font-size:.88rem}.si-feld>b{align-self:center}
+.si-w{display:flex;gap:10px;align-items:flex-start;min-height:40px;padding:8px 12px;margin:0;border:1px solid var(--linie);border-radius:7px;cursor:pointer}.si-w input{flex:none;width:18px;height:18px;margin:1px 0 0}
+.si-w:has(input:checked){border-color:var(--akzent);background:var(--akzent-h)}.si-w:has(input:focus-visible){outline:2px solid var(--blau);outline-offset:2px}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){.si-liste>li{grid-template-columns:minmax(0,1fr)}.si-spalten,.si-feld{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.si-spalten>span:first-child{display:none}.si-feld>b{grid-column:1/-1}.si-w{min-height:44px}.si-alle{display:grid;grid-template-columns:1fr 1fr}.si-alle .b{width:100%;min-height:44px}}
+/* Vorschau „Melder importieren“ am Handy: Haken links, MG, Melder und Typ oben, Text mit Ring, Bestand darunter */
+#mi-tabelle.karten tbody>tr{grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:6px 10px}#mi-tabelle.karten td{grid-column:auto;align-self:start}#mi-tabelle.karten td:nth-child(1){grid-column:1;grid-row:1/4}#mi-tabelle.karten td:nth-child(1)::before{display:none}#mi-tabelle.karten td:nth-child(1) input{width:22px;height:22px;margin:11px}#mi-tabelle.karten td:nth-child(5){grid-column:2/4}#mi-tabelle.karten td:nth-child(7){grid-column:2/-1}
+/* 30.12.2026: Vorschlagsliste unter Textfeldern (feldliste.js) – eine Form für alle Felder; der Pfeil im Feld zeigt, dass es Vorschläge gibt */
+.fl{position:fixed;z-index:60;display:flex;flex-direction:column;overflow:hidden;background:var(--flaeche);color:var(--text);border:1px solid var(--linie);border-radius:7px;box-shadow:0 8px 24px rgb(0 0 0/.22);font-size:1rem;font-weight:400;text-align:left}
+.fl ul{list-style:none;margin:0;padding:4px;overflow-y:auto;min-height:0;overscroll-behavior:contain}
+.fl-eintrag{position:relative;padding:7px 9px;border-radius:5px;cursor:pointer;overflow-wrap:anywhere}.fl-eintrag>small{display:block;color:var(--mut);font-size:.86rem}
+.fl-eintrag:hover,.fl-eintrag.akt{background:var(--akzent-h)}.fl-eintrag.akt{outline:2px solid var(--akzent);outline-offset:-2px}
+.fl-eintrag.ist{padding-right:30px}.fl-eintrag.ist::after{content:"✓" / "";position:absolute;right:10px;top:7px;color:var(--akzent);font-weight:700}
+.fl-mehr{margin:0;padding:9px 13px;color:var(--mut);font-size:.86rem}.fl ul+.fl-mehr{border-top:1px solid var(--linie)}
+input:is([data-liste],[data-cb]):not(:disabled){padding-right:28px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23807d78' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4.2l4 4 4-4'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 9px center!important}
+@media (pointer:coarse),(max-width:700px),(max-width:960px) and (max-height:480px){.fl-eintrag{min-height:44px;display:flex;flex-direction:column;justify-content:center}.fl-eintrag.ist::after{top:calc(50% - .75em)}.gt-eintrag{display:grid}}
+/* 30.12.2026: Auswahlfelder in Fenstern und Formularen – am PC dieselbe Listenform wie .fl, soweit der Browser es kann (Chrome/Edge ab 135); sonst und bei Touch die Auswahl des Systems */
+@supports (appearance:base-select){@media (hover:hover) and (pointer:fine){
+  :is(dialog,.feld) select:not([multiple]):not([size]),:is(dialog,.feld) select:not([multiple]):not([size])::picker(select){appearance:base-select}
+  :is(dialog,.feld) select:not([multiple]):not([size]){align-items:center;justify-content:space-between;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;text-align:left;padding-right:9px}
+  :is(dialog,.feld) select::picker-icon{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23807d78' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4.2l4 4 4-4'/%3E%3C/svg%3E");flex:none;margin-left:auto}
+  :is(dialog,.feld) select::picker(select){margin:4px 0;padding:4px;min-width:max(anchor-size(width),200px);max-width:min(34rem,calc(100vw - 16px));max-height:380px;overflow-y:auto;background:var(--flaeche);color:var(--text);border:1px solid var(--linie);border-radius:7px;box-shadow:0 8px 24px rgb(0 0 0/.22);font-size:1rem;font-weight:400}
+  :is(dialog,.feld) select option{padding:7px 9px;border-radius:5px;min-height:0;white-space:normal;overflow-wrap:anywhere;color:var(--text);background:none;justify-content:space-between}
+  :is(dialog,.feld) select option:is(:hover,:focus){background:var(--akzent-h)}:is(dialog,.feld) select option:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
+  :is(dialog,.feld) select option::checkmark{order:1;color:var(--akzent);font-weight:700;content:"✓" / ""}:is(dialog,.feld) select option:not(:checked)::checkmark{display:none}
+  :is(dialog,.feld) select optgroup{padding:6px 0 0;font-weight:600;color:var(--mut);font-size:.86rem}:is(dialog,.feld) select optgroup option{font-size:1rem;font-weight:400}
+}}
+/* ---- Termin-Fenster: Arten, Zeit mit Tagesplan, Folgetermine (30.12.2026, terminzeit.js) ---- */
+.opt{font-weight:400;font-size:.8rem;color:var(--mut)}
+/* Termin-Fenster (30.12.2026): Wo, Was wird gemacht, Wer und wann; je Arbeit eine Karte */
+.tf>section{margin:0 0 18px}.tf h3{margin:0 0 6px}.tf .tz-kopf{margin:0 0 2px}.tf .tz-titel{margin:18px 0 6px}.tf .tz-folgen{margin-bottom:14px}.tf-anlagen{margin:10px 0 0;display:grid;gap:4px;justify-items:start}.tf-anlagen legend{padding:0 4px}.tf-anlagen .check{min-height:32px;margin:0}
+.tf-karten{display:grid;gap:12px;margin-bottom:10px}.tf-karte{border:1px solid var(--linie);border-radius:8px;padding:10px 12px 12px}.tf-karte.allein{border:0;padding:0}.tf-karte .raster{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tf-kopf{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}.tf-erledigt{margin:8px 0 0}.tf-fremd p{margin:0}
+.tf-dazu{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin:10px 0 0;padding:8px 12px;border-radius:8px;background:var(--blau-h)}.tf-dazu span{min-width:0}
+.ta{display:block}.ta.erledigt{text-decoration:line-through}
+.tz-titel{margin:16px 0 4px}.raster.tz-zeit{grid-template-columns:repeat(3,minmax(0,1fr))}.tz-zeit input{min-width:0}.tz-ende{margin-top:14px}.tz-plan>:first-child{margin-top:8px}.tz-plan p{margin:6px 0}.tz-plan{container-type:inline-size}.tz-az+.tz-hin{margin-top:8px}.tz-uhr{white-space:nowrap}
+.tz-kopf h3{margin:6px 0 0}.tz-kopf{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:10px 0 6px}.umschalter>.b.aktiv{background:var(--akzent-h);border-color:var(--akzent);color:var(--akzent);font-weight:600}
+.tz-tage,.tz-folge{list-style:none;margin:0 0 8px;padding:0}.tz-tage,.tz-folge:not(:empty){border-top:1px solid var(--linie)}
+.tz-tage>li{display:grid;grid-template-columns:minmax(7rem,1fr) 7.4rem auto 7.4rem 44px;align-items:center;gap:4px 8px;min-height:46px;padding:3px 0;border-bottom:1px solid var(--linie)}
+.tz-tage .check{white-space:nowrap;margin:0;align-self:stretch;display:flex;align-items:center;gap:8px}.tz-tage .frei .check,.tz-tage .grund{color:var(--mut)}.tz-tage .grund{grid-column:2/-1}
+.tz-tage input[type=time]{width:100%;min-width:0}.tz-tage .eigen input[type=time]{border-color:var(--blau);background:var(--blau-h)}.tz-zurueck{width:44px}
+.tz-hin{display:grid;gap:2px;font-size:.9rem}.tz-hin:empty{display:none}.tz-tage .tz-hin{grid-column:1/-1;padding:0 0 4px 28px}
+.tz-folge>li{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;padding:8px 0 10px;border-bottom:1px solid var(--linie)}.tz-folge .tz-zeit{grid-column:1/-1}
+.tz-gruppe{margin:0 0 8px;padding-left:1.4rem}.tz-gruppe [aria-current]{font-weight:600}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){#te-mehr,.tf-weg,.tf-dazu .b,.tf-anlagen .check,.tf-erledigt,.tz-folgeplus,.tz-folgeweg,.tz-az,.tz-zurueck,.tz-kopf .b{min-height:44px;min-width:44px}.tz-plan summary{min-height:44px;align-content:center}}
+@media (max-width:700px){.raster.tz-zeit{grid-template-columns:repeat(2,minmax(0,1fr))}.tz-zeit>.zuw{grid-column:1/-1}.tf-karte .raster{grid-template-columns:minmax(0,1fr)}
+  .tz-tage>li{grid-template-columns:7.1rem minmax(0,1fr) auto minmax(0,1fr) 44px;gap:4px 6px;min-height:52px}.tz-tage .tz-hin{padding-left:0}
+  .tz-tage input[type=time]{min-height:44px;padding-inline:4px;text-align:center}.tz-tage input[type=time]::-webkit-calendar-picker-indicator{display:none}}
+/* schmales Fenster oder große Schrift: Tag in der ersten, Uhrzeiten in der zweiten Zeile */
+@container (max-width:20.5rem){.tz-tage>li{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 44px}.tz-tage>li>.check{grid-column:1/-1}.tz-tage>li>.check:has(+.grund){grid-column:1/3}.tz-tage>li>.grund{grid-column:3/-1;text-align:right}}
+.raster.raster>.zuw.ohne-haupt{align-self:start;align-content:start}
+.zuw.ohne-haupt>span{margin-bottom:-3px}
+/* Befunde der Oberfläche (30.12.2026) */
+table.liste:not(.karten) td.ganz{white-space:nowrap}
+@media (max-width:400px){.za-schritt .heute-kette{white-space:normal}}
+[aria-invalid=true]{border-color:var(--rot)!important;box-shadow:0 0 0 1px var(--rot)}

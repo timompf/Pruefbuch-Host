@@ -105,7 +105,6 @@ export function doppelteAdr(M) {
   const n = new Map(); for (const m of M || []) { const a = hatAdresse(m) ? String(m.adr || '').trim().toLowerCase() : ''; if (a) n.set(a, (n.get(a) || 0) + 1); }
   return new Set([...n].filter(([, c]) => c > 1).map(([a]) => a));
 }
-export const BESCHRIFTUNG = { aus: 'keine', nr: 'MG/Nr.', alles: 'MG/Nr. und Notiz' };
 /** Schalter der Beschriftung im Plan und der Spalten der Gerätelisten (Liste 13.12.2026) */
 export const ZEIGEN = [['nr', 'MG/Nr.'], ['typ', 'Meldertyp'], ['notiz', 'Notiz'], ['adr', 'Adresse/SN']];
 /** Beschriftung eines Markers. modus: Schalter { nr, typ, notiz, adr } oder (bis 1.12.1) 'aus' | 'nr' | 'alles' mit o.adr.

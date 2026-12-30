@@ -19,10 +19,12 @@ function bauen() {
 }
 /** Beschriftung: Name des Reiters; liegt er im Auftrag in einem anderen Schritt, der Name dieses Schritts (sonst hieße es links und rechts „Mängel“) */
 const name = n => {
+  if (n.eintrag.dataset.name) return n.eintrag.dataset.name;      // Pfeil der Wahl oben
   const g = n.leiste.classList.contains('auftragsnav') && n.eintrag.closest('.an-gruppe');
-  return text(g && !g.classList.contains('hier') ? g.querySelector('.al-name') : n.eintrag.querySelector('.ein-name') || n.eintrag);
+  const anl = g && g.closest('.an-anlage'), wechselt = anl && !anl.classList.contains('hier') ? anl.dataset.kurz : '';      // andere Anlage desselben Auftrags: ihre Kennung zuerst
+  return (wechselt ? wechselt + ': ' : '') + text(g && !g.classList.contains('hier') ? g.querySelector('.al-name') : n.eintrag.querySelector('.ein-name') || n.eintrag);
 };
-const text = e => (e?.textContent || '').replace(/\s+\d+$/, '').replace(/^\d+\.\s*/, '').replace(/\s*·.*$/, '').trim();
+const text = e => (e?.textContent || '').replace(/\s+\d+$/, '').replace(/^\d+\.\s*/, '').replace(/\s*(·.*|✓)$/, '').trim();
 const tastatur = () => { const a = document.activeElement; return !!a && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea, select, [contenteditable]') && !a.closest('#wechsel'); };
 
 /** Leiste neu bestimmen und beschriften */

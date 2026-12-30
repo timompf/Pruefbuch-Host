@@ -3,7 +3,273 @@
 Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste Version oben.
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
-## Unveröffentlicht
+## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
+
+**Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.
+
+Vor und nach dem Aktualisieren wichtig:
+- **Neue Passwörter brauchen 12 Zeichen.** Bestehende gelten weiter.
+- **Beim Umzug des Servers** auch `daten/mail.schluessel` mitnehmen; ohne die Datei gibt jeder sein Mail-Kennwort neu ein.
+- **Gelöschtes:** In der ersten Nacht kommt auch früher Gelöschtes ins Archiv. Endgültig gelöscht wird nur nach Bestätigung durch einen Administrator.
+- **Serverprotokoll:** Anmeldungen, die älter als 90 Tage sind, und andere Einträge, die älter als 2 Jahre sind, löscht der Server in der ersten Nacht. Wer sie länger braucht, stellt noch am Tag der Aktualisierung unter „Aufbewahrung“ eine längere Frist ein oder speichert sie im Serverprotokoll als CSV.
+- **Einstellungen › Server & Sicherung** hat sieben Seiten: Zustand, Sicherung, Papierkorb, Archiv, Aufbewahrung, Mail-Postfach, Serverprotokoll.
+
+- **Wartungsfelder: Datum in einer Zeile.** Das Datum im Feld („30.12.“) bricht nicht mehr um – in der Übersicht (Tabelle, Karten am Handy, Liste „Nebeneinander“) und auf Kunden- und Objektseite. In der Liste „Nebeneinander“ wird die Beschriftung („Mai–Aug“, „1. Halbjahr“) nicht mehr gekürzt. Die Ziffern im Datum sind gleich breit, jedes Datum braucht also denselben Platz; die Felder sind nie schmaler als ihr Inhalt und in jeder Zeile gleich breit, ob ein Datum darin steht oder nicht. In den Karten stehen Mängel und Aufträge weiter in jeder Karte an derselben Stelle (`web/app.css`, `tests/browser_wartungsfeld.py`, Plan `docs/superpowers/plans/2026-12-30-wartungsfeld-datum-plan.md`).
+
+- **PDF-Erzeugung am Server:** Der Wandler (Chrome, Edge, Chromium) bekommt das Dokument jetzt über eine eigene Adresse auf dem Server selbst, mit festen Regeln für die ganze Seite: Sie zeigt nur, was im Dokument steht, und lädt nichts nach. Das gilt auch für Protokolle im Mail-Anhang. Der Wandler fragt dabei nicht mehr im Internet nach eigenen Aktualisierungen (`lib/pdfwandler.py`).
+- **Behoben – Text in Dokument-PDFs:** Stand in einem Dokument Text wie „data =5“ oder „action = Reset“, fehlte er in der PDF. Jetzt bleibt er stehen (`lib/pdfwandler.py`).
+- Tests: `tests/server_test_pdf_laden.py`.
+
+- **Gerät (Laptop, App) – nur die eigene Oberfläche:** Das Servicebuch auf dem Gerät antwortet einer Webseite nur noch, wenn sie seine eigene Oberfläche ist. Andere Seiten im selben Browser bekommen von `/api` und `/geraet` keine Antwort. Abgleich mit der App, Bluetooth und Installation sind nicht betroffen (`server.py`).
+- **„Gerät leeren und neu koppeln“:** Geleert wird erst, wenn der Server den Kopplungscode angenommen hat. Bei einem Tippfehler im Code oder nicht erreichbarem Server bleibt alles auf dem Gerät, auch noch nicht gesendete Arbeit (`lib/kopplung.py`).
+
+- **Abgleichsdatei – Dateien wie beim Hochladen:** Für Fotos und Dateien aus einer Abgleichsdatei gelten jetzt dieselben Regeln wie beim Hochladen: nur an Anlagen, die der einlesende Benutzer sieht; Firmenvorlagen nur vom Administrator; Größe und Logo-Regeln. Abgelehnte oder beschädigte Dateien stehen mit Grund in der Meldung, der Rest wird übernommen (`server.py`).
+- **Einträge an Aufträgen und Vorgängen:** Wer nur bestimmte Anlagen sieht, kann Notizen, Mängel und Ähnliches nur an Aufträge und Vorgänge hängen, die er sieht (`server.py`).
+- **Behoben – falsch aufgebaute Felder:** Schickte ein Gerät einen Verweis (Anlage, Auftrag, Vorgang …) in falscher Form oder sehr tief geschachtelte Daten, meldete der Server einen internen Fehler und verwarf das ganze Paket. Jetzt wird nur dieser Eintrag abgelehnt, die übrigen kommen an (`server.py`).
+- Tests: `tests/server_test_eingaben.py`.
+
+- **Anmeldung nach Fehlversuchen:** Die Wartezeit steigt nach je 5 Fehlversuchen (1, 5, 15, dann 60 Minuten) und wird auf der Anmeldeseite heruntergezählt. Ab 20 Fehlversuchen für ein Konto in 24 Stunden steht ein Hinweis bei den Administratoren in „Mein Bereich“. Ab 50 meldet sich dieses Konto nur noch an bekannten Browsern an, bis ein Administrator freigibt, längstens 24 Stunden. Gekoppelte Geräte gleichen immer weiter ab (`lib/anmeldeschutz.py`, `server.py`, `lib/kopplung.py`, `web/js/anmeldeschutz.js`).
+- **Hinweis nach der Anmeldung:** „Fehlversuche mit deinem Anmeldenamen“ mit Anzahl, Zeit und Adresse.
+- **Neue Passwörter ab 12 Zeichen**, ohne häufige Passwörter und ohne den eigenen Namen. Bestehende gelten weiter. Mit `"passwortregeln": "einfach"` in `einstellungen.json` gelten die bisherigen 8 Zeichen (`lib/passwortregeln.py`). Hilfe: „Anmelden: Passwort, Fehlversuche und Sperre“.
+- Tests: `tests/anmeldeschutz_test.py`, `tests/passwortregeln_test.py`, `tests/server_test_anmeldeschutz.py`, `tests/browser_anmeldeschutz.py`; Testserver laufen mit den einfachen Passwortregeln.
+- **Serverprotokoll:** „Serverprotokoll“ unter Einstellungen › Server & Sicherung ersetzt den bisherigen Verlauf und zeigt Anmeldungen, Konten und Rechte, Geräte, Einstellungen, Importe, Gelöschtes und den Server, bei Änderungen mit vorher und nachher. Filter nach Zeitraum, Bereich und Person, Suche ab 2 Zeichen, „Als CSV speichern“ (`lib/protokoll.py`, `server.py`, `lib/kopplung.py`, `web/js/serverprotokoll.js`, `web/js/einstellungen.js`).
+- **Aufbewahrung:** Anmeldungen 90 Tage, alles andere 2 Jahre; Administratoren stellen das unter „Aufbewahrung“ ein. **Nach dem Update löscht der Server in der ersten Nacht Anmeldeeinträge, die älter als 90 Tage sind.**
+- **Neues Recht „Serverprotokoll ansehen“:** mitgeliefert nur für Administratoren, einstellbar je Rolle und Konto (`web/js/rollenrechte.js`). Hilfe: „Serverprotokoll: wer hat was verwaltet?“ (`web/wiki.json`).
+- Gesendete Mails stehen im Protokoll mit Betreff und Anzahl der Empfänger; die Adressen stehen weiter im Versandnachweis der Anlage.
+- Tests: `tests/protokoll_test.py`, `tests/server_test_protokoll.py`, `tests/browser_serverprotokoll.py`.
+- **Anmeldung:** Fehlversuche werden an einer Stelle gezählt; das Entsperren per Fingerabdruck oder Gesicht zählt mit (`server.py`).
+- **Verbindungen:** Ungenutzte offene Verbindungen schließt der Server nach 30 Sekunden (einstellbar: `wartezeit_kopf` in `einstellungen.json`). Hochladen und Herunterladen großer Dateien über langsame Leitungen bleiben wie bisher möglich (`server.py`).
+- Tests: `tests/server_test_anmeldung.py`.
+
+- **Weniger Datenmenge beim Abgleich:** Der Server packt Antworten in Textform (gzip), wenn der Aufrufer das annimmt. App und Laptop holen ihre Daten jetzt gepackt, auch beim Abgleich untereinander über Bluetooth. Gemessen mit einem erfundenen Bestand (6 500 Anlagen): erstes Datenpaket 5,8 MB → 0,16 MB. Ältere Geräte bekommen die Antworten wie bisher (`server.py`, `lib/kopplung.py`, `lib/partner.py`).
+- **Oberfläche im Browser lädt schneller:** Dateien der Oberfläche werden gepackt übertragen und bei einem erneuten Aufruf nur noch geholt, wenn sie sich geändert haben. Gemessen: erster Aufruf 3,7 MB → 1,3 MB, erneuter Aufruf 3,7 MB → 0,03 MB (`server.py`).
+- Tests: `tests/server_test_datenmenge.py`.
+
+- **Notifier-Datenbank (.mdb) importieren:** Eine beschädigte oder unvollständige Access-Datei führt jetzt zur Meldung „Die Access-Datei ist beschädigt oder unvollständig …“ statt zu „Interner Fehler am Server“ (`lib/mdb.py`, `lib/importe.py`).
+- Tests: `tests/importe_mdb_test.py` liest erstmals eine (erfundene) Access-Datei und prüft 1 500 beschädigte Fassungen; Erzeuger `tests/helfer/mdb_beispiel.py`.
+
+- **Sicherung an einem zweiten Ablageort:** Unter Einstellungen › Server & Sicherung lässt sich ein Ordner auf einem anderen Laufwerk des Servers eintragen (zweite Festplatte, USB-Platte, eingebundenes Netzlaufwerk). Nach jeder Sicherung legt der Server dort alles ab, was eine Wiederherstellung braucht: die Sicherungen der Datenbank, alle Dateien (Pläne, Fotos, Dokumente) und das Zertifikat. Beim ersten Mal kopiert er alles, danach nur Neues. Am Server Gelöschtes bleibt dort noch 14 Tage. Die Seite zeigt den letzten Lauf; klappt die Ablage nicht oder ist sie älter als zwei Tage, steht eine Warnung dort und bei Konten mit dem Recht „Datensicherung“ in „Mein Bereich“ (`server.py`, `web/js/einstellungen.js`, `web/js/meinbereich.js`). Die Anleitung „Datensicherung und Wiederherstellen“ nennt die Schritte (`web/wiki.json`). Entwurf: `docs/superpowers/specs/2026-12-30-sicherung-zweiter-ort-design.md`. Tests: `tests/server_test_sicherung_ziel.py`, `tests/browser_sicherung_ziel.py`.
+- **Sicherung zurückgespielt – Geräte bleiben nicht mehr auf einem Stand, den der Server nicht kennt:** Wird der Datenordner aus einer Dateisicherung zurückgespielt (auch auf einem neuen Rechner), konnte ein Gerät bisher unbemerkt an seinem höheren Stand weitermachen: Es behielt Einträge, die der Server nicht mehr hatte, und bekam neue Einträge des Servers nicht. Jetzt nennen Geräte und Browser beim Senden und Holen ihren Stand; liegt die Datenbank dahinter, bekommt der Server eine neue Kennung und alle laden seinen Stand neu. Noch nicht Abgeglichenes eines Geräts bleibt und wird gesendet (`server.py`, `lib/kopplung.py`, `web/js/speicher.js`).
+- **Voller Speicher am Server:** Statt „Interner Fehler am Server“ steht da „Der Speicher dieses Rechners ist voll. Die Änderung wurde nicht gespeichert …“ (Fehler 507). Lesen geht weiter, die Datenbank bleibt heil (`server.py`).
+- **Server mit neuem Zertifikat:** Ein gekoppeltes Gerät zeigte bisher nur „nicht erreichbar“. Jetzt nennt es den Grund und den Weg: neu koppeln, die Daten bleiben (`lib/kopplung.py`).
+- **Anleitung „Datensicherung und Wiederherstellen“** im Wiki (`web/wiki.json`): was in die Sicherung gehört, die Schritte zum Zurückspielen und was danach gilt; Link „Hilfe“ unter Einstellungen › Server & Sicherung › Sicherung (`web/js/einstellungen.js`).
+- Das Hinterlegen des Geräteschlüssels am Server läuft nicht mehr gleichzeitig aus Anmeldung und Abgleich (`lib/kopplung.py`).
+- Tests: `tests/server_test_betrieb.py` (voller Speicher, Sicherung zurück mit und ohne `stand.json`, Zertifikat erneuert).
+
+- Tests zuverlässiger: `tests/browser_import.py` wartet auf laufende Abrufe, bevor die Technikerliste geleert wird (auf GitHub einmal rot); `tests/docker_start_test.py` läuft auch als Hintergrundauftrag einer Shell. Der Prüflauf holt den Zweignamen über eine Variable (`.github/workflows/tests.yml`).
+
+- **Doppelklick öffnet ein Fenster nur noch einmal:** Bei „Bearbeiten“ (Kunde, Objekt, Anlage), „＋ Ansprechpartner“, „Objekt verbinden“ und „＋ Auftrag“ lag nach einem Doppelklick dasselbe Fenster zweimal übereinander; wer beide bestätigte, legte den Eintrag doppelt an. Der zweite Klick eines Doppelklicks löst eine noch laufende Aktion nicht mehr erneut aus. Einzelne Klicks, die Tastatur und sofort wirkende Schaltflächen bleiben wie bisher (`web/js/app.js`).
+- Tests: `tests/browser_doppelklick.py`.
+
+### Abschlussprüfung der Oberfläche (30.12.2026)
+- **Eingabefelder heben sich deutlicher ab:** Der Rahmen aller Felder, Auswahllisten und Mehrfachfelder ist dunkler (mindestens 3 : 1 zur Umgebung, bisher 1,3 bis 1,6 : 1) – in allen Designs, hell und dunkel. Die Felder der Melder-Matrix bleiben, wie sie sind (`web/app.css`).
+- **Handy:** Die Auswahl „Status“ in der Übersicht des Auftrags ist 44 px hoch.
+- Befunde und offene Vorschläge (Tippflächen am Handy): `docs/befunde/2026-12-30-abschlusspruefung-oberflaeche.md`. Test: `tests/browser_feldrahmen.py`; `tests/browser_design_papier.py` erwartet die neue Linienfarbe des Designs „Papier“.
+
+- **Terminliste bei vielen Terminen schneller:** Die Seite „Termine“ zeigt wie Übersicht und Auftragsliste zuerst 100 Termine ab dem gewählten Datum; „weitere 100 anzeigen“ und „alle anzeigen“ holen den Rest. Ein anderer Filter beginnt wieder vorn (`web/js/app.js`). Test: `tests/browser_terminliste.py`.
+
+### Sitzungen am Server (30.12.2026)
+- **Der Server meldet selbst ab:** Gilt für ein Konto oder seine Rolle eine Vorgabe „Automatisch abmelden“, beendet der Server eine Anmeldung im Browser auch selbst, sobald sie so lange keinen Kontakt zum Server hatte – etwa nach geschlossenem Browser oder ausgeschaltetem Gerät. Bisher meldete nur die geöffnete Oberfläche ab, am Server galt die Anmeldung bis zu 30 Tage. Ohne Vorgabe bleibt es bei 30 Tagen.
+- **Gesperrt wird nichts:** Konto und Daten bleiben, neu anmelden genügt; nicht abgeglichene Eingaben bleiben auf dem Gerät. Gekoppelte Geräte (App, Laptop) gleichen unverändert weiter ab.
+- Zu beachten: Wer im Browser länger als die Vorgabe ohne Verbindung arbeitet, meldet sich nach der Rückkehr ins Netz neu an (`server.py`, Hinweis in `web/js/einstellungen.js`). Test: `tests/server_test_sitzung.py`.
+
+- **Allgemeines Mail-Postfach:** Der Administrator kann unter Einstellungen › Server & Sicherung ein allgemeines Postfach eintragen (Adresse, Ausgangsserver, Kennwort). Dann gehen alle Mails darüber hinaus, eigene Ausgangsserver der Benutzer ruhen und bleiben gespeichert. Ohne Eintrag sendet jeder über seinen eigenen Ausgangsserver, wie bisher. Jeder Benutzer gibt unter Mein Konto › E-Mail seine eigene Adresse an: Dorthin geht eine Blindkopie jeder Mail, die er versendet, und sie steht als Antwortadresse in der Mail. Der Sendedialog nennt Postfach und Blindkopie. Handy und Laptop senden dann über den Server, das Kennwort des Postfachs bleibt dort; ohne Verbindung zum Server wartet die Mail im Postausgang (`server.py`, `lib/kopplung.py`, `web/js/mail.js`, `web/js/einstellungen.js`). Entwurf: `docs/superpowers/specs/2026-12-30-mail-allgemeines-postfach-design.md`. Tests: `tests/server_test_mailpostfach.py`, `tests/browser_mailpostfach.py`.
+### Kennwort des Mail-Kontos am Server (30.12.2026)
+- **Verschlüsselt abgelegt:** Der Server legt das Kennwort des eigenen Ausgangsservers (Einstellungen › Mein Konto › E-Mail) verschlüsselt ab. Der Schlüssel liegt als eigene Datei im Datenordner (`daten/mail.schluessel`, nur für den Besitzer lesbar), nicht in der Datenbank und nicht in deren Sicherungen. Vorhandene Einträge bringt der Server beim ersten Start in das neue Format; an der Bedienung ändert sich nichts (`lib/mailgeheim.py`, `server.py`).
+- **Zu beachten beim Umzug:** Wer den Server auf einen anderen Rechner umzieht, nimmt `daten/mail.schluessel` mit. Fehlt die Datei, bleiben alle übrigen E-Mail-Einstellungen erhalten; jeder trägt nur sein Kennwort einmal neu ein, der Versand weist darauf hin. Gekoppelte Geräte (App, Laptop) sind nicht betroffen, dort ist die Tabelle wie bisher mit dem Schlüssel des Geräts verschlüsselt. Test: `tests/server_test_mailgeheim.py`.
+
+### Rechte am Datenordner unter Linux und macOS (30.12.2026)
+- **Nur für das eigene Konto:** Datenordner, Datenbank, Sicherungen, Protokoll, Zertifikat und die Einstellungsdatei gehören jetzt bei jeder Installationsart nur dem Konto, unter dem das Programm läuft – auch im entpackten ZIP-Ordner und auf dem Laptop, so wie bisher schon beim Linux-Dienst und in Docker. Einen bestehenden Datenordner stellt das Programm beim nächsten Start einmal um (`server.py`, `rechte_eng`).
+- **Zu beachten:** Liest ein anderes Konto den Datenordner (z. B. ein eigenes Sicherungsprogramm), läuft es künftig unter demselben Konto oder als Administrator; einen Unterordner, den man danach selbst freigibt, lässt das Programm so. Windows und die Android-App sind nicht betroffen. Test: `tests/server_test_dateirechte.py`.
+
+### Grenzen für Importdateien (30.12.2026)
+- **Import von Ereignisspeicher und Melderlisten am Server:** Eine Datei darf höchstens 100 MB groß sein (bisher 64 MB); XML-Dateien – Hekatron-Revisionsliste, die XML-Dateien im Notifier-Inspire-Export – höchstens 100 Ebenen tief verschachtelt sein und 2 000 000 Elemente haben. Was darüber liegt, weist der Import mit einer klaren Meldung ab. Die Grenzen sind an Anlagen mit 16 000 Meldern bemessen (Inspire-Export: rund 320 000 Elemente, 12 MB, 16 Ebenen) und lassen das Sechsfache zu; solche Exporte werden gelesen wie bisher (`lib/importe.py` `xml_wurzel`, `server.py`).
+- Messung: Revisionsliste mit 20 000 Einträgen unverändert 0,09 s; mit 150 000 Einträgen 0,8 s statt 0,6 s. Test: `tests/importe_grenzen_test.py`.
+
+- **Bauabläufe: fremde Bausteine mit Prüfsumme.** Jede GitHub-Aktion steht mit der vollen Kennung ihres Standes in den Bauabläufen (Version als Kommentar dahinter), das Docker-Grundabbild mit seinem sha256-Wert (`.github/workflows/*.yml`, `Dockerfile`). Neue Stände schlägt Dependabot als Pull Request vor (`.github/dependabot.yml`). Für Benutzer ändert sich nichts. Regel in `MITARBEIT.md` und `docs/VORGABEN.md`, Test `tests/lieferkette_test.mjs`.
+### Prüfregeln: Lebensdauer der Melder in der Auslieferung (30.12.2026)
+- **Linienförmige Rauchmelder ohne Austauschfrist:** Die mitgelieferte Liste unter Einstellungen › Kataloge › Prüfregeln nennt 8 Jahre nur noch für optische Rauchmelder (ORM), Mehrkriterienmelder (O/T) und Ansaugrauchmelder (RAS). Der linienförmige Rauchmelder (LRM) ist entfallen: DIN 14675-1, Abschnitt 11.5.3, nennt die Fristen für automatische punktförmige Melder (Vorgabe des Auftraggebers, Quelle: Merkblatt 33019 von ZVEI und BHE). Für LRM entstehen damit keine Hinweise „Meldertausch fällig“ mehr, solange an der Meldegruppe keine eigene Frist steht (`web/js/fach.js`).
+- **Zu beachten:** Eine bereits gespeicherte Liste bleibt, wie sie ist; dort lässt sich die Zeile „LRM“ von Hand entfernen. Tests: `tests/fach_test.mjs`, `tests/browser_v151.py` (Zahl der mitgelieferten Zeilen 3 statt 4).
+
+### Schaltflächen im Text (30.12.2026)
+- **Gleichmäßige Zeilen:** Schaltflächen in einem Satz (z. B. „Karte“, „Zum Vorgang“, „Foto des Zettels“, „Beleg ansehen“) sind nicht mehr höher als die Textzeile. Am Handy bleibt die Fläche zum Antippen gleich groß.
+- **Eigene Zeile:** Stehen mehrere Aktionen im Hinweis (interner Auftrag, Mail-Empfänger) oder ist es die wichtigste (Kopplungscode, „Mithören beenden“), stehen sie jetzt unter dem Text.
+- **Untereinander in einer Spalte:** „Öffnen“ bei Terminen ohne Datum, Dateien eines Schritts, Verlauf im Wiki, Wechsel im Notdienst.
+- **Plan, Blockschaltbild und Dokument:** Eine lange Überschrift bricht neben „← Zurück“ um statt darunter.
+- „Hilfe“ und die Schritte in der Auftragsübersicht sind leichter zu treffen, die Zeilen bleiben gleich hoch.
+- Tests: Der Rundgang durch alle Seiten meldet Schaltflächen, die höher als ihre Textzeile sind (`tests/layout_pruefer.py`, `tests/browser_knopf_im_text.py`).
+- Dateien: `web/app.css` und die Seiten unter `web/js` (u. a. `anlage.js`, `auftragsblatt.js`, `kern.js`, `mail.js`, `listen.js`, `notdienstseite.js`, `phasenteile.js`, `planeditor.js`, `dokumenteditor.js`, `pruefung.js`, `wiki.js`).
+
+### Neue Version laden: Fortschritt, Fortsetzen, wahre Ursache (30.12.2026)
+- **Sofort sichtbar:** Nach dem Tippen auf „Laden“ stehen Balken und Menge da („18,2 von 43,8 MB geladen“), im Popup, in „Mein Bereich“ und unter Einstellungen › Geräte & Abgleich. Solange geladen wird, gibt es keinen zweiten Knopf „Laden“. Ein Tippen geht auch dann nicht verloren, wenn das Gerät gerade selbst nach Updates sucht.
+- **Verbindung weg:** Das Laden geht dort weiter, wo es aufgehört hat, erst nach Sekunden, dann von selbst nach 5 bis 60 Minuten oder sofort mit „Weiterladen“. Geprüft wird immer die ganze Datei; passt sie nicht, wird sie gelöscht.
+- **Ursache statt „GitHub ist nicht erreichbar“:** kein Internet, zu langsam, falsche Uhrzeit oder Filter im Netz, Begrenzung oder Störung bei GitHub, zu wenig Speicher.
+- Dateien: `lib/aktualisierung.py`, `lib/geraetupdate.py`, `server.py`, `web/js/updates.js`, `web/app.css`, `web/wiki.json`. Tests: `tests/aktualisierung_test.py`, `tests/geraetupdate_test.py`, `tests/browser_update.py`
+
+### Neue Version: Popup bei jedem Start (30.12.2026)
+- Steht eine neue Version bereit, erscheint sie **bei jedem Start als Popup**, zusätzlich zur Karte in „Mein Bereich“: in der App und am Laptop für alle, im Browser am Server für Administratoren mit dem Recht „Datensicherung“. Von dort geht es direkt weiter, z. B. „Jetzt installieren“; „Später“ schließt es bis zum nächsten Start.
+- In der App zählt als Start auch, wenn sie nach mehr als einer halben Stunde wieder geöffnet wird.
+- Dateien: `web/js/updates.js`, `web/js/app.js`, `web/wiki.json`, `docs/VORGABEN.md`. Test: `browser_update`.
+
+- **Neu – Abgleich im Hintergrund (Android-App):** Ist die App im Hintergrund geöffnet oder das Handy gesperrt, gleicht sie etwa alle 15 Minuten ab. Nicht, wenn sie geschlossen oder niemand angemeldet ist. Dafür wird kein Schlüssel und kein Passwort gespeichert; das automatische Abmelden gilt auch im Hintergrund. Schalter und Zeit des letzten Laufs unter Einstellungen › Geräte & Abgleich › Abgleich. Braucht die gleichzeitige Version von pruefbuch-android (`lib/kopplung.py`, `web/js/hintergrund.js` neu, `web/js/einstellungen.js`, `web/js/app.js`, `web/sw.js`, `web/wiki.json`, Tests `hintergrund_test.py`, `browser_hintergrund.py`).
+- **Abgebrochener Vollabgleich:** Reißt die Verbindung ab, während ein Gerät nach geänderter Freigabe alles neu lädt, holt der nächste Abgleich das vollständig nach (`lib/kopplung.py`).
+- **Automatisches Abmelden** greift bei der Rückkehr in die App oder zum Browser sofort (`web/js/app.js`).
+- **App geschlossen heißt abgemeldet:** Beim Schließen der Android-App verschließt sie die Daten; nach jedem Neustart des Gerätedienstes ist eine neue Anmeldung nötig (`lib/kopplung.py`, `server.py`).
+
+### „Server & Sicherung“ in sieben Seiten aufgeteilt (30.12.2026)
+- **Je Seite ein Thema:** Zustand (mit Updates), Sicherung, Papierkorb, Archiv, Aufbewahrung, Mail-Postfach und Serverprotokoll statt einer langen Seite. Die sechs Punkte der Einstellungen bleiben, alte Links führen weiter ans Ziel.
+- **Aufbewahrung:** alle Fristen für Papierkorb, Archiv und endgültiges Löschen stehen beieinander.
+- Der Hinweis in „Mein Bereich“ führt direkt ins Archiv.
+- **Behoben – Anhänge:** „Zur Liste“, „Zum Plan“ und „Zum Schaltbild“ reagierten gleich nach dem Auswerten manchmal nicht, wenn eine ältere Abfrage verspätet ankam (`web/js/anhaengeui.js`, Test `browser_anhaenge`).
+- **Behoben:** Auf einem gekoppelten Gerät erschien „Server & Sicherung“ und zeigte nur eine Fehlermeldung. Der Punkt steht jetzt nur noch am Server.
+- Dateien: `web/js/einstellungen.js`, `web/js/speicherui.js`, `web/js/archivui.js`, `web/js/updates.js`, `web/app.css`, `web/wiki.json`, `server.py`; Tests `browser_einstellungen`, `browser_archiv`, `browser_geraetespeicher`, `browser_layout`
+
+### Archiv für Gelöschtes, endgültig löschen nach Bestätigung (30.12.2026)
+- **Papierkorb für alles:** Unter „Server & Sicherung › Papierkorb“ stehen jetzt alle gelöschten Einträge, auch Termine, Aufträge, Lieferscheine und Kunden. Nach der Frist kommen sie **ins Archiv**, statt endgültig zu verschwinden. Auch früher Gelöschtes kommt mit dem Update ins Archiv.
+- **Archiv** nur für Administratoren: suchen, wiederherstellen, exportieren, Löschsperre setzen. Handys und Laptops verlieren den Inhalt beim nächsten Abgleich.
+- **Aufbewahrung nach Gesetz:** Protokolle 10, Lieferscheine, Stunden und Material 8, Aufträge und Schriftverkehr 6 Jahre, alles andere 1 Jahr. Länger ist wählbar, kürzer als vorgeschrieben nicht.
+- **Endgültig löschen nur nach Bestätigung:** Ist eine Frist abgelaufen, schlägt das Programm die Löschung vor, höchstens einmal im Monat in „Mein Bereich“. Der Administrator wählt Gruppen und Tag (empfohlen in 30 Tagen) und kann bis dahin zurücknehmen. Danach bringen weder Geräte noch Importe oder eine zurückgespielte Sicherung die Einträge zurück.
+- **Export als ZIP** mit Übersicht, Tabelle, allen Angaben und Dateien im Original, auf Wunsch mit Kennwort.
+- **Vorzeitig löschen** mit Grund, nur ohne gesetzliche Frist. „Endgültig löschen“ im Papierkorb entfällt dafür.
+- Nachweise gesendeter Mails werden nach 6 Jahren zur Löschung vorgeschlagen, erledigte Konflikte verschwinden nach 90 Tagen.
+- **Hilfe:** neuer Artikel „Archiv und endgültiges Löschen“.
+- Dateien: `lib/archiv.py`, `lib/archivdienst.py`, `lib/archivexport.py`, `lib/zipkennwort.py`, `web/js/archivui.js` (neu), `server.py`, `web/js/speicherui.js`, `web/js/loeschen.js`, `web/js/einstellungen.js`, `web/js/meinbereich.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`; Tests `archiv_test`, `server_test_archiv`, `browser_archiv`
+
+### Löschen im laufenden Auftrag, Papierkorb, Speicher auf dem Gerät (30.12.2026)
+- **Anhänge und Dokumente löschen,** solange der Auftrag läuft, auch fertige Protokolle. Nach dem Abschluss löscht niemand mehr etwas, auch nicht der Administrator.
+- **Löschung beantragen:** Wer fremde Einträge nicht selbst löschen darf, stellt einen Antrag. Der Projektleiter des Auftrags oder wer den Eintrag hochgeladen hat, bestätigt oder lehnt ab. Anträge stehen im Auftrag und in „Mein Bereich“.
+- **Papierkorb** im Auftrag und unter „Server & Sicherung“: wiederherstellen bis zum Ablauf der Frist (7 bis 180 Tage, mitgeliefert 30).
+- **Nötige Protokolle:** Wurde ein fertiges Protokoll gelöscht, steht es im Abschluss unter „Für den Abschluss nötig“ mit „Neu erstellen“. Vorher lässt sich der Auftrag nicht abschließen.
+- **Dateien vom Gerät entfernen:** App und Laptop entfernen lange nicht geöffnete Dateien, nur bei sich. Beim Öffnen laden sie neu. Nicht Hochgeladenes und Dateien laufender Aufträge bleiben. Mitgeliefert: App 30 Tage, Laptop nie.
+- **Einstellbar:** Löschrecht je Rolle und Konto, Frist des Papierkorbs, Gerätespeicher als Vorgabe für alle, je Konto und je Gerät, dazu „Jetzt aufräumen …“ mit Vorschau.
+- **Hilfe:** zwei neue Artikel, „Anhänge und Dokumente löschen, Papierkorb“ und „Speicherplatz auf dem Gerät“.
+- **Oberfläche geprüft:** Nach einem Fenster aus „⋯“ steht der Fokus wieder dort; Fehlermeldungen sind im dunklen Modus lesbar (`web/js/kern.js`, Bericht `docs/befunde/2026-12-30-loeschen-oberflaeche.md`).
+- **Zuerst den Server aktualisieren,** danach App und Laptops.
+- Dateien: `web/js/loeschregeln.js`, `web/js/loeschen.js`, `web/js/speicherui.js`, `lib/loeschen.py`, `lib/geraetespeicher.py` (neu), `server.py`, `lib/kopplung.py`, `web/js/fach.js`, `web/js/rollenrechte.js`, `web/js/anhaengeui.js`, `web/js/phasenteile.js`, `web/js/anlage.js`, `web/js/auftrag.js`, `web/js/dokumenteditor.js`, `web/js/kette.js`, `web/js/abschlussauftrag.js`, `web/js/meinbereich.js`, `web/js/einstellungen.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `LIES MICH.txt`; Tests `server_test_loeschen`, `loeschregeln_test`, `geraetespeicher_test`, `browser_loeschen`, `browser_geraetespeicher`
+
+### Anhänge zentral im Auftrag (30.12.2026)
+- **Neuer Punkt „Anhänge“** im Auftrag, direkt unter „Notizen“: alle Dateien und Fotos des Auftrags und seiner Schritte an einer Stelle, mit Filter und Anzahl in der Leiste.
+- **Beim Hochladen gleich festlegen:** Anlage, Schritt, Art (Foto, Plan, Blockschaltbild, Verzeichnisse, Datei der Zentrale, Prüfbericht …) und ob die Datei **ausgewertet** wird. Mehrere Dateien in einem Zug, auch hineingezogen oder mit der Kamera; die Art wird aus dem Namen vorgeschlagen.
+- **Auswerten:** Plan → „Pläne“ mit gelesenen Nummern, BuildWatch-Datei → änderbares Blockschaltbild, Meldegruppen- und Lautsprecherverzeichnis → Vorschau zum Übernehmen, Datei der Zentrale → „Import & Zentrale“. Übernommen wird nur nach Bestätigung, bei laufendem Vorgang in dessen Entwurf. Lässt sich jederzeit nachholen.
+- **Nachträglich ändern:** Art, Anlage, Schritt und Notiz einer Datei; gilt auch auf App und Laptop.
+- „Dokumente“ eines Schritts öffnet dasselbe Fenster mit vorgewähltem Schritt.
+- **Aufklappmenüs „⋯“** öffnen am unteren Bildschirmrand nach oben und liegen nicht mehr unter der Fußleiste (`web/js/leiste.js`). **Statistik:** Spaltenköpfe zum Sortieren sind am Handy leichter zu treffen.
+- **Behoben – App:** Dateien ließen sich in der Android-App nicht öffnen, weil die Sicherheitsregel der Seite das Lesen sperrte (`web/js/anlage.js`).
+- **Zuerst den Server aktualisieren:** Ein älterer Server legt die neuen Arten als „Sonstiges“ ab.
+- Dateien: `web/js/anhaenge.js`, `web/js/anhaengeui.js`, `web/js/anhangauswertung.js` (neu), `web/js/auftrag.js`, `web/js/auftragsnav.js`, `web/js/phasen.js`, `web/js/phasenteile.js`, `web/js/speicher.js`, `web/js/planeditor.js`, `web/js/lautsprecherui.js`, `web/js/importe.js`, `web/js/importzentrale.js`, `web/js/dokumenteditor.js`, `web/js/anlage.js`, `web/js/kern.js`, `web/app.css`, `web/wiki.json`, `server.py`, `lib/kopplung.py`, `lib/partner.py`; Tests `anhaenge_test`, `server_test_anhaenge`, `browser_anhaenge`.
+
+### Pläne und Dokumente zoomen, bewegen, Hinweis beim Laden (30.12.2026)
+- **Plan aus der Melder-Matrix:** zoomen und bewegen, in der App mit einem und zwei Fingern, am PC mit Maus und Mausrad. Das Fenster zeigt zuerst den ganzen Plan; „Zum Melder“ bzw. „Zum Messpunkt“ holt ihn groß in die Mitte.
+- **Gleiche Bedienung in allen Ansichten:** Plan-Editor, Blockschaltbild (auch im fertigen Dokument), Protokolle, Dokumentvorschau, Fotos und Bilddateien.
+- **Fotos und Bilddateien** öffnen in einem Fenster statt in einem neuen Tab. **In der App** öffnen sich jetzt auch PDF und andere Dateien; bisher geschah nichts.
+- **Hinweis statt kaputtem Bild:** Ist ein Plan noch nicht auf dem Gerät, steht dort der Grund: wird geladen, keine Verbindung, noch nicht übertragen, zu groß für Bluetooth, fehlt auf dem Server, beschädigt. Der Plan erscheint von selbst, sobald er da ist; „Erneut versuchen“ geht jederzeit.
+- **Zuerst den Server aktualisieren:** Ein älterer Server nennt den Grund nicht, dann heißt es nur „konnte nicht geladen werden“.
+- Dateien: `web/js/zoomflaeche.js`, `web/js/dokzoom.js`, `web/js/dateifenster.js`, `web/js/bildladen.js`, `web/js/ladehinweis.js` (neu), `web/js/planpopup.js`, `web/js/planeditor.js`, `web/js/bsbeditor.js`, `web/js/anlage.js`, `web/js/phasenteile.js`, `web/js/auftragsbuch.js`, `web/js/dokumenteditor.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `server.py`, `lib/kopplung.py`.
+
+### Abschluss einer Inbetriebnahme beim Projektleiter anfragen (30.12.2026)
+- **Abschluss anfragen:** Monteure schließen eine Inbetriebnahme nicht selbst ab, sondern fragen den Abschluss an. Das Fenster nennt den Projektleiter und die offenen Punkte; sind welche offen, ist ein Hinweis Pflicht (`web/js/abschlussanfrageui.js`, `web/js/ibn.js`).
+- **Warten:** Der Schritt heißt „Abschluss angefragt“ und ist für Monteure und Techniker gesperrt, die Zeit vor Ort endet. „Anfrage zurückziehen“ gibt ihn wieder frei (`web/js/abschlussanfrage.js`, `web/js/kette.js`, `web/js/vorortui.js`).
+- **Entscheiden:** Die Anfrage steht beim Projektleiter des Auftrags in „Mein Bereich“, ohne Projektleiter bei allen Projektleitern. Er ergänzt, schließt ab oder gibt mit Bemerkung zurück. Als Vertretung darf jeder andere Projektleiter entscheiden (`web/js/meinbereich.js`).
+- **Einstellbar:** Einstellungen › Benutzer & Rechte › Rechte, Zeile „Inbetriebnahme abschließen“: „selbst“ oder „auf Anfrage“, je Rolle und je Konto. Mitgeliefert: Monteur auf Anfrage, Techniker selbst (`web/js/einstellungen.js`, `web/js/rollenrechte.js`, `server.py`).
+- **Ohne Verbindung:** Die Anfrage wird beim nächsten Abgleich gesendet. Kommt eine Rücknahme erst nach dem Abschluss an, gilt der Abschluss, und „Mein Bereich“ weist darauf hin (`server.py`).
+- **Zuerst den Server aktualisieren**, danach App und Laptops.
+
+### Inbetriebnahme unterbrechen und wieder aufnehmen (30.12.2026)
+- **Abgebrochenes fortsetzen:** Eine abgebrochene Inbetriebnahme, ein Meldertausch oder eine Anlagenänderung lässt sich mit allen Eingaben wieder aufnehmen: auf der Seite des Vorgangs, unter Anlage › Prüfungen oder beim Starten. Abbruch und Wiederaufnahme bleiben mit Name, Zeit und Grund stehen. Geht es gerade nicht (anderer Vorgang läuft, Auftrag abgeschlossen), steht der Grund am Knopf. Wartung und Inspektion bleiben endgültig abgebrochen (`web/js/wiederaufnahme.js`, `web/js/wiederaufnahmeui.js`, `server.py`).
+- **Eindeutige Rückfrage:** „Inbetriebnahme abbrechen?“ bietet „Weiter bearbeiten“, „Später fortsetzen“ und „Inbetriebnahme abbrechen“ mit je einer Zeile zur Folge. „Später fortsetzen“ steht auch im Menü „⋯“ (`web/js/ibn.js`).
+- **Behoben:** Ein abgebrochener Schritt mit erfasster Zeit stand im Auftrag als „läuft“ oder „fertig“, eine abgebrochene Anlagenänderung hieß „abgeschlossen“ (`web/js/kette.js`, `web/js/ibn.js`).
+- **App und Laptop ohne Verbindung:** Wer dort fortsetzt und fertig wird, dessen Abschluss nimmt der Server auch an, wenn an der Anlage inzwischen etwas anderes läuft (`lib/kopplung.py`). Lehnt der Server ein Fortsetzen ab, schließt sich der dafür geöffnete interne Auftrag wieder (`server.py`).
+- **Hauptknopf der Anlage:** Ein abgebrochener Schritt heißt „fortsetzen“ statt „beginnen“; eine abgebrochene Wartung gilt nicht mehr als nächster Schritt (`web/js/startknopf.js`, `web/js/anlage.js`).
+- **Oberfläche geprüft (PC, Handy, dunkel):** Titel im Kopf eines Schritts wird nicht mehr im Wort umbrochen, „läuft“ ist überall blau, der Anlagentyp steht nicht mehr doppelt im Titel, größere Klickflächen in der Statistik. Bericht und offene Vorschläge: `docs/befunde/2026-12-30-oberflaeche.md`.
+- **Zuerst den Server aktualisieren:** Ein älterer Server lehnt das Fortsetzen ab.
+
+### Mehrere Anlagen je Auftrag (30.12.2026)
+- **Schon beim Anlegen:** „Auftrag anlegen“ und „Auftrag bearbeiten“ haben „＋ Weitere Anlage“. Bisher ließ sich dort nur eine Anlage wählen. Anlagen desselben Objekts und Kunden stehen im Suchfenster oben, auch ohne Wartungsvertrag.
+- **Schritte je Anlage:** Bei mehreren Anlagen wird je Schritt angehakt, für welche er gilt; jede Anlage bekommt ihren eigenen Schritt. „Als Nächstes“ und Abschluss nennen die Anlage dazu.
+- **Anlagen deutlich getrennt:** In der Leiste links ist jede Anlage eine eigene obere Ebene mit ihren Schritten darunter, „1 von 3 fertig“ und „＋“ für einen Schritt an dieser Anlage. Ein Klick auf den Namen klappt sie auf und zu, das Gerät merkt sich den Zustand. Was für den ganzen Auftrag gilt (Arbeiten, Dokumentation, Abschluss), steht davor und danach. Am Handy genauso; die Zeile oben und „‹ ›“ nennen die Anlage.
+- **Übersicht:** je Anlage eine Karte mit Technikern, „＋ Schritt“ und ihren Schritten, danach „Ganzer Auftrag“. Mit nur einer Anlage bleibt alles wie bisher.
+- **Namen der Schritte:** Gleiche Schritte werden je Anlage gezählt. In Listen und Filtern steht die Anlagennummer dabei („Übergabe an den Betreiber · 4712“ statt „Übergabe an den Betreiber 2“).
+- **Handy, Barrierefreiheit:** Links zu Schritten und Anlagen im Auftrag in Daumengröße, Tabellen und Überschriften mit vollständigen Angaben für Vorlesehilfen.
+- **„＋ Anlage“ ist in der Übersicht des Auftrags immer sichtbar.** Bei nur einer Anlage lag der Knopf im zugeklappten Bereich „Auftragsdaten“. Ab zwei Anlagen hat jede „＋ Schritt“.
+- **Behoben:** Den Knopf „＋ Anlage“ sahen auch Konten, die Aufträge nicht ändern dürfen; der Server lehnte die Änderung dann ab. Geplante Schritte bleiben bei ihrer Anlage, wenn eine weitere dazukommt, und entfallen, wenn ihre Anlage aus dem Auftrag genommen wird.
+- Dateien: `web/js/anlage.js`, `web/js/schritte.js`, `web/js/auftragsbuch.js`, `web/js/auftrag.js`, `web/js/auftragsnav.js`, `web/js/kette.js`, `web/js/suchwahl.js`, `web/js/ablaufleiste.js`, `web/js/phasen.js`, `web/js/fach.js`, `web/js/tasten.js`, `web/js/notizenui.js`, `web/js/termine.js`, `web/js/phasenteile.js`, `web/app.css`, `web/wiki.json`; Test `tests/browser_mehrere_anlagen.py`.
+
+### Vorgänge: ein Aufbau für alle Arten und auf jedem Weg (30.12.2026)
+- **Plan, Blockschaltbild und Dokument** öffnen im selben Aufbau wie der Schritt, aus dem sie kommen: Leiste und Titel des Auftrags, darunter der Kopf des Schritts. Der Abschnitt der Herkunft bleibt markiert, „← Zurück“ führt wie bisher zurück. Gilt auch für Meldertausch, Anlagenänderung, Wartung und Inspektion, laufend und abgeschlossen (`web/js/app.js`, `web/js/auftrag.js`, `web/js/rahmen.js`).
+- **Offene Punkte stehen in der Leiste:** „Prüfpunkte · 72 offen“, „Angaben · 2 offen“, erledigt „✓“. Sie zählen beim Ausfüllen mit (`web/js/auftragsnav.js`, `web/js/ibn.js`).
+- **Lesezugriff:** In laufenden Vorgängen fehlen die Knöpfe zum Ändern (z. B. „Alle offenen: Geprüft“, „Abschließen“, Unterschriften), Felder sind gesperrt, auch in der Inbetriebnahme (`web/js/kern.js`, `web/js/matrixmenue.js`).
+- **Ältere Vorgänge ohne Auftrag** haben dieselbe Leiste und denselben Kopf, „Abbrechen“ liegt dort jetzt unter „⋯“.
+- Der erste Abschnitt heißt auch in der Überschrift „Angaben“ statt „Übersicht“.
+- **Wartung und Inspektion:** Die Prüfschritte wählst du oben, wie die Prüfpunkte der Inbetriebnahme: „3/6 Melderprüfung · 48 offen“, „‹ ›“ und Fortschritt. Die dritte Spalte entfällt, die Melder-Matrix hat mehr Platz (`web/js/pruefung.js`).
+- **Offene Punkte in der Leiste** auch bei Wartung, Inspektion und Aufschaltung (`web/js/auftrag.js`).
+- **Gleiche Reihenfolge bei allen Vorgängen:** oben, was zu tun ist (Mängel und Bericht gehören dazu), unter dem Strich nur Pläne und Dokumente. Bei der Anlagenänderung standen „Anlage“ und „Abschluss“ darunter (`web/js/phasen.js`).
+- **Handy, „‹ ›“ unten:** geht jetzt durch jeden Prüfschritt und jeden Abschnitt der Prüfpunkte, statt sie zu überspringen (`web/js/wischen.js`). Bei großer Schrift passt „Bauliche Änderungen“ in die Breite.
+- **Handy:** aufklappbare Zeilen und sortierbare Spaltenköpfe in Daumengröße (`web/app.css`). Textblöcke im Dokument haben Namen für Vorlesehilfen (`web/js/dokumenteditor.js`).
+
+- **Klarere Namen in der Leiste:** In Inbetriebnahme, Meldertausch und Anlagenänderung heißt „Anlage“ jetzt „Anlagendaten erfassen“ und „Melder“ jetzt „Melder prüfen“. Hinweise und Hilfe nennen die neuen Namen (`web/js/phasen.js`, `web/js/ibn.js`, `web/wiki.json`).
+
+### Import überschreibt keine eigenen Angaben mehr (30.12.2026)
+- **Behoben – Ringe aus Hekatron-Teilnehmerdaten (XML):** Waren die Melder schon angelegt, kamen Ring und Text nicht in die Meldermatrix. Zeilen ohne erkannten Meldertyp fielen still weg, und im Vorgang ging der Ring beim Abschluss verloren. Der Import füllt jetzt leere Ringe und Texte vorhandener Gruppen, an der Anlage und im Vorgang (`web/js/melderimport.js`, `web/js/importe.js`, `web/js/entwurf.js`, `web/js/integralxml.js`).
+- **Steuerungen in drei Schritten übernehmen:** Zuordnen, Unterschiede, Übernehmen. Je Feld stehen deine Angabe und die der Datei nebeneinander, deine ist vorgewählt. Was die Datei nicht kennt, bleibt stehen. Vor dem Übernehmen zeigt eine Liste, was sich ändert (`web/js/steuerimport.js`, `web/js/steuerimportui.js`, `web/js/sgkarte.js`, `web/js/steuergruppen.js`, `web/js/anlage.js`, `web/js/ibnanlage.js`).
+- **Eigene Karte „Steuerungen“** in „Import & Zentrale“ (`web/js/importzentrale.js`).
+- **Abweichende Angaben wählst du selbst:** Bei Meldegruppen, Zentralen, Baugruppen, Netzteilen und Geräten steht je Zeile der Haken „aus der Datei“. Ohne Haken bleibt deine Angabe (`web/js/importabgleich.js`).
+- **Stand vor dem Import zurückholen:** Unter „Bisherige Importe“ für die letzten drei Importe. Was danach geändert wurde, bleibt (`web/js/importstand.js`, `web/js/importverlauf.js`).
+- **Statt „Alle vorhandenen Meldegruppen ersetzen“:** „Meldegruppen entfernen, die nicht in der Datei stehen“. Die übrigen Gruppen behalten ihre Angaben.
+- **Eigene Namen und Arten** im offenen Vorschlag bleiben beim nächsten Import erhalten.
+- **Oberfläche geprüft:** Vorschau der Melder am Handy als Karten, damit der Bestand sichtbar ist; Karten in „Import & Zentrale“ ohne Leerflächen; Felder für Vorlesehilfen benannt; Tippflächen in der Statistik am Handy 44 px (`web/app.css`). Bericht: `docs/befunde/2026-12-30-import.md`.
+- Hilfe „Anlagendaten importieren“ angepasst (`web/wiki.json`).
+
+### Vorschlagslisten einheitlich, keine Popups des Browsers mehr (30.12.2026)
+- **Eine Vorschlagsliste für alle Felder:** Techniker, Hersteller, Typ, Rolle, Leitung, Mailempfänger, Prüfergebnis und alle weiteren Felder mit Vorschlägen zeigen dieselbe Liste, genau unter dem Feld und so breit wie das Feld. Ein Klick zeigt alle Einträge, Tippen grenzt ein („tech tom“ findet „Tom Tech“), der heutige Wert trägt einen Haken. Freie Eingabe bleibt möglich.
+- **Tastatur:** ↓ öffnet die Liste (in Tabellen Alt + ↓), Enter übernimmt den markierten Eintrag, Esc schließt nur die Liste. Bleibt genau ein Eintrag übrig, ist er schon markiert.
+- **Auswahlfelder** in Fenstern und Formularen haben am PC dieselbe Form (Chrome und Edge). Am Handy bleibt die Auswahl des Systems.
+- **Behoben – „Alle Kundenkarten“ und „Adressen verwalten“:** Chrome blendet beim Tippen keine eigenen Vorschläge mehr über Such- und Eingabefelder. Anmeldung und Kennwörter arbeiten weiter mit Kennwortverwaltern.
+- **Datenschutz:** Chrome merkt sich Eingaben aus den Feldern (z. B. Kundennamen) nicht mehr in seinem Verlauf. Früher Gemerktes löscht Chrome über „Browserdaten löschen“ › „Autofill-Formulardaten“.
+- Dateien: `web/js/feldliste.js`, `web/js/vorschlagsliste.js`, `web/js/ausfuellen.js` (neu), `web/js/kern.js`, `web/js/geraetetabelle.js`, `web/app.css`; Tests `vorschlagsliste_test`, `browser_vorschlagslisten`.
+
+### Termine und Aufträge verknüpfen (30.12.2026)
+- **Ein Termin, mehrere Arbeiten:** Ein Termin gehört zu einem Objekt, wählt dort eine oder mehrere Anlagen und nennt je Arbeit Art, Anlage und auf Wunsch den Auftrag. So stehen z. B. eine Instandsetzung aus einem Auftrag und eine Wartung am selben Tag in einem Termin.
+- **Der Auftrag zeigt nur Eigenes:** Auftrag, Auftragsblatt und Abschluss nennen nur die Arbeiten, die mit dem Auftrag verknüpft sind; andere Arbeiten, Anlagen und die Notiz des Termins stehen dort nicht. Kalender, Terminliste und „Mein Bereich“ zeigen den ganzen Termin, die Anlage ihre Arbeiten.
+- **Verknüpfen und lösen:** „Termin verknüpfen“ im Auftrag nimmt einen vorhandenen Termin beim selben Objekt, „Lösen“ trennt ihn wieder. Steht am gewählten Tag schon ein Termin beim Objekt, bietet das Fenster „Dazu nehmen“ an.
+- **Ein Termin-Fenster an allen Stellen,** je nach Stelle vorausgefüllt: Auftrag, Schritt, Anlage, Objekt (neuer Knopf ＋ an der Kachel „Nächster Termin“), Kalender und Terminliste.
+- **Erledigt je Arbeit:** Der Abschluss eines Auftrags, Schritts oder einer Wartung hakt nur die eigenen Arbeiten ab. Der Termin ist erledigt, wenn es alle Arbeiten sind.
+- **Rückfrage beim Verschieben aus dem Auftrag,** wenn am selben Termin noch anderes hängt.
+- **Eine Wiederholung** hat genau eine Arbeit; sie gibt es jetzt auch außerhalb des Auftrags. Die Art im Auftrag kommt aus der Liste der Terminarten.
+- **Alle Geräte aktualisieren:** Ältere App-Stände zeigen von einem Termin nur die erste Arbeit.
+- Dateien: `web/js/arbeiten.js` (neu), `web/js/terminfenster.js` (neu), `lib/termine.py` (neu), `server.py`, `web/js/termine.js`, `web/js/terminzeit.js`, `web/js/terminarten.js`, `web/js/fach.js`, `web/js/speicher.js`, `web/js/app.js`, `web/js/listen.js` und die übrigen Seiten mit Terminen; Tests `tests/arbeiten_test.mjs`, `tests/server_test_termine.py`, `tests/browser_termine_verknuepfen.py`.
+
+### Pflichtfelder und „optional“ im ganzen Programm (30.12.2026)
+- **Drei Stufen in allen Fenstern:** `*` heißt: muss ausgefüllt werden. Ohne Zusatz: sollte ausgefüllt werden, z. B. Akkudaten, Hersteller, Seriennummer; Speichern geht auch ohne. „optional“ steht nur noch an Nebensächlichem wie Bemerkung, Kürzel oder Foto. „leer: …“ sagt, was ein leeres Feld bedeutet, z. B. „leer: Kunde der Anlage“.
+- **Auftrag:** Stand und Grund des Besuches sind Pflicht. Der Grund ist nach der Auftragsart vorbelegt. Ohne Techniker fragt das Programm nach, weil der Auftrag dann bei niemandem im Kalender steht.
+- **Neu Pflicht** (meist vorbelegt): Mangelart, „Festgestellt von“ und „Abgestellt von“; Meldertyp einer Meldegruppe; Typ eines Übertragungsgeräts; Techniker beim neuen Einsatz; „Was wird geändert?“ bei der Anlagenänderung; Titel und Art eines Dokuments; Anschrift einer weiteren Adresse; Gerät bei der Anfrage eines Kopplungscodes; Einheit einer neuen Position.
+- **Ältere Einträge** ohne diese Angaben lassen sich weiter bearbeiten; das Feld zeigt „fehlt noch“.
+- Dateien: `web/js/optional.js` (neu), `web/js/kern.js`, `web/js/anlage.js`, `web/js/vorbelegung.js`, `web/js/zuweisungui.js` und die übrigen Fenster; Tests `tests/optional_test.mjs`, `tests/browser_pflichtfelder.py`.
+
+### Termine über mehrere Tage, Uhrzeit von–bis, Folgetermine (30.12.2026)
+- **Mehrere Tage:** Jeder Termin kann einen letzten Tag haben. Das Fenster zeigt jeden Tag mit der Arbeitszeit aus den Einstellungen; Wochenenden und Feiertage sind abgewählt. Tage und Uhrzeiten lassen sich einzeln anpassen, „Alle Tage“ nimmt freie Tage dazu.
+- **Uhrzeit von–bis** bei allen Terminen, auch an der Anlage und ohne Anlage.
+- **Folgetermine** beim selben Kunden mit Abstand, in einem Schritt angelegt. In den Listen steht „Termin 2 von 3“.
+- **Rückfrage, bevor etwas entfällt:** Wählt man eine Wiederholung oder eine Abwesenheit, nennt das Fenster vor dem Speichern, welche eingetragenen Tage und Folgetermine dabei wegfallen (`web/js/terminzeit.js`).
+- **Hinweis bei Überschneidung** mit einem anderen Termin oder einer Abwesenheit des Technikers.
+- **Termine aus Aufträgen im Kalender aller betroffenen Techniker:** Ein Termin kann mehrere Techniker haben. Im Auftrag sind die der Anlage vorbelegt, sonst die des Auftrags; ohne Eintrag gilt der Termin für sie alle. Wechselt die Zuweisung, ziehen offene Termine ab heute mit. Auch Termine aus Anforderungen eines Einsatzes gehören zum Auftrag. Kalender: Filter „Nur meine Termine“ (`web/js/zuweisung.js`, `web/js/zuweisungui.js`, `web/js/terminzeit.js`, `server.py`).
+- **Laufende Termine** gelten bis zu ihrem letzten Tag als kommend: in Kalender, Listen, „Mein Bereich“, Auftrag, Kunde, Objekt und Anlage, bei fälligen Wartungen und bei den Anlagen, die ein Gerät bekommt.
+- Der gewählte Knopf der Umschalter („nach Datum“, „nach Schritt“) ist jetzt hervorgehoben.
+- **Alle Geräte aktualisieren:** Ältere App-Stände kennen den letzten Tag an der Anlage und im Auftrag nicht. Wird ein mehrtägiger Termin dort verlegt, bleibt der letzte Tag stehen.
+- Anleitung „Termine planen“ (Link „Hilfe“ im Fenster).
+- Dateien: `web/js/terminplan.js` (neu), `web/js/terminzeit.js` (neu), `web/js/terminarten.js`, `web/js/fach.js`, `web/js/angaben.js`, `web/js/app.js`, `web/js/termine.js`, `web/js/listen.js`, `web/js/meinbereich.js`, `web/js/meinliste.js`, `web/js/anlage.js`, `web/js/objekt.js`, `web/js/kunde.js`, `web/js/auftrag.js`, `web/js/auftragsblatt.js`, `web/js/phasenteile.js`, `web/js/einsatz.js`, `web/js/kern.js`, `server.py`, `web/app.css`, `web/sw.js`, `web/wiki.json`.
+
+### Oberfläche einheitlicher und am Handy besser lesbar (30.12.2026)
+- **Stand eines Schritts überall gleich:** geplant (grau), läuft (blau), pausiert (gelb), fertig (grün) – jetzt auch in den Listen der Einsätze, Prüfungen und Inbetriebnahmen, an der Anlage und im Auftragsbuch (`web/js/schrittstand.js`).
+- **Kopf eines Schritts am Handy kürzer:** Die Zeile mit dem Titel des Auftrags entfällt im Schritt. Die Auftragsnummer steht neben dem Namen des Schritts in der Leiste „Abschnitte“, „▶ Zeit“ neben „Notizen“. Titel, Frist und „dringend“ stehen auf der Seite des Auftrags. Am PC ändert sich nichts.
+- **„Hilfe“ steht immer an derselben Stelle:** rechts neben der Überschrift, in Fenstern neben dem Titel.
+- **Schmale Handys:** Auftragsliste und Notizen passen ohne seitliches Schieben auf den Bildschirm; lange Wörter in Karten werden getrennt.
+- **Vorgänge:** Auftragsnummer und Techniker bleiben in einer Zeile; eine leere Liste nennt ihre Art („Keine Aufschaltungen.“).
+- **„Als Nächstes“:** Aufgaben haben einen Haken zum Abhaken.
+- **Leiste im Auftrag:** Der rote Strich steht am linken Rand der Zeile. **Planeditor:** Die Knöpfe der Ebenen sind so breit wie ihr Name.
+- **Notdienst:** Antippen oder Darüberfahren zeigt den Namen des Feiertags. **Kataloge:** „＋ Eigener Anlagentyp“ steht rechts oben.
+- **Tastatur und Vorlesen:** Das Hauptmenü nennt den aktiven Punkt, der Fokus springt nach dem Wechsel in den Inhalt; ein fehlendes Pflichtfeld ist als fehlerhaft gekennzeichnet, bis etwas eingetragen ist.
+- Dateien: `web/app.css`, `web/js/app.js`, `web/js/kern.js`, `web/js/einsatz.js`, `web/js/anlage.js`, `web/js/auftrag.js`, `web/js/auftragsnav.js`, `web/js/auftragsbuch.js`, `web/js/phasenteile.js`, `web/js/notdienstseite.js`, `web/js/notdienstplan.js`, `web/js/katalogeditor.js`; Test: `tests/browser_befunde.py`.
+- **Aufräumen: 13 unbenutzte Programmteile entfernt.** Für Benutzer ändert sich nichts. Entfernt, weil sie nirgends mehr aufgerufen werden (Programm, Tests, App, alle offenen Pull Requests geprüft): `auftragBuch`, `phasenBuch` (`web/js/auftragsbuch.js`), `nachweisZurueck` (`buchung.js`), `docxLesen`, `docxFuellen` samt Hilfen (`dateien.js`; Word liest und füllt `word.js`), `ckVorgabeE` (`einsatz.js`), `klaerungFall` (`klaerungsansicht.js`), `BESCHRIFTUNG` (`plaene.js`), `zumPlan` (`planeditor.js`), `matrixDrucken` (`protokoll.js`; die Steuermatrix druckt das Dokument „Steuermatrix“), `stammListe` (`rollenrechte.js`), `codesLesen` (`scan.js`), `MAX_TECHNIKER` (`zuweisung.js`; die Grenze prüft der Server). **Zurückholen:** diesen Pull Request auf GitHub mit „Revert“ zurücknehmen, der bisherige Code bleibt im Verlauf. Neu: `tests/unbenutzt_test.mjs` meldet, was ein Modul nach außen gibt und niemand verwendet.
 
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 

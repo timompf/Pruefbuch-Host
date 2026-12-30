@@ -295,6 +295,13 @@ try:
         hoch("gross.jpg", 3 * 1024 * 1024, None, "fpart3", "app", TA)
         st = jetzt(U, "app", TA)
         pruefe(st["partner"].get("fehler") == "" and not zeilen(U, "laptop", "SELECT 1 FROM g_dateien WHERE id='fpart3'"), "grosse_datei_wartet", st.get("partner"))
+        # Anhang einem Schritt zuordnen (30.12.2026): läuft in beide Richtungen
+        req(U.url("app"), "/api/dateien?anlage=a1&id=fpart5&name=mg.csv&kat=Meldegruppenverzeichnis&bezug=auftrag:au1", None, TA, roh=b"MG;Text"); jetzt(U, "app", TA)
+        liste5 = lambda wer, tok: [f["id"] for f in req(U.url(wer), "/api/dateien?bezuege=vorgang:e1", None, tok)[1]["liste"]]
+        s1 = req(U.url("app"), "/api/dateien/fpart5", {"bezug": "vorgang:e1"}, TA, methode="PUT")[0]; jetzt(U, "app", TA)
+        pruefe(s1 == 200 and liste5("laptop", TL) == ["fpart5"], "Anhang in der App zugeordnet → am Laptop", (s1, liste5("laptop", TL)))
+        s1 = req(U.url("laptop"), "/api/dateien/fpart5", {"bezug": "auftrag:au1"}, TL, methode="PUT")[0]; jetzt(U, "app", TA)
+        pruefe(s1 == 200 and liste5("app", TA) == [], "Anhang am Laptop zugeordnet → in der App", (s1, liste5("app", TA)))
         # Löschen läuft rüber
         s, x = req(U.url("app"), "/api/dateien/fpart1", None, TA, methode="DELETE")
         jetzt(U, "app", TA)

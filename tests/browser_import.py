@@ -457,6 +457,7 @@ def a_fix1(ctx, st):
     # Technikerliste kommt nach dem Planen: beim nächsten Zeichnen neu geplant, keine falschen „kein Benutzer“-Warnungen
     pg = oeffnen(ctx, p)
     pg.route("**/api/techniker", lambda r: r.abort())      # seit 29.12.2026 lädt jeder Abgleich die Liste neu: ohne Antwort bleibt sie hier leer
+    pg.wait_for_load_state("networkidle")                  # ein schon laufender Abruf der Liste soll fertig sein, bevor sie geleert wird (sonst käme sie gleich wieder)
     pg.evaluate("async () => { const F = await import('/js/fach.js'); window.__t = F.technikerListe(); F.technikerSetzen([]); }")
     pg.locator("#ki-datei").set_input_files(p); pg.wait_for_timeout(500)
     pruef("kein Benutzer" in pg.locator("table.k-imp").inner_text(), "ohne Technikerliste: Warnung „kein Benutzer“ (Ausgangslage)")

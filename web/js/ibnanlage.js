@@ -1,10 +1,10 @@
-// BMA Servicebuch – Reiter „Anlage“ der Inbetriebnahme (seit 1.7.0, Spec 1.3): Melder, Meldegruppen, Netzteile, Steuerungen, Bereiche,
+// BMA Servicebuch – Reiter „Anlagendaten erfassen“ der Inbetriebnahme (seit 1.7.0, Spec 1.3): Melder, Meldegruppen, Netzteile, Steuerungen, Bereiche,
 // Gerätelisten und Geräte (mit Typ, bis 14.12.2026 „zusätzliche Komponenten“) werden als Entwurf in der IBN angelegt und gehen erst beim Abschluss in die Anlage über.
 // Der Bestand der Anlage ist gesperrt; Bestandsmelder lassen sich in die IBN holen (Umbau/Versetzen) oder als getauscht kennzeichnen.
 // Speicherung fein: je Meldegruppe ein Feld eg_<mg>, je Listeneintrag ein Feld el_<liste>_<id> (zwei Geräte überschreiben sich nicht).
 import * as SMU from './steuermatrixui.js';
 import { A, UI, $, $$, esc, escz, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, jetztIso, uid } from './kern.js';
-import { anleitungA, anleitungLink } from './wiki.js';
+import { anleitungLink } from './wiki.js';
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as E from './entwurf.js';
@@ -30,6 +30,8 @@ import * as GTB from './geraetetabelle.js';
 import * as LU from './lautsprecherui.js';
 import * as LS from './lautsprecher.js';
 import { importZentraleAnsicht } from './importzentrale.js';
+import * as SI from './steuerimport.js';
+import * as IV from './importverlauf.js';
 
 let PID = '';
 const MOD = { reiter: '' };
@@ -75,8 +77,8 @@ export function ibnAnlageAnsicht(el, pid) {
   const akt = R.some(x => x[0] === MOD.reiter) ? MOD.reiter : mt && t.melder ? 'mg' : R[0][0];   // Vorgabe Timon 29.12.2026: zuerst die Geräte der Anlage; der Meldertausch beginnt bei den Meldern
   const weiter = R[R.findIndex(x => x[0] === akt) + 1];
   const anzahl = k => k === 'mg' ? G.length : k === 'steuermatrix' ? SMU.zuordnungenVon(a, p).length : LI.some(x => x[0] === k) ? listeEntwurf(p, k, a).filter(x => !x.entfernen).length : 0;   // 29.12.2026: wo ist schon etwas erfasst?
-  el.innerHTML = `<h2>Anlage <small class="mut">Entwurf der Inbetriebnahme</small></h2>
-    <p class="mut">Alles hier liegt im Entwurf und geht erst beim <b>Abschluss</b> in die Anlage. ${anleitungA('bedienung-inbetriebnahme')}</p>${melderHinweis(p, a)}
+  el.innerHTML = `<h2>Anlage <small class="mut">Entwurf der Inbetriebnahme</small></h2>${anleitungLink('bedienung-inbetriebnahme')}
+    <p class="mut">Alles hier liegt im Entwurf und geht erst beim <b>Abschluss</b> in die Anlage.</p>${melderHinweis(p, a)}
     <nav class="unterreiter" id="ia-reiter">${R.map(([k, n]) => `<a href="javascript:void 0" data-a="iaReiter" data-r="${esc(k)}"${anzahl(k) ? ` data-zahl="${anzahl(k)}"` : ''} class="${k === akt ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</nav><div id="ia-inhalt"></div>${weiter ? `<p class="ia-weiter"><button class="b" data-a="iaReiter" data-r="${esc(weiter[0])}">Weiter: ${esc(weiter[1])} →</button></p>` : ''}`;
   const c = $('#ia-inhalt', el);
   if (akt === 'import') importZentraleAnsicht(c, { art: 'pruefung', id: pid });
@@ -100,7 +102,7 @@ export function ibnAnlageAnsicht(el, pid) {
   } else {
     const [k, titel, FL] = LI.find(x => x[0] === akt), L = listeEntwurf(p, k, a), o = { key: p.id, stand: standMarke, bearb: x => standKnopf(k, x), klasse: x => x.entfernen ? 'sl-weg' : '', knoepfe: x => AL.MIT_MEHREREN.includes(k) && !x.entfernen ? `<button class="b klein" data-a="iaKopie" data-l="${k}" data-id="${esc(x.id)}">Kopieren</button>` : '' };
     const ls = LU.istLinien(k), LL = ls ? L.filter(x => !x.entfernen) : []; if (ls) Object.assign(o, LU.optionen());
-    c.innerHTML = `${k === 'steuer' ? vorschlagKarte(p, true) : ''}<div class="titelzeile"><h3>${esc(titel)}</h3>${k === 'geraeteliste' ? geraeteKnoepfe : kopfKnoepfe(k, ls ? LU.knoepfe('pruefung:' + p.id, LL, true) : k === 'steuer' && L.filter(x => SA.istUebertragung(x) && !x.entfernen).length > 1 ? '<button class="b" data-a="ueZusammen">Übertragungen zusammenführen</button>' : '')}</div>${k === 'geraeteliste' ? anleitungLink('bedienung-geraete') : ''}${ls ? LU.summe(LL) : ''}
+    c.innerHTML = `${k === 'steuer' ? vorschlagKarte(p, true) : ''}<div class="titelzeile"><h3>${esc(titel)}</h3>${k === 'geraeteliste' ? anleitungLink('bedienung-geraete') : LU.istLinien(k) ? anleitungLink('bedienung-lautsprecherverzeichnis') : ''}${k === 'geraeteliste' ? geraeteKnoepfe : kopfKnoepfe(k, ls ? LU.knoepfe('pruefung:' + p.id, LL, true) : k === 'steuer' && L.filter(x => SA.istUebertragung(x) && !x.entfernen).length > 1 ? '<button class="b" data-a="ueZusammen">Übertragungen zusammenführen</button>' : '')}</div>${ls ? LU.summe(LL) : ''}
       ${k === 'geraeteliste' ? glTabelle(L, { ...o, ...geraeteOpt(p, a) }) : !L.length ? '<p class="leer">Noch keine Einträge.</p>' : k === 'steuer' ? steuerUebersicht(p, a, L) : k === 'netz' ? AL.netzListe(L, { ...o, geraete: listeEntwurf(p, 'geraeteliste', a) }) : AL.seitenListe(L, F.typInfo(a.typ).felder.filter(f => f.bereich === k.slice(1)), k, o)}`;
   }
 }
@@ -169,8 +171,8 @@ A.iaHolen = async () => {   // Rückmeldung 13.12.2026: Gruppen antippen, Melder
   const G = Object.values(w0.gruppen).filter(g => g.bestand).map(g => ({ mg: g.mg, text: g.text }));
   if (!G.length) { toast('Die Anlage hat noch keine Meldegruppen im Bestand.'); return; }
   const ok = await dialog('In Inbetriebnahme holen', `<p class="mut">Für Bestandsmelder, die umgebaut oder versetzt werden. Einen Tausch kennzeichnest du gesondert.</p>
-    <div class="raster">${B.length ? felder([['bereich', 'Gruppen eines Bereichs wählen', 'wahl', { werte: B.map(b => [b.id, b.name]), breit: true }]]) : ''}
-    ${gruppenWahlHtml(G, [], { bereiche: Object.fromEntries(B.map(b => [b.id, b.mg])) })}
+    <div class="raster">${B.length ? felder([['bereich', 'Gruppen eines Bereichs wählen', 'wahl', { optional: 'nur Auswahlhilfe', werte: B.map(b => [b.id, b.name]), breit: true }]]) : ''}
+    ${gruppenWahlHtml(G, [], { pflicht: true, bereiche: Object.fromEntries(B.map(b => [b.id, b.mg])) })}
     <fieldset class="feld breit ih-melder"><legend>Melder</legend>
       <label class="check"><input type="radio" name="ih-melder" value="alle" checked> alle Melder der gewählten Gruppen</label>
       <div class="ih-nur"><label class="check"><input type="radio" name="ih-melder" value="nur"> nur Melder Nr.</label><span class="gw-vb"><label>von <input id="ih-von" inputmode="numeric" maxlength="3" disabled></label><label>bis <input id="ih-bis" inputmode="numeric" maxlength="3" disabled></label></span></div></fieldset>
@@ -300,39 +302,35 @@ A.iaListeBearb = el => listeDialog(el.dataset.l, el.dataset.id);
 // zu Bestandsgruppe → ez_steuer_<id> (nur die Ergänzung), ignorieren → sgi. Ein Import ändert keine vorhandene Steuergruppe.
 // „Übernehmen“ an einem Gerät legt ein Gerät (el_geraeteliste_<id>) bzw. Netzteil (el_netz_<id>) an.
 // P2.4: Karte und Aktionen gemeinsam mit Anlagentechnik in sgkarte.js; hier das Ziel „Prüfung“ (Bestand gesperrt, Entwurfsfelder) und die Geräte-Vorschläge
-const ZIEL = () => ({ art: 'pruefung', id: PID, vorhandene: p => listeEntwurf(p, 'steuer', hol(p.anlage)), uebernehmen: ibnUebernehmen, ueGeraete: p => ueImEntwurf(p, hol(p.anlage)) });
+export const sgZiel = () => ({ art: 'pruefung', id: PID, vorhandene: p => listeEntwurf(p, 'steuer', hol(p.anlage)), uebernehmen: ibnUebernehmen, ueGeraete: p => ueImEntwurf(p, hol(p.anlage)) });
 function vorschlagKarte(p, mitGruppen) {
   const v = p.sgv; if (SK.sgLeer(v)) return '';
   const ger = (v.geraete || []).length ? `<div id="sg-geraete"><div class="titelzeile"><h4>Geräte aus dem Import</h4><button class="b mini" data-a="sgGeraeteWeg" title="alle Geräte-Vorschläge verwerfen">alle verwerfen</button></div><ul class="knopfspalte">${v.geraete.map(g => `<li><span>${esc(g.bez || '–')} <small class="mut">${esc(g.ziel === 'netz' ? 'Netzteile und Akkus' : katName(g) + (g.unterart ? ' · ' + g.unterart : ''))}${g.typ ? ' · ' + esc(g.typ) : ''}${g.akkutyp ? ' · Akku ' + esc(g.akkutyp) : ''}${g.bem ? ' · ' + escz(g.bem) : ''}</small></span>
       <span class="knopfreihe"><button class="b mini" data-a="sgGeraet" data-id="${esc(g.id)}">Übernehmen</button><button class="b mini" data-a="sgGeraetWeg" data-id="${esc(g.id)}" aria-label="Vorschlag ${esc(g.bez)} verwerfen" title="Vorschlag verwerfen">×</button></span></li>`).join('')}</ul></div>` : '';
-  return SK.sgKarte(ZIEL(), p, { arten: SD.artWahl(), mitGruppen, geraeteHtml: ger });
+  return SK.sgKarte(sgZiel(), p, { arten: SD.artWahl(), mitGruppen, geraeteHtml: ger });
 }
 const sgSpeichern = SK.sgSpeichern;
-function ibnUebernehmen(p) {
+function ibnUebernehmen(p, Z, W) {
   const a = hol(p.anlage), v = p.sgv; if (!v?.gruppen?.length) return;
-  const { H, zuordnung } = SK.sgAbgleich(ZIEL(), p), tn = v.tn || [], opt = { anzOrte: !!v.anzOrte };
   // P1.11 (Spec P1.6.2): Id neuer Gruppen aus den Mitgliedern (steuerId) – zwei Geräte, die offline denselben Vorschlag übernehmen, schreiben dasselbe Feld el_steuer_sg….
-  // belegt: Bestand und alle Entwurfsfelder (auch entfernte); bei Kollision mit anderen Mitgliedern _2, _3 (R1). Gruppen von Hand bzw. aus Geräten behalten ihre Id.
+  // belegt: Bestand und alle Entwurfsfelder; die Id einer vorhandenen Steuerung wird nie neu vergeben (30.12.2026), die einer entfernten schon.
   const belegt = new Map([...(a?.steuer || []), ...Object.entries(p).filter(([k, x]) => k.startsWith('el_steuer_') && x).map(([k, x]) => ({ ...x, id: k.slice(10) }))].filter(x => x && x.id != null).map(x => [String(x.id), x]));
-  const neueId = (g, tnk) => { const i = SG.steuerId(tnk, belegt); belegt.set(i, { tnk: tnk.join('\n') }); return i; };
-  const out = {}, zu = new Map(), ign = new Set((p.sgi || []).map(String)), matrix = (id, g) => { const m = SG.importZuordnung(id, g, tn); if (m) out['el_sm_' + m.id] = m.z; }; let nNeu = 0, nZu = 0;   // Auslöser aus der Datei (29.12.2026)
-  for (const g of v.gruppen) {
-    const z = zuordnung.find(x => x.vid === g.id) || { wahl: 'neu' };
-    if (z.wahl === 'ignorieren') { g.mitglieder.forEach(k => ign.add(String(k))); continue; }
-    if (z.wahl === 'zu') { const h = H.find(x => String(x.id) === z.ziel); if (h) { zu.set(z.ziel, SG.zuordnenAnwenden(zu.get(z.ziel) || h, g, tn, opt)); nZu++; if (!h.durch && !SMU.zuordnungenVon(a, p).some(m => (m.steuer || []).includes(h.id))) matrix(h.id, g); continue; } }
-    const [e] = SG.freigeben([g], tn, neueId).filter(x => x.anz > 0); if (e) { out[`el_steuer_${e.id}`] = e; nNeu++; matrix(e.id, g); }
-  }
-  for (const [id, e] of zu) {
+  const M = IV.beginne(PID), H = listeEntwurf(p, 'steuer', a).filter(x => x?.id != null), tn = v.tn || [], { neu, geaendert, ignoriert } = SI.umsetzen(v, H, Z, W, belegt);
+  const out = {}, matrix = (id, g) => { const m = SG.importZuordnung(id, g, tn); if (m && !p['el_sm_' + m.id]) out['el_sm_' + m.id] = m.z; };   // Auslöser aus der Datei (29.12.2026)
+  for (const [e, g] of neu) { out[`el_steuer_${e.id}`] = e; matrix(e.id, g); }
+  for (const [id, [h, e, g]] of geaendert) {
+    if (!h.durch && !SMU.zuordnungenVon(a, p).some(m => (m.steuer || []).includes(h.id))) matrix(h.id, g);
     const ent = p[`el_steuer_${id}`];
-    if (ent && !ent.weg) { const { entwurf, bestand, ergaenzt, ...x } = e; out[`el_steuer_${id}`] = x; continue; }   // Gruppe im Entwurf: dasselbe Feld, ergänzt
-    // Gruppe im Bestand (gesperrt): nur die Ergänzung ez_steuer_<id> = { tnk, anz?, orte? }, beim Abschluss nach Id in a.steuer (listenUebernahme)
-    const b = (a?.steuer || []).find(x => String(x.id) === id), basis = b || {}, ez = SG.ergaenzungAus(basis, e);
+    if (ent && !ent.weg) { const { entwurf, bestand, ergaenzt, geaendert: _, ...x } = e; out[`el_steuer_${id}`] = { ...(ent.ersetzt ? { ersetzt: true } : {}), ...x }; continue; }   // im Entwurf: dasselbe Feld
+    // Bestand (gesperrt): nur die Ergänzung ez_steuer_<id> = { tnk, setzen: { feld: [alt, neu] } }, beim Abschluss nach Id in a.steuer (listenUebernahme)
+    const basis = (a?.steuer || []).find(x => String(x.id) === id) || {}, ez = SI.ergaenzung(basis, e);
     if (ez) out[`ez_steuer_${id}`] = { ...ez, name: String(basis.gruppe || '') };   // name nur für den Hinweis beim Abschluss, falls die Gruppe inzwischen gelöscht ist
   }
-  if (ign.size !== (p.sgi || []).length) out.sgi = [...ign];
+  if (ignoriert.length) out.sgi = [...new Set([...(p.sgi || []).map(String), ...ignoriert])];
   out.sgv = (v.geraete || []).length ? { ...v, gruppen: [], zuordnung: [] } : null;
   speichere('pruefung', PID, out);
-  toast([nNeu ? `${mehrzahl(nNeu, 'Steuergruppe', 'Steuergruppen')} im Entwurf angelegt` : '', nZu ? `${mehrzahl(nZu, 'Gruppe', 'Gruppen')} einer vorhandenen Steuergruppe zugeordnet` : ''].filter(Boolean).join(' · ') || 'Vorschlag übernommen.'); UI.neuZeichnen();
+  const text = SI.ergebnisText(neu.length, geaendert.size); M.ende({ art: 'pruefung', dateien: v.dateien || [], was: `Steuerungen: ${text}` });
+  toast(`Steuerungen im Entwurf: ${text}.`); UI.neuZeichnen();
 }
 /** Akku-Hersteller und Kapazität zu einem Akkutyp aus der Akkuliste */
 export function akkuVon(typ) {

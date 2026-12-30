@@ -17,9 +17,9 @@ post() { curl -fsSk --noproxy '*' -H 'Content-Type: application/json' ${3:+-H "A
 if [ "${BAUEN:-1}" = 1 ]; then dc build || nein "Bau"; ok "Image gebaut"; fi
 dc up -d --no-build || nein "Start"
 gesund || nein "Server wird nicht „healthy“"; ok "Server läuft (healthy)"
-post einrichten '{"name":"Anna Muster","login":"anna","passwort":"geheim-123"}' | grep -q token || nein "Administrator anlegen"; ok "Administrator angelegt"
+post einrichten '{"name":"Anna Muster","login":"anna","passwort":"Laterne-am-Kanal-7"}' | grep -q token || nein "Administrator anlegen"; ok "Administrator angelegt"
 curl -fsSk --noproxy '*' https://127.0.0.1:18443/api/status | grep -q version || nein "https"; ok "https auf dem zweiten Port"
-[ "$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"login":"anna","passwort":"geheim-123"}' http://127.0.0.1:18080/api/anmelden)" = 426 ] || nein "http nicht abgewiesen"; ok "Anmelden über http abgewiesen"
+[ "$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"login":"anna","passwort":"Laterne-am-Kanal-7"}' http://127.0.0.1:18080/api/anmelden)" = 426 ] || nein "http nicht abgewiesen"; ok "Anmelden über http abgewiesen"
 [ "$(docker run --rm -v "$T/daten:/d" --entrypoint find bma-servicebuch /d ! -user 1234 | wc -l)" = 0 ] || nein "Besitzer der Daten"; ok "Daten gehören PUID:PGID"
 u=$(docker exec "$N" sh -c 'for p in /proc/[0-9]*; do [ "$(tr "\0" " " < $p/cmdline 2>/dev/null)" = "python /app/docker/start.py server " ] && stat -c %u $p; done')
 [ "$u" = 1234 ] || nein "Server läuft nicht als PUID (sondern: $u)"; ok "Server läuft ohne root-Rechte"
@@ -32,7 +32,7 @@ PY
 ok "Protokoll als PDF, Ghostscript vorhanden"
 s=$(date +%s); dc stop || nein "Stopp"; d=$(( $(date +%s) - s )); [ $d -lt 10 ] && docker logs "$N" 2>&1 | grep -q "Server beendet" || nein "Stopp nicht geordnet ($d s)"; ok "Stopp geordnet nach $d s"
 dc down && dc up -d --no-build && gesund || nein "neuer Container"
-post anmelden '{"login":"anna","passwort":"geheim-123"}' | grep -q token || nein "Daten nach neuem Container weg"; ok "Daten bleiben beim Ersetzen des Containers"
+post anmelden '{"login":"anna","passwort":"Laterne-am-Kanal-7"}' | grep -q token || nein "Daten nach neuem Container weg"; ok "Daten bleiben beim Ersetzen des Containers"
 
 # Automatische Updates (docker/aktualisieren.sh): eigene Kopie des Programms, GitHub durch einen Ordner ersetzt, unterschrieben mit einem Wegwerf-Schlüssel
 dc down -t 5; Q=$PWD; mkdir "$T/prog"; git archive HEAD | tar -x -C "$T/prog"; cd "$T/prog"
@@ -45,10 +45,10 @@ update() { python3 "$Q/tests/docker_update.py" anbieten . "$1" $2 || nein "anbie
 sh docker/aktualisieren.sh && laeuft "$V1" || nein "ohne Wunsch"; ok "ohne Wunsch bleibt alles, wie es ist"
 update 99.1.0 kaputt && nein "kaputte Version als Erfolg gemeldet"
 gesund && laeuft "$V1" && grep -q "99.1.0 startete nicht" .update/stand.json && grep -q "\"$V1\"" server.py || { cat .update/stand.json; nein "kaputte Version nicht zurückgenommen"; }; ok "kaputte Version von selbst zurückgenommen"
-post anmelden '{"login":"anna","passwort":"geheim-123"}' | grep -q token || nein "Daten nach dem Zurückholen"; ok "Daten danach noch da"
+post anmelden '{"login":"anna","passwort":"Laterne-am-Kanal-7"}' | grep -q token || nein "Daten nach dem Zurückholen"; ok "Daten danach noch da"
 update 99.2.0 || nein "Update"
 laeuft 99.2.0 && grep -q '"ok"' .update/stand.json || { cat .update/stand.json; nein "neue Version läuft nicht"; }; ok "freigegebene Version selbst eingespielt"
-A=$(post anmelden '{"login":"anna","passwort":"geheim-123"}' | sed 's/.*"token": *"\([^"]*\)".*/\1/')
+A=$(post anmelden '{"login":"anna","passwort":"Laterne-am-Kanal-7"}' | sed 's/.*"token": *"\([^"]*\)".*/\1/')
 curl -fsSk --noproxy '*' -H "Authorization: Bearer $A" https://127.0.0.1:18080/api/update | grep -q '"einspielen": *"docker"' || nein "Anzeige am Server"; ok "Daten bleiben, der Server zeigt den Stand"
 [ ! -e .update-sperre ] || nein "Sperre liegt noch da"; ok "keine Sperre übrig"
 cd "$Q"

@@ -4,7 +4,7 @@ Ringe nach Top-Adresse, Steuergruppen-Vorschlag mit Steuerungen ohne Ring (eine 
 Aufruf: python tests/browser_import_datacenter.py"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, ok, speichere, warte, ruhe, ibn_zu, sync_playwright, HIER
+from ibn_helfer import Lauf, aufbauen, browser, hol, ok, speichere, warte, ruhe, ibn_zu, steuer_uebernehmen, sync_playwright, HIER
 from ibn_helfer import reiter as reiter_klicken
 
 L = Lauf("Import DataCenter")
@@ -15,7 +15,7 @@ try:
     with sync_playwright() as p:
         b, pg = browser(U, p, breite=1280)
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("h1")
-        pg.evaluate("async () => { (await import('./js/ibn.js')).aenderungStarten('a1'); }"); pg.wait_for_selector("dialog[open]"); ok(pg)
+        pg.evaluate("async () => { (await import('./js/ibn.js')).aenderungStarten('a1'); }"); pg.wait_for_selector("dialog[open]"); pg.fill("dialog[open] #f-titel", "Probe"); ok(pg)
         warte(pg, "/phase-|#\\/ibn\\//.test(location.hash)"); pg.wait_for_selector("#ia-reiter")
         pid = pg.evaluate("location.hash.match(/phase-([^/?]+)/)?.[1] || location.hash.split('/')[2]")
         reiter_klicken(pg, '#ia-reiter [data-r="mg"]'); pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", DATEI)
@@ -33,7 +33,7 @@ try:
         L.pruefe(len(sgv.get("tn", [])) == 4 and any(g.get("art") == "Übertragung Brand" for g in sgv.get("gruppen", [])), "Vorschlag: vier Steuerungen, eine als Übertragung Brand", sgv.get("gruppen"))
         reiter_klicken(pg, '#ia-reiter [data-r="steuer"]'); pg.wait_for_selector("#sg-vorschlag")
         L.pruefe("Hauptmelder Feuer" in pg.inner_text("#sg-vorschlag"), "Gegenüberstellung zeigt die Steuerung ohne Ring (Hauptmelder)")
-        pg.click('#sg-vorschlag [data-a="sgUebernehmen"]'); warte(pg, "!document.querySelector('#sg-vorschlag [data-a=\"sgUebernehmen\"]')"); ruhe(pg)
+        steuer_uebernehmen(pg); ruhe(pg)
 
         # Geräte aus dem Import übernehmen
         n = 0

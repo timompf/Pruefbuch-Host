@@ -64,3 +64,12 @@ def waehle(pg, liste, wert=None, *, label=None, index=None):
     elif label is not None: z = L.filter(has_text=label).first
     else: z = pg.locator('%s label:has(input[value="%s"])' % (liste, wert))
     z.click()
+
+
+def pruefschritt(pg, name):
+    """Prüfschritt der offenen Wartung/Inspektion über die Wahl oben öffnen (seit 30.12.2026 statt der Spalte „Schritte“); name = Teil der Beschriftung"""
+    pg.wait_for_selector("#pp-abschnitt")
+    wert = pg.evaluate("n => [...document.querySelectorAll('#pp-abschnitt option')].find(o => o.textContent.includes(n))?.value", name)
+    assert wert, "Prüfschritt fehlt: " + name
+    pg.select_option("#pp-abschnitt", wert)
+    pg.wait_for_function("w => document.querySelector('#pp-abschnitt')?.value === w && location.hash.endsWith('/' + w)", arg=wert)

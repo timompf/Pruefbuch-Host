@@ -44,7 +44,7 @@ export function revZeile(art, x) {
 /** frühere Fassungen in der Ansicht des abgeschlossenen Protokolls */
 export function revFassungen(art, x) {
   const L = x.rev_alt || []; if (revNr(x) < 2 && !L.length) return '';
-  return `<p class="revinfo"><span class="marke blau">${revName(revNr(x))}</span> ${esc(revText(x))}${L.length ? ' · Frühere Fassungen: ' + L.map(f => f.nicht_erzeugt ? `<span class="mut" title="Das Protokoll dieser Fassung wurde nie erzeugt (gleich danach erneut zusammengeführt)">${revName(f.nr)} (nicht erzeugt)</span>` : `<button class="b mini" data-a="revAlt" data-art="${art}" data-id="${x.id}" data-nr="${f.nr}">${revName(f.nr)} ansehen</button>`).join(' ') : ''}</p>`;
+  return `<p class="revinfo"><span class="marke blau">${revName(revNr(x))}</span> ${esc(revText(x))}${L.length ? ' · Frühere Fassungen: ' + L.map(f => f.nicht_erzeugt ? `<span class="mut" title="Das Protokoll dieser Fassung wurde nie erzeugt (gleich danach erneut zusammengeführt)">${revName(f.nr)} (nicht erzeugt)</span>` : `<button class="b mini imtext" data-a="revAlt" data-art="${art}" data-id="${x.id}" data-nr="${f.nr}">${revName(f.nr)} ansehen</button>`).join(' ') : ''}</p>`;
 }
 /** Marke für Listen: „R02“ bzw. „in Bearbeitung (R02)“ */
 export const revMarke = x => inRev(x) ? ` <span class="marke gelb">in Bearbeitung (${revName(revNr(x))})</span>` : revNr(x) > 1 ? ` <span class="marke blau" title="${esc(revText(x))}">${revName(revNr(x))}</span>` : '';
@@ -57,7 +57,7 @@ export async function revBeginnen(art, x, { vorbelegt = null, hinweis = '', bem 
   const n = revNr(x) + 1;
   const w = await dialog('Protokoll bearbeiten', `<p>Das abgeschlossene Protokoll wird wieder geöffnet. Beim erneuten Abschließen entsteht die Fassung <b>${revName(n)}</b>; dafür ist eine neue Unterschrift des Technikers nötig.
     Die bisherige Fassung ${revName(n - 1)} bleibt erhalten und gilt bis dahin weiter. „Bearbeitung verwerfen“ stellt sie wieder her.</p>${hinweis ? `<p class="hinweis">${esc(hinweis)}</p>` : ''}
-    <div class="raster">${felder([['grund', 'Begründung (freiwillig)', 'wahl', { werte: REV_GRUENDE.filter(g => g !== ZUSAMMEN_GRUND) }], ['bem', 'Bemerkung (freiwillig)', 'textlang', { zeilen: 2, max: 500 }]], { bem }, 'rv-')}</div>`, { okText: 'Bearbeiten', beiOk: d => lesen(d) });
+    <div class="raster">${felder([['grund', 'Begründung', 'wahl', { werte: REV_GRUENDE.filter(g => g !== ZUSAMMEN_GRUND) }], ['bem', 'Bemerkung', 'textlang', { zeilen: 2, max: 500 }]], { bem }, 'rv-')}</div>`, { okText: 'Bearbeiten', beiOk: d => lesen(d) });
   if (!w) return false;
   const basis = { ...x }; delete basis.id; delete basis._v; delete basis.rev;
   // html immer mitsenden: nach einem zweiten Abschluss hat der Server evtl. noch das Protokoll der Fassung davor (P4.4)

@@ -7,7 +7,7 @@ Zwei Repositorys:
 ## Ablauf für jede Änderung
 1. Aufgabe in `docs/TODO.md` (oder als Issue) mit deinem Namen versehen, damit niemand dasselbe baut.
 2. Neuen Branch von `main`: `feature/<kurz>` für Neues, `fix/<kurz>` für Fehler, `docs/<kurz>` für Texte und Lastenhefte.
-3. Arbeiten, mit Tests (zuerst ein Test, der fehlschlägt, dann der Code). Kleine Commits mit sprechender Nachricht.
+3. Arbeiten, mit Tests (zuerst ein Test, der fehlschlägt, dann der Code). Kleine Commits mit sprechender Nachricht. Was ein Modul in `web/js` mit `export` nach außen gibt, muss im Programm oder in einem Test verwendet werden (`tests/unbenutzt_test.mjs`); sonst entfernen oder das `export` weglassen.
 4. Lokal prüfen: `bash tests/alle.sh` (bei Oberflächenänderungen `bash tests/alle.sh --browser`; schneller auf Rechnern mit mindestens zwei Kernen: `PARALLEL=2 bash tests/alle.sh --browser`).
 5. Eintrag in `AENDERUNGEN.md` unter **Unveröffentlicht**.
 6. Branch pushen, **Pull Request** nach `main` öffnen (Vorlage ausfüllen). GitHub lässt die Tests laufen – nur für Pull Requests (ein Push ohne Pull Request wird nicht getestet; bei Bedarf unter Actions › Tests › „Run workflow“ von Hand starten). Ein Entwurf (Draft) bekommt nur die schnellen Tests, die Browsertests folgen mit „Ready for review“. Ein neuer Push bricht den laufenden, veralteten Testlauf ab.
@@ -22,6 +22,7 @@ Zwei Repositorys:
 - **Das Repository ist öffentlich** – alles, was eingecheckt wird, kann jeder lesen, auch nach dem Löschen noch im Verlauf, in Pull Requests und in den Release-ZIPs. Siehe „Vertrauliches“ unten.
 - Vor dem Weiterarbeiten an einem älteren Branch `main` hereinholen (`git merge main`) und Konflikte selbst lösen.
 - Größere Vorhaben zuerst als Entwurf (`docs/superpowers/specs/`) abstimmen, dann Plan, dann Code.
+- **Fremde Bausteine der Bauabläufe nur mit Prüfsumme:** GitHub-Aktionen als `uses: besitzer/name@<volle Kennung, 40 Zeichen>  # v1.2.3`, Docker-Grundabbilder als `FROM name:marke@sha256:…`. Die Kennung zu einer Version nennt `git ls-remote https://github.com/besitzer/name refs/tags/v1.2.3` (bei zwei Zeilen gilt die mit `^{}`). Neue Stände schlägt Dependabot vor (`.github/dependabot.yml`); kommt von dort nichts, einmal im Quartal von Hand nachsehen. `tests/lieferkette_test.mjs` prüft das.
 
 ## Vertrauliches – strenge Regeln
 - **Nie einchecken:** Kennwörter, Tokens, Signaturschlüssel (`*.jks`, `*.p12`), private Schlüssel (`*.pem`, `*.key`), `.env`-Dateien. Geheimnisse gehören in **Settings › Secrets and variables › Actions**.

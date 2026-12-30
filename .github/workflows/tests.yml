@@ -22,11 +22,11 @@ jobs:
     steps:
       # Das Repository nutzt das SHA-256-Objektformat; actions/checkout kann es nicht → selbst klonen
       - name: Quelltext holen
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: git clone --depth 1 --branch "${{ github.head_ref || github.ref_name }}" "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" .
-      - uses: actions/setup-python@v6
+        env: { GH_TOKEN: "${{ github.token }}", ZWEIG: "${{ github.head_ref || github.ref_name }}" }
+        run: git clone --depth 1 --branch "$ZWEIG" "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" .
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with: { python-version: "3.11" }
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444  # v5.0.0
         with: { node-version: "22" }
       - name: Pakete
         run: python -m pip install --quiet cryptography
@@ -34,7 +34,7 @@ jobs:
         run: bash tests/alle.sh
       - name: Protokolle
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with: { name: testprotokolle, path: tests/ergebnisse/ }
   browser:
     name: Browsertests
@@ -44,11 +44,11 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: Quelltext holen
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: git clone --depth 1 --branch "${{ github.head_ref || github.ref_name }}" "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" .
-      - uses: actions/setup-python@v6
+        env: { GH_TOKEN: "${{ github.token }}", ZWEIG: "${{ github.head_ref || github.ref_name }}" }
+        run: git clone --depth 1 --branch "$ZWEIG" "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" .
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with: { python-version: "3.11" }
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444  # v5.0.0
         with: { node-version: "22" }
       - name: Pakete (Chrome ist auf dem Runner unter /usr/bin/google-chrome vorhanden)
         run: python -m pip install --quiet cryptography playwright openpyxl
@@ -58,10 +58,10 @@ jobs:
         run: PARALLEL=2 bash tests/alle.sh --nur-browser
       - name: Protokolle
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with: { name: browserprotokolle, path: tests/ergebnisse/ }
       - name: Protokolle wackeliger Tests (erster, roter Versuch)
         # 20.12.2026: ohne dieses Protokoll ließ sich die Ursache eines erst im 2. Versuch grünen Tests nicht finden
         if: success() && hashFiles('tests/ergebnisse/*.1.log') != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with: { name: wackelig, path: "tests/ergebnisse/*.1.log", retention-days: 14 }

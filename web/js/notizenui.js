@@ -13,7 +13,7 @@ let WAHL = 'intern';                // zuletzt gewählte Art im Fenster (bis zum
 const ENTWURF = new Map();          // angefangener Text je Vorgang und Karte: bleibt beim Schließen des Fensters und beim Neuzeichnen stehen
 const offen = (quelle, v) => !!v && (quelle === 'auftrag' ? !F.auftragFertig(v) : v.status !== 'abgeschlossen' && v.status !== 'abgebrochen');
 const darfBem = (quelle, id) => F.darf(1) && offen(quelle, hol(id));
-const schritte = id => PH.phasenDesAuftrags(id, [...listeVon('einsatz', 'auftrag', id).map(x => ({ ...x, quelle: 'einsatz' })), ...listeVon('pruefung', 'auftrag', id).map(x => ({ ...x, quelle: 'pruefung' }))]);
+const schritte = id => PH.phasenDesAuftrags(id, [...listeVon('einsatz', 'auftrag', id).map(x => ({ ...x, quelle: 'einsatz' })), ...listeVon('pruefung', 'auftrag', id).map(x => ({ ...x, quelle: 'pruefung' }))], F.anlagenKennung(id));
 /** Datensatz, an dem interne Notizen zu diesem Vorgang stehen: sein Auftrag, ohne Auftrag der Vorgang selbst → { q, id, schritt } */
 const internOrt = (q, id) => { const au = q === 'auftrag' ? null : hol(hol(id)?.auftrag); return au ? { q: 'auftrag', id: au.id, schritt: id } : { q, id, schritt: '' }; };
 /** Interne Notizen bleiben am Auftrag immer änderbar; ein Vorgang ohne Auftrag ist nach dem Abschluss gesperrt */
@@ -23,13 +23,13 @@ const nachZeit = L => L.sort((a, b) => String(a.ts).localeCompare(String(b.ts)))
 function interne(quelle, id) {
   const an = (q, i, schritt, name) => NO.interneVon(hol(i), schritt).map(n => ({ ...n, q, bezug: i, wo: [name(n), n.ab].filter(Boolean).join(' · ') }));
   if (quelle !== 'auftrag') { const o = internOrt(quelle, id); return nachZeit([...an(quelle, id, null, () => ''), ...(o.q === 'auftrag' ? an('auftrag', o.id, id, () => '') : [])]); }
-  const P = schritte(id), N = Object.fromEntries(P.map(p => [p.id, PH.reiterName(p)]));
+  const P = schritte(id), N = Object.fromEntries(P.map(p => [p.id, PH.listenName(p)]));
   return nachZeit([...an('auftrag', id, null, n => N[n.schritt]), ...P.flatMap(p => an(p.quelle, p.id, null, () => N[p.id]))]);
 }
 /** Bemerkungen; am Auftrag auch die seiner Schritte, je mit Herkunft (wo) und Datensatz (q, bezug), an dem sie hängen */
 const bemVon = id => NO.notizenAusPruefung(hol(id)).filter(n => n.art !== 'intern');
 const bemerkungen = (quelle, id) => quelle !== 'auftrag' ? bemVon(id).map(n => ({ ...n, q: quelle, bezug: id }))
-  : nachZeit([{ quelle, id, name: '' }, ...schritte(id).map(p => ({ ...p, name: PH.reiterName(p) }))].flatMap(p => bemVon(p.id).map(n => ({ ...n, q: p.quelle, bezug: p.id, wo: [p.name, n.ab].filter(Boolean).join(' · ') }))));
+  : nachZeit([{ quelle, id, name: '' }, ...schritte(id).map(p => ({ ...p, name: PH.listenName(p) }))].flatMap(p => bemVon(p.id).map(n => ({ ...n, q: p.quelle, bezug: p.id, wo: [p.name, n.ab].filter(Boolean).join(' · ') }))));
 
 const angaben = n => [n.wo ?? n.ab, n.von, de(n.ts), n.bearb ? 'geändert' + (n.bearbVon ? ' von ' + n.bearbVon : '') : ''].filter(Boolean).map(esc).join(' · ');
 const kennung = n => `data-n="${esc(n.id)}"${n.q ? ` data-bq="${esc(n.q)}" data-bid="${esc(n.bezug)}"` : ''}`;
@@ -49,7 +49,7 @@ function listen({ q, id, zeige }) {
   if (zeige === 'intern') return internHtml(q, id);
   if (zeige === 'bem') return bemHtml(q, id);
   if (zeige === 'abschluss') return bemHtml(q, id, true);
-  return `<h4>Intern <small class="mut">${interne(q, id).length}</small></h4>${internHtml(q, id)}<h4>Bemerkungen <small class="mut">${bemerkungen(q, id).length}</small></h4>${bemHtml(q, id)}`;
+  return `<h4 aria-level="3">Intern <small class="mut">${interne(q, id).length}</small></h4>${internHtml(q, id)}<h4 aria-level="3">Bemerkungen <small class="mut">${bemerkungen(q, id).length}</small></h4>${bemHtml(q, id)}`;
 }
 const HILFE = {
   intern: () => 'Sehen alle Kollegen im Auftrag. Kommt nie in ein Protokoll.',
@@ -70,7 +70,7 @@ function arten(q, id, zeige) {
 function zielWahl(q, id, ziel) {
   const P = q === 'auftrag' ? schritte(id) : []; if (!P.length) return '';
   const o = (qu, i, t) => `<option value="${esc(qu + ':' + i)}" ${i === (ziel || id) ? 'selected' : ''}>${esc(t)}</option>`;
-  return `<label class="feld-inline nz-ziel">Gehört zu <select data-c="nzZiel">${o('auftrag', id, 'Auftrag')}${P.map(p => o(p.quelle, p.id, PH.reiterName(p))).join('')}</select></label>`;
+  return `<label class="feld-inline nz-ziel">Gehört zu <select data-c="nzZiel">${o('auftrag', id, 'Auftrag')}${P.map(p => o(p.quelle, p.id, PH.listenName(p))).join('')}</select></label>`;
 }
 /** Datensatz, an dem ein neuer Eintrag gespeichert wird: die Auswahl „Gehört zu“, sonst der Vorgang der Karte */
 const zielVon = o => { const s = o.el.querySelector('.nz-ziel select'); if (!s) return o; const i = s.value.indexOf(':'); return { ...o, q: s.value.slice(0, i), id: s.value.slice(i + 1) }; };
@@ -85,9 +85,9 @@ function eingabe(q, id, zeige, ziel = '', mitZiel = false) {
 const huelle = (q, id, zeige, ab, inhalt, klasse = '', eid = '') => `<div class="nz ${klasse}" ${eid ? `id="${eid}"` : ''} data-q="${esc(q)}" data-id="${esc(id)}" data-zeige="${zeige}" data-ab="${esc(ab || '')}">${inhalt}</div>`;
 
 /** Karte für einen Abschnitt; zeige: 'intern' | 'bem' | 'alle' */
-export function karte(q, id, zeige, { eid = '', titel, ab = '', mitZiel = false, ziel = '' } = {}) {
+export function karte(q, id, zeige, { eid = '', titel, ab = '', mitZiel = false, ziel = '', ebene = 3 } = {}) {
   const zu = zeige !== 'intern' && !darfBem(q, id) && F.darf(1) ? leer('Abgeschlossen: Bemerkungen lassen sich nicht mehr ändern.') : '';
-  return huelle(q, id, zeige, ab, `<h3>${esc(titel || { intern: 'Interne Notizen', bem: 'Bemerkungen', alle: 'Notizen und Bemerkungen' }[zeige])}</h3>${eingabe(q, id, zeige, ziel, mitZiel)}${zu}<div class="nz-listen">${listen({ q, id, zeige })}</div>`, 'karte', eid);
+  return huelle(q, id, zeige, ab, `<h${ebene}>${esc(titel || { intern: 'Interne Notizen', bem: 'Bemerkungen', alle: 'Notizen und Bemerkungen' }[zeige])}</h${ebene}>${eingabe(q, id, zeige, ziel, mitZiel)}${zu}<div class="nz-listen">${listen({ q, id, zeige })}</div>`, 'karte', eid);
 }
 /** Vor dem Abschließen: je Bemerkung ein Haken „ins Protokoll“ */
 export function abschlussKarte(q, id) {

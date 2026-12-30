@@ -3,7 +3,7 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright, expect
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, ok
+from ibn_helfer import Lauf, aufbauen, browser, hol, liste, ok, ruhe
 from sicherheit_test import req, PW
 
 BILDER = os.environ.get("BILDER", "")
@@ -45,7 +45,7 @@ try:
         N = [v for k, v in hol(pg, "auE").items() if k.startswith("no_")]; e = hol(pg, "e1"); no = {v["text"]: v for k, v in e.items() if k.startswith("no_")}
         L.pruefe(len(N) == 1 and N[0]["text"] == GEHEIM and N[0]["art"] == "intern" and N[0]["schritt"] == "e1" and N[0]["ab"] == "Bericht" and N[0]["von"] == "Ada Admin" and GEHEIM not in str(e), "„Intern“ steht am Auftrag mit Schritt und Abschnitt, nicht am Einsatz", N)
         L.pruefe(set(no) == {FREI, PROT} and all(v["art"] == "frei" and v["ab"] == "Bericht" for v in no.values()), "Bemerkungen am Einsatz, zunächst ohne Haken", no)
-        pg.check("#nz-abschluss li:has-text('%s') input" % PROT); pg.locator("#nz-abschluss").scroll_into_view_if_needed(); bild(pg, "pc-abschluss")
+        pg.check("#nz-abschluss li:has-text('%s') input" % PROT); ruhe(pg, 600); pg.locator("#nz-abschluss").scroll_into_view_if_needed(); bild(pg, "pc-abschluss")
         h = protokoll(pg, "einsatzHtml", "e1")
         L.pruefe(PROT in h and FREI not in h and GEHEIM not in h, "Protokoll: nur die angehakte Bemerkung")
         pg.uncheck("#nz-abschluss li:has-text('%s') input" % PROT); L.pruefe(PROT not in protokoll(pg, "einsatzHtml", "e1"), "Haken entfernt: nicht mehr im Protokoll"); pg.check("#nz-abschluss li:has-text('%s') input" % PROT)

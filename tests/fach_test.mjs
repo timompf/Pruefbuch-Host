@@ -10,7 +10,8 @@ const pre = `const RR = await import('${pathToFileURL(BASIS + '/web/js/rollenrec
 const ST = await import('${pathToFileURL(BASIS + '/web/js/stamm.js').href}');
 const PG = await import('${pathToFileURL(BASIS + '/web/js/punktgeraete.js').href}');
 const { nennSpannung, ladeGrenzen, ladeAusserhalb } = await import('${pathToFileURL(BASIS + '/web/js/angaben.js').href}');
-const { terminarten, artenFuer } = await import('${pathToFileURL(BASIS + '/web/js/terminarten.js').href}');
+const AR = await import('${pathToFileURL(BASIS + '/web/js/arbeiten.js').href}');
+const { terminarten, artenFuer, letzterTag } = await import('${pathToFileURL(BASIS + '/web/js/terminarten.js').href}');
 const VG = {}; const DBT = { objekt: [], anlage: [] }; const hol = id => id === 'vorgaben' ? VG : Object.values(DBT).flat().find(x => x && x.id === id) || null; const liste = (art, f) => (DBT[art] || []).filter(x => !f || f(x)); const listeVon = (art, feld, wert, f) => liste(art, x => (x[feld] === wert || (x.anlagen || []).includes(wert)) && (!f || f(x))); const S = { benutzer: { rolle: 'Administrator' } };
 const sortDe = (a, b) => String(a||'').localeCompare(String(b||'')); const klein = s => String(s||'').toLowerCase(); const heute = () => '2026-12-04';
 const jahrVon = d => +String(d).slice(0,4); const quartalVon = d => Math.ceil(+String(d).slice(5,7)/3); const esc = s => s; const de = s => s;
@@ -57,6 +58,8 @@ t(F.alterJahr('13/2019') === null, 'Monat 13 ungültig');
 t(F.grenzeMG({ typ: 'hand' }) === 10 && F.grenzeMG({ typ: 'auto' }) === 32, 'Gruppengrenzen 10/32');
 // Lebensdauer aus Vorgaben
 t(F.fristVon({ art: 'ORM' }, {}, null) === 8 && F.fristVon({ frist: '6', art: 'ORM' }, {}, null) === 6 && F.fristVon({ art: 'XYZ' }, {}, null) === 0, 'Austauschfrist');
+t(F.fristVon({ art: 'O/T' }, {}, null) === 8 && F.fristVon({ art: 'RAS' }, {}, null) === 8, 'Auslieferung: 8 Jahre für punktförmige optische Melder (ORM, O/T) und Ansaugrauchmelder');
+t(F.fristVon({ art: 'LRM' }, {}, null) === 0 && F.fristVon({ art: 'T' }, {}, null) === 0 && F.vorgaben().lebensdauer.map(x => x.typ).join() === 'ORM,O/T,RAS', 'Auslieferung: keine Frist für linienförmige Rauchmelder (30.12.2026) und Wärmemelder');
 F.VG.lebensdauer = [{ typ: 'ORM', her: 'Esser', j: 10 }, { typ: 'ORM', her: '', j: 8 }];
 t(F.fristVon({ art: 'orm' }, { hersteller: 'esser' }, null) === 10 && F.fristVon({ art: 'ORM' }, { hersteller: 'Hekatron' }, null) === 8, 'Hersteller vor allgemein');
 // Steuergruppen
@@ -207,6 +210,15 @@ t(F.mangelSichtbar({ status: 'offen' }) && F.mangelSichtbar({ status: 'behoben' 
   F.S.benutzer = { rolle: 'Projektleiter', rechte: { taetig: ['wartung'] } };
   t(F.darfTaetig('auftraege') === false, 'Projektleiter mit eigener Liste ohne Aufträge: nein');
   F.S.benutzer = alt; }
+// 30.12.2026: mehrtägige Termine, Folgetermine und mehrere Arten in Quartal und Fälligkeit (heute = 2026-12-04)
+{ const a = { id: 'mt1', techniker: 'X', soll: [false, false, false, true], intervall: 12 }, W = { anlage: 'mt1', art: 'Wartung', jahr: 2026, quartal: 4 }, da = T => { F.DBT.termin = T; return F.faelligVon(a, '2026-12-04'); };
+  let r = da([{ id: '1', ...W, datum: '2026-12-02', bisDatum: '2026-12-08' }]); t(!r.ueber.includes('2026-12-02') && r.naechste === '2026-12-04', 'laufender mehrtägiger Termin ist nicht überfällig', r);
+  r = da([{ id: '1', ...W, datum: '2026-12-01' }, { id: '2', ...W, datum: '2026-12-15' }]); t(!r.ueber.includes('2026-12-01') && r.naechste === '2026-12-15', 'Folgetermin steht aus: nicht überfällig', r);
+  r = da([{ id: '1', ...W, datum: '2026-12-01' }]); t(r.ueber.includes('2026-12-01'), 'vergangener Termin allein bleibt überfällig', r);
+  da([{ id: '1', ...W, datum: '2026-12-01' }, { id: '2', ...W, datum: '2026-12-01', weitereArten: ['Inbetriebnahme'] }]);
+  t(F.quartalsTermine('mt1', 2026, 4).map(x => x.id).join() === '1,2' && F.quartalsArbeiten(F.DBT.termin[1], 'mt1', 2026, 4).map(x => x.art).join() === 'Wartung', 'Abschluss der Wartung erledigt nur die Wartung im Termin');
+  const vk = o => ({ id: '3', anlagen: ['mt1', 'mt2'], datum: '2026-12-15', vk_a: { id: 'a', pos: 0, art: 'Montage', anlagen: [], auftrag: 'au1' }, vk_b: { id: 'b', pos: 1, art: 'Wartung', anlagen: ['mt1'], jahr: 2026, quartal: 4, ...o } });
+  t(da([vk()]).naechste === '2026-12-15' && da([vk({ erledigt: true })]).naechste !== '2026-12-15' && F.quartalsTermine('mt2', 2026, 4).length === 0, 'Wartung als weitere Arbeit plant das Quartal ihrer Anlage'); F.DBT.termin = []; }
 console.log(`Fachlogik: ${ok} bestanden, ${nok} fehlgeschlagen`);
 fs.unlinkSync(MOD);
 process.exit(nok ? 1 : 0);

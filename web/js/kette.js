@@ -1,6 +1,8 @@
-// BMA Servicebuch – Auftrag als Kette von Schritten, Stufe 1 (Entwurf 18.12.2026). Rein, ohne Imports.
+// BMA Servicebuch – Auftrag als Kette von Schritten, Stufe 1 (Entwurf 18.12.2026). Rein; importiert nur terminarten.js (ebenfalls rein).
 // Die Daten der Phasen (Einsätze, Prüfungen) bleiben, wie sie sind. Am Auftrag stehen die Auftragsart (`art`) und je Schritt ein Feld
 // `sch_<id>` = { art, pos, vorgang?, weg? } – ein Feld je Schritt, damit zwei Geräte gleichzeitig ändern können. Stände werden berechnet, nicht gespeichert.
+
+import { artText } from './terminarten.js';
 
 export const AUFTRAGSARTEN = { stoerung: 'Störung / Instandsetzung', meldertausch: 'Meldertausch', erweiterung: 'Erweiterung / Änderung', neuanlage: 'Neuanlage', sonstiges: 'Sonstiges' };
 /** Namen aller Schritte: die drei Schritte ohne eigenen Vorgang und die Phasenarten (Kopie der Schlüssel aus phasen.js) */
@@ -12,11 +14,11 @@ export const SCHRITTNAMEN = {
 };
 /** Kurze Namen für die Ablaufleiste */
 export const SCHRITT_KURZ = { doku: 'Doku', stoerung: 'Störung', abnahme: 'SV-Abnahme', sv: 'SV-Abnahme', uebergabe: 'Übergabe', aenderung: 'Änderung', errichtung: 'Errichtung' };
-export const STAND_NAMEN = { geplant: 'geplant', laeuft: 'läuft', pausiert: 'pausiert', fertig: 'fertig', revision: 'Revision prüfen', fehlt: 'nicht verfügbar' };
-export const STAND_ZEICHEN = { geplant: '○', laeuft: '●', pausiert: '◐', fertig: '✓', revision: '↻', fehlt: '–' };
+export const STAND_NAMEN = { geplant: 'geplant', laeuft: 'läuft', pausiert: 'pausiert', angefragt: 'Abschluss angefragt', fertig: 'fertig', revision: 'Revision prüfen', fehlt: 'nicht verfügbar' };
+export const STAND_ZEICHEN = { geplant: '○', laeuft: '●', pausiert: '◐', angefragt: '◐', fertig: '✓', revision: '↻', fehlt: '–' };
 export const ABLAUF_NAMEN = { geplant: 'geplant', arbeit: 'läuft', pausiert: 'pausiert', gemeldet: 'fertig gemeldet', abgeschlossen: 'abgeschlossen' };
 /** Ein Stand, eine Farbe (29.12.2026): grau geplant, blau läuft, gelb pausiert, grün fertig. Rot ist kein Stand, sondern heißt überfällig, Mangel oder dringend */
-export const STAND_FARBE = { geplant: 'grau', laeuft: 'blau', pausiert: 'gelb', fertig: 'gruen', revision: 'gelb', fehlt: 'grau' };
+export const STAND_FARBE = { geplant: 'grau', laeuft: 'blau', pausiert: 'gelb', angefragt: 'gelb', fertig: 'gruen', revision: 'gelb', fehlt: 'grau' };
 export const ABLAUF_FARBE = { geplant: 'grau', arbeit: 'blau', pausiert: 'gelb', gemeldet: 'gruen', abgeschlossen: 'gruen' };
 /** Schritte ohne eigenen Vorgang · Schritte, deren Vorgang ein Einsatz ist (entsteht beim Anlegen) · Schritte, deren Vorgang eine Prüfung ist (entsteht beim Starten) */
 export const OHNE_VORGANG = ['arbeiten', 'doku', 'abschluss'];
@@ -44,10 +46,12 @@ export function schritteVon(auftrag) {      // anlage: nur bei Aufträgen über 
     .sort((a, b) => a.pos - b.pos || a.id.localeCompare(b.id));
 }
 const klein = s => String(s || '').toLowerCase();
-/** Stand einer Phase: fertig · pausiert · laeuft (Status „laufend“ oder schon Zeit/Inhalt) · geplant */
+/** Stand einer Phase: fertig · angefragt · pausiert · laeuft (Status „laufend“ oder schon Zeit/Inhalt) · geplant */
 export function phasenStand(p) {
   if (!p) return 'fehlt';
   if (klein(p.status) === 'abgeschlossen') return 'fertig';
+  if (klein(p.status) === 'abgebrochen') return 'geplant';      // zählt nicht, auch wenn schon Zeit erfasst ist: steht noch aus (30.12.2026)
+  if (p.anfrage) return 'angefragt';      // wartet auf den Abschluss durch den Projektleiter (30.12.2026)
   if (p.pausiert) return 'pausiert';
   return klein(p.status) === 'laufend' || p.aktiv ? 'laeuft' : 'geplant';
 }
@@ -97,7 +101,7 @@ export function kette({ auftrag = {}, phasen = [], dokumente = [], fertig = fals
       s.stand = !dokumente.length ? 'geplant' : !alle ? 'laeuft' : 'fertig';
       if (abnahme !== undefined && !(auftrag.dokuRev && zeitVon(auftrag.dokuRev) >= abnahme)) s.stand = 'revision';
     } else if (s.art === 'arbeiten') {
-      const S2 = L.slice(i + 1).filter(x => x.art !== 'abschluss' && x.art !== 'doku').map(x => x.stand), spaeter = S2.some(x => ['laeuft', 'pausiert', 'fertig'].includes(x));
+      const S2 = L.slice(i + 1).filter(x => x.art !== 'abschluss' && x.art !== 'doku').map(x => x.stand), spaeter = S2.some(x => ['laeuft', 'pausiert', 'angefragt', 'fertig'].includes(x));
       const begonnen = hatFeld(auftrag, 'vo_') || hatFeld(auftrag, 'be_');
       s.stand = fertig || istGemeldet(auftrag) || (spaeter && !arbeitOffen) ? 'fertig' : !begonnen && !spaeter ? 'geplant' : auftrag.pausiert && !S2.includes('laeuft') ? 'pausiert' : 'laeuft';
     }
@@ -119,7 +123,7 @@ export function ablaufstand({ auftrag = {}, phasen = [], fertig = false } = {}) 
  *  maengel = [{ id, text, offen, vorgang }] · notizen = [{ id, text, art, vorgang }] · dateien = [{ id, name, kat, bezug }] (bezug: vorgang:<id> | mangel:<id> | auftrag:<id>).
  *  Einträge ohne Phase (oder mit unbekanntem Vorgang) gehören zum Schritt „Arbeiten“. */
 export function sammlung({ kette = [], maengel = [], notizen = [], dateien = [] } = {}) {
-  const N = new Map((kette || []).filter(s => s && s.vorgang).map(s => [String(s.vorgang), s.name]));
+  const N = new Map((kette || []).filter(s => s && s.vorgang).map(s => [String(s.vorgang), s.voll || s.name]));
   const zu = v => ({ vorgang: N.has(String(v || '')) ? String(v) : '', schritt: N.get(String(v || '')) || SCHRITTNAMEN.arbeiten });
   const M = (maengel || []).filter(Boolean).map(m => ({ id: m.id, text: String(m.text || ''), offen: !!m.offen, ...zu(m.vorgang) }));
   const mv = new Map((maengel || []).filter(Boolean).map(m => [String(m.id), m.vorgang]));
@@ -129,15 +133,15 @@ export function sammlung({ kette = [], maengel = [], notizen = [], dateien = [] 
 }
 
 const tag = d => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(d || '')); return m ? `${m[3]}.${m[2]}.${m[1]}` : String(d || ''); };
-/** Prüfliste vor „Fertig melden“ und „Abschließen“: [{ art: 'schritt'|'doku'|'aufgabe'|'stunden'|'nachweis'|'unterschrift'|'termin', ok, text, ziel }].
+/** Prüfliste vor „Fertig melden“ und „Abschließen“: [{ art: 'schritt'|'doku'|'aufgabe'|'stunden'|'nachweis'|'unterschrift'|'termin'|'loeschantrag'|'protokoll', ok, text, ziel }].
  *  kette wie kette() · aufgaben = offene [{ id, titel }] · tageOhneStunden = [{ datum, techniker }] · offeneNachweise = Anzahl · offeneUnterschriften = [{ name, vorgang }] · termine = offene [{ datum, art, titel }], die nach heute liegen oder kein Datum haben.
- *  Offene Einträge haben zusätzlich gruppe ('schritte' | 'arbeit'), titel, zusatz, knopf und dringend (überfällig) für die Seite „Abschluss“; nachweise = { stunden, material } teilt die offenen Nachweise auf.
+ *  Offene Einträge haben zusätzlich gruppe ('noetig' | 'schritte' | 'arbeit'), titel, zusatz, knopf und dringend (überfällig) für die Seite „Abschluss“; nachweise = { stunden, material } teilt die offenen Nachweise auf.
  *  „Arbeiten“ und „Abschluss“ zählen nicht (die Arbeit endet mit dem Melden). ziel = Abschnitt des Auftrags oder Kennung des Schritts (phase-<id>, schritt-<id>). */
-export function pruefliste({ kette: KE = [], aufgaben = [], tageOhneStunden = [], offeneNachweise = 0, offeneUnterschriften = [], termine = [], nachweise = null, heute = '' } = {}) {
+export function pruefliste({ kette: KE = [], aufgaben = [], tageOhneStunden = [], offeneNachweise = 0, offeneUnterschriften = [], termine = [], nachweise = null, protokolle = [], loeschantraege = 0, heute = '' } = {}) {
   const L = [], G = { gruppe: 'arbeit', knopf: 'Öffnen' };
   for (const s of (KE || []).filter(x => x && x.art !== 'arbeiten' && x.art !== 'abschluss')) {
     const ziel = s.art === 'doku' ? 'dokumente' : s.vorgang && s.stand !== 'fehlt' ? 'phase-' + s.vorgang : 'schritt-' + s.id, ok = s.stand === 'fertig';
-    L.push({ art: s.art === 'doku' ? 'doku' : 'schritt', ok, text: ok ? `${s.name}: abgeschlossen` : `${s.name}: ${s.art === 'doku' && s.stand !== 'revision' ? 'noch nicht fertig' : STAND_NAMEN[s.stand] || s.stand}`, ziel, gruppe: 'schritte', titel: s.name, zusatz: s.stand === 'revision' ? 'nach der Abnahme prüfen, ob sie noch stimmt' : STAND_NAMEN[s.stand] || '', knopf: 'Öffnen' });
+    L.push({ art: s.art === 'doku' ? 'doku' : 'schritt', ok, text: ok ? `${s.voll || s.name}: abgeschlossen` : `${s.voll || s.name}: ${s.art === 'doku' && s.stand !== 'revision' ? 'noch nicht fertig' : STAND_NAMEN[s.stand] || s.stand}`, ziel, gruppe: 'schritte', titel: s.name, zusatz: s.stand === 'revision' ? 'nach der Abnahme prüfen, ob sie noch stimmt' : [s.ort, STAND_NAMEN[s.stand]].filter(Boolean).join(' · '), knopf: 'Öffnen' });
   }
   if (!L.some(x => x.art === 'schritt')) L.unshift({ art: 'schritt', ok: true, text: 'Keine offenen Schritte', ziel: '' });
   if (!L.some(x => x.art === 'doku')) L.push({ art: 'doku', ok: true, text: 'Keine Dokumentation vorgesehen', ziel: 'dokumente' });
@@ -149,6 +153,10 @@ export function pruefliste({ kette: KE = [], aufgaben = [], tageOhneStunden = []
   L.push({ art: 'nachweis', ok: !n, text: n ? `${n} ${n === 1 ? 'Buchung' : 'Buchungen'} noch nachzuweisen` : 'Alle Buchungen nachgewiesen', ziel: nachweise && !nachweise.stunden ? 'material' : 'zeiten', ...G, titel: `${n} ${n === 1 ? 'Buchung' : 'Buchungen'} noch nachzuweisen`, zusatz: nachweise ? [nachweise.stunden ? `${nachweise.stunden} × Stunden` : '', nachweise.material ? `${nachweise.material} × Material` : ''].filter(Boolean).join(', ') : '', knopf: 'Nachweisen' });
   const U = (offeneUnterschriften || []).filter(Boolean);
   if (U.length) for (const u of U) L.push({ art: 'unterschrift', ok: false, text: `Unterschrift offen: ${u.name || ''}`, ziel: u.vorgang ? 'phase-' + u.vorgang : '', ...G, titel: `Unterschrift ${u.name || ''}`.trim(), zusatz: 'fehlt noch' }); else L.push({ art: 'unterschrift', ok: true, text: 'Keine Unterschrift offen', ziel: '' });
-  for (const t of (termine || []).filter(Boolean)) L.push({ art: 'termin', ok: false, text: `Termin offen: ${[tag(t.datum), t.art || t.titel].filter(Boolean).join(' ')}`, ziel: 'termine', ...G, titel: `Termin ${[tag(t.datum), t.art || t.titel].filter(Boolean).join(' ')}`, zusatz: 'noch nicht erledigt' });
+  for (const t of (termine || []).filter(Boolean)) L.push({ art: 'termin', ok: false, text: `Termin offen: ${[tag(t.datum), artText(t)].filter(Boolean).join(' ')}`, ziel: 'termine', ...G, titel: `Termin ${[tag(t.datum), artText(t)].filter(Boolean).join(' ')}`, zusatz: 'noch nicht erledigt' });
+  const n2 = Number(loeschantraege) || 0, lt = `${n2} ${n2 === 1 ? 'Löschantrag' : 'Löschanträge'} offen`;
+  if (n2) L.push({ art: 'loeschantrag', ok: false, text: lt, ziel: 'anhaenge', ...G, titel: lt, zusatz: 'verfällt mit dem Abschluss' });
+  // Gelöschte Protokolle (30.12.2026): als Einziges sperrt das den Abschluss, bis es im selben Schritt wieder ein fertiges gibt
+  L.unshift(...(protokolle || []).map(p => ({ art: 'protokoll', ok: false, sperrt: true, gruppe: 'noetig', text: `${p.titel || 'Protokoll'}: gelöscht, neu erstellen`, titel: p.titel || 'Protokoll', zusatz: `am ${tag(p.zeit)} gelöscht, bitte neu erstellen`, dringend: true, knopf: 'Neu erstellen', ziel: p.ziel || 'dokumente' })));
   return L;
 }

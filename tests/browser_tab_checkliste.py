@@ -78,8 +78,8 @@ try:
         html = pg.evaluate("async id => { const m = await import('./js/protokoll.js'), s = await import('./js/speicher.js'); return m.einsatzHtml(s.hol(id)); }", pid)
         L.pruefe("HM 4711" in html and "Region Hannover" in html, "Aufschaltungsprotokoll: erledigte Punkte und TAB")
         # alte IBN ohne ckab: unverändert
-        pg.goto(U.host + "/#/ibn/palt/kopf"); pg.wait_for_selector(".seitenmenue")
-        menue = " | ".join(pg.locator(".seitenmenue a").all_inner_texts())
+        pg.goto(U.host + "/#/ibn/palt/pruefpunkte"); pg.wait_for_selector("#pp-abschnitt")
+        menue = " | ".join(pg.locator("#pp-abschnitt option").all_inner_texts())
         L.pruefe("Aufschaltung an die Feuerwehr" in menue and "Abnahme & Aufschaltung" not in menue, "alte IBN: Abschnitte weiter in den Prüfpunkten", menue)
         # Objektseite
         pg.goto(U.host + "/#/objekt/o2"); pg.wait_for_selector("#ob-tab select")

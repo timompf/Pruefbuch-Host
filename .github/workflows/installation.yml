@@ -27,7 +27,7 @@ jobs:
       - run: sh installation/linux/bauen.sh ausgabe
       - name: Installieren, Update, Deinstallation (Ubuntu)
         run: sudo CI=1 bash tests/installation_linux.sh ausgabe/*.run
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with: { name: installation-linux-server, path: ausgabe/*.run, compression-level: 0 }
   linux-verteilungen:
     name: Linux-Server in ${{ matrix.name }}
@@ -45,7 +45,7 @@ jobs:
       - name: Quelltext holen
         env: { GH_TOKEN: "${{ github.token }}" }
         run: git clone --depth 1 --branch "$ZWEIG" "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" .
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with: { name: installation-linux-server, path: ausgabe }
       - name: Rechner mit systemd starten und prüfen
         run: |
@@ -70,7 +70,7 @@ jobs:
       - run: /usr/bin/python3 -c 'import cryptography' || pip install --break-system-packages cryptography
       - name: Installieren, starten, eigenes Fenster, Update, beenden, entfernen
         run: dbus-run-session -- xvfb-run -a -s "-screen 0 1400x1000x24" bash tests/installation_flatpak.sh ausgabe/*.flatpak
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with: { name: installation-linux-laptop, path: ausgabe/*.flatpak, compression-level: 0 }
   windows:
     name: Windows (MSI)
@@ -81,10 +81,10 @@ jobs:
       - name: Quelltext holen
         env: { GH_TOKEN: "${{ github.token }}" }
         run: git clone --depth 1 --branch "$env:ZWEIG" "https://x-access-token:$($env:GH_TOKEN)@github.com/${{ github.repository }}.git" .
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with: { python-version: "3.13" }
       - run: ./installation/windows/bauen.ps1 -Ausgabe ausgabe
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with: { name: installation-windows, path: "ausgabe/*.msi", compression-level: 0 }
       - name: Drei Folgeversionen für die Update-Prüfung bauen (99.0.0 und 99.2.0 gehen, 99.1.0 startet absichtlich nicht)
         run: |
@@ -99,9 +99,9 @@ jobs:
         run: ./tests/installation_windows.ps1 -Msi (Get-Item ausgabe/*.msi).FullName -MsiNeu (Get-Item probe/*99.0.0*.msi).FullName -MsiKaputt (Get-Item probe/*99.1.0*.msi).FullName -MsiAuto (Get-Item probe/*99.2.0*.msi).FullName
       - name: Fenster des Setups bedienen (Server und Laptop), mit Bildern
         run: ./tests/installation_fenster.ps1 -Msi (Get-Item ausgabe/*.msi).FullName -Bilder bilder
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         if: always()
         with: { name: setup-fenster, path: bilder/ }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         if: failure()
         with: { name: msi-protokoll, path: "${{ runner.temp }}/msi.log" }

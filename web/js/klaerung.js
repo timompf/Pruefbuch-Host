@@ -8,6 +8,7 @@
 // Feldwahl: { 'gruppe.feld': 'links' | 'rechts' | 'beide' (nur weitere Kunden-Nrn.) | { eigen: Wert } }
 import { kundenPlanen, FELDER_EDIT, KOPF, SOLL_AUS, aehnlichePaare } from './kundenplan.js';
 import * as ST from './stamm.js';
+import { anlagenVon } from './arbeiten.js';
 import { aenderungenAus, klId } from './importaenderungen.js';
 import { anwenden } from './importuebernahme.js';
 import { folgenText, namen } from './folgen.js';
@@ -185,7 +186,7 @@ export function ergebnis(S, wahl = {}, { ziel = 'links' } = {}) {
 /** Historie einer Anlage → Liste lesbarer Angaben (leer = keine Historie). dateien: { id: Anzahl | null } (null = ohne Verbindung nicht prüfbar) */
 export function historie(aid, alle, dateien, hol) {
   const r = [];
-  for (const [art, e, m] of HISTORIE) { const n = alle(art).filter(x => x.anlage === aid).length; if (n) r.push(`${n} ${n === 1 ? e : m}`); }
+  for (const [art, e, m] of HISTORIE) { const n = alle(art).filter(x => x.anlage === aid || art === 'termin' && anlagenVon(x).includes(aid)).length; if (n) r.push(`${n} ${n === 1 ? e : m}`); }
   const a = hol ? hol(aid) : alle('anlage').find(x => x.id === aid);
   if (a && ['gruppen', 'netz', 'steuer'].some(k => Array.isArray(a[k]) && a[k].length)) r.push('erfasste Anlagentechnik (Meldegruppen, Netzteile oder Steuerungen)');
   if (dateien && aid in dateien) { const n = dateien[aid]; if (n === null || n === undefined) r.push('Dokumente nicht prüfbar (keine Verbindung zum Server)'); else if (n > 0) r.push(`${n} ${n === 1 ? 'Dokument' : 'Dokumente'}`); }

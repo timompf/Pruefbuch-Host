@@ -111,6 +111,8 @@ try:
     pruefe(aend(U, "tom", "te2", dict(T, techniker="Bob Bau"), "termin", 0) == 403, "Techniker: Termin für Bob anlegen 403")
     pruefe(aend(U, "tom", "te1", {"techniker": "Bob Bau"}, "termin") == 403, "Techniker: eigenen Termin an Bob weitergeben 403")
     pruefe(aend(U, "paula", "te3", dict(T, techniker="Bob Bau"), "termin", 0) == 200, "Projektleiter: Termin für Bob (Vorgabe „alle“)")
+    pruefe(aend(U, "paula", "te5", dict(T, techniker=["Bob Bau", "Tom Tech"]), "termin", 0) == 200 and aend(U, "tom", "te5", {"datum": "2027-01-11"}, "termin") == 200, "mehrere Techniker am Termin: jeder verschiebt ihn")
+    pruefe(aend(U, "tom", "te5", {"techniker": ["Bob Bau"]}, "termin") == 403 and aend(U, "paula", "te5", {"techniker": {"x": 1}}, "termin") == 400, "Techniker des Termins: sich selbst austragen 403, ungültige Liste 400")
     pruefe(aend(U, "tom", "te3", {"datum": "2027-01-11"}, "termin") == 403, "Techniker: Bobs Termin verschieben 403")
     pruefe(aend(U, "tom", "te3", {"erledigt": True}, "termin") == 200, "Techniker: fremden Termin als erledigt markieren (Abschluss der Prüfung)")
     pruefe(aend(U, "admin", "rollenrechte", {"Techniker": {"termine": "keine"}}, "einstellung") == 200 and aend(U, "tom", "te1", {"datum": "2027-01-12"}, "termin") == 403, "Vorgabe „keine“: auch eigener Termin 403")

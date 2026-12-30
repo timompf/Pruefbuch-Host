@@ -42,7 +42,7 @@ async function mpDialog(id) {
   // Liste 13.12.2026 (Foto „Schallmessung – anordnung“): zwei Spalten ohne Lücke – Nr. | Ort · Etage | Bereich · Messwerte · Häkchen · Bemerkung über die volle Breite
   const FL = [['nr', 'Nr.', 'zahl', { pflicht: true }], ['ort', 'Ort / Raum', 'text', { max: 120 }], ['etage', 'Etage', 'text', { max: 30 }], ['bereich', 'Alarmierungsbereich', 'liste', { werte: bereiche }],
     ...(art === 'schall' ? [['ruhe', 'Ruhepegel (Betriebsschall) dB(A)', 'zahl'], ['alarm', 'Alarmschallpegel dB(A)', 'zahl'], ['schlaf', 'Schlafraum', 'check']] : [['sti', 'STI-Wert', 'zahl', { platz: 'z. B. 0,52' }]]),
-    ['ueberschrieben', 'Bewertung überschreiben', 'check', { titel: 'nur mit Bemerkung' }], ['bem', 'Bemerkung (Pflicht beim Überschreiben der Bewertung)', 'textlang', { zeilen: 2, max: 300 }]];
+    ['ueberschrieben', 'Bewertung überschreiben', 'check', { titel: 'nur mit Bemerkung' }], ['bem', 'Bemerkung', 'textlang', { zeilen: 2, max: 300, optional: 'nötig, wenn die Bewertung überschrieben wird' }]];
   const ok = await dialog(`${art === 'stipa' ? 'STIPA-' : 'Schall-'}Messpunkt ${id ? 'bearbeiten' : 'anlegen'}`, `<div class="raster mp-raster">${felder(FL, m, 'mp-')}</div>`, {
     knoepfe: `${id ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => {

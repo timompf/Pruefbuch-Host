@@ -6,6 +6,9 @@ let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console
 const j = L => L.map(s => s.art + (s.an ? '+' : '-')).join(' '), arten = L => L.map(s => s.art).join(' ');
 const P = (id, art, status = 'offen', x = {}) => ({ id, art, status, quelle: id.startsWith('p') ? 'pruefung' : 'einsatz', datum: x.datum || '2026-12-0' + (id.replace(/\D/g, '') || 1), ...x });
 const st = p => K.phasenStand(p), stand = (L, art) => L.find(s => s.art === art)?.stand;
+// Abschluss angefragt (30.12.2026): eigener Stand, gelb, vor „pausiert“; abgeschlossen und abgebrochen gehen vor
+t(st({ status: 'laufend', anfrage: true, pausiert: true }) === 'angefragt' && st({ status: 'abgeschlossen', anfrage: true }) === 'fertig' && K.STAND_FARBE.angefragt === 'gelb', 'Stand „Abschluss angefragt“');
+t(K.pruefliste({ kette: [{ art: 'ibn', name: 'Inbetriebnahme', stand: 'angefragt', vorgang: 'p1' }] }).some(x => !x.ok && x.text === 'Inbetriebnahme: Abschluss angefragt'), 'Prüfliste: offene Anfrage ist ein offener Punkt');
 // Vorschläge wie im Entwurf, Abschnitt 1
 t(j(K.vorschlag('stoerung')) === 'instandsetzung+ stoerung-', 'Störung / Instandsetzung', j(K.vorschlag('stoerung')));
 t(j(K.vorschlag('meldertausch')) === 'meldertausch+', 'Meldertausch');
@@ -35,6 +38,8 @@ t(K.kette({ auftrag: {}, phasen: [P('e1', 'stoerung'), P('e2', 'instandsetzung',
   t(L[0].id === 'arbeiten' && L[1].id === 'e1' && L[2].id === 'abschluss' && L[1].name === 'Störungseinsatz' && L[0].name === 'Arbeiten', 'Kennungen und Namen', L); }
 // Stände
 t(st({ status: 'abgeschlossen' }) === 'fertig' && st({ status: 'laufend' }) === 'laeuft' && st({ status: 'offen', aktiv: true }) === 'laeuft' && st({ status: 'offen' }) === 'geplant' && st({ status: 'laufend', pausiert: true }) === 'pausiert' && st({ status: 'Abgeschlossen', pausiert: true }) === 'fertig', 'Stand der Phasen');
+t(st({ status: 'abgebrochen', aktiv: true }) === 'geplant' && st({ status: 'abgebrochen', pausiert: true }) === 'geplant', 'abgebrochen: läuft nicht, auch mit erfasster Zeit (30.12.2026)');
+t(K.kette({ auftrag: {}, phasen: [P('e1', 'ibn', 'abgebrochen', { aktiv: true })], fertig: true }).find(s => s.art === 'ibn').stand === 'geplant', 'abgebrochen im abgeschlossenen Auftrag: kein Haken');
 t(K.kette({ auftrag: { ...au, sch_d: { art: 'abnahme', pos: 4, vorgang: 'weg1' } }, phasen: [] })[3].stand === 'fehlt', 'Schritt ohne erreichbaren Vorgang');
 // Dokumentation: geplant ohne Unterlagen, läuft mit offenen, fertig wenn alle fertig, Revision prüfen nach abgeschlossener Abnahme bis dokuRev neuer ist
 t(stand(K.kette({ auftrag: au, phasen: [P('e5', 'abnahme')] }), 'doku') === 'geplant', 'Doku geplant');
@@ -86,6 +91,10 @@ t(K.kette({}).length === 2 && K.ablaufstand({}) === 'geplant' && K.schritteVon(n
   t(G.length >= 5 && G.every(x => x.ok) && ['schritt', 'doku', 'aufgabe', 'stunden', 'nachweis', 'unterschrift'].every(a => G.some(x => x.art === a)), 'alles erledigt → jede Zeile ok, jede Art einmal genannt', G);
   const X = K.pruefliste({ kette: KE, termine: [{ datum: '2027-01-05', art: 'Abnahme' }, { titel: 'Nachschau' }] }).filter(x => x.art === 'termin');
   t(X.map(x => x.text).join('|') === 'Termin offen: 05.01.2027 Abnahme|Termin offen: Nachschau' && X.every(x => !x.ok) && !G.some(x => x.art === 'termin'), 'Prüfliste: offene Termine, ohne Termine keine Zeile', X); }
+{ // Gelöschtes Protokoll (30.12.2026) sperrt den Abschluss und steht vorn; offene Löschanträge sperren nicht
+  const L = K.pruefliste({ protokolle: [{ id: 'd1', art: 'ibnprotokoll', titel: 'IBN-Protokoll', schritt: 'p1', zeit: '2026-12-30T10:00:00', ziel: 'phase-p1/dokumentation' }], loeschantraege: 2 });
+  t(L[0].art === 'protokoll' && L[0].sperrt && !L[0].ok && L[0].gruppe === 'noetig' && L[0].ziel === 'phase-p1/dokumentation' && L[0].zusatz === 'am 30.12.2026 gelöscht, bitte neu erstellen', 'Prüfliste: gelöschtes Protokoll zuerst, mit Sperre', L[0]);
+  const x = L.find(y => y.art === 'loeschantrag'); t(x.text === '2 Löschanträge offen' && !x.sperrt && x.ziel === 'anhaenge' && L.filter(y => y.sperrt).length === 1, 'Prüfliste: offene Löschanträge ohne Sperre', x); }
 // Teil F (19.12.2026): „Abnahme (Sachverständiger)“ und „Begleitung Sachverständigenprüfung“ sind ein Schritt: „Begleitung Sachverständigenabnahme“
 {
   t(K.SCHRITTNAMEN.abnahme === 'Begleitung Sachverständigenabnahme' && K.SCHRITTNAMEN.sv === K.SCHRITTNAMEN.abnahme, 'ein Name für Abnahme und frühere SV-Begleitung', [K.SCHRITTNAMEN.abnahme, K.SCHRITTNAMEN.sv]);
@@ -114,4 +123,7 @@ t(K.kette({}).length === 2 && K.ablaufstand({}) === 'geplant' && K.schritteVon(n
   t(g.titel === 'Brandschott' && g.zusatz === 'überfällig seit 01.12.2026' && g.dringend && g.gruppe === 'arbeit', 'Prüfliste: Aufgabe überfällig', g);
   t(n.knopf === 'Nachweisen' && n.zusatz === '1 × Stunden, 2 × Material', 'Prüfliste: Nachweise aufgeteilt', n);
 }
+{ const KM = [{ id: 'a', art: 'ibn', name: 'Inbetriebnahme', voll: 'Inbetriebnahme · 4711', stand: 'laeuft', vorgang: 'p1' }, { id: 'b', art: 'ibn', name: 'Inbetriebnahme', voll: 'Inbetriebnahme · 4712', stand: 'fertig', vorgang: 'p2' }];
+  t(K.pruefliste({ kette: KM }).filter(x => x.art === 'schritt').map(x => x.text).join('|') === 'Inbetriebnahme · 4711: läuft|Inbetriebnahme · 4712: abgeschlossen', 'mehrere Anlagen: Prüfliste nennt die Anlage');
+  t(K.sammlung({ kette: KM, maengel: [{ id: 'm', text: 'x', offen: true, vorgang: 'p2' }] }).maengel[0].schritt === 'Inbetriebnahme · 4712', 'mehrere Anlagen: Sammlung nennt die Anlage', K.sammlung({ kette: KM, maengel: [{ id: 'm', text: 'x', offen: true, vorgang: 'p2' }] }).maengel); }
 console.log(`Kette: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

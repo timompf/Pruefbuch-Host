@@ -35,9 +35,9 @@ try:
         L.pruefe(au["techniker"] == ["Ada Admin", "Tom Tech"] and au["hauptzustaendig"] == "Tom Tech", "Techniker und Hauptzuständiger gespeichert", au.get("techniker"))
         expect(pg.locator("#au-techniker")).to_contain_text("Tom Tech (hauptzuständig), Ada Admin"); L.gut("Übersicht nennt beide")
         # ---- je Anlage
-        pg.click('#au-anlagen li[data-anlage="a2"] [data-a="auAnlageTechniker"]'); pg.fill("#at-techniker", "Ada Admin"); pg.click("dialog[open] [data-zuwhaupt]"); ok(pg); zu(pg)
+        pg.click('#au-anlagen [data-karte="a2"] [data-a="auAnlageTechniker"]'); pg.fill("#at-techniker", "Ada Admin"); pg.click("dialog[open] [data-zuwhaupt]"); ok(pg); zu(pg)
         L.pruefe(hol(pg, "au1").get("at_a2") == {"anlage": "a2", "techniker": ["Ada Admin"], "haupt": "Ada Admin"}, "Techniker der Anlage gespeichert", hol(pg, "au1").get("at_a2"))
-        expect(pg.locator('#au-anlagen li[data-anlage="a2"]')).to_contain_text("hauptzuständig"); pg.locator("#au-anlagen").scroll_into_view_if_needed(); bild(pg, "uebersicht-anlagen")
+        expect(pg.locator('#au-anlagen [data-karte="a2"]')).to_contain_text("hauptzuständig"); pg.locator("#au-anlagen").scroll_into_view_if_needed(); bild(pg, "uebersicht-anlagen")
         # ---- Stunden: Vorbelegung, eine Zeile je Tag, Techniker und Anlage
         geh("/zeiten", "#au-stunden")
         for anl, std in (("a2", "3"), ("a1", "4"), ("-", "1")):

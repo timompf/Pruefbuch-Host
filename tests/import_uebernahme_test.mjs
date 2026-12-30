@@ -341,7 +341,7 @@ const anlagenVon = (s, kid) => ST.anlagenDesKunden(kid, s.alle('anlage'), s.alle
 // ---------- 12. echte Hilfen aus speicher.js (schnappschuss, zuruecksetzen, verwerfeNeu) – Rücksetzen hinterlässt nichts zum Abgleichen
 {
   let src = fs.readFileSync(BASIS + '/web/js/speicher.js', 'utf8').replace(/^import .*$/gm, '');
-  const pre = `let __n = 0; const sha256 = x => x, toast = () => {}, uid = p => p + 'u' + (++__n);\n`;
+  const pre = `import * as AR from '../web/js/arbeiten.js';\nlet __n = 0; const sha256 = x => x, toast = () => {}, uid = p => p + 'u' + (++__n);\n`;
   const MOD = path.join(BASIS, 'tests', '.speicher_mod.mjs'); fs.writeFileSync(MOD, pre + src + '\nexport const __version = (id, v) => { alle.get(id).v = v; };   // nur im Test: Datensatz als abgeglichen kennzeichnen\n');
   if (!globalThis.navigator) globalThis.navigator = { onLine: false };
   let SP; try { SP = await import(pathToFileURL(MOD).href + '?' + Date.now()); } finally { fs.unlinkSync(MOD); }

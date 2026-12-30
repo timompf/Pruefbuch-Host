@@ -55,17 +55,15 @@ try:
         for schritt, titel, wo in [("kopf", "Wartung und Inspektion durchführen", "Kopfdaten"), ("melder", "Melder prüfen mit der Melder-Matrix", "Melderprüfung"),
                                    ("maengel", "Mängel aufnehmen und abstellen", "Mängel"), ("abschluss", "Abschließen, Protokoll und Unterschrift", "Abschluss")]:
             pg.goto(U.host + "/" + basis + "/" + schritt)
-            if schritt == "melder":      # Melder-Matrix: Link am Ende des Hinweises, keine eigene Zeile (die Matrix rückt nicht nach unten)
-                pg.wait_for_selector("#mx-hinweis a.anleitung"); popup(pg, "#mx-hinweis a.anleitung", titel, "Wartung › " + wo); continue
-            pg.wait_for_selector("#haupt h2:has-text('%s') ~ .anleitung-zeile a.anleitung, #haupt .titelzeile:has(h2:has-text('%s')) ~ .anleitung-zeile a.anleitung" % (wo, wo))
+            pg.wait_for_selector("#haupt h2:has-text('%s') ~ .anleitung-zeile a.anleitung" % wo)
             popup(pg, "#haupt .anleitung-zeile a.anleitung", titel, "Wartung › " + wo)
         pg.evaluate("async () => { const m = await import('./js/speicher.js'); m.speichere('pruefung', %r, { status: 'abgebrochen', abgebrochen: { grund: 'Test' } }); }" % pid)
 
         # Inbetriebnahme: Übersicht und Bericht
         pg.goto(U.host + "/#/anlage/a1"); warte(pg, "!!document.querySelector('#an-haupt')")
         ib = ibn_starten(pg)
-        pg.goto(U.host + "/#/ibn/%s/kopf" % ib); pg.wait_for_selector("#iinhalt h2:has-text('Übersicht') ~ .anleitung-zeile a.anleitung")
-        popup(pg, "#iinhalt .anleitung-zeile a.anleitung", "Inbetriebnahme und Anlagenänderung", "IBN › Übersicht")
+        pg.goto(U.host + "/#/ibn/%s/kopf" % ib); pg.wait_for_selector("#iinhalt h2:has-text('Angaben') ~ .anleitung-zeile a.anleitung")
+        popup(pg, "#iinhalt .anleitung-zeile a.anleitung", "Inbetriebnahme und Anlagenänderung", "IBN › Angaben")
         pg.goto(U.host + "/#/ibn/%s/abschluss" % ib); pg.wait_for_selector("#iinhalt h2:has-text('Bericht und Abschluss') ~ .anleitung-zeile a.anleitung")
         popup(pg, "#iinhalt .anleitung-zeile a.anleitung", "Abschließen, Protokoll und Unterschrift", "IBN › Bericht")
 

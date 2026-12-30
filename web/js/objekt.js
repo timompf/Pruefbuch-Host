@@ -1,7 +1,8 @@
 // BMA Servicebuch – Objektseite (seit 1.8.0, Spec A4): Kunden mit Rolle und Haken „erhält Protokolle“ verbinden, ändern, lösen;
 // Anlagen zuordnen; Ansprechpartner vor Ort. Verbindungen liegen als Felder kr_<kunde> am Objekt (stamm.js).
 import { seitenName } from './appleiste.js';
-import { A, UI, $, esc, de, heute, dialog, frage, toast, mehrzahl, sortDe, karteKnopf } from './kern.js';
+import { A, UI, $, esc, de, heute, dialog, frage, toast, mehrzahl, sortDe, karteKnopf, listenAttr, optMarke } from './kern.js';
+import * as TZ from './terminzeit.js';
 import { hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import * as VS from './vorschlaege.js';
@@ -14,7 +15,7 @@ import { kachel, listeDetail, kontaktEintrag, kontaktNeuKnopf, punkteMenue } fro
 
 let OID = '';
 /** Eingabe der Rolle: frei, mit Vorschlägen aus der Liste „Kundenrollen“; dazu immer der Haken „erhält Protokolle“ */
-export const rollenFeld = (rolle = '', protokolle = false) => `<label class="feld"><span>Rolle</span><input id="ob-rolle" list="ob-rollen" maxlength="60" value="${esc(rolle)}" placeholder="z. B. Betreiber"><datalist id="ob-rollen">${F.listen().kundenrolle.map(r => `<option value="${esc(r)}">`).join('')}</datalist></label>
+export const rollenFeld = (rolle = '', protokolle = false) => `<label class="feld"><span>Rolle${optMarke('leer: Sonstiges')}</span><input id="ob-rolle" ${listenAttr('ob-rollen')} maxlength="60" value="${esc(rolle)}" placeholder="z. B. Betreiber"><datalist id="ob-rollen">${F.listen().kundenrolle.map(r => `<option value="${esc(r)}">`).join('')}</datalist></label>
   <label class="check"><input type="checkbox" id="ob-protokolle" ${protokolle ? 'checked' : ''}> erhält Protokolle</label>`;
 /** Rolle und Haken aus einem Dialog lesen */
 export const rolleLesen = d => ({ rolle: $('#ob-rolle', d).value.trim() || 'Sonstiges', protokolle: $('#ob-protokolle', d).checked });
@@ -35,7 +36,7 @@ export function objektAnsicht(el, oid) {
   // (Befunde E10, E11 vom 18.12.2026): Anschrift und Hinweis, Ansprechpartner, Anlagen, Kunden; die Auswahl der TAB (einmalige Einstellung) unten.
   const KV = SS.objektKontakte(o), KK = KL.filter(v => v.k).flatMap(v => SS.kundeKontakte(v.k).map(c => ({ c, k: v.k }))), bez = a => a.bez || F.typName(a.typ), lang = SS.langerHinweis(o.notiz), adr = F.anschrift(o);
   const mg = An.filter(a => F.offeneMaengel(a.id).length), nMg = mg.reduce((n, a) => n + F.offeneMaengel(a.id).length, 0), AU = [...new Map(An.flatMap(a => F.offeneAuftraege(a.id)).map(x => [x.id, x])).values()], prot = KL.filter(v => v.k && v.protokolle);
-  const te = liste('termin', x => An.some(a => a.id === x.anlage) && !x.erledigt && x.datum >= heute()).sort((x, y) => sortDe(x.datum, y.datum))[0], teA = te && hol(te.anlage);
+  const nT = TZ.naechsterAn(An.map(a => a.id)), te = nT?.t, teA = nT?.a;
   const tab = TB.geltendeTab({}, o, F.TAB, null, hol('tabzuordnung')), kurz = L => esc(L.slice(0, 2).join(' · ') + (L.length > 2 ? ' · …' : ''));
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › Objekt</p>
     <div id="ob-kopf"><div class="titelzeile"><h1>${seitenName(esc(o.name || '–'), { titel: o.name || '–', unter: adr || 'Objekt' })}</h1><div class="knopfreihe st-knoepfe">${karteKnopf(adr, 'b')}${vk ? `<button class="b" data-a="objektBearb" data-id="${oid}" aria-label="Objekt bearbeiten">Bearbeiten</button>` : ''}${punkteMenue([F.darfLoeschen('objekt') && `<button type="button" class="gefahr" data-a="objektLoeschen" data-id="${oid}">Objekt löschen</button>`])}</div></div>
@@ -46,7 +47,7 @@ export function objektAnsicht(el, oid) {
       ${kachel({ n: prot.length, name: 'Protokolle an', unter: prot.length ? kurz(prot.map(v => v.k.name || '–')) : 'niemanden', ziel: 'ob-k-kunden' })}
       ${kachel({ n: nMg, name: nMg === 1 ? 'Offener Mangel' : 'Offene Mängel', unter: nMg ? kurz(mg.map(bez)) : 'keine', warn: nMg > 0, ...(mg.length === 1 ? { href: `#/anlage/${mg[0].id}/maengel` } : { ziel: 'ob-k-anlagen' }) })}
       ${kachel({ n: AU.length, name: AU.length === 1 ? 'Offener Auftrag' : 'Offene Aufträge', unter: AU.length ? kurz(AU.map(x => x.nummer || x.titel || 'Auftrag')) : 'keine', ...(AU.length === 1 ? { href: `#/auftrag/${encodeURIComponent(AU[0].id)}` } : { ziel: 'ob-k-anlagen' }) })}
-      ${kachel({ name: 'Nächster Termin', unter: te ? `<span class="da">${esc(de(te.datum))}${teA ? ' · ' + esc(bez(teA)) : ''}</span>` : 'keiner geplant', ...(te ? { href: `#/anlage/${te.anlage}/termine` } : {}) })}
+      ${kachel({ name: 'Nächster Termin', unter: te ? `<span class="da">${esc(TZ.terminKurz(te))}${teA ? ' · ' + esc(bez(teA)) : ''}</span>` : 'keiner geplant', ...(F.darf(1) && F.darfTermin() ? { knopf: `<button type="button" class="b klein sk-plus" data-a="terminObjekt" data-id="${oid}" title="Termin planen" aria-label="Termin planen">＋</button>` } : {}), href: te ? `#/anlage/${teA.id}/termine` : '#/termine' })}
       ${kachel({ name: 'Geltende TAB', unter: tab.profil ? `<span class="da">${esc(tab.profil.name)}</span>${['plz', 'ort'].includes(tab.quelle) ? ' (Vorschlag)' : ''}` : 'keine gewählt', ziel: 'ob-einstellungen' })}</div>
     ${o.notiz && lang ? `<p class="notiz" id="ob-hinweis">${esc(o.notiz)}</p>` : ''}</div>
     ${VS.hinweisHtml(oid)}
@@ -65,7 +66,7 @@ export function objektAnsicht(el, oid) {
 
 /** Kunde mit einem Objekt verbinden (Dialog mit Auswahl, Rolle, Haken) – auch von der Kundenseite aus (kid fest, Objekt wählbar) */
 export async function verbindenDialog({ oid = '', kid = '' } = {}) {
-  const r = await dialog(oid ? 'Kunde verbinden' : 'Objekt verbinden', `<div class="raster">${oid ? `<div class="feld breit"><span>Kunde</span>${wahlFeld('ob-kunde', 'kunde', kid)}</div>` : `<div class="feld breit"><span>Objekt</span>${wahlFeld('ob-objekt', 'objekt', '')}</div>`}${rollenFeld('Betreiber', true)}</div>`, {
+  const r = await dialog(oid ? 'Kunde verbinden' : 'Objekt verbinden', `<div class="raster">${oid ? `<div class="feld breit"><span>Kunde *</span>${wahlFeld('ob-kunde', 'kunde', kid)}</div>` : `<div class="feld breit"><span>Objekt *</span>${wahlFeld('ob-objekt', 'objekt', '')}</div>`}${rollenFeld('Betreiber', true)}</div>`, {
     beiOk: d => {
       const k = oid ? $('#ob-kunde', d).value : kid, o = oid || $('#ob-objekt', d).value;
       if (!k || !o) throw new Error(oid ? 'Bitte einen Kunden auswählen.' : 'Bitte ein Objekt auswählen.');
