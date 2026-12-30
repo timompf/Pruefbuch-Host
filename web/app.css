@@ -1803,7 +1803,7 @@ table.k-auftrag.zeilen{border:1px solid var(--linie);border-radius:var(--radius)
 #ab-erledigt>summary,.bu-fahrt>summary,#au-details>summary{list-style:none}#ab-erledigt>summary::-webkit-details-marker,.bu-fahrt>summary::-webkit-details-marker,#au-details>summary::-webkit-details-marker{display:none}
 #au-anlagen .b{white-space:nowrap;overflow-wrap:normal}
 /* Übersicht mit mehreren Anlagen: je Anlage eine Karte mit eigenem Kopf */
-.au-anlage>.leer{margin:0;padding:4px 0 6px}.au-gliederung .titelzeile{margin:4px 0 8px}.au-anlage{padding-top:0;overflow:hidden}
+.au-gliederung .titelzeile>.knopfreihe{flex:none;width:auto;margin:0}.au-gliederung .titelzeile .b{flex:none;width:auto}.au-anlage>.leer{margin:0;padding:4px 0 6px}.au-gliederung .titelzeile{margin:4px 0 8px}.au-anlage{padding-top:0;overflow:hidden}
 .au-akopf{display:flex;justify-content:space-between;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:0 calc(-1*var(--kp,16px)) 6px;padding:10px var(--kp,16px);background:var(--grau-h);border-bottom:1px solid var(--linie)}
 .au-akopf>div:first-child{flex:1 1 220px;min-width:0}.au-akopf h4{margin:0;font-size:1.08rem;overflow-wrap:anywhere}.au-akopf small{display:block}.au-akopf .knopfreihe{margin:0;flex-wrap:nowrap}
 .au-gliederung table.k-phasen{table-layout:fixed}.au-gliederung table.k-phasen th:nth-child(1){width:42%}.au-gliederung table.k-phasen th:nth-child(2){width:16%}.au-gliederung table.k-phasen th:nth-child(3){width:20%}
