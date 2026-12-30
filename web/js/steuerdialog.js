@@ -8,8 +8,8 @@ import * as SA from './steuerarten.js';
 export const artWahl = () => SA.artenListe(F.listen().steuerart);
 const jaNein = ['Ja', 'Nein'];
 const teile = o => [
-  ['kopf', 'Steuergruppe', [['nr', 'Nr. an der Zentrale', 'text', { max: 60 }], ['gruppe', 'Bezeichnung', 'text', { platz: 'leer = Name der Art' }], ['art', 'Steuerungsart', 'auswahl', { werte: artWahl }],
-    ...(o.znr ? [['znr', 'Zentrale', 'text', { max: 10 }]] : []), ['anz', 'Anzahl Einheiten', 'zahl']]],
+  ['kopf', 'Steuergruppe', [['nr', 'Nr. an der Zentrale', 'text', { max: 60, optional: 'eine der drei Angaben nötig' }], ['gruppe', 'Bezeichnung', 'text', { platz: 'leer = Name der Art', optional: 'eine der drei Angaben nötig' }], ['art', 'Steuerungsart', 'auswahl', { werte: artWahl, optional: 'eine der drei Angaben nötig' }],
+    ...(o.znr ? [['znr', 'Zentrale', 'text', { max: 10 }]] : []), ['anz', 'Anzahl Einheiten', 'zahl', { optional: 'leer: 1' }]]],
   ['ausl', 'Auslösung', [['durch', 'Auslösung durch', 'text', o.kf ? { hilfe: `Laut Steuermatrix: ${o.kf}` } : {}], ['fbf', 'Am Feuerwehr-Bedienfeld abschaltbar', 'wahl', { werte: jaNein }]]],
   ['aus', 'Ausgang', [['schalt', 'Schaltet', 'wahl', { werte: SA.SCHALT }], ['strom', 'Strom je Ausgang (mA)', 'zahl'], ['kontakt', 'Kontaktart', 'wahl', { werte: SA.KONTAKT }], ['ruhe', 'Ansteuerung', 'wahl', { werte: SA.PRINZIP }],
     ['anschluss', 'Anschluss', 'text', { platz: 'z. B. Ring 2 · Adresse 13' }], ['ueberw', 'Leitung überwacht', 'wahl', { werte: jaNein }], ['rueck', 'Rückmeldung an die Zentrale', 'wahl', { werte: jaNein }]]],

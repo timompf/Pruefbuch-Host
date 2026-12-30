@@ -5,6 +5,13 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Pflichtfelder und „optional“ im ganzen Programm (30.12.2026)
+- **Kennzeichnung in allen Fenstern:** `*` heißt Pflicht, „optional“ darf leer bleiben, „leer: …“ sagt, was ein leeres Feld bedeutet, z. B. „leer: Kunde der Anlage“. Ist ein Abschnitt oder Fenster ganz freiwillig, steht der Hinweis einmal oben.
+- **Auftrag:** Stand und Grund des Besuches sind Pflicht. Der Grund ist nach der Auftragsart vorbelegt. Ohne Techniker fragt das Programm nach, weil der Auftrag dann bei niemandem im Kalender steht.
+- **Neu Pflicht** (meist vorbelegt): Mangelart, „Festgestellt von“ und „Abgestellt von“; Meldertyp einer Meldegruppe; Typ eines Übertragungsgeräts; Techniker beim neuen Einsatz; „Was wird geändert?“ bei der Anlagenänderung; Titel und Art eines Dokuments; Anschrift einer weiteren Adresse; Gerät bei der Anfrage eines Kopplungscodes; Einheit einer neuen Position.
+- **Ältere Einträge** ohne diese Angaben lassen sich weiter bearbeiten; das Feld zeigt „fehlt noch“.
+- Dateien: `web/js/optional.js` (neu), `web/js/kern.js`, `web/js/anlage.js`, `web/js/vorbelegung.js`, `web/js/zuweisungui.js` und die übrigen Fenster; Tests `tests/optional_test.mjs`, `tests/browser_pflichtfelder.py`.
+
 ### Termine über mehrere Tage, Uhrzeit von–bis, Folgetermine (30.12.2026)
 - **Mehrere Tage:** Jeder Termin kann einen letzten Tag haben. Das Fenster zeigt jeden Tag mit der Arbeitszeit aus den Einstellungen; Wochenenden und Feiertage sind abgewählt. Tage und Uhrzeiten lassen sich einzeln anpassen, „Alle Tage“ nimmt freie Tage dazu.
 - **Uhrzeit von–bis** bei allen Terminen, auch an der Anlage und ohne Anlage.
@@ -13,7 +20,6 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Rückfrage, bevor etwas entfällt:** Wählt man eine Wiederholung oder eine Abwesenheit, nennt das Fenster vor dem Speichern, welche eingetragenen Tage, Arten und Folgetermine dabei wegfallen (`web/js/terminzeit.js`).
 - **Hinweis bei Überschneidung** mit einem anderen Termin oder einer Abwesenheit des Technikers.
 - **Termine aus Aufträgen im Kalender aller betroffenen Techniker:** Ein Termin kann mehrere Techniker haben. Im Auftrag sind die der Anlage vorbelegt, sonst die des Auftrags; ohne Eintrag gilt der Termin für sie alle. Wechselt die Zuweisung, ziehen offene Termine ab heute mit. Auch Termine aus Anforderungen eines Einsatzes gehören zum Auftrag. Kalender: Filter „Nur meine Termine“ (`web/js/zuweisung.js`, `web/js/zuweisungui.js`, `web/js/terminzeit.js`, `server.py`).
-- **Pflicht und optional** sind in den Termin-Fenstern an jedem Feld gekennzeichnet.
 - **Laufende Termine** gelten bis zu ihrem letzten Tag als kommend: in Kalender, Listen, „Mein Bereich“, Auftrag, Kunde, Objekt und Anlage, bei fälligen Wartungen und bei den Anlagen, die ein Gerät bekommt.
 - Der gewählte Knopf der Umschalter („nach Datum“, „nach Schritt“) ist jetzt hervorgehoben.
 - **Alle Geräte aktualisieren:** Ältere App-Stände kennen den letzten Tag an der Anlage und im Auftrag nicht. Wird ein mehrtägiger Termin dort verlegt, bleibt der letzte Tag stehen.

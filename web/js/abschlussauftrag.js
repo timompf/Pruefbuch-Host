@@ -1,6 +1,6 @@
 // BMA Servicebuch – Schritt „Abschluss“ eines Auftrags (Auftragskette Stufe 1, Entwurf 18.12.2026, Abschnitt 4):
 // Prüfliste, „Fertig melden“ (Techniker, geführtes Fenster), „Zurückgeben“ und „Auftrag abschließen“ (Büro), Revision der Dokumentation nach der Abnahme.
-import { A, UI, esc, escz, de, heute, jetztIso, dialog, frage, toast } from './kern.js';
+import { A, UI, esc, escz, de, heute, jetztIso, dialog, frage, toast, optMarke } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
@@ -51,7 +51,7 @@ A.abMelden = async el => {
     zeichnen: e => { e.innerHTML = '<p class="mut">Dieser Punkt ist noch offen. Du kannst ihn jetzt erledigen („dorthin“) oder weitergehen und dem Büro am Ende einen Hinweis geben.</p>'; } }));
   const erg = await fuehrung({ titel: 'Fertig melden', unter: `Auftrag ${au.nummer || ''} · ${au.titel || ''}`, punkte, ende: { text: 'Fertig melden',
     zeichnen: e => { const O = offen(); e.innerHTML = `<h3>${O.length ? `Noch ${O.length} ${O.length === 1 ? 'Punkt' : 'Punkte'} offen` : 'Alles erledigt'}</h3>${O.length ? `<ul class="schlicht ab-liste">${O.map(x => `<li class="offen">○ ${esc(x.text)}</li>`).join('')}</ul>` : '<p>Der Auftrag kann dem Büro gemeldet werden.</p>'}
-      <label class="feld breit"><span>Hinweis ans Büro${O.length ? ' *' : ' (optional)'}</span><textarea id="fu-hinweis" rows="3" maxlength="2000" ${O.length ? 'required' : ''} placeholder="${O.length ? 'Warum sind Punkte offen? Was ist noch zu tun?' : ''}"></textarea></label>
+      <label class="feld breit"><span>Hinweis ans Büro${O.length ? ' *' : optMarke()}</span><textarea id="fu-hinweis" rows="3" maxlength="2000" ${O.length ? 'required' : ''} placeholder="${O.length ? 'Warum sind Punkte offen? Was ist noch zu tun?' : ''}"></textarea></label>
       <p class="mut klein">Mit dem Melden endet deine laufende Zeit vor Ort. Abgeschlossen wird der Auftrag vom Büro.</p>`; },
     fertig: e => { const h = e.querySelector('#fu-hinweis').value.trim(); if (offen().length && !h) { e.querySelector('#fu-hinweis').focus(); return 'Bitte einen Hinweis ans Büro eintragen – es sind noch Punkte offen.'; }
       const d = new Date(), hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;

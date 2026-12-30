@@ -39,7 +39,7 @@ t(JSON.stringify(V.zentraleVorwahl({ hersteller: 'Esser', modell: 'Sonderbau' },
   t(f.ibk.k10 === '10 Sirenen, 2 Bereiche' && V.kopfVorbelegung(K2, { werte: { signalgeber: sg } }).ibk.k10 === sg, 'Signalgeber: Angabe der letzten Inbetriebnahme (mit Alarmierungsbereichen) geht vor, sonst die Geräteaufstellung', f.ibk.k10); }
 // Auftrag anlegen: Techniker der Anlage, Titel und Grund des Besuches aus der Auftragsart
 { const a = V.auftragVorgabe({ anlage: { techniker: ' Tom Tech ' }, objekt: { name: 'Musterbau Halle' }, art: 'erweiterung' });
-  t(a.techniker === 'Tom Tech' && a.titel === 'Erweiterung Musterbau Halle' && a.grund.length === 0, 'Techniker der Anlage, Titel aus Auftragsart und Objekt', a);
+  t(a.techniker === 'Tom Tech' && a.titel === 'Erweiterung Musterbau Halle' && a.grund.join() === 'Weitere', 'Techniker der Anlage, Titel aus Auftragsart und Objekt, Grund „Weitere“', a);
   const s2 = V.auftragVorgabe({ anlage: {}, objekt: null, art: 'stoerung' });
   t(s2.techniker === '' && s2.titel === 'Störung' && s2.grund.join() === 'Störungsbeseitigung', 'Störung: Grund des Besuches „Störungsbeseitigung“; ohne Objekt nur die Art', s2);
   t(V.auftragVorgabe({ art: 'sonstiges', objekt: { name: 'X' } }).titel === '' && V.auftragVorgabe({}).titel === '' && V.auftragVorgabe({ art: 'neuanlage', objekt: { name: 'Halle 2' } }).titel === 'Neuanlage Halle 2' && V.auftragVorgabe({ art: 'meldertausch' }).titel === 'Meldertausch', 'Sonstiges: kein Titelvorschlag'); }

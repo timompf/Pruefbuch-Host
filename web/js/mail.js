@@ -1,6 +1,6 @@
 // BMA Servicebuch – Mail-Versand: eigener Ausgangsserver je Benutzer, Dokumente und Protokolle als Anhang
 // (Protokolle immer als PDF, umgewandelt am Server), Versandnachweis, Postausgang am Server. Der Versand braucht eine Verbindung zum Server.
-import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, mehrzahl } from './kern.js';
+import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, kennzeichnen } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { S, hol, api } from './speicher.js';
 import * as F from './fach.js';
@@ -11,14 +11,15 @@ export async function mailEinstellungen(c) {
   let e, p; try { [e, p] = await Promise.all([api('mail/einstellungen'), api('mail/postausgang')]); } catch (err) { c.innerHTML = `<h2>E-Mail</h2><p class="hinweis">${esc(err.message)} – die E-Mail-Einstellungen liegen am Server und brauchen eine Verbindung.</p>`; return; }
   if (!c.isConnected) return;   // inzwischen neu gezeichnet (Hintergrund-Abgleich): diese Fassung verwerfen
   c.innerHTML = `<h2>E-Mail</h2>${anleitungLink('bedienung-dokumente')}<p class="mut">Dein Ausgangsserver (SMTP) für Dokumente und Protokolle, gültig auf allen deinen Geräten.</p>
-    <form id="mlf" class="raster karte" data-sichern="E-Mail">${felder([['absender', 'Absenderadresse', 'email', { pflicht: true }], ['absender_name', 'Absendername', 'text', { max: 100 }], ['server', 'Ausgangsserver (SMTP)', 'text', { pflicht: true, platz: 'z. B. smtp.firma.de' }], ['port', 'Port', 'zahl', { platz: '587' }],
-      ['sicherheit', 'Verschlüsselung', 'wahl', { werte: [['starttls', 'STARTTLS (üblich, Port 587)'], ['ssl', 'SSL/TLS (Port 465)'], ['keine', 'keine (nur im eigenen Netz)']] }], ['benutzer', 'Benutzername', 'text'],
-      ['passwort', e.pw_gesetzt ? 'Passwort (gespeichert – leer lassen, um es zu behalten)' : 'Passwort', 'text'], ['antwort_an', 'Antwort an (optional)', 'email'],
+    <form id="mlf" class="raster karte" data-sichern="E-Mail">${felder([['absender', 'Absenderadresse', 'email', { pflicht: true }], ['absender_name', 'Absendername', 'text', { max: 100 }], ['server', 'Ausgangsserver (SMTP)', 'text', { pflicht: true, platz: 'z. B. smtp.firma.de' }], ['port', 'Port', 'zahl', { platz: '587', optional: 'leer: üblicher Port' }],
+      ['sicherheit', 'Verschlüsselung', 'wahl', { pflicht: true, altleer: true, werte: [['starttls', 'STARTTLS (üblich, Port 587)'], ['ssl', 'SSL/TLS (Port 465)'], ['keine', 'keine (nur im eigenen Netz)']] }], ['benutzer', 'Benutzername', 'text'],
+      ['passwort', e.pw_gesetzt ? 'Passwort (gespeichert – leer lassen, um es zu behalten)' : 'Passwort', 'text'], ['antwort_an', 'Antwort an', 'email'],
       ['signatur', 'Signatur', 'textlang', { zeilen: 4, max: 2000 }], ['kopie_an_mich', 'Kopie jeder Mail an mich (Blindkopie an die Absenderadresse)', 'check', { breit: true }]], { ...e, port: e.port || '', passwort: '' }, 'ml-')}
       <p class="fehler breit" aria-live="polite"></p><div class="knopfreihe breit"><button class="b primaer">Speichern</button><button type="button" class="b" data-a="mlTest">Testmail an mich</button></div></form>
     <p class="mut klein">${e.pdf ? 'Protokolle werden am Server in PDF umgewandelt.' : '<b>Hinweis:</b> Am Server ist kein Edge, Chrome oder Chromium gefunden worden. Protokolle lassen sich deshalb nicht als PDF anhängen (Dokumente der Ablage gehen trotzdem). Bitte einen dieser Browser am Server installieren oder den Pfad in einstellungen.json unter „pdf_browser“ eintragen.'}</p>
     <h3>Postausgang (${p.liste.length})</h3>${p.liste.length ? `<p class="mut">Der Server versucht den Versand alle paar Minuten erneut.</p><table class="liste eng" id="mlpost"><thead><tr><th>Zeit</th><th>An</th><th>Betreff</th><th>Anhänge</th><th>Letzter Fehler</th><th></th></tr></thead><tbody>${p.liste.map(m => `<tr><td>${de(m.zeit)}</td><td>${esc((m.an || []).join(', '))}</td><td>${esc(m.betreff || '')}</td><td><small>${esc((m.namen || []).join(', '))}</small></td><td><small class="rot">${esc(m.fehler)}</small> <small class="mut">(${m.versuche}×)</small></td>
       <td><button class="b mini" data-a="mlPostWeg" data-id="${m.id}">Löschen</button></td></tr>`).join('')}</tbody></table><p><button class="b" data-a="mlPostSenden">Jetzt senden</button></p>` : '<p class="leer">Der Postausgang ist leer.</p>'}`;
+  kennzeichnen(c.querySelector('#mlf'));
   const pw = c.querySelector('#ml-passwort'); pw.type = 'password'; pw.autocomplete = 'new-password';
   c.querySelector('#mlf').addEventListener('submit', async ev => {
     ev.preventDefault(); const f = ev.target.querySelector('.fehler'); f.textContent = '';

@@ -109,7 +109,7 @@ A.keSeiteNeu = () => seiteDialog(-1);
 A.keSeite = el => seiteDialog(+el.dataset.s);
 async function seiteDialog(i) {
   const t = ED.typ, s = i >= 0 ? t.seiten[i] : { titel: '', art: 'angaben', eintrag: 'Eintrag', pruefen: false };
-  const ok = await dialog(i >= 0 ? 'Seite bearbeiten' : 'Neue Seite', `<div class="raster">${felder([['titel', 'Titel', 'text', { pflicht: true, max: 60 }], ['art', 'Art', 'wahl', { werte: [['angaben', 'Angaben (ein Formular)'], ['liste', 'Liste (mehrere Einträge)']] }],
+  const ok = await dialog(i >= 0 ? 'Seite bearbeiten' : 'Neue Seite', `<div class="raster">${felder([['titel', 'Titel', 'text', { pflicht: true, max: 60 }], ['art', 'Art', 'wahl', { pflicht: true, altleer: true, werte: [['angaben', 'Angaben (ein Formular)'], ['liste', 'Liste (mehrere Einträge)']] }],
     ['eintrag', 'Bezeichnung eines Eintrags', 'text', { max: 30 }], ['pruefen', 'wird in der Wartung geprüft', 'check']], s)}</div>`, {
     beiOk: d => { pflicht(d); const x = lesen(d); if (x.art !== 'liste') x.pruefen = false; if (i >= 0) Object.assign(t.seiten[i], x); else t.seiten.push({ id: 's' + Date.now().toString(36), menue: 'anlagentechnik', ...x, ...(x.pruefen ? { schritt: '8' } : {}) }); }
   }, d => { nurBei(d, '#f-eintrag', '#f-art', 'liste'); nurBei(d, '#f-pruefen', '#f-art', 'liste'); });
@@ -121,8 +121,8 @@ A.keFeld = el => feldDialog(ED.typ.felder.find(f => f.id === el.dataset.id));
 async function feldDialog(f, bereich) {
   const t = ED.typ, w = f ? { ...f, werte: (f.werte || []).join('\n') } : { art: 'text', bereich };
   const bereiche = [...t.seiten.map(s => [s.id, 'Seite: ' + s.titel]), ['kopf', 'Wartung: Kopfdaten'], ['ue', 'Wartung: Übertragungseinrichtung'], ['abschluss', 'Wartung: Abschluss']];
-  const ok = await dialog(f ? 'Feld bearbeiten' : 'Neues Feld', `<div class="raster">${felder([['name', 'Beschriftung', 'text', { pflicht: true, max: 80 }], ['art', 'Art', 'wahl', { werte: ARTEN }], ['bereich', 'Wo', 'wahl', { werte: bereiche }],
-    ['werte', 'Auswahlwerte (je Zeile einer)', 'textlang', { zeilen: 4 }], ['haupt', 'Hauptfeld (Bezeichnung eines Listeneintrags)', 'check']], w)}</div>`, {
+  const ok = await dialog(f ? 'Feld bearbeiten' : 'Neues Feld', `<div class="raster">${felder([['name', 'Beschriftung', 'text', { pflicht: true, max: 80 }], ['art', 'Art', 'wahl', { pflicht: true, altleer: true, werte: ARTEN }], ['bereich', 'Wo', 'wahl', { pflicht: true, werte: bereiche }],
+    ['werte', 'Auswahlwerte (je Zeile einer)', 'textlang', { zeilen: 4, stern: true }], ['haupt', 'Hauptfeld (Bezeichnung eines Listeneintrags)', 'check']], w)}</div>`, {
     knoepfe: `${f ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => { pflicht(d); const x = lesen(d); const werte = x.werte.split(/\r?\n/).map(s => s.trim()).filter(Boolean); if (x.art === 'wahl' && werte.length < 2) throw new Error('Eine Auswahl braucht mindestens zwei Werte.');
       const n = { name: x.name, art: x.art, bereich: x.bereich, ...(x.art === 'wahl' ? { werte } : {}), ...(x.haupt ? { haupt: true } : {}) };

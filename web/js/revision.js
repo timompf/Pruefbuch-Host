@@ -57,7 +57,7 @@ export async function revBeginnen(art, x, { vorbelegt = null, hinweis = '', bem 
   const n = revNr(x) + 1;
   const w = await dialog('Protokoll bearbeiten', `<p>Das abgeschlossene Protokoll wird wieder geöffnet. Beim erneuten Abschließen entsteht die Fassung <b>${revName(n)}</b>; dafür ist eine neue Unterschrift des Technikers nötig.
     Die bisherige Fassung ${revName(n - 1)} bleibt erhalten und gilt bis dahin weiter. „Bearbeitung verwerfen“ stellt sie wieder her.</p>${hinweis ? `<p class="hinweis">${esc(hinweis)}</p>` : ''}
-    <div class="raster">${felder([['grund', 'Begründung (freiwillig)', 'wahl', { werte: REV_GRUENDE.filter(g => g !== ZUSAMMEN_GRUND) }], ['bem', 'Bemerkung (freiwillig)', 'textlang', { zeilen: 2, max: 500 }]], { bem }, 'rv-')}</div>`, { okText: 'Bearbeiten', beiOk: d => lesen(d) });
+    <div class="raster">${felder([['grund', 'Begründung', 'wahl', { werte: REV_GRUENDE.filter(g => g !== ZUSAMMEN_GRUND) }], ['bem', 'Bemerkung', 'textlang', { zeilen: 2, max: 500 }]], { bem }, 'rv-')}</div>`, { okText: 'Bearbeiten', beiOk: d => lesen(d) });
   if (!w) return false;
   const basis = { ...x }; delete basis.id; delete basis._v; delete basis.rev;
   // html immer mitsenden: nach einem zweiten Abschluss hat der Server evtl. noch das Protokoll der Fassung davor (P4.4)

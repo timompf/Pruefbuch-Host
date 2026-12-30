@@ -30,7 +30,7 @@ const startArt = auftrag => auftrag?.art || (auftrag?.id ? '' : 'sonstiges');   
 /** Auswahl „Auftragsart“ – steht im Auftragsdialog ganz oben (20.12.2026: geführtes Anlegen), weil Titel, Grund des Besuches und Schritte daraus folgen */
 export function artFeld(auftrag) {
   const a = startArt(auftrag);
-  return `<label class="feld"><span>Auftragsart</span><select id="f-auart" data-c="scArt">${auftrag?.id && !auftrag.art ? '<option value="">– keine (bisheriger Auftrag) –</option>' : ''}
+  return `<label class="feld"><span>Auftragsart${auftrag?.id && !auftrag.art ? '' : ' *'}</span><select id="f-auart" data-c="scArt">${auftrag?.id && !auftrag.art ? '<option value="">– keine (bisheriger Auftrag) –</option>' : ''}
       ${Object.entries(K.AUFTRAGSARTEN).map(([k, n]) => `<option value="${k}" ${k === a ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
 }
 /** Abschnitt „Schritte“ im Auftragsdialog (Vorschläge der Auftragsart) */

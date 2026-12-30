@@ -3,7 +3,7 @@
 // Jeder Einsatz hängt an einem Auftrag; ohne Auftrag entsteht ein interner Auftrag (IA + Jahr + Kalenderwoche + laufende Nummer).
 // Folgeschritte (Unterweisung, Abnahme, Übergabe) werden im selben Auftrag angelegt, nicht als neuer Auftrag.
 import { zeilenListe } from './folgen.js';
-import { A, UI, $, $$, esc, escz, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, bestaetigen } from './kern.js';
+import { A, UI, $, $$, esc, escz, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, bestaetigen, optMarke } from './kern.js';
 import { internNummer } from './vorgangauftrag.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import { mehrZeilen } from './suche.js';
@@ -53,9 +53,9 @@ export async function einsatzNeu(aid, vor = {}) {
   const AU = liste('auftrag', x => F.auftragHat(x, aid) && !x.intern && (!F.auftragFertig(x) || x.id === vor.auftrag)).sort((x, y) => sortDe(y.datum, x.datum));
   const fest = vor.auftrag && hol(vor.auftrag), vorwahl = VB.einzigerAuftrag(AU);      // Entscheidung 20.12.2026: der einzige offene Auftrag der Anlage ist vorgewählt (änderbar)
   const id = await dialog(vor.folgeVon ? 'Folgeschritt anlegen' : 'Neuer Einsatz', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['art', 'Art', 'wahl', { werte: arten, pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, platz: 'z. B. Störung Meldegruppe 12' }],
-    ['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker', 'liste', { werte: F.techniker }]], { art: vor.art || arten[0][0], titel: vor.titel || EARTEN[vor.art || arten[0][0]] || '', datum: heute(), techniker: vor.techniker || S.benutzer.name })}${ASU.dialogZeile(aid, vor.art || arten[0][0])}
+    ['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker', 'liste', { pflicht: true, altleer: true, werte: F.techniker }]], { art: vor.art || arten[0][0], titel: vor.titel || EARTEN[vor.art || arten[0][0]] || '', datum: heute(), techniker: vor.techniker || S.benutzer.name })}${ASU.dialogZeile(aid, vor.art || arten[0][0])}
     ${fest ? `<label class="feld breit"><span>Auftrag</span><output id="es-aufest">${esc(auftragText(fest))} · ${esc(fest.titel || '')}</output><small class="mut">Der ${vor.folgeVon ? 'Folgeschritt' : 'Einsatz'} entsteht an der Anlage und wird mit diesem Auftrag verknüpft.</small></label>`
-      : `<label class="feld breit"><span>Auftrag</span><select id="es-auftrag"><option value="">– ohne Auftrag (interner Auftrag wird angelegt) –</option>${AU.map(x => `<option value="${x.id}" ${x.id === vorwahl ? 'selected' : ''}>${esc(x.nummer || '')} · ${esc(x.titel || '')}</option>`).join('')}</select>${vorwahl ? '<small class="mut" id="es-auhinweis">Vorgewählt: der einzige offene Auftrag dieser Anlage. Stunden und Material laufen auf diesen Auftrag.</small>' : ''}</label>${F.darfTaetig('auftraege', a) ? `<div class="feld breit"><button type="button" class="b klein" data-a="auNeuInWahl" data-ziel="es-auftrag" data-anlage="${esc(aid)}">＋ Neuer Auftrag</button></div>` : ''}`}</div>`, {
+      : `<label class="feld breit"><span>Auftrag${optMarke('leer: interner Auftrag')}</span><select id="es-auftrag"><option value="">– ohne Auftrag (interner Auftrag wird angelegt) –</option>${AU.map(x => `<option value="${x.id}" ${x.id === vorwahl ? 'selected' : ''}>${esc(x.nummer || '')} · ${esc(x.titel || '')}</option>`).join('')}</select>${vorwahl ? '<small class="mut" id="es-auhinweis">Vorgewählt: der einzige offene Auftrag dieser Anlage. Stunden und Material laufen auf diesen Auftrag.</small>' : ''}</label>${F.darfTaetig('auftraege', a) ? `<div class="feld breit"><button type="button" class="b klein" data-a="auNeuInWahl" data-ziel="es-auftrag" data-anlage="${esc(aid)}">＋ Neuer Auftrag</button></div>` : ''}`}</div>`, {
     okText: 'Anlegen', beiOk: d => {
       pflicht(d); const x = lesen(d);
       bestaetigen(d, inZukunft(x.datum, heute()) ? `Das Datum ${de(x.datum)} liegt in der Zukunft. Für einen geplanten Besuch reicht ein Termin.` : '');
@@ -172,7 +172,7 @@ A.esMangel = el => { const s = new Set(hol(EID).behoben || []); el.checked ? s.a
 async function afDialog(i) {
   const e = hol(EID), L = [...(e.anforderungen || [])], w = i >= 0 ? { ...L[i] } : { art: AF_ART[0], status: 'offen' }, T = hol(w.terminId);
   if (T?.datum) { w.termin = T.datum; w.zeit = T.zeit || ''; }      // im Kalender verlegt: Der Termin gilt
-  const ok = await dialog(i >= 0 ? 'Anforderung bearbeiten' : 'Anforderung', `<div class="raster">${felder([['t', 'Bezeichnung', 'text', { pflicht: true, platz: 'z. B. Steuerung Aufzug' }], ['art', 'Art', 'wahl', { werte: AF_ART }], ['termin', 'Termin', 'datum'], ['zeit', 'Uhrzeit', 'zeit'],
+  const ok = await dialog(i >= 0 ? 'Anforderung bearbeiten' : 'Anforderung', `<div class="raster">${felder([['t', 'Bezeichnung', 'text', { pflicht: true, platz: 'z. B. Steuerung Aufzug' }], ['art', 'Art', 'wahl', { pflicht: true, altleer: true, werte: AF_ART }], ['termin', 'Termin', 'datum'], ['zeit', 'Uhrzeit', 'zeit'],
     ['beteiligte', 'Beteiligte (z. B. Aufzugsfirma)', 'text'], ['zustaendig', 'Zuständig', 'liste', { werte: F.techniker }], ['notiz', 'Notiz', 'textlang', { zeilen: 2 }]], w)}</div>`, {
     beiOk: d => {
       pflicht(d); const x = { ...w, ...lesen(d) };

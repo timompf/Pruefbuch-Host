@@ -123,9 +123,9 @@ async function aufgabeDialog(x) {
   const au = hol(AU_), AN = F.auftragAnlagen(au), P = F.positionen(au) || [], pids = P.map(p => p.pid), PN = phasenNamenVon(AU_);
   const T = liste('termin', t => t.auftrag === AU_).sort((a, b) => String(a.datum || '').localeCompare(String(b.datum || '')));
   const zeile = (m = {}) => `<div class="ag-mat knopfreihe"><select class="ag-pos" aria-label="Position"><option value="">– Position –</option>${P.map(p => `<option value="${esc(p.pid)}" ${p.pid === m.pos ? 'selected' : ''}>${esc(p.artikel)}</option>`).join('')}</select><input class="ag-menge" aria-label="Menge" inputmode="decimal" size="6" placeholder="Menge" value="${esc(m.menge ?? '')}"></div>`;
-  return dialog(x.id ? 'Aufgabe bearbeiten' : 'Aufgabe', `<div class="raster">${felder([['titel', 'Titel', 'text', { pflicht: true, max: 200 }], ['frist', 'Frist (optional)', 'datum'], ['text', 'Beschreibung', 'textlang', { zeilen: 2 }],
+  return dialog(x.id ? 'Aufgabe bearbeiten' : 'Aufgabe', `<div class="raster">${felder([['titel', 'Titel', 'text', { pflicht: true, max: 200 }], ['frist', 'Frist', 'datum'], ['text', 'Beschreibung', 'textlang', { zeilen: 2 }],
       ['benoetigt', 'Benötigt (Material, Werkzeug, Zugang …)', 'text', { max: 500 }], ['termin', 'Termin', 'wahl', { optional: true, werte: T.map(t => [t.id, `${terminZeit(t)} · ${artText(t)}`]) }],
-      ...(Object.keys(PN).length ? [['vorgang', 'Schritt (optional)', 'wahl', { werte: Object.entries(PN) }]] : []),
+      ...(Object.keys(PN).length ? [['vorgang', 'Schritt', 'wahl', { werte: Object.entries(PN) }]] : []),
       ...(AN.length > 1 ? [['anlage', 'Anlage (ohne Schritt)', 'wahl', { werte: [['-', 'ganzer Auftrag (keine einzelne Anlage)'], ...AN.map(a => [a, hol(a) ? F.anlageTitel(hol(a), true) : a])] }]] : [])], { ...x, anlage: x.ohneAnlage || !x.anlage ? '-' : x.anlage }, 'ag-')}<div class="feld"><span class="leerlabel">&nbsp;</span><button type="button" class="b klein" data-a="agTerminNeu" data-vorgang="${esc(x.vorgang || '')}">＋ Neuer Termin</button></div>
     ${P.length ? `<div class="feld breit"><span>Material aus den Positionen des Auftrags</span><div id="ag-material">${[...(x.material || []), {}].map(zeile).join('')}</div><button type="button" class="b klein" data-a="agMatZeile">＋ Position</button></div>` : ''}</div>`, {
     beiOk: d => {

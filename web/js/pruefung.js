@@ -65,7 +65,7 @@ export async function pruefungStarten(aid, art) {
   const ok = await dialog('Prüfung starten', `${anleitungLink('bedienung-wartung')}<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['art', 'Art', 'wahl', { werte: arten, pflicht: true }],
     ['jahr', 'Vertragsjahr', 'wahl', { werte: [jj - 1, jj, jj + 1].map(String), pflicht: true }], ['quartal', 'Quartal dieser Arbeit', 'wahl', { werte: ['1', '2', '3', '4'], pflicht: true }],
     ['datum', 'Wartungstag', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }],
-    ...(nurAuftrag ? [['auftrag', 'Auftrag', 'wahl', { werte: nurAuftrag.AU.map(x => [x.id, `${x.nummer || ''} · ${x.titel || ''}`]) }]] : [])], { ...w, auftrag: nurAuftrag?.AU.length === 1 ? nurAuftrag.AU[0].id : '' })}</div>
+    ...(nurAuftrag ? [['auftrag', 'Auftrag', 'wahl', { pflicht: true, werte: nurAuftrag.AU.map(x => [x.id, `${x.nummer || ''} · ${x.titel || ''}`]) }]] : [])], { ...w, auftrag: nurAuftrag?.AU.length === 1 ? nurAuftrag.AU[0].id : '' })}</div>
     ${termin ? `<p class="mut">Geplanter Termin: Q${termin.quartal}/${termin.jahr} ${de(termin.datum)}</p>` : ''}`, {
     okText: 'Starten', beiOk: d => {
       pflicht(d); const x = lesen(d);
@@ -595,7 +595,7 @@ A.prAbbrechen = async () => {
   const p = hol(PID);
   // der Stand bleibt als „abgebrochen“ erhalten, zählt aber nicht (Quartal, Prüfzyklus)
   const g = await dialog('Prüfung abbrechen', `${folgenHtml([['bleibt', 'Bleibt gespeichert', 'Bisherige Eingaben und aufgenommene Mängel'], ['weg', 'Zählt nicht', 'Quartal und Melder gelten nicht als geprüft'], ['achtung', 'Endgültig', 'Diese Prüfung lässt sich später nicht fortsetzen'],
-    F.ueDa(hol(p.anlage)) && !p.ue?.ohne && (p.ueab || []).some(z => !z.an) && ['vorher', 'Wieder anmelden', 'Die Übertragungseinrichtung (ÜE) ist noch abgemeldet']])}${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Prüfung abbrechen', abbrechen: 'Weiter prüfen', beiOk: d => lesen(d).grund || '–' });
+    F.ueDa(hol(p.anlage)) && !p.ue?.ohne && (p.ueab || []).some(z => !z.an) && ['vorher', 'Wieder anmelden', 'Die Übertragungseinrichtung (ÜE) ist noch abgemeldet']])}${felder([['grund', 'Grund', 'text']])}`, { okText: 'Prüfung abbrechen', abbrechen: 'Weiter prüfen', beiOk: d => lesen(d).grund || '–' });
   if (!g) return;
   speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } }); vorgangBeenden('pruefung', PID); internerAuftragFertig(PID);
   location.hash = F.echterAuftrag(p) ? `#/auftrag/${p.auftrag}/phase-${p.id}` : `#/anlage/${p.anlage}/pruefungen`;   // im Auftrag bleiben

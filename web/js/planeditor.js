@@ -1,7 +1,7 @@
 // BMA Servicebuch – Planbibliothek und Plan-Editor (seit 1.7.0, Spec 3). Pläne liegen an der Anlage (Datensatz „plan“ mit Seitenbildern),
 // Marker sind eigene Datensätze „marker“ (Ebenen Melder, Messpunkte, Notizen). Gegen Unübersichtlichkeit: Plan abdunkeln, kleine Marker
 // (Details beim Antippen), Filter (Meldegruppe, nur ungeprüfte, „Meine Marker aus“). Pläne bleiben in der Wartung nutzbar.
-import { A, UI, $, $$, esc, escz, de, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast } from './kern.js';
+import { A, UI, $, $$, esc, escz, de, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, optMarke } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { istHandy } from './breite.js';
 import { S, hol, liste, speichere, loesche, api, dateiUrl, dateiAblegen, dateienListe } from './speicher.js';
@@ -62,7 +62,7 @@ A.plNeu = async el => {
   const SW = await import('./suchwahl.js'), ob0 = hol(AN[0])?.objekt || '';
   let suchen = true;
   const ok = await dialog('Plan hochladen', `<div class="raster">${felder([['name', 'Bezeichnung', 'text', { pflicht: true, max: 120, platz: 'z. B. Grundriss EG' }]], {}, 'pl-')}
-    <div class="feld breit"><span>Objekt (der Plan gilt für alle Anlagen des Objekts)</span>${SW.wahlFeld('pl-objekt', 'objekt', ob0, { leer: '– nur diese Anlage –' })}</div>
+    <div class="feld breit"><span>Objekt (der Plan gilt für alle Anlagen des Objekts)${optMarke('leer: nur diese Anlage')}</span>${SW.wahlFeld('pl-objekt', 'objekt', ob0, { leer: '– nur diese Anlage –' })}</div>
     <label class="feld breit"><span>Datei (PDF oder Bild)</span><input type="file" id="pl-datei" accept=".pdf,image/png,image/jpeg" required></label>
     <label class="check breit"><input type="checkbox" id="pl-lesen" checked> Nummern im Plan danach erkennen</label></div>`, {
     okText: 'Hochladen', beiOk: async d => {
@@ -387,7 +387,7 @@ A.plEbeneNeu = async el => {
   const au = liste('auftrag', x => F.auftragAnlagen(x).includes(p.anlage) || (p.objekt && F.auftragAnlagen(x).some(a => hol(a)?.objekt === p.objekt)));
   const V = [...liste('einsatz', e => au.some(x => x.id === e.auftrag)), ...liste('pruefung', q => au.some(x => x.id === q.auftrag))];
   const ok = await dialog('Ebene anlegen', `<div class="raster">${felder([['name', 'Name', 'text', { pflicht: true, max: 60 }], ['art', 'Art', 'wahl', { werte: Object.entries(P.EBENENARTEN), pflicht: true }],
-    ['farbe', 'Farbe', 'text', { max: 7, platz: '#2e7d32' }], ['vorgang', 'Schritt (optional)', 'wahl', { werte: V.map(v => [v.id, `${v.artName || v.art || ''} ${v.titel || ''} ${de(v.datum || '')}`.trim()]) }]], { vorgang: ZUSTAND.vorgang }, 'eb-')}</div>`, {
+    ['farbe', 'Farbe', 'text', { max: 7, platz: '#2e7d32' }], ['vorgang', 'Schritt', 'wahl', { werte: V.map(v => [v.id, `${v.artName || v.art || ''} ${v.titel || ''} ${de(v.datum || '')}`.trim()]) }]], { vorgang: ZUSTAND.vorgang }, 'eb-')}</div>`, {
     beiOk: d => { pflicht(d); const x = lesen(d), id = 'e' + uid().slice(0, 12); speichere('plan', p.id, P.ebeneBilden(x, id)); ZUSTAND.ebene = Object.keys(P.ebeneBilden(x, id))[0].slice(3); } });
   if (ok) UI.neuZeichnen();
 };

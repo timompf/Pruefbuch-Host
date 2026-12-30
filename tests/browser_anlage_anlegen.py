@@ -42,7 +42,7 @@ try:
         pg.click(".sl-kopf")
         pruefe(not pg.query_selector("dialog[open]") and pg.is_visible(".sl-mehr") and "Ruhestrom" in pg.inner_text(".sl-mehr"), "einfacher Klick klappt nur die Einzelheiten auf")
         pg.click('[data-a="netzBearb"]'); offen(pg)
-        pruefe(pg.eval_on_selector_all("dialog[open] .sd-teil>legend", "L=>L.map(x=>x.textContent)") == ["Netzteil", "Akku", "Überbrückung"], "Netzteil-Dialog gegliedert")
+        pruefe(pg.eval_on_selector_all("dialog[open] .sd-teil>legend", "L=>L.map(x=>x.textContent.replace(' optional',''))") == ["Netzteil", "Akku", "Überbrückung"], "Netzteil-Dialog gegliedert")
         pruefe(not pg.query_selector('dialog[open] [value="weiter"]'), "beim Bearbeiten kein „Speichern und neu“")
         pg.keyboard.press("Escape"); zu(pg)
         pg.click('[data-a="netzNeu"]'); offen(pg)

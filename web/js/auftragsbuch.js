@@ -172,8 +172,8 @@ A.buStunde = async () => {
 A.buLieferung = async el => {
   const au = hol(AUID), AN = F.auftragAnlagen(au), rueck = !!el.dataset.rueck, P = F.positionen(au), LS = lieferscheine(AUID);
   const ok = await dialog(rueck ? 'Rücklieferung' : 'Lieferung', `<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['pid', 'Position', 'wahl', { werte: [...P.map(p => [p.pid, `${p.artikel} (${p.anz} ${p.einheit || ''})`]), ['-', '– Material ohne Position (nicht beauftragt) –']], pflicht: true }],
-    ['text', 'Material (nur ohne Position)', 'text', { max: 150 }], ['menge', 'Menge', 'zahl', { pflicht: true }], ['einheit', 'Einheit (nur ohne Position)', 'text', { max: 10 }],
-    ['lieferschein', 'Lieferschein (optional)', 'wahl', { werte: LS.map(l => [l.id, `${l.nummer} · ${de(l.datum)}`]) }], ...anlageFeld(AN), ...phaseFeld()], { datum: heute(), vorgang: schrittFilter(), ...anlageVorgabe(au, AN) }, 'bl-')}
+    ['text', 'Material', 'text', { max: 150, optional: 'nur ohne Position, dann nötig' }], ['menge', 'Menge', 'zahl', { pflicht: true }], ['einheit', 'Einheit', 'text', { max: 10, optional: 'nur ohne Position' }],
+    ['lieferschein', 'Lieferschein', 'wahl', { werte: LS.map(l => [l.id, `${l.nummer} · ${de(l.datum)}`]) }], ...anlageFeld(AN), ...phaseFeld()], { datum: heute(), vorgang: schrittFilter(), ...anlageVorgabe(au, AN) }, 'bl-')}
     <div class="feld breit knopfreihe"><button type="button" class="b klein" data-a="blPosNeu">＋ Neue Position</button><button type="button" class="b klein" data-a="blLsNeu">＋ Neuer Lieferschein</button></div></div>`, {
     beiOk: d => {
       pflicht(d); const x = lesen(d);
@@ -189,7 +189,7 @@ A.buLieferung = async el => {
 async function lieferscheinDialog() {
   const au = hol(AUID), AN = F.auftragAnlagen(au); let neu = null;
   await dialog('Lieferschein', `<div class="raster">${felder([['nummer', 'Lieferschein-Nr.', 'text', { pflicht: true, max: 40 }], ['datum', 'Datum', 'datum', { pflicht: true }], ...(AN.length > 1 ? [['anlage', 'Anlage', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : [])], { datum: heute() }, 'ls-')}
-    <label class="feld breit"><span>Foto oder PDF (optional)</span><input type="file" id="ls-datei" accept="image/*,.pdf"></label></div>`, {
+    <label class="feld breit"><span>Foto oder PDF</span><input type="file" id="ls-datei" accept="image/*,.pdf"></label></div>`, {
     beiOk: async d => { pflicht(d); const x = lesen(d), f = $('#ls-datei', d).files[0], id = 'ls' + uid(); const anlage = x.anlage || AN[0];
       let datei = ''; if (f) { const { dateiAblegen } = await import('./speicher.js'); datei = await dateiAblegen({ anlage, name: f.name, kat: 'Lieferschein', bezug: 'lieferschein:' + id, blob: f }); }
       speichere('lieferschein', id, { auftrag: AUID, nummer: x.nummer, datum: x.datum, anlage, ...(datei ? { datei } : {}) }); neu = id; return 'ok'; }
@@ -203,7 +203,7 @@ A.blLsNeu = async el => {
 };
 A.blPosNeu = async el => {
   const d = el.closest('dialog'); let pos = null;
-  await dialog('Neue Position im Auftrag', `<div class="raster">${felder([['artikel', 'Artikel / Leistung', 'text', { pflicht: true, max: 150 }], ['anz', 'Anzahl (beauftragt)', 'zahl', { pflicht: true }], ['einheit', 'Einheit', 'text', { max: 10, platz: 'Stk' }]], {}, 'np-')}</div>`, {
+  await dialog('Neue Position im Auftrag', `<div class="raster">${felder([['artikel', 'Artikel / Leistung', 'text', { pflicht: true, max: 150 }], ['anz', 'Anzahl (beauftragt)', 'zahl', { pflicht: true }], ['einheit', 'Einheit', 'text', { max: 10, pflicht: true, std: 'Stk.' }]], {}, 'np-')}</div>`, {
     beiOk: d2 => { pflicht(d2); const x = lesen(d2), z = zahl(x.anz); if (!(z > 0 && z <= 1e6)) throw new Error('Anzahl als Zahl größer 0.');
       const au = hol(AUID); pos = { pid: 'p' + Date.now().toString(36), anz: String(x.anz), einheit: x.einheit || '', artikel: x.artikel.trim() }; speichere('auftrag', AUID, { positionen: [...F.positionen(au), pos] }); }
   });

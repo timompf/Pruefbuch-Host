@@ -1,6 +1,6 @@
 // BMA Servicebuch – Notdienst wechseln (27.12.2026): Tauschen, Abgeben, Übernehmen und Vertretung als geführter Dialog, eine Frage je Schritt.
 // Seite: notdienstseite.js, Rechenregeln: notdienst.js (Tage antippen: tagKlick), Prüfung am Server: notdiensttausch_pruefen.
-import { UI, esc, dialog, toast } from './kern.js';
+import { UI, esc, dialog, toast, optMarke } from './kern.js';
 import { speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as N from './notdienst.js';
@@ -61,7 +61,7 @@ export async function wechselDialog(art, s) {
   const block = (kopf, T, wer) => `<div class="nd-block"><span class="mut">${kopf}</span><b>${zeit(T.von, T.bis)}</b><span>${wer}</span></div>`;
   const pruefen = () => { const p = esc(partnerName());
     return `${frage('Stimmt alles?')}<div class="nd-pruefen">${X.mein ? block(direkt ? `${esc(abName)} gibt ab` : 'Du gibst ab', X.mein, `an ${p}`) : ''}${X.dein ? block(art === 'tausch' ? 'Du bekommst dafür' : 'Du übernimmst', X.dein, `von ${p}`) : ''}</div>${danach()}
-      ${direkt ? '<p class="mut">Die Vertretung gilt sofort.</p>' : sofort() ? `<p class="hinweis">${p} kann nicht zusagen (${ohneZusage(X.partner)}). Du vergibst Notdienste: Mit „Eintragen“ gilt der Wechsel sofort. Sprich ihn vorher ab.</p>` : `<label class="feld breit"><span>Nachricht an ${p} (freiwillig)</span><input id="nw-text" maxlength="300" value="${esc(X.nachricht)}"></label><p class="mut">Der Wechsel gilt, sobald ${p} zusagt. Bis dahin bleibt der Plan, wie er ist.</p>`}`; };
+      ${direkt ? '<p class="mut">Die Vertretung gilt sofort.</p>' : sofort() ? `<p class="hinweis">${p} kann nicht zusagen (${ohneZusage(X.partner)}). Du vergibst Notdienste: Mit „Eintragen“ gilt der Wechsel sofort. Sprich ihn vorher ab.</p>` : `<label class="feld breit"><span>Nachricht an ${p}${optMarke()}</span><input id="nw-text" maxlength="300" value="${esc(X.nachricht)}"></label><p class="mut">Der Wechsel gilt, sobald ${p} zusagt. Bis dahin bleibt der Plan, wie er ist.</p>`}`; };
   const inhalt = () => { const k = SCHRITTE[nr][0];
     if (k === 'fertig') return pruefen();
     if (k === 'partner') return frage(direkt ? 'Wer übernimmt?' : 'Wer soll übernehmen?', gibtAb()) + personen();

@@ -1,21 +1,21 @@
 // BMA Servicebuch – Eingabe „Techniker“ mit mehreren Namen und Schalter „Hauptzuständig“ (29.12.2026): je Techniker eine Zeile, darunter „＋ Techniker“.
 // Genutzt im Auftragsdialog (anlage.js) und je Anlage im Auftrag (auftragsbuch.js); ohne „Hauptzuständig“ in den Termin-Fenstern (30.12.2026). Regeln: zuweisung.js.
-import { esc } from './kern.js';
+import { esc, optMarke } from './kern.js';
 import { namen, speicherform } from './zuweisung.js';
 
 const zeile = (name, haupt, id, erste, ohne = false, pf = false) => `<div class="zuw-zeile"><input${erste ? ` id="${esc(id)}"${pf ? ' required' : ''}` : ''} data-zuwname list="${esc(id)}-l" value="${esc(name)}" maxlength="200" aria-label="Techniker">`
   + (ohne ? '' : `<button type="button" class="b klein zuw-haupt" data-zuwhaupt aria-pressed="${haupt ? 'true' : 'false'}" title="Kennzeichnet als Einziger Stunden und Material als nachgewiesen (verbucht)">Hauptzuständig</button>`)
   + `<button type="button" class="b klein zuw-weg" data-zuwweg title="Techniker entfernen" aria-label="Techniker entfernen">×</button></div>`;
 /** Feld; z = { techniker: [] | Text, haupt }. Die erste Eingabe trägt die Kennung id */
-export function zuweisungHtml(z, { werte = [], id = 'f-techniker', hilfe = '' } = {}) {
+export function zuweisungHtml(z, { werte = [], id = 'f-techniker', hilfe = '', optional = '' } = {}) {
   const L = namen([z.haupt && !namen(z.techniker).some(n => n === z.haupt) ? z.haupt : '', z.techniker].flat()), W = typeof werte === 'function' ? werte() : werte;
-  return `<div class="feld breit zuw" data-zuw="${esc(id)}"><span>Techniker</span>${(L.length ? L : ['']).map((n, i) => zeile(n, !!z.haupt && n === z.haupt, id, i === 0)).join('')}
+  return `<div class="feld breit zuw" data-zuw="${esc(id)}"><span>Techniker${optional ? optMarke(optional) : ''}</span>${(L.length ? L : ['']).map((n, i) => zeile(n, !!z.haupt && n === z.haupt, id, i === 0)).join('')}
     <div><button type="button" class="b klein" data-zuwplus>＋ Techniker</button></div><datalist id="${esc(id)}-l">${W.map(x => `<option value="${esc(x)}">`).join('')}</datalist>${hilfe ? `<small class="mut">${esc(hilfe)}</small>` : ''}</div>`;
 }
 /** Techniker eines Termins: mehrere Namen ohne Hauptzuständigen; pflicht = mindestens einer */
 export function technikerFeld(wert, { werte = [], id, pflicht = false } = {}) {
   const L = namen(wert);
-  return `<div class="feld zuw ohne-haupt" data-zuw="${esc(id)}"><span>Techniker${pflicht ? ' *' : ' <small class="opt">optional</small>'}</span>${(L.length ? L : ['']).map((n, i) => zeile(n, false, id, i === 0, true, pflicht)).join('')}
+  return `<div class="feld zuw ohne-haupt" data-zuw="${esc(id)}"><span>Techniker${pflicht ? ' *' : optMarke()}</span>${(L.length ? L : ['']).map((n, i) => zeile(n, false, id, i === 0, true, pflicht)).join('')}
     <div><button type="button" class="b klein" data-zuwplus>＋ Techniker</button></div><datalist id="${esc(id)}-l">${werte.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>`;
 }
 /** Vorschlag im Termin-Fenster austauschen (andere Anlage) */

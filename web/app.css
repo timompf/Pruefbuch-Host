@@ -1803,6 +1803,7 @@ table.karten td:has(>textarea.wachs){grid-column:1/-1}
 @media (min-width:701px) and (max-width:820px) and (min-height:481px){.kopf nav{flex-wrap:wrap;overflow:visible}.kopf nav a{padding:8px 6px}}
 /* ---- Termin-Fenster: Arten, Zeit mit Tagesplan, Folgetermine (30.12.2026, terminzeit.js) ---- */
 .opt{font-weight:400;font-size:.8rem;color:var(--mut)}
+.opt-alle{margin:0 0 .5rem}
 .raster>.tz-arten{align-self:start}.tz-arten{display:grid;gap:8px;justify-items:start}.tz-arten>.feld,.tz-art{width:100%}.tz-art{display:flex;gap:8px;align-items:end}.tz-art[hidden]{display:none}.tz-art .feld{flex:1}
 .tz-titel{margin:16px 0 4px}.raster.tz-zeit{grid-template-columns:repeat(2,minmax(0,1.2fr)) repeat(2,minmax(0,1fr))}.tz-zeit input{min-width:0}.tz-ende{margin-top:14px}.tz-plan>:first-child{margin-top:8px}.tz-plan p{margin:6px 0}.tz-plan{container-type:inline-size}.tz-az+.tz-hin{margin-top:8px}.tz-uhr{white-space:nowrap}
 .tz-kopf h3{margin:6px 0 0}.tz-kopf{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:10px 0 6px}.umschalter>.b.aktiv{background:var(--akzent-h);border-color:var(--akzent);color:var(--akzent);font-weight:600}
