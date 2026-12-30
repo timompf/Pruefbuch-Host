@@ -81,7 +81,7 @@ jobs:
       - name: Quelltext holen
         env: { GH_TOKEN: "${{ github.token }}" }
         run: git clone --depth 1 --branch "$env:ZWEIG" "https://x-access-token:$($env:GH_TOKEN)@github.com/${{ github.repository }}.git" .
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with: { python-version: "3.13" }
       - run: ./installation/windows/bauen.ps1 -Ausgabe ausgabe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
