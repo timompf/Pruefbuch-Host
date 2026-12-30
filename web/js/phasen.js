@@ -68,7 +68,7 @@ export const reiterName = p => (PHASENARTEN[p.art] || p.art) + (p.nr > 1 ? ' ' +
 export const vorgangLink = v => `#/auftrag/${v?.auftrag || '-'}/phase-${v?.id || ''}`;
 /** Alter Link auf einen Vorgang → Phasenreiter seines Auftrags (null: eigene Seite bleibt) */
 export const zielRoute = v => v && v.auftrag && v.id ? `#/auftrag/${v.auftrag}/phase-${v.id}` : null;
-const REITER = ['uebersicht', 'bericht', 'zeiten', 'material', 'aufgaben', 'anlagen', 'dokumente', 'termine', 'plaene', 'notizen', 'gesamt'];
+const REITER = ['uebersicht', 'bericht', 'zeiten', 'material', 'aufgaben', 'anlagen', 'dokumente', 'termine', 'plaene', 'notizen', 'anhaenge', 'gesamt'];
 /** Route `#/auftrag/<id>/<reiter>[/<abschnitt>]` zerlegen */
 export function auftragRoute(id, reiter = '', abschnitt = '') {
   if (/^schritt-[A-Za-z0-9_\-]{1,64}$/.test(reiter)) return { reiter, abschnitt: '', schritt: reiter.slice(8) };      // Schritt ohne eigenen Vorgang (Auftragskette Stufe 1)

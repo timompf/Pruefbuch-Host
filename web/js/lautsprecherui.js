@@ -51,24 +51,27 @@ const vorschauHtml = (T, linien) => {
   return `<p id="lv-ergebnis" role="status"><b>${mehrzahl(G.size, 'Linie', 'Linien')}</b> gelesen: ${u.linienNeu} neu, ${u.linienErgaenzt} ergänzt, ${G.size - u.linienNeu - u.linienErgaenzt} unverändert.${T.uebersprungen ? ` ${mehrzahl(T.uebersprungen, 'Zeile', 'Zeilen')} ohne Liniennummer übersprungen.` : ''}</p>
     <div class="tabelle-rahmen klein"><table class="liste eng"><thead><tr><th>Linie</th><th>Lautsprecher</th><th>Ort</th><th>Stand</th></tr></thead><tbody>${[...G].map(([k, g]) => `<tr><td>${esc(k)}</td><td>${g.n || ''}</td><td>${esc(g.ort)}</td><td>${da.has(k) ? '<span class="marke grau">vorhanden</span>' : '<span class="marke gruen">neu</span>'}</td></tr>`).join('')}</tbody></table></div>`;
 };
-A.lvEinlesen = async el => {
-  const Q = await quelle(el.dataset.q); let T = null;
+A.lvEinlesen = el => einlesen(el.dataset.q);
+/** Vorschau und Übernahme; datei: schon gewählt (Anhang im Auftrag) → true, wenn übernommen */
+export async function einlesen(ref, datei = null) {
+  const Q = await quelle(ref); let T = null;
   const ok = await dialog('Lautsprecherverzeichnis einlesen', `<p class="mut">Vorhandenes bleibt, nur leere Angaben werden ergänzt.${Q.p ? ' Alles geht in den Entwurf dieses Vorgangs.' : ''} ${anleitungLink('bedienung-lautsprecherverzeichnis')}</p>
-    <label class="feld breit"><span>Datei (Word, Excel oder CSV)</span><input type="file" id="lv-datei" accept=".docx,.xlsx,.csv,.txt"></label>
-    <label class="feld breit"><span>oder Zellen aus Excel einfügen</span><textarea id="lv-text" rows="3" placeholder="Linie, Anzahl, A/B, Typ, Etage, Ort, Verstärker"></textarea></label><div id="lv-vorschau"></div>`, {
+    ${datei ? '' : `<label class="feld breit"><span>Datei (Word, Excel oder CSV)</span><input type="file" id="lv-datei" accept=".docx,.xlsx,.csv,.txt"></label>
+    <label class="feld breit"><span>oder Zellen aus Excel einfügen</span><textarea id="lv-text" rows="3" placeholder="Linie, Anzahl, A/B, Typ, Etage, Ort, Verstärker"></textarea></label>`}<div id="lv-vorschau"></div>`, {
     breit: true, okText: 'Übernehmen', beiOk: async () => {
-      if (!T) throw new Error('Bitte zuerst eine Datei wählen oder Zellen einfügen.');
-      const N = await quelle(el.dataset.q), u = L.uebernehmenLs(N.linien, T.L, () => 'r' + uid()); if (u.neu || u.ergaenzt || u.linienNeu || u.linienErgaenzt) N.schreiben(u.linien); return u;   // neu holen: der Abgleich kann inzwischen etwas gebracht haben
+      if (!T) throw new Error(datei ? 'In dieser Datei gibt es nichts zu übernehmen.' : 'Bitte zuerst eine Datei wählen oder Zellen einfügen.');
+      const N = await quelle(ref), u = L.uebernehmenLs(N.linien, T.L, () => 'r' + uid()); if (u.neu || u.ergaenzt || u.linienNeu || u.linienErgaenzt) N.schreiben(u.linien); return u;   // neu holen: der Abgleich kann inzwischen etwas gebracht haben
     }
   }, d => {
     const zeigen = async (datei, text) => { const z = $('#lv-vorschau', d); T = null; z.innerHTML = '';
       try { if (datei || text.trim()) { T = await lesen(datei, text); z.innerHTML = vorschauHtml(T, Q.linien); } } catch (e) { z.innerHTML = `<p class="fehler" role="alert">${esc(e.message)}</p>`; } };
+    if (datei) return zeigen(datei, '');
     $('#lv-datei', d).addEventListener('change', e => zeigen(e.target.files[0], ''));
     $('#lv-text', d).addEventListener('input', e => { $('#lv-datei', d).value = ''; zeigen(null, e.target.value); });
   });
-  if (!ok) return;
-  toast(ok.linienNeu || ok.linienErgaenzt ? `${mehrzahl(ok.linienNeu, 'Linie', 'Linien')} neu, ${ok.linienErgaenzt} ergänzt.` : 'Das Verzeichnis war schon vollständig.'); UI.neuZeichnen();
-};
+  if (!ok) return false;
+  toast(ok.linienNeu || ok.linienErgaenzt ? `${mehrzahl(ok.linienNeu, 'Linie', 'Linien')} neu, ${ok.linienErgaenzt} ergänzt.` : 'Das Verzeichnis war schon vollständig.'); UI.neuZeichnen(); return true;
+}
 
 // ---------- Ausgabe
 A.lvWord = async el => {

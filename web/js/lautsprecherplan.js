@@ -10,7 +10,7 @@ import * as PB from './planbild.js';
 import { bereiche, texteVon } from './planerkennung.js';
 
 const zahl = n => `${n} Lautsprecher`, istLs = m => (m.art || m.ebene) === 'lautsprecher';
-const hatLinien = a => (F.typInfo(a?.typ)?.seiten || []).some(s => s.id === L.LISTE);
+export const hatLinien = a => (F.typInfo(a?.typ)?.seiten || []).some(s => s.id === L.LISTE);
 /** Sprachalarmanlagen, zu denen der Plan gehören kann: die Anlage des Plans, sonst die am selben Objekt */
 export function saaVon(planId) {
   const p = hol(planId), a = hol(p?.anlage); if (a && hatLinien(a)) return [a];

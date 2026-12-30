@@ -6,7 +6,7 @@ import { markeHtml } from './konfliktmarke.js';
 /** Aktionen der Oberfläche: data-a="name" (Klick), data-c (Änderung), data-i (Eingabe) → A.name(element, ereignis) */
 export const A = {};
 /** von app.js gesetzt: aktuelle Seite neu zeichnen */
-export const UI = { neuZeichnen: () => {} };
+export const UI = { neuZeichnen: () => {}, dialogHinweis: '' };   // dialogHinweis: Zeile über dem Inhalt der Dialoge, z. B. welcher Anhang gerade ausgewertet wird
 export const $ = (s, w = document) => w.querySelector(s);
 export const $$ = (s, w = document) => [...w.querySelectorAll(s)];
 /** wie esc(), Zeilenumbrüche bleiben sichtbar – für Notizen, Bemerkungen und andere Texte mit mehreren Zeilen */
@@ -71,7 +71,7 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
     const d = document.createElement('dialog');
     d.className = 'dlg' + (breit ? ' breit' : ''); const tid = 'dlg-titel-' + (++DLG_NR); d.setAttribute('aria-labelledby', tid);
     d.innerHTML = `<form method="dialog" novalidate><header><h2 id="${tid}">${esc(titel)}</h2>${schliessbar ? '<button type="button" class="x" aria-label="Schließen" data-zu>×</button>' : ''}</header>
-      <div class="dlg-inhalt">${inhalt}</div><p class="fehler" aria-live="polite"></p>
+      <div class="dlg-inhalt">${UI.dialogHinweis ? `<p class="mut klein dlg-lauf">${esc(UI.dialogHinweis)}</p>` : ''}${inhalt}</div><p class="fehler" aria-live="polite"></p>
       <footer>${knoepfe ?? `${abbrechen ? `<button type="button" class="b" data-zu>${esc(abbrechen)}</button>` : ''}<button class="b primaer" value="ok">${esc(okText)}</button>`}</footer></form>`;
     document.body.append(d); offen.push(d);
     const fertig = v => { offen = offen.filter(x => x !== d); d.close(); d.remove(); res(v); };

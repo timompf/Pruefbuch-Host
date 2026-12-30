@@ -2,7 +2,7 @@
 // Notizen und Bemerkungen seit dem 29.12.2026 am Auftrag).
 import { A, UI, $, $$, esc, escz, de, heute, jetztIso, uid, frage, toast, komma, dialog, felder, lesen } from './kern.js';
 import { anleitungLink } from './wiki.js';
-import { S, hol, liste, speichere, dateiAblegen, dateiUrl, dateienListe, warteschlange, api } from './speicher.js';
+import { S, hol, liste, speichere, dateiUrl, dateienListe, warteschlange, api } from './speicher.js';
 import * as F from './fach.js';
 import * as ZW from './zuweisung.js';
 import * as PH from './phasen.js';
@@ -11,6 +11,8 @@ import * as CL from './checklisten.js';
 import * as ASU from './aufschaltungui.js';
 import * as TB from './tab.js';
 import * as PE from './planeditor.js';
+import * as AH from './anhaenge.js';
+import { kontext as anhangKontext } from './anhaengeui.js';
 
 let PH_ = null;
 let PLAENE = () => [];   // Pläne des Auftrags (planeditor.js wird beim Zeichnen nachgeladen)   // aktuelle Phase { id, quelle, art, anlage }
@@ -60,16 +62,16 @@ const TEILE = {
       ${(() => { const PL = PLAENE(au); return PL.length ? `<div class="karte" id="ph-plaene"><h3>Pläne mit den Ebenen dieses Schritts</h3><ul class="schlicht">${PL.map(p => `<li><a href="#/plan/${esc(p.id)}?vorgang=${esc(ph.id)}&zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/phase-' + ph.id)}">${esc(p.name)}</a></li>`).join('')}</ul></div>` : ''; })()}`;
   },
   async dokumente(d, au, ph) {
-    d.innerHTML = `<div class="karte" id="ph-dokumente"><div class="titelzeile"><h3>Dokumente</h3>${darf() ? `<div class="knopfreihe"><select id="ph-kat" aria-label="Kategorie der Datei"></select><label class="b klein">＋ Datei<input type="file" id="ph-datei" hidden data-c="phDatei"></label></div>` : ''}</div><div id="ph-dokliste"><p class="mut">Lade …</p></div></div>
+    anhangKontext(au, (await import('./auftrag.js')).phasenVon(au.id));
+    d.innerHTML = `<div class="karte" id="ph-dokumente"><div class="titelzeile"><h3>Dokumente</h3>${darf() ? `<button type="button" class="b klein" data-a="ahNeu" data-schritt="${esc(ph.id)}" data-anlage="${esc(ph.anlage || '')}">＋ Anhang</button>` : ''}</div><div id="ph-dokliste"><p class="mut">Lade …</p></div><p class="mut klein">Alle Dateien des Auftrags: <a href="#/auftrag/${esc(au.id)}/anhaenge">Anhänge</a></p></div>
       ${(PH.ABSCHNITTE[ph.art] || PH.ABSCHNITTE.errichtung).includes('ueberblick') ? '' : plaeneKarte(au, ph)}`;      // Phasen ohne „Überblick“: der Verweis auf die Pläne steht hier
-    const bezug = 'vorgang:' + ph.id, ziel = d.querySelector('#ph-dokliste'), katSel = d.querySelector('#ph-kat');   // vor dem Warten merken: Antwort nur in diese Phase
+    const bezug = 'vorgang:' + ph.id, ziel = d.querySelector('#ph-dokliste');   // vor dem Warten merken: Antwort nur in diese Phase
     const wl = (await warteschlange()).filter(f => f.bezug === bezug);
-    let L = [], kat = ['Dokumentation', 'Foto', 'Protokoll', 'Prüfbericht', 'Lieferschein', 'Sonstiges'], fehler = '';
-    try { const r = await dateienListe(null, bezug); L = r.liste || []; if (r.kategorien?.length) kat = r.kategorien; } catch (e) { fehler = navigator.onLine === false ? 'ohne Verbindung – nur noch nicht hochgeladene Dateien' : e.message; }
+    let L = [], fehler = '';
+    try { const r = await dateienListe(null, bezug); L = r.liste || []; } catch (e) { fehler = navigator.onLine === false ? 'ohne Verbindung – nur noch nicht hochgeladene Dateien' : e.message; }
     if (!ziel?.isConnected) return;   // inzwischen andere Phase oder anderer Abschnitt
-    if (katSel) katSel.innerHTML = kat.map(k => `<option>${esc(k)}</option>`).join('');
     const Z = [...wl.map(f => ({ id: f.id, name: f.name, kat: f.kat, warte: true })), ...L];
-    ziel.innerHTML = (fehler ? `<p class="mut klein">${esc(fehler)}</p>` : '') + (Z.length ? `<ul class="schlicht">${Z.map(f => `<li data-datei="${esc(f.id)}"><a href="#" data-a="phDateiAuf" data-id="${esc(f.id)}">${esc(f.name)}</a> <small class="mut">${esc(f.kat || '')}</small>${f.warte ? ' <span class="marke gelb">wartet auf Upload</span>' : ''}${F.darfDateiLoeschen(f) && !f.warte ? ` <button class="b mini gefahr" data-a="phDateiWeg" data-id="${esc(f.id)}">entfernen</button>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Noch keine Dokumente.</p>');
+    ziel.innerHTML = (fehler ? `<p class="mut klein">${esc(fehler)}</p>` : '') + (Z.length ? `<ul class="schlicht">${Z.map(f => `<li data-datei="${esc(f.id)}"><a href="#" data-a="phDateiAuf" data-id="${esc(f.id)}">${esc(f.name)}</a> <small class="mut">${esc(AH.artName(f.kat))}</small>${f.warte ? ' <span class="marke gelb">wartet auf Upload</span>' : ''}${F.darfDateiLoeschen(f) && !f.warte ? ` <button class="b mini gefahr" data-a="phDateiWeg" data-id="${esc(f.id)}">entfernen</button>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Noch keine Dokumente.</p>');
   },
   checkliste(d, au, ph) { checkliste(d, ph); },
   maengel(d, au, ph) {
@@ -83,11 +85,6 @@ A.phMangel = async () => {
   const quelle = ['sv', 'abnahme'].includes(PH_.art) ? 'Sachverständigenprüfung' : PH.PHASENARTEN[PH_.art];
   const { mangelDialog } = await import('./anlage.js');
   if (await mangelDialog(PH_.anlage, null, { vorgang: PH_.id, ...(PH_.quelle === 'pruefung' ? { pruefung: PH_.id } : {}), quelle })) UI.neuZeichnen();
-};
-A.phDatei = async el => {
-  const f = el.files[0]; if (!f) return;
-  await dateiAblegen({ anlage: PH_.anlage, name: f.name, kat: $('#ph-kat')?.value || 'Dokumentation', bezug: 'vorgang:' + PH_.id, blob: f });
-  toast('Datei abgelegt' + (navigator.onLine === false ? ' – wird hochgeladen, sobald eine Verbindung besteht.' : '.')); UI.neuZeichnen();
 };
 A.phDateiAuf = async el => { try { window.open(await dateiUrl(el.dataset.id), '_blank'); } catch (e) { toast(e.message, 'fehler'); } };
 A.phDateiWeg = async el => {

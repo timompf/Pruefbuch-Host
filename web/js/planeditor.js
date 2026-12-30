@@ -57,6 +57,17 @@ export function planBibliothek(el, aid, { rueck = '' } = {}) {
     ${ST.length ? `<details id="pl-staende" class="block"><summary>Planstände <small class="mut">${ST.length} · abgelegt bei Abschluss, nicht bearbeitbar</small></summary><ul class="planliste">${ST.map(p => `<li><span class="marke grau planrev" title="Revisionsnummer des Planstands">${P.planstandRevText(P.planstandRevVon(p, ST))}</span> <a href="#/plan/${p.id}${rueck ? '?zurueck=' + encodeURIComponent(rueck) : ''}">${esc(p.name)}</a> <small class="mut">${esc(p.grund || '')} · ${markerVon(p.id).length} Marker</small></li>`).join('')}</ul></details>` : ''}
     ${messTabelleHtml({ anlage: aid, pruefung: messPid(aid) })}`;
 }
+/** Plan aus einer Datei (PDF oder Bild) anlegen → Kennung; PDF-Seiten wandelt der Server, ein Bild geht auch ohne Verbindung */
+export async function planAnlegen({ anlage, objekt = '', name, datei }) {
+  const id = 'pl' + uid(), buf = await datei.arrayBuffer(); let seiten, texte = [];
+  try { ({ seiten, texte = [] } = await api(`plan/seiten?${new URLSearchParams({ anlage, name: datei.name, plan: id })}`, { methode: 'POST', roh: buf })); }
+  catch (e) {
+    if (/pdf/i.test(datei.type || datei.name)) throw new Error(e.code ? e.message : 'PDF-Pläne brauchen die Verbindung zum Server (Seiten werden dort in Bilder gewandelt). Ohne Verbindung: Plan als Bild hochladen.');
+    seiten = [await dateiAblegen({ anlage, name: datei.name, kat: 'Plan', bezug: 'plan:' + id, blob: datei })];
+  }
+  speichere('plan', id, { anlage, ...(objekt ? { objekt } : {}), name, seiten, ...(texte.some(s => s.t?.length) ? { texte } : {}), ebenen: Object.keys(P.EBENEN), von: S.benutzer.name, zeit: jetztIso() });
+  return id;
+}
 A.plNeu = async el => {
   const au = el.dataset.auftrag && hol(el.dataset.auftrag), AN = au ? F.auftragAnlagen(au) : [el.dataset.aid];
   const SW = await import('./suchwahl.js'), ob0 = hol(AN[0])?.objekt || '';
@@ -68,15 +79,7 @@ A.plNeu = async el => {
     okText: 'Hochladen', beiOk: async d => {
       pflicht(d); const f = $('#pl-datei', d).files[0]; if (!f) throw new Error('Bitte eine Datei wählen.');
       const objekt = $('#pl-objekt', d)?.value || '', aid = AN.find(a => objekt && hol(a)?.objekt === objekt) || AN[0] || el.dataset.aid;   // Ablage und Sichtbarkeit über eine Anlage des Objekts
-      const name = lesen(d).name, id = 'pl' + uid(), buf = await f.arrayBuffer(); suchen = $('#pl-lesen', d).checked;
-      let seiten, texte = [];
-      try { ({ seiten, texte = [] } = await api(`plan/seiten?${new URLSearchParams({ anlage: aid, name: f.name, plan: id })}`, { methode: 'POST', roh: buf })); }
-      catch (e) {
-        if (/pdf/i.test(f.type || f.name)) throw new Error(e.code ? e.message : 'PDF-Pläne brauchen die Verbindung zum Server (Seiten werden dort in Bilder gewandelt). Ohne Verbindung: Plan als Bild hochladen.');
-        seiten = [await dateiAblegen({ anlage: aid, name: f.name, kat: 'Plan', bezug: 'plan:' + id, blob: f })];
-      }
-      speichere('plan', id, { anlage: aid, ...(objekt ? { objekt } : {}), name, seiten, ...(texte.some(s => s.t?.length) ? { texte } : {}), ebenen: Object.keys(P.EBENEN), von: S.benutzer.name, zeit: jetztIso() });
-      return id;
+      suchen = $('#pl-lesen', d).checked; return planAnlegen({ anlage: aid, objekt, name: lesen(d).name, datei: f });
     }
   });
   if (!ok) return;
@@ -85,7 +88,7 @@ A.plNeu = async el => {
 };
 const mitMeldern = p => !!F.typInfo(hol(p?.anlage)?.typ)?.melder;
 /** Nach dem Hochladen (29.12.2026): Nummern im Text der PDF, sonst im Bild suchen und den passenden Vorschlag zeigen → true, wenn etwas übernommen wurde */
-async function nummernSuchen(id) {
+export async function nummernSuchen(id) {
   const p = hol(id), K = melderKontext(p.anlage), saa = LP.saaVon(id).length > 0, da = () => ({ melder: mitMeldern(p) && ER.erkannt(id), ls: saa ? LP.erkannt(id) : 0 });
   if (!mitMeldern(p) && !saa) return false;
   let e = da(); if (!e.melder && !e.ls) { if (!await bildLesen(id)) return false; e = da(); }

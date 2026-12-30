@@ -534,12 +534,12 @@ async function hochladen() {
     S.warte--;
   }
 }
+/** Inhalt einer Datei (Warteschlange oder Server). Nicht über fetch(dateiUrl): Das sperrt die Sicherheitsregel der Seite (connect-src). */
+export async function dateiBlob(id) { const w = await req(tx('warteschlange').get(id)); return w ? w.blob : api('dateien/' + encodeURIComponent(id), { antwort: 'blob' }); }
 /** URL zum Anzeigen einer Datei (aus der Warteschlange oder vom Server, mit Anmeldung) */
 export async function dateiUrl(id) {
   if (urls.has(id)) return urls.get(id);
-  const w = await req(tx('warteschlange').get(id));
-  const blob = w ? w.blob : await api('dateien/' + encodeURIComponent(id), { antwort: 'blob' });
-  const u = URL.createObjectURL(blob); urls.set(id, u); return u;
+  const blob = await dateiBlob(id), u = URL.createObjectURL(blob); urls.set(id, u); return u;
 }
 /** Alle Dateien zu mehreren Bezügen (Auftrag, seine Schritte und Mängel) in einer Abfrage */
 export const dateienZu = bezuege => api('dateien?' + new URLSearchParams({ bezuege: bezuege.join(',') }));

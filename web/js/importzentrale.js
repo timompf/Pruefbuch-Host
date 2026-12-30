@@ -122,16 +122,19 @@ const kText = (s, n) => n ? mehrzahl(n, s[0], s[1]) : '';
 document.addEventListener('change', async e => {
   if (e.target.id !== 'iz-datei') return;
   const w = wurzel(e.target), files = [...e.target.files]; if (!w || !files.length) return;
-  const K = await kontext(w.dataset.izArt, w.dataset.izId); w._aid = K.a.id;
-  try {
-    const I = await import('./importe.js'); importeNetz = I.zentralenNetz;
-    const P = await I.dateienLesen(files, w, K.netz());
-    if (!P) throw new Error('Datei nicht erkannt.');
-    SITZ.set(K.a.id, { P, dateien: files.map(f => f.name) });
-    speichere(K.ziel.art, K.ziel.id, { iv_zentrale: vorschlagAus(P, files.map(f => f.name), K.iv) });
-    toast(`${P.fmt || 'Datei'} gelesen.`); neu();
-  } catch (err) { toast(err.message || String(err), 'fehler'); }
+  try { toast(`${await dateienEinlesen(w.dataset.izArt, w.dataset.izId, files, w)} gelesen.`); neu(); }
+  catch (err) { toast(err.message || String(err), 'fehler'); }
 });
+/** Dateien der Zentrale lesen und als Vorschlag ablegen (Karten in „Import & Zentrale“) → Name des Formats; w: Bereich mit „Melderalter berechnen“ */
+export async function dateienEinlesen(art, id, files, w = document.createElement('div')) {
+  const K = await kontext(art, id); w._aid = K.a.id;
+  const I = await import('./importe.js'); importeNetz = I.zentralenNetz;
+  const P = await I.dateienLesen(files, w, K.netz());
+  if (!P) throw new Error('Datei nicht erkannt.');
+  SITZ.set(K.a.id, { P, dateien: files.map(f => f.name) });
+  speichere(K.ziel.art, K.ziel.id, { iv_zentrale: vorschlagAus(P, files.map(f => f.name), K.iv) });
+  return P.fmt || 'Datei';
+}
 A.izVerwerfen = async el => { const w = wurzel(el), K = await kontext(w.dataset.izArt, w.dataset.izId); SITZ.delete(K.a.id); speichere(K.ziel.art, K.ziel.id, { iv_zentrale: null }); neu(); };
 document.addEventListener('change', async e => { const el = e.target; if (el.name !== 'iz-haupt') return; const w = wurzel(el), K = await kontext(w.dataset.izArt, w.dataset.izId); speichere(K.ziel.art, K.ziel.id, { iv_zentrale: { ...K.iv, haupt: el.value } }); neu(); });   // Hauptzentrale
 A.izMelder = async el => {

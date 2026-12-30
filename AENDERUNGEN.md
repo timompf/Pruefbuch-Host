@@ -5,6 +5,16 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Anhänge zentral im Auftrag (30.12.2026)
+- **Neuer Punkt „Anhänge“** im Auftrag, direkt unter „Notizen“: alle Dateien und Fotos des Auftrags und seiner Schritte an einer Stelle, mit Filter und Anzahl in der Leiste.
+- **Beim Hochladen gleich festlegen:** Anlage, Schritt, Art (Foto, Plan, Blockschaltbild, Verzeichnisse, Datei der Zentrale, Prüfbericht …) und ob die Datei **ausgewertet** wird. Mehrere Dateien in einem Zug, auch hineingezogen oder mit der Kamera; die Art wird aus dem Namen vorgeschlagen.
+- **Auswerten:** Plan → „Pläne“ mit gelesenen Nummern, BuildWatch-Datei → änderbares Blockschaltbild, Meldegruppen- und Lautsprecherverzeichnis → Vorschau zum Übernehmen, Datei der Zentrale → „Import & Zentrale“. Übernommen wird nur nach Bestätigung, bei laufendem Vorgang in dessen Entwurf. Lässt sich jederzeit nachholen.
+- **Nachträglich ändern:** Art, Anlage, Schritt und Notiz einer Datei; gilt auch auf App und Laptop.
+- „Dokumente“ eines Schritts öffnet dasselbe Fenster mit vorgewähltem Schritt.
+- **Behoben – App:** Dateien ließen sich in der Android-App nicht öffnen, weil die Sicherheitsregel der Seite das Lesen sperrte (`web/js/anlage.js`).
+- **Zuerst den Server aktualisieren:** Ein älterer Server legt die neuen Arten als „Sonstiges“ ab.
+- Dateien: `web/js/anhaenge.js`, `web/js/anhaengeui.js`, `web/js/anhangauswertung.js` (neu), `web/js/auftrag.js`, `web/js/auftragsnav.js`, `web/js/phasen.js`, `web/js/phasenteile.js`, `web/js/speicher.js`, `web/js/planeditor.js`, `web/js/lautsprecherui.js`, `web/js/importe.js`, `web/js/importzentrale.js`, `web/js/dokumenteditor.js`, `web/js/anlage.js`, `web/js/kern.js`, `web/app.css`, `web/wiki.json`, `server.py`, `lib/kopplung.py`, `lib/partner.py`; Tests `anhaenge_test`, `server_test_anhaenge`, `browser_anhaenge`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

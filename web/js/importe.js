@@ -460,8 +460,8 @@ async function vorschlagSpeichern(ziel, { sgv, mitGruppen, text }) {
   toast(`${text}${teile.length ? ` · Vorschlag: ${teile.join(', ')} (Reiter ${mitGruppen ? 'Steuergruppen' : 'Ringe'})` : ''}`);
 }
 /** Melder importieren; mit pid (seit 1.7.0) in den Entwurf der Inbetriebnahme: Vorschau „Bestand · neu · entfällt“, nie direkt in die Anlage */
-export async function melderImportDialog(aid, pid = '', P0 = null) {   // P0: schon gelesene Datei (Unterreiter „Import & Zentrale“) – Vorschau sofort
-  const a = hol(aid); setTimeout(() => { const d = $('dialog[open]'); if (d) { d._aid = aid; d._pid = pid; if (P0) vorschau(d, P0); } });
+export async function melderImportDialog(aid, pid = '', P0 = null, dateien = null) {   // dateien: schon gewählt (Anhang im Auftrag) · → true, wenn übernommen · P0: schon gelesene Datei (Unterreiter „Import & Zentrale“) – Vorschau sofort
+  const a = hol(aid); setTimeout(() => { const d = $('dialog[open]'); if (d) { d._aid = aid; d._pid = pid; if (P0) vorschau(d, P0); if (dateien) { for (const x of $$('#mi-datei, #mi-text', d)) x.hidden = true; dateienZeigen(d, dateien); } } });
   if (pid) {
     let nachher = null;
     const ok = await dialog('Melder in den Entwurf importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen einfügen. Die Melder kommen in den Entwurf dieser Inbetriebnahme.</p>
@@ -484,7 +484,7 @@ export async function melderImportDialog(aid, pid = '', P0 = null) {   // P0: sc
     });
     if (ok && nachher) await vorschlagSpeichern({ art: 'pruefung', id: pid }, nachher);
     if (ok) UI.neuZeichnen();
-    return;
+    return !!ok;
   }
   let nachher = null;
   const ok = await dialog('Melder importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen aus Excel einfügen. Welche Datei je Hersteller passt, steht in der Hilfe.</p>
@@ -569,7 +569,7 @@ document.addEventListener('change', e => {
 /** eine Datei des Melder-Imports → P (wirft bei unbekanntem Format) */
 async function pAusDatei(f, d) {
   const buf = await f.arrayBuffer(), u = new Uint8Array(buf.slice(0, 4));
-    const wr = $('#mi-wr', d).checked ? new Date(f.lastModified || Date.now()) : null;
+    const wr = $('#mi-wr', d)?.checked !== false ? new Date(f.lastModified || Date.now()) : null;
     let P = null;
     if (u[0] === 0x50 && u[1] === 0x4B && /\.docx$/i.test(f.name)) {   // Word: Meldegruppenverzeichnis (Servex-Vorlage oder beliebige Tabelle)
       const r = await (await import('./word.js')).wordLesen(buf);
@@ -615,12 +615,14 @@ export async function dateienLesen(files, d, netz = []) {
 }
 document.addEventListener('change', async e => {
   if (e.target.id !== 'mi-datei') return;
-  const d = e.target.closest('dialog'), F_ = [...e.target.files]; if (!F_.length) return;
+  const F_ = [...e.target.files]; if (F_.length) dateienZeigen(e.target.closest('dialog'), F_);
+});
+async function dateienZeigen(d, F_) {
   try {
     // Lastenheft 16.12.2026 (4.2): mehrere Dateien in einem Schritt (z. B. DataCenter-Export und Integral-Teilnehmerdaten) – zusammengeführt über Zentrale, Ring und Top-Adresse
     vorschau(d, await dateienLesen(F_, d));
   } catch (err) { vorschau(d, null, err.message); }
-});
+}
 document.addEventListener('input', e => {
   if (e.target.id !== 'mi-text') return;
   const d = e.target.closest('dialog'), t = e.target.value;

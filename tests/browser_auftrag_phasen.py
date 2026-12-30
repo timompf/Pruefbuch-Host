@@ -96,7 +96,7 @@ try:
             html = pg.evaluate("async () => { const m = await import('./js/protokoll.js'), s = await import('./js/speicher.js'); return m.einsatzHtml(s.hol('e91')); }")
             L.pruefe("Kabelweg geändert" in html and "Hausmeister" not in html and "Brandschott offen" in html, "Protokoll: Bemerkungen und Mängel der Phase, keine Notizen", None)
             pg.goto(B + "/dokumente"); pg.wait_for_selector("#ph-dokliste ul, #ph-dokliste .leer")
-            pg.set_input_files("#ph-datei", files=[{"name": "Foto-Schott.png", "mimeType": "image/png", "buffer": open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten", "plan_bild.png"), "rb").read()}])
+            pg.click('#ph-dokumente [data-a="ahNeu"]'); pg.set_input_files("dialog[open] #ah-wahl", files=[{"name": "Foto-Schott.png", "mimeType": "image/png", "buffer": open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten", "plan_bild.png"), "rb").read()}]); ok(pg)
             warte(pg, "document.querySelector('#ph-dokliste') && document.querySelector('#ph-dokliste').innerText.includes('Foto-Schott.png')", 15000)
             L.pruefe(True, "Dokument hochgeladen und in der Phase gelistet")
             pg.goto(U.host + "/#/auftrag/au9/phase-e94/bericht"); pg.wait_for_selector("#ph-inhalt #esf")
