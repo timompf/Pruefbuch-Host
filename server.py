@@ -93,8 +93,7 @@ ENDUNGEN = {"jpg", "jpeg", "png", "gif", "webp", "pdf", "doc", "docx", "xls", "x
             "dwg", "dxf", "zip", "msg", "eml", "odt", "ods", "rtf", "xml", "log", "mdb", "svg", "json"}
 KATEGORIEN = ["Plan", "Feuerwehrlaufkarten", "Steuermatrix", "Brandschutzkonzept", "TAB", "Datenblatt", "Programmierung", "Prüfbericht", "Protokoll", "Foto", "Angebot", "Vertrag", "Unterschrift", "Lieferschein", "Dokumentation", "Vorlage",
               "Blockschaltbild", "Meldegruppenverzeichnis", "Lautsprecherverzeichnis", "Zentralendatei", "Sonstiges"]
-DATEI_META = ("titel", "rev", "datum", "notiz", "ersetzt", "gueltig", "planart",      # Angaben zu einer Datei, die der Server übernimmt
-              "ausgewertet", "ziel", "ganzerAuftrag")                               # Anhänge im Auftrag (30.12.2026)
+ANHANG_META = ("ausgewertet", "ziel", "ganzerAuftrag")      # zusätzliche Angaben zu einer Datei: Anhänge im Auftrag (30.12.2026)
 # feste Inhaltstypen: unter Windows liefert mimetypes je nach Registry z. B. „text/plain“ für .js – dann lädt der Browser die Module nicht
 TYPEN_WEB = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
              ".webmanifest": "application/manifest+json; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8",
@@ -3349,7 +3348,7 @@ class Handler(BaseHTTPRequestHandler):
             datei_schreiben(datei_pfad(nid), inhalt)
             K.zustand["dateien"] = True
             kat = g("kat") if g("kat") in KATEGORIEN else "Sonstiges"
-            meta = {k: str(v)[:300] if not isinstance(v, bool) else v for k, v in meta.items() if k in DATEI_META}
+            meta = {k: str(v)[:300] if not isinstance(v, bool) else v for k, v in meta.items() if k in ("titel", "rev", "datum", "notiz", "ersetzt", "gueltig", "planart") + ANHANG_META}
             meta.update(plan)
             d.execute("INSERT INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit,meta) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                       (nid, g("anlage")[:64], name, endung, kat, g("bezug")[:120], len(inhalt), hashlib.sha256(inhalt).hexdigest(), ich["name"], jetzt(), json.dumps(meta, ensure_ascii=False)))
