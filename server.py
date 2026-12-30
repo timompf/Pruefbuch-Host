@@ -316,20 +316,22 @@ VORGABEN_VERW = {"akkuJahre": "kataloge", "ohneKomp": "kataloge", "lebensdauer":
                  "umfang": "geraete", "vorschauTage": "geraete", "sperrfristTage": "geraete"}
 # Termine planen je Rolle bzw. Konto (rollenrechte[Rolle].termine, rechte.termine); sehen dürfen alle
 TERMINE = {"alle": "alle Termine planen", "eigene": "nur eigene Termine planen", "keine": "keine Termine planen"}
+# Inbetriebnahme abschließen (30.12.2026): selbst oder als Anfrage an den Projektleiter; ab Projektleiter immer selbst
+ABSCHLUSS = {"selbst": "Inbetriebnahme selbst abschließen", "anfrage": "Abschluss der Inbetriebnahme beim Projektleiter anfragen"}
 # Eigene Fotos selbst löschen: Stunden nach dem Hochladen (0 = nie), je Rolle bzw. Konto (fotofrist); mit Recht „dateien“ jederzeit alle
 FOTOFRIST_STD = [0, 1, 4, 24, 72, 168]
 FOTOFRIST_VORGABE = 24
 # Sperrfrist je Rolle (rollenrechte[Rolle].sperrfrist) und Konto (rechte.sperrfrist) in Tagen, 0 = unbegrenzt; ohne Wert gilt die allgemeine Vorgabe
 SPERRFRIST_TAGE = [0, 1, 3, 7, 14, 30, 60, 90]
 ROLLEN_VORGABE = {
-    "Benutzer": {"taetig": ["mail"], "selbst": [], "stamm": [], "dok": [], "verw": [], "termine": "keine"},
+    "Benutzer": {"taetig": ["mail"], "selbst": [], "stamm": [], "dok": [], "verw": [], "termine": "keine", "abschluss": "anfrage"},
     "Monteur": {"taetig": ["wartung", "inspektion", "meldertausch", "stoerung", "instandsetzung", "maengel", "mail"], "selbst": ["wartung", "inspektion"], "stamm": ["vorschlag"],
-                "dok": [k for k, v in DOK_RECHTE.items() if v <= 1], "verw": [], "termine": "eigene"},
+                "dok": [k for k, v in DOK_RECHTE.items() if v <= 1], "verw": [], "termine": "eigene", "abschluss": "anfrage"},
     "Techniker": {"taetig": [t for t in TAETIGKEITEN if t != "auftraege"], "selbst": ["wartung", "inspektion", "meldertausch", "stoerung", "aenderung"],
                   "stamm": list(STAMM_RECHTE) + ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 1], "verw": [],
-                  "termine": "eigene"},
+                  "termine": "eigene", "abschluss": "selbst"},
     "Projektleiter": {"taetig": list(TAETIGKEITEN), "selbst": list(VORGAENGE), "stamm": list(STAMM_RECHTE) + ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 2], "verw": list(VERW_PL),
-                      "termine": "alle"},
+                      "termine": "alle", "abschluss": "selbst"},
 }
 # Automatisch abmelden nach Minuten ohne Eingabe (21.12.2026): je Rolle (rollenrechte[Rolle].abmelden) und je Konto (rechte.abmelden); 0 = keine Vorgabe.
 # Das Abmelden selbst übernimmt die Oberfläche (web/js/app.js); die Vorgabe ist eine Obergrenze für die Wahl auf dem Gerät.
@@ -998,9 +1000,9 @@ def rollen_vorgabe(rolle):
     """Vorgabe der Rolle {taetig, selbst, stamm, dok, abmelden}: eingestellt (Einstellung „rollenrechte“), sonst ROLLEN_VORGABE (abmelden: 0 = keine Vorgabe)."""
     adm = STUFE.get(rolle, 0) >= 3
     v = ROLLEN_VORGABE.get(rolle) or {"taetig": [], "selbst": [], "stamm": [], "dok": list(DOK_RECHTE) if adm else [], "verw": list(VERW_RECHTE) if adm else [],
-                                      "termine": "alle" if adm else "keine"}
+                                      "termine": "alle" if adm else "keine", "abschluss": "selbst" if adm else "anfrage"}
     out = {"taetig": list(v["taetig"]), "selbst": list(v["selbst"]), "stamm": list(v["stamm"]), "dok": list(v["dok"]), "abmelden": 0, "verw": list(v["verw"]), "sperrfrist": None,
-           "termine": v["termine"], "fotofrist": FOTOFRIST_VORGABE}
+           "termine": v["termine"], "fotofrist": FOTOFRIST_VORGABE, "abschluss": v["abschluss"]}
     r = db().execute("SELECT d FROM daten WHERE id='rollenrechte' AND art='einstellung' AND weg=0").fetchone()
     e = _json(r["d"], {}).get(rolle) if r else None
     if isinstance(e, dict):
@@ -1021,6 +1023,8 @@ def rollen_vorgabe(rolle):
             out["termine"] = e["termine"]
         if _foto_ok(e.get("fotofrist")):
             out["fotofrist"] = e["fotofrist"]
+        if STUFE.get(rolle, 0) < 2 and e.get("abschluss") in ABSCHLUSS:
+            out["abschluss"] = e["abschluss"]
     return out
 
 
@@ -1041,6 +1045,14 @@ def termine_recht(ich):
         return "keine"
     k = _json(ich.get("rechte"), {}).get("termine")
     return k if k in TERMINE else rollen_vorgabe(ich["rolle"])["termine"]
+
+
+def abschluss_recht(ich):
+    """Inbetriebnahme abschließen: "selbst" | "anfrage" – ab Projektleiter immer selbst; sonst Konto (rechte.abschluss) vor Rolle. Wie abschlussRecht in web/js/rollenrechte.js."""
+    if STUFE.get(ich["rolle"], 0) >= 2:
+        return "selbst"
+    k = _json(ich.get("rechte"), {}).get("abschluss")
+    return k if k in ABSCHLUSS else rollen_vorgabe(ich["rolle"])["abschluss"]
 
 
 def fotofrist(ich):
@@ -1557,7 +1569,7 @@ def storno_pruefen(alt, felder, text, fv=None, basis=None):
     Ausnahme: das neu erzeugte Protokoll nach einem zweiten Abschluss (`protokoll_neu_erzeugt`)."""
     if protokoll_neu_erzeugt(alt, felder, fv, basis):
         return
-    geaendert = {k for k, v in felder.items() if alt.get(k) != v} - {"ohne_zuweisung"}      # Vermerk zur Kenntnis genommen (23.12.2026): gehört nicht zum Protokoll
+    geaendert = {k for k, v in felder.items() if alt.get(k) != v} - {"ohne_zuweisung", "ab_spaet"}      # Vermerk zur Kenntnis genommen (23.12.2026): gehört nicht zum Protokoll
     if not geaendert:
         return
     if geaendert - {"storno"}:
@@ -1567,6 +1579,71 @@ def storno_pruefen(alt, felder, text, fv=None, basis=None):
         raise Fehler(409, "Das Protokoll ist bereits storniert.")
     if not isinstance(st, dict) or not str(st.get("grund") or "").strip():
         raise Fehler(409, "Ein Storno braucht eine Begründung.")
+
+
+AB_FELDER = ("ab_anfrage", "ab_antwort", "ab_geaendert", "ab_spaet")
+AB_ANTWORTEN = ("zurueck", "zurueckgezogen", "abgeschlossen", "abgebrochen")
+# gehört zum Abschluss selbst und nicht zu den Ergebnissen: entfällt, wenn daraus eine Anfrage wird
+AB_ABSCHLUSS = ("status", "abgeschlossen", "neueMaengel", "planstand", "protokoll")
+# keine Änderung an den Ergebnissen
+AB_NEBENBEI = ("pausiert", "protokoll", "ohne_zuweisung", "status", "abgebrochen", "abbrueche")
+
+
+def abschlussanfrage_offen(p):
+    """Wartet die Inbetriebnahme auf den Projektleiter? Wie offen in web/js/abschlussanfrage.js."""
+    q, a = p.get("ab_anfrage"), p.get("ab_antwort")
+    return (p.get("art") == "Inbetriebnahme" and p.get("status") == "laufend" and not p.get("rev") and isinstance(q, dict) and bool(q.get("id"))
+            and not (isinstance(a, dict) and a.get("zu") == q["id"]))
+
+
+def abschlussanfrage_regeln(d, ich, alt, felder):
+    """Abschluss einer Inbetriebnahme beim Projektleiter anfragen (30.12.2026, Entwurf 2026-12-30-ibn-abschluss-anfrage-design.md) → (felder, vom Server gesetzt).
+    Name und Vermerke setzt der Server. Die erste Antwort auf eine Anfrage gilt, eine zweite entfällt ohne Konflikt. Den Abschluss eines Kontos, das nur
+    anfragen darf (Gerät mit älterer Version), macht der Server zur Anfrage: Die Ergebnisse bleiben, abgeschlossen wird erst vom Projektleiter."""
+    anfrage, antwort, eigene = felder.get("ab_anfrage"), felder.get("ab_antwort"), any(k in felder for k in AB_FELDER)
+    neu = {k: v for k, v in felder.items() if k not in AB_FELDER}
+    if (alt.get("art") or felder.get("art")) != "Inbetriebnahme" or alt.get("rev") or felder.get("rev"):
+        return neu, set()
+    stufe, recht, text = STUFE[ich["rolle"]], abschluss_recht(ich), lambda x, n: isinstance(x, str) and len(x) <= n
+    if anfrage is not None and not (isinstance(anfrage, dict) and text(anfrage.get("id"), 64) and ID_OK.match(anfrage["id"]) and text(anfrage.get("zeit"), 40) and text(anfrage.get("hinweis", ""), 2000)
+                                    and isinstance(anfrage.get("offen", []), list) and len(anfrage.get("offen", [])) <= 20 and all(text(x, 300) for x in anfrage.get("offen", []))):
+        raise Fehler(400, "Ungültige Anfrage zum Abschluss.")
+    if antwort is not None and not (isinstance(antwort, dict) and text(antwort.get("zu"), 64) and antwort.get("art") in AB_ANTWORTEN and text(antwort.get("zeit", ""), 40) and text(antwort.get("hinweis", ""), 2000)):
+        raise Fehler(400, "Ungültige Antwort auf die Anfrage zum Abschluss.")
+    wieder = wiederaufnahme(alt, felder)
+    if alt.get("status") in ("abgeschlossen", "abgebrochen") and not wieder:
+        if eigene and not neu and (anfrage or (antwort and antwort["art"] == "zurueckgezogen")) and alt["status"] == "abgeschlossen":
+            neu["ab_spaet"] = {"zeit": jetzt(), "von": ich["name"]}      # kam zu spät: Der Abschluss gilt, das Konto bekommt in „Mein Bereich“ einen Hinweis
+        return neu, set(neu) & set(AB_FELDER)
+    if neu.get("status") == "abgeschlossen" and recht == "anfrage" and not (not alt and neu.get("importiert") and darf_verw(ich, "import")):
+        zeit = str(neu.get("abgeschlossen") or "")[:40] or jetzt()
+        neu = {k: v for k, v in neu.items() if k not in AB_ABSCHLUSS}
+        if alt.get("status") != "laufend":
+            neu["status"] = "laufend"
+        if not abschlussanfrage_offen(alt):
+            anfrage = {"id": "s" + re.sub(r"\D", "", zeit), "zeit": zeit, "hinweis": "", "offen": []}
+    if anfrage and anfrage["id"] != (alt.get("ab_anfrage") or {}).get("id"):
+        neu["ab_anfrage"] = {"id": anfrage["id"], "zeit": anfrage["zeit"], "von": ich["name"], "hinweis": anfrage.get("hinweis", ""), "offen": anfrage.get("offen", [])}
+        if alt.get("ab_geaendert"):
+            neu["ab_geaendert"] = None
+    q = neu.get("ab_anfrage") or alt.get("ab_anfrage") or {}
+    unbeantwortet = bool(q.get("id")) and (alt.get("ab_antwort") or {}).get("zu") != q["id"]
+    ende = neu.get("status") if neu.get("status") in ("abgeschlossen", "abgebrochen") else ""
+    if unbeantwortet and antwort and antwort["zu"] == q["id"] and antwort["art"] in ("zurueck", "zurueckgezogen") and not ende:
+        if antwort["art"] == "zurueck":
+            if stufe < 2:
+                raise Fehler(403, "Zurückgeben können nur Projektleiter und Administratoren.")
+            if not antwort.get("hinweis", "").strip():
+                raise Fehler(400, "Zum Zurückgeben gehört eine Bemerkung.")
+        elif stufe < 2 and recht != "selbst" and ST.schluessel(q.get("von") or "") not in meine_namen(d, ich):
+            raise Fehler(403, "Die Anfrage zieht zurück, wer sie gestellt hat.")
+        neu["ab_antwort"] = {"zu": q["id"], "art": antwort["art"], "von": ich["name"], "zeit": antwort.get("zeit") or jetzt(), "hinweis": antwort.get("hinweis", "").strip()}
+    elif unbeantwortet and ende:
+        neu["ab_antwort"] = {"zu": q["id"], "art": ende, "von": ich["name"], "zeit": jetzt(), "hinweis": ""}
+    if abschlussanfrage_offen(alt) and "ab_anfrage" not in neu and "ab_antwort" not in neu and stufe < 2 \
+            and any(alt.get(k) != v for k, v in neu.items() if k not in AB_NEBENBEI and not k.startswith(("vo_", "no_"))):
+        neu["ab_geaendert"] = {"zeit": jetzt(), "von": ich["name"]}      # Ergebnisse eines anderen Geräts: nichts geht verloren, der Projektleiter sieht es
+    return neu, set(neu) & set(AB_FELDER)
 
 
 WIEDER_ARTEN = ("Inbetriebnahme", "Meldertausch", "Anlagenänderung")      # wie ARTEN in web/js/wiederaufnahme.js
@@ -1937,6 +2014,9 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             if ab:
                 felder = dict(felder, anlage=ab)
                 vom_server.add("anlage")
+    ab_server = set()
+    if art == "pruefung" and not weg and not umzug:
+        felder, ab_server = abschlussanfrage_regeln(d, ich, _json(row["d"], {}) if row else {}, felder)
     zusammen = None
     if art in ("pruefung", "einsatz") and row:
         roh_felder = felder
@@ -1953,6 +2033,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
                 if cfg.get("geraet"):
                     K.merken(d, dict(aend, zweiterAbschluss=True))
                 return abgelehnt_ablegen(d, rid, art, abgelehnt, alt_z, wer, {"id": rid, "v": row["v"], "d": alt_z, "weg": bool(row["weg"]), "konflikt": []})
+    vom_server = vom_server | ab_server
     # M5: „erledigt (doppelt)“ setzt der Server selbst; vom Client nur mit dem Recht „Mängel abstellen“ (wie „behoben“)
     doppelt_vom_client = art == "mangel" and felder.get("status") == DOPPELT and not (row and _json(row["d"], {}).get("status") == DOPPELT)
     if art == "mangel" and not row and not weg:
@@ -3218,6 +3299,8 @@ class Handler(BaseHTTPRequestHandler):
                     sauber["sperrfrist"] = rc["sperrfrist"]
                 if rc.get("termine") in TERMINE:        # Termine planen (21.12.2026)
                     sauber["termine"] = rc["termine"]
+                if rc.get("abschluss") in ABSCHLUSS:    # Inbetriebnahme abschließen (30.12.2026)
+                    sauber["abschluss"] = rc["abschluss"]
                 if _foto_ok(rc.get("fotofrist")):       # eigene Fotos löschen bis … Stunden (21.12.2026)
                     sauber["fotofrist"] = rc["fotofrist"]
                 d.execute("UPDATE benutzer SET rechte=? WHERE id=?", (json.dumps(sauber, ensure_ascii=False), bid))
