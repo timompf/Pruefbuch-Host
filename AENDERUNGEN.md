@@ -5,6 +5,13 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Sicherung zurückgespielt – Geräte bleiben nicht mehr auf einem Stand, den der Server nicht kennt:** Wird der Datenordner aus einer Dateisicherung zurückgespielt (auch auf einem neuen Rechner), konnte ein Gerät bisher unbemerkt an seinem höheren Stand weitermachen: Es behielt Einträge, die der Server nicht mehr hatte, und bekam neue Einträge des Servers nicht. Jetzt nennen Geräte und Browser beim Senden und Holen ihren Stand; liegt die Datenbank dahinter, bekommt der Server eine neue Kennung und alle laden seinen Stand neu. Noch nicht Abgeglichenes eines Geräts bleibt und wird gesendet (`server.py`, `lib/kopplung.py`, `web/js/speicher.js`).
+- **Voller Speicher am Server:** Statt „Interner Fehler am Server“ steht da „Der Speicher dieses Rechners ist voll. Die Änderung wurde nicht gespeichert …“ (Fehler 507). Lesen geht weiter, die Datenbank bleibt heil (`server.py`).
+- **Server mit neuem Zertifikat:** Ein gekoppeltes Gerät zeigte bisher nur „nicht erreichbar“. Jetzt nennt es den Grund und den Weg: neu koppeln, die Daten bleiben (`lib/kopplung.py`).
+- **Anleitung „Datensicherung und Wiederherstellen“** im Wiki (`web/wiki.json`): was in die Sicherung gehört, die Schritte zum Zurückspielen und was danach gilt; Link „Hilfe“ unter Einstellungen › Server & Sicherung › Sicherung (`web/js/einstellungen.js`).
+- Das Hinterlegen des Geräteschlüssels am Server läuft nicht mehr gleichzeitig aus Anmeldung und Abgleich (`lib/kopplung.py`).
+- Tests: `tests/server_test_betrieb.py` (voller Speicher, Sicherung zurück mit und ohne `stand.json`, Zertifikat erneuert).
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

@@ -516,6 +516,8 @@ class _Verbindung(sqlite3.Connection):
         if type(sql) is str and sql.lstrip()[:8].upper() == "ROLLBACK":
             sicht_leeren()
             try:
+                if not self.in_transaction:      # SQLite hat schon selbst zurückgerollt (z. B. Datenträger voll): der eigentliche Fehler soll sichtbar bleiben
+                    return None
                 return super().execute(sql, *a)
             finally:
                 sicht_leeren()
@@ -2367,6 +2369,24 @@ def eigene_adressen(host):
     return adr, name, ""
 
 
+SPEICHER_VOLL = "Der Speicher dieses Rechners ist voll. Die Änderung wurde nicht gespeichert. Bitte Platz schaffen (Administrator) und es erneut versuchen."
+
+
+def speicher_voll(e):
+    """Schreiben gescheitert, weil der Datenträger voll ist (auch Kontingent oder Größengrenze)?"""
+    import errno
+    if isinstance(e, OSError) and e.errno in (errno.ENOSPC, errno.EDQUOT, errno.EFBIG):
+        return True
+    return isinstance(e, sqlite3.Error) and ("disk is full" in str(e).lower() or "disk i/o error" in str(e).lower() and frei_mb() < 1)
+
+
+def frei_mb():
+    try:
+        return shutil.disk_usage(pfad(cfg["daten"])).free / 1048576
+    except OSError:
+        return 1e9
+
+
 def stand_pfad():
     return os.path.join(pfad(cfg["daten"]), "stand.json")
 
@@ -2398,6 +2418,30 @@ def stand_pruefen():
         log.warning("Datenbank liegt hinter dem gemerkten Stand (%s < %s): Sicherung zurückgespielt, neue Kennung %s", seq, x["seq"], neu)
         return True
     return False
+
+
+rueckstand_zuletzt = 0.0
+
+
+def rueckstand_pruefen(kennung, seit):
+    """Ein Gerät oder Browser nennt einen Stand, den diese Datenbank nie erreicht hat (gleiche Kennung, seit > seq): Dann wurde eine ältere
+    Datenbank zurückgespielt, ohne dass der Server es beim Start merken konnte (z. B. Datenordner aus einer Dateisicherung, neuer Rechner).
+    Der Server bekommt eine neue Kennung – alle Geräte und Browser laden seinen Stand daraufhin neu, statt an ihrem höheren Stand weiterzumachen
+    und Änderungen zu verpassen. Höchstens einmal in zehn Minuten. → True, wenn die Kennung gewechselt hat."""
+    global rueckstand_zuletzt
+    if cfg.get("geraet") or not kennung or not isinstance(seit, int) or isinstance(seit, bool):
+        return False
+    with schreib_sperre:
+        seq = int(meta("seq", "0"))
+        if kennung != meta("kennung") or seit <= seq or time.time() - rueckstand_zuletzt < 600:
+            return False
+        rueckstand_zuletzt = time.time()
+        neu = secrets.token_hex(8)
+        db().execute("UPDATE meta SET v=? WHERE k='kennung'", (neu,))
+        verlauf("Server", "Wiederherstellung erkannt", "Ein Gerät kennt Stand %d, die Datenbank nur %d – neue Serverkennung, Geräte laden den Stand neu" % (seit, seq))
+        log.warning("Ein Gerät kennt Stand %s, die Datenbank nur %s: ältere Datenbank zurückgespielt, neue Kennung %s", seit, seq, neu)
+    stand_merken()
+    return True
 
 
 def stand_takt():
@@ -2578,11 +2622,16 @@ class Handler(BaseHTTPRequestHandler):
             if cfg.get("geraet") and not T.offen():      # Zugriff auf verschlüsselte Inhalte ohne geöffneten Schlüssel
                 return self.antwort(401, {"fehler": "Die Daten dieses Geräts sind verschlossen. Bitte anmelden."})
             log.exception("Fehler bei %s %s", m, p)
+            if speicher_voll(e):
+                return self.antwort(507, {"fehler": SPEICHER_VOLL})
             self.antwort(500, {"fehler": "Interner Fehler am Server (siehe daten/server.log)." if not isinstance(e, T.TresorZu) else str(e)})
-        except Exception:
+        except Exception as e:
             log.exception("Fehler bei %s %s", m, p)
             try:
-                self.antwort(500, {"fehler": "Interner Fehler am Server (siehe daten/server.log)."})
+                if speicher_voll(e):
+                    self.antwort(507, {"fehler": SPEICHER_VOLL})
+                else:
+                    self.antwort(500, {"fehler": "Interner Fehler am Server (siehe daten/server.log)."})
             except Exception:
                 pass
 
@@ -2944,6 +2993,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             raise Fehler(400, "Ungültiger Stand.")
         kennung = (q.get("kennung") or [""])[0]
+        rueckstand_pruefen(kennung, seit)
         if kennung and kennung != meta("kennung"):
             seit = 0   # anderer Server (z. B. nach Wiederherstellung): alles neu holen
         grenze = int(cfg["max_antwort_mb"]) * 1048576
@@ -2995,6 +3045,9 @@ class Handler(BaseHTTPRequestHandler):
         aend = x.get("aenderungen")
         if not isinstance(aend, list) or len(aend) > 2000:
             raise Fehler(400, "Ungültige Daten.")
+        st = x.get("stand")              # neuere Geräte nennen beim Senden ihren Stand: so fällt eine zurückgespielte Datenbank auf, bevor ihre Änderungen den Zähler erhöhen
+        if isinstance(st, dict):
+            rueckstand_pruefen(str(st.get("kennung") or ""), st.get("seit"))
         erg, fehler = [], []
         d = db()
         with schreib_sperre:

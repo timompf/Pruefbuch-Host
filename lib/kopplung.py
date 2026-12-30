@@ -191,6 +191,18 @@ class Netz(Exception):
     """Server nicht erreichbar – kein Fehler, das Gerät arbeitet weiter."""
 
 
+class ZertifikatGeaendert(ssl.SSLError):
+    """Der Server zeigt ein anderes Zertifikat als bei der Kopplung hinterlegt."""
+
+
+class NetzZertifikat(Netz):
+    """Nicht verbunden, weil das Zertifikat des Servers nicht mehr das hinterlegte ist – das Gerät nennt den Grund, statt nur „nicht erreichbar“."""
+
+
+ZERT_GEAENDERT = ("Der Server meldet sich mit einem anderen Zertifikat als bei der Kopplung. Wurde er neu aufgesetzt oder sein Zertifikat erneuert, "
+                  "dieses Gerät neu koppeln (Einstellungen › Geräte & Abgleich › Kopplung); die Daten bleiben. Sonst nicht verbinden und den Administrator fragen.")
+
+
 class HostFehler(Exception):
     def __init__(self, code, text, extra=None):
         Exception.__init__(self, text)
@@ -659,7 +671,7 @@ def verbinden(basis, fingerabdruck="", timeout=30):
             ist = hashlib.sha256(c.sock.getpeercert(binary_form=True) or b"").hexdigest()
             if ist != fingerabdruck.lower().replace(":", ""):
                 c.close()
-                raise ssl.SSLError("Das Zertifikat des Servers hat sich geändert.")
+                raise ZertifikatGeaendert("Das Zertifikat des Servers hat sich geändert.")
         return c
     c = http.client.HTTPConnection(u.hostname, u.port or 80, timeout=timeout)
     c.connect()
@@ -782,6 +794,8 @@ def anfrage(m, p, daten=None, roh=None, timeout=30, basis=None, fp=None, token=N
             inhalt, code, typ = r.read(), r.status, r.getheader("Content-Type", "")
         finally:
             c.close()
+    except ZertifikatGeaendert:
+        raise NetzZertifikat(ZERT_GEAENDERT)
     except (OSError, http.client.HTTPException) as e:
         raise Netz("Der Server ist nicht erreichbar (%s)." % e.__class__.__name__)
     x = inhalt
@@ -971,13 +985,18 @@ def frist_pruefen():
             sperren_lokal("Die Sperrfrist ist abgelaufen. Die Daten dieses Geräts bleiben verschlüsselt, bis es sich wieder mit dem Server verbindet.")
 
 
+hinterlegen_sperre = threading.Lock()
+
+
 def schluessel_hinterlegen():
-    """Den geöffneten Geräteschlüssel zusätzlich mit einem Geheimnis einpacken, das nur der Server aufbewahrt."""
-    if not gekoppelt() or not T.offen() or m_hol("tresor_srv"):
-        return
-    r = os.urandom(32)
-    anfrage("POST", "/api/hub/schluessel_setzen", {"r": r.hex()}, timeout=15)
-    m_setz("tresor_srv", T.einpacken_roh(r))
+    """Den geöffneten Geräteschlüssel zusätzlich mit einem Geheimnis einpacken, das nur der Server aufbewahrt.
+    Anmeldung und Abgleich-Takt rufen das beide auf: nacheinander, damit am Server und am Gerät dasselbe Geheimnis steht."""
+    with hinterlegen_sperre:
+        if not gekoppelt() or not T.offen() or m_hol("tresor_srv"):
+            return
+        r = os.urandom(32)
+        anfrage("POST", "/api/hub/schluessel_setzen", {"r": r.hex()}, timeout=15)
+        m_setz("tresor_srv", T.einpacken_roh(r))
 
 
 def umschluesseln():
@@ -1636,7 +1655,8 @@ def senden():
                 zu[rid] = True
         # eingeschränkter Umfang des Geräts auch beim Senden nennen: der Server nimmt dann keine Klärungsfälle an (Abschluss 1.6.0)
         x = anfrage("POST", "/api/sync" + ("?umfang=zugewiesen" if m_hol("hub_umfang") in ("zugewiesen", "nichts") else ""),
-                    {"aenderungen": [{k: v for k, v in p.items() if k != "_n"} for p in paket]}, timeout=120)
+                    {"aenderungen": [{k: v for k, v in p.items() if k != "_n"} for p in paket],
+                     "stand": {"kennung": m_hol("hub_kennung"), "seit": int(m_zahl("hub_seit"))}}, timeout=120)      # der Server erkennt daran eine zurückgespielte Datenbank
         nach = []
         with S.schreib_sperre:
             d.execute("BEGIN IMMEDIATE")
@@ -1934,8 +1954,10 @@ def sync(voll=False):
             m_setz("hub_zuletzt", S.jetzt())
         zeit_merken(kontakt=True)
         m_setz("hub_fehler", "")
-    except Netz:
+    except Netz as e:
         zustand["netz"] = False
+        if isinstance(e, NetzZertifikat):
+            m_setz("hub_fehler", str(e))
     except HostFehler as e:
         zustand["netz"] = True
         if e.code == 410:                     # Fernlöschung durch den Administrator
