@@ -62,6 +62,7 @@ try:
         pa.goto(U.url("A1") + "/#lk=" + lk)
         expect(pa.locator("main.anmelden")).to_contain_text("koppeln", timeout=10000); gut("App-Oberfläche lädt mit dem Zugangswert (Koppelseite)")
         assert "#lk=" not in pa.url; gut("Zugangswert verschwindet aus der Adresse")
+        assert pa.url.endswith("/#/mein"), pa.url; gut("Die App startet mit „Mein Bereich“ (30.12.2026)")
         pa.reload(); expect(pa.locator("main.anmelden")).to_contain_text("koppeln", timeout=10000); gut("nach dem Neuladen weiter nutzbar")
         pf = b.new_page(); pf.goto(U.url("A1") + "/"); expect(pf.locator("body")).not_to_contain_text("Mit Server koppeln", timeout=5000)
         gut("ohne Zugangswert (fremde App/Seite) keine Gerätefunktionen")

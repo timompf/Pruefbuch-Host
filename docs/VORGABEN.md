@@ -52,7 +52,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Schalter sehen aus wie Schaltflächen und sind aktiv in der Akzentfarbe hinterlegt.
 - Editoren (Plan, Blockschaltbild, Dokumente) öffnen im Rahmen ihrer Herkunft, mit „← Zurück“ an die Stelle, von der sie geöffnet wurden.
 - Dokument-Editor: Bausteine in voller Breite, Vorschau darunter einklappbar; Tabellenspalten nach Inhalt breit, damit Texte lesbar bleiben (20.12.2026).
-- Startseite ist „Mein Bereich“.
+- Startseite ist „Mein Bereich“ – auch die Android-App beginnt bei jedem Start dort (30.12.2026).
 - **Arbeitselemente bleiben in jedem Design gleich** (22.12.2026): Symbole, ihre Anzeige in der Melder-Matrix und alles, was für den Ablauf und die Arbeit mit dem Programm wichtig ist (Prüfpunkte, Anlagentechnik, Wartungsfelder), werden durch ein neues Design, einen anderen Aufbau oder ein Farbdesign nicht verändert. Angepasst werden darf nur das Drumherum (Rahmen, Menü, Listen, Karten).
 - **Das bisherige Design bleibt** (22.12.2026): Neue Darstellungen und Ansichten kommen zusätzlich und sind wählbar; die Voreinstellung ist das bisherige Aussehen („Klassisch“, Ansicht „Liste“).
 - **Nie drei Spalten** (22.12.2026): Steht links eine Liste und rechts die gewählte Seite, liegt die Navigation dieser Seite als Zeile über der Seite – nicht als weitere Spalte zwischen Liste und Inhalt.
