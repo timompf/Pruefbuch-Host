@@ -68,6 +68,18 @@ try:
         L.pruefe(auf and not pg.is_visible("#menue-feld") and pg.evaluate("document.activeElement.id") == "fuss-mehr", "„Mehr“ öffnet das gewohnte Menüfeld, Fokus kehrt zurück")
         pg.tap("#menue-knopf"); pg.wait_for_timeout(200); L.pruefe(pg.is_visible("#menue-feld"), "☰ öffnet dasselbe Menüfeld"); pg.tap("[data-a=menueZu]"); pg.wait_for_timeout(300)
         geh(pg, "#/wiki"); L.pruefe("aktiv" in (pg.get_attribute("#fuss-mehr", "class") or "") and pg.locator("#fussmenue [aria-current]").count() == 0, "Seite aus dem Menüfeld: „Mehr“ markiert")
+        # Termine und Kalender: nochmal antippen wechselt
+        TERM, UNTEN = "#fussmenue > :nth-child(2)", "[location.hash, document.querySelector('#haupt h1').innerText.trim(), document.querySelector('#fussmenue [aria-current]')?.innerText.trim(), document.querySelector('#fuss-mehr').classList.contains('aktiv')]"
+        folge = []
+        for _ in range(3): pg.tap(TERM); pg.wait_for_timeout(600); folge.append(pg.evaluate(UNTEN))
+        L.pruefe(folge == [["#/termine", "Termine", "Termine", False], ["#/kalender", "Kalender", "Kalender", False], ["#/termine", "Termine", "Termine", False]], "„Termine“ unten: erst Terminliste, nochmal antippen Kalender, dann wieder Termine", folge)
+        pg.tap(TERM); pg.wait_for_timeout(600); name = pg.get_attribute(TERM, "aria-label") or ""
+        L.pruefe("Kalender" in name and "Termine" in name, "Vorleseprogramm: Ansicht und Wechsel im Namen", name)
+        pg.set_viewport_size({"width": 360, "height": 740}); pg.wait_for_timeout(300)
+        L.pruefe(pg.evaluate("Math.max(...[...document.querySelectorAll('#fussmenue span')].map(e => e.scrollWidth - e.clientWidth))") <= 0, "360 px: „Kalender“ passt unten")
+        pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
+        pg.tap("#fussmenue a[href='#/']"); pg.wait_for_timeout(600); pg.tap(TERM); pg.wait_for_timeout(600)
+        L.pruefe(pg.evaluate("location.hash") == "#/termine", "von einer anderen Seite immer zuerst zu den Terminen")
         # Anlage
         geh(pg, "#/anlage/a1")
         L.pruefe(not pg.is_visible("#fussmenue") and pg.is_visible("#wechsel") and pg.is_visible("#menue-knopf") and pg.is_visible("#chip"), "Anlage: unten „weiter / zurück“, oben ☰ und Abgleich")
