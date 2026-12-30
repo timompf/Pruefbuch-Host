@@ -155,7 +155,8 @@ try:
         pg.goto(W + "/#/einstellungen/abgleich"); pg.reload(); u = pg.locator("#geraet-update"); expect(u).to_contain_text("Installiert: 1.0.0"); pg.click('[data-a="guSuchen"]')
         expect(u.locator('[data-a="guLaden"]')).to_have_text(re.compile(r"Laden \(\d+,\d MB\)")); L.gut("App, nur melden: Größe steht am Knopf")
         open(zipd + ".langsam", "w").close(); pg.reload(); d = pg.locator("dialog[open]:has(#update-popup)"); expect(d).to_contain_text("ist verfügbar")
-        d.locator('[data-a="guLaden"]').click(); expect(d.locator("progress")).to_be_visible(timeout=900); L.gut("Popup: Fortschritt sofort nach dem Tippen")
+        d.locator('[data-a="guLaden"]').hover(); pg.mouse.down(); pg.evaluate("(async()=>(await import('./js/updates.js')).geraetUpdateHolen())()"); pg.mouse.up()      # während des Tippens kommt eine Antwort an
+        expect(d.locator("progress")).to_be_visible(timeout=900); L.gut("Popup: Fortschritt sofort nach dem Tippen")
         expect(d.locator(".up-lauf-text")).to_have_text(re.compile(r"\d,\d von \d+,\d MB geladen")); w1 = d.locator("progress").evaluate("e=>e.value"); pg.wait_for_timeout(1600)
         L.pruefe(d.locator("progress").evaluate("e=>e.value") > w1, "Balken läuft weiter"); L.pruefe(pg.locator('[data-a="guLaden"]').count() == 0, "beim Laden nirgends ein Knopf „Laden“")
         expect(d).not_to_contain_text("sind schon geladen"); L.gut("beim Laden steht die Menge nur einmal da")
@@ -166,6 +167,7 @@ try:
         d.get_by_role("button", name="Weiterarbeiten").click(); expect(u.locator("progress")).to_be_visible(); L.pruefe(u.locator('[data-a="guSuchen"]').count() == 0, "beim Laden kein „Jetzt prüfen“")
         if os.environ.get("BILDER"):
             u.scroll_into_view_if_needed(); pg.screenshot(path="%s/laden-abschnitt.png" % os.environ["BILDER"])
+        u.locator(".up-lauf").scroll_into_view_if_needed()      # im Bild: die Ursache steht dort, eine Meldung darüber wäre doppelt
         open(zipd + ".weg", "w").close(); expect(u).to_contain_text("Verbindung unterbrochen, nächster Versuch folgt"); L.gut("Abriss: sagt, dass es weiter versucht")
         expect(u.locator('[data-a="guLaden"]')).to_have_text("Weiterladen", timeout=15000); expect(u).to_contain_text("GitHub antwortet nicht rechtzeitig"); expect(u).to_contain_text("MB sind schon geladen"); L.gut("danach: Ursache, Menge und „Weiterladen“")
         L.pruefe(pg.locator("#toasts .toast.fehler").count() == 0, "Ursache steht schon da, keine zweite Meldung darüber")

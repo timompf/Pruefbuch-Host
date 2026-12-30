@@ -98,6 +98,7 @@ class Lauf:
         self.mobil = mobil
         self.version, self.server, self.sperre, self.naechste, self.zuletzt = version, server, threading.Lock(), 0, None
         self.fortschritt = None         # solange ein Durchlauf im Netz ist: {"phase": sucht | laedt | wartet | prueft, "geladen", "gesamt"}
+        self.gewuenscht = False         # der laufende Durchlauf lädt auf Wunsch des Benutzers
         self.abrisse = 0
         self.ohne = {}                  # Stand ohne eigenen Ordner (ZIP) nur im Speicher
 
@@ -128,7 +129,10 @@ class Lauf:
     def durchlauf(self, knopf=False, laden=False):
         """Alle 30 Sekunden aufgerufen; ins Netz geht es nur, wenn der Server neuer ist bzw. (ohne Kopplung) einmal am Tag."""
         if not self.sperre.acquire(blocking=False):
-            return self.stand()
+            # Tippt der Benutzer auf „Laden“, während im Hintergrund nur nachgesehen wird, darf das nicht verloren gehen: kurz warten, dann laden
+            if not laden or self.gewuenscht or (self.fortschritt or {}).get("phase") in ("laedt", "wartet", "prueft") or not self.sperre.acquire(timeout=60):
+                return self.stand()
+        self.gewuenscht = laden
         try:
             soll = self.server()
             if soll is not None:
@@ -157,7 +161,7 @@ class Lauf:
             self.fortschritt = None
             return self.stand()
         finally:
-            self.fortschritt = None
+            self.fortschritt, self.gewuenscht = None, False
             self.sperre.release()
 
     def _angaben(self, soll, laden):

@@ -165,6 +165,10 @@ try:
     U.oeffnen = wackelig; s = L.durchlauf(True, True); pruefe(s["lage"] == "fehler" and "rechtzeitig" in s["text"] and L.geladen() == 100, "Abriss: Ursache genannt, 100 Bytes behalten", (s, L.geladen()))
     n_ = len(ab_); L.durchlauf(); pruefe(len(ab_) == n_ and 0 < L.naechste - time.time() < 700, "nächster Versuch von selbst nach wenigen Minuten", L.naechste - time.time())
     L.naechste = 0; netz_da[0] = True; s = L.durchlauf(); pruefe(s["lage"] == "bereit" and ab_[-1] == 100, "setzt von selbst fort", (s, ab_)); U.oeffnen = echt_
+    # Tippen auf „Laden“, während im Hintergrund gerade gesucht wird: darf nicht verloren gehen
+    o, _ = geraet("apk"); L = G.Lauf("1.0.0", lambda: "1.1.0"); L.modus("melden"); los.clear(); halt.clear(); U.oeffnen = langsam
+    t = threading.Thread(target=L.durchlauf); t.start(); los.wait(10); t2 = threading.Thread(target=L.durchlauf, args=(True, True)); t2.start(); time.sleep(0.2); halt.set(); t.join(); t2.join(); U.oeffnen = echt_
+    pruefe(L.stand()["lage"] == "bereit", "Tippen während der Suche im Hintergrund lädt danach", L.stand())
     # während des Ladens beendet
     o, _ = geraet("apk"); L = G.Lauf("1.0.0", lambda: "1.1.0"); L.merken(lage="laedt", version="1.1.0"); L = G.Lauf("1.0.0", lambda: "1.1.0")
     pruefe(L.stand()["lage"] == "verfuegbar" and "unterbrochen" in L.stand()["text"], "App beim Laden beendet: kein ewiges „wird geladen“", L.stand())

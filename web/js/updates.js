@@ -75,6 +75,8 @@ export const geraetUpdateHtml = () => `<h3>Updates</h3>${anleitungLink('bedienun
 let geraetUhr = 0, gezeigt = '', gewartet = false;
 const ORTE = '#geraet-update, #mein-update, #update-popup';
 const bild = u => JSON.stringify([u.lage, u.text, u.neu?.version, u.modus, u.geprueft, u.geladen && !u.laeuft, u.laeuft?.phase, huelle() ? huelleStand() : 0]);
+// Nur ersetzen, was sich geändert hat: Sonst verschwindet der Knopf unter dem Finger, wenn gerade eine Antwort ankommt, und das Tippen geht verloren
+const setze = (el, html) => { if (el && (el._html !== html || !el.childNodes.length)) { el.innerHTML = html; el._html = html; } };
 const sichtbar = e => { const r = e.getBoundingClientRect(); return e.childElementCount && r.bottom > 0 && r.top < innerHeight; };
 function geraetZeigen(u, neu = true) {
   stand = u;
@@ -82,10 +84,10 @@ function geraetZeigen(u, neu = true) {
     document.querySelectorAll('.up-lauf').forEach(d => { const p = d.querySelector('progress'); if (u.laeuft?.gesamt) { p.max = u.laeuft.gesamt; p.value = u.laeuft.geladen; } d.querySelector('.up-lauf-text').textContent = laufText(u.laeuft); });
   } else {
     const z = $('#geraet-update'), m = $('#mein-update'), hier = [z, m].find(x => x?.contains(document.activeElement));
-    if (z) z.innerHTML = u.bereit ? geraetInnen(u) : '<p class="mut">Die Suche nach Updates ist in dieser Version noch nicht eingerichtet.</p>';
-    if (m) m.innerHTML = karte();
+    setze(z, u.bereit ? geraetInnen(u) : '<p class="mut">Die Suche nach Updates ist in dieser Version noch nicht eingerichtet.</p>');
+    setze(m, karte());
     popupZeichnen(u);
-    if (hier) { const f = hier.querySelector('.up-lauf, .b.primaer, .b'); if (f?.matches('.up-lauf')) f.tabIndex = -1; f?.focus({ preventScroll: true }); }      // der Fokus stand auf dem ersetzten Knopf
+    if (hier && !hier.contains(document.activeElement)) { const f = hier.querySelector('.up-lauf, .b.primaer, .b'); if (f?.matches('.up-lauf')) f.tabIndex = -1; f?.focus({ preventScroll: true }); }      // der Fokus stand auf dem ersetzten Knopf
   }
   gezeigt = bild(u);
   clearTimeout(geraetUhr);
@@ -101,11 +103,11 @@ async function nachfragen() {
 }
 export async function geraetUpdateHolen() {
   if (!$('#geraet-update')) return;
-  try { geraetZeigen(await api('geraet/update')); } catch (e) { const z = $('#geraet-update'); if (z) z.innerHTML = `<p class="mut">${esc(e.message)}</p>`; }
+  try { geraetZeigen(await api('geraet/update')); } catch (e) { setze($('#geraet-update'), `<p class="mut">${esc(e.message)}</p>`); }
 }
 const geraetSenden = async (el, daten) => {
   el.disabled = true;
-  try { geraetZeigen(await api('geraet/update', { methode: 'POST', daten })); return true; } catch (e) { toast(e.message, 'fehler'); el.disabled = false; return false; }
+  try { geraetZeigen(await api('geraet/update', { methode: 'POST', daten })); el.disabled = false; return true; } catch (e) { toast(e.message, 'fehler'); el.disabled = false; return false; }
 };
 A.guSuchen = el => geraetSenden(el, { aktion: 'suchen' });
 A.guLaden = async el => {
@@ -151,8 +153,8 @@ function popupZeichnen(u) {
   const z = $('#update-popup'); if (!z) return;
   const d = z.closest('dialog'), fuss = d.querySelector('footer'), drin = fuss.contains(document.activeElement);
   if (!u.neu) return d._fertig(null);
-  z.innerHTML = popupKoerper(u); fuss.innerHTML = popupFuss(u);
-  if (drin) (fuss.querySelector('.primaer') || fuss.querySelector('button')).focus({ preventScroll: true });
+  setze(z, popupKoerper(u)); setze(fuss, popupFuss(u));
+  if (drin && !fuss.contains(document.activeElement)) (fuss.querySelector('.primaer') || fuss.querySelector('button')).focus({ preventScroll: true });
 }
 let popupOffen = false;
 export async function updatePopup() {
@@ -162,7 +164,7 @@ export async function updatePopup() {
     let u; try { u = stand = await api(S.geraet ? 'geraet/update' : 'update'); } catch { return; }      // ohne Verbindung zum Server: nächster Start
     while (document.querySelector('dialog[open]')) await new Promise(r => setTimeout(r, 400));      // z. B. „Schneller entsperren“ nach der Anmeldung
     if (!u.neu || u.lage === 'laeuft' || ANMELDESEITE()) return;
-    const w = await dialog('Neue Version', `<div id="update-popup">${popupKoerper(u)}</div>`, { knoepfe: popupFuss(u) }, () => { if (u.laeuft) geraetZeigen(u); });
+    const w = await dialog('Neue Version', `<div id="update-popup">${popupKoerper(u)}</div>`, { knoepfe: popupFuss(u) }, d => { $('#update-popup', d)._html = popupKoerper(u); d.querySelector('footer')._html = popupFuss(u); if (S.geraet) geraetZeigen(stand); });
     if (w === 'ok') await A[popupInhalt(stand)[1]]?.({});
   } finally { popupOffen = false; }
 }

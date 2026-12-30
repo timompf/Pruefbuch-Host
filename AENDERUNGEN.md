@@ -6,7 +6,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 ## Unveröffentlicht
 
 ### Neue Version laden: Fortschritt, Fortsetzen, wahre Ursache (30.12.2026)
-- **Sofort sichtbar:** Nach dem Tippen auf „Laden“ stehen Balken und Menge da („18,2 von 43,8 MB geladen“), im Popup, in „Mein Bereich“ und unter Einstellungen › Geräte & Abgleich. Solange geladen wird, gibt es keinen zweiten Knopf „Laden“.
+- **Sofort sichtbar:** Nach dem Tippen auf „Laden“ stehen Balken und Menge da („18,2 von 43,8 MB geladen“), im Popup, in „Mein Bereich“ und unter Einstellungen › Geräte & Abgleich. Solange geladen wird, gibt es keinen zweiten Knopf „Laden“. Ein Tippen geht auch dann nicht verloren, wenn das Gerät gerade selbst nach Updates sucht.
 - **Verbindung weg:** Das Laden geht dort weiter, wo es aufgehört hat, erst nach Sekunden, dann von selbst nach 5 bis 60 Minuten oder sofort mit „Weiterladen“. Geprüft wird immer die ganze Datei; passt sie nicht, wird sie gelöscht.
 - **Ursache statt „GitHub ist nicht erreichbar“:** kein Internet, zu langsam, falsche Uhrzeit oder Filter im Netz, Begrenzung oder Störung bei GitHub, zu wenig Speicher.
 - Dateien: `lib/aktualisierung.py`, `lib/geraetupdate.py`, `server.py`, `web/js/updates.js`, `web/app.css`, `web/wiki.json`. Tests: `tests/aktualisierung_test.py`, `tests/geraetupdate_test.py`, `tests/browser_update.py`
