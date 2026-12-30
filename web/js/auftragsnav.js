@@ -33,6 +33,11 @@ export function abschnittWahl({ M, ix, basis, id, aktion, label, stand, wort }) 
 }
 /** Am Handy schneidet die Auswahl lange Namen ab, zuerst die Zahl am Ende: Sie steht dort zusätzlich darunter */
 const hierText = o => o > 0 ? `Hier ${o} offen · ` : '';
+/** Mit der Tastatur gewählt: Der Fokus bleibt nach dem Seitenwechsel auf der Auswahl (sonst beginnt er am Inhalt und jeder weitere Schritt braucht den Weg zurück).
+ *  Mit Maus oder Finger gewählt nicht: Eine Auswahl im Fokus hält das Nachladen fremder Änderungen und die Tasten „‹ ›“ an */
+let perTaste = false;
+export const wahlGetroffen = el => { perTaste = el.matches(':focus-visible'); };
+export const wahlFokus = el => { if (perTaste) el.querySelector('#pp-abschnitt')?.focus({ preventScroll: true }); perTaste = false; };
 /** Auswahl und Fortschritt nachführen, ohne sie neu zu zeichnen; w = .pp-wahl */
 export function wahlNachfuehren(w, offenVon, stand, wort) {
   if (!w) return;
@@ -45,9 +50,10 @@ export function wahlNachfuehren(w, offenVon, stand, wort) {
 /** Gruppen der Leiste.
  *  kette: Einträge der Auftragskette { id, art, name, stand, vorgang }; aktiv: geöffnete Gruppe ('uebersicht', 'arbeiten', 'phase-<id>', 'schritt-<id>', 'dokumente');
  *  abschnitt: geöffneter Abschnitt der Phase; reiter: geöffneter Reiter in Auftrag/Arbeiten; abschnitteVon(vorgangId) → { haupt, mehr }; offenVon(vorgangId, abschnitt) → offene Punkte oder null;
+ *  letzterVon(vorgangId, abschnitt) → [schlüssel, name] des letzten Schritts, wenn der Abschnitt selbst mehrere hat: dorthin führt das Blättern rückwärts;
  *  namen: Abschnittsnamen; hatDoku: Kette hat den Schritt „Dokumentation“; einzel: interner Auftrag mit einem Vorgang; mitAnlagen: mehrere Anlagen → Abschnitt „Je Anlage“; notizen: Anzahl am Punkt „Notizen“ (steht beim Auftrag, nicht in den Schritten; Auftraggeber 29.12.2026).
  *  → [{ key, name, href, stand, art, zeichen, aktiv, liste, abschnitte: [{ k, name, href, neben, aktiv, attr, offen }] }] */
-export function gruppen({ auId = '', kette = [], aktiv = '', abschnitt = '', reiter = '', abschnitteVon = () => null, offenVon = () => null, namen = {}, hatDoku = false, einzel = false, mitAnlagen = false, notizen = 0 } = {}) {
+export function gruppen({ auId = '', kette = [], aktiv = '', abschnitt = '', reiter = '', abschnitteVon = () => null, offenVon = () => null, letzterVon = () => null, namen = {}, hatDoku = false, einzel = false, mitAnlagen = false, notizen = 0 } = {}) {
   const basis = `#/auftrag/${auId}`, G = [];
   const leiste = (key, name, href, L, attr, extra = {}) => {
     const an = key === aktiv;
@@ -64,7 +70,7 @@ export function gruppen({ auId = '', kette = [], aktiv = '', abschnitt = '', rei
     if (!T) return { key, name: s.name, href: `${basis}/${schrittZiel(s)}`, aktiv: an, liste: '', abschnitte: [], ...z };
     const L = [...T.haupt.map(k => [k, false]), ...T.mehr.map(k => [k, true])];
     return { key, name: s.name, href: `${basis}/${key}`, aktiv: an, liste: an ? 'ph-abschnitte' : '', ...z,
-      abschnitte: L.map(([k, neben]) => ({ k, name: namen[k] || k, href: `${basis}/${key}/${k}`, neben, aktiv: an && k === (abschnitt || L[0][0]), attr: 'abschnitt', offen: offenVon(s.vorgang, k) ?? null })) };
+      abschnitte: L.map(([k, neben]) => ({ k, name: namen[k] || k, href: `${basis}/${key}/${k}`, neben, aktiv: an && k === (abschnitt || L[0][0]), attr: 'abschnitt', offen: offenVon(s.vorgang, k) ?? null, letzter: letzterVon(s.vorgang, k) })) };
   };
   if (einzel) {
     const ph = kette.find(s => s.vorgang && s.stand !== 'fehlt');
@@ -104,7 +110,7 @@ export function html({ gruppen: G = [], merk = {}, neu = false, auId = '' } = {}
     let trenner = false;
     const ab = mit ? `<div class="an-abschnitte" id="${esc(lid)}"${auf ? '' : ' hidden'}>${g.abschnitte.map(a => {
       const tr = a.neben && !trenner ? (trenner = true, '<hr class="an-trenner">') : '';
-      return `${tr}<a href="${esc(a.href)}" data-${a.attr === 'abschnitt' ? 'abschnitt' : 'reiter'}="${esc(a.k)}" data-lin="1" class="${[a.aktiv ? 'aktiv' : '', a.neben ? 'neben' : ''].filter(Boolean).join(' ')}"${a.aktiv ? ' aria-current="page"' : ''}>${esc(a.name)}${a.zahl ? ` <span class="nz-zahl">${esc(a.zahl)}</span>` : ''}${standText(a.offen) ? `<span class="stand">${esc(standText(a.offen))}</span>` : ''}</a>`;
+      return `${tr}<a href="${esc(a.href)}" data-${a.attr === 'abschnitt' ? 'abschnitt' : 'reiter'}="${esc(a.k)}" data-lin="1" class="${[a.aktiv ? 'aktiv' : '', a.neben ? 'neben' : ''].filter(Boolean).join(' ')}"${a.aktiv ? ' aria-current="page"' : ''}${a.letzter ? ` data-letzter="${esc(a.letzter[0])}" data-letzter-name="${esc(a.letzter[1])}"` : ''}>${esc(a.name)}${a.zahl ? ` <span class="nz-zahl">${esc(a.zahl)}</span>` : ''}${standText(a.offen) ? `<span class="stand">${esc(standText(a.offen))}</span>` : ''}</a>`;
     }).join('')}</div>` : '';
     return `<div class="an-gruppe${g.aktiv ? ' hier' : ''}" data-gruppe="${esc(g.key)}"><div class="an-kopf">${pf}${kopfLink}</div>${ab}</div>`;
   }).join('');
