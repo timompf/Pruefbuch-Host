@@ -1,0 +1,25 @@
+// Abschluss einer Inbetriebnahme anfragen (30.12.2026): reine Regeln. Aufruf: node tests/abschlussanfrage_test.mjs
+import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const A = await import(pathToFileURL(BASIS + '/web/js/abschlussanfrage.js').href);
+let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x)); } };
+const wer = { von: 'Mia Montage', zeit: '2026-12-30 15:40:00' };
+const p = { art: 'Inbetriebnahme', status: 'laufend' }, q = { ...p, ...A.anfrage({ id: 'x1', ...wer, hinweis: ' Lüftung fehlt ', offen: ['4 Prüfpunkte'] }) };
+t(!A.offen(p) && !A.offen(null) && A.offen(q), 'offen: erst mit Anfrage');
+t(q.ab_anfrage.hinweis === 'Lüftung fehlt' && q.ab_anfrage.offen[0] === '4 Prüfpunkte', 'Anfrage: Hinweis und offene Punkte', q);
+t(!A.offen({ ...q, status: 'abgeschlossen' }) && !A.offen({ ...q, status: 'abgebrochen' }) && !A.offen({ ...q, rev: { nr: 2 } }) && !A.offen({ ...q, art: 'Meldertausch' }), 'offen: nur laufende Inbetriebnahme ohne Revision');
+const z = { ...q, ...A.antwort(q, 'zurueck', { von: 'Paula Plan', zeit: '2020-01-01 00:00:00', hinweis: 'Melder 7/2' }) };
+t(!A.offen(z) && A.zurueckgegeben(z) && z.ab_antwort.zu === 'x1', 'zurückgegeben, auch wenn die Uhr des Projektleiters nachgeht', z.ab_antwort);
+t(!A.zurueckgegeben({ ...q, ...A.antwort(q, 'zurueckgezogen', wer) }) && !A.zurueckgegeben(q), 'zurückgezogen ist nicht zurückgegeben');
+const n = { ...z, ...A.anfrage({ id: 'x2', ...wer }) };
+t(A.offen(n) && !A.zurueckgegeben(n), 'erneut angefragt: wieder offen');
+t(JSON.stringify(A.antwort(z, 'zurueck', wer)) === '{}' && JSON.stringify(A.antwort(p, 'abgeschlossen', wer)) === '{}', 'Antwort nur auf eine offene Anfrage');
+t(A.nurAnfrage(p, 'anfrage') && !A.nurAnfrage(p, 'selbst') && !A.nurAnfrage({ ...p, rev: { nr: 2 } }, 'anfrage') && !A.nurAnfrage({ ...p, art: 'Meldertausch' }, 'anfrage'), 'nurAnfrage: nur Inbetriebnahme ohne Revision');
+const K = [{ id: '1', name: 'Paula Plan', rolle: 'Projektleiter' }, { id: '2', name: 'Tom Tech', rolle: 'Techniker' }, { id: '3', name: 'Ada Admin', rolle: 'Administrator' }], e = (pl, konten = K) => A.empfaenger({ projektleiter: pl, konten });
+t(e('Paula Plan').name === 'Paula Plan' && e('Ada Admin').art === 'person', 'Empfänger: eingetragener Projektleiter');
+t(e('').art === 'alle' && e('Tom Tech').art === 'alle' && e('Ehemalige Person').art === 'alle', 'ohne Projektleiter, ohne aktives Konto oder ohne Recht zu entscheiden: alle Projektleiter');
+t(e('', K.slice(1)).art === 'admin' && e('X', null).name === 'X' && e('', null).art === 'alle', 'kein Projektleiter-Konto: Administrator; Konten nicht geladen');
+const m = (e_, rolle, name) => A.fuerMich(e_, { rolle, istMein: x => x === name });
+t(m(e('Paula Plan'), 'Projektleiter', 'Paula Plan') && !m(e('Paula Plan'), 'Projektleiter', 'Udo Um') && !m(e('Tom Tech'), 'Techniker', 'Tom Tech'), 'fuerMich: nur der eingetragene');
+t(m({ art: 'alle' }, 'Projektleiter', '') && !m({ art: 'alle' }, 'Administrator', '') && m({ art: 'admin' }, 'Administrator', '') && !m({ art: 'admin' }, 'Projektleiter', ''), 'fuerMich: alle bzw. Administrator');
+console.log(`\nAbschlussanfrage: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

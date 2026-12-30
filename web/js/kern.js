@@ -474,7 +474,7 @@ function leistenRichten() {
 new MutationObserver(leistenRichten).observe(document.documentElement, { childList: true, subtree: true });
 
 /** Lesezugriff in einem laufenden Vorgang (30.12.2026): Felder gesperrt, Knöpfe zum Ändern weg. Es bleibt nur, was etwas zeigt; der Server lehnt Änderungen ohnehin ab */
-const ZEIGT = ['wkZeigen', 'mxDetails', 'prSgAuf', 'iaReiter', 'ckDruck', 'prProtokollAuf', 'ibProtokollAuf'];
+const ZEIGT = ['wkZeigen', 'mxDetails', 'prSgAuf', 'iaReiter', 'ckDruck', 'prProtokollAuf', 'ibProtokollAuf', 'ibZurueckziehen'];
 export function nurLesen(w) {
   if (!w) return;
   w.querySelectorAll('input,select,textarea,button.mz').forEach(x => { x.disabled = true; });

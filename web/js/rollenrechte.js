@@ -35,6 +35,8 @@ export const VERW_RECHTE = { loeschen: 'Kunden, Objekte, Anlagen und Prüfungen 
 const VERW_PL = ['loeschen', 'import', 'wiki', 'kopplung', 'dateien', 'personen', 'buchen', 'notdienst'];
 /** Termine planen (21.12.2026): alle Termine, nur eigene (als Techniker eingetragen oder zum eigenen Auftrag) oder keine; sehen dürfen alle */
 export const TERMINE = { alle: 'alle Termine planen', eigene: 'nur eigene Termine planen', keine: 'keine Termine planen' };
+/** Inbetriebnahme abschließen (30.12.2026): selbst oder als Anfrage an den Projektleiter; ab Projektleiter immer selbst */
+export const ABSCHLUSS = { selbst: 'Inbetriebnahme selbst abschließen', anfrage: 'Abschluss der Inbetriebnahme beim Projektleiter anfragen' };
 /** Eigene Fotos löschen: Stunden nach dem Hochladen (0 = nie); wer das Recht „dateien“ hat, löscht jederzeit alle */
 export const FOTOFRIST_STD = [0, 1, 4, 24, 72, 168];
 export const FOTOFRIST_VORGABE = 24;
@@ -47,10 +49,10 @@ export const SPERRFRIST_TAGE = [0, 1, 3, 7, 14, 30, 60, 90];
 const sperrOk = t => Number.isInteger(t) && SPERRFRIST_TAGE.includes(t);
 /** Vorgaben ohne Einstellung des Administrators */
 export const ROLLEN_VORGABE = {
-  Benutzer: { taetig: ['mail'], selbst: [], stamm: [], dok: [], verw: [], termine: 'keine' },
-  Monteur: { taetig: ['wartung', 'inspektion', 'meldertausch', 'stoerung', 'instandsetzung', 'maengel', 'mail'], selbst: ['wartung', 'inspektion'], stamm: ['vorschlag'], dok: dokAb(1), verw: [], termine: 'eigene' },
-  Techniker: { taetig: ALLE_TAETIG.filter(t => t !== 'auftraege'), selbst: ['wartung', 'inspektion', 'meldertausch', 'stoerung', 'aenderung'], stamm: [...Object.keys(STAMM_RECHTE), 'vorschlag'], dok: dokAb(1), verw: [], termine: 'eigene' },
-  Projektleiter: { taetig: [...ALLE_TAETIG], selbst: Object.keys(VORGAENGE), stamm: [...Object.keys(STAMM_RECHTE), 'vorschlag'], dok: dokAb(2), verw: [...VERW_PL], termine: 'alle' },
+  Benutzer: { taetig: ['mail'], selbst: [], stamm: [], dok: [], verw: [], termine: 'keine', abschluss: 'anfrage' },
+  Monteur: { taetig: ['wartung', 'inspektion', 'meldertausch', 'stoerung', 'instandsetzung', 'maengel', 'mail'], selbst: ['wartung', 'inspektion'], stamm: ['vorschlag'], dok: dokAb(1), verw: [], termine: 'eigene', abschluss: 'anfrage' },
+  Techniker: { taetig: ALLE_TAETIG.filter(t => t !== 'auftraege'), selbst: ['wartung', 'inspektion', 'meldertausch', 'stoerung', 'aenderung'], stamm: [...Object.keys(STAMM_RECHTE), 'vorschlag'], dok: dokAb(1), verw: [], termine: 'eigene', abschluss: 'selbst' },
+  Projektleiter: { taetig: [...ALLE_TAETIG], selbst: Object.keys(VORGAENGE), stamm: [...Object.keys(STAMM_RECHTE), 'vorschlag'], dok: dokAb(2), verw: [...VERW_PL], termine: 'alle', abschluss: 'selbst' },
 };
 /** Automatisch abmelden (21.12.2026): wählbare Minuten ohne Eingabe; 0 = keine Vorgabe bzw. nie */
 export const ABMELDEN_MIN = [0, 5, 15, 30, 60, 120, 240, 480];
@@ -77,7 +79,7 @@ export const mitAufschaltung = L => L.includes('abnahme') && !L.includes('aufsch
 /** Vorgabe der Rolle {taetig, selbst, stamm, dok, abmelden}: eingestellt (Einstellung „rollenrechte“, je Rolle ein Feld), sonst ROLLEN_VORGABE.
  *  abmelden: Minuten ohne Eingabe bis zum automatischen Abmelden, 0 = keine Vorgabe (gilt auch für Benutzer und Administrator). */
 export function vorgabe(rolle, einstellung = null) {
-  const adm = stufeVon(rolle) >= 3, v = ROLLEN_VORGABE[rolle] || { taetig: [], selbst: [], stamm: [], dok: adm ? Object.keys(DOK_RECHTE) : [], verw: adm ? Object.keys(VERW_RECHTE) : [], termine: adm ? 'alle' : 'keine' }, e = einstellung?.[rolle];
+  const adm = stufeVon(rolle) >= 3, v = ROLLEN_VORGABE[rolle] || { taetig: [], selbst: [], stamm: [], dok: adm ? Object.keys(DOK_RECHTE) : [], verw: adm ? Object.keys(VERW_RECHTE) : [], termine: adm ? 'alle' : 'keine', abschluss: adm ? 'selbst' : 'anfrage' }, e = einstellung?.[rolle];
   const eigen = Array.isArray(e?.selbst), neu = L => e.tv >= TAETIG_V ? L : mitAufschaltung(L), taetig = Array.isArray(e?.taetig) ? neu(eigen ? e.taetig : taetigErgaenzen(e.taetig)).filter(t => ALLE_TAETIG.includes(t)) : [...v.taetig];
   return {
     taetig,
@@ -90,6 +92,7 @@ export function vorgabe(rolle, einstellung = null) {
     termine: e?.termine in TERMINE ? e.termine : v.termine,
     fotofrist: fotoOk(e?.fotofrist) ? e.fotofrist : FOTOFRIST_VORGABE,
     anhaenge: e?.anhaenge in ANHAENGE ? e.anhaenge : '',
+    abschluss: stufeVon(rolle) < 2 && e?.abschluss in ABSCHLUSS ? e.abschluss : v.abschluss,
   };
 }
 /** Gespeicherte Liste je Hersteller bzw. Fabrikat auf dem heutigen Stand (für den Rechte-Dialog) */
@@ -143,6 +146,12 @@ export function termineRecht(ich, einstellung = null) {
   if (stufeVon(ich?.rolle) < 1) return 'keine';
   const k = ich?.rechte?.termine;
   return k in TERMINE ? k : vorgabe(ich?.rolle, einstellung).termine;
+}
+/** Inbetriebnahme abschließen: 'selbst' | 'anfrage' (Konto vor Rolle; ab Projektleiter immer selbst) – wie abschluss_recht in server.py */
+export function abschlussRecht(ich, einstellung = null) {
+  if (stufeVon(ich?.rolle) >= 2) return 'selbst';
+  const k = ich?.rechte?.abschluss;
+  return k in ABSCHLUSS ? k : vorgabe(ich?.rolle, einstellung).abschluss;
 }
 /** Stunden, in denen ein Konto eigene Fotos selbst löschen darf (Konto vor Rolle; 0 = nie) – wie fotofrist in server.py */
 export function fotofrist(ich, einstellung = null) {

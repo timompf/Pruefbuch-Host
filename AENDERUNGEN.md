@@ -155,6 +155,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Zuerst den Server aktualisieren:** Ein älterer Server nennt den Grund nicht, dann heißt es nur „konnte nicht geladen werden“.
 - Dateien: `web/js/zoomflaeche.js`, `web/js/dokzoom.js`, `web/js/dateifenster.js`, `web/js/bildladen.js`, `web/js/ladehinweis.js` (neu), `web/js/planpopup.js`, `web/js/planeditor.js`, `web/js/bsbeditor.js`, `web/js/anlage.js`, `web/js/phasenteile.js`, `web/js/auftragsbuch.js`, `web/js/dokumenteditor.js`, `web/app.css`, `web/sw.js`, `web/wiki.json`, `server.py`, `lib/kopplung.py`.
 
+### Abschluss einer Inbetriebnahme beim Projektleiter anfragen (30.12.2026)
+- **Abschluss anfragen:** Monteure schließen eine Inbetriebnahme nicht selbst ab, sondern fragen den Abschluss an. Das Fenster nennt den Projektleiter und die offenen Punkte; sind welche offen, ist ein Hinweis Pflicht (`web/js/abschlussanfrageui.js`, `web/js/ibn.js`).
+- **Warten:** Der Schritt heißt „Abschluss angefragt“ und ist für Monteure und Techniker gesperrt, die Zeit vor Ort endet. „Anfrage zurückziehen“ gibt ihn wieder frei (`web/js/abschlussanfrage.js`, `web/js/kette.js`, `web/js/vorortui.js`).
+- **Entscheiden:** Die Anfrage steht beim Projektleiter des Auftrags in „Mein Bereich“, ohne Projektleiter bei allen Projektleitern. Er ergänzt, schließt ab oder gibt mit Bemerkung zurück. Als Vertretung darf jeder andere Projektleiter entscheiden (`web/js/meinbereich.js`).
+- **Einstellbar:** Einstellungen › Benutzer & Rechte › Rechte, Zeile „Inbetriebnahme abschließen“: „selbst“ oder „auf Anfrage“, je Rolle und je Konto. Mitgeliefert: Monteur auf Anfrage, Techniker selbst (`web/js/einstellungen.js`, `web/js/rollenrechte.js`, `server.py`).
+- **Ohne Verbindung:** Die Anfrage wird beim nächsten Abgleich gesendet. Kommt eine Rücknahme erst nach dem Abschluss an, gilt der Abschluss, und „Mein Bereich“ weist darauf hin (`server.py`).
+- **Zuerst den Server aktualisieren**, danach App und Laptops.
+
 ### Inbetriebnahme unterbrechen und wieder aufnehmen (30.12.2026)
 - **Abgebrochenes fortsetzen:** Eine abgebrochene Inbetriebnahme, ein Meldertausch oder eine Anlagenänderung lässt sich mit allen Eingaben wieder aufnehmen: auf der Seite des Vorgangs, unter Anlage › Prüfungen oder beim Starten. Abbruch und Wiederaufnahme bleiben mit Name, Zeit und Grund stehen. Geht es gerade nicht (anderer Vorgang läuft, Auftrag abgeschlossen), steht der Grund am Knopf. Wartung und Inspektion bleiben endgültig abgebrochen (`web/js/wiederaufnahme.js`, `web/js/wiederaufnahmeui.js`, `server.py`).
 - **Eindeutige Rückfrage:** „Inbetriebnahme abbrechen?“ bietet „Weiter bearbeiten“, „Später fortsetzen“ und „Inbetriebnahme abbrechen“ mit je einer Zeile zur Folge. „Später fortsetzen“ steht auch im Menü „⋯“ (`web/js/ibn.js`).

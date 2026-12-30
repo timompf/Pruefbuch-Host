@@ -35,6 +35,7 @@ import * as KD from './kunde.js';
 import { blattZeichnen } from './auftragsblatt.js';
 import * as AA from './abschlussauftrag.js';
 import * as PR from './pruefung.js';
+import * as AF from './abschlussanfrage.js';
 import { HANDY, istHandy } from './breite.js';
 import { voKnopf, zeitenFuer } from './vorortui.js';
 
@@ -47,7 +48,7 @@ export function phasenVon(auftragId) {
 export function phasenMitStand(au, P = phasenVon(au.id)) {
   const VO = Object.keys(au || {}).filter(k => k.startsWith('vo_') && au[k] && !au[k].weg).map(k => au[k]);
   return P.map(p => { const v = hol(p.id) || {}, E = VO.filter(e => e.vorgang === p.id), offen = E.some(e => !e.bis);
-    return { ...p, aktiv: E.length > 0 || !!String(v.arbeiten || '').trim(), pausiert: !offen && (E.length > 0 || !!v.pausiert) && p.status !== 'abgeschlossen', ende: v.ende || v.abgeschlossen || '' }; });
+    return { ...p, anfrage: AF.offen(v), aktiv: E.length > 0 || !!String(v.arbeiten || '').trim(), pausiert: !offen && (E.length > 0 || !!v.pausiert) && p.status !== 'abgeschlossen', ende: v.ende || v.abgeschlossen || '' }; });
 }
 /** Kette des Auftrags aus den lokalen Daten; Einträge mit Vorgang heißen wie ihre Phase („Errichtung (alt) 2“) */
 export function ketteVon(au, P = phasenVon(au.id)) {
@@ -163,7 +164,7 @@ async function phaseZeichnen(c, au, ph, abschnitt, lauf, s = null, eigen = null)
   // Knöpfe des Vorgangs mit „⋯“ am Ende. Kunde, Objekt und Techniker stehen im Hinweistext und hinter „Kunde“. Im internen Auftrag mit einem Vorgang steht der Name schon im Seitentitel.
   const wer = [[k?.name, ob?.name].filter(Boolean).join(' › '), [].concat(ph.techniker || []).join(', ')].filter(Boolean).join(' · ');
   const info = [de(ph.datum), EINZEL || !a ? '' : esc(F.anlageTitel(a, true))].filter(Boolean).join(' · ');
-  c.innerHTML = `<div class="phasenkopf karte${EINZEL ? ' einzel' : ''}"><div class="pk-zeile pk-kopf">${EINZEL ? '' : `<h2 title="${esc([PH.reiterName(ph), ph.titel].filter(Boolean).join(' – '))}">${esc(PH.reiterName(ph)).replace(/\S+ \d+$/, '<span class="pk-nr">$&</span>')}${ph.titel && ph.titel !== PH.reiterName(ph) ? ` <small class="mut">${esc(ph.titel)}</small>` : ''}</h2>`}${schrittMarke(s || { stand: K.phasenStand(ph) }, ph)}
+  c.innerHTML = `<div class="phasenkopf karte${EINZEL ? ' einzel' : ''}"><div class="pk-zeile pk-kopf">${EINZEL ? '' : `<h2 title="${esc([PH.reiterName(ph), ph.titel].filter(Boolean).join(' – '))}">${esc(PH.reiterName(ph)).replace(/\S+ \d+$/, '<span class="pk-nr">$&</span>')}${ph.titel && ph.titel !== PH.reiterName(ph) ? ` <small class="mut">${esc(ph.titel)}</small>` : ''}</h2>`}${schrittMarke(s || { stand: K.phasenStand({ ...ph, anfrage: AF.offen(hol(ph.id)) }) }, ph)}
       <span class="mut pk-info" title="${info}${esc(wer ? ' · ' + wer : '')}">${info}</span>${tab ? `<span class="pk-tab mut klein">TAB: ${ph.art === 'ibn' ? esc(tab.profil.id === 'keine' ? 'keine' : tab.profil.name) : `<a href="${basis}/checkliste">${esc(tab.profil.id === 'keine' ? 'keine gewählt' : tab.profil.name)}</a>`}</span>` : ''}</div>
       <div class="pk-knoepfe"><div class="pk-neben"><button type="button" class="b" id="ph-kunde" data-a="phKunde" data-anlage="${esc(ph.anlage || '')}" data-au="${ohne ? '' : esc(au.id)}" title="Kunde, Objekt und Ansprechpartner vor Ort">Kunde</button>${NU.knopf(ph.quelle, ph.id, ortVon(ph, z))}${MIT_NEU || ohne ? '' : PT.folgeKarte(au, ph)}</div><div class="knopfreihe" id="ph-knoepfe"></div></div>
       ${ohne || (PH.ABSCHNITTE[ph.art] || PH.ABSCHNITTE.errichtung).includes('ueberblick') ? '' : PT.kennzahlenHtml(au, ph)}</div>
@@ -302,7 +303,7 @@ function ohneAuftrag(el, reiter, abschnitt, eigen = null) {
   if (!e) { el.innerHTML = '<h1>Vorgang nicht gefunden</h1><p><a href="#/vorgaenge">Zu den Vorgängen</a></p>'; return; }
   if (e.auftrag && hol(e.auftrag) && eigen) return auftragSeite(el, e.auftrag, reiter, abschnitt, eigen);
   if (e.auftrag && hol(e.auftrag)) { location.replace(PH.vorgangLink(e) + (abschnitt ? '/' + abschnitt : '')); return; }
-  const ph = { id: vid, quelle, art: PH.phasenArt(e, quelle), titel: e.titel || '', datum: e.datum || (e.tage || [])[0] || '', status: e.status || '', techniker: e.techniker || '', anlage: e.anlage || '', nr: 1 };
+  const ph = { id: vid, quelle, art: PH.phasenArt(e, quelle), titel: e.titel || '', datum: e.datum || (e.tage || [])[0] || '', status: e.status || '', techniker: e.techniker || '', anlage: e.anlage || '', nr: 1, anfrage: AF.offen(e) };
   const a = hol(e.anlage), o = a?.objekt ? hol(a.objekt) : null, zu = ['abgeschlossen', 'abgebrochen'].includes(e.status), T = PH.teilen(ph.art), stand = K.phasenStand(ph), name = PH.reiterName(ph);
   const klein_ = [quelle === 'pruefung' && e.quartal ? `Q${e.quartal}/${e.jahr}` : '', quelle === 'einsatz' ? e.titel : '', de(ph.datum)].filter(Boolean).join(' · ');
   const z = PH.abschnittZiel(ph.art, abschnitt), NG = AN.gruppen({ auId: '-', kette: [{ id: vid, art: ph.art, name, stand, vorgang: vid }], aktiv: 'phase-' + vid, abschnitt: z.aktiv || '', abschnitteVon: () => T, offenVon, letzterVon, namen: PH.ABSCHNITT_NAMEN }).filter(g => g.key === 'phase-' + vid);

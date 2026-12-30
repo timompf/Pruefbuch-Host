@@ -6,6 +6,9 @@ let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console
 const j = L => L.map(s => s.art + (s.an ? '+' : '-')).join(' '), arten = L => L.map(s => s.art).join(' ');
 const P = (id, art, status = 'offen', x = {}) => ({ id, art, status, quelle: id.startsWith('p') ? 'pruefung' : 'einsatz', datum: x.datum || '2026-12-0' + (id.replace(/\D/g, '') || 1), ...x });
 const st = p => K.phasenStand(p), stand = (L, art) => L.find(s => s.art === art)?.stand;
+// Abschluss angefragt (30.12.2026): eigener Stand, gelb, vor „pausiert“; abgeschlossen und abgebrochen gehen vor
+t(st({ status: 'laufend', anfrage: true, pausiert: true }) === 'angefragt' && st({ status: 'abgeschlossen', anfrage: true }) === 'fertig' && K.STAND_FARBE.angefragt === 'gelb', 'Stand „Abschluss angefragt“');
+t(K.pruefliste({ kette: [{ art: 'ibn', name: 'Inbetriebnahme', stand: 'angefragt', vorgang: 'p1' }] }).some(x => !x.ok && x.text === 'Inbetriebnahme: Abschluss angefragt'), 'Prüfliste: offene Anfrage ist ein offener Punkt');
 // Vorschläge wie im Entwurf, Abschnitt 1
 t(j(K.vorschlag('stoerung')) === 'instandsetzung+ stoerung-', 'Störung / Instandsetzung', j(K.vorschlag('stoerung')));
 t(j(K.vorschlag('meldertausch')) === 'meldertausch+', 'Meldertausch');

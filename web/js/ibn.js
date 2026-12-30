@@ -34,6 +34,8 @@ import { kontrollBlock, klNurSetzen } from './kontrollliste.js';
 import { ibnAnlageAnsicht, melderHinweis, listeEntwurf, entwurfGruppen, listenUebernahme, ergaenzungVerwaist } from './ibnanlage.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
 import * as WA from './wiederaufnahmeui.js';
+import * as AF from './abschlussanfrage.js';
+import * as ANF from './abschlussanfrageui.js';
 import { zeitenFuer, startenBeimAnlegen, vorgangBeenden, vorgangPausieren, internerAuftragFertig, termineZeile, termineErledigen } from './vorortui.js';
 import { abschnittWahl, wahlGetroffen, wahlFokus, wahlNachfuehren, leisteNachfuehren } from './auftragsnav.js';
 import { inZukunft, mangelWiderspruch } from './angaben.js';
@@ -204,16 +206,16 @@ export function ibnAnsicht(el, id, seite) {
   const a = hol(p.anlage);
   if (!a) return import('./pruefung.js').then(m => m.verwaist(el, p));      // Anlage gelöscht: beenden lassen statt Fehler
   if (p.status !== 'laufend') return abgeschlossen(el, p, a);
-  autoAbgleich(p, a); const p0 = p; p = hol(id) || p0;   // Matrix und Messung können sich seit dem letzten Aufbau geändert haben
+  if (!F.anfrageGesperrt(p)) autoAbgleich(p, a); const p0 = p; p = hol(id) || p0;   // Matrix und Messung können sich seit dem letzten Aufbau geändert haben
   const L = reiter(p, a), K = katalogVon(p, a);
   if (netzIn(katalog(a))?.id === seite) seite = 'energie';   // alter Link auf „Netzteile und Akkus“
   const akt = L.find(x => x[0] === seite) ? seite : 'kopf', ids = new Set(K.abschnitte.map(s => s.id)), M = ids.has(akt) ? L.filter(x => ids.has(x[0])) : [], ix = M.findIndex(x => x[0] === akt);
   // Prüfpunkte (29.12.2026): Abschnitt oben wählen statt in einer dritten Spalte – die Punkte bekommen die ganze Breite
-  el.innerHTML = `${revZeile('pruefung', p)}${M.length ? punkteWahl(p, a, M, ix, id) : ''}<section class="inhalt voll" id="iinhalt"></section>
+  el.innerHTML = `${revZeile('pruefung', p)}${akt === 'abschluss' ? '' : ANF.sperrzeile(p)}${M.length ? punkteWahl(p, a, M, ix, id) : ''}<section class="inhalt voll" id="iinhalt"></section>
     ${M.length ? `<div class="weiterleiste">${ix > 0 ? `<a class="b" href="#/ibn/${id}/${M[ix - 1][0]}">← Zurück</a>` : '<span></span>'}${ix < M.length - 1 ? `<a class="b primaer" href="#/ibn/${id}/${M[ix + 1][0]}">Weiter →</a>` : ''}</div>` : ''}`;
   const c = $('#iinhalt'), r = REITER[akt];
   if (r) r(c, p, a, K); else abschnitt(c, p, a, K.abschnitte.find(s => s.id === akt));
-  if (!F.darf(1)) nurLesen(c);
+  if (!F.darf(1) || F.anfrageGesperrt(p)) nurLesen(c);
   wahlFokus(el);
   leisteStand(p, a);      // der Abgleich mit Matrix und Messung oben kann Punkte beantwortet haben
 }
@@ -525,6 +527,16 @@ export function ibnMaengel(p, a) {
   }
   return out;
 }
+/** Offene Punkte vor dem Abschluss: [{ id, text, ziel, zielText }] */
+function vorab(p, a, K) {
+  const off = p.art === 'Meldertausch' ? [] : AS.ibnAbschnitte(p, K.abschnitte).filter(s => s !== netzIn(K)).map(s => [s.t, offen(p, a, s.id)]).filter(x => x[1]);
+  const OM = OFFENE_MELDER(p, a), w = ENT.entwurfMitBestand(p, a.gruppen), NP = F.typInfo(a.typ).melder ? ENT.neupruefungEmpfohlen(w, melderErg(p)) : [];
+  // Teil F (19.12.2026): ein Kasten „Vor dem Abschließen“ – je Punkt eine kurze Zeile mit Anzahl und Verweis statt Aufzählungen (kurzhinweis.js)
+  const T = [...NO.offeneTodos(NO.notizenAusPruefung(p)), ...liste('aufgabe', x => x.vorgang === p.id && !x.erledigt && !x.weg)];
+  const GL = listeEntwurf(p, 'geraeteliste', a), zDa = GL.some(g => g.kat === 'zentrale' && !g.bestandteil), bDa = GL.some(g => g.kat === 'zentrale' && g.bestandteil), akDa = listeEntwurf(p, 'netz', a).length > 0;
+  return KH.vorAbschluss({ offeneMelder: OM.length, melderGesamt: OM.length ? melderListe(p, a).length : 0, neupruefung: NP.length, todos: T.length, punkte: off.reduce((n, x) => n + x[1], 0), abschnitte: off.length,
+    zentrale: !zDa || (bDa && akDa) ? '' : !bDa && !akDa ? 'Bestandteile und Akku der Zentrale sind nicht eingetragen' : !bDa ? 'Bestandteile der Zentrale sind nicht eingetragen' : 'Netzteil/Akku der Zentrale ist nicht eingetragen' });
+}
 function abschluss(c, p, a, K) {
   if (p.art === F.AENDERUNG) {   // Lastenheft 16.12. (1.0): kein Ergebnis, kein Protokoll – Bemerkung und Übernahme in die Anlage
     c.innerHTML = `<h2>Abschluss</h2>${anleitungLink('bedienung-inbetriebnahme')}<p class="mut">Beim Abschließen gehen die Änderungen aus dem Reiter „Anlagendaten erfassen“ in die Anlage. Ein Protokoll entsteht nicht.</p>${melderHinweis(p, a)}
@@ -532,22 +544,16 @@ function abschluss(c, p, a, K) {
     $$('#ibab [data-k]').forEach(i => i.addEventListener('change', () => feldSpeichern({ [i.dataset.k]: i.value })));
     return;
   }
-  const M = ibnMaengel(p, a), off = p.art === 'Meldertausch' ? [] : AS.ibnAbschnitte(p, K.abschnitte).filter(s => s !== netzIn(K)).map(s => [s.t, offen(p, a, s.id)]).filter(x => x[1]);
-  const OM = OFFENE_MELDER(p, a), w = ENT.entwurfMitBestand(p, a.gruppen), NP = F.typInfo(a.typ).melder ? ENT.neupruefungEmpfohlen(w, melderErg(p)) : [];
-  // Teil F (19.12.2026): ein Kasten „Vor dem Abschließen“ – je Punkt eine kurze Zeile mit Anzahl und Verweis statt Aufzählungen (kurzhinweis.js)
-  const T = [...NO.offeneTodos(NO.notizenAusPruefung(p)), ...liste('aufgabe', x => x.vorgang === p.id && !x.erledigt && !x.weg)];
-  const GL = listeEntwurf(p, 'geraeteliste', a), zDa = GL.some(g => g.kat === 'zentrale' && !g.bestandteil), bDa = GL.some(g => g.kat === 'zentrale' && g.bestandteil), akDa = listeEntwurf(p, 'netz', a).length > 0;
+  const M = ibnMaengel(p, a), OM = OFFENE_MELDER(p, a), VZ = vorab(p, a, K);
   const ziel = z => p.auftrag ? `#/auftrag/${esc(p.auftrag)}/phase-${esc(p.id)}/${z}` : `#/ibn/${esc(p.id)}/${z}`;
-  const VZ = KH.vorAbschluss({ offeneMelder: OM.length, melderGesamt: OM.length ? melderListe(p, a).length : 0, neupruefung: NP.length, todos: T.length, punkte: off.reduce((n, x) => n + x[1], 0), abschnitte: off.length,
-    zentrale: !zDa || (bDa && akDa) ? '' : !bDa && !akDa ? 'Bestandteile und Akku der Zentrale sind nicht eingetragen' : !bDa ? 'Bestandteile der Zentrale sind nicht eingetragen' : 'Netzteil/Akku der Zentrale ist nicht eingetragen' });
   c.innerHTML = `<h2>Bericht und Abschluss</h2>${anleitungLink('bedienung-abschluss')}
-    ${VZ.length ? `<div class="hinweis" id="ib-vorab"><b>Vor dem Abschließen</b><ul>${VZ.map(z => `<li data-h="${z.id}" id="ib-${z.id}">${esc(z.text)} · <a href="${ziel(z.ziel)}">${esc(z.zielText)}</a></li>`).join('')}</ul><small class="mut">Der Abschluss ist trotzdem möglich.</small></div>` : ''}
+    ${ANF.kasten(p)}${VZ.length && !F.anfrageGesperrt(p) ? `<div class="hinweis" id="ib-vorab"><b>Vor dem Abschließen</b><ul>${VZ.map(z => `<li data-h="${z.id}" id="ib-${z.id}">${esc(z.text)} · <a href="${ziel(z.ziel)}">${esc(z.zielText)}</a></li>`).join('')}</ul><small class="mut">${AF.nurAnfrage(p, F.abschlussRecht()) ? 'Du kannst den Abschluss trotzdem anfragen.' : 'Der Abschluss ist trotzdem möglich.'}</small></div>` : ''}
     <div class="karte raster" id="ibab">${felder([['ergebnis', 'Ergebnis', 'wahl', { werte: F.KAT.ibnErgebnis, pflicht: true }], ['bem', 'Bemerkungen', 'textlang'], ...(OM.length ? [['abschlussBem', 'Bemerkung zu den noch zu prüfenden Meldern *', 'textlang']] : [])], { ergebnis: p.ergebnis, bem: p.bem, abschlussBem: p.abschlussBem }, 'ia-')}</div>
     ${M.length > 5 ? `<details id="ib-maengel"><summary><b>${M.length} Mängel werden beim Abschließen angelegt</b></summary><ul>${M.map(m => `<li>${escz(m.text)}</li>`).join('')}</ul></details>` : `<h3>Mängel, die beim Abschließen angelegt werden (${M.length})</h3>${M.length ? `<ul>${M.map(m => `<li>${escz(m.text)}</li>`).join('')}</ul>` : '<p class="mut">keine</p>'}`}
-    ${NU.abschlussKarte('pruefung', p.id)}${revSigBlock('pruefung', p)}<div class="knopfreihe"><button class="b primaer" data-a="ibAbschliessen">${esc(p.art)} abschließen</button></div>`;
+    ${NU.abschlussKarte('pruefung', p.id)}${revSigBlock('pruefung', p)}<div class="knopfreihe">${ANF.knoepfe(p)}</div>`;
   $$('#ibab [data-k]').forEach(i => i.addEventListener('change', () => feldSpeichern({ [i.dataset.k]: i.value })));
 }
-A.ibVorschau = () => { const q = hol(PID); autoAbgleich(q, hol(q.anlage)); const p = hol(PID); pruefungDrucken({ ...p, ...nichtVorhandenFelder(p, hol(p.anlage)) }, false); };
+A.ibVorschau = () => { const q = hol(PID); if (!F.anfrageGesperrt(q)) autoAbgleich(q, hol(q.anlage)); const p = hol(PID); pruefungDrucken({ ...p, ...nichtVorhandenFelder(p, hol(p.anlage)) }, false); };
 /** Rückfrage zum Abbruch (30.12.2026): je Knopf eine Zeile mit seiner Folge. „Abbrechen“ steht nie allein – das schließt sonst überall nur das Fenster */
 A.ibVerwerfen = async () => {
   const id = PID, art = hol(id).art;
@@ -556,7 +562,7 @@ A.ibVerwerfen = async () => {
     knoepfe: `<button type="button" class="b" data-zu>Weiter bearbeiten</button><button class="b" value="pause">Später fortsetzen</button><button class="b gefahr" value="ok">${esc(art)} abbrechen</button>` });
   if (!g) return; if (g === 'pause') { await A.ibSpaeter(); return; }
   const p = hol(id);
-  speichere('pruefung', id, { status: 'abgebrochen', abgebrochen: { grund: g.grund, zeit: jetztIso(), von: S.benutzer.name } }); vorgangBeenden('pruefung', id); internerAuftragFertig(id);
+  speichere('pruefung', id, { ...AF.antwort(p, 'abgebrochen', { von: S.benutzer.name, zeit: jetztIso() }), status: 'abgebrochen', abgebrochen: { grund: g.grund, zeit: jetztIso(), von: S.benutzer.name } }); vorgangBeenden('pruefung', id); internerAuftragFertig(id);
   location.hash = F.echterAuftrag(p) ? `#/auftrag/${p.auftrag}/phase-${id}` : `#/anlage/${p.anlage}/pruefungen`;
 };
 /** Vorgang offen lassen: Zeit vor Ort endet (mit der Frage nach den Stunden), weiter zum Auftrag bzw. zur Anlage */
@@ -565,6 +571,7 @@ A.ibSpaeter = async () => {
   toast(`${p.art} pausiert. Fortsetzen in „Mein Bereich“ oder an der Anlage.`); location.hash = F.echterAuftrag(p) ? `#/auftrag/${p.auftrag}` : `#/anlage/${p.anlage}`;
 };
 A.ibAbschliessen = async () => {
+  if (F.anfrageGesperrt(hol(PID))) return;
   if (!await (await import('./pruefung.js')).sonderfaelleKlaeren(PID)) return;   // 16.12.2026 (2.2): freie Ergebnistexte zuerst klären
   { const q = hol(PID); autoAbgleich(q, hol(q?.anlage)); }   // Werte aus Matrix und Messung auf den letzten Stand
   const p = hol(PID), a = hol(p.anlage);
@@ -573,6 +580,7 @@ A.ibAbschliessen = async () => {
   if (revSigFehlt(p)) { toast('Die Revision braucht eine neue Unterschrift des Technikers.', 'fehler'); return; }
   const OM = OFFENE_MELDER(p, a);
   if (OM.length && !String(p.abschlussBem || '').trim()) { toast(`${mehrzahl(OM.length, 'Melder ist', 'Melder sind')} noch zu prüfen. Bitte eine Bemerkung dazu eintragen.`, 'fehler'); return; }
+  if (AF.nurAnfrage(p, F.abschlussRecht())) return ANF.anfragen(p, vorab(p, a, katalogVon(p, a)).filter(z => z.id !== 'neupruefung').map(z => z.text.replace(' – Abschluss nur mit Bemerkung', '')));      // Monteur: der Projektleiter schließt ab (30.12.2026)
   const rev = inRev(p), w = ENT.entwurfMitBestand(p, a.gruppen), EF = rev ? [] : ENT.entfallende(w);   // Revision: keine erneute Übernahme in die Anlage
   let entfernen = [];
   if (!rev && !S.online && !await frage('Ohne Verbindung abschließen', ['Dieses Gerät hat gerade keine Verbindung zum Server.', ['geht', 'Wird später gesendet', 'Übernahme in die Anlage', 'beim nächsten Abgleich'], ['achtung', 'Möglicher Konflikt', 'Meldergruppen, wenn ein anderes Gerät inzwischen eine Prüfung an dieser Anlage abschließt', 'Projektleiter lösen ihn unter Einstellungen › Geräte & Abgleich › Konflikte']], 'Abschließen')) return;
@@ -585,7 +593,8 @@ A.ibAbschliessen = async () => {
   let ringe = {};   // 1.8: geänderte Ringe in die Anlage (Konflikte je Ring entscheiden)
   if (!rev && (p.art === 'Inbetriebnahme' || ae)) { const u = RA.ringeUebernehmen(hol(a.id), hol(p.id), ringHash, tnUmwandeln); ringe = u.setzen; if (u.konflikte.length) { const g = await ringeGegenueber(u.konflikte); if (g === null) return; Object.assign(ringe, g); } }
   const offenM = liste('mangel', m => m.anlage === a.id && F.istOffen(m));
-  const M = ibnMaengel(p, a).filter(m => !(inRev(p) && offenM.some(o => o.pruefung === p.id && o.text === m.text)));   // in der Revision keine Mängel doppelt anlegen
+  // schon angelegt: in der Revision oder von einem Gerät mit älterer Version, dessen Abschluss der Server zur Anfrage gemacht hat – nicht doppelt anlegen
+  const MA = ibnMaengel(p, a), da = MA.map(m => offenM.find(o => o.pruefung === p.id && o.text === m.text)), M = MA.filter((m, i) => !da[i]);
   // Review P2.3: Ergänzung einer inzwischen gelöschten Steuergruppe entfällt – Hinweis statt stillschweigend (frage maskiert den Text)
   const verwaist = rev ? [] : ergaenzungVerwaist(p, hol(a.id)), vw = verwaist.length && ['weg', 'Wird nicht übernommen', [`${verwaist.length === 1 ? 'Ergänzung aus dem Import zur Steuergruppe' : 'Ergänzungen aus dem Import zu den Steuergruppen'}:`, ...verwaist], 'inzwischen an der Anlage gelöscht'];
   // Lastenheft 16.12.2026 (2.6, E1): kein gesondertes Abschlussprotokoll – das Dokument „Inbetriebnahmeprotokoll“ der IBN zählt
@@ -612,7 +621,7 @@ A.ibAbschliessen = async () => {
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }
   if (p.art === 'Inbetriebnahme' && !rev) { const PE = await import('./planeditor.js'); if (PE.planeVon(a.id).length) speichere('pruefung', p.id, { planstand: PE.planstandKopieren(a.id, `Inbetriebnahme ${de(p.datum)}`) }); }   // Planstand als nicht bearbeitbare Kopie für die Dokumentation
   const ck = p.ckab && (p.ckfest || AS.hatHaken(p)) && !F.ckBeiAufschaltung(p) ? (() => { const c = F.ckVon(p); return CL.festschreiben(p, c.vorgabe, c.tabAktiv ? c.tab.profil : null, { offen: c.offen }); })() : {};   // Haken aus der Zeit vor dem Vorgang „Aufschaltung“ (29.12.2026) bleiben als Nachweis im Protokoll
-  speichere('pruefung', p.id, { ...revF, ...ck, ...(ae ? {} : nv), status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu] });
+  speichere('pruefung', p.id, { ...AF.antwort(p, 'abgeschlossen', { von: S.benutzer.name, zeit: jetztIso() }), ...revF, ...ck, ...(ae ? {} : nv), status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : da.filter(Boolean).map(m => m.id)), ...neu] });
   termineErledigen('vorgang', p.id);
   vorgangBeenden('pruefung', p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C)
   internerAuftragFertig(p.id);
@@ -622,7 +631,7 @@ A.ibAbschliessen = async () => {
   toast(`${p.art} abgeschlossen.${NP.length ? ` Neuprüfung empfohlen: ${NP.slice(0, 6).join(', ')}${NP.length > 6 ? ' …' : ''}` : ''}`); UI.neuZeichnen();
 };
 function abgeschlossen(el, p, a) {
-  el.innerHTML = `${revFassungen('pruefung', p)}${protokollNeuHinweis(p)}    ${WA.karte(p)}${WA.abbruchVerlauf(p)}${p.storno ? `<p class="hinweis">Storniert am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</p>` : ''}${hol(p.auftrag || '') ? '' : zeitenFuer('pruefung', p.id, true)}<iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
+  el.innerHTML = `${revFassungen('pruefung', p)}${protokollNeuHinweis(p)}${ANF.verlaufZeile(p)}    ${WA.karte(p)}${WA.abbruchVerlauf(p)}${p.storno ? `<p class="hinweis">Storniert am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</p>` : ''}${hol(p.auftrag || '') ? '' : zeitenFuer('pruefung', p.id, true)}<iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
   if (p.art === F.AENDERUNG && p.status === 'abgebrochen') { $('iframe.protokoll')?.remove(); return; }
   if (p.art === F.AENDERUNG) { const f = $('iframe.protokoll'); f?.insertAdjacentHTML('beforebegin', `<p class="mut" id="ae-fertig">Anlagenänderung abgeschlossen${p.abgeschlossen ? ' am ' + de(p.abgeschlossen) : ''}. Die Änderungen stehen in der Anlage; ein Protokoll gibt es dafür nicht.</p>`); f?.remove(); return; }
   if (p.protokoll || p.status !== 'abgeschlossen' || p.art !== 'Inbetriebnahme') { const f = $('iframe.protokoll'); if (f) f.srcdoc = p.protokoll || ibnHtml(p); }   // ältere IBN: altes Protokoll schreibgeschützt
@@ -667,7 +676,7 @@ export function ibnKnoepfe(p) {
   if (!p) return '';
   PID = p.id;   // Aktionen des Kopfs gelten dieser IBN, auch in Abschnitten, die ibnAnsicht nicht zeichnet
   if (p.status !== 'laufend') return abgeschlossenKnoepfe(p);
-  return `<button class="b" data-a="ibVorschau" data-id="${esc(p.id)}">Protokoll ansehen</button>${inRev(p) ? '' : `<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="ibSpaeter" data-id="${esc(p.id)}">Später fortsetzen</a><a href="#" data-a="ibVerwerfen" data-id="${esc(p.id)}">${esc(p.art)} abbrechen …</a></div></details>`}`;
+  return `<button class="b" data-a="ibVorschau" data-id="${esc(p.id)}">Protokoll ansehen</button>${inRev(p) || F.anfrageGesperrt(p) ? '' : `<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste">${AF.offen(p) ? '' : `<a href="#" data-a="ibSpaeter" data-id="${esc(p.id)}">Später fortsetzen</a>`}<a href="#" data-a="ibVerwerfen" data-id="${esc(p.id)}">${esc(p.art)} abbrechen …</a></div></details>`}`;
 }
 A.ibDruck = () => { const p = hol(PID); if (!protokollGesperrt(p)) pruefungDrucken(p, true); };
 A.ibStorno = async () => {

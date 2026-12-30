@@ -11,6 +11,7 @@ import * as GT from './geraete.js';
 import * as PG from './punktgeraete.js';
 import * as PE from './personen.js';
 import * as RR from './rollenrechte.js';
+import * as AF from './abschlussanfrage.js';
 import * as ZW from './zuweisung.js';
 import * as LR from './loeschregeln.js';
 import { terminarten, artenFuer } from './terminarten.js';
@@ -116,6 +117,10 @@ export const darfVerw = recht => RR.darfVerw(S.benutzer, recht, hol('rollenrecht
 export const VERW_RECHTE = RR.VERW_RECHTE;
 export const SPERRFRIST_TAGE = RR.SPERRFRIST_TAGE;
 export const ANHAENGE = RR.ANHAENGE;
+/** Inbetriebnahme abschließen (30.12.2026): 'selbst' oder 'anfrage' beim Projektleiter – wie abschluss_recht in server.py */
+export const abschlussRecht = () => RR.abschlussRecht(S.benutzer, hol('rollenrechte'));
+/** Wartet die Inbetriebnahme auf den Projektleiter, ist sie für alle darunter gesperrt */
+export const anfrageGesperrt = p => stufe() < 2 && AF.offen(p);
 export const TERMINE = RR.TERMINE, FOTOFRIST_STD = RR.FOTOFRIST_STD, fotofristText = RR.fotofristText;
 /** Namensschlüssel des angemeldeten Kontos (Name und Schreibweisen aus der Technikerliste) */
 const meineSchluessel = () => [...PE.meineNamen(S.benutzer, liste('person'), technikerKonten())];

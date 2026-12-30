@@ -6,6 +6,7 @@ import { A, UI, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pfl
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
+import * as AF from './abschlussanfrage.js';
 import * as V from './vorort.js';
 import * as PE from './personen.js';
 import * as BU from './buchung.js';
@@ -36,7 +37,7 @@ const laeuft = r => V.laeuftFuer(r, techniker(), heute(), gleich);
 const zeitKnopf = (a, attr, zeichen, tun, titel) => `<button type="button" class="b vo-knopf" data-a="${a}" ${attr} title="${titel}" aria-label="Zeit ${tun}">${zeichen} Zeit<span class="nurpc"> ${tun}</span></button>`;
 export function voKnopf(quelle, id) {
   const z = ziel(quelle, id), r = z && hol(z.id);
-  if (!F.darf(1)) return '';
+  if (!F.darf(1) || quelle === 'pruefung' && F.anfrageGesperrt(hol(id))) return '';
   if (r && z.art === 'auftrag' && F.auftragFertig(r)) return '';      // abgeschlossener Auftrag: nichts mehr zu starten oder zu pausieren (Fehler 21.12.2026)
   if (!r) return auftragFehlt(quelle, id) ? zeitKnopf('voWeiter', `data-q="${esc(quelle)}" data-id="${esc(id)}"`, '▶', 'starten', FEHLT) : '';
   const d = `data-q="${esc(quelle)}" data-id="${esc(id)}"`;
@@ -53,7 +54,7 @@ export function vorgangStarten(quelle, id) {
   if (quelle === 'einsatz' && v?.geplantAm && v.status === 'offen' && !v.rev && !v.rev_nr && !Object.keys(v.unterschriften || {}).length) speichere('einsatz', id, { geplantAm: '', ...(v.datum === v.geplantAm && v.datum < heute() ? { datum: heute() } : {}) });   // geplanter Schritt: Datum = erster Tag vor Ort, außer es wurde selbst gewählt
   if (quelle === 'pruefung' && v && v.status === 'laufend' && !(v.tage || []).includes(heute())) speichere('pruefung', id, { tage: [...(v.tage || []), heute()].sort() });   // wie „＋ Tag“
   // am Auftrag: heute auch in „tage“ meiner übrigen laufenden Prüfungsphasen dieses Auftrags
-  if (z.art === 'auftrag') for (const x of V.tageNachtragen(liste('pruefung'), z.id, heute(), istMeinName())) speichere('pruefung', x.id, { tage: x.tage });
+  if (z.art === 'auftrag') for (const x of V.tageNachtragen(liste('pruefung', p => !AF.offen(p)), z.id, heute(), istMeinName())) speichere('pruefung', x.id, { tage: x.tage });
 }
 /** Starten beim Anlegen eines Vorgangs: nur wenn er für heute und für mich angelegt wird (Techniker gehört zu meinen Namen).
  *  Nachträglich erfasste Vorgänge und Vorgänge für andere Techniker (Büro legt an) bekommen keinen Vor-Ort-Eintrag in meinem Namen. */
@@ -65,6 +66,12 @@ export function vorgangBeenden(quelle, id) {
   const z = ziel(quelle, id); if (!z || z.art !== quelle || z.id !== id) return;
   const r = hol(id); if (!r || (!laeuft(r) && r.pausiert !== true)) return;
   speichere(quelle, id, V.beenden(r, { jetzt: jetzt(), techniker: techniker() }, gleich));      // beendet ist nicht „pausiert“ (Fehler 21.12.2026)
+}
+/** Abschluss angefragt (30.12.2026): die eigene laufende Zeit dieses Schritts endet, auch wenn sie am Auftrag steht. Zeiten anderer Schritte laufen weiter. */
+export function schrittZeitBeenden(quelle, id) {
+  const z = ziel(quelle, id), r = z && hol(z.id); if (!r) return;
+  if (z.id === id) return vorgangBeenden(quelle, id);
+  if (V.eintraege(r).some(e => !e.bis && e.vorgang === id && e.datum === heute() && gleich(e.techniker, techniker()))) speichere(z.art, z.id, V.beenden(r, { jetzt: jetzt(), techniker: techniker() }, gleich));
 }
 /** Abschluss einer eigenständigen Prüfung: auch offene Einträge anderer Techniker schließen (mit der Abschlusszeit).
  *  Gehört die Prüfung zu einem Auftrag, bleiben die Einträge des Auftrags offen (andere Phasen laufen weiter). */
