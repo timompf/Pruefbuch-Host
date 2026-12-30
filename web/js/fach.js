@@ -427,9 +427,12 @@ export const UEBERGABE_STD = ['Inbetriebsetzungsprotokoll liegt vor (DIN 14675-1
 /** Vorgaben des Administrators: Firma, Akku-Lebensdauer, Melder-Lebensdauer, Übergabe-Checkliste, Datenumfang */
 /** Lastenheft 16.12.2026 (2.2): Vorschläge „Prüfergebnisse“ mit Kategorie (Einstellungen › Kataloge › Prüfregeln) */
 export const pruefergebnisse = () => PE_.listeAus(vorgaben().pruefergebnisse);
+/** Lebensdauer in der Auslieferung: 8 Jahre für automatische punktförmige Melder mit Rauchsensor (DIN 14675-1, 11.5.3) und für die Sensorik von
+ *  Ansaugrauchmeldern (dort nach Herstellerangabe, je Hersteller änderbar). Linienförmige Rauchmelder nennt die Norm dort nicht (Vorgabe 30.12.2026). */
+const LEBENSDAUER_STD = ['ORM', 'O/T', 'RAS'];
 export function vorgaben() {
   const v = hol('vorgaben') || {};
-  return { firma: '', akkuJahre: 4, ohneKomp: 5, lebensdauer: ['ORM', 'O/T', 'RAS', 'LRM'].map(typ => ({ typ, her: '', j: 8 })), uebergabe: UEBERGABE_STD, umfang: 'alles', vorschauTage: 14, registrierung: false, ...v };
+  return { firma: '', akkuJahre: 4, ohneKomp: 5, lebensdauer: LEBENSDAUER_STD.map(typ => ({ typ, her: '', j: 8 })), uebergabe: UEBERGABE_STD, umfang: 'alles', vorschauTage: 14, registrierung: false, ...v };
 }
 /** Austauschfrist (Jahre) einer Meldegruppe bzw. eines Melders: Frist der Gruppe, sonst Lebensdauer aus den Vorgaben (Hersteller vor allgemein) */
 export function fristVon(g, a, m) {

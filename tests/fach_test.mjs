@@ -57,6 +57,8 @@ t(F.alterJahr('13/2019') === null, 'Monat 13 ungültig');
 t(F.grenzeMG({ typ: 'hand' }) === 10 && F.grenzeMG({ typ: 'auto' }) === 32, 'Gruppengrenzen 10/32');
 // Lebensdauer aus Vorgaben
 t(F.fristVon({ art: 'ORM' }, {}, null) === 8 && F.fristVon({ frist: '6', art: 'ORM' }, {}, null) === 6 && F.fristVon({ art: 'XYZ' }, {}, null) === 0, 'Austauschfrist');
+t(F.fristVon({ art: 'O/T' }, {}, null) === 8 && F.fristVon({ art: 'RAS' }, {}, null) === 8, 'Auslieferung: 8 Jahre für punktförmige optische Melder (ORM, O/T) und Ansaugrauchmelder');
+t(F.fristVon({ art: 'LRM' }, {}, null) === 0 && F.fristVon({ art: 'T' }, {}, null) === 0 && F.vorgaben().lebensdauer.map(x => x.typ).join() === 'ORM,O/T,RAS', 'Auslieferung: keine Frist für linienförmige Rauchmelder (30.12.2026) und Wärmemelder');
 F.VG.lebensdauer = [{ typ: 'ORM', her: 'Esser', j: 10 }, { typ: 'ORM', her: '', j: 8 }];
 t(F.fristVon({ art: 'orm' }, { hersteller: 'esser' }, null) === 10 && F.fristVon({ art: 'ORM' }, { hersteller: 'Hekatron' }, null) === 8, 'Hersteller vor allgemein');
 // Steuergruppen
