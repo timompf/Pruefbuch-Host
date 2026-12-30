@@ -5,6 +5,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **PDF-Erzeugung am Server:** Der Wandler (Chrome, Edge, Chromium) bekommt das Dokument jetzt über eine eigene Adresse auf dem Server selbst, mit festen Regeln für die ganze Seite: Sie zeigt nur, was im Dokument steht, und lädt nichts nach. Das gilt auch für Protokolle im Mail-Anhang. Der Wandler fragt dabei nicht mehr im Internet nach eigenen Aktualisierungen (`lib/pdfwandler.py`).
+- **Behoben – Text in Dokument-PDFs:** Stand in einem Dokument Text wie „data =5“ oder „action = Reset“, fehlte er in der PDF. Jetzt bleibt er stehen (`lib/pdfwandler.py`).
+- Tests: `tests/server_test_pdf_laden.py`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).
