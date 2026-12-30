@@ -70,7 +70,7 @@ function heuteHtml(D) {
         <p class="heute-objekt">${k.zeit ? `<b class="heute-zeit">${esc(k.zeit)}</b> ` : ''}<b>${esc(k.objekt || '–')}</b>${k.neu ? ' <span class="marke blau heute-neu">neu</span>' : ''}</p>
         ${k.ort ? `<p class="heute-ort">${esc(k.ort)} ${karteKnopf(k.ort, 'b klein imtext')}</p>` : ''}
         <p class="heute-auftrag">${esc([k.nummer, k.titel].filter(Boolean).join(' · '))}</p>
-        <p class="heute-kette" aria-label="Stand der Schritte">${k.kette.map(s => `<span data-stand="${esc(s.stand)}" title="${esc(s.name)} – ${esc(K.STAND_NAMEN[s.stand] || '')}">${esc(K.STAND_ZEICHEN[s.stand] || '○')}</span>`).join('')}${k.schritt ? ` <span class="heute-schritt">${esc(k.schritt)}</span>` : ''}</p>
+        <p class="heute-kette" aria-label="Stand der Schritte">${k.kette.map(s => `<span data-stand="${esc(s.stand)}" title="${esc(s.voll || s.name)} – ${esc(K.STAND_NAMEN[s.stand] || '')}">${esc(K.STAND_ZEICHEN[s.stand] || '○')}</span>`).join('')}${k.schritt ? ` <span class="heute-schritt">${esc(k.schritt)}</span>` : ''}</p>
         <a class="b primaer heute-knopf" href="${href}">${k.knopf}</a></article>`; }).join('') : leer('Heute steht kein Termin an und kein Auftrag läuft.')}</section>`;
 }
 A.heuteAuf = el => { location.hash = el.dataset.ziel; };      // ganze Karte tippbar (Zeilenklick in app.js: nicht auf eigenen Verweisen und Knöpfen der Karte)
@@ -78,7 +78,7 @@ const leer = t => `<p class="leer">${esc(t)}</p>`;
 const zeile = (inhalt, attr = '') => `<li ${attr}>${inhalt}</li>`;
 /** Höchstens MAX Einträge, außer der Abschnitt ist aufgeklappt → [Einträge, Knopf] */
 const begrenzt = (teil, l) => (ME.alle[teil] || l.length <= MAX ? [l, ''] : [l.slice(0, MAX), `<button type="button" class="b klein mein-alle" data-a="meAlle" data-teil="${teil}">alle anzeigen (${l.length})</button>`]);
-export const ketteHtml = (KE, s) => `<span class="heute-kette" role="img" aria-label="${esc('Schritte: ' + KE.map(x => `${x.name} ${K.STAND_NAMEN[x.stand] || ''}`).join(', '))}">${KE.map(x => `<span data-stand="${esc(x.stand)}" title="${esc(x.name)} – ${esc(K.STAND_NAMEN[x.stand] || '')}">${esc(K.STAND_ZEICHEN[x.stand] || '○')}</span>`).join('')}</span>${s ? ` <span class="ma-schritt">${esc(s.name)}</span>` : ''}`;
+export const ketteHtml = (KE, s) => `<span class="heute-kette" role="img" aria-label="${esc('Schritte: ' + KE.map(x => `${x.voll || x.name} ${K.STAND_NAMEN[x.stand] || ''}`).join(', '))}">${KE.map(x => `<span data-stand="${esc(x.stand)}" title="${esc(x.voll || x.name)} – ${esc(K.STAND_NAMEN[x.stand] || '')}">${esc(K.STAND_ZEICHEN[x.stand] || '○')}</span>`).join('')}</span>${s ? ` <span class="ma-schritt">${esc(s.voll || s.name)}</span>` : ''}`;
 
 /** „Meine Aufträge“: je Auftrag eine Zeile im festen Raster (Auftrag · Schritte · Stand · Frist); seine Vorgänge stehen als Schritte in der Zeile */
 function auftraegeHtml(alle) {

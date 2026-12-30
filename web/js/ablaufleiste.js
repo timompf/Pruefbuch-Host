@@ -20,6 +20,12 @@ A.navKlappen = el => {
   const g = el.closest('.an-gruppe'), nav = el.closest('#au-ablauf'); if (!g || !nav) return;
   const auf = el.getAttribute('aria-expanded') !== 'true'; klappen(g, auf); merkSetzen(nav.dataset.au, g.dataset.gruppe, auf);
 };
+/** Block einer Anlage (mehrere Anlagen im Auftrag, 30.12.2026) auf- oder zuklappen */
+function anlageKlappen(b, auf) { b.querySelector('.an-anl')?.setAttribute('aria-expanded', String(auf)); const l = b.querySelector('.an-schritte'); if (l) l.hidden = !auf; }
+A.navAnlage = el => {
+  const b = el.closest('.an-anlage'), nav = el.closest('#au-ablauf'); if (!b || !nav) return;
+  const auf = el.getAttribute('aria-expanded') !== 'true'; anlageKlappen(b, auf); merkSetzen(nav.dataset.au, 'anl-' + b.dataset.anlage, auf);
+};
 // Klick auf den Namen einer Gruppe öffnet sie: sie bleibt dann auch aufgeklappt, wenn sie vorher zugeklappt gemerkt war
 document.addEventListener('click', e => {
   const a = e.target.closest?.('#au-ablauf a.an-name'); if (!a) return;
@@ -56,6 +62,8 @@ export function merken(auId) {
 export function inSichtHolen(n, auId) {
   if (!n) return;
   const z = aktuell(n), k = z?.getAttribute('href') || '';
+  const zu = z?.closest('.an-anlage');      // Schritt über einen Link außerhalb der Leiste geöffnet: seine Anlage aufklappen
+  if (zu?.querySelector('.an-schritte[hidden]') && !(MERK.id === auId && MERK.aktiv === k)) { anlageKlappen(zu, true); merkSetzen(auId, 'anl-' + zu.dataset.anlage, true); }
   if (MERK.id === auId) n.scrollTop = MERK.oben;
   if (!(MERK.id === auId && MERK.aktiv === k) && z && n.scrollHeight > n.clientHeight + 1) {
     const r = z.getBoundingClientRect(), q = n.getBoundingClientRect();

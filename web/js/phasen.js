@@ -56,16 +56,20 @@ export function phasenArt(v, quelle) {
 }
 const datumVon = v => v.datum || (v.tage || [])[0] || (v.jahr ? `${v.jahr}-01-01` : '');
 /** Phasen eines Auftrags; vorgaenge = [{ quelle: 'einsatz'|'pruefung', ...Datensatz }] */
-export function phasenDesAuftrags(auftragId, vorgaenge) {
+/** anlagen { ids, name(id) }: Bei mehreren Anlagen wird je Anlage gezählt, und jede Phase trägt die Kennung ihrer Anlage (ort) für Listen ohne diese Gliederung (30.12.2026) */
+export function phasenDesAuftrags(auftragId, vorgaenge, anlagen = null) {
   if (!auftragId) return [];
   const L = (vorgaenge || []).filter(v => v && v.auftrag === auftragId && !v.geloescht)
     .map(v => ({ id: v.id, quelle: v.quelle, art: phasenArt(v, v.quelle), titel: v.titel || '', datum: datumVon(v), status: v.status || '', techniker: v.techniker || '', anlage: v.anlage || '' }))
     .sort((a, b) => a.datum.localeCompare(b.datum) || String(a.id).localeCompare(String(b.id)));
   // gezählt wird je Name – so bekommen Abnahme und frühere SV-Begleitung (beide „Begleitung Sachverständigenabnahme“) eigene Nummern (Teil F, 19.12.2026)
-  const n = {}; for (const p of L) { const k = PHASENARTEN[p.art] || p.art; p.nr = n[k] = (n[k] || 0) + 1; }
+  const je = !!anlagen && new Set([...anlagen.ids, ...L.map(p => p.anlage)].filter(Boolean)).size > 1;
+  const n = {}; for (const p of L) { const k = (PHASENARTEN[p.art] || p.art) + (je ? '|' + p.anlage : ''); if (je && p.anlage) p.ort = anlagen.name(p.anlage); p.nr = n[k] = (n[k] || 0) + 1; }
   return L;
 }
 export const reiterName = p => (PHASENARTEN[p.art] || p.art) + (p.nr > 1 ? ' ' + p.nr : '');
+/** Name in Listen, die nicht nach Anlagen gegliedert sind: mit Kennung der Anlage, wenn der Auftrag mehrere hat */
+export const listenName = p => reiterName(p) + (p.ort ? ` · ${p.ort}` : '');
 /** Lastenheft 16.12.2026 (1.0b): Link auf einen Vorgang – immer die Auftragsansicht; ohne Auftrag der Rahmen „Vorgang ohne Auftrag“ (#/auftrag/-/…) */
 export const vorgangLink = v => `#/auftrag/${v?.auftrag || '-'}/phase-${v?.id || ''}`;
 /** Alter Link auf einen Vorgang → Phasenreiter seines Auftrags (null: eigene Seite bleibt) */

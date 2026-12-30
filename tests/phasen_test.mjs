@@ -90,6 +90,11 @@ t(P.teilen('gibtsnicht').haupt[0] === 'ueberblick', 'unbekannte Art wie Errichtu
 { const z = P.abschnittZiel('aenderung', 'anlage'), z2 = P.abschnittZiel('aenderung', 'abschluss'), z3 = P.abschnittZiel('aenderung', 'ueberblick');
   t(z.ziel === 'vorgang' && z.schritt === 'anlage' && z2.ziel === 'vorgang' && z2.schritt === 'abschluss' && z3.schritt === 'kopf' && P.abschnittZiel('ibn', 'abschluss').aktiv === 'bericht', 'Anlagenänderung: Anlage/Abschluss/Überblick sind Vorgangsschritte; IBN bleibt bei „Bericht“', [z, z2, z3]); }
 // Teil F (19.12.2026): frühere SV-Begleitungen heißen wie die Sachverständigenabnahme – sie werden gemeinsam durchgezählt, damit jeder Schritt einen eigenen Namen hat
+// Mehrere Anlagen (30.12.2026): gezählt wird je Anlage, Listen nennen ihre Kennung
+{ const V3 = [['e1', 'a'], ['e2', 'b'], ['e3', 'b'], ['e4', '']].map(([id, anlage], i) => ({ id, anlage, quelle: 'einsatz', auftrag: 'au', art: 'uebergabe', datum: `2026-12-0${i + 1}` })), name = x => ({ a: '4711', b: '4712' })[x];
+  const M = P.phasenDesAuftrags('au', V3, { ids: ['a', 'b'], name }), N = P.phasenDesAuftrags('au', V3.filter(v => v.anlage === 'b'), { ids: ['b'], name });
+  t(M.map(P.listenName).join('|') === 'Übergabe an den Betreiber · 4711|Übergabe an den Betreiber · 4712|Übergabe an den Betreiber 2 · 4712|Übergabe an den Betreiber', 'mehrere Anlagen: Nummer je Anlage, Kennung in Listen', M.map(P.listenName));
+  t(N.map(P.listenName).join('|') === 'Übergabe an den Betreiber|Übergabe an den Betreiber 2', 'eine Anlage: Namen wie bisher', N.map(P.listenName)); }
 { const Z = P.phasenDesAuftrags('au', [{ id: 'e1', quelle: 'einsatz', auftrag: 'au', art: 'abnahme', datum: '2026-12-10' }, { id: 'e2', quelle: 'einsatz', auftrag: 'au', art: 'sv', datum: '2026-12-11' }, { id: 'e3', quelle: 'einsatz', auftrag: 'au', art: 'unterweisung', datum: '2026-12-12' }]);
   t(Z.map(P.reiterName).join(' | ') === 'Begleitung Sachverständigenabnahme | Begleitung Sachverständigenabnahme 2 | Unterweisung', 'Abnahme und frühere SV-Begleitung werden gemeinsam gezählt', Z.map(P.reiterName)); }
 console.log(`Phasen: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

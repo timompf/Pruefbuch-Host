@@ -25,7 +25,7 @@ export function prueflisteVon(au, kette, P) {
   const B = liste('buchung', x => x.auftrag === au.id && !x.weg), tage = new Map(), O = B.filter(b => b.nachweis !== 'nachgewiesen');
   for (const e of V.eintraege(au)) if (e.bis && V.fehlenStunden(au, B, e.techniker, e.datum, gleich)) tage.set(e.datum + '|' + PE.schluessel(e.techniker), { datum: e.datum, techniker: e.techniker });
   const US = P.filter(p => p.quelle === 'einsatz').map(p => ({ p, e: hol(p.id) })).filter(({ e }) => e && e.us_spaeter_kunde && !e.us_papier_kunde && !e.unterschriften?.kunde && !(e.personen || []).some(hatSig))
-    .map(({ p }) => ({ name: `${p.art === 'uebergabe' ? 'Betreiber' : 'Kunde'} (${PH.reiterName(p)})`, vorgang: p.id }));
+    .map(({ p }) => ({ name: `${p.art === 'uebergabe' ? 'Betreiber' : 'Kunde'} (${PH.listenName(p)})`, vorgang: p.id }));
   return K.pruefliste({ kette, protokolle: protokolleFehlen(au), loeschantraege: LO.offeneAntraege(au.id).length, aufgaben: liste('aufgabe', x => x.auftrag === au.id && !x.erledigt && !x.weg), tageOhneStunden: [...tage.values()], offeneNachweise: O.length, nachweise: { stunden: O.filter(b => b.typ === 'stunde').length, material: O.filter(b => b.typ !== 'stunde').length }, heute: heute(), offeneUnterschriften: US, termine: VO.termineVon('auftrag', au.id).offen });
 }
 const zielAdresse = (au, z) => z ? `#/auftrag/${au.id}/${z}` : '';

@@ -21,6 +21,17 @@ const STAND = v => v.status === 'abgeschlossen' ? '<span class="marke gruen">abg
 export const ABSCHNITTE = [];
 
 /** Karte „Anlagen“ für den Reiter Übersicht (bis 1.11.0 auch „Verknüpft“; dieselben Vorgänge stehen in der Phasenliste) */
+/** Mehrere Anlagen (30.12.2026): die Übersicht zeigt je Anlage eine eigene Karte; hier Techniker und Knöpfe dafür */
+export function anlageKopf(au, aid) {
+  AUID = au.id; const { zuwEd, neuS } = anlagenRechte(au);
+  return { techniker: technikerZeile(ZW.fuerAnlage(au, aid)).replace(/^<br>/, ''), knoepfe: `${neuS && hol(aid) ? `<button class="b klein" data-a="auVorgang" data-au="${esc(au.id)}" data-anlage="${esc(aid)}" title="Schritt an dieser Anlage anlegen">＋ Schritt</button>` : ''}${zuwEd ? `<button class="b klein" data-a="auAnlageTechniker" data-id="${esc(aid)}" title="Techniker dieser Anlage zuweisen">Techniker</button><button class="b klein" data-a="auAnlageWeg" data-id="${esc(aid)}" title="Anlage aus dem Auftrag entfernen" aria-label="Anlage aus dem Auftrag entfernen">×</button>` : ''}` };
+}
+export const anlageNeuKnopf = au => { AUID = au.id; return anlagenRechte(au).anEd ? '<button class="b klein" data-a="auAnlageNeu">＋ Anlage</button>' : ''; };
+/** Wie am Server: Anlagen ändert, wer Aufträge ändern darf */
+function anlagenRechte(au) {
+  const zuw = F.auftragAnlagen(au).length > 1, anEd = F.darf(1) && (F.darfTaetig('auftraege') || !!au.intern), zuwEd = zuw && anEd;
+  return { zuw, anEd, zuwEd, neuS: zuwEd && !au.intern && !F.auftragFertig(au) };
+}
 export function anlagenKarte(id) { const ziel = document.createElement('div'); auftragAnsicht(ziel, id, { ohneBuch: true }); return ziel.querySelector('#au-anlagen')?.outerHTML || ''; }
 /** 1.9.0: Stunden, Material, Lieferscheine, Aufmaß, Nachweis für den Reiter Gesamt */
 export function auftragBuch(el, id) {
@@ -30,13 +41,13 @@ export function auftragBuch(el, id) {
 export function auftragAnsicht(el, id, { ohneBuch = false } = {}) {
   const au = hol(id); AUID = id; VORG = ''; PHN = null;
   if (!au) { el.innerHTML = '<h1>Auftrag nicht gefunden</h1><p><a href="#/vorgaenge">Zu den Vorgängen</a></p>'; return; }
-  const AN = F.auftragAnlagen(au), ed = F.darf(1), V = F.verknuepft(id), zuw = AN.length > 1, zuwEd = zuw && ed && (F.darfTaetig('auftraege') || !!au.intern);
+  const AN = F.auftragAnlagen(au), ed = F.darf(1), V = F.verknuepft(id), { zuw, zuwEd, neuS } = anlagenRechte(au);
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag</p>
     <div class="titelzeile"><h1>Auftrag ${esc(au.nummer || '')} <small class="mut">${esc(au.titel || '')}</small></h1><div class="knopfreihe">${ed && (F.darfTaetig('auftraege') || au.intern) ? `<button class="b" data-a="auftragBearb" data-id="${id}">Bearbeiten</button>` : ''}${au.intern ? '' : `<button class="b" data-a="laufzettelWord" data-id="${id}">Laufzettel</button>`}</div></div>
     <p class="mut">${de(au.datum)} · ${esc(au.status || '')}${ZW.alle(au).length ? ' · ' + esc(ZW.namenText(ZW.alle(au))) : ''}${au.zone ? ` · Fahrzone ${esc(au.zone)}` : ''}</p>
-    <div class="karte" id="au-anlagen"><div class="titelzeile"><h2>Anlagen <small class="mut">${AN.length}</small></h2>${ed ? '<button class="b klein" data-a="auAnlageNeu">＋ Anlage</button>' : ''}</div>
-      <ul class="schlicht">${AN.map((aid, i) => { const a = hol(aid); const kn = `${zuwEd ? `<button class="b mini" data-a="auAnlageTechniker" data-id="${esc(aid)}" title="Techniker dieser Anlage zuweisen">Techniker</button>` : ''}${ed && AN.length > 1 ? ` <button class="b mini" data-a="auAnlageWeg" data-id="${esc(aid)}" title="Anlage aus dem Auftrag entfernen" aria-label="Anlage aus dem Auftrag entfernen">×</button>` : ''}`;
-        return `<li data-anlage="${esc(aid)}"${kn ? ' class="mit-zuw"' : ''}><span><a href="#/anlage/${esc(aid)}">${a ? esc(F.anlageTitel(a)) : 'Anlage nicht verfügbar'}</a>${i === 0 ? ' <small class="mut">(erste Anlage)</small>' : ''}${zuw ? technikerZeile(ZW.fuerAnlage(au, aid)) : ''}</span>${kn ? `<span class="knopfreihe">${kn}</span>` : ''}</li>`; }).join('')}</ul></div>
+    <div class="karte" id="au-anlagen"><div class="titelzeile"><h2>Anlagen <small class="mut">${AN.length}</small></h2>${anlageNeuKnopf(au)}</div>
+      <ul class="schlicht">${AN.map((aid, i) => { const a = hol(aid); const kn = `${neuS ? `<button class="b mini" data-a="auVorgang" data-au="${esc(id)}" data-anlage="${esc(aid)}" title="Schritt an dieser Anlage anlegen">＋ Schritt</button> ` : ''}${zuwEd ? `<button class="b mini" data-a="auAnlageTechniker" data-id="${esc(aid)}" title="Techniker dieser Anlage zuweisen">Techniker</button>` : ''}${zuwEd ? ` <button class="b mini" data-a="auAnlageWeg" data-id="${esc(aid)}" title="Anlage aus dem Auftrag entfernen" aria-label="Anlage aus dem Auftrag entfernen">×</button>` : ''}`;
+        return `<li data-anlage="${esc(aid)}"${kn ? ' class="mit-zuw"' : ''}><span><a href="#/anlage/${esc(aid)}">${a ? esc(F.anlageTitel(a)) : 'Anlage nicht verfügbar'}</a>${i === 0 && zuw ? ' <small class="mut">(erste Anlage)</small>' : ''}${zuw ? technikerZeile(ZW.fuerAnlage(au, aid)) : ''}</span>${kn ? `<span class="knopfreihe">${kn}</span>` : ''}</li>`; }).join('')}</ul></div>
     <div class="karte" id="au-verknuepft"><div class="titelzeile"><h2>Verknüpft</h2>${ed ? '<button class="b primaer klein" data-a="auVorgang">＋ Vorgang</button>' : ''}</div>
       ${AN.map(aid => { const L = V.filter(v => v.anlage === aid), a = hol(aid); return `<div class="vk-gruppe" data-anlage="${esc(aid)}"><h3>${a ? esc(F.anlageTitel(a)) : esc(aid)}</h3>${L.length ? `<ul class="schlicht">${L.map(v => `<li><a href="${VG_HREF(v)}" data-vg="${esc(v.id)}">${de(v.datum)} · ${esc(VG_NAME(v))}</a> ${STAND(v)}</li>`).join('')}</ul>` : '<p class="mut klein">keine Vorgänge</p>'}</div>`; }).join('')}
       ${(() => { const fremd = V.filter(v => !AN.includes(v.anlage)); return fremd.length ? `<div class="vk-gruppe"><h3>Andere Anlagen</h3><ul class="schlicht">${fremd.map(v => `<li><a href="${VG_HREF(v)}">${de(v.datum)} · ${esc(VG_NAME(v))}</a> ${STAND(v)}</li>`).join('')}</ul></div>` : ''; })()}
@@ -44,16 +55,27 @@ export function auftragAnsicht(el, id, { ohneBuch = false } = {}) {
     <div id="au-buch"></div>`;
   if (!ohneBuch) for (const f of ABSCHNITTE) f($('#au-buch', el), au);
 }
+/** Suchfenster „weitere Anlage“: ohne die schon gewählten; Anlagen desselben Objekts und Kunden stehen oben */
+export async function weitereAnlage(AN) {
+  const { waehle } = await import('./suchwahl.js'), G = AN.map(hol).filter(Boolean), OB = new Set(G.map(a => a.objekt).filter(Boolean)), KU = new Set(G.map(a => F.kundeVon(a)?.id).filter(Boolean));
+  const grund = a => OB.has(a.objekt) ? 'gleiches Objekt' : KU.size && KU.has(F.kundeVon(a)?.id) ? 'gleicher Kunde' : '';
+  return waehle('anlage', { titel: 'Anlage zum Auftrag hinzufügen', aus: AN, vorne: new Map(F.anlagen(a => !a.ehemalig && !a.zusammengefuehrt && grund(a)).map(a => [a.id, grund(a)])) });
+}
+const HAENGT = 'An dieser Anlage hängen Vorgänge des Auftrags; sie bleibt im Auftrag.';
+export const anlageHaengt = (auId, aid) => F.verknuepft(auId).some(v => v.anlage === aid) ? HAENGT : '';
 A.auAnlageNeu = async () => {
-  const { waehle } = await import('./suchwahl.js'); const aid = await waehle('anlage', { titel: 'Anlage zum Auftrag hinzufügen' }); if (!aid) return;
-  const au = hol(AUID), AN = F.auftragAnlagen(au); if (AN.includes(aid)) { toast('Diese Anlage gehört schon zum Auftrag.'); return; }
-  speichere('auftrag', AUID, { anlagen: [...AN, aid], anlage: AN[0] || aid }); UI.neuZeichnen();
+  const id = AUID, aid = await weitereAnlage(F.auftragAnlagen(hol(id))); if (!aid) return;
+  const au = hol(id), AN = F.auftragAnlagen(au); if (AN.includes(aid)) { toast('Diese Anlage gehört schon zum Auftrag.'); return; }
+  const { schritteFestlegen } = await import('./schritte.js');
+  speichere('auftrag', id, { ...schritteFestlegen(au), anlagen: [...AN, aid], anlage: AN[0] || aid }); UI.neuZeichnen();
+  if (!au.intern && !F.auftragFertig(au)) toast('Anlage hinzugefügt. Schritte dafür legt „＋ Schritt“ an.');
 };
 A.auAnlageWeg = async el => {
   const au = hol(AUID), aid = el.dataset.id;
-  if (F.verknuepft(AUID).some(v => v.anlage === aid)) { toast('An dieser Anlage hängen Vorgänge des Auftrags; sie bleibt im Auftrag.', 'fehler'); return; }
-  if (!await frage('Anlage entfernen', 'Diese Anlage aus dem Auftrag entfernen?', 'Entfernen')) return;
-  const AN = F.auftragAnlagen(au).filter(x => x !== aid); speichere('auftrag', AUID, { anlagen: AN, anlage: AN[0], ...(au[ZW.feldname(aid)] ? ZW.anlageFeld(aid) : {}) }); UI.neuZeichnen();
+  if (anlageHaengt(AUID, aid)) { toast(HAENGT, 'fehler'); return; }
+  const weg = (await import('./schritte.js')).schritteStreichen(au, aid), n = Object.keys(weg).length;
+  if (!await frage('Anlage entfernen', `Diese Anlage aus dem Auftrag entfernen?${n ? ` ${mehrzahl(n, 'geplanter Schritt entfällt', 'geplante Schritte entfallen')}.` : ''}`, 'Entfernen')) return;
+  const AN = F.auftragAnlagen(au).filter(x => x !== aid); speichere('auftrag', AUID, { ...weg, anlagen: AN, anlage: AN[0], ...(au[ZW.feldname(aid)] ? ZW.anlageFeld(aid) : {}) }); UI.neuZeichnen();
 };
 /** Techniker einer Anlage zuweisen (29.12.2026), mit Hauptzuständigem dieser Anlage */
 A.auAnlageTechniker = async el => {
@@ -63,7 +85,7 @@ A.auAnlageTechniker = async el => {
   if (ok) UI.neuZeichnen();
 };
 /** „＋ Schritt“ (Stufe 1 der Auftragskette): ein Dialog – Anlage und Schritt; legt das Büro an. Einsätze entstehen im Stand „geplant“, Prüfungen erst beim Starten */
-A.auVorgang = async el => (await import('./schritte.js')).schrittDialog(el?.dataset.au || AUID);
+A.auVorgang = async el => (await import('./schritte.js')).schrittDialog(el?.dataset.au || AUID, el?.dataset.anlage || '');
 
 // ---------------------------------------------------------------- Stunden, Material, Lieferscheine, Aufmaß, Nachweis (Spec 2)
 let VORG = '';   // 1.9.0: Abschnitte Zeiten/Material eines Phasenreiters zeigen und buchen nur diese Phase

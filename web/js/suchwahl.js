@@ -27,10 +27,10 @@ export function text(art, id) {
 }
 
 /** Suchfenster öffnen → Kennung des gewählten Eintrags oder null. aus: Kennungen, die nicht wählbar sind; neu: false = ohne „＋ Neu“;
- *  auchOhne: Schalter „auch ohne Vertrag“ schon an; vorne: Map(Kennung → Grund) – diese Einträge stehen oben mit dem Grund */
+ *  auchOhne: Schalter „auch ohne Vertrag“ schon an; vorne: Map(Kennung → Grund) – diese Einträge stehen oben mit dem Grund, auch ohne Vertrag */
 export async function waehle(art, { titel = '', kunde = '', aus = [], neu = true, auchOhne = false, vorne = new Map() } = {}) {
   // mit vorgegebenem Kunden (z. B. Objekte des gewählten Kunden) wird nichts ausgeblendet: der Kunde ist schon ausdrücklich gewählt
-  const E = eintraege(art, kunde).filter(e => !aus.includes(e.id)).map(e => ({ ...e, ohne: !kunde && e.ohne, such: klein(e.such) })).sort((a, b) => vorne.has(b.id) - vorne.has(a.id) || sortDe(a.titel + a.unter, b.titel + b.unter)), nOhne = E.filter(e => e.ohne).length;
+  const E = eintraege(art, kunde).filter(e => !aus.includes(e.id)).map(e => ({ ...e, ohne: !kunde && !vorne.has(e.id) && e.ohne, such: klein(e.such) })).sort((a, b) => vorne.has(b.id) - vorne.has(a.id) || sortDe(a.titel + a.unter, b.titel + b.unter)), nOhne = E.filter(e => e.ohne).length;
   let suchText = '';
   const neuKnopf = () => neu && F.darf(1) ? `<button class="sw-neu" value="__neu"><b>＋ Neu: ${suchText ? `„${esc(suchText)}“` : `${esc(NAME[art])}`} anlegen</b><small>wenn es den passenden Eintrag noch nicht gibt</small></button>` : '';   // „＋ Neu“ (1.8.0, Spec A5)
   const zeichne = d => {

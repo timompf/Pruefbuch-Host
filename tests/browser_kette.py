@@ -33,7 +33,7 @@ try:
 
         # ---------- Aufgabe 3: Auftragsart und Schritte im Dialog
         pg.goto(U.host + "/#/anlage/a1/notizen"); pg.click('[data-a="auftragNeu"]'); pg.wait_for_selector("dialog[open] #f-nummer")
-        L.pruefe(pg.locator("dialog[open] #f-auart").count() == 1 and pg.evaluate("() => [...document.querySelectorAll('dialog[open] h3.au-stufe')].map(h => h.textContent.trim().slice(1).trim()).join('|')") == "Auftragsart|Auftrag|Kunde und Ansprechpartner|Planung|Schritte|Positionen", "„Auftrag anlegen“: Auftragsart zuerst, dann Abschnitte in fester Reihenfolge", pg.evaluate("() => [...document.querySelectorAll('dialog[open] h3.au-stufe')].map(h => h.textContent.trim()).join('|')"))
+        L.pruefe(pg.locator("dialog[open] #f-auart").count() == 1 and pg.evaluate("() => [...document.querySelectorAll('dialog[open] h3.au-stufe')].map(h => h.textContent.trim().slice(1).trim()).join('|')") == "Anlage und Auftragsart|Auftrag|Kunde und Ansprechpartner|Planung|Schritte|Positionen", "„Auftrag anlegen“: Anlage und Auftragsart zuerst, dann Abschnitte in fester Reihenfolge", pg.evaluate("() => [...document.querySelectorAll('dialog[open] h3.au-stufe')].map(h => h.textContent.trim()).join('|')"))
         ZAEHL = "() => { const Z = [...document.querySelectorAll('dialog[open] #sc-liste .sc-zeile')]; return [Z.filter(z => z.querySelector('[data-schritt]').checked).length, Z.filter(z => !z.querySelector('[data-schritt]').checked).length, Z.map(z => z.dataset.art).join(' ')]; }"
         pg.select_option("dialog[open] #f-auart", "neuanlage"); pg.wait_for_timeout(200)
         L.pruefe(pg.evaluate(ZAEHL) == [6, 1, "arbeiten ibn doku abnahme aufschaltung uebergabe unterweisung"], "„Neuanlage“ schlägt sechs angehakte Schritte vor", pg.evaluate(ZAEHL))

@@ -207,7 +207,7 @@ function ueBlock(p) {
   const L = p.ueab || [], u = p.ue || {};
   return `<h3>Ab- und Anmeldung der Übertragungseinrichtung (ÜE)</h3><p class="mut">Je Abschaltung eine Zeile. Solange die ÜE abgeschaltet ist, muss die Alarmweiterleitung anders sichergestellt sein (DIN 14675-1 Anh. K.1, ZVEI-Hinweise 2.2).</p>
     <label class="check"><input type="checkbox" data-c="prUeOhne" ${u.ohne ? 'checked' : ''}> Die ÜE wurde nicht abgeschaltet</label>
-    ${u.ohne ? '' : `<table class="liste eng"><thead><tr><th>Abgemeldet</th><th>Angemeldet</th><th>bei (Leitstelle, Konzessionär, Wachdienst)</th><th>Bemerkung</th><th></th></tr></thead><tbody>
+    ${u.ohne ? '' : `<table class="liste eng"><thead><tr><th>Abgemeldet</th><th>Angemeldet</th><th>bei (Leitstelle, Konzessionär, Wachdienst)</th><th>Bemerkung</th><th><span class="nur-vorlesen">Aktionen</span></th></tr></thead><tbody>
     ${L.map((z, i) => `<tr class="${z.ab && z.an && z.an <= z.ab ? 'warn' : ''}"><td><input type="datetime-local" value="${esc(z.ab || '')}" data-c="prUe" data-i="${i}" data-f="ab" aria-label="Abgemeldet"></td><td><input type="datetime-local" value="${esc(z.an || '')}" data-c="prUe" data-i="${i}" data-f="an" aria-label="Angemeldet"></td>
       <td><input value="${esc(z.stelle || '')}" data-c="prUe" data-i="${i}" data-f="stelle" aria-label="Abgemeldet bei"></td><td>${zeilenFeld(`data-c="prUe" data-i="${i}" data-f="bem" aria-label="Bemerkung"`, z.bem)}</td><td><button class="b mini" data-a="prUeWeg" data-i="${i}" aria-label="Zeile entfernen">×</button></td></tr>`).join('')}</tbody></table>
     ${L.some(z => z.ab && z.an && z.an <= z.ab) ? '<p class="fehler">Die Anmeldung muss nach der Abmeldung liegen.</p>' : ''}

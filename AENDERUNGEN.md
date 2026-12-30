@@ -164,6 +164,17 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Oberfläche geprüft (PC, Handy, dunkel):** Titel im Kopf eines Schritts wird nicht mehr im Wort umbrochen, „läuft“ ist überall blau, der Anlagentyp steht nicht mehr doppelt im Titel, größere Klickflächen in der Statistik. Bericht und offene Vorschläge: `docs/befunde/2026-12-30-oberflaeche.md`.
 - **Zuerst den Server aktualisieren:** Ein älterer Server lehnt das Fortsetzen ab.
 
+### Mehrere Anlagen je Auftrag (30.12.2026)
+- **Schon beim Anlegen:** „Auftrag anlegen“ und „Auftrag bearbeiten“ haben „＋ Weitere Anlage“. Bisher ließ sich dort nur eine Anlage wählen. Anlagen desselben Objekts und Kunden stehen im Suchfenster oben, auch ohne Wartungsvertrag.
+- **Schritte je Anlage:** Bei mehreren Anlagen wird je Schritt angehakt, für welche er gilt; jede Anlage bekommt ihren eigenen Schritt. „Als Nächstes“ und Abschluss nennen die Anlage dazu.
+- **Anlagen deutlich getrennt:** In der Leiste links ist jede Anlage eine eigene obere Ebene mit ihren Schritten darunter, „1 von 3 fertig“ und „＋“ für einen Schritt an dieser Anlage. Ein Klick auf den Namen klappt sie auf und zu, das Gerät merkt sich den Zustand. Was für den ganzen Auftrag gilt (Arbeiten, Dokumentation, Abschluss), steht davor und danach. Am Handy genauso; die Zeile oben und „‹ ›“ nennen die Anlage.
+- **Übersicht:** je Anlage eine Karte mit Technikern, „＋ Schritt“ und ihren Schritten, danach „Ganzer Auftrag“. Mit nur einer Anlage bleibt alles wie bisher.
+- **Namen der Schritte:** Gleiche Schritte werden je Anlage gezählt. In Listen und Filtern steht die Anlagennummer dabei („Übergabe an den Betreiber · 4712“ statt „Übergabe an den Betreiber 2“).
+- **Handy, Barrierefreiheit:** Links zu Schritten und Anlagen im Auftrag in Daumengröße, Tabellen und Überschriften mit vollständigen Angaben für Vorlesehilfen.
+- **„＋ Anlage“ ist in der Übersicht des Auftrags immer sichtbar.** Bei nur einer Anlage lag der Knopf im zugeklappten Bereich „Auftragsdaten“. Ab zwei Anlagen hat jede „＋ Schritt“.
+- **Behoben:** Den Knopf „＋ Anlage“ sahen auch Konten, die Aufträge nicht ändern dürfen; der Server lehnte die Änderung dann ab. Geplante Schritte bleiben bei ihrer Anlage, wenn eine weitere dazukommt, und entfallen, wenn ihre Anlage aus dem Auftrag genommen wird.
+- Dateien: `web/js/anlage.js`, `web/js/schritte.js`, `web/js/auftragsbuch.js`, `web/js/auftrag.js`, `web/js/auftragsnav.js`, `web/js/kette.js`, `web/js/suchwahl.js`, `web/js/ablaufleiste.js`, `web/js/phasen.js`, `web/js/fach.js`, `web/js/tasten.js`, `web/js/notizenui.js`, `web/js/termine.js`, `web/js/phasenteile.js`, `web/app.css`, `web/wiki.json`; Test `tests/browser_mehrere_anlagen.py`.
+
 ### Vorgänge: ein Aufbau für alle Arten und auf jedem Weg (30.12.2026)
 - **Plan, Blockschaltbild und Dokument** öffnen im selben Aufbau wie der Schritt, aus dem sie kommen: Leiste und Titel des Auftrags, darunter der Kopf des Schritts. Der Abschnitt der Herkunft bleibt markiert, „← Zurück“ führt wie bisher zurück. Gilt auch für Meldertausch, Anlagenänderung, Wartung und Inspektion, laufend und abgeschlossen (`web/js/app.js`, `web/js/auftrag.js`, `web/js/rahmen.js`).
 - **Offene Punkte stehen in der Leiste:** „Prüfpunkte · 72 offen“, „Angaben · 2 offen“, erledigt „✓“. Sie zählen beim Ausfüllen mit (`web/js/auftragsnav.js`, `web/js/ibn.js`).
