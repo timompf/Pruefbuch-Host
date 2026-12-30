@@ -4,6 +4,7 @@ Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste 
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
 ## Unveröffentlicht
+- **Aufräumen: 13 unbenutzte Programmteile entfernt.** Für Benutzer ändert sich nichts. Entfernt, weil sie nirgends mehr aufgerufen werden (Programm, Tests, App, alle offenen Pull Requests geprüft): `auftragBuch`, `phasenBuch` (`web/js/auftragsbuch.js`), `nachweisZurueck` (`buchung.js`), `docxLesen`, `docxFuellen` samt Hilfen (`dateien.js`; Word liest und füllt `word.js`), `ckVorgabeE` (`einsatz.js`), `klaerungFall` (`klaerungsansicht.js`), `BESCHRIFTUNG` (`plaene.js`), `zumPlan` (`planeditor.js`), `matrixDrucken` (`protokoll.js`; die Steuermatrix druckt das Dokument „Steuermatrix“), `stammListe` (`rollenrechte.js`), `codesLesen` (`scan.js`), `MAX_TECHNIKER` (`zuweisung.js`; die Grenze prüft der Server). **Zurückholen:** diesen Pull Request auf GitHub mit „Revert“ zurücknehmen, der bisherige Code bleibt im Verlauf. Neu: `tests/unbenutzt_test.mjs` meldet, was ein Modul nach außen gibt und niemand verwendet.
 
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 

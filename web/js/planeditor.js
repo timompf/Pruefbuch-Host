@@ -423,13 +423,6 @@ A.plUngeprueft = el => { ZUSTAND.nurUngeprueft = schalten(el, !ZUSTAND.nurUngepr
 A.plEigene = el => { ZUSTAND.eigeneAus = schalten(el, !ZUSTAND.eigeneAus); UI.neuZeichnen(); };
 /** Messpunkt aus der Messliste auf dem Plan setzen: Setzen-Modus mit Ebene „Messpunkte“ und vorgegebener Nummer */
 export const messpunktSetzen = ({ nr, pruefung, art = '' }) => { Object.assign(ZUSTAND, { setzen: true, ebene: 'messpunkt', vorNr: String(nr), vorArt: art, vorPruefung: pruefung, seite: 1 }); ZUSTAND.aus.delete('messpunkt'); };
-/** Sprung zum Plan für einen Melder: öffnet den Plan mit dem Marker oder meldet „noch nicht auf einem Plan“ */
-export function zumPlan(aid, key, zurueck = '') {
-  const pl = planeVon(aid).find(p => P.markerFuerMelder(markerVon(p.id), key));
-  if (!pl) { toast(`Melder ${key} ist noch nicht auf einem Plan.`); return false; }
-  location.hash = `#/plan/${pl.id}?melder=${encodeURIComponent(key)}${zurueck ? '&zurueck=' + encodeURIComponent(zurueck) : ''}`;
-  return true;
-}
 /** Planstand als nicht bearbeitbare Kopie (beim Abschluss der IBN für die Dokumentation) */
 export function planstandKopieren(aid, grund, o = {}) {   // o: { plaene?: Pläne statt aller der Anlage, ohneNotizen?: Ebenen der Art „Notizen“ weglassen, extra?: weitere Felder der Kopie, nurMarker?: Set der Marker, die mitgehen, ebenen?: Kennungen der Ebenen, die mitgehen }
   const ids = [];

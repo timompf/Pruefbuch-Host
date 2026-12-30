@@ -22,11 +22,6 @@ export const ABSCHNITTE = [];
 
 /** Karte „Anlagen“ für den Reiter Übersicht (bis 1.11.0 auch „Verknüpft“; dieselben Vorgänge stehen in der Phasenliste) */
 export function anlagenKarte(id) { const ziel = document.createElement('div'); auftragAnsicht(ziel, id, { ohneBuch: true }); return ziel.querySelector('#au-anlagen')?.outerHTML || ''; }
-/** 1.9.0: Stunden, Material, Lieferscheine, Aufmaß, Nachweis für den Reiter Gesamt */
-export function auftragBuch(el, id) {
-  const au = hol(id); AUID = id; VORG = ''; PHN = null; if (!au) return;
-  for (const f of ABSCHNITTE) f(el, au);
-}
 export function auftragAnsicht(el, id, { ohneBuch = false } = {}) {
   const au = hol(id); AUID = id; VORG = ''; PHN = null;
   if (!au) { el.innerHTML = '<h1>Auftrag nicht gefunden</h1><p><a href="#/vorgaenge">Zu den Vorgängen</a></p>'; return; }
@@ -77,8 +72,6 @@ const phaseAus = x => VORG === 'auftrag' ? {} : PHN ? (x.vorgang ? { vorgang: x.
 const buchungen = id => liste('buchung', x => x.auftrag === id && !x.weg && ZW.passt(VORG, x, schrittAnlage));
 const schrittFilter = () => VORG && VORG !== 'auftrag' && ZW.filterAnlage(VORG) === null ? VORG : '';      // Filter auf einen Schritt (nicht auf eine Anlage)
 const phasenFelder = () => schrittFilter() ? { vorgang: schrittFilter() } : {};
-/** 1.9.0: Teile des Auftragsbuchs (0 Stunden, 1 Material/Lieferscheine, 2 Aufmaß, 3 Nachweis) für eine Phase */
-export function phasenBuch(el, auId, vorgangId, teile) { const au = hol(auId); AUID = auId; VORG = vorgangId; PHN = null; if (au) for (const i of teile) ABSCHNITTE[i](el, au); }
 const lieferscheine = id => liste('lieferschein', x => x.auftrag === id).sort((x, y) => String(x.datum).localeCompare(String(y.datum)));
 const kundeVon = au => F.auftragskundeVon(au);
 const fahrtAn = au => au.fahrtErfassen ?? ((au.grund || []).includes('Störungsbeseitigung') || F.verknuepft(au.id).some(v => v.art === 'stoerung'));

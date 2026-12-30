@@ -165,7 +165,6 @@ function personen(e) {
     <button class="b klein" data-a="esPersonNeu">＋ Person</button><p class="mut klein">Wer nicht unterschreibt, bekommt im Ausdruck eine leere Unterschriftszeile.</p></div>`;
 }
 const setz = f => speichere('einsatz', EID, f);
-export const ckVorgabeE = e => F.ckVon(e).vorgabe;
 A.esCheck = el => { const c = [...(hol(EID).checks || [])]; c[+el.dataset.i] = el.checked; setz({ checks: c }); };
 A.esMangel = el => { const s = new Set(hol(EID).behoben || []); el.checked ? s.add(el.dataset.id) : s.delete(el.dataset.id); setz({ behoben: [...s] }); };
 async function afDialog(i) {

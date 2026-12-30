@@ -151,8 +151,6 @@ export function klaerungAnsicht(el, kopf, fid = '') {
   const f = hol(fid);
   el.innerHTML = kopf + (f ? fallHtml(f) : '<p class="hinweis">Dieser Klärungsfall ist nicht (mehr) vorhanden.</p><p><a class="b" href="#/vorgaenge/klaerung">Zur Klärungsliste</a></p>');
 }
-/** Fallansicht #/vorgaenge/klaerung/<id> neu zeichnen (z. B. nach dem Bearbeiten eines Datensatzes) */
-export function klaerungFall(id) { location.hash = '#/vorgaenge/klaerung/' + encodeURIComponent(id); UI.neuZeichnen(); }
 
 const fallId = () => decodeURIComponent((location.hash.match(/^#\/vorgaenge\/klaerung\/([^/]+)/) || [])[1] || '');
 const still = () => UI.neuZeichnen();

@@ -13,11 +13,6 @@ export function zxLaden() {
   });
   return ZXP;
 }
-/** Codes in einem Bild (Datei, Blob oder ImageData) lesen → Texte */
-export async function codesLesen(bild, formate = ['QRCode']) {
-  const Z = await zxLaden();
-  return (await Z.readBarcodes(bild, { formats: formate, tryHarder: true, maxNumberOfSymbols: 10 })).map(x => x.text).filter(Boolean);
-}
 /** Scanfenster mit Kamerabild. pruef(text) liefert das Ergebnis oder null (Code passt nicht → weiter scannen).
  *  hand = {name, platz, max}: Eingabefeld als Ersatz. Ergebnis: geprüfter Wert oder null (abgebrochen). */
 export async function codeScan({ titel = 'Code scannen', hinweis = '', formate = ['QRCode'], pruef = t => t, hand = null } = {}) {
