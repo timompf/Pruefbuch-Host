@@ -65,6 +65,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Messung: Revisionsliste mit 20 000 Einträgen unverändert 0,09 s; mit 150 000 Einträgen 0,8 s statt 0,6 s. Test: `tests/importe_grenzen_test.py`.
 
 - **Bauabläufe: fremde Bausteine mit Prüfsumme.** Jede GitHub-Aktion steht mit der vollen Kennung ihres Standes in den Bauabläufen (Version als Kommentar dahinter), das Docker-Grundabbild mit seinem sha256-Wert (`.github/workflows/*.yml`, `Dockerfile`). Neue Stände schlägt Dependabot als Pull Request vor (`.github/dependabot.yml`). Für Benutzer ändert sich nichts. Regel in `MITARBEIT.md` und `docs/VORGABEN.md`, Test `tests/lieferkette_test.mjs`.
+### Prüfregeln: Lebensdauer der Melder in der Auslieferung (30.12.2026)
+- **Linienförmige Rauchmelder ohne Austauschfrist:** Die mitgelieferte Liste unter Einstellungen › Kataloge › Prüfregeln nennt 8 Jahre nur noch für optische Rauchmelder (ORM), Mehrkriterienmelder (O/T) und Ansaugrauchmelder (RAS). Der linienförmige Rauchmelder (LRM) ist entfallen: DIN 14675-1, Abschnitt 11.5.3, nennt die Fristen für automatische punktförmige Melder (Vorgabe des Auftraggebers, Quelle: Merkblatt 33019 von ZVEI und BHE). Für LRM entstehen damit keine Hinweise „Meldertausch fällig“ mehr, solange an der Meldegruppe keine eigene Frist steht (`web/js/fach.js`).
+- **Zu beachten:** Eine bereits gespeicherte Liste bleibt, wie sie ist; dort lässt sich die Zeile „LRM“ von Hand entfernen. Tests: `tests/fach_test.mjs`, `tests/browser_v151.py` (Zahl der mitgelieferten Zeilen 3 statt 4).
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

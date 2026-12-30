@@ -21,6 +21,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Mängel, Notizen und Fotos gehören zum Auftrag und sind dort über alle Schritte hinweg sichtbar. Nicht jeder Schritt muss alle drei anbieten (18.12.2026).
 - Eine Wartung darf auch mit offenen Prüfpunkten abgeschlossen werden – nach einem Hinweis auf die normativen Prüfpflichten. Das Programm sperrt den Abschluss deshalb nicht (18.12.2026).
 - Quellen bei Prüfpunkten nur aus Normen oder offiziellen Dokumenten (DIN, VDE, VdS), nicht aus Webseiten.
+- **Austauschfristen der Melder** (30.12.2026): Akkus 4 Jahre ab Einbau; Melder mit optischer Funktion (ORM, O/T) 8 Jahre, ohne Verschmutzungskompensation 5 Jahre; Ansaugrauchmelder nach Herstellerangabe (Auslieferung 8 Jahre). Für linienförmige Rauchmelder (Lichtstrahlmelder) gelten diese Fristen nicht. Protokolle werden 10 Jahre aufbewahrt.
 - Hersteller: Hekatron, Securiton und Schrack laufen unter Hekatron. Bei Netzteilen gilt die Vertriebsfirma als Hersteller.
 - Importierte Daten überschreiben nichts, was der Benutzer von Hand angelegt hat. Bei Abweichungen zeigt das Programm eine Gegenüberstellung zur Auswahl (15.12.2026, Beispiel Steuergruppen).
 
