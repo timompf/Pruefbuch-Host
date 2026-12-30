@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Terminliste bei vielen Terminen schneller:** Die Seite „Termine“ zeigt wie Übersicht und Auftragsliste zuerst 100 Termine ab dem gewählten Datum; „weitere 100 anzeigen“ und „alle anzeigen“ holen den Rest. Ein anderer Filter beginnt wieder vorn (`web/js/app.js`). Test: `tests/browser_terminliste.py`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).
