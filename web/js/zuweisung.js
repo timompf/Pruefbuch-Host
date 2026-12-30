@@ -7,7 +7,6 @@ import { arbeitenVon } from './arbeiten.js';
 
 /** true: Projektleiter und Administrator kennzeichnen auch dann, wenn ein anderer hauptzuständig ist (wie HAUPT_VERTRETUNG in server.py) */
 export const HAUPT_VERTRETUNG = false;
-export const MAX_TECHNIKER = 30;
 
 /** Namen eines Felds (Text, auch mit Kommas, oder Liste) ohne Doppelte */
 export function namen(v) {

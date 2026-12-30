@@ -1,4 +1,4 @@
-// BMA Servicebuch – Protokolle zum Drucken bzw. Speichern als PDF (Wartung/Inspektion, Inbetriebnahme, Einsatz, Steuermatrix)
+// BMA Servicebuch – Protokolle zum Drucken bzw. Speichern als PDF (Wartung/Inspektion, Inbetriebnahme, Einsatz)
 // Die Fassung beim Abschließen wird im Datensatz gespeichert und danach unverändert angezeigt.
 import * as ZF from './zusammenfassung.js';
 import * as MP from './melderpruefung.js';
@@ -218,13 +218,4 @@ export function einsatzHtml(e) {
   h += sigs(e.unterschriften, [['techniker', e.art === 'unterweisung' ? 'Unterweisender' : 'Techniker'], ['kunde', 'Betreiber / Kunde']],
     { ...(e.us_papier_techniker ? { techniker: 'Unterschrift auf Papier' } : {}), ...(e.us_papier_kunde ? { kunde: 'Unterschrift auf Papier' } : e.us_spaeter_kunde ? { kunde: 'Unterschrift folgt' } : {}) });
   return seite(`${AR[e.art] || 'Einsatz'} ${de(e.datum)}`, h);
-}
-
-// ---------------------------------------------------------------- Steuermatrix
-export function matrixDrucken(a) {
-  const G = F.gruppenVon(a), S = a.steuer || [], M = a.matrix || {};
-  const h = kopfBlock('Steuermatrix', a, null) + `<table style="font-size:8.5pt"><tr><th>MG</th><th>Text</th>${S.map(s => `<th style="writing-mode:vertical-rl;transform:rotate(180deg);height:120px">${esc(s.gruppe)}</th>`).join('')}</tr>
-    ${G.map(g => `<tr><td>${g.mg}</td><td>${esc(g.text || '')}</td>${S.map(s => `<td style="text-align:center">${(M[s.id] || []).includes(g.mg) ? '●' : ''}</td>`).join('')}</tr>`).join('')}</table>`
-    + (S.some(s => s.bed && (s.bed.art !== 'oder' || s.bed.verz || s.bed.text)) ? `<h2>Auslösebedingungen</h2><ul>${S.filter(s => s.bed && (s.bed.art !== 'oder' || s.bed.verz || s.bed.text)).map(s => `<li><b>${esc(s.gruppe)}:</b> ${esc({ oder: 'ODER', und: 'UND (alle zugeordneten Meldegruppen)', kausn: `${s.bed.k} aus n Meldegruppen`, zwei: 'Zweimelderabhängigkeit' }[s.bed.art] || '')}${s.bed.verz ? `, Verzögerung ${s.bed.verz} s` : ''}${s.bed.text ? ' – ' + esc(s.bed.text) : ''}</li>`).join('')}</ul><p>Alle übrigen Steuerungen: ODER (eine zugeordnete Meldegruppe löst aus).</p>` : '');
-  drucken(seite('Steuermatrix ' + (a.bez || ''), h));
 }

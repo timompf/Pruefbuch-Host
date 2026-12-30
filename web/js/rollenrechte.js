@@ -216,5 +216,3 @@ export function darfStamm(ich, art, einstellung = null) {
   const L = ich?.rechte?.stamm;
   return (Array.isArray(L) ? L : vorgabe(ich?.rolle, einstellung).stamm).includes(art);
 }
-/** Stammdaten-Rechte eines Kontos für die Anzeige (eigene Liste oder Vorgabe der Rolle) */
-export const stammListe = (ich, einstellung = null) => stufeVon(ich?.rolle) >= 3 ? [...Object.keys(STAMM_RECHTE), ...Object.keys(STAMM_ZUSATZ)] : Array.isArray(ich?.rechte?.stamm) ? ich.rechte.stamm : vorgabe(ich?.rolle, einstellung).stamm;
