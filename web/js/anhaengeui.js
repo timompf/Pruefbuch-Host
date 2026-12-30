@@ -147,7 +147,7 @@ export async function anhangDialog(au, P, { schritt = '', anlage = '', dateien =
       const x = { i: ++nr, f, name: f.name, kat: AH.artVorschlag(f.name, f.type), ausw: true, eigen: null, url: /^image\/(jpeg|png|webp|gif)/.test(f.type) ? URL.createObjectURL(f) : '' };
       Z.push(x); $('#ah-dateien', D).insertAdjacentHTML('beforeend', reihe(x));
     }
-    if (vor < 2 && Z.length > 1) for (const x of Z.slice(0, vor)) auffrischen(x, true);   // ab zwei Dateien: Zuordnung je Datei
+    if (vor < 2 && Z.length > 1) auffrischen(Z[0], true);   // ab zwei Dateien: Zuordnung je Datei
     $('#ah-nein', D).textContent = nein.length ? `${nein.map(n => `„${n}“`).join(', ')}: Diesen Dateityp nimmt der Server nicht an.` : ''; stand();
   };
   const L = await dialog('Anhänge hinzufügen', `<div class="ah-ziel" id="ah-ziel">${zielFelder(au, P, start, 'ah-z')}</div><ul id="ah-dateien" aria-label="Gewählte Dateien"></ul>

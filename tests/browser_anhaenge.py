@@ -35,7 +35,8 @@ def bild(pg, n):
 
 
 def ohne_auswerten(pg):
-    for s in pg.locator(D + '[data-ah=ausw][aria-checked=true]').all(): s.click()
+    an = pg.locator(D + '[data-ah=ausw][aria-checked=true]')
+    while an.count(): an.first.click()
 
 
 try:
@@ -103,6 +104,15 @@ try:
             if "Vertrag.pdf" in dateien(): break
             pg.wait_for_timeout(500)
         L.pruefe(dateien().get("Vertrag.pdf", {}).get("kat") == "Angebot", "nach der Verbindung hochgeladen, mit der geänderten Art", list(dateien()))
+        # ---- Handy: nichts ragt hinaus, jede von mehreren Dateien lässt sich eigens zuordnen, Menü am unteren Rand klappt nach oben auf
+        pg.set_viewport_size({"width": 390, "height": 844}); auf(pg)
+        breit = lambda: pg.evaluate("document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('dialog[open] *')].every(e => e.getBoundingClientRect().right <= innerWidth)")
+        neu(pg, dat("Meldegruppen Anbau.csv", MG), dat("Grundriss_EG_Erweiterung_Verwaltungsgebaeude_Nord_Revision_03.pdf", b"%PDF-1.4"))
+        L.pruefe(pg.locator(D + "[data-ah=eigen]").count() == 2, "mehrere Dateien: jede einzeln zuzuordnen, auch die erste"); karte(pg, "Grundriss").locator("[data-ah=eigen]").click()
+        L.pruefe(breit(), "Handy: Dialog passt in die Breite"); bild(pg, "3-hinzufuegen-handy"); pg.locator(D + "footer [data-zu]").click()
+        if pg.locator("dialog[open]").count(): ok(pg)
+        pg.evaluate("document.querySelectorAll('.toast').forEach(t => t.remove())"); pg.wait_for_timeout(300); s = zeile(pg, "Meldegruppen Halle.csv").locator("summary"); s.evaluate("e => scrollTo(0, scrollY + e.getBoundingClientRect().bottom - innerHeight + 70)"); s.click(); pg.wait_for_timeout(200)
+        L.pruefe(pg.evaluate("(() => { const d = document.querySelector('#ah-liste details[open]'), m = d.querySelector('.mehr-liste').getBoundingClientRect(); return m.bottom <= d.getBoundingClientRect().top + 1 && m.top > document.querySelector('header.kopf').getBoundingClientRect().bottom; })()") and breit(), "Handy: Menü am unteren Rand klappt nach oben auf"); bild(pg, "4-liste-handy")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

@@ -11,6 +11,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Auswerten:** Plan → „Pläne“ mit gelesenen Nummern, BuildWatch-Datei → änderbares Blockschaltbild, Meldegruppen- und Lautsprecherverzeichnis → Vorschau zum Übernehmen, Datei der Zentrale → „Import & Zentrale“. Übernommen wird nur nach Bestätigung, bei laufendem Vorgang in dessen Entwurf. Lässt sich jederzeit nachholen.
 - **Nachträglich ändern:** Art, Anlage, Schritt und Notiz einer Datei; gilt auch auf App und Laptop.
 - „Dokumente“ eines Schritts öffnet dasselbe Fenster mit vorgewähltem Schritt.
+- **Aufklappmenüs „⋯“** öffnen am unteren Bildschirmrand nach oben und liegen nicht mehr unter der Fußleiste (`web/js/leiste.js`). **Statistik:** Spaltenköpfe zum Sortieren sind am Handy leichter zu treffen.
 - **Behoben – App:** Dateien ließen sich in der Android-App nicht öffnen, weil die Sicherheitsregel der Seite das Lesen sperrte (`web/js/anlage.js`).
 - **Zuerst den Server aktualisieren:** Ein älterer Server legt die neuen Arten als „Sonstiges“ ab.
 - Dateien: `web/js/anhaenge.js`, `web/js/anhaengeui.js`, `web/js/anhangauswertung.js` (neu), `web/js/auftrag.js`, `web/js/auftragsnav.js`, `web/js/phasen.js`, `web/js/phasenteile.js`, `web/js/speicher.js`, `web/js/planeditor.js`, `web/js/lautsprecherui.js`, `web/js/importe.js`, `web/js/importzentrale.js`, `web/js/dokumenteditor.js`, `web/js/anlage.js`, `web/js/kern.js`, `web/app.css`, `web/wiki.json`, `server.py`, `lib/kopplung.py`, `lib/partner.py`; Tests `anhaenge_test`, `server_test_anhaenge`, `browser_anhaenge`.

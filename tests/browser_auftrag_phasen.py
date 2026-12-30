@@ -33,7 +33,7 @@ try:
             r = pg.locator("#au-ablauf a .al-name").all_inner_texts()
             L.pruefe(r == ["Auftrag", "Arbeiten", "Störungseinsatz", "Errichtung (alt)", "Errichtung (alt) 2", "Inbetriebnahme", "Dokumentation", "Unterweisung", "Abschluss"],
                      "Ablaufleiste in fachlicher Reihenfolge, gleiche Phasen mit laufender Nummer", r)
-            L.pruefe(pg.locator("#au-reiter a").all_inner_texts() == ["Übersicht", "Notizen", "Pläne", "Termine"] and pg.locator("#au-reiter a.aktiv").inner_text() == "Übersicht" and pg.locator("#au-inhalt #au-anlagen").count() == 1, "Übersicht ist Startreiter", pg.locator("#au-reiter a").all_inner_texts())
+            L.pruefe(pg.locator("#au-reiter a").all_inner_texts() == ["Übersicht", "Notizen", "Anhänge", "Pläne", "Termine"] and pg.locator("#au-reiter a.aktiv").inner_text() == "Übersicht" and pg.locator("#au-inhalt #au-anlagen").count() == 1, "Übersicht ist Startreiter", pg.locator("#au-reiter a").all_inner_texts())
             pg.click('#au-reiter a[data-reiter="termine"]'); pg.wait_for_selector("#au-termine")
             L.pruefe("Errichtung (alt) 2" in pg.inner_text("#au-termine"), "Termine mit Phase", pg.inner_text("#au-termine"))
             pg.click('#au-ablauf a[data-reiter="phase-e92"]'); warte(pg, "(document.querySelector('.phasenkopf h2') || {}).innerText?.startsWith('Errichtung (alt) 2')")
