@@ -90,8 +90,11 @@ ARTEN = set(SCHREIBEN)
 ID_OK = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 FELD_OK = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")     # keine internen Felder mit „_“ am Anfang
 ENDUNGEN = {"jpg", "jpeg", "png", "gif", "webp", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv",
-            "dwg", "dxf", "zip", "msg", "eml", "odt", "ods", "rtf", "xml", "log", "mdb", "svg"}
-KATEGORIEN = ["Plan", "Feuerwehrlaufkarten", "Steuermatrix", "Brandschutzkonzept", "TAB", "Datenblatt", "Programmierung", "Prüfbericht", "Protokoll", "Foto", "Angebot", "Vertrag", "Unterschrift", "Lieferschein", "Dokumentation", "Vorlage", "Sonstiges"]
+            "dwg", "dxf", "zip", "msg", "eml", "odt", "ods", "rtf", "xml", "log", "mdb", "svg", "json"}
+KATEGORIEN = ["Plan", "Feuerwehrlaufkarten", "Steuermatrix", "Brandschutzkonzept", "TAB", "Datenblatt", "Programmierung", "Prüfbericht", "Protokoll", "Foto", "Angebot", "Vertrag", "Unterschrift", "Lieferschein", "Dokumentation", "Vorlage",
+              "Blockschaltbild", "Meldegruppenverzeichnis", "Lautsprecherverzeichnis", "Zentralendatei", "Sonstiges"]
+DATEI_META = ("titel", "rev", "datum", "notiz", "ersetzt", "gueltig", "planart",      # Angaben zu einer Datei, die der Server übernimmt
+              "ausgewertet", "ziel", "ganzerAuftrag")                               # Anhänge im Auftrag (30.12.2026)
 # feste Inhaltstypen: unter Windows liefert mimetypes je nach Registry z. B. „text/plain“ für .js – dann lädt der Browser die Module nicht
 TYPEN_WEB = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
              ".webmanifest": "application/manifest+json; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8",
@@ -3282,6 +3285,19 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(422, "Die PDF konnte nicht gelesen werden (%s)." % e)
         return self.antwort(200, {"texte": pdfwandler.pdf_texte(inhalt, [(b * 2, h * 2) for b, h in map(pdfwandler.png_groesse, bilder)])})
 
+    def datei_umhaengen(self, d, V, r, anlage, bezug):
+        """Anhang einer anderen Anlage oder einem anderen Schritt zuordnen: nur Dateien an Auftrag oder Schritt, nur im Sichtbereich des Benutzers.
+        Ein Vorgang, den der Server noch nicht kennt (offline angelegt), bleibt möglich."""
+        frei = re.compile(r"^(auftrag|vorgang):([A-Za-z0-9_\-]{1,64})$")
+        neu = frei.match(bezug)
+        if not neu or not frei.match(r["bezug"] or "") or not ID_OK.match(anlage) or anlage in ("vorlagen", "wiki"):
+            raise Fehler(400, "Diese Datei lässt sich nicht so zuordnen.")
+        if V is None:
+            return
+        v = d.execute("SELECT anlage FROM daten WHERE id=? AND art IN ('pruefung','einsatz')", (neu.group(2),)).fetchone() if neu.group(1) == "vorgang" else None
+        if anlage not in V or (v and v["anlage"] and v["anlage"] not in V):
+            raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
+
     def dateien(self, m, fid, q, ich):
         d = db()
         g = lambda k, s="": (q.get(k) or [s])[0]
@@ -3294,8 +3310,9 @@ class Handler(BaseHTTPRequestHandler):
         if m == "GET" and not fid:
             anlage, bezug = g("anlage"), g("bezug")
             anlage_frei(anlage)
-            if bezug:
-                rows = d.execute("SELECT * FROM dateien WHERE bezug=? AND weg=0 ORDER BY zeit", (bezug,)).fetchall()
+            if bezug or "bezuege" in q:       # bezuege: alle Dateien eines Auftrags samt seiner Schritte und Mängel in einer Abfrage
+                B = [bezug] if bezug else [x for x in dict.fromkeys(g("bezuege").split(",")) if x][:300]
+                rows = d.execute("SELECT * FROM dateien WHERE bezug IN (%s) AND weg=0 ORDER BY zeit" % ",".join("?" * len(B)), B).fetchall() if B else []
                 rows = [r for r in rows if V is None or r["anlage"] in allgemein or r["anlage"] in V]
             else:
                 rows = d.execute("SELECT * FROM dateien WHERE anlage=? AND weg=0 ORDER BY zeit DESC LIMIT 2000", (anlage,)).fetchall()
@@ -3332,7 +3349,7 @@ class Handler(BaseHTTPRequestHandler):
             datei_schreiben(datei_pfad(nid), inhalt)
             K.zustand["dateien"] = True
             kat = g("kat") if g("kat") in KATEGORIEN else "Sonstiges"
-            meta = {k: str(v)[:300] if not isinstance(v, bool) else v for k, v in meta.items() if k in ("titel", "rev", "datum", "notiz", "ersetzt", "gueltig", "planart")}
+            meta = {k: str(v)[:300] if not isinstance(v, bool) else v for k, v in meta.items() if k in DATEI_META}
             meta.update(plan)
             d.execute("INSERT INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit,meta) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                       (nid, g("anlage")[:64], name, endung, kat, g("bezug")[:120], len(inhalt), hashlib.sha256(inhalt).hexdigest(), ich["name"], jetzt(), json.dumps(meta, ensure_ascii=False)))
@@ -3370,8 +3387,17 @@ class Handler(BaseHTTPRequestHandler):
                     am[k] = str(x[k])[:300]
             if "gueltig" in x:
                 am["gueltig"] = bool(x["gueltig"])
+            for k in ("ausgewertet", "ziel"):
+                if k in x:
+                    am[k] = str(x[k] or "")[:300]
+            if "ganzerAuftrag" in x:
+                am["ganzerAuftrag"] = bool(x["ganzerAuftrag"])
             kat = x.get("kat") if x.get("kat") in KATEGORIEN else r["kat"]
-            d.execute("UPDATE dateien SET meta=?, kat=? WHERE id=?", (json.dumps(am, ensure_ascii=False), kat, fid))
+            anlage, bezug = str(x.get("anlage", r["anlage"]) or "")[:64], str(x.get("bezug", r["bezug"]) or "")[:120]
+            if (anlage, bezug) != (r["anlage"] or "", r["bezug"] or ""):
+                self.datei_umhaengen(d, V, r, anlage, bezug)
+                am["zugeordnet"] = jetzt() + " " + uuid.uuid4().hex[:6]        # eindeutig; die Angaben ändern sich mit: Geräte erkennen das Umhängen am Fingerabdruck (kopplung.datei_fp)
+            d.execute("UPDATE dateien SET meta=?, kat=?, anlage=?, bezug=? WHERE id=?", (json.dumps(am, ensure_ascii=False), kat, anlage, bezug, fid))
             return self.antwort(200, {"ok": True})
         if m == "DELETE":
             self.darf(ich, 1)

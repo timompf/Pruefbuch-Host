@@ -1856,19 +1856,22 @@ def dateien_abgleichen(bt=False):
         else:
             lf, sf = datei_fp(r), stand.get(fid)
             if lf != hf and (hf != sf or lf == sf):        # am Server geändert (bei beidseitiger Änderung gilt der Server)
-                d.execute("UPDATE dateien SET kat=?, meta=?, weg=?, weg_am=? WHERE id=?", (f.get("kat"), f.get("meta"), 1 if f.get("weg") else 0, f.get("weg_am"), fid))
+                d.execute("UPDATE dateien SET kat=?, anlage=?, bezug=?, meta=?, weg=?, weg_am=? WHERE id=?",
+                          (f.get("kat"), f.get("anlage"), f.get("bezug"), f.get("meta"), 1 if f.get("weg") else 0, f.get("weg_am"), fid))
             elif lf != hf:                                   # am Gerät geändert
                 try:
                     if r["weg"] and not f.get("weg"):
                         anfrage("DELETE", "/api/dateien/" + quote(fid))
                     elif not r["weg"]:
                         am = S._json(r["meta"], {})
-                        anfrage("PUT", "/api/dateien/" + quote(fid), dict({k: am[k] for k in ("titel", "rev", "datum", "notiz", "planart", "gueltig") if k in am}, kat=r["kat"]))
+                        anfrage("PUT", "/api/dateien/" + quote(fid), dict({k: am[k] for k in ("titel", "rev", "datum", "notiz", "planart", "gueltig", "ausgewertet", "ziel", "ganzerAuftrag") if k in am}, kat=r["kat"],
+                                                                              **({"anlage": r["anlage"] or "", "bezug": r["bezug"] or ""} if am.get("zugeordnet") else {})))
                     hf = lf
                 except HostFehler as e:
                     if e.code not in (400, 403, 404):
                         raise
-                    d.execute("UPDATE dateien SET kat=?, meta=?, weg=?, weg_am=? WHERE id=?", (f.get("kat"), f.get("meta"), 1 if f.get("weg") else 0, f.get("weg_am"), fid))
+                    d.execute("UPDATE dateien SET kat=?, anlage=?, bezug=?, meta=?, weg=?, weg_am=? WHERE id=?",
+                              (f.get("kat"), f.get("anlage"), f.get("bezug"), f.get("meta"), 1 if f.get("weg") else 0, f.get("weg_am"), fid))
             setz(fid, hf)
         if bt:
             grenze = BT_DATEI_MAX

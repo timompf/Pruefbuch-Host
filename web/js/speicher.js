@@ -518,13 +518,19 @@ async function hochladen() {
   const mobil = !S.geraet && gemessen(navigator.connection), regel = dateiregel();
   for (const f of l) {
     if (mobil && !dateiErlaubt(regel, true, Date.now() - (f.zeit || 0))) { S.wlanWartet++; continue; }   // wartet auf WLAN
+    const jetzt = await req(tx('warteschlange').get(f.id)); if (!jetzt) continue;   // inzwischen entfernt
+    Object.assign(f, jetzt); let ok = true;                                         // inzwischen geänderte Angaben (Anhänge im Auftrag)
     const q = new URLSearchParams({ id: f.id, anlage: f.anlage || '', name: f.name, kat: f.kat, bezug: f.bezug || '', ...(f.meta ? { meta: JSON.stringify(f.meta) } : {}) });
     try { await api('dateien?' + q, { methode: 'POST', roh: f.blob, kopf: { 'Content-Type': 'application/octet-stream' } }); }
     catch (e) {   // endgültig abgelehnt (Dateityp, Größe, Berechtigung): aus der Warteschlange nehmen, sonst blockiert sie alle weiteren
       if (![400, 403, 413, 422].includes(e.code)) throw e;
-      toast(`Datei „${f.name}“ wurde nicht übernommen: ${e.message}`, 'fehler');
+      toast(`Datei „${f.name}“ wurde nicht übernommen: ${e.message}`, 'fehler'); ok = false;
     }
-    await req(tx('warteschlange', 'readwrite').delete(f.id));
+    for (;;) {   // während des Hochladens geändert: Angaben nachreichen; prüfen und entfernen in einem Zug, sonst ginge eine Änderung dazwischen verloren
+      const st = tx('warteschlange', 'readwrite'), nach = await req(st.get(f.id));
+      if (!ok || !nach || nach.stand === f.stand) { if (nach) await req(st.delete(f.id)); break; }
+      await api('dateien/' + encodeURIComponent(f.id), { methode: 'PUT', daten: { anlage: nach.anlage, bezug: nach.bezug, kat: nach.kat, ...(nach.meta || {}) } }); f.stand = nach.stand;
+    }
     S.warte--;
   }
 }
@@ -535,4 +541,15 @@ export async function dateiUrl(id) {
   const blob = w ? w.blob : await api('dateien/' + encodeURIComponent(id), { antwort: 'blob' });
   const u = URL.createObjectURL(blob); urls.set(id, u); return u;
 }
+/** Alle Dateien zu mehreren Bezügen (Auftrag, seine Schritte und Mängel) in einer Abfrage */
+export const dateienZu = bezuege => api('dateien?' + new URLSearchParams({ bezuege: bezuege.join(',') }));
+/** Angaben einer Datei ändern: { anlage, bezug, kat, … } – auch solange sie noch auf das Hochladen wartet */
+export async function dateiAngaben(id, x) {
+  const st = tx('warteschlange', 'readwrite'), w = await req(st.get(id));
+  if (!w) return api('dateien/' + encodeURIComponent(id), { methode: 'PUT', daten: x });
+  const { anlage = w.anlage, bezug = w.bezug, kat = w.kat, ...meta } = x;
+  await req(st.put({ ...w, anlage, bezug, kat, meta: { ...(w.meta || {}), ...meta }, stand: (w.stand || 0) + 1 }));
+}
+/** Datei aus der Warteschlange nehmen (noch nicht hochgeladen) */
+export async function warteschlangeWeg(id) { await req(tx('warteschlange', 'readwrite').delete(id)); S.warte = Math.max(0, S.warte - 1); melden(); }
 export const dateienListe = (anlage, bezug) => api('dateien?' + new URLSearchParams(bezug ? { bezug } : { anlage }));

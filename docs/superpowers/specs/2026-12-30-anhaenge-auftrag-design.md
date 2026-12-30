@@ -1,6 +1,6 @@
 # Anhänge zentral im Auftrag – Entwurf (30.12.2026)
 
-Stand: Entwurf, Freigabe durch den Auftraggeber offen. Bilder liegen beim Auftraggeber (nicht im Repository).
+Stand: freigegeben vom Auftraggeber am 30.12.2026 (Weg 1, eigener Punkt „Anhänge“). Plan: `docs/superpowers/plans/2026-12-30-anhaenge-auftrag-plan.md`. Bilder liegen beim Auftraggeber (nicht im Repository).
 
 ## Wunsch
 Ein zentraler Punkt im Auftrag, an dem Anhänge hochgeladen werden. Direkt dabei wird entschieden: zu welcher Anlage der Anhang gehört, welcher Dokumententyp er ist (Blockschaltbild, Plan, Verzeichnis, Foto …) und ob er ausgewertet wird.
