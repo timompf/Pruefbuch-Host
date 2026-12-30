@@ -1,6 +1,6 @@
 # BMA Servicebuch als Server im Container. Starten: docker compose up -d --build   (Anleitung: docker/LIESMICH.md)
 # Grundabbild mit Prüfsumme (python:3.12-slim, Stand 30.12.2026); neue Stände schlägt Dependabot vor (.github/dependabot.yml)
-FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 # openssl erzeugt das Zertifikat für https, Chromium wandelt Protokolle für den Mail-Versand in PDF, Ghostscript verkleinert und liest Pläne
 RUN apt-get update \
  && apt-get install -y --no-install-recommends chromium fonts-dejavu-core ghostscript openssl \
