@@ -1,6 +1,6 @@
-# Entwurf: Importierte Melder direkt in die Inbetriebnahme holen (30.12.2026)
+# Entwurf: Importierte Melder, Geräte und Steuerungen direkt in die Inbetriebnahme holen (30.12.2026)
 
-**Stand: Vorschlag, noch nicht freigegeben. Es ist nichts umgesetzt.**
+**Stand: von Timon am 30.12.2026 entschieden** (im Import wählen; Bestand bleibt draußen). Plan: `docs/superpowers/plans/2026-12-30-ibn-import-neue-melder.md`.
 
 Auftrag Timon, 30.12.2026: „Wenn ich in einer Inbetriebnahme Melder importiere, sollen diese direkt in die Inbetriebnahme geholt werden. Allerdings will ich sie dann nicht als getauscht kennzeichnen müssen, da sie dann neu sind. (Abgleich über Melderalter, wenn vorhanden)“
 
@@ -21,17 +21,18 @@ Auftrag Timon, 30.12.2026: „Wenn ich in einer Inbetriebnahme Melder importiere
 | Eigene Tabelle (Excel, CSV) | ja, mit Spalte „Melderalter“ | nein |
 | Hekatron DataCenter, Hertek, Esser-Ausdrucke | nein | nein |
 
-## Regeln (Vorschlag)
+## Regeln für Melder
 Die erste zutreffende Zeile gilt.
 
 | Fall | Ergebnis |
 |---|---|
 | Nummer gab es noch nicht | neu |
+| Nummer kam erst nach Beginn des Auftrags durch einen Import an die Anlage | neu |
 | Seriennummer in der Datei und in der Anlage bekannt | andere Nummer: neu, gleiche Nummer: Bestand |
 | Datei nennt ein Alter, das mehr als 12 Monate jünger ist als das bekannte | neu |
 | Datei nennt ein Alter, bisher war keines bekannt | neu, wenn der Melder höchstens 12 Monate vor Beginn der Inbetriebnahme datiert, sonst Bestand |
 | Alter gleich, älter oder höchstens 12 Monate jünger | Bestand |
-| Weder Alter noch Seriennummer vergleichbar | **offen, siehe unten** |
+| Weder Alter noch Seriennummer vergleichbar | Bestand, im Import von Hand als neu wählbar |
 
 - **Seriennummer:** Zusatz von mir zu deinem Auftrag, weil das Alter in der Teilnehmerdaten.XML fehlt. Der Vergleich geht erst, wenn schon ein früherer Import die Nummern in die Anlage gebracht hat.
 - **Warum 12 Monate:** Hekatron nennt die Betriebszeit teils nur in ganzen Jahren. Zwei Auslesungen desselben Melders können dadurch fast ein Jahr auseinanderliegen.
@@ -41,21 +42,34 @@ Die erste zutreffende Zeile gilt.
 - Im Vorgang **Meldertausch** gilt dieselbe Erkennung, die Melder heißen dort weiter „getauscht“. Die **Anlagenänderung** prüft keine Melder und bleibt unverändert.
 - Übernommen wird wie bisher erst mit „In den Entwurf übernehmen“, in die Anlage erst beim Abschluss.
 
-## Offen: Melder ohne Vergleich
-Das betrifft Dateien ohne Alter und ohne Seriennummer und den ersten Import einer Teilnehmerdaten.XML. Die Datei enthält meist die ganze Anlage, nicht nur die neuen Melder.
-1. **Im Importfenster wählen (Vorschlag):** Vorgewählt ist „neu, in die Inbetriebnahme holen“, umschaltbar auf „bleiben Bestand“.
-2. **Immer neu:** kein Klick, bei einer Erweiterung steht aber die ganze Anlage im Prüfumfang.
-3. **Immer Bestand:** wie heute, neue Melder an alter Stelle holst du von Hand.
+## Entscheidung Timon, 30.12.2026
+„A, außerdem kann mit bereits vorhandenen (vor Beginn des Auftrages) meldern abgeglichen werden. Was im bestand vorhanden ist, muss nicht in die Inbetriebnahmen, außer es wird manuell ausgewählt. Was beim import neu dazu kommt soll wahrscheinlich in die Inbetriebnahme. Das gilt genau so für andere Geräte und Steuerungen, etc.“
 
-## Ansätze für die Umsetzung
-1. **Melder als „neu“ mit Vermerk „ersetzt“ (Vorschlag):** erscheint als neu, das Programm kennt trotzdem die alte Stelle und kann zurücksetzen.
-2. **Automatisch „getauscht“ setzen:** weniger Umbau, widerspricht aber dem Auftrag, denn die Melder wären weiter als getauscht gekennzeichnet.
-3. **Alten Melder löschen, neuen anlegen:** Einbauort und Lage im Plan gingen verloren.
+- **Bestand** ist, was es vor Beginn des Auftrags gab. Beginn: erster Eintrag im Verlauf des Auftrags, sonst sein Datum. Grundlage sind die gemerkten Stände der letzten drei Importe an der Anlage (`imp_*`); ohne gemerkten Stand gilt der heutige Bestand.
+- **Melder ohne Vergleich** bleiben Bestand. Im Importfenster holt ein Haken je Meldegruppe oder für alle die übrigen Melder als neu.
+
+## Netzteile, Steuerungen und die übrigen Listen mit Prüfpunkten
+| Eintrag | Prüfpunkte der Inbetriebnahme |
+|---|---|
+| im Vorgang neu angelegt oder importiert | ja |
+| nach Beginn des Auftrags durch einen Import an die Anlage gekommen | ja |
+| Bestand, im Vorgang von Hand geändert | ja |
+| Bestand, vom Import nur ergänzt | nein |
+| Bestand, von Hand geholt | ja |
+| schon beantwortete Prüfpunkte | ja, immer |
+| übriger Bestand | nein, steht darunter mit „In die Inbetriebnahme holen“ |
+
+- Gespeichert wird je Eintrag ein Feld `ih_<liste>_<id>` (true geholt, false zurück in den Bestand).
+- Das Protokoll nennt dieselben Einträge. Schon abgeschlossene Inbetriebnahmen und ihre Revisionen behalten ihren vollen Umfang; neue tragen beim Abschluss `umfang: 1`.
+- Die Geräteliste hat keine eigenen Prüfpunkte je Gerät. Neue Geräte stehen dort wie bisher als „neu“, vorhandene als „Bestand“.
+
+## Gewählter Ansatz
+**Melder als „neu“ mit Vermerk `ersetzt`:** erscheint als neu, das Programm kennt die alte Stelle und kann zurücksetzen. Verworfen: automatisch „getauscht“ (widerspricht dem Auftrag); alten Melder löschen und neu anlegen (Einbauort und Planlage gingen verloren).
 
 ## Vorschau im Importfenster
 ```
-12 neu (davon 8 an bekannter Stelle, laut Alter oder Seriennummer)  ·  140 Bestand  ·  0 entfällt
+12 neu (8 davon an bekannter Stelle)  ·  140 Bestand  ·  0 entfällt
+[ ] 30 Melder ohne Vergleich (kein Alter, keine Seriennummer) als neu in die Inbetriebnahme holen
 
-30 Melder ohne Vergleich
-(•) neu, in die Inbetriebnahme holen   ( ) bleiben Bestand
+MG 4   …   2 neu erkannt · [ ] 6 weitere als neu holen
 ```
