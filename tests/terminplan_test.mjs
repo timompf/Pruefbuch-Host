@@ -66,4 +66,12 @@ t('mehrere Arten: Wartung führt, nichts doppelt, Text', () => {
   assert.equal(T.artText({ art: 'Wartung', weitereArten: ['Inbetriebnahme'] }), 'Wartung, Inbetriebnahme'); assert.equal(T.artText({ titel: 'Schulung X' }), 'Schulung X'); assert.deepEqual(T.artenVon({}), []);
   assert.deepEqual(T.artenVon({ art: 'Montage', weitereArten: 'kaputt' }), ['Montage']);
 });
+t('verschieben: Dauer bleibt, Tagesänderungen entfallen, unpassendes Ende wird leer', () => {
+  const m = { datum: '2027-01-21', bisDatum: '2027-01-26', tage: 'arbeit', zeit: '08:00', bis: '12:00', tg_20270122: { frei: true } };
+  assert.deepEqual(P.verschieben(m, '2027-01-14', '08:00'), { datum: '2027-01-14', bisDatum: '2027-01-19', tg_20270122: null });
+  assert.deepEqual(P.verschieben(m, '2027-01-21', '14:00'), { zeit: '14:00', bis: '' });
+  assert.deepEqual(P.verschieben(m, '2027-01-21', '08:00'), {});
+  assert.deepEqual(P.verschieben({ datum: '2027-01-21', zeit: '' }, '2027-01-22', '09:00'), { datum: '2027-01-22', zeit: '09:00' });
+});
+t('zu langer Zeitraum: Meldung statt stillem Kürzen', () => assert.throws(() => P.planFelder({ datum: '2027-01-04', bisDatum: '2031-01-20', tage: 'arbeit' }, E), /drei Jahre/));
 console.log(`terminplan: ${n} Prüfungen in Ordnung`);

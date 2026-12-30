@@ -50,7 +50,8 @@ export async function terminDialog(t = null, vor = {}) {
       const Z = T.werte(d), z = Z.felder;
       const felderT0 = { auftrag: auId || '', techniker: x.techniker || '' };
       if (!F.darfTermin(felderT0) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen oder zu einem Auftrag, für den du zuständig bist). Einstellungen › Benutzer & Rechte › Rechte.');
-      const felderT = { auftrag: auId || '', vorgang: x.vorgang || '', anlage: x.anlage || AN[0] || '', ...z, techniker: x.techniker || '', notiz: x.notiz || '', jahr: jahrVon(z.datum), quartal: quartalVon(z.datum) };
+      const felderT = { auftrag: auId || '', vorgang: x.vorgang || '', anlage: x.anlage || AN[0] || '', ...z, techniker: x.techniker || '', notiz: x.notiz || '', jahr: jahrVon(z.datum), quartal: quartalVon(z.datum),
+        ...(t?.folge && t.folge !== t.id && t.quartal && F.terminMitQuartal(z.art) ? { jahr: t.jahr, quartal: t.quartal } : {}) };      // Folgetermin einer Prüfung: gehört weiter zum Quartal des ersten Termins
       if (t) {
         if (!t.serie) { id = terminSpeichern(t, { ...felderT, erledigt: !!x.erledigt }, Z.folgen); return 'ok'; }
         if (Object.entries(felderT).every(([k, v]) => String(t[k] ?? '') === String(v ?? ''))) { speichere('termin', t.id, { erledigt: !!x.erledigt }); id = t.id; return 'ok'; }   // nur „erledigt“ geändert: ohne Rückfrage, nur dieser Termin

@@ -14,8 +14,9 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Pflicht und optional** sind in den Termin-Fenstern an jedem Feld gekennzeichnet.
 - **Laufende Termine** gelten bis zu ihrem letzten Tag als kommend: in Kalender, Listen, „Mein Bereich“, Auftrag, Kunde, Objekt und Anlage, bei fälligen Wartungen und bei den Anlagen, die ein Gerät bekommt.
 - Der gewählte Knopf der Umschalter („nach Datum“, „nach Schritt“) ist jetzt hervorgehoben.
+- **Alle Geräte aktualisieren:** Ältere App-Stände kennen den letzten Tag an der Anlage und im Auftrag nicht. Wird ein mehrtägiger Termin dort verlegt, bleibt der letzte Tag stehen.
 - Anleitung „Termine planen“ (Link „Hilfe“ im Fenster).
-- Dateien: `web/js/terminplan.js` (neu), `web/js/terminzeit.js` (neu), `web/js/terminarten.js`, `web/js/fach.js`, `web/js/angaben.js`, `web/js/app.js`, `web/js/termine.js`, `web/js/listen.js`, `web/js/meinbereich.js`, `web/js/meinliste.js`, `web/js/anlage.js`, `web/js/objekt.js`, `web/js/kunde.js`, `web/js/auftrag.js`, `web/js/auftragsblatt.js`, `web/js/phasenteile.js`, `web/js/kern.js`, `server.py`, `web/app.css`, `web/sw.js`, `web/wiki.json`.
+- Dateien: `web/js/terminplan.js` (neu), `web/js/terminzeit.js` (neu), `web/js/terminarten.js`, `web/js/fach.js`, `web/js/angaben.js`, `web/js/app.js`, `web/js/termine.js`, `web/js/listen.js`, `web/js/meinbereich.js`, `web/js/meinliste.js`, `web/js/anlage.js`, `web/js/objekt.js`, `web/js/kunde.js`, `web/js/auftrag.js`, `web/js/auftragsblatt.js`, `web/js/phasenteile.js`, `web/js/einsatz.js`, `web/js/kern.js`, `server.py`, `web/app.css`, `web/sw.js`, `web/wiki.json`.
 
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 

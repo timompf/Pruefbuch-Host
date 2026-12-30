@@ -63,6 +63,7 @@ export function planFelder(t, E) {
   if (!t.datum || !mehrtaegig(t)) return eins(t.datum || '', t.zeit, t.bis);
   if (!t.tage) return { ...leer, datum: t.datum, bisDatum: t.bisDatum, tage: '', zeit: t.zeit || '', bis: t.bis || '' };
   const L = tagesplan(t, E), an = L.filter(x => x.an);
+  if (L.at(-1).tag < t.bisDatum) throw new Error('Ein Termin kann höchstens drei Jahre dauern.');
   if (!an.length) throw new Error('Bitte mindestens einen Tag wählen.');
   for (const x of an) { const e = zeitraumFehler(x.von, x.bis); if (e) throw new Error(`${tagKurz(x.tag)}: ${e}`); }
   const von = an[0].tag, bis = an.at(-1).tag;
@@ -72,6 +73,17 @@ export function planFelder(t, E) {
   return { ...leer, ...tg, datum: von, bisDatum: bis, tage: t.tage, zeit: t.zeit || '', bis: t.bis || '' };
 }
 
+/** Neuer Beginn aus einem Formular, das nur Tag und Uhrzeit kennt → geänderte Felder: Die Dauer bleibt, Abweichungen einzelner Tage entfallen, ein Ende vor dem Beginn wird leer */
+export function verschieben(t, datum, zeit) {
+  const f = {};
+  if (datum !== t.datum) {
+    f.datum = datum;
+    if (mehrtaegig(t)) f.bisDatum = plusTage(datum, Math.round((Date.parse(t.bisDatum) - Date.parse(t.datum)) / 864e5));
+    for (const k of Object.keys(t)) if (TG.test(k) && t[k]) f[k] = null;
+  }
+  if ((zeit || '') !== (t.zeit || '')) { f.zeit = zeit || ''; if (t.bis && zeitraumFehler(f.zeit, t.bis)) f.bis = ''; }
+  return f;
+}
 /** Andere offene Termine desselben Technikers, die sich an diesem Tag überschneiden → [{ t, von, bis }]. Ohne Uhrzeit zählt nur eine Abwesenheit; ohne Ende zählt der Beginn */
 export function belegt(termine, { techniker, id = '', tag, von = '', bis = '' }, E, schl = x => x) {
   const ich = techniker && schl(techniker); if (!ich) return [];

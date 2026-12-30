@@ -30,7 +30,7 @@ export function amNaechstenTag(t, E = arbeitsEinstellung()) {
 /** Offene Termine ab heute, der nächste zuerst; mehrtägige stehen an ihrem nächsten Tag */
 export function kommende(filter) {
   const E = arbeitsEinstellung(), s = t => t.datum + (t.zeit || '');
-  return liste('termin', t => t.datum && !t.erledigt && letzterTag(t) >= heute() && filter(t)).map(t => amNaechstenTag(t, E)).sort((x, y) => s(x).localeCompare(s(y)));
+  return liste('termin', t => t.datum && !t.erledigt && letzterTag(t) >= heute() && filter(t)).map(t => amNaechstenTag(t, E)).filter(t => t.datum >= heute()).sort((x, y) => s(x).localeCompare(s(y)));
 }
 /** „heute 08:00–12:00“ für einen Termin aus kommende() */
 export const terminKurz = t => `${t.datum === heute() ? 'heute' : de(t.datum)}${t.zeit ? ' ' + zeitBereich(t.zeit, t.bis) : ''}`;

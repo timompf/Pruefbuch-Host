@@ -925,7 +925,7 @@ function vorgaengeAnsicht(el, unter, fall = '') {
   const TECH = [...new Set([...F.techniker(), ...liste('auftrag', x => !x.zusammengefuehrt).flatMap(x => ZW.alle(x))].filter(Boolean))].sort(sortDe);
   /** Nächster offener Termin je Auftrag (für alle sichtbaren Zeilen in einem Durchgang) */
   const TERMIN = new Map(); for (const x of kommende(x => x.auftrag)) if (!TERMIN.has(x.auftrag)) TERMIN.set(x.auftrag, x);
-  const terminText = x => { const m = TERMIN.get(x.id); return m ? terminKurz(m) : ''; };
+  const terminText = x => { const m = TERMIN.get(x.id); return m ? esc(terminKurz(m)) : ''; };
   const fristText = x => x.frist ? `<span class="${x.frist < heute() && !F.auftragFertig(x) ? 'fehler' : ''}">${de(x.frist)}</span>` : '';
   const kundeOrt = (x, a) => [...new Set([F.auftragskundeVon(x)?.name, F.objektVon(a)?.name])].filter(Boolean).join(' · ') || (a ? F.anlageTitel(a) : '');
   /** „Steht bei“: Punkte aller Schritte und der Schritt, an dem gearbeitet wird; er führt gleich dorthin */

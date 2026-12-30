@@ -102,6 +102,13 @@ try:
             gehe("/auftrag/auM/termine", "#au-termine"); L.pruefe(pg.locator('#te-g0 tr[data-termin]').count() == 2, "Auftrag: laufender Termin zählt als kommend", pg.inner_text("#au-termine"))
             for h in ("/termine", "/anlage/a1/termine"): gehe(h, "table.k-termin"); m = pg.inner_text("table.k-termin"); L.pruefe("Termin 1 von 2" in m and "07:00–15:00" in m and "Montage, Unterweisung" in m, h + ": von–bis, Arten, Folgemarke", m)
             pg.evaluate("import('./js/speicher.js').then(S => S.loesche('folgt'))"); gehe("/anlage/a1/termine", "table.k-termin"); pg.reload(); pg.wait_for_selector("table.k-termin"); L.pruefe("Termin 1 von" not in pg.inner_text('table.k-termin tr:has-text("Unterweisung")'), "letzter Folgetermin gelöscht: keine Marke", pg.inner_text("table.k-termin"))
+        with abschnitt(pg, "Folgetermin einer Wartung, Anforderung im Einsatz"):
+            for i, d in (("q1", "2027-03-25"), ("q2", "2027-04-08")): speichere(pg, "termin", i, {"anlage": "a1", "auftrag": "auM", "art": "Wartung", "datum": d, "jahr": 2027, "quartal": 1, "folge": "q1", "techniker": "Ada Admin", "erledigt": False})
+            auf(pg, ["A.teBearb", {"id": "q2"}]); fuell(pg, notiz="x"); ok(pg); weg(pg); x = hol(pg, "q2"); L.pruefe(x["quartal"] == 1 and x["notiz"] == "x", "Folgetermin behält das Quartal der Wartung", x)
+            speichere(pg, "termin", "tf", {"anlage": "a1", "vorgang": "eA", "art": "Wartung", "weitereArten": ["Montage"], "datum": "2027-01-21", "bisDatum": "2027-01-26", "tage": "arbeit", "zeit": "08:00", "bis": "12:00", "jahr": 2027, "quartal": 1, "techniker": "Ada Admin", "erledigt": False})
+            speichere(pg, "einsatz", "eA", {"anlage": "a1", "art": "instandsetzung", "status": "offen", "techniker": "Ada Admin", "datum": "2027-01-10", "anforderungen": [{"t": "Aufzug", "art": "Anforderung", "status": "offen", "termin": "2027-01-14", "zeit": "08:00", "terminId": "tf"}]})
+            pg.goto(U.host + "/#/einsatz/eA"); pg.wait_for_timeout(500); auf(pg, ["A.esAfBearb", {"i": "0"}]); L.pruefe(pg.input_value(D + '[data-k="termin"]') == "2027-01-21", "Anforderung zeigt den verlegten Termin"); ok(pg); weg(pg); x = hol(pg, "tf")
+            L.pruefe((x["datum"], x["bisDatum"], x["bis"], x["art"], x["weitereArten"]) == ("2027-01-21", "2027-01-26", "12:00", "Wartung", ["Montage"]), "Anforderung speichern lässt Zeitraum und Arten stehen", x)
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

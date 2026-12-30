@@ -306,7 +306,7 @@ function weiterKarte(au, P, KE, T) {
   }
   const p = s.vorgang ? P.find(x => x.id === s.vorgang) : null, a = p && hol(p.anlage), t = p ? T.find(x => x.vorgang === p.id) : T.find(x => !x.vorgang), v = p && hol(p.id), pp = v && a && s.art === 'ibn' && v.status === 'laufend' ? IB.punkteStand(v, a) : null;
   const info = [a ? esc(F.anlageTitel(a, true)) : '', pp && pp.offen ? MZ(pp.offen, 'Prüfpunkt offen', 'Prüfpunkte offen') : ''].filter(Boolean).join(' · ');
-  return `<div class="karte au-weiter" id="au-weiter"><div><small>Als Nächstes${t ? ' · ' + terminKurz(t) : ''}</small><b>${esc(s.name)}</b>${info ? `<small>${info}</small>` : ''}</div><a class="b primaer" href="${basis}${esc(AN.schrittZiel(s))}">${['laeuft', 'pausiert'].includes(s.stand) ? 'Weiterarbeiten' : 'Öffnen'}</a></div>`;
+  return `<div class="karte au-weiter" id="au-weiter"><div><small>Als Nächstes${t ? ' · ' + esc(terminKurz(t)) : ''}</small><b>${esc(s.name)}</b>${info ? `<small>${info}</small>` : ''}</div><a class="b primaer" href="${basis}${esc(AN.schrittZiel(s))}">${['laeuft', 'pausiert'].includes(s.stand) ? 'Weiterarbeiten' : 'Öffnen'}</a></div>`;
 }
 /** Kachel der Übersicht: Zahl, Bezeichnung, Zusatz (rot, wenn etwas drängt) */
 const kachel = (k, zahl, name, zusatz, href, rot) => `<a class="kz${zahl === '0' || zahl === 0 ? ' null' : ''}" data-k="${k}" href="${esc(href)}"><b>${esc(zahl)}</b> <span>${esc(name)}</span>${zusatz ? ` <small class="${rot ? 'fehler' : 'mut'}">${esc(zusatz)}</small>` : ''}</a>`;
@@ -328,7 +328,7 @@ function uebersicht(c, au, P, AB) {
     const p = s.vorgang && s.stand !== 'fehlt' ? P.find(x => x.id === s.vorgang) : null, sch = au['sch_' + s.id] || {}, an = hol(p ? p.anlage : sch.anlage || (OHNE.includes(s.art) ? '' : au.anlage));
     const t = p ? T.find(x => x.vorgang === p.id) : s.art === 'arbeiten' ? T.find(x => !x.vorgang) : null, nA = p ? AU.filter(x => x.vorgang === p.id).length : s.art === 'arbeiten' ? AU.filter(x => !x.vorgang).length : 0;
     const nM = p ? MO.filter(m => m.vorgang === p.id || m.pruefung === p.id).length : 0, nN = s.art === 'arbeiten' ? OB_.length : 0, nP = s.art === 'abschluss' && !F.auftragFertig(au) ? AA.prueflisteVon(au, KE, P).filter(x => !x.ok).length : 0;
-    const offen = [nA ? MZ(nA, 'Aufgabe', 'Aufgaben') : '', nM ? `<span class="fehler">${MZ(nM, 'Mangel', 'Mängel')}</span>` : '', nN ? MZ(nN, 'Nachweis', 'Nachweise') : '', nP ? MZ(nP, 'Punkt', 'Punkte') : ''].filter(Boolean).join(' · '), datum = t ? terminKurz(t) : p?.datum ? de(p.datum) : '';
+    const offen = [nA ? MZ(nA, 'Aufgabe', 'Aufgaben') : '', nM ? `<span class="fehler">${MZ(nM, 'Mangel', 'Mängel')}</span>` : '', nN ? MZ(nN, 'Nachweis', 'Nachweise') : '', nP ? MZ(nP, 'Punkt', 'Punkte') : ''].filter(Boolean).join(' · '), datum = t ? esc(terminKurz(t)) : p?.datum ? de(p.datum) : '';
     return `<tr data-schritt="${esc(s.id)}" data-anlage="${esc(an?.id || '')}"${jetzt && s.id === jetzt.id ? ' class="jetzt"' : ''}><td><a href="${basis}/${esc(AN.schrittZiel(s))}"${p ? ` data-vg="${esc(p.id)}"` : ''}>${esc(s.name)}</a>${p?.titel && ![s.name, PH.PHASENARTEN[p.art]].includes(p.titel) ? ` <small class="mut">${esc(p.titel)}</small>` : ''}</td>${mitAnlage ? `<td class="${an ? '' : 'leerwert'}">${an ? esc(F.anlageTitel(an, true)) : '–'}</td>` : ''}<td>${schrittMarke(s, p)}</td><td class="${datum ? '' : 'leerwert'}">${datum || '–'}</td><td class="${offen ? '' : 'leerwert'}">${offen || '–'}</td></tr>`;
   };
   const anlagenKarte = AB.anlagenKarte(au.id), mehrere = AL_.length > 1;
