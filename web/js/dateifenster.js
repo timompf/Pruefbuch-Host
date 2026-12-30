@@ -1,14 +1,14 @@
 // BMA Servicebuch – Dateien ansehen (30.12.2026): Bilder in einem Fenster mit Zoom (zoomflaeche.js), alles andere im passenden Programm.
 // In der App lädt die Hülle keine zweite Seite: Dort geht der Inhalt an Android, das ihn ablegt und öffnet.
 import { $, esc, dialog, toast, blobB64 } from './kern.js';
-import { dateiUrl, warteschlange, api } from './speicher.js';
+import { dateiUrl, dateiBlob } from './speicher.js';
 import { zoomFlaeche, leiste } from './zoomflaeche.js';
 import { bildLaden } from './bildladen.js';
 import { hinweis, grundAus } from './ladehinweis.js';
 
 const BILD = /\.(jpe?g|png|gif|webp|bmp|avif)$/i, ENDUNG = /\.(pdf|jpe?g|png|gif|webp|bmp|avif|svg|docx?|xlsx?|pptx?|txt|csv|dwg|dxf|zip|msg|eml|od[ts]|rtf|xml|log|mdb)$/i, IM_TAB = /\.(pdf|jpe?g|png|gif|webp|txt)$/i;
 /** Inhalt der Datei; nicht über fetch(dateiUrl), das sperrt die Sicherheitsregel der Seite (connect-src) */
-const inhalt = async id => (await warteschlange()).find(f => f.id === id)?.blob || api('dateien/' + encodeURIComponent(id), { antwort: 'blob' });
+const inhalt = dateiBlob;
 const istBild = async u => { const b = new Image(); b.src = u; try { await b.decode(); return true; } catch { return false; } };
 
 /** Bild im Fenster: ganz zu sehen, zoomen und bewegen wie der Plan. Solange es lädt oder fehlt, steht dort der Hinweis. → 'kaputt', wenn die Datei kein Bild ist */

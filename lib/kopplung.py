@@ -1315,7 +1315,7 @@ def merken(d, aend):
 
 
 def nachreichen(d, aend):
-    """Neuen Eintrag, den schon das Gerät ablehnt, dem Server vorlegen: Er nimmt ihn an (Rechte inzwischen geändert) oder hebt ihn unter Konflikte auf.
+    """Eintrag bzw. Änderung, die schon das Gerät ablehnt, dem Server vorlegen: Er nimmt ihn an (Rechte inzwischen geändert) oder hebt ihn unter Konflikte auf.
     Nicht ins Tagebuch für den Partner: dort gälte er als angenommen. → vorgemerkt?"""
     if not gekoppelt():
         return False
@@ -2077,6 +2077,9 @@ def dateien_abgleichen(bt=False):
                 raise
             setz(r["id"], "abgelehnt")
             S.verlauf("Abgleich", "Datei vom Server nicht übernommen", "%s: %s" % (r["name"], e.text))
+            m_setz("hub_abgelehnt", int(m_zahl("hub_abgelehnt")) + 1)
+            m_setz("hub_hinweis", "Datei „%s“ nicht übernommen: %s %s" % (r["name"], e.text, "Sie liegt am Server (Einstellungen › Geräte & Abgleich › Konflikte)."
+                                                                             if e.extra.get("aufgehoben") else "Sie bleibt auf diesem Gerät."))
     if m_hol("hub_umfang") == "nichts" or (bt and not bt_geladen()):
         return
     x = anfrage("GET", "/api/hub/dateien?" + urlencode(dict(umfang_q(), **({"anlagen": ",".join(bt_geladen())} if bt else {}))), timeout=120)
