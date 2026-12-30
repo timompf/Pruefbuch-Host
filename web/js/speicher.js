@@ -423,6 +423,8 @@ export function ausstehend(max = Infinity) {
 /** Änderung, die nur das nach einem zweiten Abschluss neu erzeugte Protokoll sendet: genau {protokoll, protokoll_neu: null} (P4.3/P4.4),
  *  bei Prüfungen mit Protokoll als Dokument nur {protokoll_neu: null} (Lastenheft 16.12.2026, 5.0) */
 export const nurProtokollNeu = f => !!f && typeof f === 'object' && ['protokoll,protokoll_neu', 'protokoll_neu'].includes(Object.keys(f).sort().join()) && f.protokoll_neu === null;
+/** Neuer Eintrag als Ganzes abgelehnt (30.12.2026): der Server hebt ihn vollständig auf */
+const AUFGEHOBEN = 'Der Eintrag ist nicht verloren: Ein Projektleiter kann ihn unter Einstellungen › Geräte & Abgleich › Konflikte übernehmen.';
 async function senden() {
   for (let runde = 0; runde < 20; runde++) {
     const paket = ausstehend(300);
@@ -457,7 +459,7 @@ async function senden() {
       const r = alle.get(f.id); if (!r) continue;
       // P4.4: Hat ein anderes Gerät das Protokoll nach einem zweiten Abschluss schon neu erzeugt, lehnt der Server das zweite mit 409 ab –
       // ohne Meldung: das Protokoll ist ja da; der Stand des Servers wird wie sonst geholt
-      if (!(f.code === 409 && nurProtokollNeu(snap.get(f.id)?.felder))) toast('Nicht übernommen: ' + f.fehler, 'fehler');
+      if (!(f.code === 409 && nurProtokollNeu(snap.get(f.id)?.felder))) toast('Nicht übernommen: ' + f.fehler + (f.aufgehoben ? ' ' + AUFGEHOBEN : ''), 'fehler');
       r.dirty = {}; r.wegDirty = false; r.wiederDirty = false; r.listenBasis = undefined;
       try {
         const s = await api('daten/' + encodeURIComponent(f.id));

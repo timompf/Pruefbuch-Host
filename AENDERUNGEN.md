@@ -3,6 +3,12 @@
 Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste Version oben.
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
+## Unveröffentlicht
+
+- **Behoben – neue Einträge gingen verloren:** Lehnte der Server einen neuen Eintrag als Ganzes ab (z. B. weil ein Recht inzwischen fehlt), verschwand er im Browser. Jetzt steht er vollständig unter Einstellungen › Geräte & Abgleich › Konflikte, mit Absender und Grund. Ab Projektleiter: „Eintrag übernehmen“ oder „Verwerfen“ (mit Rückfrage). Die Meldung beim Techniker nennt den Ort (`server.py`, `web/js/speicher.js`, `web/js/einstellungen.js`).
+- **App und Laptop:** Abgelehnte neue Einträge stehen am Server jetzt als eine Zeile statt je Feld und lassen sich übernehmen; danach sind sie auf dem Gerät wieder abgeglichen. Lehnt schon das Gerät ab, legt es den Eintrag dem Server vor (`lib/kopplung.py`). Dasselbe gilt für Abgleichsdateien.
+- Tests: `tests/server_test_neue_abgelehnt.py`, `tests/browser_neue_abgelehnt.py`.
+
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.
