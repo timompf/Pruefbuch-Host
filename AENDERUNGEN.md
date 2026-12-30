@@ -5,6 +5,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Grenzen für Importdateien (30.12.2026)
+- **Import von Ereignisspeicher und Melderlisten am Server:** Eine Datei darf höchstens 100 MB groß sein (bisher 64 MB); XML-Dateien – Hekatron-Revisionsliste, die XML-Dateien im Notifier-Inspire-Export – höchstens 100 Ebenen tief verschachtelt sein und 2 000 000 Elemente haben. Was darüber liegt, weist der Import mit einer klaren Meldung ab. Die Grenzen sind an Anlagen mit 16 000 Meldern bemessen (Inspire-Export: rund 320 000 Elemente, 12 MB, 16 Ebenen) und lassen das Sechsfache zu; solche Exporte werden gelesen wie bisher (`lib/importe.py` `xml_wurzel`, `server.py`).
+- Messung: Revisionsliste mit 20 000 Einträgen unverändert 0,09 s; mit 150 000 Einträgen 0,8 s statt 0,6 s. Test: `tests/importe_grenzen_test.py`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

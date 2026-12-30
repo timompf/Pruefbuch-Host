@@ -157,10 +157,48 @@ def hek_csv(t, name=""):
     return R
 
 
+# ---------------------------------------------------------------- XML nur in Grenzen lesen (30.12.2026)
+# Bemessen an Anlagen mit 16 000 Meldern: Ein Inspire-Export hat je Melder rund 20 Elemente und 0,8 KB (also 320 000 Elemente, 12 MB, 16 Ebenen);
+# die Grenzen lassen das Sechsfache zu. An der Grenze braucht ein Import etwa 4 s und 400 MB Arbeitsspeicher.
+XML_MAX_BYTES, XML_MAX_TIEFE, XML_MAX_ELEMENTE = 100 * 1024 * 1024, 100, 2000000
+
+
+class XmlGrenze(ImportFehler):
+    """Eine XML-Datei liegt über den Grenzen (Größe, Tiefe, Zahl der Elemente)."""
+
+
+def xml_wurzel(b, was="Die XML-Datei"):
+    """XML lesen wie ET.fromstring, aber höchstens XML_MAX_BYTES groß, XML_MAX_TIEFE Ebenen tief und mit XML_MAX_ELEMENTE Elementen.
+    Gelesen wird stückweise; eine Datei über den Grenzen weist XmlGrenze ab, bevor sie ganz im Arbeitsspeicher aufgebaut ist."""
+    if len(b) > XML_MAX_BYTES:
+        raise XmlGrenze(f"{was} ist {len(b) / 1048576:.0f} MB groß – erlaubt sind höchstens {XML_MAX_BYTES // 1048576} MB.")
+    p = ET.XMLPullParser(events=("start", "end"))
+    tiefe = anzahl = 0
+    wurzel = None
+    for i in range(0, len(b), 65536):
+        p.feed(b[i:i + 65536])
+        for ereignis, element in p.read_events():
+            if ereignis == "end":
+                tiefe -= 1
+                continue
+            if wurzel is None:
+                wurzel = element
+            tiefe += 1
+            anzahl += 1
+            if tiefe > XML_MAX_TIEFE:
+                raise XmlGrenze(f"{was} ist tiefer als {XML_MAX_TIEFE} Ebenen verschachtelt – das ist kein Export einer Zentrale.")
+            if anzahl > XML_MAX_ELEMENTE:
+                raise XmlGrenze(f"{was} hat mehr als {XML_MAX_ELEMENTE:,} Elemente – das ist kein Export einer Zentrale.".replace(",", " "))
+    p.close()               # meldet eine unvollständige Datei (ET.ParseError)
+    if wurzel is None:
+        raise ET.ParseError("kein Element gefunden")
+    return wurzel
+
+
 def hek_xml(b):
     """Hekatron Revisionsliste als XML (RevisionEntry). Achtung: ElementNumber zählt ab 0, die Anzeige der Zentrale (und die CSV) ab 1."""
     try:
-        wurzel = ET.fromstring(b)
+        wurzel = xml_wurzel(b)
     except ET.ParseError as e:
         raise ImportFehler(f"Die XML-Datei ist fehlerhaft: {e}")
     if wurzel.tag.split("}")[-1] != "Revision":
@@ -655,8 +693,8 @@ def inspire_zentrale(b: bytes):
     """Import & Zentrale (20.12.2026): systemconfig.xml des Inspire-Exports → (zentralen, baugruppen).
     panel_type „compact“ = INSPIRE E10 (6 Steckplätze), sonst E15. FARE/FRE und FAT/FBF stehen als Geräte (inspire_zip), nicht als Baugruppe."""
     try:
-        w = ET.fromstring(b) if b else None
-    except ET.ParseError:
+        w = xml_wurzel(b) if b else None
+    except (ET.ParseError, XmlGrenze):
         w = None
     if w is None:
         return [], []
@@ -699,7 +737,7 @@ def inspire_zip(b: bytes):
     if not cfg:
         raise ImportFehler("Die Zip-Datei enthält keine configuration.xml – das ist kein Notifier-Inspire-Export.")
     try:
-        wurzel = ET.fromstring(lesen(cfg))
+        wurzel = xml_wurzel(lesen(cfg), "Die configuration.xml im Inspire-Export")
     except ET.ParseError as e:
         raise ImportFehler(f"Die configuration.xml im Inspire-Export ist fehlerhaft: {e}")
     except (zipfile.BadZipFile, OSError, RuntimeError, EOFError) as e:
@@ -721,10 +759,10 @@ def inspire_zip(b: bytes):
         P["hin"].append("labels.xml fehlt im Zip – Gruppentexte und Ortstexte der Melder fehlen.")
     else:
         try:
-            for l in ET.fromstring(lesen(lab)).iter():
+            for l in xml_wurzel(lesen(lab), "die Datei").iter():
                 if _ln(l.tag) == "label" and _a(l, "uid") and (l.text or "").strip():
                     texte[_a(l, "uid")] = l.text.strip()
-        except (ET.ParseError, zipfile.BadZipFile, OSError, RuntimeError, EOFError) as e:
+        except (ET.ParseError, XmlGrenze, zipfile.BadZipFile, OSError, RuntimeError, EOFError) as e:
             P["hin"].append(f"labels.xml ist fehlerhaft ({e}) – Gruppentexte und Ortstexte der Melder fehlen.")
 
     # Zonen und Zuordnung Punkt → Zone

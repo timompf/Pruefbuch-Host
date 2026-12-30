@@ -3578,7 +3578,7 @@ class Handler(BaseHTTPRequestHandler):
         self.darf(ich, 1)
         import importe as I
         name = unquote(self.headers.get("X-Dateiname", ""))
-        b = self.body(64 * 1048576)
+        b = self.body(100 * 1048576)
         try:
             r = I.ereignislog(b, name) if art == "ereignislog" else I.melderquelle(b, name)
         except I.ImportFehler as e:
