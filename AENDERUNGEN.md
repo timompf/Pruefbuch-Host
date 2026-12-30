@@ -9,6 +9,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Je Seite ein Thema:** Zustand (mit Updates), Sicherung, Papierkorb, Archiv, Aufbewahrung und Serverprotokoll statt einer langen Seite. Die sechs Punkte der Einstellungen bleiben, alte Links führen weiter ans Ziel.
 - **Aufbewahrung:** alle Fristen für Papierkorb, Archiv und endgültiges Löschen stehen beieinander.
 - Der Hinweis in „Mein Bereich“ führt direkt ins Archiv.
+- **Behoben – Anhänge:** „Zur Liste“, „Zum Plan“ und „Zum Schaltbild“ reagierten gleich nach dem Auswerten manchmal nicht, wenn eine ältere Abfrage verspätet ankam (`web/js/anhaengeui.js`, Test `browser_anhaenge`).
 - **Behoben:** Auf einem gekoppelten Gerät erschien „Server & Sicherung“ und zeigte nur eine Fehlermeldung. Der Punkt steht jetzt nur noch am Server.
 - Dateien: `web/js/einstellungen.js`, `web/js/speicherui.js`, `web/js/archivui.js`, `web/js/updates.js`, `web/app.css`, `web/wiki.json`, `server.py`; Tests `browser_einstellungen`, `browser_archiv`, `browser_geraetespeicher`, `browser_layout`
 

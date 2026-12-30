@@ -21,11 +21,14 @@ const groesse = n => n >= 1048576 ? komma(n / 1048576, 1) + ' MB' : Math.max(1, 
 const bezuege = (au, P) => { const I = new Set(P.map(p => p.id));
   return ['auftrag:' + au.id, ...P.map(p => 'vorgang:' + p.id), ...liste('mangel', m => I.has(m.vorgang) || I.has(m.pruefung)).map(m => 'mangel:' + m.id)].slice(0, 300); };
 /** Dateien des Auftrags: noch wartende zuerst, dann die des Servers → { L, fehler } */
+const ABFRAGE = new Map();      // Auftrag → Nummer der jüngsten Abfrage: eine verspätete ältere Antwort darf den neueren Stand nicht ersetzen, sonst führt z. B. „Zur Liste“ nirgendwohin
 async function laden(au, P) {
+  const nr = (ABFRAGE.get(au.id) || 0) + 1; ABFRAGE.set(au.id, nr);
   const B = bezuege(au, P), W = (await warteschlange().catch(() => [])).filter(f => B.includes(f.bezug)).map(f => ({ ...f, groesse: f.blob?.size, warte: true })), da = new Set(W.map(f => f.id));
   let L = (STAND.get(au.id) || []).filter(f => !f.warte), fehler = '';
   try { L = (await dateienZu(B)).liste || []; } catch (e) { fehler = navigator.onLine === false || !e.code ? 'Ohne Verbindung: nur bereits geladene Dateien.' : e.message; }
   L = [...W.sort((x, y) => y.zeit - x.zeit), ...L.filter(f => !da.has(f.id)).sort((x, y) => String(y.zeit || '').localeCompare(String(x.zeit || '')))];
+  if (nr !== ABFRAGE.get(au.id) && STAND.has(au.id)) return { L: STAND.get(au.id), fehler, alt: true };
   STAND.set(au.id, L); zahlZeigen(au.id); return { L, fehler };
 }
 /** Anzahl am Punkt „Anhänge“ der Leiste: bekannt, sobald sie einmal geladen wurde */
@@ -49,7 +52,8 @@ export async function anhaengeSeite(c, au, P) {
 /** Liste neu holen und nur sie ersetzen (offene Menüs und Dialoge bleiben); true, solange noch etwas auf das Hochladen wartet */
 async function nachladen() {
   const c = $('#au-anhaenge'); if (!c || !K) return false;
-  const au = K.au, { L, fehler } = await laden(au, K.P);
+  const au = K.au, { L, fehler, alt } = await laden(au, K.P);
+  if (alt) return L.some(f => f.warte);                          // eine neuere Abfrage zeichnet
   if (!c.isConnected || c.dataset.au !== au.id) return false;   // inzwischen andere Seite
   if (!c.querySelector('#ah-liste details[open]')) listeZeigen(c, L, fehler);
   return L.some(f => f.warte);
