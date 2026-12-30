@@ -12,6 +12,17 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Behoben:** Den Knopf „＋ Anlage“ sahen auch Konten, die Aufträge nicht ändern dürfen; der Server lehnte die Änderung dann ab. Geplante Schritte bleiben bei ihrer Anlage, wenn eine weitere dazukommt, und entfallen, wenn ihre Anlage aus dem Auftrag genommen wird.
 - Dateien: `web/js/anlage.js`, `web/js/schritte.js`, `web/js/auftragsbuch.js`, `web/js/auftrag.js`, `web/js/auftragsnav.js`, `web/js/kette.js`, `web/js/suchwahl.js`, `web/app.css`, `web/wiki.json`; Test `tests/browser_mehrere_anlagen.py`.
 
+### Vorgänge: ein Aufbau für alle Arten und auf jedem Weg (30.12.2026)
+- **Plan, Blockschaltbild und Dokument** öffnen im selben Aufbau wie der Schritt, aus dem sie kommen: Leiste und Titel des Auftrags, darunter der Kopf des Schritts. Der Abschnitt der Herkunft bleibt markiert, „← Zurück“ führt wie bisher zurück. Gilt auch für Meldertausch, Anlagenänderung, Wartung und Inspektion, laufend und abgeschlossen (`web/js/app.js`, `web/js/auftrag.js`, `web/js/rahmen.js`).
+- **Offene Punkte stehen in der Leiste:** „Prüfpunkte · 72 offen“, „Angaben · 2 offen“, erledigt „✓“. Sie zählen beim Ausfüllen mit (`web/js/auftragsnav.js`, `web/js/ibn.js`).
+- **Ältere Vorgänge ohne Auftrag** haben dieselbe Leiste und denselben Kopf, „Abbrechen“ liegt dort jetzt unter „⋯“.
+- Der erste Abschnitt heißt auch in der Überschrift „Angaben“ statt „Übersicht“.
+- **Wartung und Inspektion:** Die Prüfschritte wählst du oben, wie die Prüfpunkte der Inbetriebnahme: „3/6 Melderprüfung · 48 offen“, „‹ ›“ und Fortschritt. Die dritte Spalte entfällt, die Melder-Matrix hat mehr Platz (`web/js/pruefung.js`).
+- **Offene Punkte in der Leiste** auch bei Wartung, Inspektion und Aufschaltung (`web/js/auftrag.js`).
+- **Gleiche Reihenfolge bei allen Vorgängen:** oben, was zu tun ist (Mängel und Bericht gehören dazu), unter dem Strich nur Pläne und Dokumente. Bei der Anlagenänderung standen „Anlage“ und „Abschluss“ darunter (`web/js/phasen.js`).
+- **Handy, „‹ ›“ unten:** geht jetzt durch jeden Prüfschritt und jeden Abschnitt der Prüfpunkte, statt sie zu überspringen (`web/js/wischen.js`). Bei großer Schrift passt „Bauliche Änderungen“ in die Breite.
+- **Handy:** aufklappbare Zeilen und sortierbare Spaltenköpfe in Daumengröße (`web/app.css`). Textblöcke im Dokument haben Namen für Vorlesehilfen (`web/js/dokumenteditor.js`).
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

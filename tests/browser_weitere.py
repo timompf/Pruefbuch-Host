@@ -3,7 +3,7 @@ Einsatz mit Unterschrift, RWA-Wartung mit Geräteliste, Rollen, Offline-Betrieb 
 Aufruf: python tests/browser_weitere.py http://localhost:8092   (Server mit leerem Datenordner)"""
 import sys, re, time, json, os, urllib.request
 from playwright.sync_api import sync_playwright, expect
-from vorgang_hilfe import frei, vorgang_id, abschnitt, zentrale, unterschrift_spaeter, beispielbestand
+from vorgang_hilfe import frei, vorgang_id, abschnitt, zentrale, unterschrift_spaeter, beispielbestand, pruefschritt
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8092"
 BSP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten")
@@ -60,7 +60,7 @@ with sync_playwright() as p:
 
     # --- Wartung mit Ereignisspeicher
     pg.click("#an-haupt"); ok(pg)
-    pg.click(".seitenmenue >> text=Melderprüfung")
+    pruefschritt(pg, "Melderprüfung")
     pg.click("text=Geprüfte Melder aus Ereignisspeicher")
     # Die Beispieldatei trägt ein festes Datum (04.12.); übernommen werden nur Ereignisse der Wartungstage → Datum auf heute setzen
     import time as _t, tempfile as _tf
@@ -112,7 +112,7 @@ with sync_playwright() as p:
     pg.locator("#tinhalt .b", has_text="＋ Gerät").click()
     pg.locator("dialog[open] #f-rwa-gbez").fill("Antrieb Dach"); ok(pg)
     pg.click("#an-haupt"); ok(pg)
-    pg.click(".seitenmenue >> text=Geräteprüfung")
+    pruefschritt(pg, "Geräteprüfung")
     pg.locator('select[data-c="prGeraet"]').first.select_option("Austausch erforderlich")
     abschnitt(pg, "abschluss")
     pg.locator("#ab-zustand").select_option("Eingeschränkt funktionsfähig")

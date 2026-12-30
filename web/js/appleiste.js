@@ -28,7 +28,7 @@ const klasse = (k, an) => { if (document.body.classList.contains(k) !== an) docu
 /** Zurück-Ziel: Name der Seite, Herkunft eines Plans oder Dokuments, sonst der letzte Verweis im Pfad */
 function zurueck(n, adresse) {
   const h = /[?&]zurueck=([^&]*)/.exec(adresse); if (h) try { const z = decodeURIComponent(h[1]); if (z.startsWith('#/')) return [z, 'zurück']; } catch (x) { /* unlesbare Herkunft */ }
-  if (/^#\/(plan|dokument)\//.test(adresse)) { const t = n?.dataset.zu, basis = n && document.querySelector('.auftragsnav a[href^="#/auftrag/"], .seitenmenue a[href^="#/anlage/"]')?.getAttribute('href').split('/').slice(0, 3).join('/'); if (basis) return [basis, n.dataset.titel || 'zurück']; if (t) return [t, n.dataset.zutext]; }
+  if (/^#\/(plan|dokument)\//.test(adresse)) { const t = n?.dataset.zu, basis = n && document.querySelector('.auftragsnav a[href^="#/auftrag/"], .seitenmenue a[href^="#/anlage/"]')?.getAttribute('href').replace(/^(#\/auftrag\/-\/[^/]+|#\/[^/]+\/[^/]+).*$/, '$1'); if (basis) return [basis, n.dataset.titel || 'zurück']; if (t) return [t, n.dataset.zutext]; }
   if (n) return [n.dataset.zu || '#/', n.dataset.zutext || 'Übersicht'];
   const p = [...document.querySelectorAll('#haupt .pfad a')].at(-1);
   return p ? [p.getAttribute('href'), p.textContent.trim()] : ['#/', 'Übersicht'];

@@ -25,7 +25,9 @@ import * as MX from './meldermatrix.js';
 import * as SA from './steuerarten.js';
 import * as SMX from './steuermatrix.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revName, revNr, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
-import { zeitenFuer, voKnopf, startenBeimAnlegen, vorgangBeenden, vorgangAlleBeenden, internerAuftragFertig, termineZeile, termineErledigen } from './vorortui.js';
+import { zeitenFuer, startenBeimAnlegen, vorgangBeenden, vorgangAlleBeenden, internerAuftragFertig, termineZeile, termineErledigen } from './vorortui.js';
+
+import { abschnittWahl, wahlNachfuehren, leisteNachfuehren } from './auftragsnav.js';
 
 let PID = '';
 const ART = () => F.listen().art;
@@ -91,46 +93,59 @@ A.prVerwaistBeenden = async () => {
   if (!await frage('Prüfung beenden', 'Die Prüfung ohne Anlage als „abgebrochen“ beenden?', 'Beenden')) return;
   speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: 'Anlage gelöscht', zeit: jetztIso(), von: S.benutzer.name } }); location.hash = '#/';
 };
-/** Knöpfe der laufenden Prüfung (Seite und Phasenkopf des Auftrags) */
-export function pruefungKnoepfe(p, kopf = false) { PID = p.id; const ab = F.darf(1) && !inRev(p);
-  return `${kopf ? '' : voKnopf('pruefung', p.id)}<button class="b" data-a="prVorschau">Protokoll ansehen</button>${!ab ? '' : kopf ? '<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="prAbbrechen">Prüfung abbrechen</a></div></details>' : '<button class="b gefahr" data-a="prAbbrechen">Prüfung abbrechen</button>'}`; }
-export function pruefungAnsicht(el, id, schritt, { eingebettet = false, eigen = null } = {}) {   // eigen: Plan, Blockschaltbild oder Dokument im Rahmen der Wartung (Liste 13.12.2026)
+/** Knöpfe der laufenden Prüfung (Kopf des Schritts) */
+export function pruefungKnoepfe(p) { PID = p.id; const ab = F.darf(1) && !inRev(p);
+  return `<button class="b" data-a="prVorschau">Protokoll ansehen</button>${ab ? '<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="prAbbrechen">Prüfung abbrechen</a></div></details>' : ''}`; }
+/** Prüfschritte im Schritt des Auftrags (auftrag.js zeichnet Leiste und Kopf; die eigenständige Seite entfiel am 30.12.2026) */
+export function pruefungAnsicht(el, id, schritt) {
   const p = hol(id); PID = id;
   if (!p) { el.innerHTML = '<h1>Prüfung nicht gefunden</h1>'; return; }
   const a = hol(p.anlage);
   if (!a) return verwaist(el, p);
-  if (p.status !== 'laufend') return abgeschlossenAnsicht(el, p, a, eingebettet);
+  if (p.status !== 'laufend') return abgeschlossenAnsicht(el, p, a);
   const L = schritte(p, a), akt = L.find(s => s[0] === schritt) ? schritt : L[0][0], ix = L.findIndex(s => s[0] === akt);
   const nurLesen = !F.darf(1);
-  const M = eingebettet ? L.filter(s => s[0] !== 'maengel' && s[0] !== 'abschluss') : L, ix2 = M.findIndex(s => s[0] === akt);   // im Auftrag: Mängel und Abschluss sind Abschnitte der Phase (Spec 2026-12-11, B2)
-  el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a> › ${esc(p.art)} Q${p.quartal}/${p.jahr}</p>
-    <div class="titelzeile"><h1>${esc(p.art)} <small class="mut">Q${p.quartal}/${p.jahr} · ${esc(F.anlageTitel(a, true))}</small></h1><div class="knopfreihe">${pruefungKnoepfe(p)}</div></div>`}
-    ${revZeile('pruefung', p)}<div class="seitenlayout"><nav class="seitenmenue" aria-label="Schritte">${(M.some(s => s[0] === akt) ? M : []).map(([k, n], i) => `<a href="#/pruefung/${id}/${k}" class="${k === akt ? 'aktiv' : ''}">${i + 1}. ${n}<span class="stand">${standText(p, a, k)}</span></a>`).join('')}</nav>
-    <section class="inhalt" id="pinhalt"></section></div>
-    ${eigen ? '' : `<div class="weiterleiste">${ix2 > 0 ? `<a class="b" href="#/pruefung/${id}/${M[ix2 - 1][0]}">← Zurück</a>` : '<span></span>'}${ix2 >= 0 && ix2 < M.length - 1 ? `<a class="b primaer" href="#/pruefung/${id}/${M[ix2 + 1][0]}">Weiter →</a>` : ''}</div>`}`;
+  const M = L.filter(s => s[0] !== 'maengel' && s[0] !== 'abschluss'), ix2 = M.findIndex(s => s[0] === akt);   // im Auftrag: Mängel und Abschluss sind Abschnitte der Phase (Spec 2026-12-11, B2)
+  el.innerHTML = `${revZeile('pruefung', p)}${ix2 >= 0 ? abschnittWahl({ M: M.map(([k, n]) => [k, n, offenZahl(p, a, k)]), ix: ix2, id, basis: `#/pruefung/${id}`, aktion: 'prSchritt', label: 'Prüfschritt', stand: schritteStand(p, a), wort: 'erledigt' }) : ''}
+    <section class="inhalt voll" id="pinhalt"></section>
+    <div class="weiterleiste">${ix2 > 0 ? `<a class="b" href="#/pruefung/${id}/${M[ix2 - 1][0]}">← Zurück</a>` : '<span></span>'}${ix2 >= 0 && ix2 < M.length - 1 ? `<a class="b primaer" href="#/pruefung/${id}/${M[ix2 + 1][0]}">Weiter →</a>` : ''}</div>`;
   const c = $('#pinhalt');
-  if (eigen) return eigen(c, p, a);
   ({ kopf, maengel, punkte, melder, netz, steuer, bau, geraete, abschluss }[akt])(c, p, a);
   if (nurLesen) $$('#pinhalt input,#pinhalt select,#pinhalt textarea,#pinhalt button.mz').forEach(x => { x.disabled = true; });
 }
-function standText(p, a, k) {
-  const n = offenZahl(p, a, k);
-  return n === null ? '' : n ? ` · ${n} offen` : ' ✓';
-}
-function offenZahl(p, a, k) {
-  if (k === 'punkte') return F.bloecke(a, p.art, { p }).flatMap(b => b.punkte).filter(x => !p.punkte?.[x.id]?.e).length;
-  if (k === 'melder') { if (!pflichtMelder(p)) return null; const E = melderErg(p), js = F.jahresStand(a.id, p.jahr, p.id); return F.melderVon(a).filter(m => !E[m.key]?.e && !js.has(m.key)).length; }
-  if (k === 'netz') return (a.netz || []).filter(n => !['ul', 'ua', 'ir', 'ia', 'temp'].every(f => String(p.netz?.[n.id]?.[f] ?? '').trim())).length;
-  if (k === 'bau') return (a.bereiche || []).filter(b => !p.bau?.[b.id]?.e).length;
-  if (k === 'steuer') return (a.steuer || []).filter(s => !F.steuerGesamt(s, p.steuer?.[s.id] || {})).length;
-  if (k === 'geraete') return geraeteZeilen(a).filter(r => !p.geraete?.[r.key]?.e).length;
-  if (k === 'kopf') return ['gruppen', 'zaehler'].filter(f => !String(p.kopf?.[f] ?? '').trim()).length + (F.ueDa(a) && !p.ue?.ohne && !((p.ueab || []).length && p.ue?.ersatz) ? 1 : 0) + zusatzFelder(a, 'kopf').filter(([k2]) => !String(p.zusatz?.[k2] ?? '').trim()).length;
-  if (k === 'maengel') return null;
+A.prSchritt = el => { location.hash = `#/pruefung/${el.dataset.id}/${el.value}`; };
+/** Punkte eines Prüfschritts: { alle, offen }; null: zählt nicht (Mängel, Abschluss, Melder vor dem letzten Termin des Jahres) */
+function zaehlung(p, a, k) {
+  const z = (L, fertig) => ({ alle: L.length, offen: L.filter(x => !fertig(x)).length }), da = w => String(w ?? '').trim();
+  if (k === 'punkte') return z(F.bloecke(a, p.art, { p }).flatMap(b => b.punkte), x => p.punkte?.[x.id]?.e);
+  if (k === 'melder') { if (!pflichtMelder(p)) return null; const E = melderErg(p), js = F.jahresStand(a.id, p.jahr, p.id); return z(F.melderVon(a), m => E[m.key]?.e || js.has(m.key)); }
+  if (k === 'netz') return z(a.netz || [], n => ['ul', 'ua', 'ir', 'ia', 'temp'].every(f => da(p.netz?.[n.id]?.[f])));
+  if (k === 'bau') return z(a.bereiche || [], b => p.bau?.[b.id]?.e);
+  if (k === 'steuer') return z(a.steuer || [], s => F.steuerGesamt(s, p.steuer?.[s.id] || {}));
+  if (k === 'geraete') return z(geraeteZeilen(a), r => p.geraete?.[r.key]?.e);
+  if (k === 'kopf') return z([...['gruppen', 'zaehler'].map(f => da(p.kopf?.[f])), ...(F.ueDa(a) ? [p.ue?.ohne || ((p.ueab || []).length && p.ue?.ersatz)] : []), ...zusatzFelder(a, 'kopf').map(([k2]) => da(p.zusatz?.[k2]))], x => x);
   return null;
+}
+const offenZahl = (p, a, k) => zaehlung(p, a, k)?.offen ?? null;
+/** Summe über alle Prüfschritte (Fortschritt oben, Zahl in der Auftragsleiste) */
+function schritteStand(p, a) {
+  const S_ = { alle: 0, offen: 0 };
+  for (const [k] of schritte(p, a)) { const z = zaehlung(p, a, k); if (z) { S_.alle += z.alle; S_.offen += z.offen; } }
+  return S_;
+}
+/** fehlende Angaben im Abschluss */
+const abschlussOffen = (p, a) => [...(p.zustand ? [] : ['Anlagenzustand']), ...zusatzFelder(a, 'abschluss').filter(([k]) => !String(p.zusatz?.[k] ?? '').trim()).map(x => x[1])];
+/** Offene Punkte eines Abschnitts der Auftragsleiste (Schlüssel aus phasen.js); null: zählt nicht */
+export const offenImAbschnitt = (p, a, k) => k === 'schritte' ? schritteStand(p, a).offen : k === 'abschluss' ? abschlussOffen(p, a).length : null;
+/** Zahlen in Leiste und Auswahl nach einer Eingabe nachführen, ohne die Seite neu zu zeichnen */
+function standNachfuehren() {
+  const p = hol(PID), a = p && hol(p.anlage); if (!a || p.status !== 'laufend') return;
+  leisteNachfuehren($('#ph-abschnitte'), k => offenImAbschnitt(p, a, k));
+  wahlNachfuehren($('.pp-wahl'), k => offenZahl(p, a, k), schritteStand(p, a), 'erledigt');
 }
 /** Im 4. Quartal bzw. bei einer Jahreswartung (letzte Soll-Wartung des Jahres) muss jeder Melder einmal im Jahr geprüft sein */
 function pflichtMelder(p) { const a = hol(p.anlage), soll = (a.soll || [true, true, true, true]); const letztes = soll.lastIndexOf(true) + 1; return +p.quartal >= (letztes || 4); }
-const setze = (felder) => speichere('pruefung', PID, felder);
+const setze = (felder) => { const r = speichere('pruefung', PID, felder); standNachfuehren(); return r; };
 /** Zusatzfelder der Prüfung aus dem Katalog (EMA: Kopf und Abschluss, SAA/SIBE: Messwerte bei den Prüfpunkten) */
 export function zusatzFelder(a, bereich) {
   const l = F.typInfo(a.typ).felder.filter(f => f.bereich === bereich).map(f => [f.id, f.name, f.art === 'zahl' ? 'zahl' : f.art === 'textlang' ? 'textlang' : f.art === 'wahl' ? 'wahl' : f.art === 'janein' ? 'janein' : 'text', { werte: f.werte }]);
@@ -528,9 +543,8 @@ export function abgleich(p, a, toleranz = 120) {
 function luecken(p, a) {
   const l = [];
   for (const [k, n] of schritte(p, a)) { const z = offenZahl(p, a, k); if (z) l.push(`${n}: ${z} offen`); }
-  if (!p.zustand) l.push('Abschluss: Anlagenzustand');
   if (!(p.tage || []).length) l.push('Kopfdaten: Wartungstag');
-  for (const [k2, n] of zusatzFelder(a, 'abschluss')) if (!String(p.zusatz?.[k2] ?? '').trim()) l.push('Abschluss: ' + n);
+  l.push(...abschlussOffen(p, a).map(n => 'Abschluss: ' + n));
   return l;
 }
 /** Lücken für die Rückfrage: „Kopfdaten (3), Prüfpunkte (53)“; Einzelnes (z. B. Anlagenzustand) im Wortlaut */
@@ -681,16 +695,13 @@ export async function pruefprotokollAblegen(pid, { notiz = '', id: festeId = nul
 A.prProtokollAuf = async () => { const d = pruefprotokollVon(PID); if (d) location.hash = (await import('./dokumenteditor.js')).dokLink(d.id); };
 
 // ---------------------------------------------------------------- abgeschlossen / storniert
-/** Knöpfe einer abgeschlossenen Prüfung (Seite und Phasenkopf des Auftrags) */
+/** Knöpfe einer abgeschlossenen Prüfung (Kopf des Schritts) */
 export function abgeschlossenKnoepfe(p) { PID = p.id; return `<button class="b primaer" data-a="prDruck"${protokollSperre(p)}>Drucken / PDF</button><button class="b" data-a="mailProtokoll" data-art="pruefung" data-id="${p.id}"${protokollSperre(p)}>Per E-Mail …</button>${revKnopf('pruefung', p)}${F.darf(2) && !p.storno && !p.importiert && p.status === 'abgeschlossen' ? '<button class="b gefahr" data-a="prStorno">Stornieren</button>' : ''}`; }
-function abgeschlossenAnsicht(el, p, a, eingebettet = false) {
-  el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}/pruefungen">${esc(F.anlageTitel(a))}</a> › Protokoll</p>
-    <div class="titelzeile"><h1>${esc(p.art)} ${p.quartal ? `Q${p.quartal}/${p.jahr}` : ''} <small class="mut">${de(p.datum)}</small></h1>
-    <div class="knopfreihe">${abgeschlossenKnoepfe(p)}</div></div>`}
-    ${revFassungen('pruefung', p)}${protokollNeuHinweis(p)}
+function abgeschlossenAnsicht(el, p, a) {
+  el.innerHTML = `${revFassungen('pruefung', p)}${protokollNeuHinweis(p)}
     ${p.storno ? `<p class="hinweis">Storniert am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</p>` : ''}
     ${p.status === 'abgebrochen' ? `<p class="hinweis">Abgebrochen am ${de(p.abgebrochen?.zeit)} von ${esc(p.abgebrochen?.von || '')}: ${esc(p.abgebrochen?.grund || '')}. Der Stand ist nur zur Ansicht und zählt nicht.</p>` : ''}
-    ${eingebettet ? '' : zeitenFuer('pruefung', p.id, true)}
+    ${hol(p.auftrag || '') ? '' : zeitenFuer('pruefung', p.id, true)}
     <iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
   const d = p.status !== 'abgeschlossen' ? null : pruefprotokollVon(p.id), f = $('iframe.protokoll');
   if (d && f) {   // Lastenheft 16.12.2026 (2.8): Protokoll ist das Dokument

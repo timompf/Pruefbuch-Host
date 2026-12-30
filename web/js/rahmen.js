@@ -3,12 +3,20 @@
 // Inbetriebnahme bleiben stehen, „← Zurück“ führt genau dorthin zurück. Den Rahmen selbst zeichnet app.js (rahmenFuer).
 
 /** zurueck: Adresse der Herkunft (aus „?zurueck=“) · satz: { anlage, pruefung?, reiter } des Plans bzw. Dokuments als Ersatz.
- *  → { art: 'anlage' | 'ibn' | 'pruefung' | 'auftrag', id, reiter, zurueck } – nur eigene Adressen (#/…) werden angenommen. */
+ *  → { art: 'anlage' | 'ibn' | 'pruefung' | 'auftrag', id, reiter, abschnitt, zurueck } – nur eigene Adressen (#/…) werden angenommen. */
 export function herkunft(zurueck = '', satz = {}) {
-  const z = String(zurueck || ''), m = /^#\/(anlage|ibn|pruefung|auftrag)\/([^/?#]+)(?:\/([^/?#]+))?/.exec(z);
-  if (m) return { art: m[1], id: m[2], reiter: m[3] || '', zurueck: z };
-  if (satz.pruefung) return { art: 'ibn', id: satz.pruefung, reiter: satz.reiter || 'dokumentation', zurueck: `#/ibn/${satz.pruefung}/${satz.reiter || 'dokumentation'}` };
-  return { art: 'anlage', id: satz.anlage || '', reiter: satz.reiter || 'plaene', zurueck: `#/anlage/${satz.anlage || ''}/${satz.reiter || 'plaene'}` };
+  const z = String(zurueck || ''), m = /^#\/(anlage|ibn|pruefung|auftrag)\/([^/?#]+)(?:\/([^/?#]+))?(?:\/([^/?#]+))?/.exec(z);
+  if (m) return { art: m[1], id: m[2], reiter: m[3] || '', abschnitt: m[4] || '', zurueck: z };
+  if (satz.pruefung) return { art: 'ibn', id: satz.pruefung, reiter: satz.reiter || 'dokumentation', abschnitt: '', zurueck: `#/ibn/${satz.pruefung}/${satz.reiter || 'dokumentation'}` };
+  return { art: 'anlage', id: satz.anlage || '', reiter: satz.reiter || 'plaene', abschnitt: '', zurueck: `#/anlage/${satz.anlage || ''}/${satz.reiter || 'plaene'}` };
+}
+
+/** Ort im Auftrag, dessen Rahmen stehen bleibt (30.12.2026: jeder Weg in einen Vorgang zeigt denselben Aufbau). vorgang: Datensatz der Herkunft,
+ *  geladen: sein Auftrag ist auf diesem Gerät vorhanden. → { auftrag, reiter, abschnitt }, '-' = Rahmen „Vorgang ohne Auftrag“; null: Rahmen der Anlage */
+export function vorgangsOrt(h, vorgang = null, geladen = true) {
+  if (h.art === 'auftrag') return { auftrag: h.id, reiter: h.reiter, abschnitt: h.abschnitt };
+  if (!['ibn', 'pruefung'].includes(h.art) || !vorgang) return null;
+  return { auftrag: (geladen && vorgang.auftrag) || '-', reiter: 'phase-' + h.id, abschnitt: h.reiter };
 }
 
 /** Herkunft „?zurueck=“ aus einer Adresse (location.hash, noch kodiert) lesen (Liste 15.12.2026, P1.5 A4). Ohne URLSearchParams, denn das macht
