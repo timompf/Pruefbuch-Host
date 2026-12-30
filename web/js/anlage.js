@@ -626,7 +626,7 @@ A.steuerKopie = el => { const s = (hol(AID).steuer || [])[+el.dataset.i]; return
 
 // --- Netzteile
 export const NFELD = () => [['ort', 'Standort / Bezeichnung', 'text', { pflicht: true }], ['hersteller', 'Hersteller', 'auswahl', { werte: GT.geraetHersteller }],
-  ['typsuche', 'Typ suchen', 'text', { max: 60, platz: 'Typ, Bezeichnung oder Art.-Nr.' }],   // K3.3: wie im Geräte-Dialog
+  ['typsuche', 'Typ suchen', 'text', { optional: 'nur Auswahlhilfe', max: 60, platz: 'Typ, Bezeichnung oder Art.-Nr.' }],   // K3.3: wie im Geräte-Dialog
   ['typ', 'Typ', 'auswahl', { nach: { feld: ['hersteller', 'typsuche'], optionen: ({ hersteller, typsuche }) => typOptionen({ kat: 'netzteil', hersteller, typsuche }) } }], ['einbau', 'Einbaudatum Akku', 'datum'], ['akku', 'Akku-Hersteller', 'auswahl', { werte: F.akkuListe().map(h => h.n) }], ['akkutyp', 'Akkutyp', 'auswahl', { nach: { feld: 'akku', gruppen: F.akkuListe(), form: { name: h => h.n, werte: h => h.t.map(x => x.t) } } }], ['ah', 'Nennkapazität je Akku (Ah)', 'auswahl', { werte: F.akkuKapazitaeten() }],
   ['anz', 'Anzahl Akkus', 'zahl'], ['ub', 'Betriebsspannung (V)', 'wahl', { werte: ['12', '24'] }], ['bf', 'Bemessungsfaktor', 'wahl', { werte: ['1', '1,25'] }],
   ['din', 'Geforderte Überbrückungszeit (h)', 'wahl', { werte: hol(AID)?.typ === 'EMA' ? F.listen().emaDin : F.listen().din }], ['ulv', 'Ladespannung laut Hersteller (V)', 'text', { max: 20, platz: 'z. B. 14,4–14,6', hilfe: 'Nur bei abweichenden Netzteilen. Leer = 13,4 bis 13,9 V je 12 V.' }], ['ul', 'Ladespannung (V)', 'zahl'], ['ua', 'Akkuspannung (V)', 'zahl'], ['ir', 'Ruhestrom (mA)', 'zahl'], ['ia', 'Alarmstrom (mA)', 'zahl'],
@@ -756,7 +756,7 @@ export const ZFELDER = [['znr', 'Zentrale-Nr.', 'text', { max: 8, platz: '1' }],
   ['sn', 'Seriennummer', 'text', { max: 40 }], ['prod', 'Produktionsdatum', 'datum'], ['sw', 'SW-Version', 'text', { max: 40 }], ['haupt', 'Hauptzentrale des Objekts', 'check']];
 const ZF_SCHLUESSEL = ZFELDER.map(f => f[0]);
 export const GLF = [['kat', 'Kategorie', 'wahl', { pflicht: true, altleer: true, werte: GKAT, std: 'sonstige', hilfe: NETZ_HINWEIS }], ['unterart', 'Unterart', 'wahl', { werte: () => [...(F.GERAETETYPEN.unterarten?.fwp || []), ...(F.GERAETETYPEN.unterarten?.zentrale || [])] }],   // Optionen je Kategorie: geraetSichtbar
-  ['hersteller', 'Hersteller', 'auswahl', { werte: GT.geraetHersteller }], ['typsuche', 'Typ suchen', 'text', { max: 60, platz: 'Typ, Bezeichnung oder Art.-Nr.' }],
+  ['hersteller', 'Hersteller', 'auswahl', { werte: GT.geraetHersteller }], ['typsuche', 'Typ suchen', 'text', { optional: 'nur Auswahlhilfe', max: 60, platz: 'Typ, Bezeichnung oder Art.-Nr.' }],
   ['typ', 'Typ', 'auswahl', { nach: { feld: ['hersteller', 'kat', 'unterart', 'typsuche'], optionen: typOptionen } }],
   ['bez', 'Bezeichnung', 'text', { pflicht: true }], ['fbl', `${FBL} (Blockschaltbild)`, 'check'], ['anz', 'Anzahl', 'zahl', { optional: 'leer: 1' }], ['vds', 'VdS-Nummer', 'text'],
   ...ZFELDER, ['bem', 'Bemerkung', 'textlang', { zeilen: 2 }], ['alsSteuer', 'als Steuergruppe anlegen', 'check']];

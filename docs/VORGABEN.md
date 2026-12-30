@@ -142,10 +142,10 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Nur der Auftrag, nicht jeder Vorgang:** „Mein Bereich“ zeigt je Auftrag einen Eintrag; Vorgänge und Aufgaben stehen darin, nicht als eigene Einträge. Umsetzung: `web/js/meinliste.js`.
 
 ### 30.12.2026 – Termine und Pflichtfelder
-- **Eindeutig zeigen, welche Felder freiwillig sind,** im ganzen Programm: `*` = Pflicht, „optional“ = darf leer bleiben, „leer: …“ = leer hat eine Bedeutung, die dort steht (z. B. „leer: Kunde der Anlage“). Ist ein Abschnitt oder Fenster ganz freiwillig, steht der Zusatz nur einmal oben.
+- **Eindeutig zeigen, welche Felder freiwillig sind,** im ganzen Programm: `*` = Pflicht, „optional“ = darf leer bleiben, „leer: …“ = leer hat eine Bedeutung, die dort steht (z. B. „leer: Kunde der Anlage“). „optional“ steht an **jedem** freiwilligen Feld, auch wenn der ganze Abschnitt freiwillig ist (Timon 30.12.2026).
 - **Vor jedem neuen Feld überlegen, ob es wirklich freiwillig ist.** Pflicht ist, was der weitere Ablauf braucht (Zuständigkeit, Nachweis, Protokoll, Laufzettel) und was immer einen Wert hat. Bei einer Lücke, die vorkommen darf, aber Folgen hat, fragt das Programm nach (z. B. Auftrag ohne Techniker).
 - **Ältere Datensätze ohne eine neue Pflichtangabe bleiben speicherbar,** das Feld zeigt „fehlt noch“.
-- Umsetzung: `felder()` mit `pflicht`, `altleer`, `optional: 'leer: …'` (`web/js/kern.js`); „optional“ ergänzt jedes Fenster von selbst (`web/js/optional.js`, Schalter `EINMAL`). Nie „(optional)“ in die Beschriftung schreiben.
+- Umsetzung: `felder()` mit `pflicht`, `altleer`, `optional: 'leer: …'` (`web/js/kern.js`); „optional“ ergänzt jedes Fenster von selbst (`web/js/optional.js`). Nie „(optional)“ in die Beschriftung schreiben.
 - **Termine über mehrere Tage** folgen den Arbeitszeiten aus den Einstellungen und lassen sich je Tag anpassen. Jeder Termin kann eine Uhrzeit von–bis haben.
 - **Folgetermine** beim selben Kunden müssen nicht direkt anschließen. Ein Termin kann mehrere Gründe haben, z. B. Inbetriebnahme und Wartung am selben Tag.
 - **Termine aus Aufträgen stehen im Kalender jedes betroffenen Technikers,** auch nach einem Technikerwechsel. Techniker eines Termins nur über `F.terminTechniker()` lesen (Name oder Liste).

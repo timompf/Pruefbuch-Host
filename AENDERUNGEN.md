@@ -6,7 +6,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 ## Unveröffentlicht
 
 ### Pflichtfelder und „optional“ im ganzen Programm (30.12.2026)
-- **Kennzeichnung in allen Fenstern:** `*` heißt Pflicht, „optional“ darf leer bleiben, „leer: …“ sagt, was ein leeres Feld bedeutet, z. B. „leer: Kunde der Anlage“. Ist ein Abschnitt oder Fenster ganz freiwillig, steht der Hinweis einmal oben.
+- **Kennzeichnung in allen Fenstern:** `*` heißt Pflicht, „optional“ darf leer bleiben, „leer: …“ sagt, was ein leeres Feld bedeutet, z. B. „leer: Kunde der Anlage“. Der Zusatz steht an jedem einzelnen Feld.
 - **Auftrag:** Stand und Grund des Besuches sind Pflicht. Der Grund ist nach der Auftragsart vorbelegt. Ohne Techniker fragt das Programm nach, weil der Auftrag dann bei niemandem im Kalender steht.
 - **Neu Pflicht** (meist vorbelegt): Mangelart, „Festgestellt von“ und „Abgestellt von“; Meldertyp einer Meldegruppe; Typ eines Übertragungsgeräts; Techniker beim neuen Einsatz; „Was wird geändert?“ bei der Anlagenänderung; Titel und Art eines Dokuments; Anschrift einer weiteren Adresse; Gerät bei der Anfrage eines Kopplungscodes; Einheit einer neuen Position.
 - **Ältere Einträge** ohne diese Angaben lassen sich weiter bearbeiten; das Feld zeigt „fehlt noch“.

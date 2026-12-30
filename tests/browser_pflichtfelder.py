@@ -64,14 +64,14 @@ try:
 
         with abschnitt(pg, "Ganz freiwillig, wechselnde Felder"):
             pg.evaluate("""() => import('./js/kern.js').then(K => { K.dialog('Probe', '<div class="raster">' + K.felder([['a', 'Eins'], ['b', 'Zwei']]) + '</div>'); })"""); pg.wait_for_selector(D + "#f-a")
-            L.pruefe(pg.inner_text(D + ".opt-alle") == "Alle Angaben sind optional." and pg.evaluate(NAMEN) == ["Eins", "Zwei"], "alles freiwillig: einmal oben", pg.evaluate(NAMEN)); zu(pg)
+            L.pruefe(pg.evaluate(NAMEN) == ["Eins optional", "Zwei optional"], "alles freiwillig: an jedem Feld", pg.evaluate(NAMEN)); zu(pg)
             pg.evaluate("""() => import('./js/kern.js').then(K => { K.dialog('Probe', '<h3>Pflicht</h3><div class="raster">' + K.felder([['a', 'Eins', 'text', { pflicht: true }], ['b', 'Zwei']]) + '</div><h3>Frei</h3><div class="raster">' + K.felder([['c', 'Drei'], ['w', 'Wahl', 'wahl', { werte: ['x'] }], ['h', 'Haken', 'check']]) + '</div>'); })"""); pg.wait_for_selector(D + "#f-a")
-            L.pruefe(pg.evaluate(NAMEN) == ["Eins *", "Zwei optional", "Drei", "Wahl"] and pg.evaluate(KOEPFE) == ["Pflicht", "Frei optional"], "freier Abschnitt: an der Überschrift", (pg.evaluate(NAMEN), pg.evaluate(KOEPFE)))
+            L.pruefe(pg.evaluate(NAMEN) == ["Eins *", "Zwei optional", "Drei optional", "Wahl optional"] and pg.evaluate(KOEPFE) == ["Pflicht", "Frei"], "freier Abschnitt: an jedem Feld, nicht an der Überschrift", (pg.evaluate(NAMEN), pg.evaluate(KOEPFE)))
             pg.evaluate("() => { document.querySelector('dialog[open] #f-c').required = true; }"); pg.wait_for_timeout(80)
             L.pruefe(pg.evaluate(KOEPFE) == ["Pflicht", "Frei"] and pg.evaluate(NAMEN)[-2:] == ["Drei *", "Wahl optional"], "ändert sich das Formular, zieht die Kennzeichnung nach", (pg.evaluate(NAMEN), pg.evaluate(KOEPFE)))
             L.pruefe(pg.get_by_label("Zwei optional").count() == 1, "Vorlesegerät: Zusatz gehört zum Namen des Feldes"); zu(pg)
             pg.evaluate("""() => import('./js/kern.js').then(K => { K.dialog('Probe', '<fieldset><legend>Auswahl *</legend><label class="check"><input type="checkbox"> x</label><div class="raster">' + K.felder([['a', 'Eins'], ['b', 'Zwei']]) + '</div></fieldset>'); })"""); pg.wait_for_selector(D + "#f-a")
-            L.pruefe(pg.locator(D + ".opt-alle").count() == 0 and pg.evaluate(NAMEN) == ["Eins optional", "Zwei optional"], "Pflicht am Abschnitt: freie Felder darin einzeln, nicht „Alle Angaben“", pg.evaluate(NAMEN)); zu(pg)
+            L.pruefe(pg.evaluate(NAMEN) == ["Eins optional", "Zwei optional"], "Pflicht am Abschnitt: freie Felder darin einzeln", pg.evaluate(NAMEN)); zu(pg)
             pg.evaluate("""() => import('./js/kern.js').then(K => { K.dialog('Probe', '<div class="raster">' + K.felder([['a', 'Eins'], ['b', 'Zwei']]) + '</div>'); })"""); pg.wait_for_selector(D + "#f-a")
             pg.evaluate("() => { const e = document.querySelector('dialog[open] #f-a'); e.dataset.auto = '1'; e.required = true; }"); pg.wait_for_timeout(80)
             L.pruefe(pg.locator(D + "#f-a").count() == 1, "Nachziehen entfernt nur die eigene Kennzeichnung, nie ein Feld"); zu(pg)
