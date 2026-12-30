@@ -67,7 +67,7 @@ try:
             if os.environ.get("BILDER"):
                 pg.screenshot(path="%s/postfach-konto-%s.png" % (os.environ["BILDER"], bild))
             # Sendedialog nennt Weg und Blindkopie
-            pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.locator('#doktab [data-dt="dok"]').click(); pg.locator('[data-a="dokMail"]').first.click()
+            pg.goto(U.host + "/#/anlage/a1/dokumente"); reiter(pg, '#doktab [data-dt="dok"]'); pg.locator('[data-a="dokMail"]').first.click()      # „Dateien“ kann unter „Mehr“ liegen (schmaler Bildschirm, breitere Schrift)
             d = pg.locator("dialog[open]"); expect(d.locator("#ma-postfach")).to_contain_text("Versand über service@firma.example. Du bekommst eine Blindkopie an tom@firma.example."); L.gut(bild + ": Sendedialog nennt Postfach und Blindkopie")
             L.pruefe(pg.evaluate("() => { const d = document.querySelector('dialog[open]'); return d.scrollWidth <= d.clientWidth + 1; }"), bild + ": Dialog läuft nicht über den Rand")
             if os.environ.get("BILDER"):
