@@ -55,4 +55,22 @@ t(N.standText(null) === '' && N.standText(undefined) === '' && N.standText(0) ==
   t(/href="#\/pruefung\/p1\/kopf"[^>]*data-richtung="-1"[^>]*data-name="Kopfdaten"/.test(w) && /href="#\/pruefung\/p1\/melder"[^>]*data-richtung="1"/.test(w), 'Pfeile führen zum Nachbarn', w);
   t(!/data-richtung="-1"/.test(W(0)) && !/data-richtung="1"/.test(W(2)), 'an den Enden kein Pfeil');
   t(/7 von 10 erledigt/.test(w) && /max="10" value="7"/.test(w) && /data-c="prSchritt"/.test(w) && /aria-label="Prüfschritt"/.test(w), 'Fortschritt und Beschriftung', w); }
+// Mehrere Anlagen (30.12.2026): die Anlage ist die obere Ebene, ihre Schritte stehen darunter
+{ const AL = [{ id: 'b', name: 'BMA (4711)' }, { id: 'r', name: 'RWA <4712>' }, { id: 'x', name: 'Alt', fremd: true }, { id: 'l', name: 'Leer' }];
+  const KM = [{ id: 'arb', art: 'arbeiten', name: 'Arbeiten', stand: 'laeuft', vorgang: '' }, { id: 's1', art: 'ibn', name: 'Inbetriebnahme', stand: 'fertig', vorgang: 'p1', anlage: 'b' }, { id: 's2', art: 'ibn', name: 'Inbetriebnahme 2', stand: 'laeuft', vorgang: 'e2', anlage: 'r' },
+    { id: 'doku', art: 'doku', name: 'Dokumentation', stand: 'geplant', vorgang: '' }, { id: 's3', art: 'uebergabe', name: 'Übergabe', stand: 'geplant', vorgang: '', anlage: 'b' }, { id: 's4', art: 'stoerung', name: 'Störung', stand: 'geplant', vorgang: '', anlage: '' },
+    { id: 's5', art: 'wartung', name: 'Wartung', stand: 'geplant', vorgang: '', anlage: 'x' }, { id: 'abschluss', art: 'abschluss', name: 'Abschluss', stand: 'geplant', vorgang: '' }];
+  const mach = (o = {}) => N.gruppen({ auId: 'a1', kette: KM, aktiv: 'phase-e2', abschnitt: 'bericht', abschnitteVon: id => AB[id], namen: NAMEN, hatDoku: true, mitAnlagen: true, anlagen: AL, ...o }), M = mach();
+  t(M.map(g => g.key).join() === 'uebersicht,arbeiten,schritt-s4,phase-p1,schritt-s3,phase-e2,schritt-s5,dokumente,schritt-abschluss', 'erst der ganze Auftrag, dann je Anlage ihre Schritte, zuletzt Dokumentation und Abschluss', M.map(g => g.key));
+  const B = N.bloecke(M, AL);
+  t(B.map(b => (b.anlage?.id || '-') + b.gruppen.length).join() === '-3,b2,r1,x1,l0,-2', 'Blöcke in der Reihenfolge der Anlagen, auch ohne Schritt', B.map(b => [b.anlage?.id, b.gruppen.length]));
+  t(B[1].fertig === 1 && B[1].alle === 2 && B[2].fertig === 0, 'Zähler fertiger Schritte je Anlage', B[1]);
+  t(!N.blockOffen(B[1], {}, 4) && N.blockOffen(B[2], {}, 4) && N.blockOffen(B[1], {}, 3) && !N.blockOffen(B[2], { 'anl-r': false }, 4), 'bis drei Anlagen offen, sonst nur die geöffnete; Gemerktes gewinnt');
+  t(N.kopf(M).ort === 'RWA <4712>', 'Kopfzeile nennt die Anlage', N.kopf(M));
+  const h = N.html({ gruppen: M, anlagen: AL, neu: true, auId: 'a1' }), n = h.split('id="au-ablauf"')[1];
+  t((n.match(/class="an-anlage/g) || []).length === 4 && n.includes('RWA &lt;4712&gt;') && !n.includes('RWA <4712>') && h.split('id="au-ablauf"')[0].includes('RWA &lt;4712&gt;'), 'HTML: ein Block je Anlage, Namen maskiert, Handyzeile mit Anlage');
+  t((n.match(/data-a="auVorgang"[^>]*data-anlage="/g) || []).length === 3 && !/data-anlage="x"[^>]*data-a="auVorgang"|data-a="auVorgang"[^>]*data-anlage="x"/.test(n), '„＋“ je Anlage, nicht bei fremder', n.match(/data-a="auVorgang"[^>]*>/g));
+  t(n.includes('nicht im Auftrag') && n.includes('Noch kein Schritt') && n.includes('1 von 2 Schritten fertig'), 'Zusätze: fremd, leer, Zähler zum Vorlesen');
+  const E = [AL[0]]; t(!N.html({ gruppen: mach({ anlagen: E }), anlagen: E, auId: 'a1' }).includes('an-anlage') && mach({ anlagen: E }).map(g => g.key).join() === N.gruppen({ auId: 'a1', kette: KM, aktiv: 'phase-e2', abschnitteVon: id => AB[id], namen: NAMEN, hatDoku: true }).map(g => g.key).join(), 'eine Anlage: keine Blöcke, Reihenfolge der Kette');
+  t(N.reihenfolge(M).indexOf('#/auftrag/a1/schritt-s3') < N.reihenfolge(M).indexOf('#/auftrag/a1/phase-e2/bericht'), 'Blättern folgt der Leiste'); }
 console.log(`auftragsnav: ${ok} ok, ${nok} Fehler`); if (nok) process.exit(1);

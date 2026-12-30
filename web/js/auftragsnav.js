@@ -46,19 +46,21 @@ export function wahlNachfuehren(w, offenVon, stand, wort) {
  *  kette: Einträge der Auftragskette { id, art, name, stand, vorgang }; aktiv: geöffnete Gruppe ('uebersicht', 'arbeiten', 'phase-<id>', 'schritt-<id>', 'dokumente');
  *  abschnitt: geöffneter Abschnitt der Phase; reiter: geöffneter Reiter in Auftrag/Arbeiten; abschnitteVon(vorgangId) → { haupt, mehr }; offenVon(vorgangId, abschnitt) → offene Punkte oder null;
  *  namen: Abschnittsnamen; hatDoku: Kette hat den Schritt „Dokumentation“; einzel: interner Auftrag mit einem Vorgang; mitAnlagen: mehrere Anlagen → Abschnitt „Je Anlage“; notizen: Anzahl am Punkt „Notizen“ (steht beim Auftrag, nicht in den Schritten; Auftraggeber 29.12.2026).
+ *  anlagen: [{ id, name, fremd }] in der Reihenfolge des Auftrags: Bei mehreren stehen die Schritte je Anlage zusammen (Auftraggeber 30.12.2026), davor und danach, was für den ganzen Auftrag gilt.
  *  → [{ key, name, href, stand, art, zeichen, aktiv, liste, abschnitte: [{ k, name, href, neben, aktiv, attr, offen }] }] */
-export function gruppen({ auId = '', kette = [], aktiv = '', abschnitt = '', reiter = '', abschnitteVon = () => null, offenVon = () => null, namen = {}, hatDoku = false, einzel = false, mitAnlagen = false, notizen = 0 } = {}) {
+export function gruppen({ auId = '', kette = [], aktiv = '', abschnitt = '', reiter = '', abschnitteVon = () => null, offenVon = () => null, namen = {}, hatDoku = false, einzel = false, mitAnlagen = false, notizen = 0, anlagen = [] } = {}) {
   const basis = `#/auftrag/${auId}`, G = [];
   const leiste = (key, name, href, L, attr, extra = {}) => {
     const an = key === aktiv;
     return { key, name, href, stand: '', art: '', zeichen: '', aktiv: an, liste: an && attr === 'reiter' ? 'au-reiter' : '', ...extra,
       abschnitte: L.map(([k, n, neben]) => ({ k, name: n, href: k === 'uebersicht' && !einzel ? basis : `${basis}/${k}`, neben: !!neben, aktiv: an && k === (reiter || L[0][0]), attr, offen: null, zahl: k === 'notizen' ? notizen : 0 })) };
   };
+  const mehrere = !einzel && anlagen.length > 1, jeAnlage = s => !!s.anlage && anlagen.some(a => a.id === s.anlage);
   const auftrag = () => leiste('uebersicht', 'Auftrag', basis, einzel ? [['uebersicht', 'Auftragsdaten'], ['notizen', 'Notizen'], ['dokumente', 'Dokumente'], ['termine', 'Termine']]
     : [['uebersicht', 'Übersicht'], ['notizen', 'Notizen'], ...(hatDoku ? [] : [['dokumente', 'Dokumente']]), ['plaene', 'Pläne'], ['termine', 'Termine']], 'reiter');
   const arbeiten = s => leiste('arbeiten', s?.name || 'Arbeiten', `${basis}/bericht`, mitAnlagen ? [...ARBEITEN, ['anlagen', 'Je Anlage']] : ARBEITEN, 'reiter', s ? { stand: s.stand, art: s.art, zeichen: STAND_ZEICHEN[s.stand] || '○' } : {});
   const schritt = s => {
-    const key = schrittReiter(s), z = { stand: s.stand, art: s.art, zeichen: STAND_ZEICHEN[s.stand] || '○', ...(s.ort ? { ort: s.ort } : {}) };
+    const key = schrittReiter(s), z = { stand: s.stand, art: s.art, zeichen: STAND_ZEICHEN[s.stand] || '○', ...(mehrere && jeAnlage(s) ? { anlage: s.anlage, ort: anlagen.find(a => a.id === s.anlage).name } : {}) };
     if (s.art === 'arbeiten') return arbeiten(s);
     const T = s.stand !== 'fehlt' && s.vorgang ? abschnitteVon(s.vorgang) : null, an = key === aktiv;
     if (!T) return { key, name: s.name, href: `${basis}/${schrittZiel(s)}`, aktiv: an, liste: '', abschnitte: [], ...z };
@@ -73,9 +75,20 @@ export function gruppen({ auId = '', kette = [], aktiv = '', abschnitt = '', rei
     return G;
   }
   G.push(auftrag());
-  for (const s of kette) G.push(schritt(s));
+  if (!mehrere) { for (const s of kette) G.push(schritt(s)); return G; }
+  const ganz = kette.filter(s => !jeAnlage(s)), ende = s => s.art === 'doku' || s.art === 'abschluss';
+  for (const s of [...ganz.filter(s => !ende(s)), ...anlagen.flatMap(a => kette.filter(s => s.anlage === a.id)), ...ganz.filter(ende)]) G.push(schritt(s));
   return G;
 }
+/** Blöcke der Leiste: [{ anlage | null (ganzer Auftrag), gruppen, fertig, alle }]; jede Anlage hat einen, auch ohne Schritt */
+export function bloecke(G, anlagen = []) {
+  if (anlagen.length < 2) return [{ anlage: null, gruppen: G, fertig: 0, alle: 0 }];
+  const block = (anlage, L) => ({ anlage, gruppen: L, fertig: L.filter(g => g.stand === 'fertig').length, alle: L.length });
+  const ende = G.findIndex(g => g.art === 'doku' || g.art === 'abschluss'), z = ende < 0 ? G.length : ende;
+  return [block(null, G.slice(0, z).filter(g => !g.anlage)), ...anlagen.map(a => block(a, G.filter(g => g.anlage === a.id))), block(null, G.slice(z).filter(g => !g.anlage))].filter(b => b.anlage || b.gruppen.length);
+}
+/** Block einer Anlage aufgeklappt? Gemerktes gewinnt; sonst bis drei Anlagen alle, ab vier nur die mit dem geöffneten Schritt */
+export const blockOffen = (b, merk = {}, anzahl = 0) => typeof merk?.['anl-' + b.anlage.id] === 'boolean' ? merk['anl-' + b.anlage.id] : anzahl <= 3 || b.gruppen.some(g => g.aktiv);
 /** Adressen in Blätter-Reihenfolge (Wischen, „‹ ›“): Abschnitte jeder Gruppe, Gruppen ohne Abschnitte als ein Eintrag */
 export const reihenfolge = G => G.flatMap(g => g.abschnitte.length ? g.abschnitte.map(a => a.href) : [g.href]);
 /** Aufgeklappt? Gemerkter Zustand des Geräts, sonst nur die geöffnete Gruppe */
@@ -83,7 +96,7 @@ export const offen = (g, merk = {}) => typeof merk?.[g.key] === 'boolean' ? merk
 /** Kopfzeile am Handy: geöffnete Gruppe und Abschnitt */
 export function kopf(G) {
   const g = G.find(x => x.aktiv); if (!g) return { gruppe: '', abschnitt: '', zeichen: '', stand: '' };
-  return { gruppe: g.name, abschnitt: g.abschnitte.find(a => a.aktiv)?.name || '', zeichen: g.zeichen || '', stand: g.stand || '' };
+  return { gruppe: g.name, abschnitt: g.abschnitte.find(a => a.aktiv)?.name || '', zeichen: g.zeichen || '', stand: g.stand || '', ...(g.ort ? { ort: g.ort } : {}) };
 }
 /** Handy: Zeile „wo bin ich – Abschnitte ›“, öffnet die Navigation (nav = Kennung) als Schublade; auch für die Einstellungen (21.12.2026) */
 export const handyZeile = ({ klein = '', gross = '', zeichen = '', stand = '', wort = 'Abschnitte', nav = 'au-ablauf' }) =>
@@ -93,13 +106,14 @@ export const handyZeile = ({ klein = '', gross = '', zeichen = '', stand = '', w
     + `<span class="an-mehr">${esc(wort)} ${PFEIL}</span></button></div>`
     + `<div class="an-schleier" data-a="navZu" hidden></div>`;
 /** HTML der Leiste. merk: gemerkter Klappzustand; neu: „＋ Schritt anlegen“ */
-export function html({ gruppen: G = [], merk = {}, neu = false, auId = '' } = {}) {
+export function html({ gruppen: G = [], merk = {}, neu = false, auId = '', anlagen = [] } = {}) {
   const k = kopf(G);
-  const teile = G.map((g, i) => {
+  const gruppe = g => {
+    const i = G.indexOf(g);
     const auf = offen(g, merk), mit = g.abschnitte.length > 0, lid = g.liste || `an-ab-${i}`;
     const blatt = !mit && g.aktiv, titel = g.stand ? `${g.name}${g.ort ? `, ${g.ort}` : ''} – ${STAND_TEXT[g.stand] || g.stand}` : g.name;
     const kopfLink = `<a href="${esc(g.href)}" data-reiter="${esc(g.key)}" class="an-name${g.aktiv ? ' aktiv' : ''}"${g.stand ? ` data-stand="${esc(g.stand)}" data-art="${esc(g.art)}"` : ''}${mit ? '' : ' data-lin="1"'}${blatt ? ' aria-current="page"' : ''} title="${esc(titel)}"${g.stand ? ` aria-label="${esc(titel)}"` : ''}>`
-      + `${g.zeichen ? `<span class="al-z" aria-hidden="true">${esc(g.zeichen)}</span>` : ''}<span class="al-name">${esc(g.name)}${g.ort ? `<small class="an-ort">${esc(g.ort)}</small>` : ''}</span></a>`;
+      + `${g.zeichen ? `<span class="al-z" aria-hidden="true">${esc(g.zeichen)}</span>` : ''}<span class="al-name">${esc(g.name)}</span></a>`;
     const pf = mit ? `<button type="button" class="an-pf" data-a="navKlappen" data-gruppe="${esc(g.key)}" aria-expanded="${auf}" aria-controls="${esc(lid)}" aria-label="${esc(g.name)} ${auf ? 'einklappen' : 'aufklappen'}">${auf ? '▾' : '▸'}</button>` : '<span class="an-pf leer" aria-hidden="true"></span>';
     let trenner = false;
     const ab = mit ? `<div class="an-abschnitte" id="${esc(lid)}"${auf ? '' : ' hidden'}>${g.abschnitte.map(a => {
@@ -107,9 +121,17 @@ export function html({ gruppen: G = [], merk = {}, neu = false, auId = '' } = {}
       return `${tr}<a href="${esc(a.href)}" data-${a.attr === 'abschnitt' ? 'abschnitt' : 'reiter'}="${esc(a.k)}" data-lin="1" class="${[a.aktiv ? 'aktiv' : '', a.neben ? 'neben' : ''].filter(Boolean).join(' ')}"${a.aktiv ? ' aria-current="page"' : ''}>${esc(a.name)}${a.zahl ? ` <span class="nz-zahl">${esc(a.zahl)}</span>` : ''}${standText(a.offen) ? `<span class="stand">${esc(standText(a.offen))}</span>` : ''}</a>`;
     }).join('')}</div>` : '';
     return `<div class="an-gruppe${g.aktiv ? ' hier' : ''}" data-gruppe="${esc(g.key)}"><div class="an-kopf">${pf}${kopfLink}</div>${ab}</div>`;
-  }).join('');
+  };
+  const anlage = b => {      // Kopf klappt den Block, „＋“ legt an dieser Anlage einen Schritt an
+    const a = b.anlage, auf = blockOffen(b, merk, anlagen.length), lid = `an-anl-${esc(a.id)}`, hier = b.gruppen.some(g => g.aktiv);
+    return `<section class="an-anlage${hier ? ' hier' : ''}" data-anlage="${esc(a.id)}" aria-label="${esc(`Anlage ${a.name}`)}"><div class="an-akopf"><button type="button" class="an-anl" data-a="navAnlage" aria-expanded="${auf}" aria-controls="${lid}" title="${esc(a.name)}"><span class="an-apf" aria-hidden="true">${PFEIL}</span><span class="an-aname">${esc(a.name)}${a.fremd ? '<small>nicht im Auftrag</small>' : ''}</span>`
+      + `${b.alle ? `<span class="an-zahl${b.fertig === b.alle ? ' fertig' : ''}" aria-hidden="true">${b.fertig === b.alle ? '✓ ' : ''}${b.fertig}/${b.alle}</span><span class="nur-vorlesen">, ${b.fertig} von ${b.alle} ${b.alle === 1 ? 'Schritt' : 'Schritten'} fertig</span>` : ''}</button>`
+      + `${neu && !a.fremd ? `<button type="button" class="an-plus" data-a="auVorgang" data-au="${esc(auId)}" data-anlage="${esc(a.id)}" aria-label="${esc(`Schritt anlegen: ${a.name}`)}" title="Schritt an dieser Anlage anlegen">＋</button>` : ''}</div>`
+      + `<div class="an-schritte" id="${lid}"${auf ? '' : ' hidden'}>${b.gruppen.map(gruppe).join('') || '<p class="an-leer">Noch kein Schritt</p>'}</div></section>`;
+  };
+  const teile = bloecke(G, anlagen).map(b => b.anlage ? anlage(b) : b.gruppen.map(gruppe).join('')).join('');
   // Handy (Rückmeldung 20.12.2026): die ganze Zeile ist der Knopf – Symbol „Seitenleiste“ (kein zweites ☰ neben dem Hauptmenü), wo man ist, Pfeil
-  return handyZeile({ klein: k.abschnitt ? k.gruppe : 'Auftrag', gross: k.abschnitt || k.gruppe, zeichen: k.zeichen, stand: k.stand })
+  return handyZeile({ klein: (k.abschnitt ? k.gruppe : 'Auftrag') + (k.ort ? ` · ${k.ort}` : ''), gross: k.abschnitt || k.gruppe, zeichen: k.zeichen, stand: k.stand })
     + `<nav class="auftragsnav" id="au-ablauf" aria-label="Navigation im Auftrag" data-au="${esc(auId)}">${teile}`
     + `${neu ? `<button type="button" class="an-neu" id="al-neu" data-a="auVorgang" data-au="${esc(auId)}" aria-label="Schritt anlegen" title="Schritt anlegen (Inbetriebnahme, Sachverständigenabnahme, Unterweisung …)">＋ Schritt anlegen</button>` : ''}</nav>`;
 }

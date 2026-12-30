@@ -56,13 +56,23 @@ try:
         S = [x[1:] for x in schritte(au)]
         L.pruefe(S == [("arbeiten", "", False), ("ibn", "a1", False), ("ibn", "a2", False), ("doku", "", False), ("uebergabe", "a1", True)], "Schritte je Anlage angelegt", S)
         pg.goto(U.host + "/#/auftrag/" + neu); pg.wait_for_selector("#au-phasen")
-        n = pg.locator("#au-ablauf .an-ort").all_inner_texts(); L.pruefe(len(n) == 3 and "4711" in n[0] and "4712" in n[1], "Leiste nennt je Schritt die Anlage", n); bild(pg, "uebersicht")
+        A2 = '#au-ablauf .an-anlage[data-anlage="a2"]'; namen = lambda sel: [x.strip() for x in pg.locator(sel).all_text_contents()]
+        n = pg.evaluate("[...document.querySelectorAll('#au-ablauf > *')].map(x => x.dataset.anlage || x.dataset.gruppe?.replace(/schritt-(?!abschluss).*/, 'schritt') || x.id)")
+        L.pruefe(n == ["uebersicht", "arbeiten", "a1", "a2", "dokumente", "schritt-abschluss", "al-neu"], "Leiste: Anlagen als obere Ebene zwischen Arbeiten und Dokumentation", n); bild(pg, "uebersicht")
+        L.pruefe(namen('#au-ablauf .an-anlage[data-anlage="a1"] .al-name') == ["Inbetriebnahme", "Übergabe an den Betreiber"] and namen(A2 + " .al-name") == ["Inbetriebnahme"] and "0/2" in pg.inner_text('#au-ablauf .an-anlage[data-anlage="a1"] .an-anl'), "Schritte stehen unter ihrer Anlage, mit Zähler")
+        K = lambda k: namen('#au-phasen [data-karte="%s"] tbody a' % k)
+        L.pruefe(K("a1") == ["Inbetriebnahme", "Übergabe an den Betreiber"] and K("a2") == ["Inbetriebnahme"] and K("") == ["Arbeiten", "Dokumentation", "Abschluss"] and pg.locator("#au-phasen th", has_text="Anlage").count() == 0, "Übersicht: je Anlage eine Karte, ganzer Auftrag getrennt", (K("a1"), K("a2"), K("")))
+        pg.click(A2 + " .an-plus"); L.pruefe(pg.input_value("#vg-anlage") == "a2", "„＋“ in der Leiste belegt die Anlage vor"); pg.keyboard.press("Escape"); zu(pg)
+        pg.click(A2 + " .an-anl"); L.pruefe(not pg.locator(A2 + " .al-name").is_visible() and pg.get_attribute(A2 + " .an-anl", "aria-expanded") == "false", "Anlage lässt sich einklappen")
+        pg.reload(); pg.wait_for_selector("#au-phasen"); L.pruefe(not pg.locator(A2 + " .al-name").is_visible(), "Klappzustand bleibt gemerkt")
+        pg.click('#au-phasen [data-karte="a2"] tbody a'); expect(pg.locator(A2 + ' [aria-current="page"]')).to_be_visible(); L.gut("Schritt aus der Übersicht geöffnet: seine Anlage klappt auf"); bild(pg, "schritt")
+        L.pruefe("4712" in pg.title(), "Seitentitel nennt die Anlage", pg.title())
         # ---- vorhandener Auftrag mit einer Anlage: Knopf ohne Aufklappen sichtbar
         pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-phasen")
         L.pruefe(pg.locator('[data-a="auAnlageNeu"]').is_visible() and not pg.evaluate("document.querySelector('#au-details').open"), "„＋ Anlage“ ohne Aufklappen sichtbar"); bild(pg, "uebersicht-eine")
-        pg.click('[data-a="auAnlageNeu"]'); nimm(pg, "a2"); expect(pg.locator("#au-anlagen li")).to_have_count(2); au = hol(pg, "au1")
+        pg.click('[data-a="auAnlageNeu"]'); nimm(pg, "a2"); expect(pg.locator("#au-anlagen [data-karte]")).to_have_count(2); au = hol(pg, "au1")
         L.pruefe(au["anlagen"] == ["a1", "a2"] and au["sch_s1"].get("anlage") == "a1", "geplanter Schritt bleibt bei der ersten Anlage", au["sch_s1"])
-        pg.click('#au-anlagen li[data-anlage="a2"] [data-a="auVorgang"]'); L.pruefe(pg.input_value("#vg-anlage") == "a2", "„＋ Schritt“ je Anlage belegt die Anlage vor")
+        pg.click('#au-anlagen [data-karte="a2"] [data-a="auVorgang"]'); L.pruefe(pg.input_value("#vg-anlage") == "a2", "„＋ Schritt“ je Anlage belegt die Anlage vor")
         pg.select_option("#vg-art", "ibn"); ok(pg); zu(pg); L.pruefe([x[1:3] for x in schritte(hol(pg, "au1"))] == [("ibn", "a1"), ("ibn", "a2")], "je Anlage eine Inbetriebnahme")
         # ---- Bearbeiten: dritte Anlage mit Schritt, zweite entfernen (geplanter Schritt entfällt)
         pg.click('#au-inhalt [data-a="auftragBearb"]'); pg.click("#au-anlageplus"); nimm(pg, "a3"); pg.click('[data-alweg="a2"]'); expect(pg.locator("#au-weitere li")).to_have_count(2)
@@ -70,11 +80,15 @@ try:
         L.pruefe(w.locator("[data-scanlage]").count() == 1, "Ergänzen nur für die Anlage ohne diesen Schritt"); ok(pg); zu(pg); au = hol(pg, "au1")
         L.pruefe(au["anlagen"] == ["a1", "a3"] and [x[1:3] for x in schritte(au)] == [("ibn", "a1"), ("ibn", "a3")], "Bearbeiten: Anlagen und Schritte stimmen", (au["anlagen"], schritte(au)))
         # ---- Anlage mit Vorgang bleibt
-        pg.goto(U.host + "/#/auftrag/" + neu); pg.click('#au-anlagen li[data-anlage="a1"] [data-a="auAnlageWeg"]'); pg.wait_for_timeout(300); L.pruefe(hol(pg, neu)["anlagen"] == ["a1", "a2"], "Anlage mit Vorgang lässt sich nicht entfernen")
-        pg.click('#au-anlagen li[data-anlage="a2"] [data-a="auAnlageWeg"]'); expect(pg.locator("dialog[open]")).to_contain_text("1 geplanter Schritt entfällt"); pg.locator("dialog[open] .b.gefahr, dialog[open] .b.primaer").last.click(); zu(pg)
+        pg.goto(U.host + "/#/auftrag/" + neu); pg.click('#au-anlagen [data-karte="a1"] [data-a="auAnlageWeg"]'); pg.wait_for_timeout(300); L.pruefe(hol(pg, neu)["anlagen"] == ["a1", "a2"], "Anlage mit Vorgang lässt sich nicht entfernen")
+        pg.click('#au-anlagen [data-karte="a2"] [data-a="auAnlageWeg"]'); expect(pg.locator("dialog[open]")).to_contain_text("1 geplanter Schritt entfällt"); pg.locator("dialog[open] .b.gefahr, dialog[open] .b.primaer").last.click(); zu(pg)
         L.pruefe(hol(pg, neu)["anlagen"] == ["a1"] and not any(x[2] == "a2" for x in schritte(hol(pg, neu))), "Entfernen nimmt den geplanten Schritt mit")
         # ---- Handy
         pg.set_viewport_size({"width": 390, "height": 844}); pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-phasen"); bild(pg, "handy-uebersicht", "#au-anlagen")
+        pg.click("#an-handy .an-auf"); pg.wait_for_timeout(300); bild(pg, "handy-leiste")
+        L.pruefe(pg.evaluate("[...document.querySelectorAll('#au-ablauf .an-anl, #au-ablauf .an-plus')].every(b => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().width >= 44)"), "Handy: Kopf und „＋“ jeder Anlage in Daumengröße")
+        pg.keyboard.press("Escape"); pg.click('#au-phasen [data-karte="a1"] tbody a'); expect(pg.locator("#an-handy small")).to_contain_text("4711"); expect(pg.locator("#wechsel .wz-vor")).to_contain_text("5000"); L.gut("Handy: Zeile oben nennt die Anlage, „weiter“ die nächste"); bild(pg, "handy-schritt")
+        pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-phasen")
         breit = "document.documentElement.scrollWidth <= innerWidth"; L.pruefe(pg.evaluate(breit) and pg.locator('[data-a="auAnlageNeu"]').is_visible(), "Handy: Knopf sichtbar, nichts ragt hinaus")
         pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.click('[data-a="auftragNeuGlobal"]'); pg.click("#au-anlageplus"); nimm(pg, "a1"); pg.click("#au-anlageplus"); nimm(pg, "a2"); pg.select_option("#f-auart", "neuanlage")
         L.pruefe(pg.input_value("#au-anlage") == "a1" and pg.locator("#au-weitere li").count() == 1, "erste Wahl über „Weitere Anlage“ füllt das Pflichtfeld"); bild(pg, "handy-anlegen", "#au-anlagenwahl"); bild(pg, "handy-schritte", "#au-schritte")
@@ -84,7 +98,7 @@ try:
         # ---- Techniker ohne „Aufträge anlegen und ändern“: der Server lehnt ab, deshalb kein Knopf
         b = starten(p); pg = b.new_page(viewport={"width": 1300, "height": 950})
         pg.goto(U.host); pg.fill("#f-login", "tom"); pg.fill("#f-passwort", PW["tom"]); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt")
-        pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-anlagen li", timeout=20000)
+        pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-anlagen [data-karte]", timeout=20000)
         L.pruefe(pg.locator('[data-a="auAnlageNeu"], [data-a="auAnlageWeg"]').count() == 0, "Techniker ohne Recht sieht die Anlagen, aber keine Knöpfe"); b.close()
 finally:
     U.ende()

@@ -21,6 +21,17 @@ const STAND = v => v.status === 'abgeschlossen' ? '<span class="marke gruen">abg
 export const ABSCHNITTE = [];
 
 /** Karte „Anlagen“ für den Reiter Übersicht (bis 1.11.0 auch „Verknüpft“; dieselben Vorgänge stehen in der Phasenliste) */
+/** Mehrere Anlagen (30.12.2026): die Übersicht zeigt je Anlage eine eigene Karte; hier Techniker und Knöpfe dafür */
+export function anlageKopf(au, aid) {
+  AUID = au.id; const { zuwEd, neuS } = anlagenRechte(au);
+  return { techniker: technikerZeile(ZW.fuerAnlage(au, aid)).replace(/^<br>/, ''), knoepfe: `${neuS ? `<button class="b klein" data-a="auVorgang" data-au="${esc(au.id)}" data-anlage="${esc(aid)}" title="Schritt an dieser Anlage anlegen">＋ Schritt</button>` : ''}${zuwEd ? `<button class="b klein" data-a="auAnlageTechniker" data-id="${esc(aid)}" title="Techniker dieser Anlage zuweisen">Techniker</button><button class="b klein" data-a="auAnlageWeg" data-id="${esc(aid)}" title="Anlage aus dem Auftrag entfernen" aria-label="Anlage aus dem Auftrag entfernen">×</button>` : ''}` };
+}
+export const anlageNeuKnopf = au => anlagenRechte(au).anEd ? '<button class="b klein" data-a="auAnlageNeu">＋ Anlage</button>' : '';
+/** Wie am Server: Anlagen ändert, wer Aufträge ändern darf */
+function anlagenRechte(au) {
+  const zuw = F.auftragAnlagen(au).length > 1, anEd = F.darf(1) && (F.darfTaetig('auftraege') || !!au.intern), zuwEd = zuw && anEd;
+  return { zuw, anEd, zuwEd, neuS: zuwEd && !au.intern && !F.auftragFertig(au) };
+}
 export function anlagenKarte(id) { const ziel = document.createElement('div'); auftragAnsicht(ziel, id, { ohneBuch: true }); return ziel.querySelector('#au-anlagen')?.outerHTML || ''; }
 /** 1.9.0: Stunden, Material, Lieferscheine, Aufmaß, Nachweis für den Reiter Gesamt */
 export function auftragBuch(el, id) {
@@ -30,11 +41,11 @@ export function auftragBuch(el, id) {
 export function auftragAnsicht(el, id, { ohneBuch = false } = {}) {
   const au = hol(id); AUID = id; VORG = ''; PHN = null;
   if (!au) { el.innerHTML = '<h1>Auftrag nicht gefunden</h1><p><a href="#/vorgaenge">Zu den Vorgängen</a></p>'; return; }
-  const AN = F.auftragAnlagen(au), ed = F.darf(1), V = F.verknuepft(id), zuw = AN.length > 1, anEd = ed && (F.darfTaetig('auftraege') || !!au.intern), zuwEd = zuw && anEd, neuS = zuwEd && !au.intern && !F.auftragFertig(au);      // wie am Server: Anlagen ändert, wer Aufträge ändern darf
+  const AN = F.auftragAnlagen(au), ed = F.darf(1), V = F.verknuepft(id), { zuw, zuwEd, neuS } = anlagenRechte(au);
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag</p>
     <div class="titelzeile"><h1>Auftrag ${esc(au.nummer || '')} <small class="mut">${esc(au.titel || '')}</small></h1><div class="knopfreihe">${ed && (F.darfTaetig('auftraege') || au.intern) ? `<button class="b" data-a="auftragBearb" data-id="${id}">Bearbeiten</button>` : ''}${au.intern ? '' : `<button class="b" data-a="laufzettelWord" data-id="${id}">Laufzettel</button>`}</div></div>
     <p class="mut">${de(au.datum)} · ${esc(au.status || '')}${ZW.alle(au).length ? ' · ' + esc(ZW.namenText(ZW.alle(au))) : ''}${au.zone ? ` · Fahrzone ${esc(au.zone)}` : ''}</p>
-    <div class="karte" id="au-anlagen"><div class="titelzeile"><h2>Anlagen <small class="mut">${AN.length}</small></h2>${anEd ? '<button class="b klein" data-a="auAnlageNeu">＋ Anlage</button>' : ''}</div>
+    <div class="karte" id="au-anlagen"><div class="titelzeile"><h2>Anlagen <small class="mut">${AN.length}</small></h2>${anlageNeuKnopf(au)}</div>
       <ul class="schlicht">${AN.map((aid, i) => { const a = hol(aid); const kn = `${neuS ? `<button class="b mini" data-a="auVorgang" data-au="${esc(id)}" data-anlage="${esc(aid)}" title="Schritt an dieser Anlage anlegen">＋ Schritt</button> ` : ''}${zuwEd ? `<button class="b mini" data-a="auAnlageTechniker" data-id="${esc(aid)}" title="Techniker dieser Anlage zuweisen">Techniker</button>` : ''}${zuwEd ? ` <button class="b mini" data-a="auAnlageWeg" data-id="${esc(aid)}" title="Anlage aus dem Auftrag entfernen" aria-label="Anlage aus dem Auftrag entfernen">×</button>` : ''}`;
         return `<li data-anlage="${esc(aid)}"${kn ? ' class="mit-zuw"' : ''}><span><a href="#/anlage/${esc(aid)}">${a ? esc(F.anlageTitel(a)) : 'Anlage nicht verfügbar'}</a>${i === 0 && zuw ? ' <small class="mut">(erste Anlage)</small>' : ''}${zuw ? technikerZeile(ZW.fuerAnlage(au, aid)) : ''}</span>${kn ? `<span class="knopfreihe">${kn}</span>` : ''}</li>`; }).join('')}</ul></div>
     <div class="karte" id="au-verknuepft"><div class="titelzeile"><h2>Verknüpft</h2>${ed ? '<button class="b primaer klein" data-a="auVorgang">＋ Vorgang</button>' : ''}</div>

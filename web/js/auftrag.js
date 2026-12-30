@@ -51,8 +51,14 @@ export function phasenMitStand(au, P = phasenVon(au.id)) {
 export function ketteVon(au, P = phasenVon(au.id)) {
   const I = new Set(P.map(p => p.id)), D = liste('dokument', d => !d.weg && (d.auftrag === au.id || I.has(d.pruefung) || I.has(d.vorgang)));
   return K.kette({ auftrag: au, phasen: phasenMitStand(au, P), dokumente: D, fertig: F.auftragFertig(au), arbeitOffen: listeVon('aufgabe', 'auftrag', au.id, x => !x.erledigt && !x.vorgang).length + listeVon('buchung', 'auftrag', au.id, b => b.nachweis !== 'nachgewiesen').length })
-    .map(s => { const p = s.vorgang && s.stand !== 'fehlt' ? P.find(x => x.id === s.vorgang) : null, a = F.auftragAnlagen(au).length > 1 && !OHNE.includes(s.art) && hol(p?.anlage || au['sch_' + s.id]?.anlage || '');      // ort: bei mehreren Anlagen nennt jeder Schritt seine
-      return { ...s, ...(p ? { name: PH.reiterName(p) } : {}), ...(a ? { ort: F.anlageTitel(a, true) } : {}) }; });
+    .map(s => { const p = s.vorgang && s.stand !== 'fehlt' ? P.find(x => x.id === s.vorgang) : null, aid = OHNE.includes(s.art) ? '' : p ? p.anlage || '' : au['sch_' + s.id]?.anlage || au.anlage || F.auftragAnlagen(au)[0] || '',      // anlage: '' = ganzer Auftrag; ort: bei mehreren Anlagen nennt jeder Schritt seine
+        a = F.auftragAnlagen(au).length > 1 && aid && hol(aid);
+      return { ...s, anlage: aid, ...(p ? { name: PH.reiterName(p) } : {}), ...(a ? { ort: F.anlageTitel(a, true) } : {}) }; });
+}
+/** Anlagen, nach denen Leiste und Übersicht gliedern: die des Auftrags, dahinter andere, an denen Vorgänge hängen (fremd); leer, wenn es nur eine gibt */
+export function anlagenDerKette(au, KE) {
+  const AN = F.auftragAnlagen(au), L = [...AN, ...new Set(KE.map(s => s.anlage).filter(x => x && !AN.includes(x)))];
+  return L.length < 2 ? [] : L.map(id => ({ id, name: hol(id) ? F.anlageTitel(hol(id), true) : 'Anlage nicht verfügbar', fremd: !AN.includes(id) }));
 }
 /** Ablaufstand des Auftrags (geplant · arbeit · pausiert · gemeldet · abgeschlossen) – vom Programm berechnet */
 export const ablaufstandVon = (au, P = phasenVon(au.id)) => K.ablaufstand({ auftrag: au, phasen: phasenMitStand(au, P), fertig: F.auftragFertig(au) });
@@ -93,15 +99,16 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   // Navigationsleiste links (Entwurf 2026-12-20): Gruppen Auftrag · Arbeiten · Phasen · Schritte, darunter die Abschnitte
   const abschnitteVon = vid => { const p = P.find(x => x.id === vid); if (!p) return null; const T = PH.teilen(p.art);
     return T; };
-  const NG = AN.gruppen({ auId: id, kette: KE, aktiv: aktivG, abschnitt: ph ? PH.abschnittZiel(ph.art, r.abschnitt).aktiv || '' : '', reiter: r.reiter, abschnitteVon, offenVon, namen: PH.ABSCHNITT_NAMEN, hatDoku, einzel, mitAnlagen: F.auftragAnlagen(au).length > 1, notizen: NU.zahl('auftrag', id) });
+  const NAL = einzel ? [] : anlagenDerKette(au, KE);
+  const NG = AN.gruppen({ auId: id, kette: KE, anlagen: NAL, aktiv: aktivG, abschnitt: ph ? PH.abschnittZiel(ph.art, r.abschnitt).aktiv || '' : '', reiter: r.reiter, abschnitteVon, offenVon, namen: PH.ABSCHNITT_NAMEN, hatDoku, einzel, mitAnlagen: F.auftragAnlagen(au).length > 1, notizen: NU.zahl('auftrag', id) });
   AL.merken(id);
   HE.gesehenMerken(id);      // Kennzeichen „neu“ im Mein Bereich: dieser Auftrag wurde auf diesem Gerät geöffnet (sofort, nicht erst nach einem dynamischen Import)
   el.innerHTML = `<p class="pfad nurpc"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag ${esc(au.nummer || '')}</p>
     <div class="titelzeile auftragsseite-titel"><h1>${seitenName(titel, name)} ${einzel && ph ? '' : standMarke(au, P, 'au-stand') + fristMarken(au)}</h1><div class="knopfreihe">${ph || r.reiter === 'notizen' ? '' : NU.knopf('auftrag', id, AUFTRAG_ORT[r.reiter] || '')}${F.auftragFertig(au) ? '' : ph ? voKnopf(ph.quelle, ph.id) : voKnopf('auftrag', id)}</div></div>
-    <div class="auftragsseite mit-nav">${AN.html({ gruppen: NG, merk: AL.merk(id), neu: MIT_NEU, auId: id })}
+    <div class="auftragsseite mit-nav">${AN.html({ gruppen: NG, merk: AL.merk(id), neu: MIT_NEU, auId: id, anlagen: NAL })}
     <div class="au-rechts">${r.reiter === 'schritt-abschluss' ? '' : AA.zurueckZeile(au)}${OZ.hinweis(au.id)}<section class="inhalt" id="au-inhalt"></section></div></div>`;
   AL.inSichtHolen($('#au-ablauf', el), id);
-  const NK = AN.kopf(NG); document.title = [...new Set([NK.abschnitt, NK.gruppe === 'Auftrag' ? '' : NK.gruppe, `Auftrag ${au.nummer || au.titel || ''}`.trim()])].filter(Boolean).join(' · ') + ' – BMA Servicebuch';
+  const NK = AN.kopf(NG); document.title = [...new Set([NK.abschnitt, NK.gruppe === 'Auftrag' ? '' : NK.gruppe, NK.ort, `Auftrag ${au.nummer || au.titel || ''}`.trim()])].filter(Boolean).join(' · ') + ' – BMA Servicebuch';
   const c = $('#au-inhalt');
   if (ph) return phaseZeichnen(c, au, ph, r.abschnitt, lauf, KE.find(s => s.vorgang === ph.id), eigen);
   if (eigen) return eigen(c, au);
@@ -333,7 +340,7 @@ function uebersicht(c, au, P, AB) {
   const ed = F.darf(1) && (F.darfTaetig('auftraege') || !!au.intern), k = F.auftragskundeVon(au), AL_ = F.auftragAnlagen(au).map(hol).filter(Boolean);
   const OB = [...new Set(AL_.map(a => a.objekt).filter(Boolean))].map(hol).filter(Boolean), KZ = kennzahlenVon(au, P), h = heute(), basis = `#/auftrag/${esc(au.id)}`;
   const T = liste('termin', t => t.auftrag === au.id && !t.erledigt && (t.datum || '') >= h).sort((x, y) => String(x.datum + (x.zeit || '')).localeCompare(String(y.datum + (y.zeit || ''))));
-  const AU = listeVon('aufgabe', 'auftrag', au.id, x => !x.erledigt), ANI = F.auftragAnlagen(au), mitAnlage = ANI.length > 1 || P.some(p => p.anlage && !ANI.includes(p.anlage)), KE = ketteVon(au, P);
+  const AU = listeVon('aufgabe', 'auftrag', au.id, x => !x.erledigt), KE = ketteVon(au, P), GL = EINZEL ? [] : anlagenDerKette(au, KE);      // GL: Anlagen als obere Ebene, leer bei nur einer
   const OB_ = listeVon('buchung', 'auftrag', au.id, b => b.nachweis !== 'nachgewiesen'), nSt = OB_.filter(b => b.typ === 'stunde').length, nMa = OB_.length - nSt;
   const MO = liste('mangel', m => F.istOffen(m) && F.mangelSichtbar(m)), jetzt = F.auftragFertig(au) || K.istGemeldet(au) ? null : HE.aktuellerSchritt(KE);
   const nPos = F.posFest(au).length, SL = F.listen().auftragstatus, si = SL.indexOf(au.status), weiter = si >= 0 && si < SL.length - 1 ? SL[si + 1] : '', stEd = ed && F.darfTaetig('auftraege') && !au.archiv;
@@ -341,13 +348,20 @@ function uebersicht(c, au, P, AB) {
   const prio = au.prioritaet === 'Hoch' || au.prioritaet === 'Mittel';
   // Zeile je Schritt der Kette – auch Arbeiten, Dokumentation und Abschluss
   const zeile = s => {
-    const p = s.vorgang && s.stand !== 'fehlt' ? P.find(x => x.id === s.vorgang) : null, sch = au['sch_' + s.id] || {}, an = hol(p ? p.anlage : sch.anlage || (OHNE.includes(s.art) ? '' : au.anlage));
+    const p = s.vorgang && s.stand !== 'fehlt' ? P.find(x => x.id === s.vorgang) : null, an = hol(s.anlage);
     const t = p ? T.find(x => x.vorgang === p.id) : s.art === 'arbeiten' ? T.find(x => !x.vorgang) : null, nA = p ? AU.filter(x => x.vorgang === p.id).length : s.art === 'arbeiten' ? AU.filter(x => !x.vorgang).length : 0;
     const nM = p ? MO.filter(m => m.vorgang === p.id || m.pruefung === p.id).length : 0, nN = s.art === 'arbeiten' ? OB_.length : 0, nP = s.art === 'abschluss' && !F.auftragFertig(au) ? AA.prueflisteVon(au, KE, P).filter(x => !x.ok).length : 0;
     const offen = [nA ? MZ(nA, 'Aufgabe', 'Aufgaben') : '', nM ? `<span class="fehler">${MZ(nM, 'Mangel', 'Mängel')}</span>` : '', nN ? MZ(nN, 'Nachweis', 'Nachweise') : '', nP ? MZ(nP, 'Punkt', 'Punkte') : ''].filter(Boolean).join(' · '), datum = t ? terminKurz(t) : p?.datum ? de(p.datum) : '';
-    return `<tr data-schritt="${esc(s.id)}" data-anlage="${esc(an?.id || '')}"${jetzt && s.id === jetzt.id ? ' class="jetzt"' : ''}><td><a href="${basis}/${esc(AN.schrittZiel(s))}"${p ? ` data-vg="${esc(p.id)}"` : ''}>${esc(s.name)}</a>${p?.titel && ![s.name, PH.PHASENARTEN[p.art]].includes(p.titel) ? ` <small class="mut">${esc(p.titel)}</small>` : ''}</td>${mitAnlage ? `<td class="${an ? '' : 'leerwert'}">${an ? esc(F.anlageTitel(an, true)) : '–'}</td>` : ''}<td>${schrittMarke(s, p)}</td><td class="${datum ? '' : 'leerwert'}">${datum || '–'}</td><td class="${offen ? '' : 'leerwert'}">${offen || '–'}</td></tr>`;
+    return `<tr data-schritt="${esc(s.id)}" data-anlage="${esc(an?.id || '')}"${jetzt && s.id === jetzt.id ? ' class="jetzt"' : ''}><td><a href="${basis}/${esc(AN.schrittZiel(s))}"${p ? ` data-vg="${esc(p.id)}"` : ''}>${esc(s.name)}</a>${p?.titel && ![s.name, PH.PHASENARTEN[p.art]].includes(p.titel) ? ` <small class="mut">${esc(p.titel)}</small>` : ''}</td><td>${schrittMarke(s, p)}</td><td class="${datum ? '' : 'leerwert'}">${datum || '–'}</td><td class="${offen ? '' : 'leerwert'}">${offen || '–'}</td></tr>`;
   };
-  const anlagenKarte = AB.anlagenKarte(au.id), mehrere = AL_.length > 1;
+  const tabelle = L => `<table class="zeilen k-phasen"><thead><tr><th>Schritt</th><th>Stand</th><th>Datum / Termin</th><th>Offen</th></tr></thead><tbody>${L.map(zeile).join('')}</tbody></table>`;
+  // Mehrere Anlagen (Auftraggeber 30.12.2026): je Anlage eine Karte mit ihren Schritten, danach was für den ganzen Auftrag gilt – gleiche Gliederung wie die Leiste
+  const jeAnlage = () => `<div id="au-phasen" class="au-gliederung"><div id="au-anlagen"><div class="titelzeile"><h3>Anlagen <small class="mut">${ANZ}</small></h3>${AB.anlageNeuKnopf(au)}</div>
+      ${GL.map(g => { const L = KE.filter(s => s.anlage === g.id), a = hol(g.id), k = g.fremd ? { techniker: '', knoepfe: '' } : AB.anlageKopf(au, g.id), n = L.filter(s => s.stand === 'fertig').length, ort = OB.length > 1 && a ? F.objektVon(a)?.name : '';
+        return `<section class="karte au-anlage" data-karte="${esc(g.id)}" aria-label="${esc(`Anlage ${g.name}`)}"><div class="au-akopf"><div><h4><a href="#/anlage/${esc(g.id)}">${esc(g.name)}</a></h4>${[ort ? `<small class="mut">${esc(ort)}</small>` : '', g.fremd ? '<small class="mut">nicht im Auftrag</small>' : '', L.length ? `<small class="mut">${n} von ${MZ(L.length, 'Schritt', 'Schritten')} fertig</small>` : '', k.techniker].filter(Boolean).join('')}</div>${k.knoepfe ? `<div class="knopfreihe">${k.knoepfe}</div>` : ''}</div>
+        ${L.length ? tabelle(L) : '<p class="leer">Noch kein Schritt an dieser Anlage.</p>'}</section>`; }).join('')}</div>
+      <section class="karte au-ganz" data-karte=""><h3>Ganzer Auftrag</h3>${tabelle(KE.filter(s => !s.anlage))}</section></div>`;
+  const ANZ = F.auftragAnlagen(au).length, anlagenKarte = GL.length ? '' : AB.anlagenKarte(au.id), mehrere = AL_.length > 1;
   c.innerHTML = `<h2 class="nur-vorlesen">Übersicht</h2>${weiterKarte(au, P, KE, T)}
     <div class="ue-kopf"><div id="au-blattplatz"></div><nav class="ue-kacheln" id="au-kennzahlen" aria-label="Offene Punkte und Zahlen des Auftrags">
       ${kachel('aufgaben', KZ.aufgabenOffen, KZ.aufgabenOffen === 1 ? 'Aufgabe offen' : 'Aufgaben offen', KZ.aufgabenUeberfaellig ? `${KZ.aufgabenUeberfaellig} überfällig` : '', `${basis}/aufgaben`, true)}
@@ -356,9 +370,9 @@ function uebersicht(c, au, P, AB) {
       ${kachel('stunden', KZ.stunden ? komma(KZ.stunden, 2) : '0', 'Stunden', nSt ? `${nSt} noch nachzuweisen` : '', `${basis}/zeiten`)}
       ${kachel('material', KZ.positionen, 'Material gebucht', nMa ? `${nMa} noch nachzuweisen` : nPos ? MZ(nPos, 'Position beauftragt', 'Positionen beauftragt') : '', `${basis}/material`)}
       ${kachel('dokumente', KZ.dokumente, KZ.dokumente === 1 ? 'Dokument' : 'Dokumente', '', `${basis}/dokumente`)}</nav></div>
-    <div class="karte" id="au-phasen"><div class="titelzeile"><h3>Schritte <small class="mut">${KE.filter(s => !(EINZEL && s.art === 'abschluss')).length}</small></h3>${ed && !MIT_NEU ? `<button class="b primaer klein" data-a="auVorgang" data-au="${esc(au.id)}" title="Schritt an einer Anlage des Auftrags anlegen (Inbetriebnahme, Sachverständigenabnahme, Unterweisung …)">＋ Schritt</button>` : ''}</div>
-      <table class="zeilen k-phasen"><thead><tr><th>Schritt</th>${mitAnlage ? '<th>Anlage</th>' : ''}<th>Stand</th><th>Datum / Termin</th><th>Offen</th></tr></thead><tbody>${KE.filter(s => !(EINZEL && s.art === 'abschluss')).map(zeile).join('')}</tbody></table></div>
-    ${EINZEL ? '' : anlagenKarte}
+    ${GL.length ? jeAnlage() : `<div class="karte" id="au-phasen"><div class="titelzeile"><h3>Schritte <small class="mut">${KE.filter(s => !(EINZEL && s.art === 'abschluss')).length}</small></h3>${ed && !MIT_NEU ? `<button class="b primaer klein" data-a="auVorgang" data-au="${esc(au.id)}" title="Schritt an einer Anlage des Auftrags anlegen (Inbetriebnahme, Sachverständigenabnahme, Unterweisung …)">＋ Schritt</button>` : ''}</div>
+      ${tabelle(KE.filter(s => !(EINZEL && s.art === 'abschluss')))}</div>
+    ${EINZEL ? '' : anlagenKarte}`}
     <section class="karte" id="au-auftragsdaten"><div class="titelzeile"><h3>Auftragsdaten</h3><div class="knopfreihe">${ed ? `<button class="b" data-a="auftragBearb" data-id="${esc(au.id)}">Bearbeiten</button>` : ''}${ed && !au.intern && F.darfTaetig('auftraege') ? `<details class="mehr punkte"><summary title="Weitere Aktionen" aria-label="Weitere Aktionen zum Auftrag">⋯</summary><div class="mehr-liste"><button type="button" data-a="laufzettelWord" data-id="${esc(au.id)}">Laufzettel</button><button type="button" data-a="auftragArchiv" data-id="${esc(au.id)}">${au.archiv ? 'Zurückholen' : 'Archivieren'}</button></div></details>` : ''}</div></div>
     <details id="au-details"${EINZEL || DATEN_AUF ? ' open' : ''}><summary>${esc([au.status ? `Status im Büro: ${au.status}` : '', [...new Set([...(mehrere ? [MZ(AL_.length, 'Anlage', 'Anlagen')] : AL_.map(a => F.anlageTitel(a, true)))])].join(', '), 'Techniker, Fahrzone, Kundendaten'].filter(Boolean).join(' · '))}</summary>${anleitungLink('bedienung-auftrag')}
     <dl class="daten" id="au-daten"><dt>Kunde</dt><dd>${k ? `<a href="#/kunde/${esc(k.id)}">${esc(k.name)}</a>${k.nr ? ` <small class="mut">Nr. ${esc(k.nr)}</small>` : ''}<br><small>${esc([k.strasse, [k.plz, k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}</small>` : '–'}</dd>

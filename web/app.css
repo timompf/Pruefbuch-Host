@@ -1216,7 +1216,6 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
 #au-schritte .sc-anlagen>span{display:flex;flex-wrap:wrap;gap:2px 16px}#au-schritte .sc-anlagen .check{margin:0;min-width:0;overflow-wrap:anywhere}#au-schritte .sc-zeile:has(>.check [data-schritt]:not(:checked)) .sc-anlagen{display:none}
 .au-weitere{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}.au-weitere:empty{display:none}
 .au-weitere>li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border:1px solid var(--linie);border-radius:7px;background:var(--flaeche)}.au-weitere>li>span{min-width:0;overflow-wrap:anywhere}#au-anlageplus{align-self:flex-start;justify-self:start;width:fit-content;margin-top:6px}
-.an-name .an-ort{display:block;font-weight:400;font-size:.8em;color:var(--mut);overflow:hidden;text-overflow:ellipsis}
 @media(max-width:700px){.au-weitere .b,#au-anlageplus{min-height:44px;min-width:44px}}
 /* Navigationsleiste links im Auftrag (Entwurf 2026-12-20-vorgangsnavigation-design.md); am Handy Schublade mit ☰ */
 .auftragsseite.mit-nav{display:grid;grid-template-columns:minmax(200px,236px) minmax(0,1fr);gap:14px;align-items:start}
@@ -1237,6 +1236,16 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
 .an-trenner{border:0;border-top:1px solid var(--linie);margin:4px 8px 4px 34px}
 .an-neu{display:block;width:100%;margin-top:6px;min-height:36px;padding:6px 10px;border:1px dashed var(--akzent);border-radius:6px;background:none;color:var(--akzent);font:inherit;text-align:left;cursor:pointer}.an-neu:hover{background:var(--akzent-h)}
 .auftragsnav a:focus-visible,.auftragsnav button:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
+/* Mehrere Anlagen (30.12.2026): die Anlage ist die obere Ebene – Block mit eigenem Kopf, die Schritte darunter */
+.an-anlage{margin:8px 0;border:1px solid var(--linie);border-radius:var(--radius);overflow:hidden}.an-anlage+.an-anlage{margin-top:10px}
+.an-akopf{display:flex;align-items:stretch;background:var(--grau-h)}
+.an-anl{flex:1;min-width:0;display:flex;align-items:center;gap:6px;min-height:38px;padding:5px 4px 5px 6px;border:0;background:none;color:var(--text);font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.an-apf{flex:none;display:grid;color:var(--mut);transition:transform .12s ease}.an-anl[aria-expanded=true] .an-apf{transform:rotate(90deg)}
+.an-aname{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.25}.an-aname small{display:block;font-weight:400;color:var(--mut)}
+.an-zahl{flex:none;font-size:.82rem;font-weight:600;color:var(--mut);white-space:nowrap}.an-zahl.fertig{color:var(--gruen)}
+.an-plus{flex:none;width:34px;border:0;border-left:1px solid var(--linie);background:none;color:var(--akzent);font:inherit;font-size:1.05rem;cursor:pointer}.an-anl:hover,.an-plus:hover{background:color-mix(in srgb,var(--text) 6%,transparent)}
+.an-schritte{padding:4px}.an-leer{margin:0;padding:6px 8px;color:var(--mut);font-size:.88rem}
+@media (prefers-reduced-motion:reduce){.an-apf{transition:none}}
 @media (max-width:820px),(max-width:960px) and (max-height:480px){
   .auftragsseite.mit-nav{grid-template-columns:minmax(0,1fr);gap:0}
   .an-handy{display:block;position:sticky;top:0;z-index:15;margin-bottom:8px}
@@ -1250,6 +1259,7 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
   .auftragsnav{position:fixed;top:0;bottom:0;left:0;width:min(84vw,340px);max-height:none;z-index:60;border-radius:0;border-width:0 1px 0 0;padding:10px 8px;transform:translateX(-102%);visibility:hidden;transition:transform .18s ease,visibility 0s linear .18s}
   body.nav-offen .auftragsnav{transform:none;visibility:visible;transition:transform .18s ease}
   body.nav-offen .an-schleier{display:block;position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.4)}
+  .an-anl,.an-plus{min-height:48px}.an-plus{width:48px}
   .an-pf{width:40px;min-height:44px}.an-name{min-height:44px}.an-abschnitte>a{padding:11px 10px 11px 46px}.an-trenner{margin-left:46px}.an-neu{min-height:44px}
 }
 @media (prefers-reduced-motion:reduce){.auftragsnav{transition:none!important}}
@@ -1516,6 +1526,8 @@ table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}tab
   body.nb-an .an-gruppe.hier .an-name{background:var(--akzent-h);border-color:var(--akzent);color:var(--akzent)}
   body.nb-an .an-neu{order:1;width:auto;margin:0;min-height:40px;border-radius:var(--radius)}
   body.nb-an .an-abschnitte{display:none}
+  body.nb-an .an-anlage{order:1;flex:1 1 100%;margin:0;border:0;border-left:3px solid var(--linie);border-radius:0;padding-left:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;overflow:visible}body.nb-an .an-anlage.hier{border-left-color:var(--akzent)}
+  body.nb-an .an-akopf{background:none;align-items:center}body.nb-an .an-anl{flex:0 1 auto;min-height:40px;padding:4px 8px 4px 0}body.nb-an .an-plus{min-height:40px;border:0}body.nb-an .an-schritte:not([hidden]){display:contents}
   body.nb-an .an-gruppe.hier>.an-abschnitte,body.nb-an .an-gruppe.hier>.an-abschnitte[hidden]{order:2;flex:1 1 100%;display:flex;flex-wrap:wrap;gap:0 2px;margin:0;padding:0;border-bottom:1px solid var(--linie)}
 }
 /* Tablet quer und schmale Fenster: Listenspalte schmaler, Wartungsfelder unter dem Namen der Anlage (sonst bricht der Name mitten im Wort um) */
@@ -1790,6 +1802,12 @@ table.k-auftrag.zeilen{border:1px solid var(--linie);border-radius:var(--radius)
 #ab-erledigt>summary::before,.bu-fahrt>summary::before,#au-details>summary::before{content:"▸";display:inline-block;width:1.1em;color:var(--mut)}#ab-erledigt[open]>summary::before,.bu-fahrt[open]>summary::before,#au-details[open]>summary::before{content:"▾"}
 #ab-erledigt>summary,.bu-fahrt>summary,#au-details>summary{list-style:none}#ab-erledigt>summary::-webkit-details-marker,.bu-fahrt>summary::-webkit-details-marker,#au-details>summary::-webkit-details-marker{display:none}
 #au-anlagen .b{white-space:nowrap;overflow-wrap:normal}
+/* Übersicht mit mehreren Anlagen: je Anlage eine Karte mit eigenem Kopf */
+.au-gliederung .titelzeile{margin:4px 0 8px}.au-anlage{padding-top:0;overflow:hidden}
+.au-akopf{display:flex;justify-content:space-between;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:0 calc(-1*var(--kp,16px)) 6px;padding:10px var(--kp,16px);background:var(--grau-h);border-bottom:1px solid var(--linie)}
+.au-akopf>div:first-child{flex:1 1 220px;min-width:0}.au-akopf h4{margin:0;font-size:1.08rem;overflow-wrap:anywhere}.au-akopf small{display:block}.au-akopf .knopfreihe{margin:0;flex-wrap:nowrap}
+.au-gliederung table.k-phasen{table-layout:fixed}.au-gliederung table.k-phasen th:nth-child(1){width:42%}.au-gliederung table.k-phasen th:nth-child(2){width:16%}.au-gliederung table.k-phasen th:nth-child(3){width:20%}
+@media(max-width:700px){.au-akopf{--kp:var(--a3)}.au-akopf .b,.au-gliederung .titelzeile .b{min-height:44px;min-width:44px}}
 @media (max-width:700px),(max-width:960px) and (max-height:480px){.pp-wahl{flex-flow:row wrap}.pp-wahl>select{flex:1 1 0;width:0}.pp-wahl>.pp-stand{flex:1 1 100%}.pp-hier{display:inline}.pp-wahl>.pp-pfeil{order:0}.phasenkopf.kompakt .pk-info{display:none}}
 /* Prüfung der Oberfläche 29.12.2026: Schließen im Dialog und Marken mit Verweis am Handy gut antippbar */
 @media (max-width:700px),(max-width:960px) and (max-height:480px){dialog.dlg header{padding-block:6px}dialog.dlg header .x{min-width:44px;min-height:44px;margin-right:-10px}a.marke:not(.kopf a){display:inline-block;padding-top:5px;padding-bottom:5px}}
