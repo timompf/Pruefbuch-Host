@@ -1,9 +1,9 @@
 // BMA Servicebuch – Eingabe „Techniker“ mit mehreren Namen und Schalter „Hauptzuständig“ (29.12.2026): je Techniker eine Zeile, darunter „＋ Techniker“.
 // Genutzt im Auftragsdialog (anlage.js) und je Anlage im Auftrag (auftragsbuch.js). Regeln: zuweisung.js.
-import { esc } from './kern.js';
+import { esc, listenAttr } from './kern.js';
 import { namen } from './zuweisung.js';
 
-const zeile = (name, haupt, id, erste) => `<div class="zuw-zeile"><input${erste ? ` id="${esc(id)}"` : ''} data-zuwname list="${esc(id)}-l" value="${esc(name)}" maxlength="200" aria-label="Techniker">`
+const zeile = (name, haupt, id, erste) => `<div class="zuw-zeile"><input${erste ? ` id="${esc(id)}"` : ''} data-zuwname ${listenAttr(id + '-l')} value="${esc(name)}" maxlength="200" aria-label="Techniker">`
   + `<button type="button" class="b klein zuw-haupt" data-zuwhaupt aria-pressed="${haupt ? 'true' : 'false'}" title="Kennzeichnet als Einziger Stunden und Material als nachgewiesen (verbucht)">Hauptzuständig</button>`
   + `<button type="button" class="b klein zuw-weg" data-zuwweg title="Techniker entfernen" aria-label="Techniker entfernen">×</button></div>`;
 /** Feld; z = { techniker: [] | Text, haupt }. Die erste Eingabe trägt die Kennung id */

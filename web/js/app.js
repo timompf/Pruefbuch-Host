@@ -8,6 +8,8 @@ import { wahlFeld, waehle, setze as wahlSetzen } from './suchwahl.js';
 import { kundeAnsicht } from './kunde.js';
 import { beschriften } from './karten.js';      // Listen am Handy als Karten (seit 1.5.3)
 import './wischen.js';     // Reiterwechsel per Wischen (seit 1.5.3)
+import './feldliste.js';   // Vorschlagsliste unter Textfeldern (30.12.2026)
+import './ausfuellen.js';  // keine Ausfüll-Vorschläge des Browsers (30.12.2026)
 import './tasten.js';      // Tasten zum Reiterwechsel unten (seit 1.5.5)
 import { S, hol, liste, speichere, loesche, api, beobachte } from './speicher.js';
 import { suchwort, tippen, ZEILEN, mehrZeilen, neueZahl } from './suche.js';

@@ -19,7 +19,7 @@ U = aufbauen(weitere=(
 ))
 D = "dialog[open] "
 abschnitt = abschnitt_fuer(L)
-werte = lambda pg, k: pg.evaluate("k => { const f = [...document.querySelectorAll(`dialog[open] [data-k=\"${k}\"]`)].at(-1); return [...(f.tagName === 'SELECT' ? f.options : f.list.options)].map(o => o.value).filter(Boolean); }", k)
+werte = lambda pg, k: pg.evaluate("k => { const f = [...document.querySelectorAll(`dialog[open] [data-k=\"${k}\"]`)].at(-1); return [...(f.tagName === 'SELECT' ? f.options : document.getElementById(f.dataset.liste).options)].map(o => o.value).filter(Boolean); }", k)
 weg = lambda pg: (warte(pg, "!document.querySelector('dialog[open]')"), pg.wait_for_timeout(250))
 
 try:

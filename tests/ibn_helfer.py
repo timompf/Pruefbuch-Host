@@ -99,7 +99,7 @@ def zentrale_waehlen(pg, hersteller="Esser", typ=None):
     """Im Dialog „Inbetriebnahme starten“ Hersteller und Zentralentyp setzen (erster Katalogtyp des Herstellers, sonst Freitext)"""
     pg.locator('dialog[open] [data-k="zhersteller"]').fill(hersteller) if pg.locator('dialog[open] input[data-k="zhersteller"]').count() else pg.select_option('dialog[open] [data-k="zhersteller"]', label=hersteller)
     pg.locator('dialog[open] [data-k="zhersteller"]').dispatch_event("change")
-    t = typ or pg.evaluate("""() => { const s = document.querySelector('dialog[open] [data-k="ztyp"]'); const o = s && [...(s.list ? s.list.options : s.options)].map(x => x.value).find(v => v && !v.startsWith('\\u0001')); return o || ''; }""")
+    t = typ or pg.evaluate("""() => { const s = document.querySelector('dialog[open] [data-k="ztyp"]'); const o = s && [...((s.dataset.liste ? document.getElementById(s.dataset.liste) : s).options)].map(x => x.value).find(v => v && !v.startsWith('\\u0001')); return o || ''; }""")
     if t:
         f = pg.locator('dialog[open] [data-k="ztyp"]')
         if f.evaluate("e => e.tagName") == "SELECT": pg.select_option('dialog[open] [data-k="ztyp"]', t)

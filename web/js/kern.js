@@ -217,7 +217,7 @@ const nachAbgleich = e => {
   const el = e.target; if (!el?.dataset?.k) return;
   const box = el.closest('dialog') || el.closest('.raster') || document;
   for (const f of box.querySelectorAll(`input[data-nach="${el.dataset.k}"]`)) {
-    const lid = f.getAttribute('list'), n = NACH.get(lid), dl = lid && document.getElementById(lid);
+    const lid = f.dataset.liste, n = NACH.get(lid), dl = lid && document.getElementById(lid);
     if (n && dl) dl.innerHTML = werteNach(n.G, el.value, n.form).map(x => `<option value="${esc(x)}">`).join('');
   }
 };
@@ -254,38 +254,16 @@ if (typeof document !== 'undefined') document.addEventListener('click', e => {
   if (plus) { const m = plus.closest('[data-mehrfach]'); plus.insertAdjacentHTML('beforebegin', mfEintrag('', m.dataset.max, m.dataset.platz, m.dataset.name)); plus.previousElementSibling.querySelector('input').focus(); }
   else if (weg) { const m = weg.closest('[data-mehrfach]'), E = m.querySelectorAll('.mf-eintrag'); if (E.length > 1) weg.closest('.mf-eintrag').remove(); else weg.closest('.mf-eintrag').querySelector('input').value = ''; m.querySelector('input')?.focus(); }
 });
-// ---------- Lastenheft 16.12.2026 (2.2, C2): Combobox – Eingabefeld mit Vorschlägen (Teiltreffer, ohne Groß-/Kleinschreibung), Pfeiltasten und Enter,
-// freier Text bleibt erlaubt. Kein <datalist> (sieht am Handy uneinheitlich aus). Enter bei offener Liste wählt und löst den Dialog nicht aus.
+// ---------- Textfelder mit Vorschlägen (Lastenheft 16.12.2026, 2.2; vereinheitlicht 30.12.2026): Anzeige und Tasten in feldliste.js, Regeln in vorschlagsliste.js.
+// Freier Text bleibt erlaubt. Nie list="…": Das zeigt die Liste des Browsers, die sich nicht gestalten lässt.
+const FELD_ROLLE = 'autocomplete="off" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false"';
+/** Attribute eines <input>, dessen Vorschläge im <datalist id="lid"> stehen; trenner: mehrere Angaben in einem Feld (z. B. „;“ bei Mailadressen) */
+export const listenAttr = (lid, trenner = '') => `data-liste="${esc(lid)}"${trenner ? ` data-trenner="${esc(trenner)}"` : ''} ${FELD_ROLLE}`;
+/** Feld mit festen Werten (Prüfergebnis, Dokumentkopf): Enter nimmt gleich den ersten Treffer */
 export function combobox(name, werte, wert = '', { id = '', max = 120, platz = '' } = {}) {
-  const i = id || 'cb-' + name;
-  return `<div class="combobox"><input id="${esc(i)}" data-k="${esc(name)}" value="${esc(wert)}" maxlength="${max}" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="${esc(i)}-liste"
-    data-cb='${esc(JSON.stringify(werte || []))}' ${platz ? `placeholder="${esc(platz)}"` : ''}><ul class="cb-liste" id="${esc(i)}-liste" role="listbox" hidden></ul></div>`;
+  return `<div class="combobox"><input id="${esc(id || 'cb-' + name)}" data-k="${esc(name)}" value="${esc(wert)}" maxlength="${max}" ${FELD_ROLLE}
+    data-cb='${esc(JSON.stringify(werte || []))}' ${platz ? `placeholder="${esc(platz)}"` : ''}></div>`;
 }
-const cbNorm = s => String(s ?? '').toLowerCase().replace(/[\s.]+/g, '');
-const cbFeld = t => t && t.matches?.('input[data-cb]') ? t : null;
-function cbZeigen(inp, alle = false) {
-  const L = (() => { try { return JSON.parse(inp.dataset.cb); } catch { return []; } })(), s = inp.value.trim().toLowerCase(), n = cbNorm(inp.value);
-  const W = alle || !s ? L : L.filter(w => w.toLowerCase().includes(s) || (n && cbNorm(w).includes(n)));
-  const ul = inp.parentElement.querySelector('.cb-liste'); if (!ul) return;
-  ul.innerHTML = W.map((w, k) => `<li role="option" id="${esc(inp.id)}-o${k}" data-wert="${esc(w)}">${esc(w)}</li>`).join('');
-  ul.hidden = !W.length; inp.setAttribute('aria-expanded', W.length ? 'true' : 'false'); inp.removeAttribute('aria-activedescendant');
-}
-function cbZu(inp) { const ul = inp?.parentElement?.querySelector('.cb-liste'); if (ul) ul.hidden = true; inp?.setAttribute('aria-expanded', 'false'); }
-function cbWaehlen(inp, w) { inp.value = w; cbZu(inp); inp.dispatchEvent(new Event('change', { bubbles: true })); }
-document.addEventListener('focusin', e => { const f = cbFeld(e.target); if (f) cbZeigen(f, true); });
-document.addEventListener('input', e => { const f = cbFeld(e.target); if (f) cbZeigen(f); });
-document.addEventListener('focusout', e => { const f = cbFeld(e.target); if (f) setTimeout(() => { if (document.activeElement !== f) cbZu(f); }, 150); });
-document.addEventListener('mousedown', e => { const li = e.target.closest?.('.cb-liste li'); if (!li) return; e.preventDefault(); cbWaehlen(li.closest('.combobox').querySelector('input[data-cb]'), li.dataset.wert); });
-document.addEventListener('keydown', e => {
-  const f = cbFeld(e.target); if (!f) return;
-  const ul = f.parentElement.querySelector('.cb-liste'), offen = ul && !ul.hidden, L = offen ? [...ul.children] : [], akt = L.findIndex(x => x.classList.contains('aktiv'));
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault(); if (!offen) { cbZeigen(f, true); return; }
-    const n = (akt + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length; L.forEach((x, k) => x.classList.toggle('aktiv', k === n)); f.setAttribute('aria-activedescendant', L[n].id); L[n].scrollIntoView({ block: 'nearest' });
-  } else if (e.key === 'Enter' && offen && L.length && !e.ctrlKey && !e.metaKey) {
-    e.preventDefault(); e.stopPropagation(); cbWaehlen(f, (L[akt] || L[0]).dataset.wert);   // erster Vorschlag, wenn keiner markiert ist
-  } else if (e.key === 'Escape' && offen) { e.preventDefault(); e.stopPropagation(); cbZu(f); }
-}, true);
 /** Offene Konflikte (Datensatz → Feld → Konflikte) für die Marke „⚠“ an Feldern (21.12.2026); gesetzt von konfliktui.js */
 let KONFLIKTE = new Map();
 export const konflikteSetzen = m => { KONFLIKTE = m instanceof Map ? m : new Map(); };
@@ -322,7 +300,7 @@ export function felder(liste, werte = {}, praefix = 'f-') {
       const lid = id + '-l', nach = opt.nach;   // nach = { feld, gruppen, form? }: Werte abhängig vom Feld „feld“ (z. B. Typen des gewählten Herstellers)
       let W = typeof opt.werte === 'function' ? opt.werte() : opt.werte || [];
       if (nach) { const G = typeof nach.gruppen === 'function' ? nach.gruppen() : nach.gruppen; NACH.set(lid, { G, form: nach.form }); W = werteNach(G, werte[nach.feld], nach.form); }
-      feld = `<input id="${id}" data-k="${k}" list="${lid}" value="${esc(v)}" maxlength="${opt.max || 200}"${nach ? ` data-nach="${esc(nach.feld)}"` : ''}${pf}${ro}><datalist id="${lid}">${W.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+      feld = `<input id="${id}" data-k="${k}" ${listenAttr(lid)} value="${esc(v)}" maxlength="${opt.max || 200}"${nach ? ` data-nach="${esc(nach.feld)}"` : ''}${pf}${ro}><datalist id="${lid}">${W.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
     } else {
       const typ = { zahl: 'text', datum: 'date', zeit: 'time', email: 'email', tel: 'tel' }[art] || 'text';
       const im = art === 'zahl' ? ' inputmode="decimal"' : '';

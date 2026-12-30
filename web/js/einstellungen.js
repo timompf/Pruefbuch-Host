@@ -1,6 +1,6 @@
 // BMA Servicebuch – Einstellungen: Mein Konto, Dokumente, Benutzer & Rechte, Kataloge, Geräte & Abgleich, Server & Sicherung
 import { folgenHtml } from './folgen.js';
-import { A, UI, $, $$, esc, escz, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, designSetzen, designGilt, DESIGN_TEILE, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest, nurBei, wachsen, wahlliste, wahllisteWerte, wahllisteZeigen, zustandSichern, zustandHerstellen } from './kern.js';
+import { A, UI, $, $$, esc, escz, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, designSetzen, designGilt, DESIGN_TEILE, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest, nurBei, wachsen, wahlliste, wahllisteWerte, wahllisteZeigen, zustandSichern, zustandHerstellen, listenAttr } from './kern.js';
 import { arbeitskopie, gespeichert } from './ungespeichert.js';
 import { artLesbar, wertLesbar } from './konfliktui.js';
 import { kabelListe } from './blockschaltbild.js';
@@ -492,7 +492,7 @@ const startWahl = (akt, attr) => `<select ${attr}>${START.map(([k, t]) => `<opti
 const START_HILFE = 'selbst = jederzeit an jeder Anlage; nur zugewiesen = als Projektleiter oder Techniker im Auftrag oder in einem seiner Schritte eingetragen (Wartung und Inspektion auch über einen Termin).';
 const NUR_HAKEN = Object.fromEntries(Object.entries(F.TAETIGKEITEN).filter(([k]) => !(k in F.VORGAENGE)));
 const herZeile = (k, tl, H) => { const [h, m = ''] = String(k).split('|');
-  return `<tr class="herregel"><td><input list="rc-herl" data-hr="h" value="${esc(h)}" placeholder="Hersteller" aria-label="Hersteller"></td><td><input data-hr="m" value="${esc(m)}" placeholder="alle Fabrikate" aria-label="Fabrikat (Typ der Zentrale)"></td>
+  return `<tr class="herregel"><td><input ${listenAttr('rc-herl')} data-hr="h" value="${esc(h)}" placeholder="Hersteller" aria-label="Hersteller"></td><td><input data-hr="m" value="${esc(m)}" placeholder="alle Fabrikate" aria-label="Fabrikat (Typ der Zentrale)"></td>
     <td>${Object.entries(F.TAETIGKEITEN).map(([t, n]) => `<label class="check klein"><input type="checkbox" data-hr="t" value="${t}" ${tl.includes(t) ? 'checked' : ''}> ${esc(n)}</label>`).join(' ')}</td><td><button type="button" class="b mini" data-herweg aria-label="Regel entfernen">×</button></td></tr>`; };
 document.addEventListener('click', e => {
   if (e.target.id === 'rc-herneu') $('#rc-her tbody').insertAdjacentHTML('beforeend', herZeile('', [], []));

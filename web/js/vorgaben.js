@@ -1,5 +1,5 @@
 // BMA Servicebuch – Kataloge und Dokumente: Prüfregeln (Fristen, Prüfergebnisse), Angaben der Firma; Import-Begriffe und Word-Vorlagen
-import { A, UI, $, esc, de, toast, frage, dateiWahl, herunterladen } from './kern.js';
+import { A, UI, $, esc, de, toast, frage, dateiWahl, herunterladen, listenAttr } from './kern.js';
 import { hol, speichere, api, dateiAblegen } from './speicher.js';
 import * as F from './fach.js';
 import * as PERG from './pruefergebnis.js';
@@ -17,7 +17,7 @@ arbeitskopie(() => VG?.neu ? 'Prüfregeln' : '', () => { VG = null; });
 const vgZeilen = () => {
   const H = [...new Set([...F.anlagen().map(a => a.hersteller), ...F.herstellerListe()].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
   return (VG.ml.length ? VG.ml.map((m, i) => `<div class="vgmat"><select data-c="vgMl" data-i="vgMl" data-n="${i}" data-f="typ" aria-label="Meldertyp">${[...new Set([...F.MELDERTYPEN.map(t => t[0]), m.typ].filter(Boolean))].map(t => `<option ${t === m.typ ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
-    <input data-i="vgMl" data-n="${i}" data-f="her" list="vg-hl" value="${esc(m.her || '')}" placeholder="alle Hersteller" maxlength="40" aria-label="Hersteller">
+    <input data-i="vgMl" data-n="${i}" data-f="her" ${listenAttr('vg-hl')} value="${esc(m.her || '')}" placeholder="alle Hersteller" maxlength="40" aria-label="Hersteller">
     <input data-i="vgMl" data-n="${i}" data-f="j" type="number" min="1" max="40" step="1" inputmode="numeric" value="${esc(m.j)}" aria-label="Jahre">
     <button type="button" class="b mini" data-a="vgMlWeg" data-n="${i}" aria-label="Zeile entfernen">✕</button></div>`).join('') : '<p class="mut">Keine Lebensdauer hinterlegt – es gilt nur die Frist der Meldegruppe.</p>')
     + `<datalist id="vg-hl">${H.map(h => `<option value="${esc(h)}">`).join('')}</datalist>`;

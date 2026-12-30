@@ -1,13 +1,13 @@
 // BMA Servicebuch – mehrere Einträge auf einmal anlegen (Entwurf 29.12.2026, Anlage schneller anlegen): Tabelle mit einer Zeile je Eintrag. Enter führt zur nächsten Zeile,
 // gleichbleibende Angaben kommen mit, Zeilen aus Excel lassen sich einfügen. Gemeinsam für Anlagentechnik und Vorgang; Meldegruppen: anlage.js › gruppenSchnellDialog.
-import { $, $$, esc, dialog, mehrzahl } from './kern.js';
+import { $, $$, esc, dialog, mehrzahl, listenAttr } from './kern.js';
 
 const flach = W => W.flatMap(x => x && typeof x === 'object' && !Array.isArray(x) ? x.werte : [x]);
 const wertOpt = (x, v) => { const [w, t] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(w)}"${String(w) === String(v ?? '') ? ' selected' : ''}>${esc(t)}</option>`; };
 const feld = ([k, titel, art = 'text', o = {}], v) => art === 'wahl'
   ? `<select data-f="${k}" aria-label="${esc(titel)}"><option value="">–</option>${v && !flach(o.werte).some(x => String(Array.isArray(x) ? x[0] : x) === String(v)) ? wertOpt(v, v) : ''}${o.werte.map(x => x && typeof x === 'object' && !Array.isArray(x) ? `<optgroup label="${esc(x.name)}">${x.werte.map(y => wertOpt(y, v)).join('')}</optgroup>` : wertOpt(x, v)).join('')}</select>`
   : art === 'textlang' ? `<textarea data-f="${k}" rows="1" aria-label="${esc(titel)}" maxlength="${o.max || 2000}">${esc(v ?? '')}</textarea>`
-  : `<input data-f="${k}" value="${esc(v ?? '')}" aria-label="${esc(titel)}" ${art === 'datum' ? 'type="date"' : `maxlength="${o.max || 120}"`}${art === 'zahl' ? ' inputmode="decimal"' : ''}${o.platz ? ` placeholder="${esc(o.platz)}"` : ''}${o.werte ? ` list="mz-${k}"` : ''}>`;
+  : `<input data-f="${k}" value="${esc(v ?? '')}" aria-label="${esc(titel)}" ${art === 'datum' ? 'type="date"' : `maxlength="${o.max || 120}"`}${art === 'zahl' ? ' inputmode="decimal"' : ''}${o.platz ? ` placeholder="${esc(o.platz)}"` : ''}${o.werte ? ' ' + listenAttr('mz-' + k) : ''}>`;
 /** „30.11.2026“ → 2026-11-30; anderes unverändert */
 const datumAus = v => { const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(v); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : v; };
 

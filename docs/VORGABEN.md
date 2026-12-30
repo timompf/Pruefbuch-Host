@@ -184,3 +184,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Versionsnummer (20.12.2026): bei mehreren oder größeren neuen Funktionen die zweite Stelle erhöhen, bei kleineren Änderungen genügt die dritte Stelle.
 - Neue Versionen als ZIP und APK im Ordner „Claude“ auf dem PC des Auftraggebers, ältere nach „Vergangene versionen“.
 - Dateien, die der Auftraggeber noch ansehen soll, kommen in den Ordner „Zum Ansehen“. Herstellerunterlagen liegen im Ordner „Fachwissen“ (nicht im Repository).
+
+### 30.12.2026 – Vorschlagslisten und Browser
+- **Vorschläge unter Feldern sehen überall gleich aus:** nie die Liste des Browsers (`list=`/`<datalist>` direkt am Feld). Neue Felder nutzen `felder()` (Art `liste`), `listenAttr()` oder `combobox()` aus `web/js/kern.js`. Umsetzung: `web/js/feldliste.js`, `web/js/vorschlagsliste.js`; der Test `vorschlagsliste_test` meldet Verstöße.
+- **Der Browser blendet nichts ein:** keine Kundenkarten, Adressen oder früheren Eingaben über den Feldern. Das gilt für neue Felder von selbst (`web/js/ausfuellen.js`); nur Anmeldung und Kennwörter dürfen ausgefüllt werden.

@@ -1,0 +1,30 @@
+// Vorschlagslisten (30.12.2026): Regeln und die Zusage, dass keine Liste des Browsers mehr entsteht
+import { readFileSync, readdirSync } from 'node:fs';
+import { treffer, vorgewaehlt, teile, letzteAngabe } from '../web/js/vorschlagsliste.js';
+let n = 0, f = 0; const ok = (b, t) => { n++; if (!b) { f++; console.log('FEHLER ' + t); } }, gleich = (a, b, t) => ok(JSON.stringify(a) === JSON.stringify(b), `${t}: ${JSON.stringify(a)}`);
+const werte = r => r.liste.map(x => x.wert), T = ['Bob Bau', 'Tom Tech', 'Anton Baumann', 'Ada Tomson'];
+gleich(werte(treffer(T)), T, 'ohne Text alle in ihrer Reihenfolge');
+gleich(werte(treffer(T, 'tom')), ['Tom Tech', 'Ada Tomson'], 'Anfang vor Wortanfang');
+gleich(werte(treffer(T, 'au')), ['Bob Bau', 'Anton Baumann'], 'Teiltreffer');
+gleich(werte(treffer(T, 'tech tom')), ['Tom Tech'], 'Wörter in beliebiger Reihenfolge');
+gleich(werte(treffer(['z. B. Tür', 'Tor'], 'z.b')), ['z. B. Tür'], 'Punkte und Leerzeichen egal');
+gleich(werte(treffer(T, 'xyz')), [], 'kein Treffer');
+gleich(treffer(Array.from({ length: 130 }, (_, i) => 'Typ ' + i), '').mehr, 30, 'höchstens 100, Rest gezählt');
+gleich(werte(treffer([{ wert: 'b@example.org', unter: 'Bob Bau' }], 'bau')), ['b@example.org'], 'zweite Zeile wird mitgesucht');
+gleich(werte(treffer(['', null, 'a'])), ['a'], 'leere Einträge entfallen');
+gleich(teile('Anton Baumann', ['bau']), [['Anton ', false], ['Bau', true], ['mann', false]], 'gefundener Teil');
+gleich(teile('abba', []), [['abba', false]], 'ohne Suche ein Stück');
+const L = t => treffer(T, t).liste;
+gleich(vorgewaehlt('tech', L('tech')), 0, 'einziger Treffer ist markiert');
+gleich(vorgewaehlt('tom', L('tom')), -1, 'mehrere Treffer: nichts markiert');
+gleich(vorgewaehlt('1', treffer(['10'], '1').liste), -1, '„1“ wird nicht „10“');
+gleich(vorgewaehlt('11', treffer(['110'], '11').liste), -1, 'reine Zahl nie');
+gleich(vorgewaehlt('b', treffer(['Bob'], 'b').liste), -1, 'ein Zeichen reicht nicht');
+gleich(vorgewaehlt('z', treffer(['Zug', 'Zutritt'], 'z').liste, true), 0, 'feste Werte: erster Treffer');
+gleich(vorgewaehlt('', treffer(['a']).liste, true), -1, 'leer: nichts');
+gleich(letzteAngabe('a@example.org; bo', ';'), ['a@example.org; ', 'bo'], 'letzte Angabe nach ;');
+gleich(letzteAngabe('bo'), ['', 'bo'], 'ohne Trennzeichen alles');
+const JS = new URL('../web/js/', import.meta.url);
+for (const d of readdirSync(JS).filter(x => x.endsWith('.js'))) { const q = readFileSync(new URL(d, JS), 'utf8');
+  ok(!/<input\b[^>]*?\slist=/.test(q) && !/[`'"\s]list="\$?\{?[a-z-]/.test(q), `${d}: Feld mit list= – Vorschläge über listenAttr() (kern.js) anschließen, sonst zeigt der Browser seine eigene Liste`); }
+console.log(`Vorschlagsliste: ${n - f} bestanden, ${f} Fehler`); process.exit(f ? 1 : 0);

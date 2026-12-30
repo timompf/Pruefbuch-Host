@@ -49,8 +49,8 @@ try:
         warte(pg, "document.querySelector('#dk-vorschau').contentDocument?.body?.innerText.includes('Halle Nord')")
         a = hol(pg, "a1"); kv = [v for k, v in a.items() if k.startswith("kv_")]
         L.pruefe(hol(pg, did)["kopf"]["objekt"] == "Halle Nord" and hol(pg, "o1")["name"] != "Halle Nord" and kv and kv[0]["wert"] == "Halle Nord", "„nur hier“ ändert das Dokument, nicht das Objekt; Wert gemerkt", kv)
-        pg.click('[data-a="dkStamm"]'); pg.wait_for_selector("dialog[open] #ks-liste"); pg.fill("dialog[open] #ks-objekt", ""); pg.focus("dialog[open] #ks-objekt")
-        L.pruefe(pg.locator("dialog[open] .cb-liste li", has_text="Halle Nord").count() >= 1, "gemerkter Wert beim nächsten Öffnen wählbar")
+        pg.click('[data-a="dkStamm"]'); pg.wait_for_selector("dialog[open] #ks-liste"); pg.fill("dialog[open] #ks-objekt", ""); pg.click("dialog[open] #ks-objekt")
+        L.pruefe(pg.locator("dialog[open] .fl [role=option]", has_text="Halle Nord").count() >= 1, "gemerkter Wert beim nächsten Öffnen wählbar")
         pg.keyboard.press("Escape"); pg.keyboard.press("Escape"); pg.wait_for_selector("dialog[open]", state="detached")
         # Fertigstellen → Siegel, Unterschriftsfrage
         pg.click('[data-a="dkFertig"]'); ok(pg); zeichne(pg)
