@@ -4,6 +4,7 @@ Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste 
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
 ## Unveröffentlicht
+- **Wartungsfelder: Datum in einer Zeile.** Das Datum im Feld („30.12.“) bricht nicht mehr um – in der Übersicht (Tabelle, Karten am Handy, Liste „Nebeneinander“) und auf Kunden- und Objektseite. In der Liste „Nebeneinander“ wird die Beschriftung („Mai–Aug“, „1. Halbjahr“) nicht mehr gekürzt. Die Ziffern im Datum sind gleich breit, jedes Datum braucht also denselben Platz; die Felder sind nie schmaler als ihr Inhalt und in jeder Zeile gleich breit, ob ein Datum darin steht oder nicht. In den Karten stehen Mängel und Aufträge weiter in jeder Karte an derselben Stelle (`web/app.css`, `tests/browser_wartungsfeld.py`, Plan `docs/superpowers/plans/2026-12-30-wartungsfeld-datum-plan.md`).
 
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 

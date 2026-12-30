@@ -102,6 +102,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Benutzer und Techniker gehören zusammen** (22.12.2026): je Person eine Zeile mit Konto, Verknüpfung als Techniker und Geräten.
 - **Darstellung** (Farbmodus, Design, Form) gilt wahlweise für das Konto auf allen Geräten oder nur für dieses Gerät (22.12.2026).
 - **Schrift nie unter 12 px** (`.8rem`); ausgenommen Zeichnungen, Pläne und Ausdrucke.
+- **Ein Datum bricht nie um** (30.12.2026). Felder mit festem Platz (Wartungsfelder) sind nie schmaler als ihr Inhalt; die Breite folgt dem Inhalt, nicht einer festen Zahl, weil Geräte verschieden breite Schriften haben. Zahlen, die untereinander stehen und gleich viel Platz brauchen sollen, bekommen gleich breite Ziffern (`font-variant-numeric:tabular-nums`).
 - **Karten so hoch wie ihr Inhalt:** nebeneinander stehende Datenblöcke in `<div class="spalten dicht">`, keine leeren Flächen.
 - Jedes Eingabefeld und jeder Dialog hat einen Namen für Vorlesehilfen (`aria-label`/`aria-labelledby`), wenn keine Beschriftung daneben steht.
 
