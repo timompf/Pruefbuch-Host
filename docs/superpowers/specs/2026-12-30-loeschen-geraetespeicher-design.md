@@ -1,6 +1,6 @@
 # Anhänge löschen, Papierkorb, Gerätespeicher – Entwurf (30.12.2026)
 
-Stand: wartet auf Freigabe des Auftraggebers. Bilder liegen beim Auftraggeber (nicht im Repository). Grundlage: PR #163 (Punkt „Anhänge“ im Auftrag).
+Stand: vom Auftraggeber am 30.12.2026 freigegeben, mit seiner Ergänzung „Löschung beantragen“ (Abschnitt 1a). Bilder liegen beim Auftraggeber (nicht im Repository). Grundlage: PR #163 (Punkt „Anhänge“ im Auftrag).
 
 ## Wunsch
 1. Während ein Auftrag läuft, lassen sich Dokumente und Anhänge löschen. Was zum Abschluss nötig ist, muss dafür neu erstellt werden. Nach dem Abschluss wird nichts mehr gelöscht.
@@ -29,13 +29,19 @@ Stand: wartet auf Freigabe des Auftraggebers. Bilder liegen beim Auftraggeber (n
 
 ## 1 Löschen im laufenden Auftrag
 - **Wo:** „⋯ › Löschen“ in Auftrag › Anhänge, Schritt › Dokumente, Auftrag › Dokumente und im Dokument selbst; auch bei fertiggestellten und unterschriebenen Dokumenten. Die Rückfrage nennt Papierkorb und Frist, bei Pflichtdokumenten zusätzlich „vor dem Abschluss neu erstellen“, bei Unterschriften, dass sie neu eingeholt werden müssen.
-- **Wer:** neue Angabe je Rolle und Konto „Im laufenden Auftrag löschen“: *alle*, *eigene*, *nichts*. Vorgabe: Projektleiter alle, Techniker und Monteur eigene, Benutzer nichts; Administrator immer alle. „Eigene“ heißt selbst hochgeladen oder erstellt, ohne Zeitgrenze. Außerhalb von Aufträgen gelten die bisherigen Rechte samt Fotofrist weiter.
+- **Wer:** neue Angabe je Rolle und Konto „Im laufenden Auftrag löschen“: *alle*, *eigene, andere auf Antrag*, *nichts*. Ohne Angabe: alle, wer das Recht „alle Fotos, Dateien … löschen“ hat (Auslieferung: Projektleiter), sonst eigene (Techniker, Monteur); Benutzer nichts, Administrator immer alle. Der am Auftrag eingetragene Projektleiter darf in diesem Auftrag alle. „Eigene“ heißt selbst hochgeladen oder erstellt, ohne Zeitgrenze. Außerhalb von Aufträgen gelten die bisherigen Rechte samt Fotofrist weiter.
 - **Laufend** ist ein Auftrag, solange er nicht abgeschlossen und nicht archiviert ist. Bei einem internen Auftrag (Wartung ohne Auftrag) und bei Vorgängen ohne Auftrag zählt der Vorgang selbst.
+
+## 1a Löschung beantragen (Auftraggeber, 30.12.2026)
+- Bei fremden Anhängen und Dokumenten steht statt „Löschen“ „Löschung beantragen“, mit freiwilligem Grund. Bis zur Entscheidung bleibt alles, wie es ist; der Eintrag trägt „Löschung beantragt“.
+- **Bestätigen** kann, wer den Anhang selbst löschen dürfte: der Projektleiter oder wer ihn hochgeladen bzw. erstellt hat. Einer von beiden genügt. Bestätigen löscht in den Papierkorb, Ablehnen geht mit freiwilliger Antwort.
+- Offene Anträge stehen in „Mein Bereich“ bei allen, die entscheiden können, und am Auftrag unter den Anhängen. Wer beantragt hat, sieht dort das Ergebnis und kann zurückziehen.
+- Ein eigener Datensatz `loeschantrag` je Antrag; geht auch ohne Verbindung. Offene Anträge stehen als offener Punkt im Abschluss, sperren ihn aber nicht. Mit dem Abschluss verfallen sie.
 
 ## 2 Pflichtdokumente
 - Wird ein fertiggestelltes Protokoll gelöscht (`PROTOKOLL_ARTEN` in `dokumenteditor.js`), vermerkt der Auftrag das in einem eigenen Feld je Dokument (`dw_<id>`: Art, Titel, Schritt, Zeit, Name).
 - Schritt „Abschluss“ zeigt es oben unter „Für den Abschluss nötig“ mit „Neu erstellen“. „Auftrag abschließen“ ist so lange gesperrt, der Grund steht daneben. „Fertig melden“ bleibt möglich.
-- Der Punkt ist erledigt, sobald es im selben Schritt wieder ein fertiggestelltes Dokument dieser Art gibt – neu erstellt oder wiederhergestellt.
+- Gibt es im selben Schritt schon ein weiteres fertiggestelltes Dokument dieser Art, fehlt nichts. Der Punkt ist erledigt, sobald es im selben Schritt wieder ein fertiggestelltes Dokument dieser Art gibt – neu erstellt oder wiederhergestellt.
 - Das ist eine ausdrückliche Ausnahme von „Abschlüsse sperrt die Plausibilität nie“. Übrige offene Punkte sperren weiterhin nicht. Aufträge, in denen nie ein Protokoll erstellt wurde, sind nicht betroffen.
 
 ## 3 Nach dem Abschluss gesperrt
