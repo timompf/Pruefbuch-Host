@@ -25,6 +25,7 @@ import { HANDY as GRENZE } from './breite.js';
 import { handyZeile } from './auftragsnav.js';
 import './ablaufleiste.js';      // Schublade am Handy (navAuf, navZu)
 import { mitZertifikat, zugang, koppelnHtml, koppelnZeichnen, koppelnHinweise } from './koppeln.js';
+import { hintergrundHtml } from './hintergrund.js';
 import * as BIO from './biometrie.js';      // Entsperren per Fingerabdruck/Gesicht (nur Android-App)
 
 // Reiter (Gliederung vom Auftraggeber vorgegeben, 22.12.2026): [Schlüssel (Adresse), Name, Mindestrolle, Fuß?, Abschnitte?].
@@ -934,7 +935,7 @@ async function darstellung(c) {
 async function abgleich(c) {
   const { T, gd } = await geraetTeile();
   if (!c.isConnected) return;
-  c.innerHTML = `<h2>Abgleich</h2><p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darfVerw('geraete') && !gd ? ' Vorgaben für alle Geräte stehen unter <a href="#/einstellungen/abgleich/geraete">Geräte</a>.' : ''}</p>${anleitungLink('bedienung-abgleich')}${gd ? T.hub : T.stand}${gd && (!gd.app || window.SBAndroid?.updateStand) ? geraetUpdateHtml() : ''}${T.dateien}${T.partner}${T.umfang}${T.ohnenetz}`;
+  c.innerHTML = `<h2>Abgleich</h2><p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darfVerw('geraete') && !gd ? ' Vorgaben für alle Geräte stehen unter <a href="#/einstellungen/abgleich/geraete">Geräte</a>.' : ''}</p>${anleitungLink('bedienung-abgleich')}${gd ? T.hub : T.stand}${hintergrundHtml(gd)}${gd && (!gd.app || window.SBAndroid?.updateStand) ? geraetUpdateHtml() : ''}${T.dateien}${T.partner}${T.umfang}${T.ohnenetz}`;
   geraetNach(gd);
   geraetUpdateHolen();
 }
