@@ -51,7 +51,7 @@ def _weg(ordner, *namen):
 
 
 def neu_weg(ordner):
-    _weg(ordner, "neu.json", "neu.zip", "neu.msi", "neu.apk", "laden")
+    _weg(ordner, "neu.json", "neu.zip", "neu.msi", "neu.apk", "angaben.json", "laden")
 
 
 def stand_lesen(ordner):
@@ -97,10 +97,23 @@ class Lauf:
         """server(): Version des gekoppelten Servers, "" solange unbekannt, None ohne Kopplung. mobil(): gerade nur über mobile Daten verbunden?"""
         self.mobil = mobil
         self.version, self.server, self.sperre, self.naechste, self.zuletzt = version, server, threading.Lock(), 0, None
+        self.fortschritt = None         # solange ein Durchlauf im Netz ist: {"phase": sucht | laedt | wartet | prueft, "geladen", "gesamt"}
+        self.abrisse = 0
         self.ohne = {}                  # Stand ohne eigenen Ordner (ZIP) nur im Speicher
 
     def stand(self):
-        return stand_lesen(EIN["ordner"]) if EIN else dict(stand_lesen(""), **self.ohne)
+        s = stand_lesen(EIN["ordner"]) if EIN else dict(stand_lesen(""), **self.ohne)
+        if s["lage"] == "laedt" and not self.fortschritt:       # beim Laden beendet
+            s.update(lage="verfuegbar", text="Das Laden wurde unterbrochen. Es geht dort weiter, wo es aufgehört hat.")
+        return s
+
+    def geladen(self):
+        """So viele Bytes der gemeldeten Version liegen von einem abgerissenen Laden schon da."""
+        s = self.stand()
+        try:
+            return os.path.getsize(os.path.join(_pfad(EIN["ordner"], "laden"), U.DATEIEN[DATEI[EIN["art"]]][1] % s["version"] + ".teil")) if EIN and s["version"] else 0
+        except OSError:
+            return 0
 
     def merken(self, **x):
         if EIN:
@@ -109,7 +122,7 @@ class Lauf:
             self.ohne.update(x)
 
     def modus(self, m):
-        self.merken(modus="auto" if m == "auto" else "melden")
+        self.merken(modus="auto" if m == "auto" else "melden", gewollt="")
         self.naechste = 0
 
     def durchlauf(self, knopf=False, laden=False):
@@ -138,16 +151,32 @@ class Lauf:
             if not knopf and (time.time() < self.naechste or s["text"] == IM_WLAN and soll in (None, s["version"]) and self.mobil()):
                 return s
             self.naechste = time.time() + STUNDE + random.randrange(1800)       # gilt nach einem Fehler; nicht alle Geräte zur selben Minute
+            self.fortschritt = {"phase": "sucht", "geladen": 0, "gesamt": 0}
             if self._holen(soll, laden):
                 self.naechste = time.time() + TAG
+            self.fortschritt = None
             return self.stand()
         finally:
+            self.fortschritt = None
             self.sperre.release()
+
+    def _angaben(self, soll, laden):
+        """update.json. Wurde diese Version eben erst gemeldet und tippt der Benutzer auf „Laden“, liegt sie schon da."""
+        if EIN and laden:
+            try:
+                with open(_pfad(EIN["ordner"], "angaben.json"), "rb") as f:
+                    roh = f.read(U.MAX_INFO)
+                if U.lesen(roh)["version"] == (soll or self.stand()["version"]):
+                    return roh
+            except (OSError, U.UpdateFehler):
+                pass
+        return U.holen(soll)
 
     def _holen(self, soll, laden):
         zeit = datetime.datetime.now().isoformat(timespec="seconds")
         try:
-            roh = U.holen(soll)
+            laden = laden or bool(soll and self.stand().get("gewollt") == soll)       # vom Benutzer begonnen, dann abgerissen
+            roh = self._angaben(soll, laden)
             info = U.lesen(roh)
             v = info["version"]
             if soll is not None and v != soll:
@@ -162,6 +191,11 @@ class Lauf:
                 self.merken(geprueft=zeit)
                 return True
             neu = {"version": v, "datum": info["datum"], "neuerungen": info["neuerungen"], "geprueft": zeit}
+            if EIN:
+                neu["groesse"] = info["dateien"][DATEI[EIN["art"]]]["groesse"]
+                os.makedirs(_pfad(EIN["ordner"], ""), mode=0o700, exist_ok=True)
+                with open(_pfad(EIN["ordner"], "angaben.json"), "wb") as f:
+                    f.write(roh)
             if not EIN or not laden and (s["modus"] != "auto" or s["gescheitert"] == v):
                 fehler = s["gescheitert"] == v and s["lage"] == "fehler"
                 self.merken(lage="fehler" if fehler else "verfuegbar", text=s["text"] if fehler else "", **neu)
@@ -170,12 +204,19 @@ class Lauf:
                 self.merken(lage="verfuegbar", text=IM_WLAN, **neu)
                 self.naechste = 0            # sobald WLAN da ist
                 return False
-            self.merken(lage="laedt", text="", **neu)
+            self.fortschritt = {"phase": "laedt", "geladen": 0, "gesamt": neu["groesse"]}
+            self.merken(lage="laedt", text="", gewollt=v if laden else "", **neu)
             self._laden(roh, info)
+            self.abrisse = 0
             return True
         except U.KeineFreigabe:
             self.merken(lage="aktuell", version="", geprueft=zeit, text="" if soll is None else "Der Server hat Version %s. Sie ist für automatische Updates nicht freigegeben." % soll)
+        except U.Unterbrochen as e:         # bald noch einmal: nach 5, 10, 20, 40, dann 60 Minuten
+            self.merken(lage="fehler", text=str(e), geprueft=zeit)
+            self.naechste = time.time() + min(STUNDE, 300 * 2 ** min(self.abrisse, 4)) + random.randrange(60)
+            self.abrisse += 1
         except U.UpdateFehler as e:
+            _weg(EIN["ordner"], "angaben.json") if EIN else None
             self.merken(lage="fehler", text=str(e), geprueft=zeit)
         except (OSError, zipfile.BadZipFile) as e:
             self.merken(lage="fehler", text="Das Update ließ sich nicht laden (%s)." % e, geprueft=zeit)
@@ -183,20 +224,30 @@ class Lauf:
 
     def _laden(self, roh, info):
         o, art = EIN["ordner"], EIN["art"]
-        neu_weg(o)
-        d = _pfad(o, "laden")
-        os.makedirs(d, mode=0o700)
+        _weg(o, "neu.json", "neu.zip", "neu.msi", "neu.apk")
+        d, rest = _pfad(o, "laden"), U.DATEIEN[DATEI[art]][1] % info["version"] + ".teil"
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        for n in os.listdir(d):
+            if n != rest:
+                _weg(o, os.path.join("laden", n))
+        gesamt, behalten = info["dateien"][DATEI[art]]["groesse"], False
+
+        def melden(phase, n):
+            self.fortschritt = {"phase": phase, "geladen": n, "gesamt": gesamt}
         try:
-            p = U.laden(info, DATEI[art], d, self.version)
+            p = U.laden(info, DATEI[art], d, self.version, weiter=True, melden=melden)
             if art == "flatpak" and huelle_noetig(p) > EIN["huelle"]:
                 self.merken(lage="paket", text="Diese Version braucht ein neues Installationspaket. Bitte einmal von Hand laden und installieren; die Daten bleiben.")
                 return
             os.replace(p, _pfad(o, "neu." + DATEI[art]))
             with open(_pfad(o, "neu.json"), "wb") as f:
                 f.write(roh)
-            self.merken(lage="bereit", gescheitert="", text="")
+            self.merken(lage="bereit", gescheitert="", text="", gewollt="")
+        except U.Unterbrochen:
+            behalten = True
+            raise
         finally:
-            _weg(o, "laden")
+            _weg(o, "angaben.json", *([] if behalten else ["laden"]))
 
     def neustart(self):
         """Beenden und wieder öffnen: Die Fensterschleife in installiert.py achtet auf „beenden“."""

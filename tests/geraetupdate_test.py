@@ -136,6 +136,41 @@ try:
     L.modus("melden"); pruefe(G.apk_bereit(o, "1.0.0", True) == "" and G.stand_lesen(o)["lage"] == "bereit", "App, nur melden: nichts ohne Knopf installieren")
     open(os.path.join(o, "update", "neu.apk"), "ab").write(b"x"); pruefe(G.apk_bereit(o, "1.0.0", False) == "", "App: veränderte APK wird nicht übergeben")
     o, _ = geraet("apk"); L.durchlauf(knopf=True); G.apk_bereit(o, "1.0.0", False); G.apk_abgebrochen(o, "INSTALL_FAILED"); pruefe(G.stand_lesen(o)["gescheitert"] == "1.1.0", "App: Fehler von Android vermerkt", G.stand_lesen(o))
+    # ---- Anzeige, Abriss, Fortsetzen (30.12.2026)
+    import threading, time, urllib.error
+    U.warten = lambda s: None
+    mobil[0] = True; o, _ = geraet("apk"); L = G.Lauf("1.0.0", lambda: "1.1.0", lambda: mobil[0]); L.durchlauf(); GEHOLT.clear()
+    halt, los, echt_ = threading.Event(), threading.Event(), U.oeffnen
+    def langsam(url, ab=0):
+        los.set(); halt.wait(10); return echt_(url)
+    U.oeffnen = langsam; t = threading.Thread(target=L.durchlauf, args=(True, True)); t.start(); los.wait(10)
+    f = L.fortschritt; pruefe(f and f["phase"] == "sucht" or f["phase"] == "laedt" and f["gesamt"] > 0, "beim Laden: Fortschritt sofort da", f)
+    vor = len(GEHOLT); L.durchlauf(True, True); pruefe(len(GEHOLT) == vor and L.stand()["lage"] == "laedt", "zweites Tippen: kein weiterer Abruf", (GEHOLT, L.stand()))
+    halt.set(); t.join(); U.oeffnen = echt_; pruefe(L.fortschritt is None and L.stand()["lage"] == "bereit", "danach bereit", L.stand())
+    pruefe(not any(u.endswith("update.json") for u in GEHOLT), "„Laden“ nach dem Hinweis: Angaben liegen schon vor, kein zweiter Abruf", GEHOLT)
+    # Abriss: Rest bleibt, der nächste Durchlauf setzt fort – auch bei „nur melden“ und über mobile Daten, weil der Benutzer es wollte
+    o, _ = geraet("apk"); L = G.Lauf("1.0.0", lambda: "1.1.0", lambda: True); L.modus("melden"); L.durchlauf(); ab_ = []; ganz = NETZ[U.datei_adresse("apk", "1.1.0")]
+    class Bricht(io.BytesIO):
+        def read(self, k=-1):
+            if self.tell() >= 100: raise ConnectionResetError(104, "reset")
+            return super().read(min(k, 100 - self.tell()))
+    netz_da = [False]
+    def wackelig(url, ab=0):
+        if not url.endswith(".apk"): return echt_(url)
+        ab_.append(ab)
+        if netz_da[0]:
+            x = io.BytesIO(ganz[ab:]); x.status = 206; return x
+        if ab: raise urllib.error.URLError(TimeoutError())
+        return Bricht(ganz)
+    U.oeffnen = wackelig; s = L.durchlauf(True, True); pruefe(s["lage"] == "fehler" and "rechtzeitig" in s["text"] and L.geladen() == 100, "Abriss: Ursache genannt, 100 Bytes behalten", (s, L.geladen()))
+    n_ = len(ab_); L.durchlauf(); pruefe(len(ab_) == n_ and 0 < L.naechste - time.time() < 700, "nächster Versuch von selbst nach wenigen Minuten", L.naechste - time.time())
+    L.naechste = 0; netz_da[0] = True; s = L.durchlauf(); pruefe(s["lage"] == "bereit" and ab_[-1] == 100, "setzt von selbst fort", (s, ab_)); U.oeffnen = echt_
+    # während des Ladens beendet
+    o, _ = geraet("apk"); L = G.Lauf("1.0.0", lambda: "1.1.0"); L.merken(lage="laedt", version="1.1.0"); L = G.Lauf("1.0.0", lambda: "1.1.0")
+    pruefe(L.stand()["lage"] == "verfuegbar" and "unterbrochen" in L.stand()["text"], "App beim Laden beendet: kein ewiges „wird geladen“", L.stand())
+    # Rest einer anderen Version
+    os.makedirs(os.path.join(o, "update", "laden")); open(os.path.join(o, "update", "laden", "BMA-Servicebuch-1.0.5.apk.teil"), "wb").write(b"alt"); pruefe(L.geladen() == 0, "Rest einer anderen Version zählt nicht")
+    pruefe(L.durchlauf(True, True)["lage"] == "bereit" and not os.path.exists(os.path.join(o, "update", "laden")), "… und wird aufgeräumt", L.stand())
     # ---- jetzt neu starten
     o, L = geraet(); L.durchlauf(); L.neustart(); pruefe(os.path.exists(os.path.join(o, "beenden")) and G.beim_ende(o, "1.0.0") is True, "„Jetzt neu starten“: beenden und wieder öffnen")
     pruefe(G.beim_ende(o, "1.0.0") is False, "… nur einmal")

@@ -45,27 +45,59 @@ const appBereit = u => { const h = huelleStand();
   return !h.erlaubt ? ['ist geladen. Android fragt vor der Installation einmal um Erlaubnis.', '<button class="b primaer" data-a="guErlauben">Installieren erlauben …</button> ']
     : [h.still && u.modus === 'auto' ? 'ist geladen und wird installiert, wenn die App eine halbe Stunde nicht benutzt wird.' : 'ist geladen.', '<button class="b primaer" data-a="guInstallieren">Jetzt installieren</button> ']; };
 const NEUSTART = '<button class="b primaer" data-a="guNeustart">Jetzt neu starten</button>';
+const mb = n => (n / 1e6).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** Laufendes Laden (u.laeuft: phase sucht | laedt | wartet | prueft). Der Balken wird von laufZeigen an Ort und Stelle weitergestellt. */
+const laufText = l => l.phase === 'laedt' && l.gesamt ? `${mb(l.geladen)} von ${mb(l.gesamt)} MB geladen`
+  : l.phase === 'wartet' ? `Verbindung unterbrochen, nächster Versuch folgt. ${mb(l.geladen)} von ${mb(l.gesamt)} MB geladen` : l.phase === 'prueft' ? 'Datei wird geprüft' : 'Verbindung zu GitHub wird aufgebaut';
+const balken = l => l.gesamt && l.phase !== 'sucht' ? `max="${l.gesamt}" value="${l.geladen}"` : '';
+const laufHtml = u => `<div class="up-lauf"><progress ${balken(u.laeuft)} aria-label="Neue Version laden"></progress><p class="up-lauf-text" ${u.laeuft.phase === 'laedt' ? '' : 'role="status"'}>${esc(laufText(u.laeuft))}</p></div>`;
+const ladenText = u => u.geladen ? 'Weiterladen' : u.groesse ? `Laden (${mb(u.groesse)} MB)` : 'Laden';
+const restHtml = u => u.geladen && !u.laeuft && u.lage !== 'bereit' ? `<p class="mut klein">${mb(u.geladen)}${u.groesse ? ` von ${mb(u.groesse)}` : ''} MB sind schon geladen.</p>` : '';
+const grund = u => (u.text && !u.laeuft ? `<p class="hinweis" ${gewartet ? 'role="alert"' : ''}>${esc(u.text)}</p>` : '');
+const laufSatz = u => (u.laeuft.phase === 'sucht' && !gewartet ? 'ist verfügbar.' : 'wird geladen. Du kannst weiterarbeiten.');      // von selbst nachgesehen oder geladen
 function geraetLage(u) {
-  if (!u.neu) return `<p>${u.text ? esc(u.text) : u.gekoppelt ? 'Dieses Gerät hat die Version seines Servers.' : u.geprueft ? 'Keine neuere Version verfügbar.' : 'Noch nicht gesucht.'}</p>`;
+  if (!u.neu) return u.laeuft ? laufHtml(u) : `<p>${u.text ? esc(u.text) : u.gekoppelt ? 'Dieses Gerät hat die Version seines Servers.' : u.geprueft ? 'Keine neuere Version verfügbar.' : 'Noch nicht gesucht.'}</p>`;
   const v = esc(u.neu.version), von = u.gekoppelt ? ' Der Server läuft schon damit.' : '';
+  if (u.laeuft) return `<p><b>Version ${v}</b> ${laufSatz(u)}</p>${laufHtml(u)}${neuHtml(u.neu)}`;
   const app = u.art === 'apk';
   const seite = app ? '' : `<a class="b" href="${esc(u.seite)}" target="_blank" rel="noopener noreferrer">${u.art && u.lage !== 'paket' ? 'Auf GitHub ansehen' : 'Neue Version laden'}</a>`;
-  const holen = u.art ? `<button class="b primaer" data-a="guLaden">${u.lage === 'fehler' ? 'Noch einmal versuchen' : 'Laden'}</button> ` : '';
-  const [satz, knopf] = { laedt: ['wird geladen. Du kannst weiterarbeiten.', ''], bereit: app ? appBereit(u) : ['ist geladen und wird eingespielt, sobald du das Servicebuch schließt.', NEUSTART + ' '], laeuft: ['wird installiert.', ''] }[u.lage]
+  const holen = u.art ? `<button class="b primaer" data-a="guLaden">${ladenText(u)}</button> ` : '';
+  const [satz, knopf] = { bereit: app ? appBereit(u) : ['ist geladen und wird eingespielt, sobald du das Servicebuch schließt.', NEUSTART + ' '], laeuft: ['wird installiert.', ''] }[u.lage]
     || [`ist verfügbar.${von}`, u.lage === 'paket' ? '' : holen];
-  return `<p><b>Version ${v}</b> ${satz}</p>${neuHtml(u.neu)}${u.text ? `<p class="hinweis">${esc(u.text)}</p>` : ''}<p>${knopf}${seite}</p>`;
+  return `<p><b>Version ${v}</b> ${satz}</p>${grund(u)}${restHtml(u)}${neuHtml(u.neu)}<p>${knopf}${seite}</p>`;
 }
 const geraetInnen = u => `${geraetLage(u)}
     ${u.art ? `<p><label>Neue Versionen <select data-c="guModus"><option value="auto" ${u.modus === 'auto' ? 'selected' : ''}>${u.art === 'apk' ? 'automatisch im WLAN laden und installieren' : 'automatisch laden und beim Schließen einspielen'}</option><option value="melden" ${u.modus === 'melden' ? 'selected' : ''}>nur melden</option></select></label></p>` : ''}
-    <p><button class="b" data-a="guSuchen">Jetzt prüfen</button></p><p class="mut klein">Installiert: ${esc(u.version)}${u.geprueft ? ` · zuletzt geprüft: ${esc(de(u.geprueft))}` : ''}</p>`;
+    ${u.laeuft ? '' : '<p><button class="b" data-a="guSuchen">Jetzt prüfen</button></p>'}<p class="mut klein">Installiert: ${esc(u.version)}${u.geprueft ? ` · zuletzt geprüft: ${esc(de(u.geprueft))}` : ''}</p>`;
 /** Abschnitt „Updates“ unter Einstellungen › Geräte & Abgleich auf dem Laptop; gefüllt von geraetUpdateHolen */
 export const geraetUpdateHtml = () => `<h3>Updates</h3>${anleitungLink('bedienung-installation')}<div id="geraet-update"><p class="mut">Lade …</p></div>`;
-let geraetUhr = 0;
-function geraetZeigen(u) {
+// Ein Stand, drei Orte: Abschnitt in den Einstellungen, Karte in „Mein Bereich“, Popup. Solange etwas läuft, wird jede Sekunde nachgefragt.
+let geraetUhr = 0, gezeigt = '', gewartet = false;
+const ORTE = '#geraet-update, #mein-update, #update-popup';
+const bild = u => JSON.stringify([u.lage, u.text, u.neu?.version, u.modus, u.geprueft, u.geladen && !u.laeuft, u.laeuft?.phase, huelle() ? huelleStand() : 0]);
+const sichtbar = e => { const r = e.getBoundingClientRect(); return e.childElementCount && r.bottom > 0 && r.top < innerHeight; };
+function geraetZeigen(u, neu = true) {
   stand = u;
-  const z = $('#geraet-update'); if (z) z.innerHTML = u.bereit ? geraetInnen(u) : '<p class="mut">Die Suche nach Updates ist in dieser Version noch nicht eingerichtet.</p>';
+  if (!neu && gezeigt === bild(u)) {      // nur der Balken: Fokus und Rollposition bleiben
+    document.querySelectorAll('.up-lauf').forEach(d => { const p = d.querySelector('progress'); if (u.laeuft?.gesamt) { p.max = u.laeuft.gesamt; p.value = u.laeuft.geladen; } d.querySelector('.up-lauf-text').textContent = laufText(u.laeuft); });
+  } else {
+    const z = $('#geraet-update'), m = $('#mein-update'), hier = [z, m].find(x => x?.contains(document.activeElement));
+    if (z) z.innerHTML = u.bereit ? geraetInnen(u) : '<p class="mut">Die Suche nach Updates ist in dieser Version noch nicht eingerichtet.</p>';
+    if (m) m.innerHTML = karte();
+    popupZeichnen(u);
+    if (hier) { const f = hier.querySelector('.up-lauf, .b.primaer, .b'); if (f?.matches('.up-lauf')) f.tabIndex = -1; f?.focus({ preventScroll: true }); }      // der Fokus stand auf dem ersetzten Knopf
+  }
+  gezeigt = bild(u);
   clearTimeout(geraetUhr);
-  if (z && u.lage === 'laedt') geraetUhr = setTimeout(geraetUpdateHolen, 3000);
+  if (u.laeuft) { if (gewartet || document.querySelector(ORTE)) geraetUhr = setTimeout(nachfragen, 1000); return; }
+  if (gewartet && !neu) {                 // vom Benutzer begonnen: das Ende auch dann melden, wenn er inzwischen woanders ist
+    gewartet = false;
+    if (u.lage === 'bereit') toast(`Version ${u.neu.version} ist geladen.`, 'ok'); else if (u.lage === 'fehler' && ![...document.querySelectorAll(ORTE)].some(sichtbar)) toast(u.text, 'fehler');      // sonst steht es schon da
+  }
+}
+async function nachfragen() {
+  if (!S.token) return;
+  try { geraetZeigen(await api('geraet/update'), false); } catch { geraetUhr = setTimeout(nachfragen, 3000); }
 }
 export async function geraetUpdateHolen() {
   if (!$('#geraet-update')) return;
@@ -73,10 +105,16 @@ export async function geraetUpdateHolen() {
 }
 const geraetSenden = async (el, daten) => {
   el.disabled = true;
-  try { const u = await api('geraet/update', { methode: 'POST', daten }); geraetZeigen(u); const m = $('#mein-update'); if (m) m.innerHTML = karte(); return true; } catch (e) { toast(e.message, 'fehler'); el.disabled = false; return false; }
+  try { geraetZeigen(await api('geraet/update', { methode: 'POST', daten })); return true; } catch (e) { toast(e.message, 'fehler'); el.disabled = false; return false; }
 };
 A.guSuchen = el => geraetSenden(el, { aktion: 'suchen' });
-A.guLaden = el => geraetSenden(el, { aktion: 'laden' });
+A.guLaden = async el => {
+  if (stand?.laeuft) return;
+  if (stand?.neu) geraetZeigen({ ...stand, laeuft: { phase: 'sucht', geladen: 0, gesamt: 0 } });      // sofort zeigen, dass es losgeht
+  clearTimeout(geraetUhr); gewartet = true;
+  if (!await geraetSenden(el, { aktion: 'laden' })) { gewartet = false; if (stand) geraetZeigen({ ...stand, laeuft: null }); return; }
+  if (!stand.laeuft) geraetZeigen(stand, false);       // schon fertig oder gescheitert
+};
 A.guModus = el => geraetSenden(el, { modus: el.value });
 A.guNeustart = async el => {
   if (!await frage('Jetzt neu starten', [['vorher', 'Vorher', 'Offene Eingaben abschließen'], ['anders', 'Startet neu', 'Das Servicebuch schließt sich und öffnet sich mit der neuen Version wieder']], 'Neu starten')) return;
@@ -89,7 +127,7 @@ A.guInstallieren = async () => {
   huelle()?.updateInstallieren();
 };
 /** Laptop: in „Mein Bereich“ nur, was der Benutzer wissen oder tun muss */
-const geraetKarte = u => u.neu && u.lage !== 'laedt' && u.lage !== 'laeuft' ? `<section class="karte mein-teil" data-teil="update"><div class="mein-kopf"><h2>Neue Version ${esc(u.neu.version)}</h2></div>${geraetLage(u)}<p><a class="b" href="#/einstellungen/abgleich">Einstellungen</a></p></section>` : '';
+const geraetKarte = u => u.neu && u.lage !== 'laeuft' ? `<section class="karte mein-teil" data-teil="update"><div class="mein-kopf"><h2>Neue Version ${esc(u.neu.version)}</h2></div>${geraetLage(u)}<p><a class="b" href="#/einstellungen/abgleich">Einstellungen</a></p></section>` : '';
 
 // ---- Popup bei jedem Start (Vorgabe 30.12.2026), solange eine neue Version bereitsteht; zusätzlich zur Karte in „Mein Bereich“
 const betrifft = () => (S.geraet ? !S.geraet.app || !!huelle() : F.darfVerw('sicherung'));
@@ -97,10 +135,24 @@ const ANMELDESEITE = () => !S.token || document.body.classList.contains('anmelde
 /** Was das Popup sagt und welche Aktion es anbietet: [Satz, Aktion, Beschriftung] */
 function popupInhalt(u) {
   if (!S.geraet) return ['ist verfügbar.', u.einspielen && !u.wartet ? 'upJetzt' : '', 'Jetzt aktualisieren'];
+  if (u.laeuft) return [laufSatz(u), '', ''];
   const h = u.art === 'apk' && u.lage === 'bereit' ? huelleStand() : null;
   if (h) return [appBereit(u)[0], h.erlaubt ? 'guInstallieren' : 'guErlauben', h.erlaubt ? 'Jetzt installieren' : 'Installieren erlauben …'];
-  return { laedt: ['wird gerade geladen. Du kannst weiterarbeiten.', '', ''], bereit: ['ist geladen und wird eingespielt, sobald du das Servicebuch schließt.', 'guNeustart', 'Jetzt neu starten'] }[u.lage]
-    || ['ist verfügbar.', u.art && u.lage !== 'paket' ? 'guLaden' : '', u.lage === 'fehler' ? 'Noch einmal versuchen' : 'Laden'];
+  return u.lage === 'bereit' ? ['ist geladen und wird eingespielt, sobald du das Servicebuch schließt.', 'guNeustart', 'Jetzt neu starten'] : ['ist verfügbar.', u.art && u.lage !== 'paket' ? 'guLaden' : '', ladenText(u)];
+}
+const popupKoerper = u => `<p><b>Version ${esc(u.neu.version)}</b> ${popupInhalt(u)[0]}</p>${u.laeuft ? laufHtml(u) : ''}${S.geraet ? grund(u) + restHtml(u) : plan(u)}${neuHtml(u.neu)}`;
+/** Knöpfe: „Laden“ lässt das Popup offen (Fortschritt), alles andere schließt es und fragt bei Bedarf nach */
+function popupFuss(u) {
+  const [, tun, text] = popupInhalt(u), laden = !tun && !u.laeuft && !u.wartet && u.art !== 'apk';
+  return `<button type="button" class="b" data-zu>${u.laeuft ? 'Weiterarbeiten' : tun || laden ? 'Später' : 'Schließen'}</button>${tun === 'guLaden' ? `<button type="button" class="b primaer" data-a="guLaden">${esc(text)}</button>`
+    : tun ? `<button class="b primaer" value="ok">${esc(text)}</button>` : laden ? `<a class="b primaer" href="${esc(u.seite)}" target="_blank" rel="noopener noreferrer">Neue Version laden</a>` : ''}`;
+}
+function popupZeichnen(u) {
+  const z = $('#update-popup'); if (!z) return;
+  const d = z.closest('dialog'), fuss = d.querySelector('footer'), drin = fuss.contains(document.activeElement);
+  if (!u.neu) return d._fertig(null);
+  z.innerHTML = popupKoerper(u); fuss.innerHTML = popupFuss(u);
+  if (drin) (fuss.querySelector('.primaer') || fuss.querySelector('button')).focus({ preventScroll: true });
 }
 let popupOffen = false;
 export async function updatePopup() {
@@ -110,13 +162,8 @@ export async function updatePopup() {
     let u; try { u = stand = await api(S.geraet ? 'geraet/update' : 'update'); } catch { return; }      // ohne Verbindung zum Server: nächster Start
     while (document.querySelector('dialog[open]')) await new Promise(r => setTimeout(r, 400));      // z. B. „Schneller entsperren“ nach der Anmeldung
     if (!u.neu || u.lage === 'laeuft' || ANMELDESEITE()) return;
-    const [satz, tun, text] = popupInhalt(u), laden = !tun && u.lage !== 'laedt' && !u.wartet && u.art !== 'apk';
-    const w = await dialog('Neue Version', `<div id="update-popup"><p><b>Version ${esc(u.neu.version)}</b> ${satz}</p>${neuHtml(u.neu)}${S.geraet ? (u.text ? `<p class="hinweis">${esc(u.text)}</p>` : '') : plan(u)}</div>`, {
-      knoepfe: `<button type="button" class="b" data-zu>${tun || laden ? 'Später' : 'Schließen'}</button>${tun ? `<button class="b primaer" value="ok">${esc(text)}</button>`
-        : laden ? `<a class="b primaer" href="${esc(u.seite)}" target="_blank" rel="noopener noreferrer">Neue Version laden</a>` : ''}` });
-    if (w !== 'ok') return;
-    await A[tun]({});
-    if (tun === 'guLaden') toast(stand?.lage === 'fehler' ? stand.text || 'Laden fehlgeschlagen.' : 'Die neue Version wird geladen.', stand?.lage === 'fehler' ? 'fehler' : '');
+    const w = await dialog('Neue Version', `<div id="update-popup">${popupKoerper(u)}</div>`, { knoepfe: popupFuss(u) }, () => { if (u.laeuft) geraetZeigen(u); });
+    if (w === 'ok') await A[popupInhalt(stand)[1]]?.({});
   } finally { popupOffen = false; }
 }
 // Android beendet die App selten: Wer sie nach einer halben Stunde wieder öffnet, startet sie aus seiner Sicht neu
@@ -133,6 +180,7 @@ export async function updateHolen() {
   if (!$('#mein-update') || Date.now() - geholt < STUNDE) return;
   geholt = Date.now();
   try { stand = await api(S.geraet ? 'geraet/update' : 'update'); } catch { return; }
+  if (S.geraet) return geraetZeigen(stand);
   const z = $('#mein-update'); if (z) z.innerHTML = karte();
 }
 

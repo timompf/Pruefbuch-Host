@@ -131,6 +131,56 @@ with tempfile.TemporaryDirectory() as t:
         opfer = os.path.join(t, "opfer"); open(opfer, "w").write("bleibt")
         os.symlink(opfer, os.path.join(t, "BMA-Servicebuch-Server-9.8.7-linux-x86_64.run.teil"))
         U.laden(I, "run", t, "1.29.0"); pruefe(open(opfer).read() == "bleibt", "vorbereiteter Verweis wird nicht beschrieben")
+
+print("Fortsetzen und Ursachen (30.12.2026)")
+import errno, socket, ssl
+GROSS = os.urandom(1000) * 700; name = "BMA-Servicebuch-9.8.7.apk"
+IG = dict(I, dateien=dict(I["dateien"], apk={"groesse": len(GROSS), "sha256": hashlib.sha256(GROSS).hexdigest()}))
+rufe, folge, U.warten = [], [], lambda s: None
+
+
+class Strom(io.BytesIO):
+    """Antwort von GitHub, die nach n Bytes abreißt"""
+    def __init__(self, b, status=200, n=None, fehler=ConnectionResetError(104, "reset")):
+        super().__init__(b); self.status, self.n, self.fehler = status, n, fehler
+
+    def read(self, k=-1):
+        if self.n is not None and self.tell() >= self.n:
+            if self.fehler: raise self.fehler
+            return b""
+        return super().read(k if self.n is None else min(k, self.n - self.tell()))
+
+
+def netzweg(url, ab=0):
+    rufe.append(ab); x = folge.pop(0)
+    if isinstance(x, Exception): raise x
+    return x(ab)
+
+
+teil = lambda n=None, **k: lambda ab: Strom(GROSS[ab:], 206 if ab else 200, n, **k)
+U.oeffnen = netzweg
+with tempfile.TemporaryDirectory() as t:
+    laden = lambda **k: U.laden(IG, "apk", t, "1.29.0", weiter=True, **k)
+    stand = []; folge[:] = [teil(200000), teil(100000, fehler=None), teil()]
+    p = laden(melden=lambda *a: stand.append(a)); pruefe(open(p, "rb").read() == GROSS and rufe == [0, 200000, 300000], "Abriss: geht an der Stelle weiter", rufe)
+    pruefe(stand[-1] == ("prueft", len(GROSS)) and ("laedt", 200000) in stand and any(a == "wartet" for a, _ in stand) and [n for _, n in stand] == sorted(n for _, n in stand), "Fortschritt gemeldet", stand[:4])
+    os.remove(p); rufe.clear(); aus = urllib.error.URLError(socket.gaierror(7, "x")); folge[:] = [teil(200000)] + [aus] * 9
+    scheitert(laden, "Internet weg", U.Unterbrochen); pruefe(os.path.getsize(os.path.join(t, name + ".teil")) == 200000 and len(rufe) < 8, "… Rest bleibt, begrenzte Versuche", rufe)
+    rufe.clear(); folge[:] = [teil()]; p = laden(); pruefe(open(p, "rb").read() == GROSS and rufe == [200000], "nächster Aufruf setzt fort", rufe)
+    os.remove(p); open(os.path.join(t, name + ".teil"), "wb").write(GROSS[:5000]); rufe.clear(); folge[:] = [lambda ab: Strom(GROSS)]
+    p = laden(); pruefe(open(p, "rb").read() == GROSS, "GitHub schickt alles statt des Rests: von vorn")
+    os.remove(p); open(os.path.join(t, name + ".teil"), "wb").write(b"x" * 5000); folge[:] = [teil()]
+    scheitert(laden, "falscher Rest", U.UpdateFehler); pruefe(os.listdir(t) == [], "… alles gelöscht", os.listdir(t))
+    open(os.path.join(t, name + ".teil"), "wb").write(GROSS); rufe.clear(); pruefe(open(laden(), "rb").read() == GROSS and not rufe, "schon vollständig: kein Abruf"); os.remove(p)
+    folge[:] = [teil(200000)]; scheitert(lambda: U.laden(IG, "apk", t, "1.29.0"), "ohne Fortsetzen (Server)"); pruefe(os.listdir(t) == [], "… nichts bleibt liegen", os.listdir(t))
+    if os.name != "nt":
+        opfer = os.path.join(t, "opfer"); open(opfer, "w").write("bleibt"); os.symlink(opfer, os.path.join(t, name + ".teil")); folge[:] = [teil()]
+        laden(); pruefe(open(opfer).read() == "bleibt", "Verweis statt Rest wird nicht beschrieben")
+for e, w in ((urllib.error.URLError(socket.gaierror(7, "x")), "Keine Verbindung ins Internet"), (urllib.error.URLError(socket.timeout("x")), "nicht rechtzeitig"), (TimeoutError(), "nicht rechtzeitig"),
+             (urllib.error.URLError(ssl.SSLCertVerificationError(1, "x")), "Uhrzeit"), (ConnectionResetError(104, "x"), "abgerissen"), (urllib.error.HTTPError("", 429, "", {}, None), "begrenzt"),
+             (urllib.error.HTTPError("", 503, "", {}, None), "Störung"), (urllib.error.URLError(OSError(errno.ENETUNREACH, "x")), "Keine Verbindung ins Internet"), (urllib.error.URLError(ConnectionRefusedError(111, "x")), "Netz")):
+    pruefe(w in U.netz_text(e), "Ursache: " + w, U.netz_text(e))
+folge[:] = [urllib.error.URLError(socket.gaierror(7, "x"))]; scheitert(U.holen, "Angaben ohne Internet", U.Unterbrochen)
 U.oeffnen = echt
 
 print("Freigabe")

@@ -2219,18 +2219,19 @@ def geraet_update(x=None):
         elif a in ("suchen", "laden") and UPD.SCHLUESSEL and (a == "suchen" or GU.EIN):
             t = threading.Thread(target=L.durchlauf, args=(True, a == "laden"), daemon=True)
             t.start()
-            t.join(8)                   # suchen geht schnell; das Laden läuft im Hintergrund weiter
+            t.join(8 if a == "suchen" else 1)       # suchen geht schnell; beim Laden zeigt „laeuft“ den Fortschritt
         elif a == "neustart" and GU.EIN and L.stand()["lage"] == "bereit":
             if GU.EIN["art"] == "apk":
                 raise Fehler(400, "In der App installiert Android die neue Version.")
             L.neustart()
         else:
             raise Fehler(400, "Unbekannte Aktion.")
+    f = L.fortschritt               # vor dem Stand lesen: Ist das Laden dazwischen fertig, stimmt der Stand schon
     s = L.stand()
     neu = s["version"] if s["lage"] != "aktuell" else ""
     return {"version": VERSION, "bereit": bool(UPD.SCHLUESSEL), "art": GU.EIN.get("art"), "gekoppelt": K.gekoppelt(), "modus": s["modus"], "lage": s["lage"], "text": s["text"],
             "neu": {"version": neu, "datum": s.get("datum") or "", "neuerungen": s.get("neuerungen") or []} if neu else None, "geprueft": s.get("geprueft"),
-            "gescheitert": s["gescheitert"], "seite": "%s/releases/tag/v%s" % (UPD.HOST, neu) if neu else None}
+            "laeuft": f, "geladen": L.geladen(), "groesse": s.get("groesse") or 0, "gescheitert": s["gescheitert"], "seite": "%s/releases/tag/v%s" % (UPD.HOST, neu) if neu else None}
 
 
 def hintergrund():
