@@ -33,8 +33,12 @@ export function zoomFlaeche({ fl, groesse, inhalt, ziel = fl, rahmen = () => fl.
     if (x === undefined) [x, y] = mitte();
     a = a || anteil(x, y); z = grenze(neu); groesse(z);
     const r = inhalt(); fl.scrollLeft += r.left + a[0] * r.width - x; fl.scrollTop += r.top + a[1] * r.height - y;
-    knoepfe(); nach?.(z);
+    merke(true); knoepfe(); nach?.(z);
   };
+  // Punkt in der Mitte der Fläche: bleibt dort, wenn sie eine andere Größe bekommt (Handy gedreht)
+  let mit = null, breite = 0, hoehe = 0;
+  const merke = immer => { if (!immer && (fl.clientWidth !== breite || fl.clientHeight !== hoehe)) return; breite = fl.clientWidth; hoehe = fl.clientHeight; mit = anteil(...mitte()); };
+  ziel.addEventListener('scroll', () => merke(false), { passive: true });
   const stufe = r => setze(naechste(z, r, min(), max));
   const zwischen = T => ({ x: (T[0].clientX + T[1].clientX) / 2, y: (T[0].clientY + T[1].clientY) / 2, d: Math.hypot(T[0].clientX - T[1].clientX, T[0].clientY - T[1].clientY) || 1 });
   let zwei = null, zieh = null;
@@ -67,5 +71,5 @@ export function zoomFlaeche({ fl, groesse, inhalt, ziel = fl, rahmen = () => fl.
     /** Element in die Mitte holen, dabei mindestens auf z zoomen */
     zeige(el, zMin = 0) { if (zMin > z) setze(zMin); const r = el.getBoundingClientRect(), [x, y] = mitte(); fl.scrollLeft += r.left + r.width / 2 - x; fl.scrollTop += r.top + r.height / 2 - y; },
     /** Fläche hat eine andere Größe (Fenster gedreht, Bild geladen) */
-    neu() { setze(z); } };
+    neu() { setze(z, ...mitte(), mit); } };
 }

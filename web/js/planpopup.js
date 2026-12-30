@@ -15,7 +15,7 @@ export async function planPopup(aid, { melder = '', marker = '' } = {}) {
   const ziel = marker ? hol(marker) : P.markerFuerMelder(PE.markerVon(pl.id), melder), seite = ziel?.seite || 1, n = (pl.seiten || []).length;
   let waechter = null, ladenAus = null;
   const erg = await dialog(`${pl.name}${melder ? ` – Melder ${melder}` : ziel?.nr ? ` – Messpunkt ${ziel.nr}` : ''}`, `${leiste(`${ziel ? `<button type="button" class="b klein" data-pp="ziel">${melder ? 'Zum Melder' : 'Zum Messpunkt'}</button>` : ''}${n > 1 ? `<span class="mut">Seite ${seite} / ${n}</span>` : ''}`)}
-    <div class="planflaeche zoomflaeche" id="pp-flaeche" tabindex="0" autofocus role="group" aria-label="Plan, mit den Pfeiltasten verschieben"><div class="planinhalt" id="pp-inhalt"><img id="pp-bild" alt="Plan" draggable="false"><svg id="pp-svg" viewBox="0 0 1000 700"></svg></div></div>`, {
+    <div class="planflaeche zoomflaeche" id="pp-flaeche" tabindex="0" role="group" aria-label="Plan, mit den Pfeiltasten verschieben"><div class="planinhalt" id="pp-inhalt"><img id="pp-bild" alt="Plan" draggable="false"><svg id="pp-svg" viewBox="0 0 1000 700"></svg></div></div>`, {
     breit: true, knoepfe: '<button type="button" class="b" data-pp="editor">Im Planeditor öffnen</button><button type="button" class="b primaer" data-zu>Schließen</button>' }, d => {
     d.id = 'plan-popup'; d.classList.add('zoomfenster');
     const fl = $('#pp-flaeche', d), inh = $('#pp-inhalt', d), bild = $('#pp-bild', d), svg = $('#pp-svg', d); let r = 0.7;
@@ -27,7 +27,7 @@ export async function planPopup(aid, { melder = '', marker = '' } = {}) {
     const sid = (pl.seiten || [])[seite - 1]; if (sid) ladenAus = bildLaden({ id: sid, bild, kasten: fl, sperren: [$('.zoomleiste', d)], da: zeichnen });
     d.addEventListener('click', e => { const w = e.target.closest('[data-pp]')?.dataset.pp;
       if (w === 'editor') d._fertig('editor'); else if (w === 'ziel') { const g = svg.querySelector('.hervor .hervorring'); if (g) ZF.zeige(g, NAH / ganz()); } });
-    d.addEventListener('keydown', ZF.taste);
+    d.addEventListener('keydown', ZF.taste); fl.focus({ preventScroll: true });   // Tasten wirken sofort
   });
   waechter?.disconnect(); ladenAus?.();
   if (erg === 'editor') location.hash = `#/plan/${pl.id}?${melder ? 'melder=' + encodeURIComponent(melder) : 'marker=' + encodeURIComponent(ziel?.id || '')}&zurueck=${encodeURIComponent(location.hash)}`;

@@ -23,7 +23,7 @@ function einrichten(f) {
     if (MERK?.k === schluessel(f)) { const m = MERK; if (m.z !== 1) ZF.setze(m.z); H.scrollLeft = m.l; H.scrollTop = m.t; }
     D.addEventListener('scroll', merken, { passive: true }); D.addEventListener('keydown', ZF.taste);
     gedreht = () => { if (!f.isConnected || !H.clientWidth || H.clientWidth === breit) return;   // ersetzt oder eingeklappt: Merker nicht überschreiben
-      const x = z; setzen(1); z = 1; messen(); ZF.setze(x); };
+      setzen(1); z = 1; messen(); ZF.neu(); };
   });
   new ResizeObserver(() => gedreht()).observe(f);   // gedreht, aufgeklappt oder Fenster geändert: Breite bei 100 % neu bestimmen
 }

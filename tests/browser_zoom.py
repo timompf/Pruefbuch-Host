@@ -77,6 +77,7 @@ def ansichten(pg, handy):
     # ---------------- Plan aus der Melder-Matrix
     pg.goto(U.host + "/#/anlage/a1"); ruhe(pg); popup(pg); g = lage(pg, FL)
     L.pruefe(g["w"] <= g["cw"] + 1 and g["h"] <= g["ch"] + 1 and wert(pg) == 100, n + "Plan-Fenster: beim Öffnen ist der ganze Plan zu sehen", g); bild(pg, n + "plan-ganz")
+    s = pg.evaluate("() => { const e = document.querySelector('#plan-popup .dlg-inhalt'); return [e.scrollHeight, e.clientHeight, document.activeElement.id]; }"); L.pruefe(s[0] <= s[1] + 1 and s[2] == 'pp-flaeche', n + 'Plan-Fenster: Leiste und Plan passen ohne Rollen, Tasten wirken sofort', s)
     x, y = mitte(pg, FL)
     if handy:
         F.zwei((x, y), 80, 240); z = wert(pg); L.pruefe(200 < z < 400, "handy-Plan: zwei Finger zoomen", z)
@@ -97,7 +98,7 @@ def ansichten(pg, handy):
     m = pg.locator("#plan-popup .hervorring").bounding_box(); f = pg.locator(FL).bounding_box()
     L.pruefe(abs(m["x"] + m["width"] / 2 - x) < 25 and abs(m["y"] + m["height"] / 2 - y) < 25 and m["width"] >= 28 and f["height"] == h0, n + "Plan: „Zum Melder“ holt den Marker groß in die Mitte, die Fläche bleibt gleich hoch", [m, f])
     if handy:
-        vor = wert(pg); pg.set_viewport_size({"width": 780, "height": 390}); ruhe(pg); L.pruefe(wert(pg) == vor and pg.locator(FL).bounding_box()["height"] > 120, "handy-Plan: Drehen behält den Zoom"); bild(pg, "handy-quer-plan"); pg.set_viewport_size({"width": 390, "height": 780}); ruhe(pg)
+        vor = wert(pg); pg.set_viewport_size({"width": 780, "height": 390}); ruhe(pg); q = pg.locator("#plan-popup .hervorring").bounding_box(); mx, my = mitte(pg, FL); L.pruefe(wert(pg) == vor and abs(q["x"] + q["width"] / 2 - mx) < 25 and abs(q["y"] + q["height"] / 2 - my) < 25, "handy-Plan: Drehen behält Zoom und Ausschnitt", [q, mx, my]); bild(pg, "handy-quer-plan"); pg.set_viewport_size({"width": 390, "height": 780}); ruhe(pg)
     pg.click('#plan-popup [data-zoom="0"]'); L.pruefe(wert(pg) == 100 and pg.is_disabled('#plan-popup [data-zoom="-1"]'), n + "Plan: Einpassen"); pg.keyboard.press("Escape"); pg.wait_for_selector("#plan-popup", state="detached")
     # ---------------- Plan-Editor
     pg.goto(U.host + "/#/plan/zp1"); pg.wait_for_selector("#pl-svg"); warte(pg, "document.querySelector('#pl-bild').naturalWidth > 0"); ruhe(pg)

@@ -14,11 +14,12 @@ const istBild = async u => { const b = new Image(); b.src = u; try { await b.dec
 /** Bild im Fenster: ganz zu sehen, zoomen und bewegen wie der Plan. Solange es lädt oder fehlt, steht dort der Hinweis. → 'kaputt', wenn die Datei kein Bild ist */
 function bildFenster(titel, id) {
   let waechter = null, ladenAus = null;
-  return dialog(titel, `${leiste()}<div class="zoomflaeche" tabindex="0" autofocus role="group" aria-label="Bild, mit den Pfeiltasten verschieben"><img class="foto-gross" alt="${esc(titel)}" draggable="false"></div>`, { breit: true, knoepfe: '<button type="button" class="b primaer" data-zu>Schließen</button>' }, d => {
+  return dialog(titel, `${leiste()}<div class="zoomflaeche" tabindex="0" role="group" aria-label="Bild, mit den Pfeiltasten verschieben"><img class="foto-gross" alt="${esc(titel)}" draggable="false"></div>`, { breit: true, knoepfe: '<button type="button" class="b primaer" data-zu>Schließen</button>' }, d => {
     d.classList.add('zoomfenster'); const fl = $('.zoomflaeche', d), bild = $('img', fl);
     const ZF = zoomFlaeche({ fl, leiste: $('.zoomleiste', d), rad: 'immer', doppelt: true, inhalt: () => bild.getBoundingClientRect(),
       groesse: z => { const r = bild.naturalHeight / bild.naturalWidth || 1; bild.style.width = Math.floor(Math.min(fl.offsetWidth - 2, (fl.offsetHeight - 2) / r, Math.max(bild.naturalWidth, 240))) * z + 'px'; } });
     waechter = new ResizeObserver(() => ZF.neu()); waechter.observe(fl); d.addEventListener('keydown', ZF.taste);
+    fl.focus({ preventScroll: true });   // Tasten wirken sofort
     ladenAus = bildLaden({ id, bild, kasten: fl, was: 'Das Bild', sperren: [$('.zoomleiste', d)], da: () => ZF.neu(), kaputt: () => d._fertig('kaputt') });
   }).finally(() => { waechter?.disconnect(); ladenAus?.(); });
 }
