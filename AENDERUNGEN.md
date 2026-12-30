@@ -56,6 +56,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Verschlüsselt abgelegt:** Der Server legt das Kennwort des eigenen Ausgangsservers (Einstellungen › Mein Konto › E-Mail) verschlüsselt ab. Der Schlüssel liegt als eigene Datei im Datenordner (`daten/mail.schluessel`, nur für den Besitzer lesbar), nicht in der Datenbank und nicht in deren Sicherungen. Vorhandene Einträge bringt der Server beim ersten Start in das neue Format; an der Bedienung ändert sich nichts (`lib/mailgeheim.py`, `server.py`).
 - **Zu beachten beim Umzug:** Wer den Server auf einen anderen Rechner umzieht, nimmt `daten/mail.schluessel` mit. Fehlt die Datei, bleiben alle übrigen E-Mail-Einstellungen erhalten; jeder trägt nur sein Kennwort einmal neu ein, der Versand weist darauf hin. Gekoppelte Geräte (App, Laptop) sind nicht betroffen, dort ist die Tabelle wie bisher mit dem Schlüssel des Geräts verschlüsselt. Test: `tests/server_test_mailgeheim.py`.
 
+### Rechte am Datenordner unter Linux und macOS (30.12.2026)
+- **Nur für das eigene Konto:** Datenordner, Datenbank, Sicherungen, Protokoll, Zertifikat und die Einstellungsdatei gehören jetzt bei jeder Installationsart nur dem Konto, unter dem das Programm läuft – auch im entpackten ZIP-Ordner und auf dem Laptop, so wie bisher schon beim Linux-Dienst und in Docker. Einen bestehenden Datenordner stellt das Programm beim nächsten Start einmal um (`server.py`, `rechte_eng`).
+- **Zu beachten:** Liest ein anderes Konto den Datenordner (z. B. ein eigenes Sicherungsprogramm), läuft es künftig unter demselben Konto oder als Administrator; einen Unterordner, den man danach selbst freigibt, lässt das Programm so. Windows und die Android-App sind nicht betroffen. Test: `tests/server_test_dateirechte.py`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

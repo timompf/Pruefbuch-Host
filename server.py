@@ -29,6 +29,7 @@ import shutil
 import socket
 import sqlite3
 import ssl
+import stat
 import sys
 import threading
 import time
@@ -4025,10 +4026,40 @@ def admin_cli():
         print("Administrator %s angelegt." % login)
 
 
+def rechte_eng():
+    """Linux und macOS: Datenordner, Einstellungsdatei und alles, was das Programm anlegt, gehören nur dem Konto, unter dem es läuft
+    (30.12.2026) – bei jeder Installationsart gleich. Ein Datenordner, den Gruppe oder andere betreten dürfen, wird einmal samt Inhalt
+    umgestellt; was der Betreiber danach an einem Unterordner selbst freigibt, bleibt. In der Android-App regelt das System den Zugriff."""
+    if os.name != "posix" or cfg.get("app"):
+        return
+    os.umask(0o077)
+    ordner = pfad(cfg["daten"])
+
+    def eng(p):
+        try:
+            st = os.lstat(p)
+            if not stat.S_ISLNK(st.st_mode) and st.st_mode & 0o077:
+                os.chmod(p, stat.S_IMODE(st.st_mode) & 0o700)
+        except OSError:
+            pass                # gehört einem anderen Konto (z. B. Programmordner des Dienstes): bleibt, wie es ist
+    try:
+        os.makedirs(ordner, exist_ok=True)
+        if os.stat(ordner).st_mode & 0o077:
+            eng(ordner)
+            for wurzel, dirs, dateien in os.walk(ordner):
+                for n in dirs + dateien:
+                    eng(os.path.join(wurzel, n))
+    except OSError:
+        pass
+    if not cfg.get("geraet"):
+        eng(EINST)
+
+
 def vorbereiten(c):
     """Einstellungen übernehmen, Datenbank und Protokolldatei öffnen (Server und Gerät)."""
     global cfg
     cfg = c
+    rechte_eng()
     import pdfwandler
     pdfwandler.EIGEN.update(browser=str(cfg.get("pdf_browser") or ""), gs=str(cfg.get("ghostscript") or ""))
     db_start()
