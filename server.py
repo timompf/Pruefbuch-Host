@@ -14,6 +14,7 @@ Aufgaben:
 Start:  python server.py               (Einstellungen in einstellungen.json)
         python server.py --admin       (Administrator anlegen oder Passwort zurücksetzen)
 """
+import base64
 import collections
 import datetime
 import hashlib
@@ -239,6 +240,98 @@ def mail_pw_aus(benutzer, wert):
     if cfg.get("geraet") or not wert:
         return wert or ""
     return MG.aus(MG.schluessel(pfad(cfg["daten"])), benutzer, wert)
+
+
+MAIL_ALLGEMEIN = "@allgemein"          # Zeile in kontomail: das allgemeine Postfach, das der Administrator einstellt (30.12.2026)
+
+
+def mail_allgemein(d):
+    """Allgemeines Postfach → (Einstellungen, gespeichertes Kennwort) oder (None, None), wenn keines eingetragen ist"""
+    import post
+    if cfg.get("geraet"):       # gekoppeltes Gerät: kennt nur Adresse und Name (vom Server beim Abgleich); gesendet wird über den Server
+        c = _json(meta("hub_mail_allgemein"), {})
+        return (dict(c, ueber_server=True), None) if c.get("absender") else (None, None)
+    r = d.execute("SELECT d,pw FROM kontomail WHERE benutzer=?", (MAIL_ALLGEMEIN,)).fetchone()
+    c = _json(r["d"], {}) if r else {}
+    return (c, r["pw"]) if post.bereit(c) else (None, None)
+
+
+def mail_abschicken(c, an, kopie, betreff, text, anh, bcc=()):
+    """Eine Mail hinausgeben: über den Ausgangsserver aus c oder, auf einem gekoppelten Gerät mit allgemeinem Postfach, über den Server
+    (das Kennwort des Postfachs bleibt dort). post.MailFehler(netz=True), wenn Ausgangsserver bzw. Server gerade nicht erreichbar sind."""
+    import post
+    if not c.get("ueber_server"):
+        return post.senden_roh(c, an, kopie, betreff, text, anh, bcc)
+    try:
+        K.anfrage("POST", "/api/hub/mail", {"an": an, "kopie": kopie, "betreff": betreff, "text": text, "eigene": c.get("eigene") or "", "antwort_an": c.get("antwort_an") or "",
+                                            "absender_name": c.get("absender_name") or "", "anhaenge": [[n, mime, base64.b64encode(b).decode("ascii")] for n, mime, b in anh]}, timeout=120)
+    except K.Netz:
+        raise post.MailFehler("Der Server ist gerade nicht erreichbar; das allgemeine Postfach sendet über ihn.", netz=True)
+    except K.HostFehler as e:
+        raise post.MailFehler(e.text, netz=bool(e.extra.get("netz")))
+
+
+def mail_vom_geraet(d, ich, x):
+    """Mail eines gekoppelten Geräts über das allgemeine Postfach senden (lib/kopplung.py, /api/hub/mail). x wie in mail_abschicken."""
+    import post
+    if not darf_taetig(ich, "mail"):
+        raise Fehler(403, "Der Mail-Versand ist für dich nicht freigegeben.")
+    allg, apw = mail_allgemein(d)
+    if not allg:
+        raise Fehler(409, "Am Server ist kein allgemeines Postfach mehr eingestellt. Bitte abgleichen und den eigenen Ausgangsserver verwenden.")
+    pw = mail_pw_aus(MAIL_ALLGEMEIN, apw)
+    if pw is None and allg.get("benutzer"):
+        raise Fehler(409, "Das Kennwort des allgemeinen Postfachs ist am Server nicht mehr lesbar. Bitte den Administrator, es neu einzutragen.")
+    try:
+        an, kopie = post.adressen(x.get("an")), post.adressen(x.get("kopie"))
+        eigene, antwort = (post.adressen(x.get("eigene")) + [""])[0], (post.adressen(x.get("antwort_an")) + [""])[0]
+    except ValueError as e:
+        raise Fehler(400, str(e))
+    betreff, text = str(x.get("betreff") or "").strip()[:200], str(x.get("text") or "")[:TEXT_MAX]
+    if not an or not betreff:
+        raise Fehler(400, "Empfänger und Betreff fehlen.")
+    anh = []
+    try:
+        for n, mime, b in (x.get("anhaenge") or [])[:50]:
+            anh.append((str(n)[:200], str(mime)[:100], base64.b64decode(b, validate=True)))
+    except (TypeError, ValueError):
+        raise Fehler(400, "Ungültiger Anhang.")
+    if sum(len(b) for _, _, b in anh) > 30 * 1048576:
+        raise Fehler(413, "Die Anhänge sind zusammen größer als 30 MB.")
+    c = dict(allg, pw=pw or "", absender_name=str(x.get("absender_name") or "").strip()[:100] or allg.get("absender_name") or "", antwort_an=antwort or eigene)
+    try:
+        post.senden_roh(c, an, kopie, betreff, text, anh, [eigene] if eigene else [])
+    except post.MailFehler as e:
+        raise Fehler(503 if e.netz else 502, e.text, {"netz": bool(e.netz)})
+    verlauf(ich["name"], "Mail gesendet", "%s → %s" % (betreff, ", ".join(an)))
+    return {"ok": True}
+
+
+def mail_wirksam(d, benutzer):
+    """Womit die Mails dieses Benutzers hinausgehen → (Einstellungen mit pw und bcc, Fehlertext oder '').
+    Mit allgemeinem Postfach: dessen Server, Adresse und Kennwort; vom Benutzer kommen Name, Signatur, Antwortadresse und die eigene
+    Adresse (Blindkopie jeder Mail, Antwortadresse). Ohne: der eigene Ausgangsserver des Benutzers, wie bisher."""
+    import post
+    r = d.execute("SELECT d,pw FROM kontomail WHERE benutzer=?", (benutzer,)).fetchone()
+    eigen = _json(r["d"], {}) if r else {}
+    allg, apw = mail_allgemein(d)
+    if allg:
+        c = dict(allg, absender_name=eigen.get("absender_name") or allg.get("absender_name") or "", signatur=eigen.get("signatur") or "",
+                 antwort_an=eigen.get("antwort_an") or eigen.get("absender") or "", eigene=eigen.get("absender") or "", allgemein=True)
+        c["bcc"] = [c["eigene"]] if c["eigene"] else []
+        if c.get("ueber_server"):
+            return dict(c, server="", pw=""), ""
+        pw, wessen = mail_pw_aus(MAIL_ALLGEMEIN, apw), "Das Kennwort des allgemeinen Postfachs ist am Server nicht mehr lesbar. Bitte den Administrator, es unter Einstellungen › Server & Sicherung neu einzutragen."
+    else:
+        c = dict(eigen, eigene=eigen.get("absender") or "", allgemein=False)
+        c["bcc"] = [c["eigene"]] if c.get("kopie_an_mich") and c["eigene"] else []
+        if not post.bereit(c):
+            return c, "Bitte zuerst unter Einstellungen › Mein Konto › E-Mail den eigenen Ausgangsserver eintragen."
+        pw, wessen = mail_pw_aus(benutzer, r["pw"]), MAIL_PW_NEU
+    if pw is None and not c.get("benutzer"):
+        pw = ""                 # ohne Anmeldung am Ausgangsserver wird es nicht gebraucht
+    c["pw"] = pw or ""
+    return c, (wessen if pw is None else "")
 
 
 def mail_pw_umstellen(d):
@@ -2117,18 +2210,10 @@ def postausgang_senden(nur=None):
     with postausgang_sperre:
         rows = d.execute("SELECT * FROM postausgang" + (" WHERE benutzer=?" if nur else "") + " ORDER BY id", (nur,) if nur else ()).fetchall()
         for r in rows:
-            k = d.execute("SELECT d,pw FROM kontomail WHERE benutzer=?", (r["benutzer"],)).fetchone()
-            c = _json(k["d"], {}) if k else {}
+            c, hindert = mail_wirksam(d, r["benutzer"])
             a = _json(r["d"], {})
-            if not post.bereit(c):
-                d.execute("UPDATE postausgang SET fehler=? WHERE id=?", ("E-Mail-Einstellungen fehlen.", r["id"]))
-                erg["fehler"] += 1
-                continue
-            c["pw"] = mail_pw_aus(r["benutzer"], k["pw"])
-            if c["pw"] is None and not c.get("benutzer"):
-                c["pw"] = ""           # ohne Anmeldung am Ausgangsserver wird es nicht gebraucht
-            if c["pw"] is None:
-                d.execute("UPDATE postausgang SET fehler=? WHERE id=?", (MAIL_PW_NEU, r["id"]))
+            if hindert:
+                d.execute("UPDATE postausgang SET fehler=? WHERE id=?", (hindert if post.bereit(c) else "E-Mail-Einstellungen fehlen.", r["id"]))
                 erg["fehler"] += 1
                 continue
             ordner = os.path.join(pfad(cfg["daten"]), "postausgang", str(r["id"]))
@@ -2139,7 +2224,7 @@ def postausgang_senden(nur=None):
             except (OSError, ValueError, T.TresorFehler):
                 anh = []
             try:
-                post.senden_roh(c, a.get("an") or [], a.get("kopie") or [], a.get("betreff") or "", a.get("text") or "", anh, [c["absender"]] if c.get("kopie_an_mich") else [])
+                mail_abschicken(c, a.get("an") or [], a.get("kopie") or [], a.get("betreff") or "", a.get("text") or "", anh, c["bcc"])
             except post.MailFehler as e:
                 d.execute("UPDATE postausgang SET versuche=versuche+1, fehler=? WHERE id=?", (e.text, r["id"]))
                 erg["wartet" if e.netz else "fehler"] += 1
@@ -3464,17 +3549,55 @@ class Handler(BaseHTTPRequestHandler):
 
     # --- Mail-Versand: eigener Ausgangsserver je Benutzer, Anhänge als PDF, Postausgang, Versandnachweis
     def mail_cfg(self, ich, pflicht=True):
-        import post
-        r = db().execute("SELECT d,pw FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
-        c = _json(r["d"], {}) if r else {}
-        if pflicht and not post.bereit(c):
-            raise Fehler(409, "Bitte zuerst unter Einstellungen › Mein Konto › E-Mail den eigenen Ausgangsserver eintragen.")
-        if r:
-            pw = mail_pw_aus(ich["id"], r["pw"])
-            if pw is None and pflicht and c.get("benutzer"):      # ohne Anmeldung am Ausgangsserver wird es nicht gebraucht
-                raise Fehler(409, MAIL_PW_NEU)
-            c["pw"] = pw or ""
+        c, hindert = mail_wirksam(db(), ich["id"])
+        if pflicht and hindert:
+            raise Fehler(409, hindert)
         return c
+
+    def mail_allgemein_api(self, m, teile, ich):
+        """Allgemeines Postfach: Der Administrator trägt Server, Adresse und Kennwort einmal ein; dann gehen alle Mails darüber hinaus."""
+        import post
+        d = db()
+        self.darf(ich, 3)
+        if cfg.get("geraet"):
+            raise Fehler(400, "Das allgemeine Postfach stellt der Administrator am Server ein.")
+        alt = d.execute("SELECT d,pw FROM kontomail WHERE benutzer=?", (MAIL_ALLGEMEIN,)).fetchone()
+        if m == "GET" and not teile:
+            c = _json(alt["d"], {}) if alt else {}
+            return self.antwort(200, dict({"sicherheit": "starttls", "port": 587}, **c, aktiv=post.bereit(c), pw_gesetzt=bool(alt and mail_pw_aus(MAIL_ALLGEMEIN, alt["pw"]))))
+        if m == "PUT" and not teile:
+            x = self.json_body(65536)
+            try:
+                c = post.einstellungen_rein(x)
+            except ValueError as e:
+                raise Fehler(400, str(e))
+            if not post.bereit(c):
+                raise Fehler(400, "Bitte Adresse und Ausgangsserver des allgemeinen Postfachs angeben.")
+            c = {k: c[k] for k in ("absender", "absender_name", "server", "port", "sicherheit", "benutzer")}
+            pw = mail_pw_ein(MAIL_ALLGEMEIN, str(x["passwort"])[:500]) if isinstance(x.get("passwort"), str) and x["passwort"] != "" else (alt["pw"] if alt else "")
+            if x.get("passwort_loeschen"):
+                pw = ""
+            d.execute("INSERT OR REPLACE INTO kontomail(benutzer,d,pw) VALUES(?,?,?)", (MAIL_ALLGEMEIN, json.dumps(c, ensure_ascii=False), pw))
+            verlauf(ich["name"], "Allgemeines Mail-Postfach eingestellt", "%s über %s" % (c["absender"], c["server"]))
+            return self.antwort(200, {"ok": True})
+        if m == "DELETE" and not teile:
+            d.execute("DELETE FROM kontomail WHERE benutzer=?", (MAIL_ALLGEMEIN,))
+            if alt:
+                verlauf(ich["name"], "Allgemeines Mail-Postfach entfernt", "")
+            return self.antwort(200, {"ok": True})
+        if m == "POST" and teile == ["test"]:
+            c, apw = mail_allgemein(d)
+            if not c:
+                raise Fehler(409, "Es ist kein allgemeines Postfach eingetragen.")
+            pw = mail_pw_aus(MAIL_ALLGEMEIN, apw)
+            if pw is None and c.get("benutzer"):
+                raise Fehler(409, "Das Kennwort des allgemeinen Postfachs ist nicht mehr lesbar. Bitte neu eintragen.")
+            try:
+                post.senden_roh(dict(c, pw=pw or ""), [c["absender"]], [], "BMA Servicebuch – Testmail", "Diese Testmail bestätigt die Einstellungen des allgemeinen Postfachs im BMA Servicebuch.", [])
+            except post.MailFehler as e:
+                raise Fehler(502, e.text)
+            return self.antwort(200, {"ok": True, "an": c["absender"]})
+        raise Fehler(404, "Unbekannte Anfrage.")
 
     def mail(self, m, teile, q, ich):
         import post
@@ -3482,17 +3605,24 @@ class Handler(BaseHTTPRequestHandler):
         d = db()
         a = teile[0] if teile else ""
         self.darf(ich, 1)
+        if a == "allgemein":
+            return self.mail_allgemein_api(m, teile[1:], ich)
         if a == "einstellungen" and m == "GET":
-            c = self.mail_cfg(ich, False)
-            pw = bool(c.pop("pw", ""))
-            return self.antwort(200, dict({"sicherheit": "starttls", "port": 587}, **c, pw_gesetzt=pw, pdf=bool(pdfwandler.verfuegbar())))
+            r = d.execute("SELECT d,pw FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
+            c = _json(r["d"], {}) if r else {}
+            allg = mail_allgemein(d)[0]
+            return self.antwort(200, dict({"sicherheit": "starttls", "port": 587}, **c, pw_gesetzt=bool(r and mail_pw_aus(ich["id"], r["pw"])), pdf=bool(pdfwandler.verfuegbar()),
+                                          allgemein={"absender": allg["absender"], "absender_name": allg.get("absender_name") or ""} if allg else None))
         if a == "einstellungen" and m == "PUT":
             x = self.json_body(65536)
             try:
                 c = post.einstellungen_rein(x)
             except ValueError as e:
                 raise Fehler(400, str(e))
-            alt = d.execute("SELECT pw FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
+            alt = d.execute("SELECT d,pw FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
+            if mail_allgemein(d)[0]:        # mit allgemeinem Postfach gibt die Oberfläche nur die eigenen Angaben; der eigene Ausgangsserver bleibt gespeichert
+                c = dict(_json(alt["d"], {}) if alt else {"server": "", "port": 0, "sicherheit": "starttls", "benutzer": "", "kopie_an_mich": False},
+                         **{k: c[k] for k in ("absender", "absender_name", "antwort_an", "signatur")})
             pw = mail_pw_ein(ich["id"], str(x["passwort"])[:500]) if isinstance(x.get("passwort"), str) and x["passwort"] != "" else (alt["pw"] if alt else "")
             if x.get("passwort_loeschen"):
                 pw = ""
@@ -3523,11 +3653,13 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(403, "Der Mail-Versand ist für dich nicht freigegeben.")
         if a == "test" and m == "POST":
             c = self.mail_cfg(ich)
+            if not c["eigene"]:
+                raise Fehler(409, "Bitte zuerst unter Einstellungen › Mein Konto › E-Mail die eigene Adresse eintragen: Dorthin geht die Testmail.")
             try:
-                post.senden_roh(c, [c["absender"]], [], "BMA Servicebuch – Testmail", "Diese Testmail bestätigt die E-Mail-Einstellungen von %s im BMA Servicebuch.\n\n%s" % (ich["name"], c.get("signatur") or ""), [])
+                mail_abschicken(c, [c["eigene"]], [], "BMA Servicebuch – Testmail", "Diese Testmail bestätigt die E-Mail-Einstellungen von %s im BMA Servicebuch.\n\n%s" % (ich["name"], c.get("signatur") or ""), [])
             except post.MailFehler as e:
                 raise Fehler(502, e.text)
-            return self.antwort(200, {"ok": True, "an": c["absender"]})
+            return self.antwort(200, {"ok": True, "an": c["eigene"]})
         if a == "vorschlag" and m == "GET":
             anlage = (q.get("anlage") or [""])[0]
             V = sicht(d, ich)
@@ -3554,8 +3686,8 @@ class Handler(BaseHTTPRequestHandler):
             for e in ST.kontakt_mails(kontakte):
                 if post.MAIL_RX.match(e["email"]) and e["email"].lower() not in (x["email"].lower() for x in emp):
                     emp.append(e)
-            c = self.mail_cfg(ich, False)
-            return self.antwort(200, {"empfaenger": emp, "signatur": c.get("signatur") or "", "bereit": post.bereit(c), "pdf": bool(pdfwandler.verfuegbar()),
+            c, hindert = mail_wirksam(d, ich["id"])
+            return self.antwort(200, {"empfaenger": emp, "signatur": c.get("signatur") or "", "bereit": post.bereit(c) or bool(c.get("ueber_server")), "allgemein": c["absender"] if c.get("allgemein") else "", "eigene": c.get("eigene") or "", "pdf": bool(pdfwandler.verfuegbar()),
                                       "anlage": " – ".join(x for x in (kd.get("name"), ob.get("name"), an.get("bez")) if x)})
         if a == "senden" and m == "POST":
             c = self.mail_cfg(ich)
@@ -3602,7 +3734,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise Fehler(413, "Die Anhänge sind zusammen größer als 30 MB.")
             auftrag = {"an": an, "kopie": kopie, "betreff": betreff, "text": text, "namen": [n for n, _, _ in anh], "ids": ids}
             try:
-                post.senden_roh(c, an, kopie, betreff, text, anh, [c["absender"]] if c.get("kopie_an_mich") else [])
+                mail_abschicken(c, an, kopie, betreff, text, anh, c["bcc"])
             except post.MailFehler as e:
                 if not e.netz:
                     raise Fehler(502, e.text)
