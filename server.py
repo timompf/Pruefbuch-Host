@@ -2552,6 +2552,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise Fehler(403, "Über Bluetooth nimmt dieses Gerät nur die verbundene App an.")     # Partnerabgleich (21.12.2026)
             if cfg.get("geraet") and (self.headers.get("Host") or "").split(":")[0] not in ("127.0.0.1", "localhost", "[::1]"):
                 raise Fehler(403, "Dieses Servicebuch ist nur auf dem Gerät selbst erreichbar.")      # schützt vor Aufrufen fremder Webseiten über einen Namen
+            if cfg.get("geraet") and (p.startswith("/geraet/") or p.startswith("/api/")) and not self.eigene_seite():
+                raise Fehler(403, "Diese Anfrage kommt nicht von der Oberfläche des Servicebuchs auf diesem Gerät.")
             if cfg.get("lokal_token") and (p.startswith("/geraet/") or (p.startswith("/api/") and p != "/api/status")) \
                     and not hmac.compare_digest(self.headers.get("X-SB-Lokal") or "", cfg["lokal_token"]):
                 raise Fehler(403, "Nur die App selbst spricht das Servicebuch auf diesem Gerät an.")     # andere Apps erreichen 127.0.0.1 ebenfalls
@@ -2585,6 +2587,17 @@ class Handler(BaseHTTPRequestHandler):
                 self.antwort(500, {"fehler": "Interner Fehler am Server (siehe daten/server.log)."})
             except Exception:
                 pass
+
+    def eigene_seite(self):
+        """Gerät: Stammt die Anfrage einer Webseite von der Oberfläche dieses Geräts? Browser nennen die Herkunft (Origin, Sec-Fetch-Site);
+        eine andere Seite im selben Browser bekommt keine Antwort von /api und /geraet. Programme ohne diese Angaben (Abgleich mit der App,
+        Installation, Bluetooth-Brücke) sind keine Webseiten und nicht betroffen."""
+        sfs = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        if sfs and sfs not in ("same-origin", "none"):
+            return False
+        o = (self.headers.get("Origin") or "").strip().lower()
+        hier = (self.headers.get("Host") or "").strip().lower()
+        return not o or o in ("http://" + hier, "https://" + hier)
 
     # --- https ist Pflicht (Vorgabe 28.12.2026)
     def verschluesselt(self):
