@@ -140,7 +140,8 @@ def test_sicherung_zurueck(ohne_stand):
         U.sync(U.url("g1"), T, notiz("n60", "am Gerät erfasst, während der Server aus war"))
         zurueckspielen(U, name, ("stand.json",) if ohne_stand else ())
         U.start_host(); U.admin_neu()
-        pruefe(ids(U.host, U.A) == vorher, "%s: Server hat genau den Stand der Sicherung" % wie, sorted(ids(U.host, U.A) ^ vorher))
+        da = ids(U.host, U.A) - {"n60"}        # n60 liefert das Gerät im eigenen Takt nach, manchmal schon vor dieser Abfrage; das ist richtig und wird unten geprüft
+        pruefe(da == vorher, "%s: Server hat genau den Stand der Sicherung" % wie, sorted(da ^ vorher))
         U.sync(U.host, U.A, notiz("n40", "am Server nach dem Zurückspielen"))
         U.jetzt("g1", T)
         pruefe(warte(lambda: (U.jetzt("g1", T) or 1) and "n40" in ids(U.url("g1"), T)), "%s: Gerät bekommt, was am Server danach entsteht" % wie, ids(U.url("g1"), T))
