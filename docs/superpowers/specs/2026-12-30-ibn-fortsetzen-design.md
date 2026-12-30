@@ -1,6 +1,6 @@
 # Inbetriebnahme unterbrechen, abbrechen und wieder aufnehmen
 
-Stand 30.12.2026, Entwurf zur Freigabe. Mit ● markiert ist, was dieser Entwurf auslegt (umstellbar).
+Stand 30.12.2026, **freigegeben** (Ansatz A: „Auch Abgebrochene fortsetzen“). Mit ● markiert ist, was dieser Entwurf auslegt (umstellbar).
 
 ## Vorgabe
 - Angebrochene Inbetriebnahmen lassen sich später fortführen.
