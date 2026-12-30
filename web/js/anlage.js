@@ -16,6 +16,7 @@ import * as SS from './stammseite.js';
 import { kachel, listeDetail, marken, kontaktZeilen, kontaktNeuKnopf, punkteMenue, telLink, mailLink } from './stammbausteine.js';
 import * as PH from './phasen.js';
 import * as START from './startknopf.js';
+import * as WA from './wiederaufnahmeui.js';
 import * as BER from './bereiche.js';
 import * as MP from './melderpruefung.js';
 import * as MX from './meldermatrix.js';
@@ -898,7 +899,7 @@ function pruefungen(c, a) {
     <table class="liste k-pruef"><thead><tr><th>Art</th><th>Quartal</th><th>Datum</th><th>Techniker</th><th>Stand</th><th></th></tr></thead><tbody>
     ${L.map(p => `<tr class="${p.storno ? 'storno' : ''}"><td>${esc(p.art)}${p.importiert ? ' <small class="mut">(übernommen)</small>' : ''}</td><td>${p.quartal ? `Q${p.quartal}/${p.jahr}` : ''}</td><td>${de(p.datum || p.tage?.[0])}</td>
       <td>${esc(Array.isArray(p.techniker) ? p.techniker.join(', ') : p.techniker || '')}</td><td>${p.storno ? '<span class="marke grau">storniert</span>' : p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(p) : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : inRev(p) ? revMarke(p) : '<span class="marke gelb">läuft</span>'}</td>
-      <td><a class="b mini" href="${esc(PH.vorgangLink({ id: p.id, auftrag: p.auftrag && hol(p.auftrag) ? p.auftrag : '' }))}">${p.status === 'laufend' ? 'Weiter' : 'Ansehen'}</a></td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Noch keine Prüfungen.</p>'}`;
+      <td><a class="b mini" href="${esc(PH.vorgangLink({ id: p.id, auftrag: p.auftrag && hol(p.auftrag) ? p.auftrag : '' }))}">${p.status === 'laufend' ? 'Weiter' : 'Ansehen'}</a>${WA.zeilenKnopf(p)}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Noch keine Prüfungen.</p>'}`;
 }
 
 // ---------------------------------------------------------------- Mängel

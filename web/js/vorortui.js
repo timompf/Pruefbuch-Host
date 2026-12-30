@@ -92,6 +92,14 @@ export function internerAuftragFertig(id) {
   speichere('auftrag', au.id, { ...V.offeneSchliessen(au, jetzt().slice(11, 16)), pausiert: false, status: st, verlauf: [...(au.verlauf || []), { stand: st, zeit: jetztIso(), von: S.benutzer?.name || '' }] });
   return true;
 }
+/** Gegenstück (30.12.2026): Wird ein abgebrochener Vorgang fortgesetzt, öffnet sich der interne Auftrag wieder, den der Abbruch geschlossen hat */
+export function internerAuftragOeffnen(id) {
+  const v = hol(id), au = v?.auftrag ? hol(v.auftrag) : null;
+  if (!au?.intern || au.archiv || !F.auftragFertig(au) || !F.darf(1)) return false;
+  const st = F.listen().auftragstatus[0];
+  speichere('auftrag', au.id, { status: st, verlauf: [...(au.verlauf || []), { stand: st, zeit: jetztIso(), von: S.benutzer?.name || '' }] });
+  return true;
+}
 /** Pausieren: schließt den offenen Eintrag des eigenen Technikers von heute. Am Auftrag: fehlen für heute Stunden, fragt ein Dialog. */
 /** Stundenzeilen vor dem Speichern: kein Tag in der Zukunft, je Techniker und Tag höchstens 24 h einschließlich Fahrzeit – über alle Aufträge.
  *  Ab 10 h fragt der Dialog d nach, der zweite Klick bestätigt. */
