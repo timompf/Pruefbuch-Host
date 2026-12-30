@@ -427,7 +427,7 @@ function abschnittHtml(p, a, s, unter = false) {
 }
 /** Bestand, der nicht zur Inbetriebnahme gehört: unter den Prüfpunkten, einzeln oder ganz zu holen (Vorgabe Timon 30.12.2026) */
 const bestandHtml = (s, k, B, auf) => !B.length ? '' : `<details class="block" id="ib-bestand-${s.id}" data-auf="ib-bestand-${s.id}" ${auf ? 'open' : ''}><summary>Bestand, nicht in dieser Inbetriebnahme <span class="mut">${B.length}</span></summary><p class="mut klein">War vor Beginn des Auftrags schon da. Hole, was du mitprüfen willst.</p>
-    <ul class="schlicht fehlend">${B.map(e => `<li><span>${esc(e.name || '–')}</span><button class="b mini" data-a="iaUmfang" data-an="1" data-l="${esc(k)}" data-id="${esc(e.key)}" aria-label="${esc(e.name || 'Eintrag')}: in die Inbetriebnahme holen">holen</button></li>`).join('')}</ul>${B.length > 1 ? `<button class="b klein" data-a="iaUmfang" data-an="1" data-l="${esc(k)}">Alle ${B.length} holen</button>` : ''}</details>`;
+    <ul class="schlicht fehlend">${B.map(e => `<li><span>${esc(e.name || '–')}</span><button class="b klein" data-a="iaUmfang" data-an="1" data-l="${esc(k)}" data-id="${esc(e.key)}" aria-label="${esc(e.name || 'Eintrag')}: in die Inbetriebnahme holen">holen</button></li>`).join('')}</ul>${B.length > 1 ? `<button class="b klein" data-a="iaUmfang" data-an="1" data-l="${esc(k)}">Alle ${B.length} holen</button>` : ''}</details>`;
 /** Punkte ohne Gerät in der Geräteliste: eingeklappt am Ende des Abschnitts, einblendbar (29.12.2026) */
 function fehlendHtml(p, a, s) {
   const L = ibnFehlend(p, a).filter(f => f.s === s.id), an = s.p.filter(x => p[`pe_${s.id}_${x[0]}`] && !p[feld(s.id)]?.[x[0]]?.e); if (!L.length && !an.length) return '';

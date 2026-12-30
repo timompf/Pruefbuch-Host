@@ -74,8 +74,14 @@ A.iaUmfang = el => {   // ohne data-id: alle Einträge der Liste, die noch drau�
   const pid = el.closest('[data-pid]')?.dataset.pid || PID, p = hol(pid), k = el.dataset.l, U = umfangVon(p, hol(p.anlage), k); if (!U) return;
   const ids = el.dataset.id ? [el.dataset.id] : U.draussen.map(x => x.id); if (!ids.length) return;
   if (!el.dataset.an && UF.beantwortet(U.W[ids[0]])) return toast('Dafür sind schon Prüfpunkte beantwortet, der Eintrag bleibt in der Inbetriebnahme.', 'fehler');
+  const block = el.closest('details')?.id, stelle = block ? $$('[data-a="iaUmfang"]', el.closest('details')).indexOf(el) : -1;
   speichere('pruefung', pid, Object.fromEntries(ids.map(id => [UF.feldName(k, id), !!el.dataset.an])));
   toast(el.dataset.an ? `${mehrzahl(ids.length, 'Eintrag', 'Einträge')} in die Inbetriebnahme geholt.` : 'Zurück in den Bestand gesetzt.'); UI.neuZeichnen();
+  if (el.dataset.an && block) requestAnimationFrame(() => {   // Tastatur: weiter beim nächsten Eintrag statt am Seitenanfang
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const b = document.getElementById(block), K = b ? $$('[data-a="iaUmfang"]', b) : [];
+    (K[Math.min(stelle, K.length - 1)] || b?.querySelector('summary') || $('#iinhalt summary'))?.focus({ preventScroll: true });
+  });
 };
 /** Entwurf der Prüfung; noch ohne Felder (z. B. IBN von vor 1.7.0) aus dem Bestand der Anlage */
 export const entwurfVon = (p, a = hol(p.anlage)) => E.entwurfMitBestand(p, a?.gruppen);
@@ -121,7 +127,7 @@ export function ibnAnlageAnsicht(el, pid) {
   } else {
     const [k, titel, FL] = LI.find(x => x[0] === akt), L = listeEntwurf(p, k, a), U = umfangVon(p, a, k), o = { key: p.id, stand: standIn(p, k, U), bearb: x => standKnopf(k, x), klasse: x => x.entfernen ? 'sl-weg' : '', knoepfe: x => `${umfangKnopf(p, k, x, U, standName(k, x))}${AL.MIT_MEHREREN.includes(k) && !x.entfernen ? `<button class="b klein" data-a="iaKopie" data-l="${k}" data-id="${esc(x.id)}">Kopieren</button>` : ''}` };
     const ls = LU.istLinien(k), LL = ls ? L.filter(x => !x.entfernen) : []; if (ls) Object.assign(o, LU.optionen());
-    c.innerHTML = `${k === 'steuer' ? vorschlagKarte(p, true) : ''}<div class="titelzeile"><h3>${esc(titel)}</h3>${k === 'geraeteliste' ? anleitungLink('bedienung-geraete') : LU.istLinien(k) ? anleitungLink('bedienung-lautsprecherverzeichnis') : ''}${k === 'geraeteliste' ? geraeteKnoepfe : kopfKnoepfe(k, ls ? LU.knoepfe('pruefung:' + p.id, LL, true) : k === 'steuer' && L.filter(x => SA.istUebertragung(x) && !x.entfernen).length > 1 ? '<button class="b" data-a="ueZusammen">Übertragungen zusammenführen</button>' : '')}</div>${ls ? LU.summe(LL) : ''}${U?.draussen.length && !UF.voll(p) ? `<p class="mut klein" id="ia-umfang">Geprüft wird nur Neues. ${mehrzahl(U.draussen.length, 'Eintrag aus dem Bestand bleibt', 'Einträge aus dem Bestand bleiben')} außen vor; aufgeklappt lässt er sich in die Inbetriebnahme holen.</p>` : ''}
+    c.innerHTML = `${k === 'steuer' ? vorschlagKarte(p, true) : ''}<div class="titelzeile"><h3>${esc(titel)}</h3>${k === 'geraeteliste' ? anleitungLink('bedienung-geraete') : LU.istLinien(k) ? anleitungLink('bedienung-lautsprecherverzeichnis') : ''}${k === 'geraeteliste' ? geraeteKnoepfe : kopfKnoepfe(k, ls ? LU.knoepfe('pruefung:' + p.id, LL, true) : k === 'steuer' && L.filter(x => SA.istUebertragung(x) && !x.entfernen).length > 1 ? '<button class="b" data-a="ueZusammen">Übertragungen zusammenführen</button>' : '')}</div>${ls ? LU.summe(LL) : ''}${U?.draussen.length && !UF.voll(p) ? `<p class="mut klein" id="ia-umfang">Geprüft wird nur Neues. ${mehrzahl(U.draussen.length, 'Eintrag aus dem Bestand bleibt', 'Einträge aus dem Bestand bleiben')} außen vor. Zum Holen die Zeile aufklappen.</p>` : ''}
       ${k === 'geraeteliste' ? glTabelle(L, { ...o, ...geraeteOpt(p, a) }) : !L.length ? '<p class="leer">Noch keine Einträge.</p>' : k === 'steuer' ? steuerUebersicht(p, a, L, U) : k === 'netz' ? AL.netzListe(L, { ...o, geraete: listeEntwurf(p, 'geraeteliste', a) }) : AL.seitenListe(L, F.typInfo(a.typ).felder.filter(f => f.bereich === k.slice(1)), k, o)}`;
   }
 }
