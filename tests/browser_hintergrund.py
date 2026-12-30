@@ -51,6 +51,7 @@ try:
         pb = b.new_page(); pb.goto(U.host); pb.fill("#f-login", "tom"); pb.fill("#f-passwort", PW["tom"]); pb.click("#anm button.primaer"); pb.wait_for_selector("#haupt")
         pb.goto(U.host + "/#/einstellungen/abgleich/abgleich"); expect(pb.locator("#gt-dateiregel, #gt-umfang").first).to_be_visible(); expect(pb.locator("#gt-hintergrund")).to_have_count(0); gut("im Browser: nichts davon zu sehen")
         # ---- nach Ablauf der Zeit zurück in die App: gleich abgemeldet, bevor jemand tippt
+        H.abmelden()       # Sitzung des Tests selbst; danach ist nur noch die Oberfläche angemeldet
         pg.evaluate("() => { localStorage.setItem('servicebuch-sperre', '15'); const t = Date.now; Date.now = () => t() + 16 * 60000; }"); zeig(True); zeig(False)
         expect(pg.locator("#anm")).to_be_visible(timeout=5000); assert warte(lambda: not H.stand()["offen_daten"], 5); gut("nach Ablauf zurück in der App: Anmeldung verlangt")
         b.close()
