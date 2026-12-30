@@ -30,7 +30,7 @@ try:
         pg.select_option(D + "#f-art", "Instandsetzung")
         L.pruefe(sichtbar(pg) == [False, False], "Instandsetzung: Jahr und Quartal ausgeblendet", sichtbar(pg))
         ok(pg)
-        L.pruefe("Datum" in pg.locator(D + ".fehler").inner_text(), "Instandsetzung braucht ein Datum", pg.locator(D + ".fehler").inner_text())
+        L.pruefe("Erster Tag" in pg.locator(D + ".fehler").inner_text(), "Instandsetzung braucht ein Datum", pg.locator(D + ".fehler").inner_text())
         pg.select_option(D + "#f-art", "Inspektion")
         L.pruefe(sichtbar(pg) == [True, True], "Inspektion: Jahr und Quartal wieder da", sichtbar(pg))
         pg.select_option(D + "#f-art", "Begehung"); pg.fill(D + "#f-datum", "2027-08-03"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")

@@ -7,7 +7,7 @@ import * as F from './fach.js';
 import * as ZW from './zuweisung.js';
 import * as PH from './phasen.js';
 import * as SE from './serie.js';
-import { zeitraumFehler } from './angaben.js';
+import { terminTeil, terminSpeichern } from './terminzeit.js';
 
 let ANSICHT = 'datum';
 const WT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -35,10 +35,11 @@ export async function terminDialog(t = null, vor = {}) {
   const ph0 = vor.vorgang ? P.find(p => p.id === vor.vorgang) : null, zweck = VB.terminZweck(ph0?.art, F.terminArten('anlage'));
   const w = { art: zweck || 'Sonstiges', datum: heute(), techniker: ZW.vorschlag(au, vor.anlage || hol(vor.vorgang)?.anlage || (AN.length === 1 ? AN[0] : ''), S.benutzer?.name), ...(AN.length === 1 ? { anlage: AN[0] } : {}), ...(vor.vorgang && !vor.anlage && hol(vor.vorgang)?.anlage ? { anlage: hol(vor.vorgang).anlage } : {}), ...vor, ...(t || {}), wdh: '' };   // aus einer Phase: deren Anlage
   let id = null;
-  const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin', `<div class="raster">${felder([['art', 'Art', 'liste', { werte: F.terminArten('anlage'), pflicht: true }], ['datum', 'Datum', 'datum', { pflicht: true }],
-      ['zeit', 'Uhrzeit von', 'zeit'], ['bis', 'bis', 'zeit'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }],
-      ['anlage', 'Anlage', 'wahl', { werte: AN.map(a => [a, hol(a) ? F.anlageTitel(hol(a), true) : a]) }], ['vorgang', 'Schritt (optional)', 'wahl', { werte: P.map(p => [p.id, PH.reiterName(p) + (p.titel ? ' · ' + p.titel : '')]) }],
-      ['notiz', 'Bemerkung', 'textlang', { zeilen: 2, max: 2000 }], ...(t ? [['erledigt', 'erledigt', 'check']] : [['wdh', 'Wiederholung', 'wahl', { werte: [['', 'keine'], ...Object.entries(SE.REGELN)] }]])], w, 'te-')}
+  const T = terminTeil('te-', w, { t, artTyp: 'liste', einzeln: d => !!t?.serie || !!$('#te-wdh', d)?.value });   // Serientermine: ein Tag, ohne Folgetermine
+  const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin', `<div class="raster">${T.artHtml}${felder([['techniker', 'Techniker', 'liste', { werte: F.techniker, optional: true }],
+      ['anlage', 'Anlage', 'wahl', { optional: true, werte: AN.map(a => [a, hol(a) ? F.anlageTitel(hol(a), true) : a]) }], ['vorgang', 'Schritt', 'wahl', { optional: true, werte: P.map(p => [p.id, PH.reiterName(p) + (p.titel ? ' · ' + p.titel : '')]) }],
+      ], w, 'te-')}</div>${T.zeitHtml}${T.folgeHtml}
+    <div class="raster tz-ende">${felder([['notiz', 'Bemerkung', 'textlang', { zeilen: 2, max: 2000, optional: true }], ...(t ? [['erledigt', 'erledigt', 'check']] : [['wdh', 'Wiederholung', 'wahl', { optional: true, werte: [['', 'keine'], ...Object.entries(SE.REGELN)] }]])], w, 'te-')}
     ${t ? '' : `<div class="feld breit" id="te-serie" hidden><span>Serie</span><div class="knopfreihe" id="te-tage">${WT.map((n, i) => `<label class="check"><input type="checkbox" value="${i + 1}"> ${n}</label>`).join('')}</div>
       <label>alle <input id="te-n" inputmode="numeric" size="3" value="2"> Wochen</label>
       <div class="knopfreihe"><label class="check"><input type="radio" name="te-ende" value="anzahl" checked> Ende nach <input id="te-anzahl" inputmode="numeric" size="4" value="10"> Terminen</label>
@@ -46,24 +47,24 @@ export async function terminDialog(t = null, vor = {}) {
     knoepfe: `${t ? `<button class="b gefahr" value="weg">${t.serie ? 'Absagen' : 'Löschen'}</button>` : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: async d => {
       pflicht(d); const x = lesen(d);
-      { const f = zeitraumFehler(x.zeit, x.bis); if (f) throw new Error(f); }
+      const Z = T.werte(d), z = Z.felder;
       const felderT0 = { auftrag: auId || '', techniker: x.techniker || '' };
       if (!F.darfTermin(felderT0) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen oder zu einem Auftrag, für den du zuständig bist). Einstellungen › Benutzer & Rechte › Rechte.');
-      const felderT = { auftrag: auId || '', vorgang: x.vorgang || '', anlage: x.anlage || AN[0] || '', art: x.art, datum: x.datum, zeit: x.zeit || '', bis: x.bis || '', techniker: x.techniker || '', notiz: x.notiz || '', jahr: jahrVon(x.datum), quartal: quartalVon(x.datum) };
+      const felderT = { auftrag: auId || '', vorgang: x.vorgang || '', anlage: x.anlage || AN[0] || '', ...z, techniker: x.techniker || '', notiz: x.notiz || '', jahr: jahrVon(z.datum), quartal: quartalVon(z.datum) };
       if (t) {
-        if (!t.serie) { speichere('termin', t.id, { ...felderT, erledigt: !!x.erledigt }); id = t.id; return 'ok'; }
+        if (!t.serie) { id = terminSpeichern(t, { ...felderT, erledigt: !!x.erledigt }, Z.folgen); return 'ok'; }
         if (Object.entries(felderT).every(([k, v]) => String(t[k] ?? '') === String(v ?? ''))) { speichere('termin', t.id, { erledigt: !!x.erledigt }); id = t.id; return 'ok'; }   // nur „erledigt“ geändert: ohne Rückfrage, nur dieser Termin
         const wahl = await dialog('Serientermin ändern', '<p>Nur diesen Termin ändern oder diesen und alle folgenden der Serie?</p>', { knoepfe: '<button type="button" class="b" data-zu>Abbrechen</button><button class="b" value="einzeln">Nur dieser Termin</button><button class="b primaer" value="folgende">Dieser und alle folgenden</button>' });
         if (!wahl) return false;
         if (wahl === 'einzeln') { speichere('termin', t.id, { ...felderT, erledigt: !!x.erledigt, ausnahme: true }); id = t.id; return 'ok'; }
         id = serieAbHier(t, felderT); return 'ok';
       }
-      if (!x.wdh) { id = speichere('termin', null, { ...felderT, erledigt: false }); return 'ok'; }
+      if (!x.wdh) { id = terminSpeichern(null, { ...felderT, erledigt: false }, Z.folgen); return 'ok'; }
       const regel = regelLesen(d, x.wdh), daten = SE.vorkommen(regel, x.datum);
       const sid = speichere('terminserie', null, { auftrag: auId || '', vorgang: felderT.vorgang, anlage: felderT.anlage, zweck: x.art, zeit: felderT.zeit, bis: felderT.bis, techniker: felderT.techniker, notiz: felderT.notiz, ab: x.datum, regel });
       for (const dt of daten) speichere('termin', null, { ...felderT, datum: dt, jahr: jahrVon(dt), quartal: quartalVon(dt), serie: sid, serieDatum: dt, erledigt: false });
       id = sid; toast(`${daten.length} Termine angelegt.`); return 'ok';
-    } });
+    } }, T.start);
   if (ok === 'weg' && t) {
     if (!await frage(t.serie ? 'Termin absagen' : 'Termin löschen', t.serie ? 'Diesen Termin der Serie absagen? Die übrigen Termine bleiben.' : 'Diesen Termin löschen?', t.serie ? 'Absagen' : 'Löschen')) return null;
     if (t.serie && hol(t.serie)) speichere('terminserie', t.serie, { [SE.auslassFeld(t.serieDatum || t.datum)]: true });

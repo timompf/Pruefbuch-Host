@@ -1,10 +1,11 @@
 // BMA Servicebuch – Listen und Auswertungen (Druck/CSV), Monatskalender mit eigenen Terminen
 // Auswertungen, Kalender, Wartungsverzeichnis, Akku-/Meldertausch.
-import { A, UI, $, esc, de, heute, dialog, felder, lesen, pflicht, toast, sortDe, bereiche, mehrzahl, herunterladen, pad, frage, bestaetigen } from './kern.js';
+import { A, UI, $, esc, de, heute, dialog, felder, lesen, pflicht, toast, sortDe, bereiche, mehrzahl, herunterladen, pad, frage } from './kern.js';
 import { hol, liste, speichere, loesche, S } from './speicher.js';
 import * as F from './fach.js';
 import { wahlFeld } from './suchwahl.js';
-import { letzterTag, amTag, imMonat, bisFehler, bisFrage } from './terminarten.js';
+import { letzterTag, amTag, imMonat } from './terminarten.js';
+import { terminTeil, terminSpeichern } from './terminzeit.js';
 import { HANDY as GRENZE } from './breite.js';
 import { kalenderZeilen } from './notdiensthinweise.js';
 import { seite, drucken, pruefungHtml, ibnHtml, einsatzHtml } from './protokoll.js';
@@ -172,20 +173,17 @@ A.kaMonat = el => {
 A.kaTech = el => { KA.tech = el.value; kalenderAnsicht($('#haupt')); };
 A.kaTag = el => { KA.tag = el.dataset.d; kalenderAnsicht($('#haupt')); $('#ka-tag')?.scrollIntoView({ block: 'nearest' }); };
 export async function eigenerTermin(t = null, datum = '') {
-  const w = t || { datum: datum || heute(), techniker: S.benutzer.name, art: 'Sonstiges' };
+  const w = t || { datum: datum || heute(), techniker: S.benutzer.name, art: 'Sonstiges' }, T = terminTeil('f-', w, { t, ort: 'eigen' });
   const ok = await dialog(t ? 'Eigenen Termin bearbeiten' : 'Eigener Termin', `${t ? '' : `<div class="feld breit"><span>Termin an einer Anlage (Wartung, Instandsetzung …)</span>${wahlFeld('et-anlage', 'anlage', '', { aktion: 'etAnlage' })}</div>`}<p class="mut">${t ? 'Ein' : 'Oder ein'} Termin ohne Anlage, z. B. Schulung, Besprechung, Urlaub oder Werkstatt:</p><div class="raster">${felder([
-    ['titel', 'Titel', 'text', { pflicht: true, max: 120 }], ['datum', 'Datum (erster Tag)', 'datum', { pflicht: true }], ['bisDatum', 'Letzter Tag (nur bei mehreren Tagen)', 'datum'], ['zeit', 'Uhrzeit', 'zeit'],
-    ['art', 'Art', 'wahl', { werte: F.terminArten('eigen') }], ['techniker', 'Techniker', 'liste', { werte: F.techniker }],
-    ['notiz', 'Notiz', 'textlang', { zeilen: 2 }]], w)}</div>`, {
+    ['titel', 'Titel', 'text', { pflicht: true, max: 120 }], ['techniker', 'Techniker', 'liste', { werte: F.techniker, ...(F.darfTermin({ techniker: '' }) ? { optional: true } : { pflicht: true }) }]], w)}${T.artHtml}</div>${T.zeitHtml}${T.folgeHtml}
+    <div class="raster tz-ende">${felder([['notiz', 'Notiz', 'textlang', { zeilen: 2, optional: true }]], w)}</div>`, {
     knoepfe: `${t ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => {
-      pflicht(d); const x = lesen(d), f = bisFehler(x.datum, x.bisDatum); if (f) throw new Error(f);
-      if (x.bisDatum === x.datum) x.bisDatum = '';
+      pflicht(d); const x = lesen(d), Z = T.werte(d), z = Z.felder;
       if (!F.darfTermin({ techniker: x.techniker }) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen). Einstellungen › Benutzer & Rechte › Rechte.');
-      if (x.datum !== t?.datum || x.bisDatum !== (t?.bisDatum || '')) bestaetigen(d, bisFrage(x.datum, x.bisDatum));
-      speichere('termin', t?.id, { anlage: '', ...x, jahr: +x.datum.slice(0, 4), quartal: Math.ceil(+x.datum.slice(5, 7) / 3), erledigt: t?.erledigt || false });
+      terminSpeichern(t, { anlage: '', titel: x.titel, techniker: x.techniker, notiz: x.notiz, ...z, jahr: +z.datum.slice(0, 4), quartal: Math.ceil(+z.datum.slice(5, 7) / 3), erledigt: t?.erledigt || false }, Z.folgen);
     }
-  });
+  }, T.start);
   if (ok === 'weg' && await frage('Termin löschen', 'Diesen Termin löschen?', 'Löschen')) loesche(t.id);
   if (ok) UI.neuZeichnen();
 }

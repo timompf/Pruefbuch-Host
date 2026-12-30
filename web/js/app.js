@@ -13,6 +13,7 @@ import { S, hol, liste, speichere, loesche, api, beobachte } from './speicher.js
 import { suchwort, tippen, ZEILEN, mehrZeilen, neueZahl } from './suche.js';
 import { istDringend } from './meinliste.js';
 import { letzterTag } from './terminarten.js';
+import { terminTeil, terminSpeichern } from './terminzeit.js';
 import * as F from './fach.js';
 import * as ZW from './zuweisung.js';
 import { ungespeichert, verlassenFragen } from './ungespeichert.js';
@@ -649,35 +650,34 @@ A.ueOhneVertrag = () => { UE.filter = 'ohnevertrag'; ueNeu(); };      // Teil E 
 A.ueSort = el => { UE.sort = el.value; ueNeu(); };
 
 // ---------------------------------------------------------------- Termin planen
-/** Felder nach der Art: Wartung/Inspektion mit Jahr und Quartal (Datum freiwillig), alles andere nur mit Datum (Pflicht) */
-function terminFelder(d) {
-  const art = $('#f-art', d), datum = $('#f-datum', d), stern = datum.closest('label').querySelector('span');
+/** Felder nach der Art: mit Wartung/Inspektion Jahr und Quartal (Datum freiwillig), alles andere nur mit Datum (Pflicht) */
+function terminFelder(d, T) {
   const stellen = () => {
-    const mitQ = F.terminMitQuartal(art.value);
+    const mitQ = T.arten(d).some(F.terminMitQuartal);
     for (const k of ['jahr', 'quartal']) { const f = $('#f-' + k, d); f.required = mitQ; f.closest('label').hidden = !mitQ; }
-    datum.required = !mitQ; stern.firstChild.data = mitQ ? 'Datum' : 'Datum *';
   };
-  art.addEventListener('change', stellen); stellen();
+  T.start(d); d.addEventListener('change', stellen); d.addEventListener('tz-arten', stellen); stellen();
 }
+/** Techniker ist freiwillig, wenn man Termine für alle planen darf */
+const technikerFeld = () => ['techniker', 'Techniker', 'liste', { werte: F.techniker, ...(F.darfTermin({ techniker: '' }) ? { optional: true } : { pflicht: true }) }];
 export async function terminDialog(aid, t = null, datum = '') {
   const a = hol(aid), jj = new Date().getFullYear();
   const w = t || (datum ? { jahr: jahrVon(datum), quartal: quartalVon(datum), datum, art: 'Wartung', techniker: a.techniker || S.benutzer.name } : { jahr: UE.jahr, quartal: quartalVon(heute()), art: 'Wartung', techniker: a.techniker || S.benutzer.name });
-  const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin planen', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([
-    ['art', 'Art', 'wahl', { werte: F.terminArten('anlage'), pflicht: true }],
+  const T = terminTeil('f-', w, { t, datumPflicht: L => !L.some(F.terminMitQuartal) });
+  const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin planen', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${T.artHtml}${felder([technikerFeld(),
     ['jahr', 'Jahr', 'wahl', { werte: [jj - 1, jj, jj + 1, jj + 2].map(String), pflicht: true }],
     ['quartal', 'Quartal (manuell wählbar)', 'wahl', { werte: [['1', 'Q1'], ['2', 'Q2'], ['3', 'Q3'], ['4', 'Q4']], pflicht: true }],
-    ['datum', 'Datum', 'datum'], ['zeit', 'Uhrzeit', 'zeit'],
-    ['techniker', 'Techniker', 'liste', { werte: F.techniker }], ['notiz', 'Notiz', 'textlang', { zeilen: 2 }]], { ...w, jahr: String(w.jahr || jahrVon(w.datum)), quartal: String(w.quartal || quartalVon(w.datum || heute())) })}</div>`,
+    ], { ...w, jahr: String(w.jahr || jahrVon(w.datum)), quartal: String(w.quartal || quartalVon(w.datum || heute())) })}</div>${T.zeitHtml}${T.folgeHtml}<div class="raster tz-ende">${felder([['notiz', 'Notiz', 'textlang', { zeilen: 2, optional: true }]], w)}</div>`,
     {
       knoepfe: `${t ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
       beiOk: d => {
         const x = lesen(d); pflicht(d);
-        const mitQ = F.terminMitQuartal(x.art);      // Quartal nur bei Prüfungsterminen, sonst zählt allein das Datum
-        if (mitQ && x.datum && (jahrVon(x.datum) !== +x.jahr)) throw new Error('Das Datum liegt nicht im gewählten Jahr.');
+        const Z = T.werte(d), z = Z.felder, mitQ = F.terminMitQuartal(z.art);      // Quartal nur bei Prüfungsterminen, sonst zählt allein das Datum
+        if (mitQ && z.datum && (jahrVon(z.datum) !== +x.jahr)) throw new Error('Das Datum liegt nicht im gewählten Jahr.');
         if (!F.darfTermin({ techniker: x.techniker }) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen). Einstellungen › Benutzer & Rechte › Rechte.');
-        speichere('termin', t?.id, { anlage: aid, jahr: mitQ ? +x.jahr : jahrVon(x.datum), quartal: mitQ ? +x.quartal : '', datum: x.datum, zeit: x.zeit, art: x.art, techniker: x.techniker, notiz: x.notiz, erledigt: t?.erledigt || false });
+        terminSpeichern(t, { anlage: aid, jahr: mitQ ? +x.jahr : jahrVon(z.datum), quartal: mitQ ? +x.quartal : '', ...z, techniker: x.techniker, notiz: x.notiz, erledigt: t?.erledigt || false }, Z.folgen);
       }
-    }, terminFelder);
+    }, d => terminFelder(d, T));
   if (ok === 'weg') { if (!await frage('Termin löschen', 'Diesen Termin löschen?', 'Löschen')) return; loesche(t.id); toast('Termin gelöscht.'); }
   else if (ok) toast('Termin gespeichert.');
   if (ok) neuZeichnen();

@@ -328,7 +328,7 @@ export function felder(liste, werte = {}, praefix = 'f-') {
       const im = art === 'zahl' ? ' inputmode="decimal"' : '';
       feld = `<input id="${id}" data-k="${k}" type="${typ}"${im} value="${esc(v)}" maxlength="${opt.max || 200}"${pf}${ro}${opt.platz ? ` placeholder="${esc(opt.platz)}"` : ''}>`;
     }
-    return `<label class="feld${breit}"${fuer}><span>${esc(name)}${opt.pflicht ? ' *' : ''}${km}</span>${feld}${hilfe}</label>`;
+    return `<label class="feld${breit}"${fuer}><span>${esc(name)}${opt.pflicht ? ' *' : opt.optional ? ' <small class="opt">optional</small>' : ''}${km}</span>${feld}${hilfe}</label>`;   // opt.optional: in Formularen mit Pflichtfeldern ausdrücklich freiwillig (30.12.2026)
   }).join('');
 }
 /** Bemerkungsfeld in einer Zeile oder Tabelle: eine Zeile hoch, Enter macht einen Umbruch, wächst mit dem Text (taWachs; attr: fertige Attribute, wert: Text) */
