@@ -14,6 +14,7 @@ import { suchwort, tippen, ZEILEN, mehrZeilen, neueZahl } from './suche.js';
 import { istDringend } from './meinliste.js';
 import { letzterTag } from './terminarten.js';
 import * as F from './fach.js';
+import * as AF from './abschlussanfrage.js';
 import * as ZW from './zuweisung.js';
 import { ungespeichert, verlassenFragen } from './ungespeichert.js';
 import * as LE from './leiste.js';
@@ -886,7 +887,7 @@ const VGTAB = [['auftraege', 'Aufträge'], ['instandsetzung', 'Instandsetzung'],
 const VG_ARTEN = { auftraege: null, instandsetzung: ['instandsetzung', 'stoerung'], ibn: [], abnahme: ['abnahme', 'sv'], aufschaltung: ['aufschaltung'], uebergabe: ['uebergabe', 'unterweisung'], klaerung: [], vorschlaege: [] };
 const VG_KURZ = { instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', abnahme: 'Sachverständigenabnahme', aufschaltung: 'Aufschaltung', uebergabe: 'Übergabe', unterweisung: 'Unterweisung' };
 const VG_NEU = k => VG_ARTEN[k].filter(a => a !== 'sv');
-const IBN_STAND = p => p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : '<span class="marke blau">läuft</span>';
+const IBN_STAND = p => p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : AF.offen(p) ? AF.MARKE : '<span class="marke blau">läuft</span>';
 function vorgaengeAnsicht(el, unter, fall = '') {
   if (AU.tab !== unter) { AU.suche = ''; AU.max = ZEILEN; }
   AU.tab = unter;

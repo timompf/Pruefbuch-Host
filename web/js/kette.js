@@ -12,11 +12,11 @@ export const SCHRITTNAMEN = {
 };
 /** Kurze Namen für die Ablaufleiste */
 export const SCHRITT_KURZ = { doku: 'Doku', stoerung: 'Störung', abnahme: 'SV-Abnahme', sv: 'SV-Abnahme', uebergabe: 'Übergabe', aenderung: 'Änderung', errichtung: 'Errichtung' };
-export const STAND_NAMEN = { geplant: 'geplant', laeuft: 'läuft', pausiert: 'pausiert', fertig: 'fertig', revision: 'Revision prüfen', fehlt: 'nicht verfügbar' };
-export const STAND_ZEICHEN = { geplant: '○', laeuft: '●', pausiert: '◐', fertig: '✓', revision: '↻', fehlt: '–' };
+export const STAND_NAMEN = { geplant: 'geplant', laeuft: 'läuft', pausiert: 'pausiert', angefragt: 'Abschluss angefragt', fertig: 'fertig', revision: 'Revision prüfen', fehlt: 'nicht verfügbar' };
+export const STAND_ZEICHEN = { geplant: '○', laeuft: '●', pausiert: '◐', angefragt: '◐', fertig: '✓', revision: '↻', fehlt: '–' };
 export const ABLAUF_NAMEN = { geplant: 'geplant', arbeit: 'läuft', pausiert: 'pausiert', gemeldet: 'fertig gemeldet', abgeschlossen: 'abgeschlossen' };
 /** Ein Stand, eine Farbe (29.12.2026): grau geplant, blau läuft, gelb pausiert, grün fertig. Rot ist kein Stand, sondern heißt überfällig, Mangel oder dringend */
-export const STAND_FARBE = { geplant: 'grau', laeuft: 'blau', pausiert: 'gelb', fertig: 'gruen', revision: 'gelb', fehlt: 'grau' };
+export const STAND_FARBE = { geplant: 'grau', laeuft: 'blau', pausiert: 'gelb', angefragt: 'gelb', fertig: 'gruen', revision: 'gelb', fehlt: 'grau' };
 export const ABLAUF_FARBE = { geplant: 'grau', arbeit: 'blau', pausiert: 'gelb', gemeldet: 'gruen', abgeschlossen: 'gruen' };
 /** Schritte ohne eigenen Vorgang · Schritte, deren Vorgang ein Einsatz ist (entsteht beim Anlegen) · Schritte, deren Vorgang eine Prüfung ist (entsteht beim Starten) */
 export const OHNE_VORGANG = ['arbeiten', 'doku', 'abschluss'];
@@ -44,11 +44,12 @@ export function schritteVon(auftrag) {      // anlage: nur bei Aufträgen über 
     .sort((a, b) => a.pos - b.pos || a.id.localeCompare(b.id));
 }
 const klein = s => String(s || '').toLowerCase();
-/** Stand einer Phase: fertig · pausiert · laeuft (Status „laufend“ oder schon Zeit/Inhalt) · geplant */
+/** Stand einer Phase: fertig · angefragt · pausiert · laeuft (Status „laufend“ oder schon Zeit/Inhalt) · geplant */
 export function phasenStand(p) {
   if (!p) return 'fehlt';
   if (klein(p.status) === 'abgeschlossen') return 'fertig';
   if (klein(p.status) === 'abgebrochen') return 'geplant';      // zählt nicht, auch wenn schon Zeit erfasst ist: steht noch aus (30.12.2026)
+  if (p.anfrage) return 'angefragt';      // wartet auf den Abschluss durch den Projektleiter (30.12.2026)
   if (p.pausiert) return 'pausiert';
   return klein(p.status) === 'laufend' || p.aktiv ? 'laeuft' : 'geplant';
 }
@@ -98,7 +99,7 @@ export function kette({ auftrag = {}, phasen = [], dokumente = [], fertig = fals
       s.stand = !dokumente.length ? 'geplant' : !alle ? 'laeuft' : 'fertig';
       if (abnahme !== undefined && !(auftrag.dokuRev && zeitVon(auftrag.dokuRev) >= abnahme)) s.stand = 'revision';
     } else if (s.art === 'arbeiten') {
-      const S2 = L.slice(i + 1).filter(x => x.art !== 'abschluss' && x.art !== 'doku').map(x => x.stand), spaeter = S2.some(x => ['laeuft', 'pausiert', 'fertig'].includes(x));
+      const S2 = L.slice(i + 1).filter(x => x.art !== 'abschluss' && x.art !== 'doku').map(x => x.stand), spaeter = S2.some(x => ['laeuft', 'pausiert', 'angefragt', 'fertig'].includes(x));
       const begonnen = hatFeld(auftrag, 'vo_') || hatFeld(auftrag, 'be_');
       s.stand = fertig || istGemeldet(auftrag) || (spaeter && !arbeitOffen) ? 'fertig' : !begonnen && !spaeter ? 'geplant' : auftrag.pausiert && !S2.includes('laeuft') ? 'pausiert' : 'laeuft';
     }

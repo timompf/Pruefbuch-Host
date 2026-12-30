@@ -156,7 +156,7 @@ async function rechteAnsicht(c) {
     <td><button class="b mini" data-a="bnRechte" data-w='${esc(JSON.stringify(b))}'>Rechte …</button></td></tr>`).join('')}</tbody></table>`;
 }
 /** Vorgaben der Rollen (20.12.2026): was ein Konto ohne eigene Liste darf – Tätigkeiten und Stammdaten je Rolle, Administrator darf immer alles */
-const rvAngepasst = e => !!e && (['taetig', 'selbst', 'stamm', 'dok', 'verw'].some(k => Array.isArray(e[k])) || typeof e.termine === 'string');
+const rvAngepasst = e => !!e && (['taetig', 'selbst', 'stamm', 'dok', 'verw'].some(k => Array.isArray(e[k])) || typeof e.termine === 'string' || typeof e.abschluss === 'string');
 /** Zeitwerte einer Rolle (abmelden, sperrfrist, fotofrist), die beim Zurücksetzen der Haken erhalten bleiben */
 const rvZeiten = e => Object.fromEntries(['abmelden', 'sperrfrist', 'fotofrist'].filter(k => Number.isInteger(e?.[k]) && (k !== 'abmelden' || e[k])).map(k => [k, e[k]]));
 /** Einen Zeitwert der Rolle setzen (null = keine Vorgabe); angepasste Haken bleiben, sonst nur die Zeitwerte (ein Feld je Rolle) */
@@ -168,6 +168,7 @@ function rvZeitSetzen(r, k, wert) {
 }
 const HANDY = matchMedia(GRENZE);
 HANDY.addEventListener?.('change', () => { if ($('#rollenvorgaben')) UI.neuZeichnen(); });
+const AB_WAHL = [['selbst', 'selbst'], ['anfrage', 'auf Anfrage']];
 const RV_OFFEN = new Set();      // am Handy aufgeklappte Rollen – bleiben nach dem Setzen eines Hakens (Neuzeichnen) offen
 document.addEventListener('toggle', e => { const r = e.target.dataset?.rvRolle; if (r && e.target.isConnected) e.target.open ? RV_OFFEN.add(r) : RV_OFFEN.delete(r); }, true);
 const sperrText = t => t === 0 ? 'unbegrenzt' : t === 1 ? '1 Tag' : `${t} Tage`;
@@ -177,15 +178,18 @@ function rollenVorgabenHtml() {
   const haken = (r, art, k, t) => `<input type="checkbox" data-c="rvSetzen" data-rolle="${r}" data-art="${art}" data-k="${k}" ${V[r][art].includes(k) ? 'checked' : ''} aria-label="${esc(r)}: ${esc(t)}">`;
   const start = (r, v, t) => startWahl(startStandVon(v, V[r].taetig, V[r].selbst), `data-c="rvStart" data-rolle="${r}" data-v="${v}" aria-label="${esc(r)}: ${esc(t)} starten"`);
   const termine = r => `<select data-c="rvTermine" data-rolle="${r}" aria-label="${esc(r)}: Termine planen">${Object.entries(F.TERMINE).map(([k, t]) => `<option value="${k}" ${V[r].termine === k ? 'selected' : ''}>${esc(t.replace(' Termine planen', '').replace('Termine planen', ''))}</option>`).join('')}</select>`;
+  const abschluss = r => F.stufeVon(r) >= 2 ? '<span class="mut">selbst</span>' : `<select data-c="rvAbschluss" data-rolle="${r}" aria-label="${esc(r)}: Inbetriebnahme abschließen">${AB_WAHL.map(([k, t]) => `<option value="${k}" ${V[r].abschluss === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   // Handy: je Rolle eine Karte zum Aufklappen (drei Spalten mit Haken neben langen Texten sind dort nicht lesbar)
   const karten = () => `<div id="rollenvorgaben" class="rv-karten">${R.map(r => `<details class="karte" data-rv-rolle="${r}" ${RV_OFFEN.has(r) ? 'open' : ''}><summary><b>${esc(r)}</b>${rvAngepasst(E[r]) ? ' <small class="mut">(angepasst)</small>' : ''}</summary>
     <h4>Vorgänge starten</h4><div class="rv-start">${Object.entries(F.VORGAENGE).map(([v, t]) => `<label><span>${esc(t)}</span>${start(r, v, t)}</label>`).join('')}</div>
+    <h4>Abschließen</h4><label class="feld"><span>Inbetriebnahme abschließen</span>${abschluss(r)}</label>
     ${gruppen.map(([art, n, L]) => `<h4>${n}</h4><ul class="schlicht">${Object.entries(L).map(([k, t]) => `<li><label class="check">${haken(r, art, k, t)} <span>${esc(t)}</span></label></li>`).join('')}</ul>`).join('')}
     <h4>Termine</h4><label class="feld"><span>Termine planen</span>${termine(r)}</label></details>`).join('')}</div>`;
   const zeile = (art, k, t) => `<tr><td>${esc(t)}</td>${R.map(r => `<td class="mitte">${haken(r, art, k, t)}</td>`).join('')}</tr>`;
   return `<h3 id="rv-titel">Vorgaben der Rollen</h3><p class="mut klein">Gilt für alle Konten dieser Rolle, für die unter „Rechte“ nichts Eigenes gewählt ist.</p><p class="mut klein"><b>Vorgänge starten:</b> ${START_HILFE}</p>
     ${HANDY.matches ? karten() : `<div class="tabelle-rahmen"><table class="liste eng breit" id="rollenvorgaben"><thead><tr><th>Recht</th>${R.map(r => `<th class="mitte">${({ Monteur: 'Mon&shy;teur', Techniker: 'Tech&shy;niker', Projektleiter: 'Projekt&shy;leiter' })[r] || esc(r)}${rvAngepasst(E[r]) ? ' <small class="mut">(angepasst)</small>' : ''}</th>`).join('')}</tr></thead><tbody>
     <tr class="gruppe"><th colspan="${R.length + 1}">Vorgänge starten</th></tr>${Object.entries(F.VORGAENGE).map(([v, t]) => `<tr><td>${esc(t)}</td>${R.map(r => `<td class="mitte">${start(r, v, t)}</td>`).join('')}</tr>`).join('')}
+    <tr class="gruppe"><th colspan="${R.length + 1}">Abschließen</th></tr><tr><td>Inbetriebnahme abschließen <small class="mut">(auf Anfrage = der Projektleiter schließt ab)</small></td>${R.map(r => `<td class="mitte">${abschluss(r)}</td>`).join('')}</tr>
     ${gruppen.map(([art, n, L]) => `<tr class="gruppe"><th colspan="${R.length + 1}">${n}</th></tr>${Object.entries(L).map(([k, t]) => zeile(art, k, t)).join('')}`).join('')}
     <tr class="gruppe"><th colspan="${R.length + 1}">Termine</th></tr><tr><td>Termine planen <small class="mut">(eigene = als Techniker eingetragen oder zu einem Auftrag, für den man zuständig ist; sehen dürfen alle)</small></td>${R.map(r => `<td class="mitte">${termine(r)}</td>`).join('')}</tr>
     </tbody></table></div>`}${R.some(r => rvAngepasst(E[r])) ? '<p><button class="b klein" data-a="rvAuslieferung">Auslieferungsstand der Vorgaben wiederherstellen</button></p>' : ''}
@@ -206,6 +210,11 @@ A.rvStart = el => {
   const { rolle: r, v } = el.dataset, V = F.rollenVorgabe(r), ohne = L => L.filter(x => x !== v);
   speichere('einstellung', 'rollenrechte', { [r]: { ...V, tv: F.TAETIG_V, taetig: [...ohne(V.taetig), ...(el.value ? [v] : [])], selbst: [...ohne(V.selbst), ...(el.value === 'selbst' ? [v] : [])] } });
   toast(`${r}: ${F.VORGAENGE[v]} – ${START.find(x => x[0] === el.value)[1]}.`); UI.neuZeichnen();
+};
+/** Inbetriebnahme abschließen je Rolle (30.12.2026) */
+A.rvAbschluss = el => {
+  const r = el.dataset.rolle; speichere('einstellung', 'rollenrechte', { [r]: { ...F.rollenVorgabe(r), tv: F.TAETIG_V, abschluss: el.value } });
+  toast(`${r}: Inbetriebnahme ${AB_WAHL.find(x => x[0] === el.value)[1]} abschließen.`); UI.neuZeichnen();
 };
 /** Automatisch abmelden je Rolle (21.12.2026): auch für Benutzer und Administrator; bei den übrigen Rollen bleiben die anderen Vorgaben erhalten (ein Feld je Rolle) */
 A.rvAbmelden = el => {
@@ -479,6 +488,7 @@ function rechteText(b) {
   if (Array.isArray(r.verw)) t.push(r.verw.length ? 'Verwaltung: ' + r.verw.map(k => ({ loeschen: 'löschen', import: 'Import', wiki: 'Wiki', kopplung: 'Kopplung', kataloge: 'Kataloge', dateien: 'Dateien', personen: 'Technikerliste', geraete: 'Geräte', sicherung: 'Sicherung', buchen: 'buchen', notdienst: 'Notdienst' })[k] || k).join(', ') : 'keine Verwaltungsrechte');
   if (Array.isArray(r.stamm)) t.push(r.stamm.length ? 'Stammdaten: ' + r.stamm.map(k => ({ kunde: 'Kunden', objekt: 'Objekte', anlage: 'Anlagen', vorschlag: 'Vorschläge' })[k]).join(', ') : 'keine Stammdaten');
   if (r.termine) t.push(F.TERMINE[r.termine] || r.termine);
+  if (r.abschluss && F.stufeVon(b.rolle) < 2) t.push(r.abschluss === 'anfrage' ? 'Inbetriebnahme auf Anfrage abschließen' : 'Inbetriebnahme selbst abschließen');
   if (Number.isInteger(r.fotofrist)) t.push(r.fotofrist ? `eigene Fotos löschen bis ${F.fotofristText(r.fotofrist)}` : 'eigene Fotos nicht löschen');
   if (r.taetigHer && Object.keys(r.taetigHer).length) t.push(`eigene Tätigkeiten für ${Object.keys(r.taetigHer).map(k => k.replace('|', ' ')).join(', ')}`);
   return t.join(' · ') || 'keine';
@@ -553,6 +563,7 @@ A.bnRechte = async el => {
     <p class="mut klein">Der Ersteller eines Dokuments darf dessen Siegel immer aufheben; Administratoren dürfen alles.</p></fieldset>
     <fieldset class="feld breit" id="rc-verw"><legend>Verwaltung</legend><label class="check"><input type="checkbox" id="rc-verwalle" ${Array.isArray(r.verw) ? '' : 'checked'}> Vorgabe der Rolle</label><br>
     ${Object.entries(F.VERW_RECHTE).map(([k, t]) => `<label class="check"><input type="checkbox" data-rcv="${k}" ${(Array.isArray(r.verw) ? r.verw : F.rollenVorgabe(b.rolle).verw).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}</fieldset>
+    ${F.stufeVon(b.rolle) === 1 ? `<fieldset class="feld breit" id="rc-ab"><legend>Abschließen</legend><label class="feld"><span>Inbetriebnahme abschließen</span><select id="rc-abschluss"><option value="">Vorgabe der Rolle (${AB_WAHL.find(x => x[0] === F.rollenVorgabe(b.rolle).abschluss)[1]})</option>${AB_WAHL.map(([k, t]) => `<option value="${k}" ${r.abschluss === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label></fieldset>` : ''}
     <fieldset class="feld breit" id="rc-tf"><legend>Termine und Fotos</legend><div class="raster">
     <label class="feld"><span>Termine planen</span><select id="rc-termine"><option value="">Vorgabe der Rolle (${esc(F.TERMINE[F.rollenVorgabe(b.rolle).termine])})</option>${Object.entries(F.TERMINE).map(([k, t]) => `<option value="${k}" ${r.termine === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
     <label class="feld"><span>Eigene Fotos löschen</span><select id="rc-fotofrist"><option value="">Vorgabe der Rolle (${F.rollenVorgabe(b.rolle).fotofrist ? 'bis ' + F.fotofristText(F.rollenVorgabe(b.rolle).fotofrist) : 'nie'})</option>${F.FOTOFRIST_STD.map(h => `<option value="${h}" ${r.fotofrist === h ? 'selected' : ''}>${h ? 'bis ' + F.fotofristText(h) + ' nach dem Hochladen' : 'nie'}</option>`).join('')}</select></label></div>
@@ -568,6 +579,7 @@ A.bnRechte = async el => {
       if (!$('#rc-dokalle', d).checked) rechte.dok = [...d.querySelectorAll('[data-rcd]:checked')].map(c => c.dataset.rcd);   // 16.12.2026 (2.6, 7)
       if (!$('#rc-verwalle', d).checked) rechte.verw = [...d.querySelectorAll('[data-rcv]:checked')].map(c => c.dataset.rcv);   // 21.12.2026
       if ($('#rc-termine', d).value) rechte.termine = $('#rc-termine', d).value;
+      if ($('#rc-abschluss', d)?.value) rechte.abschluss = $('#rc-abschluss', d).value;
       if ($('#rc-fotofrist', d).value !== '') rechte.fotofrist = +$('#rc-fotofrist', d).value;
       rcAbmeldenLesen(d, rechte);   // 21.12.2026
       return api('benutzer/' + b.id, { methode: 'PUT', daten: { rechte } });

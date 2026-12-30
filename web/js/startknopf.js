@@ -27,6 +27,7 @@ const LAEUFT = ['laeuft', 'pausiert'], OHNE = ['abschluss', 'doku'];
  *  abgebrochen am Schritt: lässt sich wieder aufnehmen (30.12.2026)
  *  → { text, zeile, ziel: 'vorgang' | 'schritt' | 'auftrag' | 'wartung' | '', id, auftrag, schritt } */
 export function hauptknopf({ laufend = null, auftraege = [], wartung = false }) {
+  if (laufend?.anfrage) return { text: `${laufend.art} ansehen`, zeile: 'Abschluss angefragt', ziel: 'vorgang', id: laufend.id, auftrag: laufend.auftrag || '', schritt: '' };
   if (laufend) return { text: `${laufend.art || 'Prüfung'} fortsetzen`, zeile: `Läuft: ${pruefName(laufend)}`, ziel: 'vorgang', id: laufend.id, auftrag: laufend.auftrag || '', schritt: '' };
   const naechster = au => (au.schritte || []).find(s => !OHNE.includes(s.art) && !['fertig', 'fehlt'].includes(s.stand));
   const L = auftraege.map(au => ({ au, s: naechster(au) })).filter(x => x.s);

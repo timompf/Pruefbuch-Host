@@ -182,6 +182,9 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Angebrochene Arbeit lässt sich fortführen:** Eingaben gehen durch Unterbrechen oder Abbrechen nicht verloren.
 - **Abbrechen ist eindeutig:** Der Knopf nennt, was er abbricht („Inbetriebnahme abbrechen“); „Abbrechen“ allein schließt nur ein Fenster. Die Rückfrage bietet daneben den Weg ohne Folgen an. Umsetzung: `A.ibVerwerfen` in `web/js/ibn.js`.
 
+### 30.12.2026 – Abschluss auf Anfrage
+- **Ein Monteur schließt eine Inbetriebnahme als Anfrage an den Projektleiter ab.** Vorgabe je Rolle und Konto („selbst“ / „auf Anfrage“). Die Anfrage steht beim Projektleiter des Auftrags; vertreten darf ihn jeder Projektleiter. Umsetzung: `web/js/abschlussanfrage.js`, `abschlussanfrage_regeln` in `server.py`.
+
 ### 30.12.2026 – Ansichten eines Vorgangs
 - **Ein Vorgang sieht auf jedem Weg gleich aus:** Leiste und Titel des Auftrags, darunter der Kopf des Schritts, auch über Plan, Blockschaltbild und Dokument und bei Vorgängen ohne Auftrag. Keine eigene Leiste, kein eigener Kopf daneben. Umsetzung: `rahmenFuer()` in `web/js/app.js`, `phaseZeichnen()` in `web/js/auftrag.js`; Test `tests/browser_ibn_ansichten.py`.
 - **Die Abschnitte der Prüfpunkte und die Prüfschritte der Wartung** wählt man oben über dem Inhalt, nicht in der Leiste und nicht in einer eigenen Spalte (`abschnittWahl()` in `web/js/auftragsnav.js`). In der Leiste steht die Summe der offenen Punkte.

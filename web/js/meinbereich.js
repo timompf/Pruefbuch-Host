@@ -13,6 +13,8 @@ import { meineDaten, filtern } from './meinliste.js';
 import { standMarke, ketteVon, ablaufstandVon, phasenVon } from './auftrag.js';
 import * as HE from './heute.js';
 import * as K from './kette.js';
+import * as AF from './abschlussanfrage.js';
+import * as ANF from './abschlussanfrageui.js';
 import { suchwort, tippen } from './suche.js';
 
 /** Zustand von Suche und Filtern (bleibt beim Seitenwechsel erhalten, wie UE/TE in app.js) */
@@ -86,7 +88,7 @@ function auftraegeHtml(alle) {
     const au = x.auftrag ? hol(x.auftrag) : null, P = au ? phasenVon(au.id) : [], KE = au && !x.intern ? ketteVon(au, P) : [], o = x.anlage ? F.objektVon(hol(x.anlage)) : null, ziel = auftragZiel(x);
     return zeile(`<div class="ma-titel"><a href="${ziel}">${esc([x.nummer && !x.intern ? x.nummer : '', x.titel].filter(Boolean).join(' ') || 'Auftrag')}</a> ${prioMarke(x.prio)}<br><small class="mut">${esc([...new Set([x.kunde, o?.name])].filter(Boolean).join(' · '))}</small></div>
       <div class="ma-schritte">${KE.length ? ketteHtml(KE, HE.aktuellerSchritt(KE)) : `<span class="mut">ohne Auftrag</span>`}</div>
-      <div class="ma-stand">${au ? standMarke(au, P) : `<span class="marke ${x.stand === 'pausiert' ? 'gelb' : 'blau'}">${esc(K.ABLAUF_NAMEN[x.stand])}</span>`}</div>
+      <div class="ma-stand">${x.vorgaenge.length === 1 && (!au || x.intern) && AF.offen(hol(x.vorgaenge[0])) ? AF.MARKE : au ? standMarke(au, P) : `<span class="marke ${x.stand === 'pausiert' ? 'gelb' : 'blau'}">${esc(K.ABLAUF_NAMEN[x.stand])}</span>`}</div>
       <div class="ma-frist"><small>${fristText(x.frist, x.frist && x.frist < heute())}</small></div>`, `data-mein="${esc(x.id)}" data-zeilenklick="heuteAuf" data-ziel="${esc(ziel)}"`);
   }).join('')}</ul>${knopf}`;
 }
@@ -113,7 +115,7 @@ export function meinBereichAnsicht(el) {
     <ul class="mein-liste">${D.gemeldet.map(g => zeile(`<a href="#/auftrag/${encodeURIComponent(g.id)}/schritt-abschluss">${esc([g.nummer, g.titel].filter(Boolean).join(' ') || 'Auftrag')}</a>
       <br><small class="mut">${esc([g.kunde, g.von, g.zeit ? de(g.zeit.slice(0, 10)) : ''].filter(Boolean).join(' · '))}</small>${g.hinweis ? `<br><small>${esc(g.hinweis)}</small>` : ''}`, `data-auftrag="${esc(g.id)}"`)).join('')}</ul></section>` : '';
   el.innerHTML = `<div class="titelzeile"><h1>Mein Bereich</h1></div>${anleitungLink('bedienung-mein-bereich')}${updateKarte()}
-    <div class="mein-raster">${heuteHtml(D)}${meinNotdienstHtml()}${gemeldet}
+    <div class="mein-raster">${heuteHtml(D)}${meinNotdienstHtml()}${gemeldet}${ANF.meinBereichKarten()}
     ${abschnitt('termine', 'Meine nächsten Termine', termine, '<a class="b klein" href="#/kalender">alle</a>')}
     ${abschnitt('dringend', `Dringend${D.dringend.length ? ` <span class="zaehler">${D.dringend.length}</span>` : ''}`, dringend)}
     ${abschnitt('auftraege', `Meine Aufträge${D.auftraege.length ? ` <span class="zaehler">${D.auftraege.length}</span>` : ''}`, werkzeug + `<div id="me-au">${auftraegeHtml(D.auftraege)}</div>`)}

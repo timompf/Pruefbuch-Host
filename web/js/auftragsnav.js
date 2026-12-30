@@ -2,8 +2,8 @@
 // Ersetzt Ablaufleiste, Unterreiter und Abschnittsleiste einer Phase: je Gruppe (Auftrag, Arbeiten, Phase, Schritt) eine Überschrift,
 // darunter die Abschnitte; Gruppen lassen sich einklappen. Am Handy dieselbe Leiste als Schublade (Bedienung in ablaufleiste.js).
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const STAND_ZEICHEN = { geplant: '○', laeuft: '●', pausiert: '◐', fertig: '✓', revision: '↻', fehlt: '–' };
-export const STAND_TEXT = { geplant: 'geplant', laeuft: 'läuft', pausiert: 'pausiert', fertig: 'fertig', revision: 'Revision prüfen', fehlt: 'nicht verfügbar' };
+export const STAND_ZEICHEN = { geplant: '○', laeuft: '●', pausiert: '◐', angefragt: '◐', fertig: '✓', revision: '↻', fehlt: '–' };
+export const STAND_TEXT = { geplant: 'geplant', laeuft: 'läuft', pausiert: 'pausiert', angefragt: 'Abschluss angefragt', fertig: 'fertig', revision: 'Revision prüfen', fehlt: 'nicht verfügbar' };
 /** Adresse eines Eintrags der Kette (Teil hinter #/auftrag/<id>/): Vorgang → Phase; Arbeiten → Bericht; Dokumentation → Dokumente; sonst die Schrittseite */
 export const schrittZiel = s => s.stand !== 'fehlt' && s.vorgang ? `phase-${s.vorgang}` : s.art === 'arbeiten' ? 'bericht' : s.art === 'doku' ? 'dokumente' : `schritt-${s.id}`;
 /** Kennung des Eintrags (data-reiter) */

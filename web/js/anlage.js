@@ -38,6 +38,7 @@ import * as SA from './steuerarten.js';
 import * as SD from './steuerdialog.js';
 import * as SL from './steuerliste.js';
 import * as AL from './anlagelisten.js';
+import * as AF from './abschlussanfrage.js';
 import * as PG from './punktgeraete.js';
 import * as GT from './geraetetabelle.js';
 import * as NZ from './netzzentrale.js';
@@ -57,7 +58,7 @@ function startknoepfe(a) {
   const AU = laufend ? [] : liste('auftrag', x => F.auftragHat(x, a.id) && !F.auftragFertig(x) && F.zugewiesen(x)).map(au => ({ id: au.id, nummer: au.nummer, intern: !!au.intern,
     schritte: UI.ketteVon(au).filter(s => { const an = hol(s.vorgang)?.anlage || au['sch_' + s.id]?.anlage; return (!an || an === a.id) && (s.art === 'arbeiten' || !!F.startStand(taet(s), a)) && (hol(s.vorgang)?.status !== 'abgebrochen' || WA.moeglich(hol(s.vorgang))); })
       .map(s => hol(s.vorgang)?.status === 'abgebrochen' ? { ...s, abgebrochen: true } : s) }));
-  const wartung = F.darfStarten('wartung', a) || F.darfStarten('inspektion', a), h = START.hauptknopf({ laufend, auftraege: AU, wartung });
+  const wartung = F.darfStarten('wartung', a) || F.darfStarten('inspektion', a), h = START.hauptknopf({ laufend: laufend && AF.offen(laufend) ? { ...laufend, anfrage: true } : laufend, auftraege: AU, wartung });
   const M = START.menue({ selbst: v => F.darfSelbst(v, a), melder: !!F.typInfo(a.typ).melder, auftrag: F.darfTaetig('auftraege', a), laufend });
   return `<div class="knopfreihe an-start"><button type="button" class="b primaer" id="an-haupt" data-a="anHaupt" data-ziel="${h.ziel}" data-id="${esc(h.id)}" data-au="${esc(h.auftrag)}" data-art="${esc(h.schritt)}" data-anlage="${esc(a.id)}"${h.ziel ? '' : ' disabled title="Kein offener Auftrag mit deinem Namen an dieser Anlage"'}>${esc(h.text)}</button>
       ${M.length ? `<details class="mehr" id="an-vorgang"><summary aria-label="Vorgang starten" title="Vorgang starten">＋ <span class="nur-pc">Vorgang</span> ▾</summary><div class="mehr-liste">${M.map(g => `<span class="mehr-gruppe">${esc(g.name)}</span>${g.eintraege.map(e => `<button type="button" data-a="anVorgang" data-start="${e.start}" data-art="${esc(e.art || '')}" data-id="${esc(a.id)}"${e.gesperrt ? ` disabled title="Erst die laufende ${esc(laufend.art)} abschließen"` : ''}>${esc(e.name)}</button>`).join('')}`).join('')}</div></details>` : ''}</div></div>
@@ -899,7 +900,7 @@ function pruefungen(c, a) {
   c.innerHTML = `<div class="titelzeile"><h2>Prüfungen und Protokolle</h2></div>
     <table class="liste k-pruef"><thead><tr><th>Art</th><th>Quartal</th><th>Datum</th><th>Techniker</th><th>Stand</th><th></th></tr></thead><tbody>
     ${L.map(p => `<tr class="${p.storno ? 'storno' : ''}"><td>${esc(p.art)}${p.importiert ? ' <small class="mut">(übernommen)</small>' : ''}</td><td>${p.quartal ? `Q${p.quartal}/${p.jahr}` : ''}</td><td>${de(p.datum || p.tage?.[0])}</td>
-      <td>${esc(Array.isArray(p.techniker) ? p.techniker.join(', ') : p.techniker || '')}</td><td>${p.storno ? '<span class="marke grau">storniert</span>' : p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(p) : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : inRev(p) ? revMarke(p) : '<span class="marke blau">läuft</span>'}</td>
+      <td>${esc(Array.isArray(p.techniker) ? p.techniker.join(', ') : p.techniker || '')}</td><td>${p.storno ? '<span class="marke grau">storniert</span>' : p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(p) : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : inRev(p) ? revMarke(p) : AF.offen(p) ? AF.MARKE : '<span class="marke blau">läuft</span>'}</td>
       <td><a class="b mini" href="${esc(PH.vorgangLink({ id: p.id, auftrag: p.auftrag && hol(p.auftrag) ? p.auftrag : '' }))}">${p.status === 'laufend' ? 'Weiter' : 'Ansehen'}</a>${WA.zeilenKnopf(p)}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Noch keine Prüfungen.</p>'}`;
 }
 
