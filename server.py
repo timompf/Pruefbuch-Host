@@ -2045,6 +2045,193 @@ def sicherung_machen():
         return name
 
 
+# ---------------------------------------------------------------- Sicherung an einem zweiten Ablageort (30.12.2026)
+ZIEL_ORDNER = "servicebuch-sicherung"       # Unterordner, den der Server am zweiten Ablageort anlegt und pflegt
+auslagern_sperre = threading.Lock()
+auslagern_offen = 0                         # angestoßene, noch nicht beendete Läufe (für die Anzeige „läuft“)
+LIESMICH = """BMA Servicebuch – Sicherung am zweiten Ablageort
+
+Diesen Ordner pflegt der Server nach jeder Sicherung selbst. Bitte nichts darin ändern.
+
+  sicherung/    Sicherungen der Datenbank (servicebuch-JJJJMMTT-HHMMSS.db; mit Sicherungs-Passwort: .db.enc)
+  dateien/      Fotos, Dokumente und Pläne
+  zertifikat/   Zertifikat des Servers für https (damit gekoppelte Geräte den Server wiedererkennen)
+  stand.json    zuletzt gemerkter Stand (damit Geräte nach dem Wiederherstellen ihren Stand neu laden)
+
+Wiederherstellen auf einem neuen Rechner:
+  1. BMA Servicebuch installieren, aber noch nicht einrichten; den Server beenden.
+  2. Im Datenordner „daten“ des Servers die Ordner dateien und zertifikat sowie stand.json durch die von hier ersetzen.
+  3. Die neueste Datei aus sicherung/ als „servicebuch.db“ in den Datenordner legen
+     (eine .db.enc vorher entschlüsseln: python server.py --entschluesseln <Datei>).
+  4. Server starten. Die Anleitung „Server wiederherstellen“ im Programm beschreibt die Schritte ausführlich.
+
+Nicht enthalten: die Datei einstellungen.json im Programmordner (Port, Sicherungs-Passwort) und ein eigenes Zertifikat außerhalb des Datenordners.
+"""
+
+
+def sicherung_ziel():
+    """Zweiter Ablageort der Sicherung (Ordner auf einem anderen Laufwerk): in der Oberfläche eingetragen; '' = keiner"""
+    return (meta("sicherung_ziel") or "").strip()
+
+
+def sicherung_ziel_pruefen(p):
+    """Eingabe der Oberfläche prüfen → bereinigter Pfad ('' = abschalten); Fehler 400 mit Begründung"""
+    if not isinstance(p, str) or (p.strip() and not os.path.isabs(p.strip())):
+        raise Fehler(400, "Bitte den vollständigen Pfad des Ordners angeben, zum Beispiel /mnt/sicherung oder E:\\Servicebuch.")
+    p = p.strip()
+    if not p:
+        return ""
+    p = os.path.normpath(p)[:500]
+    if not os.path.isdir(p):
+        raise Fehler(400, "Diesen Ordner gibt es nicht am Server (oder das Laufwerk ist nicht eingehängt). Bitte zuerst anlegen.")
+    daten, echt = os.path.realpath(pfad(cfg["daten"])), os.path.realpath(p)
+    if echt == daten or echt.startswith(daten + os.sep):
+        raise Fehler(400, "Der zweite Ablageort darf nicht im Datenordner des Servers liegen – er soll auf einem anderen Laufwerk sein.")
+    probe = os.path.join(p, ZIEL_ORDNER, ".probe")
+    try:
+        os.makedirs(os.path.dirname(probe), exist_ok=True)
+        with open(probe, "wb") as f:
+            f.write(b"x")
+        os.remove(probe)
+    except OSError:
+        raise Fehler(400, "In diesen Ordner kann der Server nicht schreiben. Bitte dem Konto des Servers das Schreiben erlauben.")
+    return p
+
+
+def sicherung_ziel_info():
+    """Was die Oberfläche zum zweiten Ablageort zeigt: {ordner, stand, warnung, hinweis}"""
+    ordner = sicherung_ziel()
+    if not ordner or cfg.get("geraet"):
+        return {"ordner": "", "stand": None, "warnung": "", "hinweis": ""}
+    stand = _json(meta("sicherung_ziel_stand"), {}) or None
+    laeuft = auslagern_offen > 0
+    warnung = hinweis = ""
+    if stand and not laeuft:
+        if not stand.get("ok"):
+            warnung = "Zweiter Ablageort der Sicherung: " + str(stand.get("text") or "Fehler")
+        elif str(stand.get("zeit") or "") < (datetime.datetime.now() - datetime.timedelta(days=2)).isoformat(timespec="seconds"):
+            warnung = "Die letzte Sicherung am zweiten Ablageort ist vom %s." % ".".join(reversed(str(stand.get("zeit"))[:10].split("-")))
+    try:
+        if os.stat(ordner).st_dev == os.stat(pfad(cfg["daten"])).st_dev:
+            hinweis = "Der Ordner liegt auf demselben Laufwerk wie die Daten des Servers. Gegen den Ausfall des Laufwerks schützt nur ein anderes."
+    except OSError:
+        pass
+    if stand is not None or laeuft:
+        stand = dict(stand or {}, laeuft=laeuft)
+    return {"ordner": ordner, "stand": stand, "warnung": warnung, "hinweis": hinweis}
+
+
+def _kopie(quelle, ziel):
+    """Datei vollständig kopieren (erst daneben schreiben, dann umbenennen) → Größe"""
+    os.makedirs(os.path.dirname(ziel), exist_ok=True)
+    shutil.copyfile(quelle, ziel + ".tmp")
+    os.replace(ziel + ".tmp", ziel)
+    return os.path.getsize(ziel)
+
+
+def _baum(ordner):
+    """{Pfad relativ mit „/“: Größe} aller fertigen Dateien unter dem Ordner"""
+    aus = {}
+    for wurzel, _, dateien in os.walk(ordner):
+        for n in dateien:
+            if not n.endswith(".tmp"):
+                try:
+                    p = os.path.join(wurzel, n)
+                    aus[os.path.relpath(p, ordner).replace(os.sep, "/")] = os.path.getsize(p)
+                except OSError:
+                    pass
+    return aus
+
+
+def sicherung_auslagern():
+    """Nach einer Sicherung: Sicherungen der Datenbank, Dateien, Zertifikat und gemerkten Stand an den zweiten Ablageort bringen.
+    Kopiert nur, was dort fehlt oder eine andere Größe hat. Was am Server gelöscht wurde, bleibt dort noch so lange wie die Sicherungen der
+    Datenbank (sicherung_tage) und verschwindet dann. Das Ergebnis steht in meta sicherung_ziel_stand (Anzeige, Warnung)."""
+    global auslagern_offen
+    ordner = sicherung_ziel()
+    if not ordner or cfg.get("geraet"):
+        auslagern_offen = max(0, auslagern_offen - 1)
+        return
+    auslagern_sperre.acquire()              # ein zweiter Anstoß wartet und holt nach, was inzwischen dazukam
+    beginn, kopiert, groesse, anzahl = time.time(), 0, 0, 0
+    try:
+        try:
+            if not os.path.isdir(ordner):
+                raise FileNotFoundError(ordner)
+            daten, ziel = pfad(cfg["daten"]), os.path.join(ordner, ZIEL_ORDNER)
+            os.makedirs(ziel, exist_ok=True)
+            if os.name == "posix":
+                os.chmod(ziel, 0o700)
+            with open(os.path.join(ziel, "LIESMICH.txt"), "w", encoding="utf-8") as f:
+                f.write(LIESMICH)
+            # 1. Sicherungen der Datenbank: alle des Servers; was dort fehlt, verschwindet hier erst nach der Frist (Datum im Namen),
+            #    die drei jüngsten bleiben immer – ein Datenordner ohne „sicherung“ räumt den zweiten Ort also nicht leer
+            q, z = _baum(os.path.join(daten, "sicherung")), _baum(os.path.join(ziel, "sicherung"))
+            for n, g in q.items():
+                if z.get(n) != g:
+                    groesse += _kopie(os.path.join(daten, "sicherung", n), os.path.join(ziel, "sicherung", n))
+            grenze = "servicebuch-" + (datetime.date.today() - datetime.timedelta(days=int(cfg["sicherung_tage"]))).strftime("%Y%m%d")
+            for n in sorted(set(z) | set(q))[:-3]:
+                if n in z and n not in q and n < grenze:
+                    os.remove(os.path.join(ziel, "sicherung", n))
+            # 2. Dateien: was fehlt oder dort eine andere Größe hat
+            q, z = _baum(os.path.join(daten, "dateien")), _baum(os.path.join(ziel, "dateien"))
+            anzahl = len(q)
+            for n, g in q.items():
+                if z.get(n) != g:
+                    groesse += _kopie(os.path.join(daten, "dateien", n), os.path.join(ziel, "dateien", n))
+                    kopiert += 1
+            # 3. am Server Gelöschtes: erst nach Ablauf der Frist auch dort entfernen
+            merk = os.path.join(ziel, "entfernt.json")
+            try:
+                with open(merk, encoding="utf-8") as f:
+                    entfernt = {k: str(v) for k, v in json.load(f).items()}
+            except (OSError, ValueError, AttributeError):
+                entfernt = {}
+            heute = datetime.date.today()
+            grenze = (heute - datetime.timedelta(days=int(cfg["sicherung_tage"]))).isoformat()
+            for n in z:
+                if n in q:
+                    entfernt.pop(n, None)
+                elif entfernt.setdefault(n, heute.isoformat()) <= grenze:
+                    os.remove(os.path.join(ziel, "dateien", n))
+                    entfernt.pop(n)
+            entfernt = {k: v for k, v in entfernt.items() if k in z}
+            with open(merk + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(entfernt, f)
+            os.replace(merk + ".tmp", merk)
+            # 4. Zertifikat und gemerkter Stand
+            for n in _baum(os.path.join(daten, "zertifikat")):
+                _kopie(os.path.join(daten, "zertifikat", n), os.path.join(ziel, "zertifikat", n))
+            if os.path.exists(os.path.join(daten, "stand.json")):
+                _kopie(os.path.join(daten, "stand.json"), os.path.join(ziel, "stand.json"))
+            stand = {"ok": True, "text": "%d Dateien gesichert, %d davon neu kopiert (%.1f MB)" % (anzahl, kopiert, groesse / 1048576)}
+        except FileNotFoundError:
+            stand = {"ok": False, "text": "Der Ordner „%s“ ist nicht erreichbar (Laufwerk ausgeschaltet oder nicht eingehängt?)." % ordner}
+        except OSError as e:
+            stand = {"ok": False, "text": "Der Ablageort ist voll." if speicher_voll(e) else "Kopieren nach „%s“ fehlgeschlagen (%s)." % (ordner, e.strerror or type(e).__name__)}
+        stand.update(zeit=jetzt(), kopiert=kopiert, dateien=anzahl, mb=round(groesse / 1048576, 1), dauer=round(time.time() - beginn, 1))
+        if stand["ok"]:
+            stand["zuletzt_ok"] = stand["zeit"]
+        else:
+            stand["zuletzt_ok"] = _json(meta("sicherung_ziel_stand"), {}).get("zuletzt_ok", "")
+            log.warning("Sicherung am zweiten Ablageort: %s", stand["text"])
+        meta_setzen("sicherung_ziel_stand", json.dumps(stand, ensure_ascii=False))
+    except Exception:
+        log.exception("Fehler bei der Sicherung am zweiten Ablageort")
+    finally:
+        auslagern_offen = max(0, auslagern_offen - 1)
+        auslagern_sperre.release()
+
+
+def auslagern_starten():
+    """Sicherung am zweiten Ablageort im Hintergrund anstoßen (kann beim ersten Mal lange dauern)"""
+    global auslagern_offen
+    if sicherung_ziel() and not cfg.get("geraet"):
+        auslagern_offen += 1
+        threading.Thread(target=sicherung_auslagern, daemon=True).start()
+
+
 def papierkorb_leeren():
     grenze = (datetime.datetime.now() - datetime.timedelta(days=int(cfg["papierkorb_tage"]))).isoformat(timespec="seconds")
     d = db()
@@ -2255,6 +2442,7 @@ def hintergrund():
                 zuletzt = heute
                 sicherung_machen()
                 papierkorb_leeren()
+                auslagern_starten()
         except Exception:
             log.exception("Fehler bei der nächtlichen Sicherung")
         try:
@@ -2800,13 +2988,25 @@ class Handler(BaseHTTPRequestHandler):
             return self.konflikte(m, teile[1] if len(teile) > 1 else "", ich, q)
         if a == "sicherung":
             self.darf_recht(ich, "sicherung")
+            if m == "GET" and teile[1:] == ["hinweis"]:        # für „Mein Bereich“: nur, was ein Eingreifen braucht
+                return self.antwort(200, {"warnung": sicherung_ziel_info()["warnung"]})
+            if m == "PUT":                                      # zweiten Ablageort eintragen oder entfernen
+                self.darf_recht(ich, "sicherung", voll=True)
+                if cfg.get("geraet"):
+                    raise Fehler(400, "Die Sicherung richtet der Administrator am Server ein.")
+                ziel = sicherung_ziel_pruefen(self.json_body(4096).get("ziel"))
+                meta_setzen("sicherung_ziel", ziel)
+                meta_setzen("sicherung_ziel_stand", "")
+                verlauf(ich["name"], "Zweiter Ablageort der Sicherung", ziel or "entfernt")
+                return self.antwort(200, {"ziel": sicherung_ziel_info()})
             if m == "POST":
                 name = sicherung_machen()
                 verlauf(ich["name"], "Sicherung", name)
-                return self.antwort(200, {"datei": name})
+                auslagern_starten()
+                return self.antwort(200, {"datei": name, "ziel": bool(sicherung_ziel())})
             ziel_dir = os.path.join(pfad(cfg["daten"]), "sicherung")
             l = sorted((f for f in os.listdir(ziel_dir) if f.endswith(".db") or f.endswith(".db.enc")), reverse=True)
-            return self.antwort(200, {"liste": [{"name": f, "groesse": os.path.getsize(os.path.join(ziel_dir, f))} for f in l]})
+            return self.antwort(200, {"liste": [{"name": f, "groesse": os.path.getsize(os.path.join(ziel_dir, f))} for f in l], "ziel": sicherung_ziel_info()})
         if a == "export" and m == "GET":
             self.darf_recht(ich, "sicherung", voll=True)
             rows = db().execute("SELECT id,art,d,v,weg FROM daten WHERE art<>'eigennotiz' ORDER BY id").fetchall()      # siehe nicht_ausgeben
