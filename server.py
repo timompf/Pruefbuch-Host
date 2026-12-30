@@ -1566,6 +1566,52 @@ def storno_pruefen(alt, felder, text, fv=None, basis=None):
         raise Fehler(409, "Ein Storno braucht eine Begründung.")
 
 
+WIEDER_ARTEN = ("Inbetriebnahme", "Meldertausch", "Anlagenänderung")      # wie ARTEN in web/js/wiederaufnahme.js
+
+
+def wiederaufnahme(alt, felder):
+    """Nimmt diese Änderung eine abgebrochene Inbetriebnahme (Meldertausch, Anlagenänderung) wieder auf (30.12.2026)? Erkennbar am neuen Eintrag in
+    „abbrueche“, der den bisherigen Abbruch festhält. Ohne Verbindung kann der Vorgang danach schon abgeschlossen oder erneut abgebrochen sein."""
+    if alt.get("status") != "abgebrochen" or alt.get("art") not in WIEDER_ARTEN:
+        return False
+    bisher, neu, ab = alt.get("abbrueche") or [], felder.get("abbrueche"), alt.get("abgebrochen") or {}
+    if not isinstance(neu, list) or len(neu) <= len(bisher) or neu[:len(bisher)] != bisher or not isinstance(ab, dict):
+        return False
+    if not all(isinstance(e, dict) and str(e.get("weiterVon") or "").strip() and str(e.get("weiterZeit") or "").strip() for e in neu[len(bisher):]):
+        return False
+    if any(neu[len(bisher)].get(k) != ab.get(k) for k in ("grund", "zeit", "von")):
+        return False
+    status = felder.get("status", "abgebrochen")
+    if status == "abgebrochen":
+        return isinstance(felder.get("abgebrochen"), dict)
+    return status in ("laufend", "abgeschlossen") and "abgebrochen" in felder and not felder["abgebrochen"]
+
+
+def wiederaufnahme_pruefen(d, ich, rid, alt, felder):
+    """Sperren wie sperre() in web/js/wiederaufnahme.js. Fertige Arbeit (ohne Verbindung fortgesetzt und beendet) scheitert nicht mehr an einem anderen
+    laufenden Vorgang oder am Auftrag. Abgelehntes steht unter Konflikte."""
+    def nein(code, text):
+        raise Fehler(code, text, {"ablegen": True})
+    if alt.get("storno"):
+        nein(409, "Der Vorgang ist storniert und lässt sich nicht fortsetzen.")
+    aid = alt.get("anlage")
+    if not d.execute("SELECT 1 FROM daten WHERE id=? AND art='anlage' AND weg=0", (aid,)).fetchone():
+        nein(409, "Die Anlage gibt es nicht mehr.")
+    t = vorgang_taetigkeit("pruefung", alt.get("art"))
+    if not darf_taetig(ich, t, anlage_daten(d, aid)):
+        nein(403, "Die Tätigkeit „%s“ ist für dich nicht freigegeben." % TAETIGKEITEN[t])
+    if felder.get("status") != "laufend":
+        return
+    for r in d.execute("SELECT d FROM daten WHERE anlage=? AND art='pruefung' AND weg=0 AND id<>?", (aid, rid)):
+        x = _json(r["d"], {})
+        if x.get("status") == "laufend":
+            nein(409, "An der Anlage läuft schon ein anderer Vorgang (%s)." % (x.get("art") or "Prüfung"))
+    r = d.execute("SELECT d FROM daten WHERE id=? AND art='auftrag' AND weg=0", (alt.get("auftrag"),)).fetchone() if alt.get("auftrag") else None
+    au = _json(r["d"], {}) if r else {}
+    if au.get("archiv") or (not au.get("intern") and auftrag_fertig_regel(d)(au)):
+        nein(409, "Der Auftrag ist abgeschlossen.")
+
+
 ZUSAMMEN_GRUND = "Zusammenführung zweier Abschlüsse"
 ZUSAMMEN_VON = "zweiter Abschluss"      # „von“ der Konflikte: verworfen/behalten sind Teilwerte ({nr: …} bzw. {schlüssel: …}) des Felds
 ZUSAMMEN_IBN = " Anlagendaten aus zwei Abschlüssen – bitte prüfen"
@@ -1891,8 +1937,10 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
         dok_pruefen(_json(row["d"], {}) if row else {}, felder, ich)     # Lastenheft 16.12.2026 (2.6 E)
     if art == "pruefung" and row and not weg:
         alt = json.loads(row["d"])
-        # abgeschlossene Prüfungen sind unveränderlich; erlaubt ist nur das Stornieren (mit Begründung)
-        if alt.get("status") in ("abgeschlossen", "abgebrochen") and "rev" not in vom_server and zusammen is None:
+        # abgeschlossene Prüfungen sind unveränderlich; erlaubt ist nur das Stornieren (mit Begründung), bei abgebrochenen die Wiederaufnahme
+        if wiederaufnahme(alt, felder):
+            wiederaufnahme_pruefen(d, ich, rid, alt, felder)
+        elif alt.get("status") in ("abgeschlossen", "abgebrochen") and "rev" not in vom_server and zusammen is None:
             storno_pruefen(alt, felder, "Die Prüfung ist abgeschlossen bzw. abgebrochen und kann nicht mehr geändert werden.", json.loads(row["fv"] or "{}"), basis)
     if art in ("kunde", "objekt", "anlage") and row and weg and not row["weg"]:
         jung = juengstes_protokoll(d, art, rid)
