@@ -50,7 +50,7 @@ try:
         z("uebergabe").locator('[data-scanlage][value="a2"]').uncheck(); bild(pg, "anlegen-schritte", "#au-schritte")
         z("ibn").locator('[data-scanlage]').nth(0).uncheck(); z("ibn").locator('[data-scanlage]').nth(1).uncheck(); pg.fill("#f-titel", "Zwei Anlagen"); ok(pg)
         expect(pg.locator("dialog[open]")).to_contain_text("mindestens eine Anlage"); L.gut("Schritt ohne Anlage abgelehnt")
-        z("ibn").locator('[data-scanlage]').nth(0).check(); z("ibn").locator('[data-scanlage]').nth(1).check(); ok(pg); zu(pg)
+        z("ibn").locator('[data-scanlage]').nth(0).check(); z("ibn").locator('[data-scanlage]').nth(1).check(); ok(pg); pg.wait_for_timeout(300); ok(pg); zu(pg)      # zweiter Klick: Rückfrage „Kein Techniker eingetragen“
         neu = pg.evaluate("async () => { const m = await import('./js/speicher.js'); return m.liste('auftrag', a => a.titel === 'Zwei Anlagen')[0].id; }"); au = hol(pg, neu)
         L.pruefe(au["anlagen"] == ["a1", "a2"] and au["anlage"] == "a1", "beide Anlagen gespeichert", au["anlagen"])
         S = [x[1:] for x in schritte(au)]

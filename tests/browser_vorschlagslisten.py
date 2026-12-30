@@ -18,7 +18,7 @@ try:
         pg.fill(T, ""); pg.click("dialog[open] #te-datum"); pg.click(T)
         L.pruefe({"Bob Bau", "Tom Tech", "Ada Tomson"} <= set(texte(pg)), "Klick zeigt alle Vorschläge", texte(pg))
         f, k = pg.locator(T).bounding_box(), kasten(pg).bounding_box()
-        L.pruefe(abs(f["x"] - k["x"]) < 1.5 and abs(f["width"] - k["width"]) < 1.5 and (0 <= k["y"] - f["y"] - f["height"] <= 6 or 0 <= f["y"] - k["y"] - k["height"] <= 6), "Liste genau unter bzw. über dem Feld und gleich breit", (f, k))
+        L.pruefe(abs(f["x"] - k["x"]) < 1.5 and abs(max(f["width"], 200) - k["width"]) < 1.5 and (0 <= k["y"] - f["y"] - f["height"] <= 6 or 0 <= f["y"] - k["y"] - k["height"] <= 6), "Liste genau unter bzw. über dem Feld und gleich breit (mindestens 200 px)", (f, k))
         pg.keyboard.type("tom"); L.pruefe(texte(pg) == ["Tom Tech", "Ada Tomson"], "Tippen grenzt ein, Anfang zuerst", texte(pg))
         L.pruefe(pg.locator(".fl b").first.inner_text() == "Tom", "gesuchter Teil hervorgehoben")
         pg.keyboard.press("ArrowDown"); pg.keyboard.press("ArrowDown")
