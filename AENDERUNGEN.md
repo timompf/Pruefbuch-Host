@@ -5,7 +5,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
-- **Handy, Aufbau „Wie die App“ – zwischen Terminen und Kalender wechseln:** „Termine“ unten öffnet die Terminliste, nochmal antippen den Kalender, erneut antippen wieder die Termine. Name und Symbol unten zeigen die offene Ansicht; im Kalender ist jetzt dieser Eintrag markiert statt „Mehr“ (`web/js/appleiste.js`, Hilfe: `web/wiki.json`).
+- **Handy, Aufbau „Wie die App“ – zwischen Terminen und Kalender wechseln:** „Termine“ unten öffnet die Terminliste, nochmal antippen den Kalender, erneut antippen wieder die Termine. Unten stehen Name und Symbol der Ansicht, zu der der nächste Tipp führt; der Eintrag ist in beiden Ansichten markiert, im Kalender also nicht mehr „Mehr“ (`web/js/appleiste.js`, Hilfe: `web/wiki.json`).
 - Tests: `tests/appleiste_test.mjs`, `tests/browser_app_handy.py`.
 
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)

@@ -7,12 +7,12 @@ import { istHandy } from './breite.js';
 export const HAUPT = ['', 'mein', 'kalender', 'termine', 'notdienst', 'vorgaenge', 'wiki', 'listen', 'statistik', 'einstellungen'];
 /** Direkte Ziele unten; „Mehr“ öffnet das gewohnte Menüfeld mit allen Einträgen */
 export const FUSS = ['#/mein', '#/termine', '#/', '#/vorgaenge'];
-/** Zwei Ansichten auf einem Platz unten: ist eine davon offen, wechselt nochmal antippen zur anderen (30.12.2026) */
+/** Zwei Ansichten auf einem Platz unten: ist eine davon offen, stehen Name und Symbol der anderen da, und Antippen wechselt dorthin (Vorgabe 30.12.2026) */
 const WECHSEL = { '#/termine': '#/kalender' };
-/** Eintrag unten auf der offenen Seite: zeigt = Ansicht, deren Name und Symbol dasteht; ziel = wohin Antippen führt; an = markiert */
+/** Eintrag unten auf der offenen Seite: ziel = wohin Antippen führt und was dasteht; an = markiert */
 export function fusspunkt(h, seite) {
   const offen = '#/' + (seite || ''), w = WECHSEL[h];
-  return w && offen === w ? { zeigt: w, ziel: h, an: true } : { zeigt: h, ziel: w && offen === h ? w : h, an: offen === h };
+  return { ziel: w && offen === h ? w : h, an: offen === h || (!!w && offen === w) };
 }
 /** Was steht wo? menue: Hauptmenü unten, kopf: Zurück-Pfeil und Name oben. Bei offener Tastatur bleibt unten frei. */
 export function lage({ aufbau = '', handy = false, seite = '', tastatur = false } = {}) {
@@ -28,7 +28,7 @@ export const seitenName = (html, { titel = '', unter = '', zu = '#/', zuText = '
 const inhalt = ([, t, s]) => `${s}<span>${e(t)}</span>`;
 let PUNKTE = [];      // Menüeinträge für den Wechsel von Name und Symbol
 /** Hauptmenü unten: M = [Adresse, Name, Symbol-HTML] */
-export const fussmenue = M => (PUNKTE = M, `<nav id="fussmenue" class="fussmenue" aria-label="Hauptmenü unten">${FUSS.map(h => M.find(x => x[0] === h)).filter(Boolean).map(x => `<a href="${e(x[0])}" data-nav="${e(x[0])}" data-zeigt="${e(x[0])}">${inhalt(x)}</a>`).join('')}`
+export const fussmenue = M => (PUNKTE = M, `<nav id="fussmenue" class="fussmenue" aria-label="Hauptmenü unten">${FUSS.map(h => M.find(x => x[0] === h)).filter(Boolean).map(x => `<a href="${e(x[0])}" data-nav="${e(x[0])}">${inhalt(x)}</a>`).join('')}`
   + '<button type="button" id="fuss-mehr" data-a="menueUmschalten" aria-controls="menue-feld" aria-label="Mehr: ganzes Menü"><svg class="mi" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Mehr</span></button></nav>');
 
 const setze = (el, k, w) => { if (el.getAttribute(k) !== w) el.setAttribute(k, w); };
@@ -49,13 +49,12 @@ export function leisteNeu(tastatur = false) {
   if (f.hidden !== !l.menue) f.hidden = !l.menue;
   klasse('app-haupt', l.haupt); klasse('app-detail', l.kopf);
   if (l.haupt) {
-    let da = false; const eintrag = h => PUNKTE.find(x => x[0] === h);
+    let da = false;
     for (const a of f.querySelectorAll('a')) {
-      const { zeigt, ziel, an } = fusspunkt(a.dataset.nav, seite), z = eintrag(zeigt), n = eintrag(ziel); da = da || an;
-      setze(a, 'href', ziel);
-      if (z && a.dataset.zeigt !== zeigt) { a.dataset.zeigt = zeigt; a.innerHTML = inhalt(z); }
-      if (an && z && n && ziel !== zeigt) setze(a, 'aria-label', `${z[1]}, nochmal antippen: ${n[1]}`); else a.removeAttribute('aria-label');
-      if (an) setze(a, 'aria-current', 'page'); else a.removeAttribute('aria-current');
+      const { ziel, an } = fusspunkt(a.dataset.nav, seite), z = PUNKTE.find(x => x[0] === ziel); da = da || an;
+      if (z && a.getAttribute('href') !== ziel) { a.setAttribute('href', ziel); a.innerHTML = inhalt(z); }
+      if (a.classList.contains('aktiv') !== an) a.classList.toggle('aktiv', an);
+      if (ziel === '#/' + seite) setze(a, 'aria-current', 'page'); else a.removeAttribute('aria-current');
     }
     const m = f.querySelector('#fuss-mehr'); if (m.classList.contains('aktiv') === da) m.classList.toggle('aktiv', !da);
   }

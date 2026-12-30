@@ -68,13 +68,13 @@ try:
         L.pruefe(auf and not pg.is_visible("#menue-feld") and pg.evaluate("document.activeElement.id") == "fuss-mehr", "„Mehr“ öffnet das gewohnte Menüfeld, Fokus kehrt zurück")
         pg.tap("#menue-knopf"); pg.wait_for_timeout(200); L.pruefe(pg.is_visible("#menue-feld"), "☰ öffnet dasselbe Menüfeld"); pg.tap("[data-a=menueZu]"); pg.wait_for_timeout(300)
         geh(pg, "#/wiki"); L.pruefe("aktiv" in (pg.get_attribute("#fuss-mehr", "class") or "") and pg.locator("#fussmenue [aria-current]").count() == 0, "Seite aus dem Menüfeld: „Mehr“ markiert")
-        # Termine und Kalender: nochmal antippen wechselt
-        TERM, UNTEN = "#fussmenue > :nth-child(2)", "[location.hash, document.querySelector('#haupt h1').innerText.trim(), document.querySelector('#fussmenue [aria-current]')?.innerText.trim(), document.querySelector('#fuss-mehr').classList.contains('aktiv')]"
+        # Termine und Kalender: nochmal antippen wechselt, unten steht das nächste Ziel (Symbol und Name)
+        TERM, UNTEN = "#fussmenue > :nth-child(2)", "[location.hash, document.querySelector('#haupt h1').innerText.trim(), document.querySelector('#fussmenue .aktiv').innerText.trim(), document.querySelectorAll('#fussmenue .aktiv').length]"
+        SYMBOL = "h => document.querySelector('#fussmenue > :nth-child(2) path').getAttribute('d') === document.querySelector(`#hauptmenue a[href='${h}'] path`).getAttribute('d')"
         folge = []
-        for _ in range(3): pg.tap(TERM); pg.wait_for_timeout(600); folge.append(pg.evaluate(UNTEN))
-        L.pruefe(folge == [["#/termine", "Termine", "Termine", False], ["#/kalender", "Kalender", "Kalender", False], ["#/termine", "Termine", "Termine", False]], "„Termine“ unten: erst Terminliste, nochmal antippen Kalender, dann wieder Termine", folge)
-        pg.tap(TERM); pg.wait_for_timeout(600); name = pg.get_attribute(TERM, "aria-label") or ""
-        L.pruefe("Kalender" in name and "Termine" in name, "Vorleseprogramm: Ansicht und Wechsel im Namen", name)
+        for _ in range(3): pg.tap(TERM); pg.wait_for_timeout(600); folge.append(pg.evaluate(UNTEN) + [pg.evaluate(SYMBOL, pg.get_attribute(TERM, "href"))])
+        L.pruefe(folge == [["#/termine", "Termine", "Kalender", 1, True], ["#/kalender", "Kalender", "Termine", 1, True], ["#/termine", "Termine", "Kalender", 1, True]], "unten steht jeweils die andere Ansicht, nochmal antippen wechselt", folge)
+        L.pruefe(pg.get_attribute(TERM, "aria-current") is None, "Vorleseprogramm: Verweis auf die andere Ansicht gilt nicht als offene Seite")
         pg.set_viewport_size({"width": 360, "height": 740}); pg.wait_for_timeout(300)
         L.pruefe(pg.evaluate("Math.max(...[...document.querySelectorAll('#fussmenue span')].map(e => e.scrollWidth - e.clientWidth))") <= 0, "360 px: „Kalender“ passt unten")
         pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
