@@ -13,6 +13,7 @@ import * as PL from './plaene.js';
 import * as TB from './tab.js';
 import { anlagentypenAnsicht } from './katalogeditor.js';
 import { checklistenKarte } from './checklisteneditor.js';
+import * as SPU from './speicherui.js';
 import { notdienstEinstellungen } from './notdienstplan.js';
 import { fristenAnsicht, firmaVorgabenHtml, wortVorlagenHtml, wortVorlagenLaden, importvorlagenAnsicht } from './vorgaben.js';
 import { mailEinstellungen } from './mail.js';
@@ -157,8 +158,8 @@ async function rechteAnsicht(c) {
 }
 /** Vorgaben der Rollen (20.12.2026): was ein Konto ohne eigene Liste darf – Tätigkeiten und Stammdaten je Rolle, Administrator darf immer alles */
 const rvAngepasst = e => !!e && (['taetig', 'selbst', 'stamm', 'dok', 'verw'].some(k => Array.isArray(e[k])) || typeof e.termine === 'string');
-/** Zeitwerte einer Rolle (abmelden, sperrfrist, fotofrist), die beim Zurücksetzen der Haken erhalten bleiben */
-const rvZeiten = e => Object.fromEntries(['abmelden', 'sperrfrist', 'fotofrist'].filter(k => Number.isInteger(e?.[k]) && (k !== 'abmelden' || e[k])).map(k => [k, e[k]]));
+/** Zeitwerte einer Rolle (abmelden, sperrfrist, fotofrist) und „Im laufenden Auftrag löschen“ (anhaenge), die beim Zurücksetzen der Haken erhalten bleiben */
+const rvZeiten = e => Object.fromEntries(['abmelden', 'sperrfrist', 'fotofrist'].filter(k => Number.isInteger(e?.[k]) && (k !== 'abmelden' || e[k])).map(k => [k, e[k]]).concat(e?.anhaenge ? [['anhaenge', e.anhaenge]] : []));
 /** Einen Zeitwert der Rolle setzen (null = keine Vorgabe); angepasste Haken bleiben, sonst nur die Zeitwerte (ein Feld je Rolle) */
 function rvZeitSetzen(r, k, wert) {
   const alt = (hol('rollenrechte') || {})[r], z = { ...rvZeiten(alt), [k]: wert };
@@ -171,6 +172,7 @@ HANDY.addEventListener?.('change', () => { if ($('#rollenvorgaben')) UI.neuZeich
 const RV_OFFEN = new Set();      // am Handy aufgeklappte Rollen – bleiben nach dem Setzen eines Hakens (Neuzeichnen) offen
 document.addEventListener('toggle', e => { const r = e.target.dataset?.rvRolle; if (r && e.target.isConnected) e.target.open ? RV_OFFEN.add(r) : RV_OFFEN.delete(r); }, true);
 const sperrText = t => t === 0 ? 'unbegrenzt' : t === 1 ? '1 Tag' : `${t} Tage`;
+const loeschOptionen = w => Object.entries(F.ANHAENGE).map(([k, t]) => `<option value="${k}" ${k === w ? 'selected' : ''}>${esc(t)}</option>`).join('');
 function rollenVorgabenHtml() {
   const E = hol('rollenrechte') || {}, R = F.ROLLEN_EINSTELLBAR, V = Object.fromEntries(R.map(r => [r, F.rollenVorgabe(r)]));
   const gruppen = [['taetig', 'Tätigkeiten', NUR_HAKEN], ['stamm', 'Stammdaten', { ...F.STAMM_RECHTE, ...F.STAMM_ZUSATZ }], ['dok', 'Dokumente', F.DOK_RECHT_NAMEN], ['verw', 'Verwaltung', F.VERW_RECHTE]];
@@ -191,7 +193,9 @@ function rollenVorgabenHtml() {
     </tbody></table></div>`}${R.some(r => rvAngepasst(E[r])) ? '<p><button class="b klein" data-a="rvAuslieferung">Auslieferungsstand der Vorgaben wiederherstellen</button></p>' : ''}
     <h3 id="ab-titel">Automatisch abmelden</h3><p class="mut klein">Nach dieser Zeit ohne Eingabe wird abgemeldet. Am Gerät lässt sich nur eine kürzere Zeit wählen.</p>
     <div class="raster" id="abmeldenvorgaben">${F.ROLLEN.map(r => `<label class="feld"><span>${esc(r)}</span><select data-c="rvAbmelden" data-rolle="${r}" aria-label="Automatisch abmelden: ${esc(r)}">${F.ABMELDEN_MIN.map(m => `<option value="${m}" ${m === F.rollenVorgabe(r).abmelden ? 'selected' : ''}>${m ? 'nach ' + F.abmeldenText(m) : 'keine Vorgabe'}</option>`).join('')}</select></label>`).join('')}</div>
-    <h3 id="ff-titel">Eigene Fotos löschen</h3><p class="mut klein">So lange nach dem Hochladen darf jeder seine eigenen Fotos wieder löschen.</p>
+    <h3 id="al-titel">Im laufenden Auftrag löschen</h3><p class="mut klein">Anhänge und Dokumente eines Auftrags, bis er abgeschlossen ist. Einen Löschantrag bestätigt der Projektleiter des Auftrags oder wer den Eintrag hochgeladen hat. ${anleitungA('bedienung-loeschen')}</p>
+    <div class="raster" id="anhaengevorgaben">${R.map(r => `<label class="feld"><span>${esc(r)}</span><select data-c="rvAnhaenge" data-rolle="${r}" aria-label="Im laufenden Auftrag löschen: ${esc(r)}">${loeschOptionen(F.anhaengeVorgabe(r))}</select></label>`).join('')}</div>
+    <h3 id="ff-titel">Eigene Fotos löschen</h3><p class="mut klein">Außerhalb von Aufträgen: So lange nach dem Hochladen darf jeder seine eigenen Fotos wieder löschen.</p>
     <div class="raster" id="fotofristvorgaben">${R.map(r => `<label class="feld"><span>${esc(r)}</span><select data-c="rvFotofrist" data-rolle="${r}" aria-label="Eigene Fotos löschen: ${esc(r)}">${F.FOTOFRIST_STD.map(h => `<option value="${h}" ${h === V[r].fotofrist ? 'selected' : ''}>${h ? 'bis ' + F.fotofristText(h) + ' danach' : 'nie'}</option>`).join('')}</select></label>`).join('')}</div>
     <h3 id="sf-titel">Sperrfrist</h3><p class="mut klein">Tage ohne Kontakt zum Server, bis das Gerät seine Daten sperrt. „Allgemein“ = Vorgabe unter Geräte &amp; Abgleich › Geräte (${sperrText(hol('vorgaben')?.sperrfristTage ?? 14)}).</p>
     <div class="raster" id="sperrfristvorgaben">${F.ROLLEN.map(r => `<label class="feld"><span>${esc(r)}</span><select data-c="rvSperrfrist" data-rolle="${r}" aria-label="Sperrfrist: ${esc(r)}"><option value="">allgemein</option>${F.SPERRFRIST_TAGE.map(t => `<option value="${t}" ${t === F.rollenVorgabe(r).sperrfrist ? 'selected' : ''}>${sperrText(t)}</option>`).join('')}</select></label>`).join('')}</div>`;
@@ -215,6 +219,7 @@ A.rvAbmelden = el => {
 };
 A.rvTermine = el => { const r = el.dataset.rolle; speichere('einstellung', 'rollenrechte', { [r]: { ...F.rollenVorgabe(r), tv: F.TAETIG_V, termine: el.value } }); toast(`${r}: ${F.TERMINE[el.value]}.`); UI.neuZeichnen(); };
 A.rvFotofrist = el => { const r = el.dataset.rolle, h = +el.value; rvZeitSetzen(r, 'fotofrist', h); toast(h ? `${r}: eigene Fotos bis ${F.fotofristText(h)} nach dem Hochladen löschen.` : `${r}: eigene Fotos nicht selbst löschen.`); };
+A.rvAnhaenge = el => { const r = el.dataset.rolle; rvZeitSetzen(r, 'anhaenge', el.value === F.anhaengeVorgabe(r, true) ? null : el.value); toast(`${r}: im laufenden Auftrag löschen – ${F.ANHAENGE[el.value]}.`); };
 A.rvSperrfrist = el => { const r = el.dataset.rolle, t = el.value === '' ? null : +el.value; rvZeitSetzen(r, 'sperrfrist', t); toast(t === null ? `${r}: allgemeine Sperrfrist.` : `${r}: Sperrfrist ${sperrText(t)}.`); };
 A.rvAuslieferung = async () => {
   if (!await frage('Vorgaben der Rollen', 'Für Monteur, Techniker und Projektleiter wieder die mitgelieferten Vorgaben verwenden?', 'Wiederherstellen')) return;
@@ -241,7 +246,7 @@ async function geraeteVerwaltung(c) {
     <h3>Vorgaben für alle Geräte</h3><div class="karte" data-sichern="Geräte"><div class="raster">
       <label class="feld"><span>Daten auf den Geräten</span><select id="vg-umfang"><option value="alles" ${v.umfang !== 'zugewiesen' ? 'selected' : ''}>Alle freigegebenen Anlagen</option><option value="zugewiesen" ${v.umfang === 'zugewiesen' ? 'selected' : ''}>Zugewiesene Anlagen und Anlagen mit Termin in der Vorschau</option></select><small class="mut">gilt für Techniker und Benutzer, die auf ihrem Gerät nichts anderes gewählt haben</small></label>
       <label class="feld"><span>Termin-Vorschau (Tage)</span><input id="vg-vorschau" type="number" min="1" max="60" step="1" inputmode="numeric" value="${esc(v.vorschauTage)}"><small class="mut">Anlagen mit Termin in diesem Zeitraum kommen zusätzlich auf das Gerät</small></label>
-      <label class="feld"><span>Sperrfrist (Tage, 0 = unbegrenzt)</span><input id="ab-frist" type="number" min="0" max="3650" step="1" inputmode="numeric" value="${esc(hol('vorgaben')?.sperrfristTage ?? 14)}"><small class="mut">Tage ohne Kontakt zum Server, bis die Daten verschlossen bleiben</small></label></div>
+      <label class="feld"><span>Sperrfrist (Tage, 0 = unbegrenzt)</span><input id="ab-frist" type="number" min="0" max="3650" step="1" inputmode="numeric" value="${esc(hol('vorgaben')?.sperrfristTage ?? 14)}"><small class="mut">Tage ohne Kontakt zum Server, bis die Daten verschlossen bleiben</small></label></div>${SPU.speicherVorgabeHtml()}
       <p class="knopfreihe links"><button class="b primaer" data-a="abFrist">Vorgaben speichern</button></p></div>`;
   let konten = []; try { konten = (await api('benutzer')).liste.filter(b => b.aktiv && !b.antrag && kopplungsZiel(b)); } catch (e) { /* ohne Verbindung: die Listen melden es selbst */ }
   hubGeraete(konten);
@@ -480,6 +485,7 @@ function rechteText(b) {
   if (Array.isArray(r.stamm)) t.push(r.stamm.length ? 'Stammdaten: ' + r.stamm.map(k => ({ kunde: 'Kunden', objekt: 'Objekte', anlage: 'Anlagen', vorschlag: 'Vorschläge' })[k]).join(', ') : 'keine Stammdaten');
   if (r.termine) t.push(F.TERMINE[r.termine] || r.termine);
   if (Number.isInteger(r.fotofrist)) t.push(r.fotofrist ? `eigene Fotos löschen bis ${F.fotofristText(r.fotofrist)}` : 'eigene Fotos nicht löschen');
+  if (r.anhaenge) t.push(`im Auftrag löschen: ${F.ANHAENGE[r.anhaenge] || r.anhaenge}`);
   if (r.taetigHer && Object.keys(r.taetigHer).length) t.push(`eigene Tätigkeiten für ${Object.keys(r.taetigHer).map(k => k.replace('|', ' ')).join(', ')}`);
   return t.join(' · ') || 'keine';
 }
@@ -553,9 +559,10 @@ A.bnRechte = async el => {
     <p class="mut klein">Der Ersteller eines Dokuments darf dessen Siegel immer aufheben; Administratoren dürfen alles.</p></fieldset>
     <fieldset class="feld breit" id="rc-verw"><legend>Verwaltung</legend><label class="check"><input type="checkbox" id="rc-verwalle" ${Array.isArray(r.verw) ? '' : 'checked'}> Vorgabe der Rolle</label><br>
     ${Object.entries(F.VERW_RECHTE).map(([k, t]) => `<label class="check"><input type="checkbox" data-rcv="${k}" ${(Array.isArray(r.verw) ? r.verw : F.rollenVorgabe(b.rolle).verw).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}</fieldset>
-    <fieldset class="feld breit" id="rc-tf"><legend>Termine und Fotos</legend><div class="raster">
+    <fieldset class="feld breit" id="rc-tf"><legend>Termine, Anhänge und Fotos</legend><div class="raster">
     <label class="feld"><span>Termine planen</span><select id="rc-termine"><option value="">Vorgabe der Rolle (${esc(F.TERMINE[F.rollenVorgabe(b.rolle).termine])})</option>${Object.entries(F.TERMINE).map(([k, t]) => `<option value="${k}" ${r.termine === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
-    <label class="feld"><span>Eigene Fotos löschen</span><select id="rc-fotofrist"><option value="">Vorgabe der Rolle (${F.rollenVorgabe(b.rolle).fotofrist ? 'bis ' + F.fotofristText(F.rollenVorgabe(b.rolle).fotofrist) : 'nie'})</option>${F.FOTOFRIST_STD.map(h => `<option value="${h}" ${r.fotofrist === h ? 'selected' : ''}>${h ? 'bis ' + F.fotofristText(h) + ' nach dem Hochladen' : 'nie'}</option>`).join('')}</select></label></div>
+    <label class="feld"><span>Im laufenden Auftrag löschen</span><select id="rc-anhaenge"><option value="">Vorgabe der Rolle (${esc(F.ANHAENGE[F.anhaengeVorgabe(b.rolle)])})</option>${loeschOptionen(r.anhaenge)}</select></label>
+    <label class="feld"><span>Eigene Fotos löschen (außerhalb von Aufträgen)</span><select id="rc-fotofrist"><option value="">Vorgabe der Rolle (${F.rollenVorgabe(b.rolle).fotofrist ? 'bis ' + F.fotofristText(F.rollenVorgabe(b.rolle).fotofrist) : 'nie'})</option>${F.FOTOFRIST_STD.map(h => `<option value="${h}" ${r.fotofrist === h ? 'selected' : ''}>${h ? 'bis ' + F.fotofristText(h) + ' nach dem Hochladen' : 'nie'}</option>`).join('')}</select></label></div>
     <p class="mut klein">Eigene Termine: als Techniker eingetragen oder für den Auftrag zuständig.</p></fieldset>${rcAbmelden(b, r)}`, {
     breit: true, beiOk: async d => {
       const sel = id => wahllisteWerte(id, d);
@@ -569,6 +576,7 @@ A.bnRechte = async el => {
       if (!$('#rc-verwalle', d).checked) rechte.verw = [...d.querySelectorAll('[data-rcv]:checked')].map(c => c.dataset.rcv);   // 21.12.2026
       if ($('#rc-termine', d).value) rechte.termine = $('#rc-termine', d).value;
       if ($('#rc-fotofrist', d).value !== '') rechte.fotofrist = +$('#rc-fotofrist', d).value;
+      if ($('#rc-anhaenge', d).value) rechte.anhaenge = $('#rc-anhaenge', d).value;   // 30.12.2026
       rcAbmeldenLesen(d, rechte);   // 21.12.2026
       return api('benutzer/' + b.id, { methode: 'PUT', daten: { rechte } });
     }
@@ -763,7 +771,9 @@ async function server(c) {
     <h3>Sicherung</h3><p class="mut">Der Server sichert die Datenbank jede Nacht. Bitte den ganzen Ordner „daten“ in die Datensicherung der Firma aufnehmen.</p>
     <p><button class="b" data-a="svSichern">Jetzt sichern</button> <button class="b" data-a="svExport">Alle Daten als JSON exportieren</button></p><p class="mut klein">Der JSON-Export enthält alle Datensätze lesbar (ohne Dokumente und Fotos), z. B. zur Ablage oder Auswertung.</p>
     <table class="liste eng"><tbody>${s.liste.slice(0, 10).map(f => `<tr><td>${esc(f.name)}</td><td>${komma(f.groesse / 1048576, 1)} MB</td></tr>`).join('')}</tbody></table>
+    ${SPU.papierkorbHtml()}
     <h3>Verlauf</h3><p class="mut klein">Die letzten Verwaltungsschritte am Server (wer, was, wann).</p><table class="liste eng"><tbody>${x.verlauf.map(v => `<tr><td>${de(v.zeit)}</td><td>${esc(v.wer)}</td><td>${esc(v.aktion)}</td><td><small>${esc(v.ziel || '')}</small></td></tr>`).join('')}</tbody></table>`;
+  SPU.papierkorbLaden();
 }
 /** Konflikte = gleichzeitige Änderungen (seit 1.5.4 unter Abgleich) */
 async function konflikte(c) {
@@ -911,7 +921,8 @@ async function darstellung(c) {
 async function abgleich(c) {
   const { T, gd } = await geraetTeile();
   if (!c.isConnected) return;
-  c.innerHTML = `<h2>Abgleich</h2><p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darfVerw('geraete') && !gd ? ' Vorgaben für alle Geräte stehen unter <a href="#/einstellungen/abgleich/geraete">Geräte</a>.' : ''}</p>${anleitungLink('bedienung-abgleich')}${gd ? T.hub : T.stand}${gd && (!gd.app || window.SBAndroid?.updateStand) ? geraetUpdateHtml() : ''}${T.dateien}${T.partner}${T.umfang}${T.ohnenetz}`;
+  c.innerHTML = `<h2>Abgleich</h2><p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darfVerw('geraete') && !gd ? ' Vorgaben für alle Geräte stehen unter <a href="#/einstellungen/abgleich/geraete">Geräte</a>.' : ''}</p>${anleitungLink('bedienung-abgleich')}${gd ? T.hub : T.stand}${gd && (!gd.app || window.SBAndroid?.updateStand) ? geraetUpdateHtml() : ''}${T.dateien}${SPU.speicherHtml(gd)}${T.partner}${T.umfang}${T.ohnenetz}`;
+  SPU.speicherZeigen();
   geraetNach(gd);
   geraetUpdateHolen();
 }
@@ -971,7 +982,7 @@ function konflikteAnsicht(c) {
 A.abFrist = async () => {
   const n = Math.round(+$('#ab-frist').value); if (!(n >= 0 && n <= 3650)) return toast('Sperrfrist: 0 bis 3650 Tage.', 'fehler');
   const t = $('#vg-vorschau') ? +$('#vg-vorschau').value : 14; if (!(Number.isInteger(t) && t >= 1 && t <= 60)) return toast('Termin-Vorschau: 1 bis 60 Tage.', 'fehler');
-  speichere('einstellung', 'vorgaben', { sperrfristTage: n, ...($('#vg-umfang') ? { umfang: $('#vg-umfang').value, vorschauTage: t } : {}) });
+  speichere('einstellung', 'vorgaben', { sperrfristTage: n, ...($('#vg-umfang') ? { umfang: $('#vg-umfang').value, vorschauTage: t } : {}), ...SPU.speicherVorgabeLesen() });
   gespeichert(); toast('Vorgaben gespeichert. Gekoppelte Geräte übernehmen sie beim nächsten Abgleich.');
 };
 /** Auf einem Gerät (App, geraet.py) liegt die Datenbank im Servicebuch des Geräts; die Oberfläche hält davon nur ihre Arbeitskopie. */

@@ -914,7 +914,8 @@ EINSTELLUNGEN (einstellungen.json, alle optional)
 pdf_browser (Pfad zu Edge/Chrome/Chromium für Protokolle als PDF im Mail-Versand; leer = selbst suchen), ghostscript (Pfad für „PDF
 verkleinern“; leer = selbst suchen), mail_takt_min (5 – so oft versucht der Server den Postausgang),
 adresse, port, daten (Datenordner, z. B. "D:\\Servicebuch-Daten"), zertifikat, schluessel, max_upload_mb (200),
-sicherung_uhrzeit ("02:00"), sicherung_tage (14), papierkorb_tage (30), sitzung_tage (30 – so lange bleibt ein
+sicherung_uhrzeit ("02:00"), sicherung_tage (14), papierkorb_tage (30; gilt nur,
+solange unter Einstellungen › Server & Sicherung › Papierkorb nichts gewählt ist), sitzung_tage (30 – so lange bleibt ein
 Gerät angemeldet, auch ohne Verbindung), max_antwort_mb (16), offline_tage (14 – so lange nach dem letzten
 Kontakt mit dem Server ist eine Anmeldung ohne Verbindung möglich; 0 = ohne Frist), aufbewahrung_jahre (10 – so
 lange sind Anlagen mit Protokollen vor dem Löschen geschützt), sicherung_passwort (leer = unverschlüsselt), https_port (8443 – zusätzlicher https-Port für früher

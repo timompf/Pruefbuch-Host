@@ -115,6 +115,7 @@ export const darfLoeschen = art => VERW_LOESCHEN[art] ? darf(1) && darfVerw(VERW
 export const darfVerw = recht => RR.darfVerw(S.benutzer, recht, hol('rollenrechte'));
 export const VERW_RECHTE = RR.VERW_RECHTE;
 export const SPERRFRIST_TAGE = RR.SPERRFRIST_TAGE;
+export const ANHAENGE = RR.ANHAENGE;
 export const TERMINE = RR.TERMINE, FOTOFRIST_STD = RR.FOTOFRIST_STD, fotofristText = RR.fotofristText;
 /** Namensschlüssel des angemeldeten Kontos (Name und Schreibweisen aus der Technikerliste) */
 const meineSchluessel = () => [...PE.meineNamen(S.benutzer, liste('person'), technikerKonten())];
@@ -213,6 +214,8 @@ export const STAMM_RECHTE = RR.STAMM_RECHTE;
 export const ROLLEN_EINSTELLBAR = RR.ROLLEN_EINSTELLBAR;
 /** Vorgabe der Rolle {taetig, stamm, dok, abmelden}, wie eingestellt (Benutzer & Rechte › Vorgaben der Rollen) */
 export const rollenVorgabe = rolle => RR.vorgabe(rolle, hol('rollenrechte'));
+/** Im laufenden Auftrag löschen: was ein Konto dieser Rolle ohne eigene Wahl darf */
+export const anhaengeVorgabe = (rolle, ohneWahl = false) => { const R = hol('rollenrechte'), e = R?.[rolle]; return RR.anhaengeRecht({ rolle }, ohneWahl && e ? { ...R, [rolle]: { ...e, anhaenge: '' } } : R); };
 /** Automatisch abmelden (21.12.2026): Wahl auf diesem Gerät (Minuten, 0 = nie) und wirksamer Wert mit der Vorgabe des Administrators als Obergrenze */
 export const abmeldenGeraet = () => { try { return +localStorage.getItem('servicebuch-sperre') || 0; } catch (e) { return 0; } };
 export const abmeldenWirksam = (ich = S.benutzer) => RR.abmeldenWirksam(ich, hol('rollenrechte'), abmeldenGeraet());

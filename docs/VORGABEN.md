@@ -178,6 +178,12 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Übersicht geht vor Fensterhöhe:** Ein Fenster darf etwas höher werden, wenn sich die Punkte dafür schneller überfliegen lassen. Jeder Punkt hat eine eigene Zeile, der Zusatz steht gedämpft darunter.
 - **Reihenfolge nach der Zeit:** zuerst, was vorher zu erledigen ist, dann, was geschieht, zuletzt, was danach zu beachten ist.
 
+### 30.12.2026 – Löschen und Speicher
+- **Im laufenden Auftrag lässt sich löschen, nach dem Abschluss nichts mehr.** Was zum Abschluss nötig ist, muss vorher neu erstellt werden. Umsetzung: `web/js/loeschregeln.js`, `lib/loeschen.py`.
+- **Fremdes nur auf Antrag:** Es bestätigt der Projektleiter des Auftrags oder wer den Eintrag hochgeladen hat.
+- **Gelöschtes liegt eine Zeit im Papierkorb,** bevor es endgültig weg ist.
+- **„Löschen“ und „vom Gerät entfernen“ sind zweierlei:** Löschen betrifft alle, Entfernen nur die Kopie auf dem Gerät. Die Wörter nie mischen. Umsetzung: `lib/geraetespeicher.py`, `web/js/speicherui.js`.
+
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.

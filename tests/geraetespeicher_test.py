@@ -64,7 +64,7 @@ try:
     pruefe(s == 200 and x["regel"] == {"tage": 0, "laufend": False, "quelle": "geraet"} and liegt(FS), "„nie“ am Gerät: nichts verschwindet", x)
     c = U.db("g1"); c.execute("UPDATE hub_datei SET fp='abgelehnt' WHERE id=?", (offen,)); c.commit()
     s, x = sp("vorschau"); st = {y["tage"]: y["n"] for y in x["stufen"]}; pruefe(s == 200 and st[0] >= 3 and st[7] == st[0], "Vorschau der Menge", x)
-    s, y = sp("aufraeumen", tage=0); pruefe(s == 200 and y["entfernt"] == st[0] and not liegt(FS) and not liegt(FL) and liegt(offen) and liegt(LOGO), "Jetzt aufräumen: alles Sichere geht, Abgelehntes und Logo bleiben", y)
+    s, y = sp("aufraeumen", tage=0); pruefe(s == 200 and y["entfernt_jetzt"] == st[0] and not liegt(FS) and not liegt(FL) and liegt(offen) and liegt(LOGO), "Jetzt aufräumen: alles Sichere geht, Abgelehntes und Logo bleiben", y)
     s, x = sp("regel", zurueck=True); pruefe(x["regel"]["quelle"] == "vorgabe", "Gerät folgt wieder der Vorgabe")
     y = U.sync(g, G, E("geraetespeicher", "einstellung", **{"b_" + U.id["tom"]: {"tage": 7, "laufend": True}})); x = sp("stand")[1]["regel"]; pruefe(x == {"tage": 7, "laufend": True, "quelle": "konto"}, "Wahl für das eigene Konto", (x, y))
     x = U.sync(g, G, E("geraetespeicher", "einstellung", b_anderer={"tage": 7})); pruefe(bool(x.get("fehler")), "… aber nicht für ein anderes")

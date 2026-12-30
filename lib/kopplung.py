@@ -1907,7 +1907,7 @@ def speicher_api(x):
             if x.get("tage") not in (0, 7, 14, 30, 90):
                 raise Fehler(400, "Ungültige Frist.")
             n, b = speicher_aufraeumen(host, x["tage"], laufend)
-            return dict(speicher_stand(), entfernt=n, bytes=b)
+            return dict(speicher_stand(), entfernt_jetzt=n, bytes=b)
         except Netz:
             raise Fehler(503, "Der Server ist nicht erreichbar. Es wurde nichts entfernt.")
         except HostFehler as e:
