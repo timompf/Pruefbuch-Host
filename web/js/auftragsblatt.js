@@ -34,7 +34,7 @@ export function blattZeichnen(el, au, kette, kunde = null) {
   const geplant = [T ? `${de(T.datum)}${T.zeit ? ' ' + esc(T.zeit) : ''}${T.techniker ? ' · ' + esc([].concat(T.techniker).join(', ')) : ''}` : '', au.zeit ? 'Aufwand ' + esc(au.zeit) : ''].filter(Boolean).join(' · ');
   const Z = [['Zu tun', au.text ? `<span class="umbruch">${esc(au.text)}</span>` : ''], ['Grund', au.massnahme ? escz(au.massnahme) : ''], ['Achtung', au.besonderheiten ? `<b>${esc(au.besonderheiten)}</b>` : ''],
     ['Geplant', geplant], ['Vor Ort', kont ? `<ul class="schlicht vo-kontakte">${kont}</ul>` : ''],
-    ['Kunde', kunde ? `<a href="#/kunde/${esc(kunde.id)}">${esc(kunde.name || '')}</a>` : ''], ['Ort', o ? `<a href="#/objekt/${esc(o.id)}">${esc(o.name || '')}</a>${adr ? `<br>${esc(adr)} ${karteKnopf(adr)}` : ''}${a?.standort ? `<br><span class="mut">Zentrale:</span> ${esc(a.standort)}` : ''}` : ''],
+    ['Kunde', kunde ? `<a href="#/kunde/${esc(kunde.id)}">${esc(kunde.name || '')}</a>` : ''], ['Ort', o ? `<a href="#/objekt/${esc(o.id)}">${esc(o.name || '')}</a>${adr ? `<br>${esc(adr)} ${karteKnopf(adr, 'b klein imtext')}` : ''}${a?.standort ? `<br><span class="mut">Zentrale:</span> ${esc(a.standort)}` : ''}` : ''],
     ['Notiz', au.notiz ? escz(au.notiz) : '']].filter(([, v]) => v);
   const X = sammeln(au, kette), offen = X.maengel.filter(m => m.offen).length;
   const zr = au.zurueck && !K.istGemeldet(au) ? au.zurueck : null;

@@ -80,6 +80,15 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Linienförmige Rauchmelder ohne Austauschfrist:** Die mitgelieferte Liste unter Einstellungen › Kataloge › Prüfregeln nennt 8 Jahre nur noch für optische Rauchmelder (ORM), Mehrkriterienmelder (O/T) und Ansaugrauchmelder (RAS). Der linienförmige Rauchmelder (LRM) ist entfallen: DIN 14675-1, Abschnitt 11.5.3, nennt die Fristen für automatische punktförmige Melder (Vorgabe des Auftraggebers, Quelle: Merkblatt 33019 von ZVEI und BHE). Für LRM entstehen damit keine Hinweise „Meldertausch fällig“ mehr, solange an der Meldegruppe keine eigene Frist steht (`web/js/fach.js`).
 - **Zu beachten:** Eine bereits gespeicherte Liste bleibt, wie sie ist; dort lässt sich die Zeile „LRM“ von Hand entfernen. Tests: `tests/fach_test.mjs`, `tests/browser_v151.py` (Zahl der mitgelieferten Zeilen 3 statt 4).
 
+### Schaltflächen im Text (30.12.2026)
+- **Gleichmäßige Zeilen:** Schaltflächen in einem Satz (z. B. „Karte“, „Zum Vorgang“, „Foto des Zettels“, „Beleg ansehen“) sind nicht mehr höher als die Textzeile. Am Handy bleibt die Fläche zum Antippen gleich groß.
+- **Eigene Zeile:** Stehen mehrere Aktionen im Hinweis (interner Auftrag, Mail-Empfänger) oder ist es die wichtigste (Kopplungscode, „Mithören beenden“), stehen sie jetzt unter dem Text.
+- **Untereinander in einer Spalte:** „Öffnen“ bei Terminen ohne Datum, Dateien eines Schritts, Verlauf im Wiki, Wechsel im Notdienst.
+- **Plan, Blockschaltbild und Dokument:** Eine lange Überschrift bricht neben „← Zurück“ um statt darunter.
+- „Hilfe“ und die Schritte in der Auftragsübersicht sind leichter zu treffen, die Zeilen bleiben gleich hoch.
+- Tests: Der Rundgang durch alle Seiten meldet Schaltflächen, die höher als ihre Textzeile sind (`tests/layout_pruefer.py`, `tests/browser_knopf_im_text.py`).
+- Dateien: `web/app.css` und die Seiten unter `web/js` (u. a. `anlage.js`, `auftragsblatt.js`, `kern.js`, `mail.js`, `listen.js`, `notdienstseite.js`, `phasenteile.js`, `planeditor.js`, `dokumenteditor.js`, `pruefung.js`, `wiki.js`).
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

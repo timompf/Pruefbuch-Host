@@ -445,8 +445,8 @@ export function btListe() { try { return window.SBAndroid?.btGeraete ? JSON.pars
 /** Auswahlfeld für den PC; fehlt die Berechtigung „Geräte in der Nähe“, wird sie erfragt und die Liste danach neu aufgebaut */
 export function btAuswahl(id, gewaehlt = '') {
   const l = btListe(); if (!l) return '';
-  if (l.fehler === 'berechtigung') return `<span id="${id}-ber">Die App braucht dafür die Berechtigung „Geräte in der Nähe“. <button type="button" class="b mini" data-a="btBerechtigung">Erlauben</button></span>`;
-  if (l.fehler) return `<span class="fehler">${esc(l.fehler)}</span> <button type="button" class="b mini" data-a="btEinst">Bluetooth-Einstellungen</button>`;
+  if (l.fehler === 'berechtigung') return `<span id="${id}-ber">Die App braucht dafür die Berechtigung „Geräte in der Nähe“. <button type="button" class="b mini imtext" data-a="btBerechtigung">Erlauben</button></span>`;
+  if (l.fehler) return `<span class="fehler">${esc(l.fehler)}</span> <button type="button" class="b mini imtext" data-a="btEinst">Bluetooth-Einstellungen</button>`;
   return `<select id="${id}" aria-label="PC für Bluetooth"><option value="">– PC wählen –</option>${l.geraete.map(d => `<option value="${esc(d.adresse)}" ${d.adresse === gewaehlt ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select> <button type="button" class="b mini" data-a="btEinst">PC fehlt? Bluetooth-Einstellungen</button>`;
 }
 export const btGewaehlt = id => { const el = $('#' + id); return el?.value ? { adresse: el.value, name: el.selectedOptions[0].textContent, kanal: parseInt($('#' + id + '-kanal')?.value, 10) || 22 } : null; };

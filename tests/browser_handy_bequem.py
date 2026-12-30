@@ -11,8 +11,9 @@ WEITERE = (
     {"id": "e1", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au1", "art": "stoerung", "titel": "Störung Ring 1", "datum": "2026-12-02", "status": "offen", "techniker": "Ada Admin"}},
 )
 # sichtbare Bedienelemente unter 44 px Höhe (Kästchen, Schalter in Fließtext und Melder-Matrix ausgenommen)
+# Knopf im Satz (.b.imtext): sichtbar so hoch wie die Zeile, getippt wird auf die 44 px hohe Fläche ::after
 KLEIN = """() => [...document.querySelectorAll('.b, select, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]), .seitenmenue:not(.wikinav) a, .unterreiter > *, .reiterleiste > *, details.mehr > summary, .kopf .chip')]
-  .filter(e => e.checkVisibility() && !e.closest('.mx, svg, p, li, .planflaeche') && e.getBoundingClientRect().width > 1).filter(e => e.getBoundingClientRect().height < 43.5)
+  .filter(e => e.checkVisibility() && !e.closest('.mx, svg, p, li, .planflaeche') && e.getBoundingClientRect().width > 1).filter(e => Math.max(e.getBoundingClientRect().height, e.matches('.b.imtext') ? parseFloat(getComputedStyle(e, '::after').height) || 0 : 0) < 43.5)
   .map(e => e.tagName + '.' + e.className + ' ' + (e.dataset.a || e.id || '') + ' ' + Math.round(e.getBoundingClientRect().height))"""
 
 

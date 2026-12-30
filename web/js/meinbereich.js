@@ -66,7 +66,7 @@ function heuteHtml(D) {
     ${KA.length ? KA.map(k => { const href = `#/auftrag/${encodeURIComponent(k.auftrag)}${k.ziel ? '/' + esc(k.ziel) : ''}`;
       return `<article class="heute-karte" data-zeilenklick="heuteAuf" data-auftrag="${esc(k.auftrag)}" data-ziel="${esc(href)}">
         <p class="heute-objekt">${k.zeit ? `<b class="heute-zeit">${esc(k.zeit)}</b> ` : ''}<b>${esc(k.objekt || '–')}</b>${k.neu ? ' <span class="marke blau heute-neu">neu</span>' : ''}</p>
-        ${k.ort ? `<p class="heute-ort">${esc(k.ort)} ${karteKnopf(k.ort)}</p>` : ''}
+        ${k.ort ? `<p class="heute-ort">${esc(k.ort)} ${karteKnopf(k.ort, 'b klein imtext')}</p>` : ''}
         <p class="heute-auftrag">${esc([k.nummer, k.titel].filter(Boolean).join(' · '))}</p>
         <p class="heute-kette" aria-label="Stand der Schritte">${k.kette.map(s => `<span data-stand="${esc(s.stand)}" title="${esc(s.name)} – ${esc(K.STAND_NAMEN[s.stand] || '')}">${esc(K.STAND_ZEICHEN[s.stand] || '○')}</span>`).join('')}${k.schritt ? ` <span class="heute-schritt">${esc(k.schritt)}</span>` : ''}</p>
         <a class="b primaer heute-knopf" href="${href}">${k.knopf}</a></article>`; }).join('') : leer('Heute steht kein Termin an und kein Auftrag läuft.')}</section>`;

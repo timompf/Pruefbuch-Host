@@ -407,7 +407,7 @@ function abschnittHtml(p, a, s, unter = false) {
   } else if (s.liste) {
     const E = listenEintraege(a, s.liste, p);
     html += E.length ? E.map(e => `<details class="block" open><summary>${esc(e.name)}${e.n ? ` <small class="mut">${esc(F.akkuName(e.n))} ${e.n.anz ? e.n.anz + ' × ' : ''}${e.n.ah ? e.n.ah + ' Ah' : ''}</small>` : ''}</summary>${s.p.map(x => punktHtml(x, W[e.key]?.[x[0]], `${s.id}|${e.key}`)).join('')}
-      ${s.liste === 'netzteile' ? netzRechnung(e.n, W[e.key]) : ''}</details>`).join('') : `<p class="leer">Keine Einträge. <a class="b klein" href="#/ibn/${p.id}/anlage">＋ Neu im Entwurf</a></p>`;
+      ${s.liste === 'netzteile' ? netzRechnung(e.n, W[e.key]) : ''}</details>`).join('') : `<p class="leer">Keine Einträge. <a class="b klein imtext" href="#/ibn/${p.id}/anlage">＋ Neu im Entwurf</a></p>`;
   } else html += (s.p.length ? '' : '<p class="leer">Alle Prüfpunkte dieses Abschnitts sind ausgeblendet.</p>') + s.p.filter(x => !KA.istSchall(a.typ, s.id, x[0])).map(x => punktHtml(x, W[x[0]], s.id, KA.zuordnung(a.typ, s.id, x))).join('') + `<button class="b klein" data-a="ibAlleOk" data-s="${s.id}">Alle offenen Prüfpunkte: OK</button>${fehlendHtml(p, a, s)}`;
   return html;
 }

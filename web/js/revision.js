@@ -44,7 +44,7 @@ export function revZeile(art, x) {
 /** frühere Fassungen in der Ansicht des abgeschlossenen Protokolls */
 export function revFassungen(art, x) {
   const L = x.rev_alt || []; if (revNr(x) < 2 && !L.length) return '';
-  return `<p class="revinfo"><span class="marke blau">${revName(revNr(x))}</span> ${esc(revText(x))}${L.length ? ' · Frühere Fassungen: ' + L.map(f => f.nicht_erzeugt ? `<span class="mut" title="Das Protokoll dieser Fassung wurde nie erzeugt (gleich danach erneut zusammengeführt)">${revName(f.nr)} (nicht erzeugt)</span>` : `<button class="b mini" data-a="revAlt" data-art="${art}" data-id="${x.id}" data-nr="${f.nr}">${revName(f.nr)} ansehen</button>`).join(' ') : ''}</p>`;
+  return `<p class="revinfo"><span class="marke blau">${revName(revNr(x))}</span> ${esc(revText(x))}${L.length ? ' · Frühere Fassungen: ' + L.map(f => f.nicht_erzeugt ? `<span class="mut" title="Das Protokoll dieser Fassung wurde nie erzeugt (gleich danach erneut zusammengeführt)">${revName(f.nr)} (nicht erzeugt)</span>` : `<button class="b mini imtext" data-a="revAlt" data-art="${art}" data-id="${x.id}" data-nr="${f.nr}">${revName(f.nr)} ansehen</button>`).join(' ') : ''}</p>`;
 }
 /** Marke für Listen: „R02“ bzw. „in Bearbeitung (R02)“ */
 export const revMarke = x => inRev(x) ? ` <span class="marke gelb">in Bearbeitung (${revName(revNr(x))})</span>` : revNr(x) > 1 ? ` <span class="marke blau" title="${esc(revText(x))}">${revName(revNr(x))}</span>` : '';

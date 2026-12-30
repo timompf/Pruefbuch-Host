@@ -162,7 +162,7 @@ export function kalenderAnsicht(el) {
     <button class="b" data-a="kaMonat" data-s="0">Heute</button><select data-c="kaTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === KA.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
     <div class="tabelle-rahmen"><table class="kalender"><thead><tr>${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(t => `<th>${t}</th>`).join('')}</tr></thead><tbody>${wochen.join('')}</tbody></table></div>
     ${handy ? `<div id="ka-tag" class="ka-tagliste"><h2>Termine am ${de(KA.tag)}</h2>${tagNotdienst(ND(KA.tag))}${T.filter(t => amTag(t, KA.tag)).map(t => kterm(t, KA.tag)).join('') || '<p class="leer">Keine Termine.</p>'}${ed ? `<p><button class="b" data-a="kaNeu" data-d="${KA.tag}">＋ Termin an diesem Tag</button></p>` : ''}</div>` : ''}
-    ${ohneDatum.length ? `<h2>Im Quartal geplant, noch ohne Datum</h2><ul class="schlicht">${ohneDatum.map(t => `<li><button class="b mini" data-a="kaTermin" data-id="${t.id}">Öffnen</button> ${esc(F.anlageTitel(hol(t.anlage)) || t.titel || '')} · ${esc(t.art || '')} · ${esc(t.techniker || '')}</li>`).join('')}</ul>` : ''}`;
+    ${ohneDatum.length ? `<h2>Im Quartal geplant, noch ohne Datum</h2><ul class="knopfspalte">${ohneDatum.map(t => `<li><span>${esc(F.anlageTitel(hol(t.anlage)) || t.titel || '')} · ${esc(t.art || '')} · ${esc(t.techniker || '')}</span><button class="b mini" data-a="kaTermin" data-id="${t.id}">Öffnen</button></li>`).join('')}</ul>` : ''}`;
 }
 A.kaMonat = el => {
   const s = +el.dataset.s; if (!s) KA.monat = heute().slice(0, 7);
