@@ -99,4 +99,14 @@ t(E.uebernehmen(bestand, w4, { ts: 'x' })[0].melder.find(m => m.nr === 1).ort ==
 { const w = E.importAbgleichen(w0, zeilen).entwurf, spaeter = [{ ...bestand[0], melder: [...bestand[0].melder, { nr: 4, tauschTs: '2027-03-01 08:00:00', alter: '03.27' }] }];
   t(E.abschlussUebernahme({ rev: { nr: 2 } }, spaeter, w, { ts: '2027-04-01 08:00:00' }) === null, 'Revision: keine erneute Übernahme');
   t(E.abschlussUebernahme({ rev: { nr: 2, verwerfen: true } }, bestand, w, { ts: 'x' })[0].melder.some(m => m.nr === 4) && E.abschlussUebernahme({}, bestand, w, { ts: 'x' })[0].melder.some(m => m.nr === 4), 'ohne Revision: Übernahme'); }
+{ // Durchsicht 30.12.2026
+  const A = [{ id: 'g1', mg: 1, art: 'ORM', melder: [{ nr: 1, alter: '03.15' }, { nr: 2, alter: '03.15' }] }], z = [{ mg: 1, nr: 1, art: 'ORM', alter: '11.26' }, { mg: 1, nr: 2, art: 'ORM' }], o = { neuHier: new Set(['1/1']), einz: true, als: 'neu', ts: '2026-12-30' };
+  const r1 = E.importAbgleichen(E.entwurfAusAnlage(A), z, o), nach = E.uebernehmen([{ ...A[0], melder: [{ ...A[0].melder[0], ort: 'Flur', lage: 'Decke' }, A[0].melder[1]] }], r1.entwurf, { ts: '2026-12-31 10:00:00' })[0].melder[0];
+  t(nach.ort === 'Flur' && nach.lage === 'Decke' && nach.alter === '11.26', 'an der Anlage nachgetragener Einbauort bleibt beim Abschluss', nach);
+  const r2 = E.importAbgleichen(r1.entwurf, z, o); t(JSON.stringify(r2.entwurf) === JSON.stringify(r1.entwurf), 'zweiter Import ändert nichts', r2.entwurf);
+  const g1 = E.importAbgleichen(E.entwurfAusAnlage(A), [{ mg: 1, nr: 2, art: 'ORM' }], { ...o, neuHier: new Set(['1/2']), als: 'getauscht' }), m = E.zurueckInBestand(g1.entwurf, ['1/2']).gruppen['1'].melder['2'];
+  t(m.status === 'bestand' && m.nichtNeu === true && !m.ausImport, 'Meldertausch: nur an der Seriennummer Erkanntes kommt nach dem Zurücksetzen nicht wieder', m);
+  t(!('nichtNeu' in E.zurueckInBestand(E.markiereGetauscht(E.entwurfAusAnlage(A), ['1/2'], 'x'), ['1/2']).gruppen['1'].melder['2']), 'von Hand durchgeschaltet: der nächste Import darf ihn erkennen');
+  t(!('ausImport' in E.uebernehmen(A, g1.entwurf, { ts: '2026-12-31' })[0].melder[1]), 'Vermerk gehört nicht in die Anlage');
+}
 console.log(`Entwurf: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

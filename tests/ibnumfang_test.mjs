@@ -2,7 +2,7 @@
 import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url))), U = await import(pathToFileURL(BASIS + '/web/js/ibnumfang.js').href);
 let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x)); } };
-const ids = L => L.map(x => x.id).join(','), p = (o = {}) => ({ art: 'Inbetriebnahme', status: 'laufend', ...o });
+const ids = L => L.map(x => x.id).join(','), p = (o = {}) => ({ art: 'Inbetriebnahme', status: 'laufend', umfangAb: 1, ...o });
 t(['netzteile', 'steuer', 'seite:srwageraete', 'schall', undefined].map(U.listeVon).join('|') === 'netz|steuer|ssrwageraete||', 'listeVon');
 const L = [{ id: 'n1', bestand: true }, { id: 'n2', bestand: true }, { id: 'n3', entwurf: true }, { id: 'n4', entwurf: true, geaendert: true }], neu = { el_netz_n3: { id: 'n3' }, el_netz_n4: { id: 'n4', ersetzt: true } };
 let r = U.umfang(p(neu), 'netz', L);
@@ -15,4 +15,7 @@ t(U.umfang(p({ status: 'abgeschlossen' }), 'netz', L).drin.length === 4 && U.umf
 t(ids(U.umfang(p({ status: 'abgeschlossen', umfang: 1, ...neu }), 'netz', [{ id: 'n1' }, { id: 'n3' }, { id: 'n3', entwurf: true }]).drin) === 'n3', 'nach dem Abschluss: Neues einmal');
 const f = U.festhalten(p({ ih_netz_n2: false }), { netz: L }, { netz: new Set(['n1', 'n2']) }); t(JSON.stringify(f) === '{"umfang":1,"ih_netz_n1":true}', 'festhalten', f);
 t(JSON.stringify(U.festhalten(p({ rev: { nr: 2 } }), {}, {})) === '{}', 'Revision alter Inbetriebnahmen bleibt ohne Kennzeichen');
+r = U.umfang(p({ ...neu, umfangAb: undefined }), 'netz', L); t(ids(r.drin) === 'n3,n4', 'vor der Regel begonnen: geänderter Bestand bleibt dabei', r);
+t(JSON.stringify(U.dazuVon(p({ status: 'abgeschlossen', umfang: 1, begonnen: '2026-01-01' }), { netz: [{ id: 'n9' }], imp_1: { zeit: '2026-12-01', stand: { netz: { e: { n9: { alt: null } } } } } })) === '{}', 'nach dem Abschluss ändert ein späterer Import den Umfang nicht');
+t(U.umfang(p(), 'netz', [{ ort: 'ohne Id' }]).drin.length === 1, 'Eintrag ohne Id lässt sich nicht holen, bleibt also dabei');
 console.log(`ibnumfang: ${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);

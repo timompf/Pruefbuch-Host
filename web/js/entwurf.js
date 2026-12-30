@@ -61,7 +61,7 @@ export function importAbgleichen(entwurf, zeilen, o = {}) {
     if (m.status === 'bestand' && o.neuHier?.has(k)) { einsetzen(m, z, g, o); neu.push(k); ersetzt.push(k); }
     else if (m.status === 'bestand') bestand.push(k);
     else if (m.status === 'getauscht') { if (o.einz && z.alter && o.neuHier?.has(k) && !m.alterDatei) m.alterDatei = z.alter; }
-    else if (m.status === 'neu') { schon.push(k); if (z.art && !m.art) m.art = z.art; if (z.ort && !m.ort) m.ort = z.ort; if (o.einz && z.alter && !m.alter) m.alter = z.alter; }
+    else if (m.status === 'neu') { schon.push(k); if (z.art && !m.art && z.art !== g.art) m.art = z.art; if (z.ort && !m.ort) m.ort = z.ort; if (o.einz && z.alter && !m.alter) m.alter = z.alter; }
   }
   for (const g of Object.values(w.gruppen)) for (const m of Object.values(g.melder)) {
     if (aus.has(+g.mg)) continue;
@@ -74,7 +74,7 @@ export function importAbgleichen(entwurf, zeilen, o = {}) {
 function einsetzen(m, z, g, o) {
   const alter = o.einz && z.alter || '';
   const tauschTs = m.tauschTs; m.tauschTs = o.ts; delete m.nichtNeu;
-  if (o.als === 'getauscht') { m.status = 'getauscht'; if (alter) m.alterDatei = alter; return; }
+  if (o.als === 'getauscht') { m.status = 'getauscht'; m.ausImport = true; if (alter) m.alterDatei = alter; return; }
   m.ersetzt = { ...(m.alter ? { alter: m.alter } : {}), ...(m.art ? { art: m.art } : {}), ...(tauschTs ? { tauschTs } : {}) };
   m.status = 'neu'; if (alter) m.alter = alter; else delete m.alter;
   if (z.art && z.art !== (m.art || g.art)) m.art = z.art;
@@ -94,8 +94,8 @@ export const gruppeGetauscht = (entwurf, mg) => { const L = Object.values(entwur
 export const zurueckInBestand = (entwurf, keys) => setze(entwurf, keys, m => {
   if (m.status !== 'umbau' && m.status !== 'getauscht' && !m.ersetzt) return;
   if (m.ersetzt) { for (const f of ['alter', 'art', 'tauschTs']) if (m.ersetzt[f]) m[f] = m.ersetzt[f]; else delete m[f]; } else delete m.tauschTs;
-  if (m.ersetzt || m.alterDatei) m.nichtNeu = true;
-  delete m.ersetzt; delete m.alterDatei; m.status = 'bestand';
+  if (m.ersetzt || m.ausImport) m.nichtNeu = true;
+  delete m.ersetzt; delete m.alterDatei; delete m.ausImport; m.status = 'bestand';
 });
 
 /** Prüfumfang: Melder mit Status neu, umbau, getauscht – sortiert nach MG, Nummer */
@@ -110,7 +110,7 @@ export function melderDesEntwurfs(entwurf) {
   for (const g of Object.values(entwurf?.gruppen || {}).sort((a, b) => a.mg - b.mg)) for (const m of Object.values(g.melder || {}).sort((a, b) => a.nr - b.nr)) out.push({ key: schluessel(g.mg, m.nr), mg: +g.mg, nr: +m.nr, art: m.art || g.art || '', ort: m.ort || '', status: m.status, ...(m.ersetzt ? { ersetzt: true } : {}), g });
   return out;
 }
-const NUR_ENTWURF = ['status', 'ersetzt', 'nichtNeu', 'alterDatei'];   // Vermerke des Entwurfs, gehören nicht in die Anlage
+const NUR_ENTWURF = ['status', 'ersetzt', 'nichtNeu', 'alterDatei', 'ausImport'];   // Vermerke des Entwurfs, gehören nicht in die Anlage
 const alterAus = ts => { const m = String(ts || '').match(/^(\d{4})-(\d\d)/); return m ? `${m[2]}.${m[1].slice(2)}` : ''; };
 
 /** Entwurf in die Anlage übernehmen (auf den AKTUELLEN Gruppenstand): neu → angelegt; umbau → Daten ersetzt; getauscht → tauschTs, Alter neu;
@@ -131,7 +131,7 @@ export function uebernehmen(gruppen, entwurf, o = {}) {
       if (m.status === 'entfaellt') { if (weg.has(k) && i >= 0) g.melder.splice(i, 1); continue; }
       if (m.status === 'getauscht') { daten.tauschTs = m.tauschTs || o.ts; daten.alter = m.alterDatei || alterAus(daten.tauschTs || o.ts); }
       if (m.status === 'neu' && !daten.alter && o.ts) daten.alter = alterAus(o.ts);
-      if (i >= 0) g.melder[i] = m.status === 'getauscht' ? { ...g.melder[i], ...daten } : { ...daten };
+      if (i >= 0) g.melder[i] = m.status === 'getauscht' || m.ersetzt ? { ...g.melder[i], ...daten } : { ...daten };
       else g.melder.push({ ...daten });
     }
     g.melder.sort((x, y) => x.nr - y.nr);

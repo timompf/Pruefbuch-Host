@@ -41,15 +41,24 @@ export function einstufen(entwurf, zeilen, o = {}) {
 /** Beginn des Auftrags: erster Eintrag im Verlauf, sonst sein Datum, ohne Auftrag der Beginn des Vorgangs */
 export const auftragsBeginn = (au, p) => (au?.verlauf || []).map(v => String(v?.zeit || '')).filter(Boolean).sort()[0] || String(au?.datum || p?.begonnen || p?.datum || '');
 
+/** gemerkte Importe der Anlage seit „zeit“, ältester zuerst */
+const importeSeit = (a, zeit) => zeit ? Object.entries(a || {}).filter(([k, v]) => k.startsWith('imp_') && v?.stand && !v.zurueck && String(v.zeit) >= String(zeit)).map(([, v]) => v).sort((x, y) => String(x.zeit).localeCompare(String(y.zeit))) : [];
+/** Ringliste der Anlage, wie sie vor „zeit“ war: ein Import an der Anlage nach Beginn des Auftrags hat die Seriennummern sonst schon ersetzt */
+export function ringlisteVor(a, zeit) {
+  const istRing = f => f === 'teilnehmer' || f.startsWith('tn_'), F = Object.fromEntries(Object.entries(a || {}).filter(([k]) => istRing(k))), da = new Set();
+  for (const { stand } of importeSeit(a, zeit)) for (const [f, s] of Object.entries(stand)) if (istRing(f) && !da.has(f)) {
+    da.add(f); F[f] = s.e ? [...(Array.isArray(F[f]) ? F[f] : []).filter(x => !(eid(x) in s.e)), ...Object.values(s.e).map(x => x.alt).filter(Boolean)] : s.alt;
+  }
+  return Object.values(F).filter(Array.isArray).flat();
+}
 const eid = x => x?.id != null ? String(x.id) : x?.mg != null ? `mg${x.mg}` : '';
 /** Was erst ein Import seit „zeit“ an die Anlage gebracht hat, aus den gemerkten Ständen imp_* (importstand.js):
  *  { melder: Menge „mg/nr“, listen: { netz | steuer | s<Seite>: Menge der Ids } }. Ältere Importe ohne gemerkten Stand bleiben unberücksichtigt. */
 export function seitBeginn(a, zeit) {
   const melder = new Set(), listen = {}, davor = {};   // davor[Feld][Id] = Eintrag vor dem ersten Import seit Beginn (null: gab es nicht)
-  const I = zeit ? Object.entries(a || {}).filter(([k, v]) => k.startsWith('imp_') && v?.stand && !v.zurueck && String(v.zeit) >= String(zeit)).map(([, v]) => v).sort((x, y) => String(x.zeit).localeCompare(String(y.zeit))) : [];
   const merke = (feld, id, alt) => { const D = davor[feld] = davor[feld] || {}; if (!(id in D)) D[id] = alt; };
   const ganz = (feld, alt, jetzt) => { const A = new Map((Array.isArray(alt) ? alt : []).map(x => [eid(x), x])); for (const x of jetzt || []) merke(feld, eid(x), A.get(eid(x)) || null); };
-  for (const { stand } of I) for (const [feld, s] of Object.entries(stand)) {
+  for (const { stand } of importeSeit(a, zeit)) for (const [feld, s] of Object.entries(stand)) {
     if (feld === 'geraete') { for (const [sid, L] of Object.entries(a.geraete || {})) if (Array.isArray(L)) ganz('s' + sid, s.alt?.[sid], L); }
     else if (!['gruppen', 'netz', 'steuer'].includes(feld)) continue;
     else if (s.e) for (const [id, x] of Object.entries(s.e)) merke(feld, id, x.alt);

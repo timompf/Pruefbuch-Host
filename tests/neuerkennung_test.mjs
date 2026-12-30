@@ -45,4 +45,10 @@ t(N.seitBeginn({ ...a, imp_1: { ...a.imp_1, zurueck: '2026-12-21' } }, '2026-12-
 t(N.seitBeginn({}, '').melder.size === 0 && N.seitBeginn(null, 'x').melder.size === 0, 'ohne Angaben leer');
 t(N.auftragsBeginn({ datum: '2026-12-20', verlauf: [{ zeit: '2026-12-12 08:00:00' }, { zeit: '2026-12-11 08:00:00' }] }, {}) === '2026-12-11 08:00:00', 'Beginn: erster Eintrag im Verlauf');
 t(N.auftragsBeginn({ datum: '2026-12-20' }, {}) === '2026-12-20' && N.auftragsBeginn(null, { begonnen: '2026-12-30 09:00:00', datum: '2026-12-30' }) === '2026-12-30 09:00:00', 'Beginn: Datum des Auftrags, sonst der Vorgang');
+{ // Seriennummern vor Beginn des Auftrags: ein Import an der Anlage nach Beginn überschreibt den Vergleich nicht
+  const tA = [{ ring: '1', adresse: '1', mg: 1, nr: 1, seriennr: 'A1' }], tB = [{ ring: '1', adresse: '1', mg: 1, nr: 1, seriennr: 'B1' }], tC = [{ ring: '1', adresse: '1', mg: 1, nr: 1, seriennr: 'C1' }];
+  const an = { teilnehmer: tC, imp_2: { zeit: '2026-12-22', stand: IS.standDavor({ teilnehmer: tB }, { teilnehmer: tC }) }, imp_1: { zeit: '2026-12-20', stand: IS.standDavor({ teilnehmer: tA }, { teilnehmer: tB }) } };
+  t(N.ringlisteVor(an, '2026-12-10')[0].seriennr === 'A1' && N.ringlisteVor(an, '2026-12-21')[0].seriennr === 'B1' && N.ringlisteVor(an, '2026-12-23')[0].seriennr === 'C1', 'Ringliste vor Beginn', N.ringlisteVor(an, '2026-12-10'));
+  t(N.ringlisteVor({ tn_1: tA }, 'x')[0].seriennr === 'A1' && N.ringlisteVor(null, '').length === 0, 'Ringliste je Ring, ohne Anlage leer');
+}
 console.log(`neuerkennung: ${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);

@@ -306,14 +306,14 @@ async function ueSteuerungEntwurf(g, vorher) {
   for (const n of ab.neu) { f[`el_steuer_${n.id}`] = n; const z = ueZuordnung(n, entwurfGruppen(p, a).map(x => x.mg)); if (z) f['el_sm_' + uid()] = z; }
   if (await ueEntfernenFragen(ab, S_)) {
     for (const id of ab.weg) { const x = S_.find(y => y.id === id); f[`el_steuer_${id}`] = { ...ohneMarken(x), ...(x.bestand ? { ersetzt: true } : {}), weg: true }; }
-    for (const y of ab.aendern) { const x = S_.find(z => z.id === y.id); f[`el_steuer_${y.id}`] = { ...ohneMarken(y), ...(x?.bestand ? { ersetzt: true } : {}) }; }
+    for (const y of ab.aendern) { const x = S_.find(z => z.id === y.id); if (x?.bestand) f[UF.feldName('steuer', y.id)] = true; f[`el_steuer_${y.id}`] = { ...ohneMarken(y), ...(x?.bestand ? { ersetzt: true } : {}) }; }
   }
   if (Object.keys(f).length) speichere('pruefung', PID, f);
 }
 /** 3.4 B4: ÜE-Steuerungen im Entwurf zusammenführen; Zuordnungen der Steuermatrix zeigen danach auf die gemeinsame Gruppe */
 A.ueZusammen = async () => {
   const p = hol(PID), a = hol(p.anlage), S_ = listeEntwurf(p, 'steuer', a).filter(x => !x.entfernen), ids = await ueZusammenDialog(S_); if (!ids) return;
-  const G = ids.map(id => S_.find(x => x.id === id)), Z = SG.ueZusammenfuehren(G.map(ohneMarken)), f = { [`el_steuer_${Z.id}`]: { ...Z, ...(G[0].bestand ? { ersetzt: true } : {}) } };
+  const G = ids.map(id => S_.find(x => x.id === id)), Z = SG.ueZusammenfuehren(G.map(ohneMarken)), f = { [`el_steuer_${Z.id}`]: { ...Z, ...(G[0].bestand ? { ersetzt: true } : {}) }, ...(G[0].bestand ? { [UF.feldName('steuer', Z.id)]: true } : {}) };
   for (const x of G.slice(1)) f[`el_steuer_${x.id}`] = { ...ohneMarken(x), ...(x.bestand ? { ersetzt: true } : {}), weg: true };
   for (const z of SMU.zuordnungenVon(a, p)) if ((z.steuer || []).some(s => ids.slice(1).includes(s))) { const { id, entwurf, ...r } = z; f['el_sm_' + id] = { ...r, steuer: [...new Set(z.steuer.map(s => ids.includes(s) ? Z.id : s))] }; }
   speichere('pruefung', PID, f); UI.neuZeichnen();

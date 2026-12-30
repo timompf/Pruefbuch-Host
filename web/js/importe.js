@@ -440,8 +440,8 @@ function auswahl(d, P) {
  *  Gruppen mit Haken „als neu holen“ (wahl) → { neuHier, unklar, je: { mg: { neu, rest, unklar } }, wahl }. Die Anlagenänderung prüft keine Melder: dort bleibt alles Bestand. */
 function neuesIm(d, P, zeilen, wahl) {
   const p = hol(d._pid), a = hol(d._aid), je = {}; if (p.art === F.AENDERUNG) return { neuHier: new Set(), unklar: new Set(), je, wahl: new Set() };
-  const w = ENT.entwurfMitBestand(p, a?.gruppen), { neu, unklar } = NE.einstufen(w, zeilen, { einz: !!P.einz, beginn: p.datum, sn: NE.seriennummern(P.teilnehmer),
-    snAlt: NE.seriennummern([...(a?.teilnehmer || []), ...Object.entries(a || {}).filter(([k, v]) => k.startsWith('tn_') && Array.isArray(v)).flatMap(([, v]) => v)]), dazu: NE.seitBeginn(a, NE.auftragsBeginn(hol(p.auftrag), p)).melder });
+  const seit = NE.auftragsBeginn(hol(p.auftrag), p), w = ENT.entwurfMitBestand(p, a?.gruppen), { neu, unklar } = NE.einstufen(w, zeilen, { einz: !!P.einz, beginn: p.datum, sn: NE.seriennummern(P.teilnehmer),
+    snAlt: NE.seriennummern(NE.ringlisteVor(a, seit)), dazu: NE.seitBeginn(a, seit).melder });
   const neuHier = new Set(neu), rest = [];
   for (const z of zeilen) {
     const k = ENT.schluessel(z.mg, z.nr), m = w.gruppen[String(+z.mg)]?.melder[String(+z.nr)]; if (!m || (m.status !== 'bestand' && m.status !== 'entfaellt')) continue;
@@ -452,8 +452,10 @@ function neuesIm(d, P, zeilen, wahl) {
   for (const [mg, k] of rest) if (wahl.has(mg)) neuHier.add(k);
   return { neuHier, unklar, je, wahl };
 }
+/** Ab wann ein als neu erkannter Melder neu ist: erster Tag des Vorgangs, sonst verfielen Auslösungen von vor dem Import */
+const beginnTag = p => [...(p.tage || []), p.datum].filter(Boolean).map(String).sort()[0] || jetztIso();
 /** Vorgaben für importAbgleichen aus der Auswahl – dieselben für Vorschau und Übernahme */
-const abgleichWahl = (d, P, W) => ({ ausgenommen: [...W.aus], ersetzen: W.ersetzen, neuHier: W.neuHier, als: hol(d._pid).art === 'Meldertausch' ? 'getauscht' : 'neu', ts: jetztIso(), einz: !!P.einz });
+const abgleichWahl = (d, P, W) => ({ ausgenommen: [...W.aus], ersetzen: W.ersetzen, neuHier: W.neuHier, als: hol(d._pid).art === 'Meldertausch' ? 'getauscht' : 'neu', ts: beginnTag(hol(d._pid)), einz: !!P.einz });
 /** Zahlen des Abgleichs: Neues an bekannter Stelle heißt im Meldertausch „getauscht“ */
 const abgleichZahlen = (d, r) => { const mt = hol(d._pid).art === 'Meldertausch', e = r.ersetzt.length; return [[r.bestand.length, 'Bestand'], [r.neu.length - (mt ? e : 0), 'neu', !mt && e ? `davon ${e} an bekannter Stelle` : ''], ...(mt && e ? [[e, 'getauscht']] : []), [r.entfaellt.length, 'entfällt']]; };
 /** Vorschlag aus einem Import (Liste 14.12.2026, E4; Abschluss E6): Steuergruppen aus Steuerungen/Signalgebern und Geräte aus Steckplätzen/Akkus.
