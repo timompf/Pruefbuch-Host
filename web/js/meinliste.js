@@ -5,6 +5,7 @@
 // Priorität ist das vorhandene Auftragsfeld `prioritaet` ('', 'Niedrig', 'Mittel', 'Hoch'). `pausiert === true` am Vorgang ist das gemeinsame Team-Feld.
 
 import { letzterTag } from './terminarten.js';
+import { arbeitenVon } from './arbeiten.js';
 import { alle as zugewiesene, terminTechniker } from './zuweisung.js';      // alle Techniker des Auftrags und seiner Anlagen (29.12.2026)
 const TAGE = 7, WARTUNG_TAGE = 30, MAX_TERMINE = 10, MAX_OFFEN = 5;
 const PRIO_RANG = { Hoch: 0, Mittel: 1 };
@@ -43,13 +44,14 @@ export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName
   const kundeNameVonAuftrag = au => { const n = au.kunde && kundeName && kundeName(au.kunde); if (n) return n; const a = A.get(au.anlage) || (Array.isArray(au.anlagen) ? au.anlagen.map(i => A.get(i)).find(Boolean) : null); const k = kundeAn(a); return k ? k.name : ''; };
 
   const meineAn = anlagen.filter(a => mein(istMein, a.techniker));
-  const meinTermin = t => mein(istMein, terminTechniker(t, alleAuftraege.get(t.auftrag)));      // ohne eigenen Eintrag: die Zugewiesenen des Auftrags
+  const meinTermin = t => mein(istMein, terminTechniker(t, id => alleAuftraege.get(id)));      // ohne eigenen Eintrag: die Zugewiesenen seiner Aufträge
   const termine = liste(daten, 'termin').filter(t => meinTermin(t) && t.datum && letzterTag(t) >= heute && !t.erledigt)      // mehrtägig: bis zum letzten Tag
     .sort((x, y) => String(x.datum).localeCompare(y.datum) || String(x.zeit || '').localeCompare(String(y.zeit || ''))).slice(0, MAX_TERMINE);
 
   // vergangen, aber nicht erledigt (27.12.2026): die neuesten MAX_OFFEN. Eigene Termine (Besprechung, Urlaub) kennen kein „erledigt“; Termine beendeter Vorgänge und Aufträge zählen nicht
   const AUF = new Map(liste(daten, 'auftrag').map(x => [x.id, x])), VGA = new Map([...liste(daten, 'einsatz'), ...liste(daten, 'pruefung')].map(x => [x.id, x]));
-  const beendet = t => { const au = AUF.get(t.auftrag), v = VGA.get(t.vorgang); return !!(au && (auftragFertig || fertig)(au)) || !!(v && ['abgeschlossen', 'abgebrochen'].includes(v.status)); };
+  const fertigA = x => { const au = AUF.get(x.auftrag), v = VGA.get(x.vorgang); return !!(au && (auftragFertig || fertig)(au)) || !!(v && ['abgeschlossen', 'abgebrochen'].includes(v.status)); };
+  const beendet = t => { const O = arbeitenVon(t).filter(x => !x.erledigt); return O.length > 0 && O.every(fertigA); };      // nur, wenn jede offene Arbeit zu etwas Beendetem gehört
   const termineOffen = liste(daten, 'termin').filter(t => meinTermin(t) && t.datum && letzterTag(t) < heute && !t.erledigt && (t.anlage || t.auftrag) && !beendet(t))
     .sort((x, y) => String(y.datum).localeCompare(x.datum)).slice(0, MAX_OFFEN).reverse();
 

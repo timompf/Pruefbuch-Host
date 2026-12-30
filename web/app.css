@@ -1803,8 +1803,13 @@ table.karten td:has(>textarea.wachs){grid-column:1/-1}
 @media (min-width:701px) and (max-width:820px) and (min-height:481px){.kopf nav{flex-wrap:wrap;overflow:visible}.kopf nav a{padding:8px 6px}}
 /* ---- Termin-Fenster: Arten, Zeit mit Tagesplan, Folgetermine (30.12.2026, terminzeit.js) ---- */
 .opt{font-weight:400;font-size:.8rem;color:var(--mut)}
-.raster>.tz-arten{align-self:start}.tz-arten{display:grid;gap:8px;justify-items:start}.tz-arten>.feld,.tz-art{width:100%}.tz-art{display:flex;gap:8px;align-items:end}.tz-art[hidden]{display:none}.tz-art .feld{flex:1}
-.tz-titel{margin:16px 0 4px}.raster.tz-zeit{grid-template-columns:repeat(2,minmax(0,1.2fr)) repeat(2,minmax(0,1fr))}.tz-zeit input{min-width:0}.tz-ende{margin-top:14px}.tz-plan>:first-child{margin-top:8px}.tz-plan p{margin:6px 0}.tz-plan{container-type:inline-size}.tz-az+.tz-hin{margin-top:8px}.tz-uhr{white-space:nowrap}
+/* Termin-Fenster (30.12.2026): Wo, Was wird gemacht, Wer und wann; je Arbeit eine Karte */
+.tf>section{margin:0 0 18px}.tf h3{margin:0 0 6px}.tf .tz-kopf{margin:0 0 2px}.tf-anlagen{margin:10px 0 0;display:grid;gap:4px;justify-items:start}.tf-anlagen legend{padding:0 4px}.tf-anlagen .check{min-height:32px;margin:0}
+.tf-karten{display:grid;gap:12px;margin-bottom:10px}.tf-karte{border:1px solid var(--linie);border-radius:8px;padding:10px 12px 12px}.tf-karte.allein{border:0;padding:0}.tf-karte .raster{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tf-kopf{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}.tf-erledigt{margin:8px 0 0}.tf-fremd p{margin:0}
+.tf-dazu{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin:10px 0 0;padding:8px 12px;border-radius:8px;background:var(--blau-h)}.tf-dazu span{min-width:0}
+.ta{display:block}.ta.erledigt{text-decoration:line-through}
+.tz-titel{margin:16px 0 4px}.raster.tz-zeit{grid-template-columns:repeat(3,minmax(0,1fr))}.tz-zeit input{min-width:0}.tz-ende{margin-top:14px}.tz-plan>:first-child{margin-top:8px}.tz-plan p{margin:6px 0}.tz-plan{container-type:inline-size}.tz-az+.tz-hin{margin-top:8px}.tz-uhr{white-space:nowrap}
 .tz-kopf h3{margin:6px 0 0}.tz-kopf{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:10px 0 6px}.umschalter>.b.aktiv{background:var(--akzent-h);border-color:var(--akzent);color:var(--akzent);font-weight:600}
 .tz-tage,.tz-folge{list-style:none;margin:0 0 8px;padding:0}.tz-tage,.tz-folge:not(:empty){border-top:1px solid var(--linie)}
 .tz-tage>li{display:grid;grid-template-columns:minmax(7rem,1fr) 7.4rem auto 7.4rem 44px;align-items:center;gap:4px 8px;min-height:46px;padding:3px 0;border-bottom:1px solid var(--linie)}
@@ -1813,11 +1818,11 @@ table.karten td:has(>textarea.wachs){grid-column:1/-1}
 .tz-hin{display:grid;gap:2px;font-size:.9rem}.tz-hin:empty{display:none}.tz-tage .tz-hin{grid-column:1/-1;padding:0 0 4px 28px}
 .tz-folge>li{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;padding:8px 0 10px;border-bottom:1px solid var(--linie)}.tz-folge .tz-zeit{grid-column:1/-1}
 .tz-gruppe{margin:0 0 8px;padding-left:1.4rem}.tz-gruppe [aria-current]{font-weight:600}
-@media (max-width:700px),(max-width:960px) and (max-height:480px){.tz-artplus,.tz-folgeplus,.tz-folgeweg,.tz-artweg,.tz-az,.tz-zurueck,.tz-kopf .b{min-height:44px;min-width:44px}.tz-plan summary{min-height:44px;align-content:center}}
-@media (max-width:700px){.raster.tz-zeit{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:700px),(max-width:960px) and (max-height:480px){#te-mehr,.tf-weg,.tf-dazu .b,.tf-anlagen .check,.tf-erledigt,.tz-folgeplus,.tz-folgeweg,.tz-az,.tz-zurueck,.tz-kopf .b{min-height:44px;min-width:44px}.tz-plan summary{min-height:44px;align-content:center}}
+@media (max-width:700px){.raster.tz-zeit{grid-template-columns:repeat(2,minmax(0,1fr))}.tz-zeit>.zuw{grid-column:1/-1}.tf-karte .raster{grid-template-columns:minmax(0,1fr)}
   .tz-tage>li{grid-template-columns:7.1rem minmax(0,1fr) auto minmax(0,1fr) 44px;gap:4px 6px;min-height:52px}.tz-tage .tz-hin{padding-left:0}
   .tz-tage input[type=time]{min-height:44px;padding-inline:4px;text-align:center}.tz-tage input[type=time]::-webkit-calendar-picker-indicator{display:none}}
 /* schmales Fenster oder große Schrift: Tag in der ersten, Uhrzeiten in der zweiten Zeile */
 @container (max-width:20.5rem){.tz-tage>li{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 44px}.tz-tage>li>.check{grid-column:1/-1}.tz-tage>li>.check:has(+.grund){grid-column:1/3}.tz-tage>li>.grund{grid-column:3/-1;text-align:right}}
-.raster.raster>.tz-arten.tz-arten,.raster.raster>.zuw.ohne-haupt{align-self:start;align-content:start}
+.raster.raster>.zuw.ohne-haupt{align-self:start;align-content:start}
 .zuw.ohne-haupt>span{margin-bottom:-3px}

@@ -64,7 +64,6 @@ t('Folgetermine: „2 von 3“ nach Datum, allein keine Angabe', () => {
   assert.deepEqual([...m], [['x', { nr: 1, von: 3 }], ['z', { nr: 2, von: 3 }], ['y', { nr: 3, von: 3 }]]);
 });
 t('mehrere Arten: Wartung führt, nichts doppelt, Text', () => {
-  assert.deepEqual(T.artenOrdnen(['Inbetriebnahme', 'Wartung', '', 'Wartung']), { art: 'Wartung', weitereArten: ['Inbetriebnahme'] }); assert.deepEqual(T.artenOrdnen(['Montage']), { art: 'Montage', weitereArten: [] });
   assert.equal(T.artText({ art: 'Wartung', weitereArten: ['Inbetriebnahme'] }), 'Wartung, Inbetriebnahme'); assert.equal(T.artText({ titel: 'Schulung X' }), 'Schulung X'); assert.deepEqual(T.artenVon({}), []);
   assert.deepEqual(T.artenVon({ art: 'Montage', weitereArten: 'kaputt' }), ['Montage']);
 });

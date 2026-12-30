@@ -44,7 +44,9 @@ t(Z.meineAnlage(au, [s('Eva Elektro')], s) === 'a-2' && Z.meineAnlage(au, [s('To
 // Techniker eines Termins im Auftrag (30.12.2026)
 const auT = { techniker: ['Ada Admin', 'Bob Bau'], hauptzustaendig: '', anlagen: ['a1', 'a2'], at_a2: { anlage: 'a2', techniker: ['Eva Elektro', 'Tom Tech'], haupt: 'Tom Tech' } };
 t(gl(Z.fuerTermin(auT, 'a1'), ['Ada Admin', 'Bob Bau']) && gl(Z.fuerTermin(auT, 'a2'), ['Tom Tech', 'Eva Elektro']) && gl(Z.fuerTermin(null, 'a1'), []), 'Termin: Zugewiesene der Anlage, sonst die des Auftrags', Z.fuerTermin(auT, 'a2'));
-t(gl(Z.terminTechniker({ techniker: 'Eva Elektro', anlage: 'a1' }, auT), ['Eva Elektro']) && gl(Z.terminTechniker({ techniker: '', anlage: 'a2' }, auT), ['Tom Tech', 'Eva Elektro']) && gl(Z.terminTechniker({ techniker: '' }, null), []), 'ohne Eintrag gilt die Zuweisung des Auftrags');
+const hA = id => ({ au1: auT, au2: { techniker: ['Uwe Unter'] } })[id];
+t(gl(Z.terminTechniker({ techniker: 'Eva Elektro', anlage: 'a1', auftrag: 'au1' }, hA), ['Eva Elektro']) && gl(Z.terminTechniker({ techniker: '', anlage: 'a2', auftrag: 'au1' }, hA), ['Tom Tech', 'Eva Elektro']) && gl(Z.terminTechniker({ techniker: '', auftrag: 'fehlt' }, hA), []), 'ohne Eintrag gilt die Zuweisung des Auftrags');
+t(gl(Z.terminTechniker({ anlagen: ['a1', 'a2'], vk_a: { id: 'a', pos: 0, art: 'Montage', anlagen: ['a2'], auftrag: 'au1' }, vk_b: { id: 'b', pos: 1, art: 'Lieferung', anlagen: [], auftrag: 'au2' }, vk_c: { id: 'c', pos: 2, art: 'Wartung', anlagen: ['a1'] } }, hA), ['Tom Tech', 'Eva Elektro', 'Uwe Unter']), 'Zugewiesene aller verknüpften Aufträge');
 const N = (T, alt, neu) => Z.nachZuweisung(T, alt, neu);
 t(gl(N('Ada Admin', ['Ada Admin'], ['Bob Bau']), 'Bob Bau') && gl(N(['Bob Bau', 'Ada Admin'], ['Ada Admin', 'Bob Bau'], ['Bob Bau', 'Eva Elektro', 'Tom Tech']), ['Bob Bau', 'Eva Elektro', 'Tom Tech']), 'Wechsel: Termin mit allen Zugewiesenen folgt der neuen Zuweisung');
 t(gl(N('Ada Admin', ['Ada Admin', 'Bob Bau'], ['Bob Bau']), 'Bob Bau') && gl(N(['Ada Admin', 'Eva Elektro'], ['Ada Admin', 'Bob Bau'], ['Bob Bau']), 'Eva Elektro'), 'entfernter Techniker fällt aus dem Termin; bleibt keiner, gilt die neue Zuweisung');

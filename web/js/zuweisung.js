@@ -1,7 +1,9 @@
 // BMA Servicebuch – Zuweisung der Techniker (29.12.2026): mehrere je Auftrag, bei mehreren Anlagen auch je Anlage, dazu ein Hauptzuständiger,
-// der Stunden und Material als verbucht (nachgewiesen) kennzeichnet. Rein, ohne Imports. Gleiche Regeln in server.py (auftrag_namen, haupt_namen, verbuchen_pruefen).
+// der Stunden und Material als verbucht (nachgewiesen) kennzeichnet. Rein, Import nur aus dem reinen Modul arbeiten.js. Gleiche Regeln in server.py (auftrag_namen, haupt_namen, verbuchen_pruefen).
 //   Auftrag: techniker (Text bei einem, Liste bei mehreren), hauptzustaendig (Name), at_<Anlage> = { anlage, techniker: [], haupt }
 //   Buchung: anlage; ohneAnlage = gilt dem ganzen Auftrag (anlage bleibt wegen der Sichtbarkeit gesetzt)
+
+import { arbeitenVon } from './arbeiten.js';
 
 /** true: Projektleiter und Administrator kennzeichnen auch dann, wenn ein anderer hauptzuständig ist (wie HAUPT_VERTRETUNG in server.py) */
 export const HAUPT_VERTRETUNG = false;
@@ -48,8 +50,10 @@ export function fuerTermin(au, aid = '') {
   const z = aid ? fuerAnlage(au, aid) : { techniker: [], haupt: '' }, A = namen([z.haupt, ...z.techniker]);
   return A.length ? A : namen([au?.hauptzustaendig, au?.techniker].flat());
 }
-/** Techniker, in deren Kalender der Termin steht: die eingetragenen, ohne Eintrag die Zugewiesenen seines Auftrags */
-export const terminTechniker = (t, au) => { const L = namen(t?.techniker); return L.length || !au ? L : fuerTermin(au, t?.anlage); };
+/** Zugewiesene aller Arbeiten eines Termins (30.12.2026): je Arbeit die ihres Auftrags an ihren Anlagen. holA(id) → Auftrag */
+export const zugewieseneVon = (arbeiten, holA) => namen(arbeiten.flatMap(a => { const au = a.auftrag && holA(a.auftrag); return au ? (a.anlagen.length ? a.anlagen : ['']).flatMap(x => fuerTermin(au, x)) : []; }));
+/** Techniker, in deren Kalender der Termin steht: die eingetragenen, ohne Eintrag die Zugewiesenen seiner Aufträge */
+export const terminTechniker = (t, holA) => { const L = namen(t?.techniker); return L.length ? L : zugewieseneVon(arbeitenVon(t), holA); };
 /** Zuweisung geändert (alt → neu, je fuerTermin): neue Techniker eines Termins in Speicherform oder null = bleibt.
  *  Standen alle bisher Zugewiesenen darin, folgt er der neuen Zuweisung; sonst fallen nur die Entfernten heraus. */
 export function nachZuweisung(techniker, alt, neu) {

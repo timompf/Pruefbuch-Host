@@ -6,6 +6,7 @@ import { inZukunft, mangelWiderspruch } from './angaben.js';
 import * as PERG from './pruefergebnis.js';
 import * as RF from './reihenfolge.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
+import * as AR from './arbeiten.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import * as NU from './notizenui.js';
@@ -60,7 +61,7 @@ export async function pruefungStarten(aid, art) {
   if (!arten.length) { toast(F.startText('wartung', a), 'fehler'); return; }
   const nurAuftrag = arten.map(x => F.startAuswahl(F.PRUEF_TAET[x] || 'wartung', a)).find(x => x.pflicht);      // nur zugewiesen: die Prüfung gehört in den zugewiesenen Auftrag
   const jj = new Date().getFullYear(), qj = quartalVon(heute());
-  const termin = liste('termin', t => t.anlage === aid && !t.erledigt && F.terminMitQuartal(t.art) && +t.jahr === jj).sort((x, y) => Math.abs(x.quartal - qj) - Math.abs(y.quartal - qj))[0];
+  const termin = F.terminTeile({ anlage: aid, pruefung: true }).filter(t => !t.erledigt && +t.jahr === jj).sort((x, y) => Math.abs(x.quartal - qj) - Math.abs(y.quartal - qj))[0];
   const w = { art: arten.includes('Wartung') ? 'Wartung' : arten[0], jahr: String(jj), quartal: String(termin?.quartal || qj), datum: heute(), techniker: S.benutzer.name };
   const ok = await dialog('Prüfung starten', `${anleitungLink('bedienung-wartung')}<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['art', 'Art', 'wahl', { werte: arten, pflicht: true }],
     ['jahr', 'Vertragsjahr', 'wahl', { werte: [jj - 1, jj, jj + 1].map(String), pflicht: true }], ['quartal', 'Quartal dieser Arbeit', 'wahl', { werte: ['1', '2', '3', '4'], pflicht: true }],
@@ -653,8 +654,10 @@ A.prAbschliessen = async () => {
   const did = await pruefprotokollAblegen(p.id, { notiz: inRev(p) ? 'Revision der Prüfung' : '' });
   termineErledigen('vorgang', p.id);
   vorgangBeenden('pruefung', p.id); vorgangAlleBeenden('pruefung', p.id); internerAuftragFertig(p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C), bei eigenständiger Prüfung auch fremde offene
-  if (p.termin && hol(p.termin) && !hol(p.termin).weitereArten?.length) speichere('termin', p.termin, { erledigt: true });
-  for (const t of F.quartalsTermine(a.id, p.jahr, p.quartal)) speichere('termin', t.id, { erledigt: true });
+  // nur die Wartung bzw. Inspektion dieser Anlage; andere Arbeiten desselben Termins bleiben offen (30.12.2026)
+  const abhaken = (t, w) => { const f = AR.erledigen(t, w); if (Object.keys(f).length) speichere('termin', t.id, f); };
+  if (p.termin && hol(p.termin)) abhaken(hol(p.termin), { anlage: a.id, pruefung: true });
+  for (const t of F.quartalsTermine(a.id, p.jahr, p.quartal)) abhaken(t, { ids: F.quartalsArbeiten(t, a.id, p.jahr, p.quartal).map(x => x.id) });
   toast('Prüfung abgeschlossen.' + (neu.length ? ` ${mehrzahl(neu.length, 'Mangel', 'Mängel')} angelegt.` : ''));
   UI.neuZeichnen();
   if (did) await (await import('./dokumenteditor.js')).unterschreiben(did);   // Unterschriftsfrage; später nachholbar

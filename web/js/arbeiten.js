@@ -18,8 +18,8 @@ export function arbeitenVon(t) {
     .sort((x, y) => x.pos - y.pos || (x.id < y.id ? -1 : 1));
 }
 export const auftraegeVon = t => texte(arbeitenVon(t).map(a => a.auftrag));
-const passt = (a, w) => !a.fremd && (!w.auftrag || a.auftrag === w.auftrag) && (!w.vorgang || a.vorgang === w.vorgang) && (!w.anlage || a.anlagen.includes(w.anlage)) && (!w.pruefung || PRUEFUNG.test(a.art));
-/** Arbeiten zu { auftrag, vorgang, anlage }; pruefung: nur Wartung und Inspektion */
+const passt = (a, w) => !a.fremd && (!w.auftrag || a.auftrag === w.auftrag) && (!w.vorgang || a.vorgang === w.vorgang) && (!w.anlage || a.anlagen.includes(w.anlage)) && (!w.pruefung || PRUEFUNG.test(a.art)) && (!w.ids || w.ids.includes(a.id));
+/** Arbeiten zu { auftrag, vorgang, anlage }; pruefung: nur Wartung und Inspektion; ids: nur diese Kennungen */
 export const arbeitenFuer = (t, w) => arbeitenVon(t).filter(a => passt(a, w));
 const feld = a => (a.fremd ? null : { id: a.id, pos: a.pos, art: a.art, anlagen: a.alle ? [] : a.anlagen, auftrag: a.auftrag || '', vorgang: a.vorgang || '', jahr: a.jahr || '', quartal: a.quartal || '', erledigt: !!a.erledigt });
 const abbild = (arbeiten, AN) => {
@@ -61,6 +61,12 @@ export function umhaengen(t, von, nach = '') {
   const L = arbeitenVon(t); if (!L.some(a => a.auftrag === von)) return {};
   if (!eintraege(t).length) return { auftrag: nach, ...(nach ? {} : { vorgang: '' }) };
   return felderAus(t, { arbeiten: L.map(a => (a.auftrag === von ? { ...a, auftrag: nach, vorgang: nach ? a.vorgang : '' } : a)) });
+}
+/** Felder der passenden Arbeiten ändern, z. B. { vorgang: '' }; Bestand mit einer Arbeit behält seine Form */
+export function aendern(t, w, felder) {
+  const L = arbeitenVon(t); if (!L.some(a => passt(a, w))) return {};
+  if (!eintraege(t).length) return felder;
+  return felderAus(t, { arbeiten: L.map(a => (passt(a, w) ? { ...a, ...felder } : a)) });
 }
 /** Anlage fällt weg → Speicherfelder; null = der Termin hätte keine Anlage mehr */
 export function ohneAnlage(t, aid) {

@@ -20,6 +20,7 @@ import { kontaktFunktion } from './stamm.js';
 import * as AB from './auftragsbuch.js';
 import * as TE from './termine.js';
 import { kommende, terminKurz } from './terminzeit.js';
+import { arbeitenVon } from './arbeiten.js';
 import * as PE from './planeditor.js';
 import * as OZ from './ohnezuweisung.js';
 import * as PT from './phasenteile.js';
@@ -316,7 +317,7 @@ function uebersicht(c, au, P, AB) {
   // Stufe 1 der Auftragskette: Auftrag ändern und Schritte anlegen darf, wer „Aufträge anlegen und ändern“ darf (das Büro); interne Aufträge bleiben für alle bearbeitbar
   const ed = F.darf(1) && (F.darfTaetig('auftraege') || !!au.intern), k = F.auftragskundeVon(au), AL_ = F.auftragAnlagen(au).map(hol).filter(Boolean);
   const OB = [...new Set(AL_.map(a => a.objekt).filter(Boolean))].map(hol).filter(Boolean), KZ = kennzahlenVon(au, P), h = heute(), basis = `#/auftrag/${esc(au.id)}`;
-  const T = kommende(t => t.auftrag === au.id);
+  const T = kommende({ auftrag: au.id });
   const AU = listeVon('aufgabe', 'auftrag', au.id, x => !x.erledigt), ANI = F.auftragAnlagen(au), mitAnlage = ANI.length > 1 || P.some(p => p.anlage && !ANI.includes(p.anlage)), KE = ketteVon(au, P);
   const OB_ = listeVon('buchung', 'auftrag', au.id, b => b.nachweis !== 'nachgewiesen'), nSt = OB_.filter(b => b.typ === 'stunde').length, nMa = OB_.length - nSt;
   const MO = liste('mangel', m => F.istOffen(m) && F.mangelSichtbar(m)), jetzt = F.auftragFertig(au) || K.istGemeldet(au) ? null : HE.aktuellerSchritt(KE);
@@ -326,7 +327,7 @@ function uebersicht(c, au, P, AB) {
   // Zeile je Schritt der Kette – auch Arbeiten, Dokumentation und Abschluss
   const zeile = s => {
     const p = s.vorgang && s.stand !== 'fehlt' ? P.find(x => x.id === s.vorgang) : null, sch = au['sch_' + s.id] || {}, an = hol(p ? p.anlage : sch.anlage || (OHNE.includes(s.art) ? '' : au.anlage));
-    const t = p ? T.find(x => x.vorgang === p.id) : s.art === 'arbeiten' ? T.find(x => !x.vorgang) : null, nA = p ? AU.filter(x => x.vorgang === p.id).length : s.art === 'arbeiten' ? AU.filter(x => !x.vorgang).length : 0;
+    const t = p ? T.find(x => arbeitenVon(x).some(y => y.vorgang === p.id)) : s.art === 'arbeiten' ? T.find(x => arbeitenVon(x).some(y => !y.vorgang)) : null, nA = p ? AU.filter(x => x.vorgang === p.id).length : s.art === 'arbeiten' ? AU.filter(x => !x.vorgang).length : 0;
     const nM = p ? MO.filter(m => m.vorgang === p.id || m.pruefung === p.id).length : 0, nN = s.art === 'arbeiten' ? OB_.length : 0, nP = s.art === 'abschluss' && !F.auftragFertig(au) ? AA.prueflisteVon(au, KE, P).filter(x => !x.ok).length : 0;
     const offen = [nA ? MZ(nA, 'Aufgabe', 'Aufgaben') : '', nM ? `<span class="fehler">${MZ(nM, 'Mangel', 'Mängel')}</span>` : '', nN ? MZ(nN, 'Nachweis', 'Nachweise') : '', nP ? MZ(nP, 'Punkt', 'Punkte') : ''].filter(Boolean).join(' · '), datum = t ? esc(terminKurz(t)) : p?.datum ? de(p.datum) : '';
     return `<tr data-schritt="${esc(s.id)}" data-anlage="${esc(an?.id || '')}"${jetzt && s.id === jetzt.id ? ' class="jetzt"' : ''}><td><a href="${basis}/${esc(AN.schrittZiel(s))}"${p ? ` data-vg="${esc(p.id)}"` : ''}>${esc(s.name)}</a>${p?.titel && ![s.name, PH.PHASENARTEN[p.art]].includes(p.titel) ? ` <small class="mut">${esc(p.titel)}</small>` : ''}</td>${mitAnlage ? `<td class="${an ? '' : 'leerwert'}">${an ? esc(F.anlageTitel(an, true)) : '–'}</td>` : ''}<td>${schrittMarke(s, p)}</td><td class="${datum ? '' : 'leerwert'}">${datum || '–'}</td><td class="${offen ? '' : 'leerwert'}">${offen || '–'}</td></tr>`;

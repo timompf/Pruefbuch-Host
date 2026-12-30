@@ -1,7 +1,6 @@
 // BMA Servicebuch – Start, Anmeldung, Navigation, Übersicht (Wartungsverzeichnis), Kunden/Objekte/Anlagen, Termine, Vorgänge (Aufträge und Einsätze)
-import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen, eingabenSichern, eingabenHerstellen, designVomKonto, bestaetigen, optMarke } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen, eingabenSichern, eingabenHerstellen, designVomKonto, bestaetigen, optMarke } from './kern.js';
 import * as AG from './angaben.js';
-import { technikerFeld, technikerLesen } from './zuweisungui.js';
 import * as SP from './speicher.js';
 import { chipZustand, chipEingang } from './chipstand.js';
 import { herkunftLesen } from './rahmen.js';
@@ -10,11 +9,12 @@ import { kundeAnsicht } from './kunde.js';
 import { beschriften } from './karten.js';      // Listen am Handy als Karten (seit 1.5.3)
 import './wischen.js';     // Reiterwechsel per Wischen (seit 1.5.3)
 import './tasten.js';      // Tasten zum Reiterwechsel unten (seit 1.5.5)
-import { S, hol, liste, speichere, loesche, api, beobachte } from './speicher.js';
+import { S, hol, liste, speichere, api, beobachte } from './speicher.js';
 import { suchwort, tippen, ZEILEN, mehrZeilen, neueZahl } from './suche.js';
 import { istDringend } from './meinliste.js';
-import { letzterTag, artText } from './terminarten.js';
-import { terminTeil, terminSpeichern, terminZeitHtml, terminKurz, kommende, folgen, folgeMarke } from './terminzeit.js';
+import { letzterTag } from './terminarten.js';
+import { terminZeitHtml, terminKurz, terminOrt, arbeitenHtml, kommende, folgen, folgeMarke } from './terminzeit.js';
+import { arbeitenVon, anlagenVon } from './arbeiten.js';
 import * as F from './fach.js';
 import * as ZW from './zuweisung.js';
 import { ungespeichert, verlassenFragen } from './ungespeichert.js';
@@ -54,7 +54,7 @@ import { wikiAnsicht, wikiLaden, anleitungLink } from './wiki.js';
 import { qrOeffnen } from './qr.js';
 import { mitZertifikat as zertifikatFragen } from './koppeln.js';
 import { statistikAnsicht, trifft, mitEhemaligen, auswahlText } from './statistikseite.js';
-import { listenAnsicht, kalenderAnsicht, eigenerTermin, berichtWaehlen } from './listen.js';
+import { listenAnsicht, kalenderAnsicht, berichtWaehlen } from './listen.js';
 import { intervallVon } from './kundenplan.js';
 import { vorgangBeenden } from './vorortui.js';
 import { meinBereichAnsicht, ketteHtml } from './meinbereich.js';
@@ -650,41 +650,11 @@ A.ueLegende = () => { UE.leg = !UE.leg; uebersicht(listenOrt()); };
 A.ueOhneVertrag = () => { UE.filter = 'ohnevertrag'; ueNeu(); };      // Teil E (E3): ausgeblendete Treffer mit einem Tipp zeigen, die Suche bleibt stehen
 A.ueSort = el => { UE.sort = el.value; ueNeu(); };
 
-// ---------------------------------------------------------------- Termin planen
-/** Felder nach der Art: mit Wartung/Inspektion Jahr und Quartal (Datum freiwillig), alles andere nur mit Datum (Pflicht) */
-function terminFelder(d, T) {
-  const stellen = () => {
-    const mitQ = T.arten(d).some(F.terminMitQuartal);
-    for (const k of ['jahr', 'quartal']) { const f = $('#f-' + k, d); f.required = mitQ; f.closest('label').hidden = !mitQ; }
-  };
-  T.start(d); d.addEventListener('change', stellen); d.addEventListener('tz-arten', stellen); stellen();
-}
-/** Techniker ist freiwillig, wenn man Termine für alle planen darf */
-const technikerTeil = w => technikerFeld(w.techniker, { id: 'f-techniker', werte: F.techniker(), pflicht: !F.darfTermin({ techniker: '' }) });
-export async function terminDialog(aid, t = null, datum = '') {
-  const a = hol(aid), jj = new Date().getFullYear();
-  const w = t || (datum ? { jahr: jahrVon(datum), quartal: quartalVon(datum), datum, art: 'Wartung', techniker: a.techniker || S.benutzer.name } : { jahr: UE.jahr, quartal: quartalVon(heute()), art: 'Wartung', techniker: a.techniker || S.benutzer.name });
-  const T = terminTeil('f-', w, { t, datumPflicht: L => !L.some(F.terminMitQuartal) });
-  const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin planen', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${T.artHtml}${technikerTeil(w)}${felder([
-    ['jahr', 'Jahr', 'wahl', { werte: [jj - 1, jj, jj + 1, jj + 2].map(String), pflicht: true }],
-    ['quartal', 'Quartal (manuell wählbar)', 'wahl', { werte: [['1', 'Q1'], ['2', 'Q2'], ['3', 'Q3'], ['4', 'Q4']], pflicht: true }],
-    ], { ...w, jahr: String(w.jahr || jahrVon(w.datum)), quartal: String(w.quartal || quartalVon(w.datum || heute())) })}</div>${T.zeitHtml}${T.folgeHtml}<div class="raster tz-ende">${felder([['notiz', 'Notiz', 'textlang', { zeilen: 2, optional: true }]], w)}</div>`,
-    {
-      knoepfe: `${t ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-      beiOk: d => {
-        const x = { ...lesen(d), techniker: technikerLesen(d) }; pflicht(d);
-        const Z = T.werte(d), z = Z.felder, mitQ = F.terminMitQuartal(z.art);      // Quartal nur bei Prüfungsterminen, sonst zählt allein das Datum
-        if (mitQ && z.datum && (jahrVon(z.datum) !== +x.jahr)) throw new Error('Das Datum liegt nicht im gewählten Jahr.');
-        if (!F.darfTermin({ techniker: x.techniker }) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen). Einstellungen › Benutzer & Rechte › Rechte.');
-        terminSpeichern(t, { anlage: aid, jahr: mitQ ? +x.jahr : jahrVon(z.datum), quartal: mitQ ? +x.quartal : '', ...z, techniker: x.techniker, notiz: x.notiz, erledigt: t?.erledigt || false }, Z.folgen);
-      }
-    }, d => terminFelder(d, T));
-  if (ok === 'weg') { if (!await frage('Termin löschen', 'Diesen Termin löschen?', 'Löschen')) return; loesche(t.id); toast('Termin gelöscht.'); }
-  else if (ok) toast('Termin gespeichert.');
-  if (ok) neuZeichnen();
-}
-A.terminPlanen = el => terminDialog(el.dataset.id);
-A.terminBearbeiten = async el => { const t = hol(el.dataset.id); if (t?.auftrag || t?.serie) { await (await import('./termine.js')).terminDialog(t); UI.neuZeichnen(); return; } return terminDialog(t.anlage, t); };   // 1.9.0: Auftrags- und Serientermine (Ausnahme, Absage) im Termindialog des Auftrags
+// ---------------------------------------------------------------- Termine: ein Fenster für alle Stellen (terminfenster.js, 30.12.2026)
+async function termin(t, vor = {}) { await (await import('./terminfenster.js')).terminDialog(t, vor); UI.neuZeichnen(); }
+A.terminPlanen = el => termin(null, { anlage: el.dataset.id, jahr: UE.jahr });
+A.terminObjekt = el => termin(null, { objekt: el.dataset.id });
+A.terminBearbeiten = el => { const t = hol(el.dataset.id); if (t) return termin(t); };
 
 // ---------------------------------------------------------------- Kunde, Objekt, Anlage anlegen und bearbeiten
 const KFELD = [['name', 'Kunde (Name)', 'text', { pflicht: true }], ['nr', 'Kundennummer', 'text', { pflicht: true }], ['strasse', 'Straße und Hausnummer', 'text', { pflicht: true }], ['plz', 'PLZ', 'text', { pflicht: true, max: 10 }], ['ort', 'Ort', 'text', { pflicht: true }]];
@@ -750,7 +720,7 @@ const adressePruefen = (d, x, wer, alt = {}) => {   // alt: bisheriger Datensatz
 export async function neuAnlegen(art, vorgabe = {}) {
   if (art === 'kunde') return kundeDialog(vorgabe);
   if (art === 'objekt') return objektDialog(vorgabe);
-  if (art === 'termin') return (await import('./termine.js')).terminDialog(null, vorgabe);   // 1.9.0 (B11)
+  if (art === 'termin') return (await import('./terminfenster.js')).terminDialog(null, vorgabe);   // 1.9.0 (B11)
   if (art === 'auftrag') return (await import('./anlage.js')).auftragDialog(null, vorgabe.anlage || '', vorgabe);
   return anlageDialog(vorgabe);
 }
@@ -872,12 +842,11 @@ function termineListe(el) {
   el.innerHTML = `<div class="titelzeile"><h1>Termine</h1><div class="knopfreihe"><a class="b" href="#/kalender">Kalender</a>${F.darf(1) ? '<button class="b primaer" data-a="kaNeu">＋ Termin</button>' : ''}</div></div><div class="werkzeug"><label>ab <input type="date" value="${TE.ab}" data-c="teAb"></label>
     <select data-c="teTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === TE.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <label class="check"><input type="checkbox" data-c="teErl" ${TE.erledigt ? 'checked' : ''}> erledigte zeigen</label></div>
-    <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Anlage</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
-    ${l.map(t => { const a = hol(t.anlage); return `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${terminZeitHtml(t)}</td><td>${esc(F.terminQuartal(t))}</td><td>${esc(artText(t))}${folgeMarke(t, FO)}${t.serie ? ' <span title="Serientermin" class="mut">↻</span>' : ''}</td>
-      <td>${a ? `<a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a>` : `<b>${esc(t.titel || '')}</b> <span class="mut">(ohne Anlage)</span>`}${(() => { const au = t.auftrag && hol(t.auftrag), v = t.vorgang && hol(t.vorgang); return au ? '<br><small class="te-auftrag">Auftrag ' + `<a href="#/auftrag/${esc(au.id)}/${v ? 'phase-' + esc(v.id) : 'termine'}">${esc(au.nummer || '')}</a>${v ? ` <small class="mut">${esc(PH.PHASENARTEN[PH.phasenArt(v, liste('einsatz', x => x.id === v.id).length ? 'einsatz' : 'pruefung')] || '')}</small>` : ''}` + '</small>' : ''; })()}</td><td>${esc(F.terminTechnikerText(t))}</td><td title="${esc(t.notiz || '')}">${esc(String(t.notiz || '').length > 60 ? String(t.notiz).slice(0, 57) + '…' : t.notiz || '')}</td>
-      <td class="aktionen">${F.darfTermin(t) ? `<button class="b klein" data-a="${t.auftrag ? 'teBearbZentral' : a ? 'terminBearbeiten' : 'terminEigen'}" data-id="${t.id}">Bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>${l.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
+    <table class="liste k-termin"><thead><tr><th>Datum</th><th>Ort</th><th>Arbeiten</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
+    ${l.map(t => `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${terminZeitHtml(t)}${folgeMarke(t, FO)}${t.serie ? ' <span title="Serientermin" class="mut">↻</span>' : ''}</td><td>${t.titel && !anlagenVon(t).length ? `<b>${esc(t.titel)}</b> <span class="mut">(eigener Termin)</span>` : esc(terminOrt(t))}</td>
+      <td>${arbeitenHtml(t, { links: true, quartal: true })}</td><td>${esc(F.terminTechnikerText(t))}</td><td title="${esc(t.notiz || '')}">${esc(String(t.notiz || '').length > 60 ? String(t.notiz).slice(0, 57) + '…' : t.notiz || '')}</td>
+      <td class="aktionen">${F.darfTermin(t) ? `<button class="b klein" data-a="terminBearbeiten" data-id="${t.id}">Bearbeiten</button>` : ''}</td></tr>`).join('')}</tbody></table>${l.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
 }
-A.terminEigen = el => eigenerTermin(hol(el.dataset.id));
 A.teAb = el => { TE.ab = el.value || '0000'; termineListe(haupt()); };
 A.teTech = el => { TE.tech = el.value; termineListe(haupt()); };
 A.teErl = el => { TE.erledigt = el.checked; termineListe(haupt()); };
@@ -925,7 +894,7 @@ function vorgaengeAnsicht(el, unter, fall = '') {
     .sort((p, q) => sortDe(q.x.datum, p.x.datum) || sortDe(p.x.nummer, q.x.nummer));
   const TECH = [...new Set([...F.techniker(), ...liste('auftrag', x => !x.zusammengefuehrt).flatMap(x => ZW.alle(x))].filter(Boolean))].sort(sortDe);
   /** Nächster offener Termin je Auftrag (für alle sichtbaren Zeilen in einem Durchgang) */
-  const TERMIN = new Map(); for (const x of kommende(x => x.auftrag)) if (!TERMIN.has(x.auftrag)) TERMIN.set(x.auftrag, x);
+  const TERMIN = new Map(); for (const x of kommende()) for (const a of arbeitenVon(x)) if (a.auftrag && !a.erledigt && !TERMIN.has(a.auftrag)) TERMIN.set(a.auftrag, x);
   const terminText = x => { const m = TERMIN.get(x.id); return m ? esc(terminKurz(m)) : ''; };
   const fristText = x => x.frist ? `<span class="${x.frist < heute() && !F.auftragFertig(x) ? 'fehler' : ''}">${de(x.frist)}</span>` : '';
   const kundeOrt = (x, a) => [...new Set([F.auftragskundeVon(x)?.name, F.objektVon(a)?.name])].filter(Boolean).join(' · ') || (a ? F.anlageTitel(a) : '');
@@ -991,4 +960,3 @@ A.pruefungNeu = el => pruefungStarten(el.dataset.id, el.dataset.art);      // St
 
 boot();
 
-A.teBearbZentral = async el => { const t = hol(el.dataset.id); if (t) { await (await import('./termine.js')).terminDialog(t); UI.neuZeichnen(); } };   // 1.9.0: Termin eines Auftrags mit Zweck, Phase, Serie

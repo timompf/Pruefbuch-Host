@@ -1,14 +1,14 @@
-// BMA Servicebuch – Termin-Fenster (30.12.2026): Arten, Zeit mit Tagesplan und Folgetermine als ein Baustein für die drei Dialoge
-// (Termin planen: app.js, Termin im Auftrag: termine.js, eigener Termin: listen.js). Rechenregeln: terminplan.js.
-import { $, $$, esc, de, heute, felder, bestaetigen, mehrzahl, toast, komma, jahrVon, quartalVon } from './kern.js';
+// BMA Servicebuch – Termine (30.12.2026): Anzeige in Listen und im Kalender, Zeit mit Tagesplan und Folgetermine als Baustein des Termin-Fensters
+// (terminfenster.js), Speichern mit Folgeterminen. Rechenregeln: terminplan.js, Arbeiten: arbeiten.js.
+import { $, $$, esc, de, heute, felder, bestaetigen, mehrzahl, toast, komma, jahrVon } from './kern.js';
 import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as N from './notdienst.js';
-import { anleitungA } from './wiki.js';
 import * as PE from './personen.js';
 import * as TP from './terminplan.js';
 import * as ZW from './zuweisung.js';
-import { letzterTag, abwesend, artenOrdnen, artText, artenVon, bisFrage } from './terminarten.js';
+import * as AR from './arbeiten.js';
+import { letzterTag, abwesend, artText, bisFrage } from './terminarten.js';
 
 const VIELE = 10, ZEILEN = 62;
 export const arbeitsEinstellung = () => N.einstellung(hol('notdienst'));
@@ -28,13 +28,31 @@ export function amNaechstenTag(t, E = arbeitsEinstellung()) {
   const d = TP.naechsterTag(t, heute(), E), x = d && TP.amTagPlan(t, d, E);
   return x ? { ...t, datum: d, zeit: x.von, bis: x.bis } : t;
 }
-/** Offene Termine ab heute, der nächste zuerst; mehrtägige stehen an ihrem nächsten Tag */
-export function kommende(filter) {
+/** Offene Termine ab heute, der nächste zuerst; mehrtägige stehen an ihrem nächsten Tag. wovon = { anlage | auftrag }: nur die Arbeiten, die das betreffen (30.12.2026) */
+export function kommende(wovon = null) {
   const E = arbeitsEinstellung(), s = t => t.datum + (t.zeit || '');
-  return liste('termin', t => t.datum && !t.erledigt && letzterTag(t) >= heute() && filter(t)).map(t => amNaechstenTag(t, E)).filter(t => t.datum >= heute()).sort((x, y) => s(x).localeCompare(s(y)));
+  return (wovon ? F.terminTeile(wovon) : liste('termin')).filter(t => t.datum && !t.erledigt && letzterTag(t) >= heute()).map(t => amNaechstenTag(t, E)).filter(t => t.datum >= heute()).sort((x, y) => s(x).localeCompare(s(y)));
 }
 /** „heute 08:00–12:00“ für einen Termin aus kommende() */
 export const terminKurz = t => `${t.datum === heute() ? 'heute' : de(t.datum)}${t.zeit ? ' ' + zeitBereich(t.zeit, t.bis) : ''}`;
+/** Objekt eines Termins; Bestand ohne Objekt: das seiner ersten Anlage */
+export const terminObjekt = t => (t?.objekt && hol(t.objekt) ? t.objekt : AR.anlagenVon(t).map(a => hol(a)?.objekt).find(Boolean) || '');
+/** „Kunde › Objekt“; eigener Termin: sein Titel */
+export function terminOrt(t) {
+  const a = hol(AR.anlagenVon(t)[0]), o = hol(terminObjekt(t)), k = a ? F.kundeVon(a) : o && hol(F.kundenVon(o)[0]?.kunde || ''), au = hol(AR.auftraegeVon(t)[0]);
+  return [k?.name, o?.name].filter(Boolean).join(' › ') || (a ? F.anlageTitel(a) : '') || t.titel || (au ? [au.nummer, au.titel].filter(Boolean).join(' ') : '') || 'Termin';
+}
+/** Arbeiten für Listen, gleiche zusammengefasst: [{ art, wo, anlage, auftrag, vorgang, erledigt, fremd }]; wo = Anlage oder „2 Anlagen“ */
+export const terminArbeiten = t => AR.gruppen(t).map(g => ({ art: g.fremd ? 'Weitere Arbeit' : g.art || 'Termin', wo: g.fremd ? 'Anlage ohne Freigabe' : g.anlagen.length > 1 ? `${g.anlagen.length} Anlagen` : hol(g.anlagen[0]) ? F.anlageTitel(hol(g.anlagen[0]), true) : '',
+  anlage: g.anlagen.length === 1 && hol(g.anlagen[0]) ? g.anlagen[0] : '', namen: g.anlagen.map(a => (hol(a) ? F.anlageTitel(hol(a), true) : '')).filter(Boolean), auftrag: hol(g.auftrag) || null, vorgang: g.vorgang, jahr: g.jahr, quartal: g.quartal, erledigt: g.erledigt, fremd: !!g.fremd }));
+/** Arbeiten untereinander: „Instandsetzung Brandmeldeanlage · A-2027-014“. links: Anlage und Auftrag anklickbar; quartal: bei Prüfungen „Q1/2027“ */
+export function arbeitenHtml(t, { links = false, quartal = false } = {}) {
+  const v = (href, x) => (links ? `<a href="${href}">${esc(x)}</a>` : esc(x));
+  return terminArbeiten(t).map(a => { const vg = a.vorgang && hol(a.vorgang) ? `phase-${a.vorgang}` : 'termine', Z = [a.wo ? (a.anlage ? v(`#/anlage/${esc(a.anlage)}`, a.wo) : esc(a.wo)) : '', quartal && a.quartal ? esc(F.terminQuartal({ ...a, datum: t.datum })) : '', a.auftrag ? `${links ? 'Auftrag ' : ''}${v(`#/auftrag/${esc(a.auftrag.id)}/${esc(vg)}`, a.auftrag.nummer || a.auftrag.titel || 'ohne Nummer')}` : ''].filter(Boolean);
+    return `<span class="ta${a.erledigt ? ' erledigt' : ''}"${!links && a.namen.length > 1 ? ` title="${esc(a.namen.join(', '))}"` : ''}>${esc(a.art)}${Z.length ? ` <span class="mut">${Z.join(' · ')}</span>` : ''}</span>`; }).join('');
+}
+/** nächster Termin an einer dieser Anlagen (Kunden- und Objektseite) */
+export const naechsterAn = ids => { const M = new Set(ids), t = kommende().find(x => AR.anlagenVon(x).some(a => M.has(a))), a = t && AR.anlagenVon(t).find(x => M.has(x)); return t ? { t, a: hol(a) } : null; };
 /** Stand aller Folgetermine; einmal je Ansicht holen */
 export const folgen = () => TP.folgeStand(liste('termin', t => t.folge));
 export const folgeText = (t, M) => { const x = M.get(t.id); return x ? `Termin ${x.nr} von ${x.von}` : ''; };
@@ -49,23 +67,19 @@ function pflichtSetzen(el, an) {
 const zeitFelder = k => `<label class="feld"><span>Tag *</span><input type="date" class="${k}-datum" aria-required="true"></label><label class="feld"><span>Letzter Tag <small class="opt">optional</small></span><input type="date" class="${k}-bisdatum"></label>
   <label class="feld"><span>Uhrzeit von <small class="opt">optional</small></span><input type="time" class="${k}-von"></label><label class="feld"><span>Uhrzeit bis <small class="opt">optional</small></span><input type="time" class="${k}-bis"></label>`;
 
-/** pre = Vorsatz der Feldkennungen; w = Werte; t = bestehender Termin oder null; ort = 'anlage' | 'eigen'; artTyp = 'wahl' | 'liste';
- *  datumPflicht(arten) → Datum nötig?; einzeln(d) → true: nur ein Tag, ohne weitere Arten und Folgetermine (Serie) */
-export function terminTeil(pre, w, { t = null, ort = 'anlage', artTyp = 'wahl', datumPflicht = () => true, einzeln = () => false } = {}) {
-  const E = arbeitsEinstellung(), arten = F.terminArten(ort), st = { tage: w.tage === 'alle' || (t && letzterTag(t) > t.datum && !t.tage && !abwesend(t.art)) ? 'alle' : 'arbeit', tg: {} }, id = k => '#' + pre + k;
+/** pre = Vorsatz der Feldkennungen; w = Werte; t = bestehender Termin oder null; arten(d) → gewählte Arten; datumPflicht(arten) → Datum nötig?;
+ *  einzeln(d) → true: nur ein Tag, ohne Folgetermine (Serie). Ändern sich die Arten, sendet das Fenster „tz-neu“ */
+export function terminTeil(pre, w, { t = null, arten = () => [], datumPflicht = () => true, einzeln = () => false } = {}) {
+  const E = arbeitsEinstellung(), st = { tage: w.tage === 'alle' || (t && letzterTag(t) > t.datum && !t.tage && !abwesend(t.art)) ? 'alle' : 'arbeit', tg: {} }, id = k => '#' + pre + k;
   for (const [k, v] of Object.entries(t || {})) if (/^tg_\d{8}$/.test(k) && v) st.tg[k] = v;
   const gruppe = t?.folge ? liste('termin', x => x.folge === t.folge).sort((a, b) => `${a.datum || '9'}${a.zeit || ''}`.localeCompare(`${b.datum || '9'}${b.zeit || ''}`)) : [];
-  const weitere = v => `<div class="tz-art"><label class="feld"><span>Weitere Art</span>${artTyp === 'liste' ? `<input class="tz-weitere" list="${pre}art-l" maxlength="200" value="${esc(v)}">`
-    : `<select class="tz-weitere"><option value="">– bitte wählen –</option>${[...new Set([...arten, v].filter(Boolean))].map(a => `<option ${a === v ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>`}</label><button type="button" class="b tz-artweg" aria-label="Diese Art entfernen">×</button></div>`;
-  const artHtml = `<div class="tz-arten">${felder([['art', 'Art', artTyp, { werte: arten, pflicht: true }]], w, pre)}${artenVon(w).slice(1).map(weitere).join('')}<button type="button" class="b klein tz-artplus">＋ Weitere Art</button></div>`;
-  const zeitHtml = `<div class="tz-kopf"><h3>Zeit</h3>${anleitungA('bedienung-termine')}</div><div class="raster tz-zeit">${felder([['datum', 'Erster Tag', 'datum', { pflicht: true }], ['bisDatum', 'Letzter Tag', 'datum', { optional: true }], ['zeit', 'Uhrzeit von', 'zeit', { optional: true }], ['bis', 'Uhrzeit bis', 'zeit', { optional: true }]], w, pre)}</div><div class="tz-plan"></div>`;
+  const zeitHtml = `${felder([['datum', 'Erster Tag', 'datum', { pflicht: true }], ['bisDatum', 'Letzter Tag', 'datum', { optional: true }], ['zeit', 'Uhrzeit von', 'zeit', { optional: true }], ['bis', 'Uhrzeit bis', 'zeit', { optional: true }]], w, pre)}`, planHtml = '<div class="tz-plan"></div>';
   const folgeHtml = `<div class="tz-folgen"><h3 class="tz-titel">Folgetermine <small class="opt">optional</small></h3>
     ${gruppe.length > 1 ? `<ol class="tz-gruppe">${gruppe.map(x => `<li${x.id === t.id ? ' aria-current="true"' : ''}>${esc(terminZeit(x) || 'ohne Datum')}${x.id === t.id ? ' (dieser Termin)' : x.erledigt ? ' (erledigt)' : ''}</li>`).join('')}</ol>` : ''}
     <ul class="tz-folge"></ul><button type="button" class="b klein tz-folgeplus">＋ Folgetermin</button></div>`;
 
   const wert = (d, k) => $(id(k), d).value.trim();
-  const artenJetzt = d => [wert(d, 'art'), ...(einzeln(d) ? [] : $$('.tz-weitere', d).map(x => x.value.trim()))].filter(Boolean);
-  const durchgehend = d => abwesend(wert(d, 'art'));
+  const durchgehend = d => arten(d).some(abwesend);
   /** Stand des Formulars als Termin, ungeprüft */
   const roh = d => ({ ...st.tg, datum: wert(d, 'datum'), bisDatum: einzeln(d) ? '' : wert(d, 'bisDatum'), zeit: wert(d, 'zeit'), bis: wert(d, 'bis'), tage: durchgehend(d) ? '' : st.tage });
 
@@ -73,7 +87,7 @@ export function terminTeil(pre, w, { t = null, ort = 'anlage', artTyp = 'wahl', 
     const tech = $$('[data-zuwname]', d).map(i => i.value.trim()).filter(Boolean), ende = letzterTag(r); if (!tech.length || !r.datum) return () => '';
     const L = liste('termin', x => x.datum && !x.erledigt && x.id !== t?.id && x.datum <= ende && letzterTag(x) >= r.datum).map(x => ({ ...x, techniker: F.terminTechniker(x) }));
     return x => TP.belegt(L, { techniker: tech, tag: x.tag, von: x.von, bis: x.bis }, E, PE.schluessel)
-      .map(b => `<span>⚠ ${tech.length > 1 ? esc(b.wer.join(', ')) + ' auch' : 'Auch'} eingetragen: ${esc([zeitBereich(b.von, b.bis), hol(b.t.anlage) ? `${artText(b.t)}, ${F.anlageTitel(hol(b.t.anlage), true)}` : b.t.titel || artText(b.t)].filter(Boolean).join(' '))}</span>`).join('');
+      .map(b => `<span>⚠ ${tech.length > 1 ? esc(b.wer.join(', ')) + ' auch' : 'Auch'} eingetragen: ${esc([zeitBereich(b.von, b.bis), hol(b.t.anlage) ? `${artText(b.t)}, ${terminOrt(b.t)}` : b.t.titel || artText(b.t)].filter(Boolean).join(' '))}</span>`).join('');
   }
   const inhalt = (x, r, hin) => {
     const n = TP.tagKurz(x.tag), v = TP.vorgabeTag(r, x.tag, E), h = x.an ? hin(x) : '';
@@ -85,9 +99,8 @@ export function terminTeil(pre, w, { t = null, ort = 'anlage', artTyp = 'wahl', 
   function zeichnen(d) {
     const r = roh(d), el = $('.tz-plan', d), ein = einzeln(d), hin = andere(d, r), auf = $('details', el)?.open;
     $(id('bisDatum'), d).closest('label').hidden = ein;
-    for (const q of ['.tz-artplus', '.tz-folgen']) $(q, d).hidden = ein || (q === '.tz-folgen' && durchgehend(d));
-    $$('.tz-art', d).forEach(x => { x.hidden = ein; });
-    pflichtSetzen($(id('datum'), d), datumPflicht(artenJetzt(d)));
+    $('.tz-folgen', d).hidden = ein || durchgehend(d);
+    pflichtSetzen($(id('datum'), d), datumPflicht(arten(d)));
     if (!r.datum || !(r.bisDatum > r.datum)) {
       const az = r.datum && N.arbeitszeit(r.datum, E), grund = r.datum && !durchgehend(d) ? TP.freiGrund(r.datum, E) : '';
       el.innerHTML = r.datum ? `${grund ? `<p class="tz-hin">${TP.tagKurz(r.datum)} ist arbeitsfrei: ${esc(grund)}</p>` : ''}${az && !r.zeit && !r.bis && !durchgehend(d) ? `<button type="button" class="b klein tz-az">Arbeitszeit ${zeitBereich(az.von, az.bis)} übernehmen</button>` : ''}<div class="tz-hin" role="status">${hin({ tag: r.datum, von: r.zeit, bis: r.bis })}</div>` : '';
@@ -110,7 +123,7 @@ export function terminTeil(pre, w, { t = null, ort = 'anlage', artTyp = 'wahl', 
   const nummern = d => $$('.tz-folge>li', d).forEach((li, i) => { const n = `Folgetermin ${i + 1}`; li.setAttribute('aria-label', n); $('b', li).textContent = n; $('.tz-folgeweg', li).setAttribute('aria-label', n + ' entfernen'); });
 
   function start(d) {
-    const ziel = [id('art'), id('datum'), id('bisDatum'), id('zeit'), id('bis'), '[data-zuwname]', '[data-zuw]'].join();
+    const ziel = [id('datum'), id('bisDatum'), id('zeit'), id('bis'), '[data-zuwname]', '[data-zuw]'].join();
     d.addEventListener('change', e => {
       const el = e.target, li = el.closest('.tz-tage>li');
       if (li) {
@@ -124,15 +137,14 @@ export function terminTeil(pre, w, { t = null, ort = 'anlage', artTyp = 'wahl', 
           const v = TP.vorgabeTag(roh(d), li.dataset.tag, E); if (v.an && v.von === st.tg[k].von && v.bis === st.tg[k].bis) delete st.tg[k];
           zeile(d, li);
         }
-      } else if (el.matches(ziel) || el.matches('.tz-weitere') || el.id === pre + 'wdh') zeichnen(d);
+      } else if (el.matches(ziel) || el.id === pre + 'wdh') zeichnen(d);
     });
+    d.addEventListener('tz-neu', () => zeichnen(d));
     d.addEventListener('click', e => {
       const b = e.target.closest('button'), li = b?.closest('li'); if (!b) return;
       if (b.dataset.tz) { st.tage = b.dataset.tz; zeichnen(d); $(`[data-tz="${st.tage}"]`, d).focus(); }
       else if (b.matches('.tz-zurueck')) { delete st.tg[TP.tagFeld(li.dataset.tag)]; zeile(d, li, true); $('.tz-von', li).focus(); }
       else if (b.matches('.tz-az')) { const z = N.arbeitszeit(wert(d, 'datum'), E); $(id('zeit'), d).value = z.von; $(id('bis'), d).value = z.bis; zeichnen(d); $(id('zeit'), d).focus(); }
-      else if (b.matches('.tz-artplus')) { b.insertAdjacentHTML('beforebegin', weitere('')); b.previousElementSibling.querySelector('.tz-weitere').focus(); }
-      else if (b.matches('.tz-artweg')) { b.closest('.tz-art').remove(); zeichnen(d); d.dispatchEvent(new Event('tz-arten')); $('.tz-artplus', d).focus(); }
       else if (b.matches('.tz-folgeplus')) {
         $('.tz-folge', d).insertAdjacentHTML('beforeend', `<li role="group"><b></b><button type="button" class="b klein tz-folgeweg">×</button><div class="raster tz-zeit">${zeitFelder('tz-f')}</div></li>`);
         const n = $$('.tz-folge>li', d).at(-1); $('.tz-f-von', n).value = wert(d, 'zeit'); $('.tz-f-bis', n).value = wert(d, 'bis'); nummern(d); $('.tz-f-datum', n).focus();
@@ -140,18 +152,17 @@ export function terminTeil(pre, w, { t = null, ort = 'anlage', artTyp = 'wahl', 
     });
     zeichnen(d);
   }
-  /** Rückfrage, bevor Eingetragenes entfällt: Wiederholungen sind eintägig mit einer Art, eine Abwesenheit hat keine Folgetermine */
+  /** Rückfrage, bevor Eingetragenes entfällt: Wiederholungen sind eintägig, eine Abwesenheit hat keine Folgetermine */
   function entfaellt(d) {
     const ein = einzeln(d) && !t?.serie; if (!ein && !durchgehend(d)) return '';
-    const L = [], bisTag = wert(d, 'bisDatum'), W = $$('.tz-weitere', d).map(x => x.value.trim()).filter(Boolean), n = $$('.tz-f-datum', d).filter(x => x.value).length;
+    const L = [], bisTag = wert(d, 'bisDatum'), n = $$('.tz-f-datum', d).filter(x => x.value).length;
     if (ein && bisTag > wert(d, 'datum')) L.push(`der letzte Tag (${de(bisTag)})`);
-    if (ein && W.length) L.push(`${W.length === 1 ? 'die weitere Art' : 'die weiteren Arten'} (${W.join(', ')})`);
     if (n) L.push(mehrzahl(n, 'Folgetermin', 'Folgetermine'));
-    return L.length ? `${ein ? 'Eine Wiederholung gilt nur für einzelne Tage mit einer Art.' : 'Eine Abwesenheit hat keine Folgetermine.'} Es ${L.length > 1 || n > 1 || W.length > 1 ? 'entfallen' : 'entfällt'}: ${L.join(', ')}.` : '';
+    return L.length ? `${ein ? 'Eine Wiederholung gilt nur für einzelne Tage.' : 'Eine Abwesenheit hat keine Folgetermine.'} Es ${L.length > 1 || n > 1 ? 'entfallen' : 'entfällt'}: ${L.join(', ')}.` : '';
   }
   /** geprüft → { felder, folgen }; wirft mit Meldung */
   function werte(d) {
-    const r = roh(d), a = artenOrdnen(artenJetzt(d)), leer = Object.fromEntries(Object.keys(t || {}).filter(k => /^tg_\d{8}$/.test(k)).map(k => [k, null]));
+    const r = roh(d), leer = Object.fromEntries(Object.keys(t || {}).filter(k => /^tg_\d{8}$/.test(k)).map(k => [k, null]));
     if (!r.datum && r.bisDatum) { $(id('datum'), d).focus(); throw new Error('Bitte auch den ersten Tag eintragen.'); }
     bestaetigen(d, entfaellt(d));
     const P = TP.planFelder(r, E); for (const k of Object.keys(P)) if (P[k] === null) delete P[k];
@@ -165,24 +176,31 @@ export function terminTeil(pre, w, { t = null, ort = 'anlage', artTyp = 'wahl', 
       let y; try { y = TP.planFelder(x, E); } catch (e) { falsch(e.message); }
       return y;
     });
-    return { felder: { ...a, ...leer, ...P }, folgen: f };
+    return { felder: { ...leer, ...P }, folgen: f };
   }
-  return { artHtml, zeitHtml, folgeHtml, start, werte, arten: artenJetzt };
+  return { zeitHtml, planHtml, folgeHtml, start, werte };
 }
-/** Termin und seine Folgetermine speichern → Kennung des Termins. Folgetermine übernehmen alle Angaben außer Zeit und Tagesplan; Prüfungstermine auch Jahr und Quartal */
+const ohneLeer = v => JSON.stringify(v ?? '', (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).filter(([, y]) => y !== '' && y !== false && y != null).sort(([p], [q]) => (p < q ? -1 : 1)).map(([p, y]) => [p, typeof y === 'number' ? String(y) : y])) : x === false ? '' : x));
+/** Nur was sich am Termin ändert: Unverändertes geht nicht mit, sonst überschriebe es die Eingabe eines anderen Geräts */
+export const geaendert = (t, f) => Object.fromEntries(Object.entries(f).filter(([k, v]) => ohneLeer(t?.[k]) !== ohneLeer(v)));
+/** Termin und seine Folgetermine speichern → Kennung des Termins. Folgetermine übernehmen Objekt, Anlagen und Arbeiten (offen), nicht Zeit und Tagesplan; Prüfungen auch Jahr und Quartal */
 export function terminSpeichern(t, felderT, folgeT = []) {
-  const kopf = t?.folge ? { folge: t.folge } : {}, id = speichere('termin', t?.id, { ...felderT, ...kopf });
+  const f = t ? geaendert(t, felderT) : Object.fromEntries(Object.entries(felderT).filter(([, v]) => v !== null)), id = t && !Object.keys(f).length ? t.id : speichere('termin', t?.id, f);
   if (!folgeT.length) return id;
   if (!t?.folge) speichere('termin', id, { folge: id });
-  const ohneTage = Object.fromEntries(Object.entries(felderT).filter(([k]) => !k.startsWith('tg_'))), mitQ = F.terminMitQuartal(felderT.art);
-  for (const f of folgeT) speichere('termin', null, { ...ohneTage, ...(mitQ ? {} : { jahr: jahrVon(f.datum), quartal: felderT.quartal ? quartalVon(f.datum) : '' }), ...f, folge: t?.folge || id, erledigt: false });
+  const kopie = Object.fromEntries(Object.entries(felderT).filter(([k, v]) => v !== null && !k.startsWith('tg_')).map(([k, v]) => [k, k.startsWith('vk_') ? { ...v, erledigt: false } : v])), mitQ = F.terminMitQuartal(felderT.art);
+  for (const x of folgeT) speichere('termin', null, { ...kopie, ...(mitQ ? {} : { jahr: jahrVon(x.datum), quartal: '' }), ...x, folge: t?.folge || id, erledigt: false });
   return id;
 }
-/** Zuweisung eines Auftrags geändert: Seine offenen Termine ab heute wechseln mit in die Kalender der neuen Techniker (30.12.2026) */
+/** Zugewiesene Techniker aller Arbeiten: die der Aufträge, ohne Auftrag der Techniker der Anlage. holA(id) → Auftrag */
+export const zugewieseneAller = (arbeiten, holA = hol) => ZW.namen([...ZW.zugewieseneVon(arbeiten.filter(a => a.auftrag), holA), ...arbeiten.filter(a => !a.auftrag).flatMap(a => a.anlagen.map(x => hol(x)?.techniker || ''))]);
+/** Zuweisung eines Auftrags geändert: Seine offenen Termine ab heute wechseln mit in die Kalender der neuen Techniker (30.12.2026). Wer wegen einer anderen Arbeit eingetragen ist, bleibt */
 export function termineNachziehen(alt, neu) {
   let n = 0, gesperrt = 0;
-  for (const t of liste('termin', x => x.auftrag === neu.id && !x.erledigt && (!x.datum || letzterTag(x) >= heute()))) {
-    const T = ZW.nachZuweisung(t.techniker, ZW.fuerTermin(alt, t.anlage), ZW.fuerTermin(neu, t.anlage)); if (T === null) continue;
+  for (const t of liste('termin', x => !x.erledigt && (!x.datum || letzterTag(x) >= heute()) && AR.auftraegeVon(x).includes(neu.id))) {
+    const L = AR.arbeitenVon(t).filter(a => !a.erledigt && !a.fremd), S_ = L.filter(a => a.auftrag === neu.id), mit = au => ZW.zugewieseneVon(S_, () => au); if (!S_.length) continue;
+    const A0 = mit(alt), noch = new Set(zugewieseneAller(L.filter(a => a.auftrag !== neu.id)).map(PE.schluessel));
+    const T = ZW.nachZuweisung(t.techniker, A0, ZW.namen([...mit(neu), ...A0.filter(n => noch.has(PE.schluessel(n)))])); if (T === null) continue;
     if (!F.darfTermin(t)) { gesperrt++; continue; }
     speichere('termin', t.id, { techniker: T }); n++;
   }

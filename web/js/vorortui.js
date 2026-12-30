@@ -13,6 +13,7 @@ import * as ZW from './zuweisung.js';
 import * as AG from './angaben.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
 import { artText } from './terminarten.js';
+import * as AR from './arbeiten.js';
 
 const gleich = (a, b) => PE.schluessel(a) === PE.schluessel(b);
 const jetzt = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${heute()}T${p(d.getHours())}:${p(d.getMinutes())}`; };
@@ -76,8 +77,9 @@ export function vorgangAlleBeenden(quelle, id) {
 }
 /** Offene Termine eines Schritts (feld „vorgang“) oder Auftrags (feld „auftrag“) beim Abschluss (27.12.2026): bis heute → erledigt, spätere bleiben offen.
  *  Den Erledigt-Haken setzt jeder, auch ohne Terminrecht (server.py: nur_erledigt). */
-export const termineVon = (feld, id) => AG.termineBeimAbschluss(liste('termin', t => t[feld] === id), heute(), feld === 'vorgang');
-export const termineErledigen = (feld, id) => { for (const t of termineVon(feld, id).erledigt) speichere('termin', t.id, { erledigt: true }); };
+export const termineVon = (feld, id) => AG.termineBeimAbschluss(F.terminTeile({ [feld]: id }), heute());
+/** erledigt nur die Arbeiten dieses Schritts bzw. Auftrags; andere Arbeiten desselben Termins bleiben offen (30.12.2026) */
+export const termineErledigen = (feld, id) => { for (const t of termineVon(feld, id).erledigt) speichere('termin', t.id, AR.erledigen(hol(t.id), { [feld]: id })); };
 /** noch offene Termine des Vorgangs als Zeile für die Rückfrage beim Abschließen (folgen.js) */
 export const termineZeile = id => { const O = termineVon('vorgang', id).offen; return O.length ? ['vorher', O.length === 1 ? 'Termin noch offen' : 'Termine noch offen', zeilenListe(O.map(t => [t.datum ? de(t.datum) : '', artText(t)].filter(Boolean).join(' '))), O.length === 1 ? 'bleibt auch nach dem Abschließen offen' : 'bleiben auch nach dem Abschließen offen'] : null; };
 /** Lastenheft 16.12.2026 (1.0a): Ist der beendete Vorgang (Abschluss, Abbruch) der letzte offene seines internen Auftrags, ist der interne Auftrag

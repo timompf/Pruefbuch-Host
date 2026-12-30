@@ -1,6 +1,7 @@
-// BMA Servicebuch – Rollen und Vorgaben je Rolle (20.12.2026); Import nur aus dem reinen Modul zuweisung.js.
+// BMA Servicebuch – Rollen und Vorgaben je Rolle (20.12.2026); Imports nur aus den reinen Modulen zuweisung.js und arbeiten.js.
 // Gleiche Werte wie server.py (ROLLEN, STUFE, VORGAENGE, TAETIGKEITEN, ROLLEN_VORGABE, STAMM_RECHTE, STAMM_ANLAGE, STAMM_FREI, DOK_RECHTE, ABMELDEN_MIN); tests/rollenrechte_test.mjs vergleicht beide.
 import { alle } from './zuweisung.js';
+import { auftraegeVon } from './arbeiten.js';
 
 /** Rollen in der Reihenfolge der Auswahl. Der Monteur steht auf der Stufe des Technikers; was er tun darf, bestimmen die Vorgaben der Rolle. */
 export const ROLLEN = ['Benutzer', 'Monteur', 'Techniker', 'Projektleiter', 'Administrator'];
@@ -167,12 +168,12 @@ export function terminZugewiesen(termine, meine, schl) {
   const M = new Set(meine);
   return (termine || []).some(t => !t.erledigt && wartungstermin(t.art) && namenVon(t.techniker, schl).some(n => M.has(n)));
 }
-/** Darf das Konto diesen Termin anlegen bzw. ändern? recht = termineRecht; eigener Termin: als Techniker eingetragen oder Termin zu einem Auftrag, für den das Konto zuständig ist */
+/** Darf das Konto diesen Termin anlegen bzw. ändern? recht = termineRecht; eigener Termin: als Techniker eingetragen oder mit einem Auftrag verknüpft, für den das Konto zuständig ist */
 export function terminErlaubt(recht, t, meine, schl, zustAuftrag = () => false) {
   if (recht === 'alle') return true;
   if (recht !== 'eigene' || !t) return false;
   const M = new Set(meine);
-  return namenVon(t.techniker, schl).some(n => M.has(n)) || (!!t.auftrag && zustAuftrag(t.auftrag));
+  return namenVon(t.techniker, schl).some(n => M.has(n)) || auftraegeVon(t).some(zustAuftrag);
 }
 /** Vorgabe des Administrators zum automatischen Abmelden für ein Konto (Minuten, 0 = keine): eigener Wert des Kontos (rechte.abmelden,
  *  auch 0 = „ohne Vorgabe“) geht vor der Vorgabe der Rolle. */

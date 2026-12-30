@@ -33,6 +33,7 @@ import { teilnehmerQuelle } from './ringquelle.js';
 import { vorgangBeenden, termineErledigen } from './vorortui.js';
 import * as TZ from './terminzeit.js';
 import { artText } from './terminarten.js';
+import * as AR from './arbeiten.js';
 import * as SG from './steuergruppen.js';
 import * as SK from './sgkarte.js';
 import * as SA from './steuerarten.js';
@@ -119,7 +120,7 @@ function beteiligterEintrag(b, a) {
 /** Aufbau wie die Kundenseite (Wahl Timon 25.12.2026, Entwurf 2026-12-25-stammseiten-raster-design.md): Kopf im Raster, darunter „Objekt und Kunden“ als Liste mit Einzelheiten */
 function uebersicht(c, a) {
   const o = F.objektVon(a), k = F.kundeVon(a), jj = new Date().getFullYear();
-  const pr = F.pruefungenVon(a.id).filter(F.gueltig)[0], te = TZ.kommende(t => t.anlage === a.id)[0];
+  const pr = F.pruefungenVon(a.id).filter(F.gueltig)[0], te = TZ.kommende({ anlage: a.id })[0];
   const ed = F.darf(1), edA = ed && F.darfStamm('anlage'), vkA = F.stammAenderbar('anlage');     // ändern oder Änderung vorschlagen (21.12.2026)
   const offen = F.offeneAuftraege(a.id).length + liste('pruefung', p => p.anlage === a.id && p.status === 'laufend').length;      // Teil E (E16): offene Aufträge und laufende Prüfungen
   const MG = F.offeneMaengel(a.id), nDok = liste('dokument', d => d.anlage === a.id && !d.weg).length, alter = melderalterKachel(a);
@@ -195,9 +196,9 @@ A.anlageLoeschen = async () => {
   if (bis) { await hinweis('Anlage kann nicht gelöscht werden', '<p>Zu dieser Anlage gibt es Protokolle. Sie werden 10 Jahre aufbewahrt.</p>' + folgenHtml([['weg', 'Löschen möglich ab', de(bis)], ['ok', 'Stattdessen', 'Unter „Anlage bearbeiten“ als ehemalig kennzeichnen', 'dann steht sie nicht mehr in der Übersicht']])); return; }
   const offenAu = liste('auftrag', x => !x.intern && F.auftragHat(x, AID) && !F.auftragFertig(x)), offenE = liste('einsatz', e => e.anlage === AID && e.status === 'offen');
   if (offenAu.length || offenE.length) { toast(`An dieser Anlage ist noch offen: ${[...offenAu.map(x => `Auftrag ${x.nummer || x.titel || ''}`), ...offenE.map(e => `Einsatz „${e.titel || e.artName || ''}“`)].join(', ')}. Bitte zuerst abschließen.`, 'fehler'); return; }
-  const M = liste('mangel', m => m.anlage === AID && F.istOffen(m)).length, TO = liste('termin', t => t.anlage === AID && !t.erledigt), mit = [M && mehrzahl(M, 'offener Mangel', 'offene Mängel'), TO.length && mehrzahl(TO.length, 'offener Termin', 'offene Termine')].filter(Boolean);
+  const M = liste('mangel', m => m.anlage === AID && F.istOffen(m)).length, TO = F.terminTeile({ anlage: AID }).filter(t => !t.erledigt).map(t => hol(t.id)), nT = TO.filter(t => !AR.ohneAnlage(t, AID)).length, mit = [M && mehrzahl(M, 'offener Mangel', 'offene Mängel'), nT && mehrzahl(nT, 'offener Termin', 'offene Termine'), TO.length > nT && `die Anlage in ${mehrzahl(TO.length - nT, 'weiteren Termin', 'weiteren Terminen')}`].filter(Boolean);
   if (!await frage('Anlage löschen', [['weg', 'Wird gelöscht', [`Anlage „${F.anlageTitel(a)}“`, ...mit]], n && ['bleibt', 'Bleibt erhalten', mehrzahl(n, 'Prüfung', 'Prüfungen'), 'im Archiv des Servers']], 'Löschen')) return;
-  if (F.darfLoeschen('termin')) for (const t of TO) if (F.darfTermin(t)) loesche(t.id);
+  if (F.darfLoeschen('termin')) for (const t of TO) if (F.darfTermin(t)) { const f = AR.ohneAnlage(t, AID); if (f) speichere('termin', t.id, f); else loesche(t.id); }
   loesche(AID); location.hash = '#/';
 };
 
@@ -966,13 +967,13 @@ A.fotoZeigen = async el => { try { const u = await dateiUrl(el.dataset.id); dial
 
 // ---------------------------------------------------------------- Termine
 function termine(c, a) {
-  const L = liste('termin', t => t.anlage === a.id).sort((x, y) => sortDe(y.datum || y.jahr, x.datum || x.jahr)), ed = F.darf(1), FO = TZ.folgen();
+  const L = F.terminTeile({ anlage: a.id }).sort((x, y) => sortDe(y.datum || y.jahr, x.datum || x.jahr)), ed = F.darf(1), FO = TZ.folgen();
   c.innerHTML = `<div class="titelzeile"><h2>Termine</h2>${ed ? `<button class="b primaer" data-a="terminPlanen" data-id="${a.id}">Termin planen</button>` : ''}</div>
     <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
     ${L.map(t => `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${TZ.terminZeitHtml(t)}</td><td>${esc(F.terminQuartal(t))}</td><td>${esc(artText(t))}${TZ.folgeMarke(t, FO)}</td><td>${esc(F.terminTechnikerText(t))}</td><td>${escz(t.notiz || '')}</td>
-    <td class="aktionen">${ed ? `${F.darfTermin(t) ? `<button class="b mini" data-a="terminBearbeiten" data-id="${t.id}">Bearbeiten</button>` : ''}${t.erledigt ? '' : `<button class="b mini" data-a="terminErledigt" data-id="${t.id}">Erledigt</button>`}` : ''}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
+    <td class="aktionen">${ed ? `${F.darfTermin(hol(t.id)) ? `<button class="b mini" data-a="terminBearbeiten" data-id="${t.id}">Bearbeiten</button>` : ''}${t.erledigt ? '' : `<button class="b mini" data-a="terminErledigt" data-id="${t.id}" data-anlage="${a.id}">Erledigt</button>`}` : ''}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
 }
-A.terminErledigt = el => { speichere('termin', el.dataset.id, { erledigt: true }); UI.neuZeichnen(); };
+A.terminErledigt = el => { const t = hol(el.dataset.id); if (t) speichere('termin', t.id, AR.erledigen(t, { anlage: el.dataset.anlage })); UI.neuZeichnen(); };      // nur die Arbeiten an dieser Anlage
 
 // ---------------------------------------------------------------- Vorgänge: Notizen, Aufträge, Einsätze in einem Reiter
 function vorgaenge(c, a) {
@@ -1122,7 +1123,7 @@ A.auZuordnen = async el => {
   if (!ziel || ziel === true) return;
   const zr = hol(ziel), r = IA.zuordnen(au, zr);
   if (Object.keys(r.ziel).length) speichere('auftrag', ziel, r.ziel);
-  for (const art of IA.AN_AUFTRAG) for (const x of liste(art, y => y.auftrag === au.id)) speichere(art, x.id, { auftrag: ziel });
+  for (const art of IA.AN_AUFTRAG) for (const x of art === 'termin' ? liste(art, y => AR.auftraegeVon(y).includes(au.id)) : liste(art, y => y.auftrag === au.id)) speichere(art, x.id, art === 'termin' ? AR.umhaengen(x, au.id, ziel) : { auftrag: ziel });
   speichere('auftrag', au.id, { ...r.intern, verlauf: [...(au.verlauf || []), { stand: `zugeordnet zu ${zr.nummer || ziel}`, zeit: jetztIso(), von: S.benutzer.name }] });
   toast(`Dem Auftrag ${zr.nummer || ''} zugeordnet.`); document.querySelectorAll('dialog[open]').forEach(d => d._fertig?.(null)); UI.neuZeichnen();
 };

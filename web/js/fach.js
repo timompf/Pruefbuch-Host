@@ -12,7 +12,8 @@ import * as PG from './punktgeraete.js';
 import * as PE from './personen.js';
 import * as RR from './rollenrechte.js';
 import * as ZW from './zuweisung.js';
-import { terminarten, artenFuer, artenVon, letzterTag } from './terminarten.js';
+import { terminarten, artenFuer, letzterTag } from './terminarten.js';
+import * as AR from './arbeiten.js';
 import { nennSpannung, ladeGrenzen, ladeAusserhalb } from './angaben.js';
 
 export let KAT = null;
@@ -125,9 +126,14 @@ export const darfBuchen = au => darf(1) && (darfVerw('buchen') || zustaendig(au)
 export const darfVerbuchen = (au, b) => darf(1) && ZW.darfVerbuchen(au, b, meineSchluessel(), PE.schluessel, stufe());
 /** Anlage der eigenen Zuweisung ('' = keine oder mehrere) – Vorbelegung beim Buchen */
 export const meineAnlage = au => ZW.meineAnlage(au, meineSchluessel(), PE.schluessel);
-/** Techniker, in deren Kalender der Termin steht: die eingetragenen, ohne Eintrag die Zugewiesenen seines Auftrags (30.12.2026) */
-export const terminTechniker = t => ZW.terminTechniker(t, t?.auftrag ? hol(t.auftrag) : null);
+/** Techniker, in deren Kalender der Termin steht: die eingetragenen, ohne Eintrag die Zugewiesenen seiner Aufträge (30.12.2026) */
+export const terminTechniker = t => ZW.terminTechniker(t, hol);
 export const meinTermin = t => { const M = new Set(meineSchluessel()); return terminTechniker(t).some(n => M.has(PE.schluessel(n))); };
+/** Termine aus Sicht einer Anlage, eines Auftrags oder Schritts: nur die Arbeiten, die sie betreffen (30.12.2026, arbeiten.js › teil) */
+export function terminTeile(w) {
+  const L = w.anlage || w.auftrag ? listeVon('termin', w.anlage ? 'anlage' : 'auftrag', w.anlage || w.auftrag) : liste('termin');
+  return L.map(t => AR.teil(t, w)).filter(Boolean);
+}
 export const terminTechnikerText = t => terminTechniker(t).join(', ');
 /** Diesen Termin planen (anlegen, ändern, löschen)? t = Termin bzw. geplante Fassung; ohne t: überhaupt Termine planen */
 export function darfTermin(t = null) {
@@ -182,7 +188,7 @@ export function darfStarten(v, anlage = null, auftrag = '') {
   const st = startStand(v, anlage); if (st !== 'zugewiesen') return st === 'selbst';
   const au = auftrag ? hol(auftrag) : null;
   if (au && ((!au.intern && darfTaetig('auftraege', anlage)) || zugewiesen(au))) return true;
-  return ['wartung', 'inspektion'].includes(v) && !!anlage && RR.terminZugewiesen(liste('termin', t => t.anlage === anlage.id), meineSchluessel(), PE.schluessel);
+  return ['wartung', 'inspektion'].includes(v) && !!anlage && RR.terminZugewiesen(terminTeile({ anlage: anlage.id, pruefung: true }), meineSchluessel(), PE.schluessel);
 }
 /** Womit das Konto diesen Vorgang an der Anlage beginnen darf: { ok, pflicht, AU } – AU = wählbare Aufträge; pflicht: nur zugewiesen, also mit einem davon */
 export function startAuswahl(v, anlage) {
@@ -542,7 +548,7 @@ export function quartalStatus(a, j, q, h = heute()) {
   const fertig = pruefungenVon(a.id).find(p => gueltig(p) && +p.jahr === +j && +p.quartal === q && !KEINE_WARTUNG.has(p.art))
     || ((a.stand || {})[j] || [])[q - 1]?.match?.(/^\d{4}-\d\d-\d\d|^\d\d\.\d\d\.\d{4}/);
   if (fertig) return { s: 'ok', p: fertig.id ? fertig : null };
-  const T = listeVon('termin', 'anlage', a.id, t => t.anlage === a.id && !t.erledigt && terminMitQuartal(t.art) && (+t.jahr === +j && +t.quartal === q || (!t.quartal && jahrVon(t.datum) === +j && quartalVon(t.datum) === q))).sort((x, y) => sortDe(x.datum, y.datum)), t = T.find(x => letzterTag(x) >= h) || T[0];
+  const T = listeVon('termin', 'anlage', a.id, t => AR.arbeitenFuer(t, { anlage: a.id }).some(x => !x.erledigt && terminMitQuartal(x.art) && (+x.jahr === +j && +x.quartal === q || (!x.quartal && jahrVon(t.datum) === +j && quartalVon(t.datum) === q)))).sort((x, y) => sortDe(x.datum, y.datum)), t = T.find(x => letzterTag(x) >= h) || T[0];
   if (t) return { s: 'plan', t };
   if (pruefungenVon(a.id).some(p => p.status === 'laufend' && +p.jahr === +j && +p.quartal === q)) return { s: 'plan', laeuft: true };
   if (soll && +a.intervall > 12 && (a.soll || []).filter(Boolean).length === 1) {   // seltener als jährlich (z. B. alle 24 Monate): nicht fällig, solange die letzte Wartung jung genug ist
@@ -618,8 +624,9 @@ export const auftragFertig = x => x.archiv || x.status === listen().auftragstatu
 /** offene echte Aufträge; interne Aufträge (zu Einsätzen ohne Auftrag) zählen hier nicht */
 export const offeneAuftraege = aid => { const f = x => (!aid || auftragHat(x, aid)) && !x.intern && !auftragFertig(x); return aid ? listeVon('auftrag', 'anlage', aid, f) : liste('auftrag', f); };
 /** Anlagen eines Auftrags (seit 1.7.0 mehrere; anlage bleibt die erste) */
-/** Termine, die der Abschluss einer Wartung/Inspektion erledigt: offene Prüfungstermine der Anlage im Quartal – ohne Auftrags- und Serientermine (1.9.0) und ohne Termine mit weiteren Gründen (30.12.2026) */
-export const quartalsTermine = (aid, jahr, quartal) => liste('termin', t => t.anlage === aid && !t.erledigt && !t.auftrag && !t.serie && artenVon(t).length < 2 && terminMitQuartal(t.art) && +t.jahr === +jahr && +t.quartal === +quartal);
+/** Was der Abschluss einer Wartung/Inspektion am Termin erledigt: offene Prüfungen dieser Anlage im Quartal – ohne Arbeiten eines Auftrags und ohne Serientermine (1.9.0) */
+export const quartalsArbeiten = (t, aid, jahr, quartal) => (t.serie ? [] : AR.arbeitenFuer(t, { anlage: aid }).filter(a => !a.erledigt && !a.auftrag && terminMitQuartal(a.art) && +a.jahr === +jahr && +a.quartal === +quartal));
+export const quartalsTermine = (aid, jahr, quartal) => listeVon('termin', 'anlage', aid, t => quartalsArbeiten(t, aid, jahr, quartal).length > 0);
 export const auftragAnlagen = au => au?.anlagen?.length ? [...au.anlagen] : au?.anlage ? [au.anlage] : [];
 export const auftragHat = (au, aid) => auftragAnlagen(au).includes(aid);
 /** Vorgänge, die mit einem Auftrag verknüpft sind (Prüfungen wie IBN/Meldertausch und Einsätze), nach Datum */

@@ -30,7 +30,7 @@ const ziel = (au, x, ab) => x.vorgang ? `#/auftrag/${esc(au.id)}/phase-${esc(x.v
 /** Blatt in el zeichnen. kette = Kette des Auftrags (für die Namen der Schritte) */
 export function blattZeichnen(el, au, kette, kunde = null) {
   const a = hol(au.anlage), o = F.objektVon(a), h = heute();
-  const T = kommende(t => t.auftrag === au.id)[0];
+  const T = kommende({ auftrag: au.id })[0];
   const kont = vorOrt(au, o), adr = F.anschrift(o);
   const geplant = [T ? `${esc(terminKurz(T))}${F.terminTechniker(T).length ? ' · ' + esc(F.terminTechnikerText(T)) : ''}` : '', au.zeit ? 'Aufwand ' + esc(au.zeit) : ''].filter(Boolean).join(' · ');
   const Z = [['Zu tun', au.text ? `<span class="umbruch">${esc(au.text)}</span>` : ''], ['Grund', au.massnahme ? escz(au.massnahme) : ''], ['Achtung', au.besonderheiten ? `<b>${esc(au.besonderheiten)}</b>` : ''],

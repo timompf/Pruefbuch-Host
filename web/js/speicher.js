@@ -3,6 +3,7 @@
 // nächsten Abgleich gesendet; der Server führt je Feld zusammen. Dateien (Fotos, Dokumente) warten in einer Warteschlange.
 import { sha256, toast, uid } from './kern.js';
 import { zusammenText } from './abschluss.js';
+import * as AR from './arbeiten.js';
 import { wartezeit, dateiErlaubt, gemessen } from './abgleichtakt.js';
 
 const DBNAME = 'bma-servicebuch', TAKT = 20000, VERZUG = 1200;   // VERZUG: auf einem Gerät (App, Laptop) geht jede Änderung gleich an dessen eigenes Servicebuch – die Oberfläche hält sie sonst nur im Arbeitsspeicher; gesammelt wird dort (lib/abgleichtakt.py)
@@ -111,6 +112,8 @@ export async function start() {
 // Bezug (Anlage bzw. Auftrag) → Datensätze, je Art beim ersten Lesen gebildet und nach jeder Änderung der Art verworfen (22.12.2026):
 // Sonst liest jede Anlage der Übersicht alle Prüfungen, Termine, Mängel und Aufträge durch.
 const BEZUG = { anlage: d => Array.isArray(d.anlagen) ? [d.anlage, ...d.anlagen] : [d.anlage], auftrag: d => [d.auftrag] };
+// Termine: Anlagen und Aufträge aller Arbeiten (30.12.2026)
+const BEZUG_TERMIN = { anlage: d => [...AR.anlagenVon(d), ...AR.arbeitenVon(d).flatMap(a => a.anlagen)], auftrag: AR.auftraegeVon };
 const jeBezug = new Map();               // art -> { feld: Map(Kennung -> Set(id)) }
 const veraltet = r => jeBezug.delete(r.art);
 function entfernen(r) { alle.delete(r.id); nachArt.get(r.art)?.delete(r.id); veraltet(r); }
@@ -135,7 +138,7 @@ export function listeVon(art, feld, wert, filter) {
   if (!wert) return [];
   let B = jeBezug.get(art); if (!B) jeBezug.set(art, B = {});
   let m = B[feld];
-  if (!m) { m = B[feld] = new Map(); for (const id of nachArt.get(art) || []) { const r = alle.get(id); if (r && !r.weg) for (const k of BEZUG[feld](r.d)) if (k) { if (!m.has(k)) m.set(k, new Set()); m.get(k).add(id); } } }
+  if (!m) { m = B[feld] = new Map(); for (const id of nachArt.get(art) || []) { const r = alle.get(id); if (r && !r.weg) for (const k of (art === 'termin' ? BEZUG_TERMIN : BEZUG)[feld](r.d)) if (k) { if (!m.has(k)) m.set(k, new Set()); m.get(k).add(id); } } }
   const out = []; for (const id of m.get(wert) || []) { const x = hol(id); if (x && (!filter || filter(x))) out.push(x); }
   return out;
 }
