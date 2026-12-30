@@ -47,7 +47,7 @@ try:
         L.pruefe(KEINE(pg, "p1") and "gespeichert" in pg.inner_text("#ib-ckalt"), "keine Checkliste in der Inbetriebnahme; Hinweis auf frühere Haken")
         L.pruefe("HM 4711" in ibnprotokoll(pg, "p1"), "frühere Haken ohne Aufschaltung: im Protokoll der Inbetriebnahme")
         L.pruefe("Abnahme und Aufschaltung" not in ibnprotokoll(pg, "p2"), "Inbetriebnahme ohne Haken: Protokoll ohne Checkliste")
-        pg.goto(U.host + "/#/ibn/p3/kopf"); pg.wait_for_selector(".seitenmenue"); warte(pg, "[...document.querySelectorAll('.seitenmenue a')].some(a => a.textContent.includes('Übergabe und Abnahme'))")
+        pg.goto(U.host + "/#/ibn/p3/kopf"); pg.wait_for_selector("#ph-abschnitte"); pg.click('#ph-abschnitte a[data-abschnitt="pruefpunkte"]'); warte(pg, "[...document.querySelectorAll('#pp-abschnitt option')].some(a => a.textContent.includes('Übergabe und Abnahme'))")
         q = hol(pg, "p3"); L.pruefe(q["ckab"] is False and q["i_doku"]["d01"]["e"] == "OK" and "Eigener Punkt" in q["bem"], "EMA: Punkte wieder in den Prüfpunkten, Haken übernommen", q)
         # --- Feuerwehr, laufende Inbetriebnahme im Auftrag
         starten(pg, "a1")

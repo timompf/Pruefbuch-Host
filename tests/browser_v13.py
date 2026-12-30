@@ -4,7 +4,7 @@ Vorgaben, Design, Dokumentversionen.
 Aufruf: python tests/browser_v13.py http://localhost:8096   (Server mit leerem Datenordner)"""
 import sys, time, os, json, re, zipfile, urllib.request
 from playwright.sync_api import sync_playwright, expect
-from vorgang_hilfe import frei, vorgang_id, abschnitt, unterschrift_spaeter, beispielbestand
+from vorgang_hilfe import frei, vorgang_id, abschnitt, unterschrift_spaeter, beispielbestand, pruefschritt
 
 import tempfile
 TMP = tempfile.mkdtemp(prefix="sb_v13_")   # eigene Dateien je Lauf: parallele Läufe überschreiben sich nicht
@@ -130,9 +130,9 @@ with sync_playwright() as p:
 
     # --- Wartung: Wiki am Prüfpunkt, bauliche Änderungen, FSE-Kopplung
     pg.goto(URL + "/#/anlage/a1"); pg.click("#an-vorgang > summary"); pg.click('#an-vorgang [data-art="Wartung"]'); ok(pg)
-    pg.click(".seitenmenue >> text=Prüfpunkte")
+    pruefschritt(pg, "Prüfpunkte")
     pg.locator(".wikiknopf").first.click(); expect(pg.locator("dialog[open] .wikitext")).to_be_visible(); pg.locator("dialog[open] [data-zu]").last.click()
-    pg.click(".seitenmenue >> text=Bauliche Änderungen")
+    pruefschritt(pg, "Bauliche Änderungen")
     pg.locator('[data-c="prBau"]').first.select_option("m"); pg.locator('[data-c="prBauN"]').first.fill("Neue Trennwand im Flur"); pg.locator('[data-c="prBauN"]').first.blur(); time.sleep(0.3)
     abschnitt(pg, "abschluss"); pg.locator("#ab-zustand").select_option("Eingeschränkt funktionsfähig"); time.sleep(0.3)
     pg.click("text=Prüfung abschließen"); ok(pg); unterschrift_spaeter(pg)

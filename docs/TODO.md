@@ -5,6 +5,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 
 ## In Arbeit
 - Inbetriebnahme unterbrechen und wieder aufnehmen, danach Prüfung der Oberfläche (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-ibn-fortsetzen-design.md`): umgesetzt – **Claude**, Branch `claude/project-thread-nmy1y2`, Durchsicht – **Timon**.
+- Ansichten aller Vorgänge angleichen (30.12.2026, Entwürfe `docs/superpowers/specs/2026-12-30-ibn-ansichten-angleichen-design.md` und `…/2026-12-30-wartung-ansichten-design.md`, Branch `claude/project-thread-i8261n`) – **Claude**, Durchsicht – **Timon**.
 - Auftragsdarstellung: Übersicht, Liste, Notizen, Abschluss, Handy (29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-auftragsdarstellung-design.md`): umgesetzt mit Version 1.32.0 – **Claude**, Durchsicht – **Timon**. Möglicher Ausbau: Dialog „Auftrag bearbeiten“ (44 Felder) gliedern.
 - Geräte wie im Geräteverzeichnis erfassen, Prüfpunkte nach Geräten (29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-geraetetabelle-design.md`): umgesetzt mit Version 1.32.0 – **Claude**, Durchsicht – **Timon**.
 - Lautsprecherverzeichnis und Nummern aus Planbildern (29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-lautsprecherverzeichnis-design.md`): umgesetzt mit Version 1.32.0 – **Claude**. Mit eigenen Plänen als JPEG und PDF am Gerät ausprobieren – **Timon**.
