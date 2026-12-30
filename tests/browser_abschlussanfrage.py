@@ -67,6 +67,7 @@ try:
         L.pruefe(m.inner_text(".phasenkopf .marke") == "Abschluss angefragt" and m.locator("#ibab :enabled").count() == 0 and m.evaluate(KN) == ["Anfrage zurückziehen"], "gesperrt, nur „Anfrage zurückziehen“", m.evaluate(KN))
         L.pruefe(m.locator("[data-a=ibVerwerfen], [data-a=ibSpaeter], .vo-knopf[data-q=pruefung]").count() == 0, "kein Abbrechen, keine Zeit")
         a = hol(m, "au1"); L.pruefe(a["vo_t1"].get("bis"), "die laufende Zeit vor Ort endet", a["vo_t1"])
+        m.wait_for_selector("#ab-lokal", state="detached", timeout=20000); L.pruefe(m.locator("#ab-kasten").count() == 1, "nach dem Senden verschwindet „Wird noch gesendet“ von selbst")
         L.pruefe(m.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Handy ohne Überlauf"); bild(m, "2-wartet-handy")
         geh(m, "#/auftrag/au1/phase-p1/ueberblick", "#ab-gesperrt"); L.pruefe(m.locator("#iinhalt input:enabled, #iinhalt select:enabled").count() == 0, "andere Abschnitte gesperrt, mit Grund")
         geh(m, "#/auftrag/au1/phase-p1/pruefpunkte", "#ab-gesperrt"); L.pruefe(m.locator("#iinhalt [data-a]").count() == 0, "Prüfpunkte gesperrt")
