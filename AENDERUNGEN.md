@@ -3,6 +3,14 @@
 Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste Version oben.
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
+## Unveröffentlicht
+
+- **Schritte im Auftrag löschen:** Falsch angelegte Schritte löschst du im Schritt unter „⋯“ › „Schritt löschen …“, auch geplante und laufende Inbetriebnahmen und Meldertausche. Die Rückfrage nennt, was gelöscht wird und was bleibt: Buchungen, Zeiten, Aufgaben, Termine, interne Notizen und Anhänge bleiben am Auftrag, Mängel an der Anlage. Der Schritt liegt danach im Papierkorb. Abgeschlossene Schritte und Schritte mit Dokumenten sind gesperrt (`web/js/schrittloeschen.js`, `web/js/schrittloesen.js`, `web/js/auftrag.js`, `web/js/einsatz.js`).
+- **Behoben – abgehakter Schritt kam wieder:** Haken weg unter „Auftrag bearbeiten › Schritte“ löscht den Schritt jetzt mit seinem Vorgang. Bisher blieb der Vorgang stehen und erschien sofort wieder im Auftrag (`web/js/schritte.js`, `web/js/anlage.js`).
+- **Techniker** ohne das Recht „Aufträge anlegen und ändern“ löschen nur noch Einsätze, die sie selbst ergänzt haben, keine Schritte des Büros.
+- **Abschluss:** Ein gelöschtes Protokoll wird nicht mehr verlangt, wenn sein Schritt gelöscht ist (`server.py`, `web/js/abschlussauftrag.js`).
+- Tests: `tests/schrittloesen_test.mjs`, `tests/browser_schritt_loeschen.py`, `tests/server_test_loeschen.py`.
+
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.

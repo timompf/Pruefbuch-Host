@@ -1,11 +1,12 @@
 // BMA Servicebuch – Auftrag als Kette, Stufe 1 (Entwurf 18.12.2026, Abschnitt 1): Auftragsart und Schritte im Auftragsdialog, „＋ Schritt“.
 // Das Büro (wer „Aufträge anlegen und ändern“ darf) legt die Schritte fest. Je Schritt ein Feld sch_<id> am Auftrag; gestrichen wird mit weg = true,
-// der Vorgang eines gestrichenen Schritts bleibt bestehen.
-import { A, UI, $, $$, esc, uid, dialog, felder, lesen, pflicht, frage, toast, optMarke } from './kern.js';
+// sein Vorgang wird dabei gelöscht (schrittloeschen.js, 30.12.2026) – sonst käme der Schritt über den Vorgang gleich wieder.
+import { A, UI, $, $$, esc, uid, dialog, felder, lesen, pflicht, toast, optMarke } from './kern.js';
 import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as ZW from './zuweisung.js';
 import * as K from './kette.js';
+import * as SL from './schrittloeschen.js';
 
 /** Schritte, die das Büro anlegen kann (ohne „abschluss“, der steht immer am Ende) */
 const WAHL = K.SCHRITTE_NEU;
@@ -13,17 +14,12 @@ const OHNE = K.OHNE_VORGANG, kurz = aid => hol(aid) ? F.anlageTitel(hol(aid), tr
 /** Mehrere Anlagen im Auftrag (30.12.2026): neuer Schritt mit einem Haken je Anlage, vorhandener Schritt nennt seine Anlage; Arbeiten und Dokumentation gelten für den ganzen Auftrag */
 const anlagenHaken = (s, AN, ab = []) => OHNE.includes(s.art) || AN.length < 2 ? '' : s.id ? `<small class="mut">${esc(kurz(s.anlage || AN[0]))}</small>`
   : `<span role="group" aria-label="Anlagen für ${esc(K.SCHRITTNAMEN[s.art] || s.art)}">${(s.nur || AN).map(a => `<label class="check"><input type="checkbox" data-scanlage value="${esc(a)}" ${ab.includes(a) ? '' : 'checked'}> ${esc(kurz(a))}</label>`).join('')}</span>`;
-const zeile = (s, AN) => `<li class="sc-zeile" data-art="${esc(s.art)}" data-sid="${esc(s.id || '')}" data-vorgang="${esc(s.vorgang || '')}" data-anlage="${esc(s.anlage || '')}" ${s.inhalt ? 'data-inhalt="1"' : ''}>
-  <label class="check"><input type="checkbox" data-schritt ${s.an ? 'checked' : ''}> ${esc(K.SCHRITTNAMEN[s.art] || s.art)}</label>
+const zeile = (s, AN) => `<li class="sc-zeile" data-art="${esc(s.art)}" data-sid="${esc(s.id || '')}" data-vorgang="${esc(s.vorgang || '')}" data-anlage="${esc(s.anlage || '')}" ${s.fest ? ` title="${esc(s.fest)}"` : ''}>
+  <label class="check"><input type="checkbox" data-schritt ${s.an ? 'checked' : ''}${s.fest ? ' disabled' : ''}> ${esc(K.SCHRITTNAMEN[s.art] || s.art)}</label>
   <span class="sc-knoepfe"><button type="button" class="b mini" data-sc="auf" aria-label="${esc(K.SCHRITTNAMEN[s.art] || s.art)} nach oben" title="nach oben">↑</button><button type="button" class="b mini" data-sc="ab" aria-label="${esc(K.SCHRITTNAMEN[s.art] || s.art)} nach unten" title="nach unten">↓</button></span><span class="sc-anlagen">${anlagenHaken(s, AN)}</span></li>`;
-/** Hat der Vorgang eines Schritts schon Inhalt (Zeit vor Ort, Bericht, abgeschlossen)? Dann fragt das Streichen nach. */
-function hatInhalt(vid) {
-  const v = vid && hol(vid); if (!v) return false;
-  return String(v.status || '').toLowerCase() === 'abgeschlossen' || !!String(v.arbeiten || '').trim() || Object.keys(v).some(k => k.startsWith('vo_') && v[k]);
-}
 /** Zeilen der Liste: vorhandene Schritte (angehakt) oder – ohne Schritte – die Vorschläge der Auftragsart; `weitere` = alle übrigen Arten, abgewählt */
 function zeilenFuer(auftrag, art, AN = []) {
-  const vorh = K.schritteVon(auftrag).filter(s => s.art !== 'abschluss').map(s => ({ ...s, an: true, inhalt: hatInhalt(s.vorgang) }));
+  const vorh = K.schritteVon(auftrag).filter(s => s.art !== 'abschluss').map(s => { const vid = SL.vorgangZu(auftrag, s.id); return { ...s, vorgang: vid, an: true, fest: !vid ? '' : F.auftragFertig(auftrag) ? 'Der Auftrag ist abgeschlossen.' : SL.gesperrt(vid) }; });
   const haupt = vorh.length ? vorh : art ? K.vorschlag(art) : [], hat = new Set(haupt.map(s => s.art));
   // Anlagen, an denen es diesen Schritt noch nicht gibt: dort lässt er sich ergänzen, auch wenn ihn eine andere Anlage schon hat
   const nur = a => OHNE.includes(a) || !vorh.length ? AN : AN.filter(x => !vorh.some(s => s.art === a && (s.anlage || AN[0]) === x));
@@ -43,7 +39,7 @@ export function artFeld(auftrag) {
 export function schritteHtml(auftrag, AN = []) {
   const ohne = !K.schritteVon(auftrag).length;
   return `<div class="feld breit" id="au-schritte" ${ohne ? 'data-ohne="1"' : ''} data-anlagen="${esc(JSON.stringify(AN))}">
-    <p class="mut klein">Vorschlag nach Auftragsart. Haken weg streicht einen Schritt, die Pfeile ändern die Reihenfolge.<span id="sc-mehrere"${AN.length > 1 ? '' : ' hidden'}> Je Schritt die Anlagen anhaken, für die er gilt.</span></p>
+    <p class="mut klein">Vorschlag nach Auftragsart. Haken weg löscht einen Schritt, die Pfeile ändern die Reihenfolge.<span id="sc-mehrere"${AN.length > 1 ? '' : ' hidden'}> Je Schritt die Anlagen anhaken, für die er gilt.</span></p>
     <div id="sc-listen">${listen(auftrag, startArt(auftrag), AN)}</div></div>`;
 }
 /** Auftragsart gewechselt: ohne vorhandene Schritte die Vorschläge neu setzen; vorhandene Schritte bleiben */
@@ -67,17 +63,18 @@ document.addEventListener('click', e => {
   if (nb) { if (b.dataset.sc === 'auf') nb.before(li); else nb.after(li); b.focus(); }
 });
 document.addEventListener('change', async e => {
-  const c = e.target.closest?.('.sc-zeile[data-inhalt] [data-schritt]'); if (!c || c.checked) return;
-  // Streichen eines Schritts, dessen Vorgang schon Inhalt hat: nachfragen (Gefahr-Dialog, Fokus auf „Abbrechen“); der Vorgang bleibt in jedem Fall
-  if (!await frage('Schritt streichen', ['Zu diesem Schritt ist schon etwas erfasst.', ['weg', 'Wird entfernt', 'Schritt im Auftrag'], ['bleibt', 'Bleibt erhalten', 'Vorgang mit seinen Einträgen']], 'Schritt entfernen')) c.checked = true;
+  const c = e.target.closest?.('.sc-zeile[data-sid] [data-schritt]'), li = c?.closest('.sc-zeile'), vid = li?.dataset.vorgang; if (!vid || c.checked) return;
+  // Haken weg bei einem Schritt mit Vorgang: Rückfrage wie bei „Schritt löschen“; gelöscht wird erst beim Speichern. Bis zur Antwort bleibt der Haken.
+  c.checked = true; const v = hol(vid), au = v && hol(v.auftrag); if (!au) return;
+  c.disabled = true; const ja = await SL.fragen(au, vid, li.dataset.sid); c.disabled = false; c.checked = !ja; c.focus();
 });
-/** Liste im Dialog lesen → { art, felder: { sch_<id>: {…} }, neu: [{ sid, art, anlage }] } – AN = Anlagen des Auftrags; neu = Schritte, für die ein Einsatz (geplant) anzulegen ist */
+/** Liste im Dialog lesen → { art, felder: { sch_<id>: {…} }, neu: [{ sid, art, anlage }] } – AN = Anlagen des Auftrags; neu = Schritte, für die ein Einsatz (geplant) anzulegen ist; loeschen = abgewählte Schritte mit Vorgang [{ sid, vid }] */
 export function schritteLesen(d, auftrag, AN = []) {
-  const art = $('#f-auart', d)?.value || '', felder = {}, neu = [], erste = F.auftragAnlagen(auftrag)[0] || AN[0]; let pos = 0;
-  if (!$('#sc-liste', d)) return { art: auftrag?.art || '', felder, neu };
+  const art = $('#f-auart', d)?.value || '', felder = {}, neu = [], loeschen = [], erste = F.auftragAnlagen(auftrag)[0] || AN[0]; let pos = 0;
+  if (!$('#sc-liste', d)) return { art: auftrag?.art || '', felder, neu, loeschen };
   for (const li of $$('#sc-liste .sc-zeile, #sc-weitere .sc-zeile', d)) {
     const an = li.querySelector('[data-schritt]').checked && !li.hidden, sid = li.dataset.sid, a = li.dataset.art, alt = sid ? auftrag?.['sch_' + sid] : null;
-    if (!an) { if (alt) felder['sch_' + sid] = { ...alt, weg: true }; continue; }
+    if (!an) { if (alt && li.dataset.vorgang) loeschen.push({ sid, vid: li.dataset.vorgang }); else if (alt) felder['sch_' + sid] = { ...alt, weg: true }; continue; }
     const haken = $$('[data-scanlage]', li), ohne = OHNE.includes(a), ziele = sid || ohne ? [alt?.anlage || (ohne ? '' : erste)] : haken.length ? haken.filter(c => c.checked).map(c => c.value) : AN.slice(0, 1);
     if (!ziele.length && haken.length) throw new Error(`Schritt „${K.SCHRITTNAMEN[a] || a}“: Bitte mindestens eine Anlage anhaken.`);
     for (const aid of ziele.length ? ziele : ['']) {      // je Anlage ein eigener Schritt
@@ -86,7 +83,7 @@ export function schritteLesen(d, auftrag, AN = []) {
       if (!f.vorgang && K.EINSATZ_SCHRITTE.includes(a)) neu.push({ sid: id, art: a, anlage: aid });
     }
   }
-  return { art, felder, neu };
+  return { art, felder, neu, loeschen };
 }
 /** Einsätze für neue Schritte im Stand „geplant“ anlegen (ohne Zeit vor Ort) und am Schritt eintragen */
 export async function einsaetzeAnlegen(auftragId, anlageId, neu, uebernehmen = true) {      // uebernehmen = false („＋ Schritt“): immer ein neuer Einsatz

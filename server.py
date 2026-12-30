@@ -1583,7 +1583,9 @@ def protokolle_fehlen(d, aid, au):
         return []
     P = {r["id"] for r in d.execute("SELECT id,d FROM daten WHERE art IN ('einsatz','pruefung') AND weg=0") if _json(r["d"], {}).get("auftrag") == aid}
     D = [_json(r["d"], {}) for r in d.execute("SELECT d FROM daten WHERE art='dokument' AND weg=0")]
-    return LOE.fehlende_protokolle(au, [x for x in D if x.get("auftrag") == aid or LOE.schritt_von(x) in P])
+    fehlt = LOE.fehlende_protokolle(au, [x for x in D if x.get("auftrag") == aid or LOE.schritt_von(x) in P])
+    weg = {r["id"] for r in d.execute("SELECT id FROM daten WHERE art IN ('einsatz','pruefung') AND weg=1")}      # Schritt gelöscht: sein Protokoll wird nicht mehr verlangt
+    return [x for x in fehlt if x.get("schritt") not in weg]
 
 
 def papierkorb_tage(d):

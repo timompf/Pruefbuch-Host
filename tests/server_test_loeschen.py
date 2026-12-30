@@ -77,6 +77,8 @@ try:
     pruefe(put(A, F1, {"bezug": "auftrag:au2"})[0] == 403 and fe(U.sync(H, A, E("d4", "dokument", auftrag="au2"))), "auch nicht über den Umweg Umhängen")
     pruefe(pk(T, "datei", F2)[0] == 403 and pk(PA, "datei", F2)[0] == 200, "Wiederherstellen nach dem Abschluss nur mit dem Recht „dateien“")
     U.sync(H, A, E("au1", "auftrag", status="offen")); pruefe(weg(T, F1)[0] == 200, "wieder geöffnet: Löschen geht wieder")
+    U.sync(H, A, W("d4")); zu_ = lambda: fe(U.sync(H, A, E("au1", "auftrag", status="abgeschlossen"))); pruefe(zu_(), "Protokoll fehlt wieder: Abschluss gesperrt")
+    U.sync(H, A, W("e1", "einsatz")); x = zu_(); pruefe(not x and d_("au1")["d"]["status"] == "abgeschlossen", "Schritt gelöscht: sein Protokoll wird nicht mehr verlangt", x); U.sync(H, A, E("au1", "auftrag", status="offen"))
     # ---- interne Aufträge, Frist
     U.sync(H, A, E("ai", "auftrag", anlage="a1", intern=True, status="offen"), E("w1", "pruefung", anlage="a1", auftrag="ai", art="Wartung", status="laufend", datum="2026-12-30"))
     FW = hoch(T, "wartung.jpg", anlage="a1", kat="Foto", bezug="vorgang:w1"); U.sync(H, A, E("w1", "pruefung", status="abgeschlossen"))
