@@ -6,6 +6,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Die App ist vollständig offline nutzbar. Der Abgleich mit dem Server läuft über die Kopplung (Netzwerk, Bluetooth nur für Stammdaten). Die lokale Datenbank lässt sich bereinigen.
 - **Abgleich App ↔ Laptop** (21.12.2026): App und Laptop desselben Kontos gleichen per Bluetooth auch ohne Server ab; beide übernehmen die Änderungen des anderen, in beide Richtungen; wer den Server erreicht, gibt weiter (ohne Doppel). Dateien bis 2 MB. Bei gleichzeitiger Änderung gilt die spätere, der verworfene Wert bleibt als Konflikt (⚠).
 - Daten liegen nach Möglichkeit verschlüsselt auf dem Server.
+- **Kennwörter fremder Dienste nur verschlüsselt** (30.12.2026): Zugangsdaten, die das Programm für andere Dienste aufbewahrt (z. B. das Kennwort des Mail-Kontos), legt der Server verschlüsselt ab; der Schlüssel liegt getrennt von der Datenbank und ihren Sicherungen.
 - **https ist Pflicht** (28.12.2026): Verbindungen zum Server aus dem Netz (App, Laptop, Browser) laufen nur über https, notfalls mit eigenem Zertifikat. Unverschlüsselt spricht den Server nur der Server-PC selbst an (localhost).
 - Kunden, Objekte und Anlagen werden getrennt angelegt und einander zugewiesen. Ein Objekt kann mehrere Anlagen und mehrere Kunden (mit Rollen) haben, ein Kunde mehrere Objekte. Aufträge können einen eigenen Kunden haben.
 - Folgeschritte eines Auftrags werden in den bestehenden Auftrag eingebaut, nicht als neuer Auftrag angelegt.
