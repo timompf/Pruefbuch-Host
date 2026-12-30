@@ -1,7 +1,7 @@
 """Browsertest: abgelehnte Fotos, Dateien und Änderungen (31.12.2026). Der Techniker verliert die Freigabe, während er ohne Verbindung arbeitet:
 Foto und Änderung stehen unter Konflikte, die Projektleiterin sieht das Foto an, übernimmt es und den Wert. Nimmt der Server eine Datei gar nicht an
 (Dateityp), bleibt sie im Browser: speichern, erneut senden, entfernen. Aufruf: python tests/browser_abgelehnt_dateien.py   (BILDER=<Ordner>)"""
-import base64, os, sys
+import base64, os, sys, time
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sicherheit_test import Umgebung, req, PW
@@ -15,6 +15,15 @@ BILDER = os.environ.get("BILDER")
 SP = "const S = await import('./js/speicher.js');"
 PNG = "iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC"
 fehler = []
+
+
+def warte(pg, bedingung, sek=15):
+    """Bis eine asynchrone Bedingung gilt (wait_for_function wartet auf ein Versprechen nicht, es gilt dort sofort als erfüllt)"""
+    ende = time.time() + sek
+    while not pg.evaluate(bedingung):
+        if time.time() > ende:
+            raise AssertionError("Zeit abgelaufen: " + bedingung)
+        pg.wait_for_timeout(100)
 
 
 def anmelden(b, login, **mehr):
@@ -46,9 +55,9 @@ try:
         t.evaluate("async () => { %s await S.abgleich(); }" % SP)
         expect(t.locator("body")).to_contain_text("Sie ist nicht verloren"); L.gut("Meldung zum Foto nennt den Ort")
         expect(t.locator("body")).to_contain_text("Sie bleibt auf diesem Gerät"); L.gut("Meldung zur Datei mit falschem Typ")
-        t.wait_for_function("async () => { %s return (await S.warteschlange()).length === 0 && S.S.warte === 0; }" % SP)
-        t.wait_for_function("async () => { %s return !S.S.laeuft && S.S.offen === 0; }" % SP); L.gut("keine ausstehende Änderung nach der Ablehnung")
-        t.reload(); t.wait_for_selector("#haupt"); t.wait_for_function("async () => { %s return !S.S.laeuft && S.S.offen === 0; }" % SP)
+        warte(t, "async () => { %s return (await S.warteschlange()).length === 0 && S.S.warte === 0; }" % SP)
+        warte(t, "async () => { %s return !S.S.laeuft && S.S.offen === 0; }" % SP); L.gut("keine ausstehende Änderung nach der Ablehnung")
+        t.reload(); t.wait_for_selector("#haupt"); warte(t, "async () => { %s return !S.S.laeuft && S.S.offen === 0; }" % SP)
         k = [x for x in req(U.host, "/api/konflikte", None, U.A)[1]["liste"] if x["datensatz"] == "m2"]
         L.pruefe(len(k) == 1, "nach dem Neuladen nicht noch einmal gesendet", k)
         L.pruefe([f["name"] for f in req(U.host, "/api/dateien?anlage=a1", None, U.A)[1]["liste"]] == ["Erlaubt.png"], "abgelehnte Dateien halten die übrigen nicht auf")
@@ -60,6 +69,7 @@ try:
             z.locator('[data-a="gtDateiSpeichern"]').click()
         L.pruefe(open(dl.value.path()).read() == "erfunden", "Speichern liefert den Inhalt")
         z.locator('[data-a="gtDateiErneut"]').click(); expect(z).to_have_count(1); L.gut("erneut gesendet, wieder abgelehnt: bleibt in der Liste")
+        expect(t.locator("#chip")).to_contain_text("Abgeglichen"); L.gut("Anzeige oben: nichts mehr ausstehend")
         t.wait_for_timeout(500); t.set_viewport_size({"width": 390, "height": 800}); t.wait_for_timeout(500); t.evaluate("() => document.querySelector('#gt-abgelehnte').scrollIntoView({ block: 'center' })"); bild(t, "techniker-dateien-handy")
         L.pruefe(t.evaluate("() => document.documentElement.scrollWidth <= innerWidth + 1"), "Handy: keine waagerechte Rollleiste")
         z.locator('[data-a="gtDateiWeg"]').click(); t.locator("dialog[open] button", has_text="Entfernen").click()

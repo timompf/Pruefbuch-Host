@@ -1,7 +1,7 @@
 """Browsertest: neuer Eintrag, den der Server ablehnt (30.12.2026). Der Techniker erfasst ohne Verbindung, das Recht fehlt inzwischen: Die Meldung nennt,
 wo der Eintrag liegt. Die Projektleiterin übernimmt ihn unter Konflikte bzw. verwirft ihn nach Rückfrage. PC und Handy-Breite.
 Aufruf: python tests/browser_neue_abgelehnt.py   (BILDER=<Ordner>: zusätzlich Bilder ablegen)"""
-import os, sys
+import os, sys, time
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sicherheit_test import Umgebung, req, PW
@@ -13,6 +13,15 @@ L = Lauf("browser_neue_abgelehnt")
 U = Umgebung(); U.start_host(); U.einrichten(nutzer=("tom", "paula"))
 BILDER = os.environ.get("BILDER")
 SP = "const S = await import('./js/speicher.js');"
+
+
+def warte(pg, bedingung, sek=15):
+    """Bis eine asynchrone Bedingung gilt (wait_for_function wartet auf ein Versprechen nicht, es gilt dort sofort als erfüllt)"""
+    ende = time.time() + sek
+    while not pg.evaluate(bedingung):
+        if time.time() > ende:
+            raise AssertionError("Zeit abgelaufen: " + bedingung)
+        pg.wait_for_timeout(100)
 
 
 def anmelden(b, login, **mehr):
@@ -53,7 +62,7 @@ try:
         expect(z).to_have_count(0)
         d = U.hol(U.host, U.A, "e1").get("d") or {}
         L.pruefe(d.get("bericht") == "Leitung geprüft" and d.get("techniker") == "Tom Tech", "übernommen: Eintrag am Server", d)
-        q.wait_for_function("async () => (await import('./js/speicher.js')).hol('e1')?.titel === 'Störung Halle'"); L.gut("Eintrag auch im Browser da")
+        warte(q, "async () => (await import('./js/speicher.js')).hol('e1')?.titel === 'Störung Halle'"); L.gut("Eintrag auch im Browser da")
 
         ch, h = anmelden(b, "paula", viewport={"width": 390, "height": 800}, device_scale_factor=2)
         h.goto(U.host + "/#/einstellungen/konflikte")

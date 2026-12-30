@@ -513,7 +513,7 @@ const urls = new Map();
 export async function dateiAblegen({ anlage, name, kat = 'Sonstiges', bezug = '', blob, meta = null }) {
   const id = uid('f');
   await req(tx('warteschlange', 'readwrite').put({ id, anlage, name, kat, bezug, blob, meta, zeit: Date.now() }));
-  S.warte++; melden(); hochladen().catch(() => {});
+  S.warte++; melden(); hochladen().catch(() => {}).finally(melden);
   return id;
 }
 const alleWartenden = () => req(tx('warteschlange').getAll());
@@ -522,13 +522,22 @@ export const warteschlange = async () => (await alleWartenden()).filter(f => !f.
 export const abgelehnteDateien = async () => (await alleWartenden()).filter(f => f.abgelehnt);
 export async function dateiErneutSenden(id) {
   const st = tx('warteschlange', 'readwrite'), f = await req(st.get(id)); if (!f) return;
-  const { abgelehnt, ...rest } = f; await req(st.put(rest)); S.warte++; melden(); await hochladen();
+  const { abgelehnt, ...rest } = f; await req(st.put(rest)); S.warte++; melden(); try { await hochladen(); } finally { melden(); }
 }
 /** Fotos und Dateien über mobile Daten (direkt am Server, z. B. im Browser am Handy): Regel dieses Browsers ('' | 'wlan' | 'sofort', abgleichtakt.js).
  *  Auf einem Gerät (App, Laptop) gilt die Regel des Geräts (Einstellungen › Geräte & Abgleich › Abgleich); die Oberfläche lädt dort nur in dessen eigenes Servicebuch. */
 export const dateiregel = () => { try { return localStorage.getItem('servicebuch-dateiregel') || ''; } catch { return ''; } };
 export const dateiregelSetzen = r => { try { localStorage.setItem('servicebuch-dateiregel', r || ''); } catch { /* ohne Speicher: Standard */ } if (!S.geraet) hochladen().catch(() => {}); };
-async function hochladen() {
+let ladeLauf = null, ladeNochmal = false;
+/** Wartende Dateien senden. Nur ein Lauf zugleich: Zwei gleichzeitige sendeten dieselbe Datei doppelt und verzählten S.warte. Kommt währenddessen etwas dazu, folgt ein weiterer Durchgang. */
+function hochladen() {
+  if (ladeLauf) { ladeNochmal = true; return ladeLauf; }
+  return ladeLauf = (async () => {
+    try { do { ladeNochmal = false; await hochladenLauf(); } while (ladeNochmal); }
+    finally { ladeLauf = null; if (idb && !geschlossen) S.warte = (await warteschlange().catch(() => ({ length: S.warte }))).length; }
+  })();
+}
+async function hochladenLauf() {
   if (!S.token) return;
   const l = await warteschlange();
   S.warte = l.length; S.wlanWartet = 0;
