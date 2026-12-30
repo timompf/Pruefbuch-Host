@@ -42,7 +42,7 @@ export function geaenderteFelder(vorher, nachher) {
 export const gruppenFeld = (entwurf, mg) => ({ ['eg_' + (+mg)]: entwurf.gruppen[String(+mg)] });
 
 /** Melderliste in den Entwurf abgleichen. Zeilen im Bestand bleiben unverändert, fehlende Bestandsmelder werden „entfällt“,
- *  Melder im Import, die im Entwurf noch nicht sind, „neu“ (schon = früher im Entwurf neu angelegt). Wiederholter Import derselben Datei ändert nichts. */
+ *  Melder im Import, die im Entwurf noch nicht sind, „neu“ (schon = früher im Entwurf neu angelegt). Leere Texte und Ringe werden gefüllt, abweichende nur bei Gruppen in o.ersetzen. Wiederholter Import derselben Datei ändert nichts. */
 export function importAbgleichen(entwurf, zeilen, o = {}) {
   const aus = new Set((o.ausgenommen || []).map(Number));   // im Import abgewählte Gruppen: übersprungen, nicht „entfällt“
   const w = kopie(entwurf), bestand = [], neu = [], entfaellt = [], schon = [], gesehen = new Set();
@@ -51,7 +51,9 @@ export function importAbgleichen(entwurf, zeilen, o = {}) {
     const k = schluessel(mg, nr); if (gesehen.has(k)) continue; gesehen.add(k);
     let g = w.gruppen[String(mg)];
     if (!g) g = w.gruppen[String(mg)] = { mg, art: z.art || '', typ: z.art === 'DKM' || z.art === 'FSE' ? 'hand' : z.art === 'TM' ? 'tech' : 'auto', text: z.text || '', ring: z.ring || '', melder: {} };
-    if (!g.text && z.text) g.text = z.text; if (!g.ring && z.ring) g.ring = String(z.ring);
+    for (const f of ['text', 'ring']) if (z[f] && String(z[f]) !== String(g[f] || '') && (!g[f] || o.ersetzen?.has(mg))) {
+      if (g[f] && g.bestand) g.ausDatei = [...new Set([...(g.ausDatei || []), f])];   // Auswahl „aus der Datei“: gilt beim Abschluss auch gegen den Bestand
+      g[f] = String(z[f]); }
     const m = g.melder[String(nr)];
     if (!m) { g.melder[String(nr)] = { nr, ...(z.art ? { art: z.art } : {}), ...(z.ort ? { ort: z.ort } : {}), status: 'neu' }; neu.push(k); continue; }
     if (m.status === 'entfaellt') m.status = 'bestand';
@@ -99,8 +101,9 @@ export function uebernehmen(gruppen, entwurf, o = {}) {
   const G = new Map((gruppen || []).map(g => [+g.mg, kopie(g)])), weg = new Set(o.entfernen || []);
   for (const eg of Object.values(entwurf?.gruppen || {})) {
     const mg = +eg.mg, aend = Object.values(eg.melder || {}).filter(m => m.status !== 'bestand');
-    if (!aend.length && G.has(mg)) continue;
     let g = G.get(mg);
+    if (g && eg.bestand) for (const f of ['text', 'ring']) if (eg[f] && (!g[f] || eg.ausDatei?.includes(f))) g[f] = eg[f];   // 30.12.2026: Ring und Text aus dem Import auch an vorhandenen Gruppen
+    if (!aend.length && g) continue;
     if (!g) { g = { id: 'g' + mg, mg, typ: eg.typ || 'auto', art: eg.art || '', text: eg.text || '', ring: eg.ring || '', melder: [] }; G.set(mg, g); }
     else if (!eg.bestand) { for (const k of ['art', 'typ', 'text', 'ring']) if (eg[k] && !g[k]) g[k] = eg[k]; }
     g.melder = [...(g.melder || [])];

@@ -16,6 +16,7 @@ t(T.find(x => x.top === 12).rolle === 'eingang', 'BxEingang → Eingang');
 const asd = T.find(x => x.top === 2 && x.ring === '2');
 t(asd.rolle === 'melder' && asd.mg === 5 && asd.nr === 1, 'Mehrfachgerät: erster Melder');
 t(P.rows.filter(r => r[0] === '5').length === 2 && P.rows.length === 1 + 4, 'Vorschau: je Melder eine Zeile (auch beide Melder eines ASD)', P.rows);
+t(JSON.stringify(P.rows.slice(1).map(r => r[2])) === JSON.stringify(T.filter(x => x.rolle === 'melder').flatMap(x => x.typ.startsWith('ASD') ? [x.typ, x.typ] : [x.typ])) && P.nurMelder === true, 'Zeile nennt den Gerätetyp, alle Zeilen sind Melder', P.rows);
 { const Q = X.integralLesen(xml.replace('<Ausgang ElementNumber="65535" relPos="1"/>', '<Ausgang ElementNumber="1101" relPos="1"/>').replace('<BxEingang ElementNumber="65535" relPos="1"/>', '<BxIomAusgang ElementNumber="1199" relPos="1"/>'));
   t(JSON.stringify(Q.steuerungen.map(s => [s.nr, s.zentrale, s.ring, s.pos, s.anschluss])) === JSON.stringify([['1101', '1', '2', 13, 'Ring 2 · Adresse 13 · BX-REL4 · Ausgang 1'], ['1102', '1', '2', 13, 'Ring 2 · Adresse 13 · BX-REL4 · Ausgang 2'], ['1200', '1', '2', 12, 'Ring 2 · Adresse 12 · BX-OI3 · Ausgang 1']]), 'jeder benutzte Ausgang ist eine Steuerung', Q.steuerungen);
   t(Q.teilnehmer.length === 5 && Q.teilnehmer.find(x => x.top === 12).rolle === 'eingang', 'Teilnehmer unverändert');

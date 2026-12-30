@@ -3,7 +3,7 @@ Aufruf: python tests/browser_geraete.py [anlegen|weitergabe|technik|review|steue
 import sys, os, json
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, ok, warte, ibn_starten, expect, speichere, PW, ibn_zu, technik_frei
+from ibn_helfer import steuer_uebernehmen, Lauf, aufbauen, browser, hol, ok, warte, ibn_starten, expect, speichere, PW, ibn_zu, technik_frei
 from ibn_helfer import reiter as reiter_klicken   # Reiter auch dann, wenn er in „Mehr ▾“ liegt (schmal, breitere Schrift auf GitHub Actions)
 
 L = Lauf("Geräte")
@@ -339,8 +339,8 @@ try:
             s2.goto(U.host + pg.evaluate("location.hash")); ibn_zu(s2, "anlage"); s2.wait_for_selector("#ia-reiter")
             s2.evaluate("document.querySelector('#ia-reiter [data-r=\"steuer\"]').click()"); s2.wait_for_selector('#sg-vorschlag [data-a="sgUebernehmen"]')
             ctx2.set_offline(True)
-            pg.click('#sg-vorschlag [data-a="sgUebernehmen"]'); warte(pg, "!document.querySelector('#sg-vorschlag [data-a=\"sgUebernehmen\"]')")
-            s2.click('#sg-vorschlag [data-a="sgUebernehmen"]'); warte(s2, "!document.querySelector('#sg-vorschlag [data-a=\"sgUebernehmen\"]')")
+            steuer_uebernehmen(pg)
+            steuer_uebernehmen(s2)
             pg.evaluate("async () => (await import('./js/speicher.js')).abgleich()"); warte_sp(pg, "!S.istLokal('%s')" % pid)
             ctx2.set_offline(False)
             s2.evaluate("async () => (await import('./js/speicher.js')).abgleich()"); warte_sp(s2, "!S.istLokal('%s')" % pid)
@@ -386,13 +386,18 @@ try:
             reiter("steuer"); pg.wait_for_selector("#sg-vorschlag")
             pg.fill('#sg-vorschlag input[data-f="gruppe"][data-id="%s"]' % v[0]["id"], "Von Hand"); pg.press('#sg-vorschlag input[data-f="gruppe"][data-id="%s"]' % v[0]["id"], "Tab")
             warte(pg, "true"); L.pruefe(hol(pg, pid)["sgv"]["gruppen"][0]["gruppe"] == "Von Hand", "Vorschlag von Hand bearbeitet")
+            # 30.12.2026: eigener Name bleibt beim nächsten Import ohne Rückfrage; gefragt wird nur, wenn sich der Zuschnitt der Gruppen unterscheidet (zusammengelegt)
+            importieren(); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
+            L.pruefe(hol(pg, pid)["sgv"]["gruppen"][0]["gruppe"] == "Von Hand", "wiederholter Import: eigener Name bleibt ohne Rückfrage", hol(pg, pid)["sgv"]["gruppen"])
+            sgv = hol(pg, pid)["sgv"]; G = sgv["gruppen"]
+            speichere(pg, "pruefung", pid, {"sgv": {**sgv, "gruppen": [{**G[0], "mitglieder": G[0]["mitglieder"] + G[1]["mitglieder"]}] + G[2:]}})
             importieren(); pg.wait_for_selector("dialog[open] h2:has-text('Steuergruppen-Vorschlag')")
             L.pruefe("schon einen offenen Vorschlag für Steuergruppen" in pg.inner_text("dialog[open]"), "wiederholter Import fragt vor dem Ersetzen", pg.inner_text("dialog[open]"))
             pg.click("dialog[open] [data-zu]:has-text('Behalten')"); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
             sgv = hol(pg, pid)["sgv"]
-            L.pruefe(sgv["gruppen"][0]["gruppe"] == "Von Hand" and "Feuerwehr-Schlüsseldepot (Keysafe-Anschluss)" in [g["bez"] for g in sgv["geraete"]], "„Behalten“: bearbeiteter Vorschlag bleibt, Geräte aus dem Import kommen dazu", sgv)
+            L.pruefe(len(sgv["gruppen"]) == 4 and "Feuerwehr-Schlüsseldepot (Keysafe-Anschluss)" in [g["bez"] for g in sgv["geraete"]], "„Behalten“: bearbeiteter Vorschlag bleibt, Geräte aus dem Import kommen dazu", sgv)
             importieren(); pg.wait_for_selector("dialog[open] h2:has-text('Steuergruppen-Vorschlag')"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
-            L.pruefe(hol(pg, pid)["sgv"]["gruppen"][0]["gruppe"] != "Von Hand", "„Ersetzen“: neuer Vorschlag aus dem Import", hol(pg, pid)["sgv"]["gruppen"])
+            L.pruefe(len(hol(pg, pid)["sgv"]["gruppen"]) == 5, "„Ersetzen“: neuer Vorschlag aus dem Import", hol(pg, pid)["sgv"]["gruppen"])
             # Verwerfen
             reiter("steuer"); pg.wait_for_selector("#sg-vorschlag [data-a=\"sgVerwerfen\"]")
             pg.click('#sg-vorschlag [data-a="sgVerwerfen"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "!document.querySelector('#sg-vorschlag [data-a=\"sgVerwerfen\"]')")

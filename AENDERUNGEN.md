@@ -197,6 +197,17 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 - **Klarere Namen in der Leiste:** In Inbetriebnahme, Meldertausch und Anlagenänderung heißt „Anlage“ jetzt „Anlagendaten erfassen“ und „Melder“ jetzt „Melder prüfen“. Hinweise und Hilfe nennen die neuen Namen (`web/js/phasen.js`, `web/js/ibn.js`, `web/wiki.json`).
 
+### Import überschreibt keine eigenen Angaben mehr (30.12.2026)
+- **Behoben – Ringe aus Hekatron-Teilnehmerdaten (XML):** Waren die Melder schon angelegt, kamen Ring und Text nicht in die Meldermatrix. Zeilen ohne erkannten Meldertyp fielen still weg, und im Vorgang ging der Ring beim Abschluss verloren. Der Import füllt jetzt leere Ringe und Texte vorhandener Gruppen, an der Anlage und im Vorgang (`web/js/melderimport.js`, `web/js/importe.js`, `web/js/entwurf.js`, `web/js/integralxml.js`).
+- **Steuerungen in drei Schritten übernehmen:** Zuordnen, Unterschiede, Übernehmen. Je Feld stehen deine Angabe und die der Datei nebeneinander, deine ist vorgewählt. Was die Datei nicht kennt, bleibt stehen. Vor dem Übernehmen zeigt eine Liste, was sich ändert (`web/js/steuerimport.js`, `web/js/steuerimportui.js`, `web/js/sgkarte.js`, `web/js/steuergruppen.js`, `web/js/anlage.js`, `web/js/ibnanlage.js`).
+- **Eigene Karte „Steuerungen“** in „Import & Zentrale“ (`web/js/importzentrale.js`).
+- **Abweichende Angaben wählst du selbst:** Bei Meldegruppen, Zentralen, Baugruppen, Netzteilen und Geräten steht je Zeile der Haken „aus der Datei“. Ohne Haken bleibt deine Angabe (`web/js/importabgleich.js`).
+- **Stand vor dem Import zurückholen:** Unter „Bisherige Importe“ für die letzten drei Importe. Was danach geändert wurde, bleibt (`web/js/importstand.js`, `web/js/importverlauf.js`).
+- **Statt „Alle vorhandenen Meldegruppen ersetzen“:** „Meldegruppen entfernen, die nicht in der Datei stehen“. Die übrigen Gruppen behalten ihre Angaben.
+- **Eigene Namen und Arten** im offenen Vorschlag bleiben beim nächsten Import erhalten.
+- **Oberfläche geprüft:** Vorschau der Melder am Handy als Karten, damit der Bestand sichtbar ist; Karten in „Import & Zentrale“ ohne Leerflächen; Felder für Vorlesehilfen benannt; Tippflächen in der Statistik am Handy 44 px (`web/app.css`). Bericht: `docs/befunde/2026-12-30-import.md`.
+- Hilfe „Anlagendaten importieren“ angepasst (`web/wiki.json`).
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

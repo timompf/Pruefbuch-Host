@@ -28,7 +28,8 @@ t(A.abgleichen('baugruppe', [{ id: 'a', znr: '1', typ: 'B8-DXI2', sn: '9', steck
   t(r[0].status === 'abweichend' && r[0].unterschiede[0].geschuetzt === true, 'Handfeld geschützt', r);
   t(A.uebernehmen(r[0]).bez === 'FBF Eingang', 'Übernehmen lässt geschützte Felder stehen'); }
 { const r = A.abgleichen('baugruppe', [{ id: 'a', znr: '1', typ: 'B9-PSU', sn: '111', sw: '1.1', bem: 'Notiz' }], [{ znr: '1', typ: 'B9-PSU', sn: '111', sw: '1.2' }], { felder: BG });
-  const u = A.uebernehmen(r[0]); t(u.sw === '1.2' && u.id === 'a' && u.bem === 'Notiz', 'Übernehmen: neue Werte, Id und übrige Felder bleiben', u); }
+  const b = A.uebernehmen(r[0]); t(b.sw === r[0].bestand.sw && A.ergaenzbar(r[0]) === false && A.konflikte(r[0]).length === 1, 'ohne Auswahl bleibt ein ausgefülltes Feld', b);
+  const u = A.uebernehmen(r[0], true); t(u.sw === '1.2' && u.id === 'a' && u.bem === 'Notiz', 'Übernehmen: neue Werte, Id und übrige Felder bleiben', u); }
 // leere Importwerte überschreiben nichts
 t(A.abgleichen('baugruppe', [{ id: 'a', znr: '1', typ: 'B9-PSU', sn: '111', sw: '1.1' }], [{ znr: '1', typ: 'B9-PSU', sn: '111', sw: '' }], { felder: BG })[0].status === 'gleich', 'leere Importwerte zählen nicht');
 // Melder, Teilnehmer, Netzteile, FWP
@@ -63,5 +64,7 @@ t(A.grosseAenderung({ melder: [{ status: 'neu' }] }) && A.grosseAenderung({ zent
   const E = A.abgleichen('melder', [{ mg: 1, nr: 1 }, { mg: 9, nr: 1 }], M);
   const z = A.zaehlen(E);
   t(z.gleich === 1 && z.neu === 3 && z.fehlt === 1 && z.abweichend === 0, 'Zähler', z); }
+{ const r = A.abgleichen('baugruppe', [{ id: 'a', znr: '1', typ: 'B9-PSU', sn: '9', sw: '', artnr: 'eigen' }], [{ znr: '1', typ: 'B9-PSU', sn: '9', sw: '2.0', artnr: 'datei' }], { felder: ['sw', 'artnr'] })[0], u = A.uebernehmen(r);
+  t(A.ergaenzbar(r) && u.sw === '2.0' && u.artnr === 'eigen', 'leeres Feld gefüllt, eigenes bleibt', u); }
 console.log(`importabgleich: ${ok} ok, ${nok} Fehler`);
 if (nok) process.exit(1);
