@@ -101,7 +101,7 @@ try:
             L.pruefe("5" in f and "geliefert" in f, "Rücklieferung über der gelieferten Menge wird nachgefragt", f); zu(pg)
 
         with abschnitt(pg, "Termine"):
-            auf(pg, ["termine.js:terminDialog", [None, {"auftrag": "auC"}]]); fuell(pg, zeit="09:00", bis="09:00"); f = fehler(pg); fuell(pg, zeit="", bis="10:00"); f2 = fehler(pg)
+            auf(pg, ["terminfenster.js:terminDialog", [None, {"auftrag": "auC"}]]); fuell(pg, zeit="09:00", bis="09:00"); f = fehler(pg); fuell(pg, zeit="", bis="10:00"); f2 = fehler(pg)
             L.pruefe("nach dem Beginn" in f and "Beginn" in f2, "Termin: Ende nach Beginn, Ende nicht ohne Beginn", [f, f2]); zu(pg)
 
         with abschnitt(pg, "Auftragsdialog, Meldertausch, Prüfung"):

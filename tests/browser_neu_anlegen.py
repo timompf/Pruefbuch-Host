@@ -64,9 +64,9 @@ try:
         # 1.9.0 (B11): „＋ Neuer Termin“ im Aufgabendialog – Phase vorbelegt, Aufgabendialog behält seine Eingaben
         pg.goto(U.host + "/#/auftrag/au1/phase-e1/aufgaben"); pg.wait_for_selector("#ph-aufgaben")
         pg.click('[data-a="agNeu"]'); pg.wait_for_selector("dialog[open] #ag-titel"); pg.fill("dialog[open] #ag-titel", "Abnahme vorbereiten")
-        pg.click('dialog[open] [data-a="agTerminNeu"]'); pg.wait_for_selector("dialog[open] #te-art")
-        L.pruefe(pg.locator("dialog[open]").last.locator("#te-vorgang").input_value() == "e1", "neuer Termin: Phase vorbelegt")
-        d = pg.locator("dialog[open]").last; d.locator("#te-art").fill("Begehung"); d.locator("#te-datum").fill("2026-12-20"); d.locator('button[value="ok"]').click()
+        pg.click('dialog[open] [data-a="agTerminNeu"]'); pg.wait_for_selector("dialog[open] #te-0-art")
+        L.pruefe(pg.locator("dialog[open]").last.locator("#te-0-vorgang").input_value() == "e1", "neuer Termin: Phase vorbelegt")
+        d = pg.locator("dialog[open]").last; d.locator("#te-0-art").select_option("Begehung"); d.locator("#te-datum").fill("2026-12-20"); d.locator('button[value="ok"]').click()
         warte(pg, "document.querySelectorAll('dialog[open]').length === 1")
         tid = pg.input_value("dialog[open] #ag-termin"); t = hol(pg, tid) if tid else None
         L.pruefe(t and t["art"] == "Begehung" and t["vorgang"] == "e1" and t["auftrag"] == "au1" and pg.input_value("dialog[open] #ag-titel") == "Abnahme vorbereiten", "Termin angelegt und gewählt, Titel der Aufgabe bleibt", t)

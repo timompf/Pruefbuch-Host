@@ -10,6 +10,7 @@ L = Lauf("Termine im Kalender der Techniker"); abschnitt = abschnitt_fuer(L)
 E = lambda rid, art, f: {"id": rid, "art": art, "basis": 0, "felder": f}
 T0 = lambda n: (datetime.date.today() + datetime.timedelta(days=n)).isoformat()
 U = aufbauen(weitere=(
+    E("a2", "anlage", {"objekt": "o1", "typ": "SAA", "bez": "Sprachalarmanlage"}),
     E("auK", "auftrag", {"anlage": "a1", "anlagen": ["a1", "a2"], "nummer": "K-1", "titel": "Kalender", "datum": T0(0), "status": "Beauftragt", "techniker": ["Ada Admin", "Bob Bau"], "positionen": [],
                          "at_a2": {"anlage": "a2", "techniker": ["Tom Tech"], "haupt": ""}}),
     E("tOhne", "termin", {"anlage": "a1", "auftrag": "auK", "art": "Besprechung", "datum": T0(0), "zeit": "07:00", "techniker": "", "jahr": 2027, "quartal": "", "erledigt": False}),
@@ -33,7 +34,7 @@ try:
         pg.goto(U.host + "/#/kalender"); pg.wait_for_selector("table.kalender")
 
         with abschnitt(pg, "Alle Techniker des Auftrags"):
-            auf(pg, ["termine.js:terminDialog", [None, {"auftrag": "auK"}]])
+            auf(pg, ["terminfenster.js:terminDialog", [None, {"auftrag": "auK", "anlage": "a1"}]])
             L.pruefe(namen(pg) == ["Ada Admin", "Bob Bau"], "alle Techniker des Auftrags stehen schon im Termin", namen(pg))
             if os.environ.get("BILD"): fuell(pg, art="Montage", bisDatum=T0(1)); pg.set_viewport_size({"width": 390, "height": 1100}); pg.locator("dialog[open]").last.screenshot(path=os.path.join(os.environ["BILD"], "techniker-handy.png")); pg.set_viewport_size({"width": 1300, "height": 950}); pg.locator("dialog[open]").last.screenshot(path=os.path.join(os.environ["BILD"], "techniker.png")); fuell(pg, bisDatum="")
             fuell(pg, art="Montage", datum=T0(0), zeit="09:00", bis="12:00"); ok(pg); weg(pg); t = finde(pg, "Montage")[0]
@@ -44,7 +45,7 @@ try:
             pg.goto(U.host + "/#/mein"); pg.wait_for_selector("#haupt h1"); pg.wait_for_timeout(300); L.pruefe("Besprechung" in pg.inner_text("#haupt"), "Mein Bereich: auch der Termin ohne eingetragenen Techniker", pg.inner_text("#haupt")[:400])
 
         with abschnitt(pg, "Je Anlage, Überschneidung, mehrere Zeilen"):
-            auf(pg, ["termine.js:terminDialog", [None, {"auftrag": "auK", "anlage": "a2"}]])
+            auf(pg, ["terminfenster.js:terminDialog", [None, {"auftrag": "auK", "anlage": "a2"}]])
             L.pruefe(namen(pg) == ["Tom Tech"], "Anlage mit eigener Zuweisung: deren Techniker", namen(pg))
             pg.click(D + "[data-zuwplus]"); pg.locator(D + "[data-zuwname]").last.fill("Bob Bau"); fuell(pg, art="Lieferung", datum=T0(0), zeit="10:00", bis="11:00"); pg.wait_for_timeout(150)
             h = pg.inner_text(D + ".tz-plan"); L.pruefe("Bob Bau auch eingetragen" in h and "Montage" in h, "Überschneidung nennt den Techniker", h)
@@ -52,8 +53,8 @@ try:
             ok(pg); weg(pg); l = finde(pg, "Lieferung")[0]; L.pruefe(l["techniker"] == "Tom Tech" and kalender(pg, "Tom Tech", l["id"]) and not kalender(pg, "Bob Bau", l["id"]), "nur bei Tom im Kalender", l)
 
         with abschnitt(pg, "Anlage im Fenster gewechselt"):
-            auf(pg, ["termine.js:terminDialog", [None, {"auftrag": "auK"}]]); pg.select_option(D + "#te-anlage", "a2"); L.pruefe(namen(pg) == ["Tom Tech"], "andere Anlage: Vorschlag zieht mit", namen(pg))
-            pg.fill(D + "#te-techniker", "Eva Elektro"); pg.select_option(D + "#te-anlage", "a1"); L.pruefe(namen(pg) == ["Eva Elektro"], "selbst gewählter Techniker bleibt", namen(pg)); zu(pg)
+            auf(pg, ["terminfenster.js:terminDialog", [None, {"auftrag": "auK", "anlage": "a1"}]]); pg.check(D + "#te-an-a2"); L.pruefe(namen(pg) == ["Ada Admin", "Bob Bau", "Tom Tech"], "weitere Anlage: deren Techniker kommt dazu", namen(pg)); pg.uncheck(D + "#te-an-a1"); L.pruefe(namen(pg) == ["Tom Tech"], "andere Anlage: Vorschlag zieht mit", namen(pg))
+            pg.fill(D + "#te-techniker", "Eva Elektro"); pg.check(D + "#te-an-a1"); L.pruefe(namen(pg) == ["Eva Elektro"], "selbst gewählter Techniker bleibt", namen(pg)); zu(pg)
 
         with abschnitt(pg, "Verschieben und Technikerwechsel"):
             auf(pg, ["A.kaTermin", {"id": t["id"]}]); fuell(pg, datum=T0(0), zeit="13:00", bis="15:00"); ok(pg); weg(pg)

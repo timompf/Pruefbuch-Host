@@ -284,7 +284,8 @@ input.kurz{width:4.5em}
   table.liste.karten.k-termin>tbody>tr>td[data-l="Datum"]{order:1;font-weight:600}
   table.liste.karten.k-termin>tbody>tr>td[data-l="Datum"]::before{display:none!important}
   table.liste.karten.k-termin>tbody>tr>td[data-l="Quartal"]{order:2}
-  table.liste.karten.k-termin>tbody>tr>td[data-l="Anlage"]{order:3;grid-column:1/-1}
+  table.liste.karten.k-termin>tbody>tr>td:is([data-l="Anlage"],[data-l="Ort"]){order:3;grid-column:1/-1}
+  table.liste.karten.k-termin>tbody>tr>td[data-l="Arbeiten"]{order:4;grid-column:1/-1}
   table.liste.karten.k-termin>tbody>tr>td[data-l="Art"]{order:4}
   table.liste.karten.k-termin>tbody>tr>td[data-l="Techniker"]{order:5}
   table.liste.karten.k-termin>tbody>tr>td[data-l="Notiz"]{order:6;grid-column:1/-1}
@@ -1804,7 +1805,7 @@ table.karten td:has(>textarea.wachs){grid-column:1/-1}
 /* ---- Termin-Fenster: Arten, Zeit mit Tagesplan, Folgetermine (30.12.2026, terminzeit.js) ---- */
 .opt{font-weight:400;font-size:.8rem;color:var(--mut)}
 /* Termin-Fenster (30.12.2026): Wo, Was wird gemacht, Wer und wann; je Arbeit eine Karte */
-.tf>section{margin:0 0 18px}.tf h3{margin:0 0 6px}.tf .tz-kopf{margin:0 0 2px}.tf-anlagen{margin:10px 0 0;display:grid;gap:4px;justify-items:start}.tf-anlagen legend{padding:0 4px}.tf-anlagen .check{min-height:32px;margin:0}
+.tf>section{margin:0 0 18px}.tf h3{margin:0 0 6px}.tf .tz-kopf{margin:0 0 2px}.tf .tz-titel{margin:18px 0 6px}.tf .tz-folgen{margin-bottom:14px}.tf-anlagen{margin:10px 0 0;display:grid;gap:4px;justify-items:start}.tf-anlagen legend{padding:0 4px}.tf-anlagen .check{min-height:32px;margin:0}
 .tf-karten{display:grid;gap:12px;margin-bottom:10px}.tf-karte{border:1px solid var(--linie);border-radius:8px;padding:10px 12px 12px}.tf-karte.allein{border:0;padding:0}.tf-karte .raster{grid-template-columns:repeat(3,minmax(0,1fr))}
 .tf-kopf{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}.tf-erledigt{margin:8px 0 0}.tf-fremd p{margin:0}
 .tf-dazu{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin:10px 0 0;padding:8px 12px;border-radius:8px;background:var(--blau-h)}.tf-dazu span{min-width:0}

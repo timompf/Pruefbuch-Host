@@ -527,13 +527,13 @@ def a_suchwahl(ctx, ids):
     pg = seite(ctx); gehe(pg, "#/kalender", 0.6)
     n0 = pg.evaluate("async id => (await import('/js/speicher.js')).liste('termin', t => t.anlage === id).length", ids["aid"])
     pg.locator('.titelzeile [data-a="kaNeu"]').click()
-    d = pg.locator("dialog[open]").last
-    pruef(d.locator('[data-a="swWahl"]', has_text="Anlage auswählen").count() == 1, "Termin: Knopf „Anlage auswählen“")
+    pg.wait_for_selector("dialog[open] #te-objekt", state="attached"); d = pg.locator("dialog[open]").last
+    pruef(d.locator('[data-a="swWahl"]', has_text="Objekt auswählen").count() == 1, "Termin: Knopf „Objekt auswählen“")
     d.locator('[data-a="swWahl"]').click(); pg.wait_for_timeout(300)
     pruef(suche(pg, "gibtesnicht", False) == 0 and pg.locator("dialog[open] .sw-leer").last.is_visible(), "Suchfenster: Hinweis bei keinem Treffer")
-    pruef(suche(pg, "kartenansicht BRANDMELDE") == 1, "Suchfenster: alle Wörter, Groß-/Kleinschreibung egal → ein Treffer")
+    pruef(suche(pg, "ohne OBJEKT") == 1, "Suchfenster: alle Wörter, Groß-/Kleinschreibung egal → ein Treffer")
     d = pg.locator("dialog[open]").last
-    pruef(WORT in d.inner_text() and pg.locator("dialog[open]").count() == 1, "nach der Wahl: Termin für die gewählte Anlage planen", d.inner_text()[:120])
+    pruef(WORT in d.inner_text() and pg.locator("dialog[open]").count() == 1, "nach der Wahl: Termin beim gewählten Objekt planen", d.inner_text()[:120])
     d.evaluate("d => d.querySelectorAll('[required]').forEach(e => { if (!e.value) { if (e.tagName === 'SELECT') e.selectedIndex = 1; else e.value = 'keine'; } })")
     d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(500)
     n1 = pg.evaluate("async id => (await import('/js/speicher.js')).liste('termin', t => t.anlage === id).length", ids["aid"])

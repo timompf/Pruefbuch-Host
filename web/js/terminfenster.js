@@ -131,7 +131,8 @@ export async function terminDialog(t = null, vor = {}) {
       if (ohne.length) bestaetigen(d, `${ohne.map(name).join(', ')} ${ohne.length > 1 ? 'gehören' : 'gehört'} nicht zum Auftrag ${au.nummer || ''}.`);
     }
     const G = st.karten.map(k => { const mitQ = !k.fremd && F.terminMitQuartal(k.art); return { fremd: k.fremd, art: k.art, auftrag: k.auftrag, vorgang: k.vorgang, jahr: mitQ ? +k.q.slice(0, 4) : '', quartal: mitQ ? +k.q.slice(5) : '', alle: !k.fuer, anlagen: anlagenDer(k), teile: k.teile, ...(k.erledigt !== k.war ? { haken: k.erledigt } : {}) }; });
-    return { objekt: st.objekt, ...(t?.titel ? { titel: '' } : {}), ...AR.felderAus(t || {}, { anlagen: st.anlagen, arbeiten: AR.aufteilen(G, st.anlagen, () => uid()) }) };
+    const f = AR.felderAus(t || {}, { anlagen: st.anlagen, arbeiten: AR.aufteilen(G, st.anlagen, () => uid()) });
+    return { objekt: st.objekt, ...(t?.titel ? { titel: '' } : {}), ...f, jahr: f.jahr || (z.datum ? jahrVon(z.datum) : '') };
   }
   /** Aus dem Auftrag heraus verschoben: Was sonst noch am Termin hängt, zieht mit um */
   function mitUmziehen(z) {
@@ -160,7 +161,7 @@ export async function terminDialog(t = null, vor = {}) {
       if (t) {
         const f = TZ.geaendert(t, felderT);
         if (!t.serie) { id = TZ.terminSpeichern(t, felderT, Z.folgen); return 'ok'; }
-        const ohneHaken = o => Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'erledigt').map(([k, v]) => [k, k.startsWith('vk_') && v ? { ...v, erledigt: false } : v])), basis = { ...ohneHaken(t), ...ohneHaken(AR.arbeitenVon(t).length && t.anlage ? AR.felderAus(t, { arbeiten: AR.arbeitenVon(t) }) : {}) };
+        const ohneHaken = o => Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'erledigt').map(([k, v]) => [k, k.startsWith('vk_') && v ? { ...v, erledigt: false } : v])), basis = { ...ohneHaken(t), ...ohneHaken(AR.arbeitenVon(t).length && t.anlage ? AR.felderAus(t, { arbeiten: AR.arbeitenVon(t) }) : {}) }; basis.jahr ||= jahrVon(t.datum);
         if (!Object.keys(TZ.geaendert(basis, ohneHaken(felderT))).length) { if (Object.keys(f).length) speichere('termin', t.id, f); id = t.id; return 'ok'; }   // nur „erledigt“ geändert: ohne Rückfrage, nur dieser Termin
         const wahl = await dialog('Serientermin ändern', '<p>Nur diesen Termin ändern oder diesen und alle folgenden der Serie?</p>', { knoepfe: '<button type="button" class="b" data-zu>Abbrechen</button><button class="b" value="einzeln">Nur dieser Termin</button><button class="b primaer" value="folgende">Dieser und alle folgenden</button>' });
         if (!wahl) return false;
@@ -203,7 +204,7 @@ const ohneNull = f => Object.fromEntries(Object.entries(f).filter(([, v]) => v !
 /** Vorkommen einer Serie: Quartal einer Prüfung nach seinem Datum */
 function amDatum(f, dt) {
   const mit = x => (F.terminMitQuartal(x.art) ? { ...x, jahr: jahrVon(dt), quartal: quartalVon(dt) } : x);
-  return { ...mit(f), ...Object.fromEntries(Object.entries(f).filter(([k]) => k.startsWith('vk_')).map(([k, v]) => [k, { ...mit(v), erledigt: false }])), datum: dt };
+  return { ...mit(f), jahr: jahrVon(dt), ...Object.fromEntries(Object.entries(f).filter(([k]) => k.startsWith('vk_')).map(([k, v]) => [k, { ...mit(v), erledigt: false }])), datum: dt };
 }
 const serienKopf = f => ({ objekt: f.objekt || '', auftrag: f.auftrag || '', vorgang: f.vorgang || '', anlage: f.anlage || '', zweck: f.art, zeit: f.zeit || '', bis: f.bis || '', techniker: f.techniker, notiz: f.notiz });
 function regelLesen(d, art) {

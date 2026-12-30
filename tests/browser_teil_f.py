@@ -116,7 +116,7 @@ try:
         L.pruefe(ie.get("ibk", {}).get("k01") == "Erweiterung" and ie.get("ibkAus", {}).get("k01") == "auftrag" and ie["ibk"].get("k07") == "Hekatron Integral, SN 4711", "Inbetriebnahme einer Erweiterung: „Art der Arbeit“ und die Angaben zur Anlage sind vorausgefüllt", ie.get("ibk"))
         pg.evaluate("async id => { (await import('./js/speicher.js')).speichere('pruefung', id, { status: 'abgebrochen' }); }", pe); ruhe(pg)
         # Termin aus einem Schritt: Zweck und Anlage vorbelegt
-        tw = pg.evaluate("async () => { const m = await import('./js/termine.js'); m.terminDialog(null, { auftrag: 'auF', vorgang: 'eF1' }); await new Promise(r => setTimeout(r, 400)); const d = document.querySelector('dialog[open]'); return [d.querySelector('#te-art').value, d.querySelector('#te-anlage').value, d.querySelector('#te-techniker').value]; }")
+        tw = pg.evaluate("async () => { const m = await import('./js/terminfenster.js'); m.terminDialog(null, { auftrag: 'auF', vorgang: 'eF1' }); await new Promise(r => setTimeout(r, 400)); const d = document.querySelector('dialog[open]'); return [d.querySelector('#te-0-art').value, d.querySelector('.tf-anlagen input:checked').value, d.querySelector('#te-techniker').value]; }")
         L.pruefe(tw == ["Unterweisung", "a1", "Tom Tech"], "Termin aus dem Schritt Unterweisung: Zweck, Anlage und Techniker stehen schon da", tw)
         pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')")
         # Einsatz anlegen: Titel folgt der Art

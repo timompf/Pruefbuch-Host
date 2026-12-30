@@ -149,7 +149,9 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Termine über mehrere Tage** folgen den Arbeitszeiten aus den Einstellungen und lassen sich je Tag anpassen. Jeder Termin kann eine Uhrzeit von–bis haben.
 - **Folgetermine** beim selben Kunden müssen nicht direkt anschließen. Ein Termin kann mehrere Gründe haben, z. B. Inbetriebnahme und Wartung am selben Tag.
 - **Termine aus Aufträgen stehen im Kalender jedes betroffenen Technikers,** auch nach einem Technikerwechsel. Techniker eines Termins nur über `F.terminTechniker()` lesen (Name oder Liste).
-- Umsetzung: `web/js/terminplan.js` (Regeln), `web/js/terminzeit.js` (Oberfläche); alle Termin-Fenster nutzen denselben Baustein.
+- **Termine und Aufträge sind nur verknüpft:** Ein Termin gehört zu einem Objekt, hat eine oder mehrere Anlagen und je Arbeit wahlweise einen Auftrag. Was nicht zum Auftrag gehört, steht nicht im Auftrag.
+- **Ein Termin-Fenster an allen Stellen,** je nach Stelle vorausgefüllt (`web/js/terminfenster.js`). Keine eigenen Termin-Fenster in anderen Ansichten.
+- Umsetzung: `web/js/arbeiten.js` (Arbeiten eines Termins; nur darüber lesen und ändern, nie `termin.art`/`termin.auftrag` direkt), `F.terminTeile()` (Arbeiten eines Auftrags, Schritts oder einer Anlage), `web/js/terminplan.js` (Tage), `web/js/terminzeit.js` (Zeit, Folgetermine).
 
 ### 27.12.2026 – Notdienst
 - **Notdienste stehen überall nur mit Wochentag und Datum da** („Fr 15.01. bis Fr 22.01.2027“). Die Uhrzeit entfällt für gewöhnlich; sie steht nur in den Einzelheiten des Dienstes, in den Einstellungen und bei einer Übergabe, die von der üblichen abweicht. Umsetzung: `spanne()` in `web/js/notdienst.js`.

@@ -62,7 +62,7 @@ export const folgeMarke = (t, M) => { const x = folgeText(t, M); return x ? ` <s
 function pflichtSetzen(el, an) {
   const s = el.closest('label').querySelector('span'), o = s.querySelector('.opt'); el.required = an;
   if (an) { o?.remove(); if (!s.firstChild.data.includes('*')) s.firstChild.data = s.firstChild.data.trim() + ' *'; }
-  else { s.firstChild.data = s.firstChild.data.replace(' *', '').trim() + ' '; if (!o) s.firstChild.after(Object.assign(document.createElement('small'), { className: 'opt', textContent: 'leer: nur das Quartal steht fest' })); }
+  else { s.firstChild.data = s.firstChild.data.replace(' *', '').trim() + ' '; if (!o) s.firstChild.after(Object.assign(document.createElement('small'), { className: 'opt', textContent: 'leer: nur Quartal' })); }
 }
 const zeitFelder = k => `<label class="feld"><span>Tag *</span><input type="date" class="${k}-datum" aria-required="true"></label><label class="feld"><span>Letzter Tag <small class="opt">optional</small></span><input type="date" class="${k}-bisdatum"></label>
   <label class="feld"><span>Uhrzeit von <small class="opt">optional</small></span><input type="time" class="${k}-von"></label><label class="feld"><span>Uhrzeit bis <small class="opt">optional</small></span><input type="time" class="${k}-bis"></label>`;

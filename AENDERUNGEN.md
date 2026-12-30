@@ -5,6 +5,17 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Termine und Aufträge verknüpfen (30.12.2026)
+- **Ein Termin, mehrere Arbeiten:** Ein Termin gehört zu einem Objekt, wählt dort eine oder mehrere Anlagen und nennt je Arbeit Art, Anlage und auf Wunsch den Auftrag. So stehen z. B. eine Instandsetzung aus einem Auftrag und eine Wartung am selben Tag in einem Termin.
+- **Der Auftrag zeigt nur Eigenes:** Auftrag, Auftragsblatt und Abschluss nennen nur die Arbeiten, die mit dem Auftrag verknüpft sind; andere Arbeiten, Anlagen und die Notiz des Termins stehen dort nicht. Kalender, Terminliste und „Mein Bereich“ zeigen den ganzen Termin, die Anlage ihre Arbeiten.
+- **Verknüpfen und lösen:** „Termin verknüpfen“ im Auftrag nimmt einen vorhandenen Termin beim selben Objekt, „Lösen“ trennt ihn wieder. Steht am gewählten Tag schon ein Termin beim Objekt, bietet das Fenster „Dazu nehmen“ an.
+- **Ein Termin-Fenster an allen Stellen,** je nach Stelle vorausgefüllt: Auftrag, Schritt, Anlage, Objekt (neuer Knopf ＋ an der Kachel „Nächster Termin“), Kalender und Terminliste.
+- **Erledigt je Arbeit:** Der Abschluss eines Auftrags, Schritts oder einer Wartung hakt nur die eigenen Arbeiten ab. Der Termin ist erledigt, wenn es alle Arbeiten sind.
+- **Rückfrage beim Verschieben aus dem Auftrag,** wenn am selben Termin noch anderes hängt.
+- **Eine Wiederholung** hat genau eine Arbeit; sie gibt es jetzt auch außerhalb des Auftrags. Die Art im Auftrag kommt aus der Liste der Terminarten.
+- **Alle Geräte aktualisieren:** Ältere App-Stände zeigen von einem Termin nur die erste Arbeit.
+- Dateien: `web/js/arbeiten.js` (neu), `web/js/terminfenster.js` (neu), `lib/termine.py` (neu), `server.py`, `web/js/termine.js`, `web/js/terminzeit.js`, `web/js/terminarten.js`, `web/js/fach.js`, `web/js/speicher.js`, `web/js/app.js`, `web/js/listen.js` und die übrigen Seiten mit Terminen; Tests `tests/arbeiten_test.mjs`, `tests/server_test_termine.py`, `tests/browser_termine_verknuepfen.py`.
+
 ### Pflichtfelder und „optional“ im ganzen Programm (30.12.2026)
 - **Drei Stufen in allen Fenstern:** `*` heißt: muss ausgefüllt werden. Ohne Zusatz: sollte ausgefüllt werden, z. B. Akkudaten, Hersteller, Seriennummer; Speichern geht auch ohne. „optional“ steht nur noch an Nebensächlichem wie Bemerkung, Kürzel oder Foto. „leer: …“ sagt, was ein leeres Feld bedeutet, z. B. „leer: Kunde der Anlage“.
 - **Auftrag:** Stand und Grund des Besuches sind Pflicht. Der Grund ist nach der Auftragsart vorbelegt. Ohne Techniker fragt das Programm nach, weil der Auftrag dann bei niemandem im Kalender steht.
@@ -16,8 +27,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Mehrere Tage:** Jeder Termin kann einen letzten Tag haben. Das Fenster zeigt jeden Tag mit der Arbeitszeit aus den Einstellungen; Wochenenden und Feiertage sind abgewählt. Tage und Uhrzeiten lassen sich einzeln anpassen, „Alle Tage“ nimmt freie Tage dazu.
 - **Uhrzeit von–bis** bei allen Terminen, auch an der Anlage und ohne Anlage.
 - **Folgetermine** beim selben Kunden mit Abstand, in einem Schritt angelegt. In den Listen steht „Termin 2 von 3“.
-- **Mehrere Arten je Termin**, z. B. Inbetriebnahme und Wartung. Ein solcher Termin bleibt nach dem Abschluss eines Schritts oder der Wartung offen, bis man ihn abhakt oder der Auftrag endet.
-- **Rückfrage, bevor etwas entfällt:** Wählt man eine Wiederholung oder eine Abwesenheit, nennt das Fenster vor dem Speichern, welche eingetragenen Tage, Arten und Folgetermine dabei wegfallen (`web/js/terminzeit.js`).
+- **Rückfrage, bevor etwas entfällt:** Wählt man eine Wiederholung oder eine Abwesenheit, nennt das Fenster vor dem Speichern, welche eingetragenen Tage und Folgetermine dabei wegfallen (`web/js/terminzeit.js`).
 - **Hinweis bei Überschneidung** mit einem anderen Termin oder einer Abwesenheit des Technikers.
 - **Termine aus Aufträgen im Kalender aller betroffenen Techniker:** Ein Termin kann mehrere Techniker haben. Im Auftrag sind die der Anlage vorbelegt, sonst die des Auftrags; ohne Eintrag gilt der Termin für sie alle. Wechselt die Zuweisung, ziehen offene Termine ab heute mit. Auch Termine aus Anforderungen eines Einsatzes gehören zum Auftrag. Kalender: Filter „Nur meine Termine“ (`web/js/zuweisung.js`, `web/js/zuweisungui.js`, `web/js/terminzeit.js`, `server.py`).
 - **Laufende Termine** gelten bis zu ihrem letzten Tag als kommend: in Kalender, Listen, „Mein Bereich“, Auftrag, Kunde, Objekt und Anlage, bei fälligen Wartungen und bei den Anlagen, die ein Gerät bekommt.

@@ -19,7 +19,7 @@ U = aufbauen(weitere=(
 ))
 D = "dialog[open] "
 abschnitt = abschnitt_fuer(L)
-werte = lambda pg, k: pg.evaluate("k => { const f = [...document.querySelectorAll(`dialog[open] [data-k=\"${k}\"]`)].at(-1); return [...(f.tagName === 'SELECT' ? f.options : f.list.options)].map(o => o.value).filter(Boolean); }", k)
+werte = lambda pg, k: pg.evaluate("k => { const f = [...document.querySelectorAll(`dialog[open] [data-k=\"${k}\"]`)].filter(e => e.offsetParent).at(-1); return [...(f.tagName === 'SELECT' ? f.options : f.list.options)].map(o => o.value).filter(Boolean); }", k)
 weg = lambda pg: (warte(pg, "!document.querySelector('dialog[open]')"), pg.wait_for_timeout(250))
 
 try:
@@ -29,12 +29,12 @@ try:
 
         with abschnitt(pg, "Eine Liste für alle Termine"):
             gehe("/kalender", "table.kalender")
-            auf(pg, ["app.js:terminDialog", ["a1"]]); an = werte(pg, "art"); zu(pg)
-            auf(pg, ["termine.js:terminDialog", [None, {"auftrag": "auA"}]]); at = werte(pg, "art"); zu(pg)
-            auf(pg, ["listen.js:eigenerTermin", []]); ei = werte(pg, "art"); zu(pg)
+            auf(pg, ["terminfenster.js:terminDialog", [None, {"anlage": "a1"}]]); an = werte(pg, "art"); zu(pg)
+            auf(pg, ["terminfenster.js:terminDialog", [None, {"auftrag": "auA"}]]); at = werte(pg, "art"); zu(pg)
+            auf(pg, ["terminfenster.js:terminDialog", []]); ei = werte(pg, "art"); zu(pg)
             L.pruefe(an == at == ["Wartung", "Nachschau", "Besprechung", "Schulung", "Werkstatt", "Sonstiges"], "Termin an der Anlage und im Auftrag: dieselbe Liste, ohne Abwesenheit", [an, at])
             L.pruefe(ei == ["Nachschau", "Besprechung", "Schulung", "Werkstatt", "Urlaub / Abwesenheit", "Sonstiges"], "eigener Termin: dieselbe Liste, ohne Wartung", ei)
-            auf(pg, ["A.kaTermin", {"id": "tAlt"}]); L.pruefe(pg.input_value(D + "#f-art") == "Angebot / Begehung", "ältere Terminart bleibt stehen"); zu(pg)
+            auf(pg, ["A.kaTermin", {"id": "tAlt"}]); L.pruefe(pg.input_value(D + "#te-art") == "Angebot / Begehung", "ältere Terminart bleibt stehen"); zu(pg)
 
         with abschnitt(pg, "Terminarten in den Einstellungen"):
             gehe("/einstellungen/kataloge/listen", "#le-ll"); waehle(pg, "#le-ll", "terminart")
@@ -45,13 +45,13 @@ try:
             pg.click('[data-a="leL"][data-w="weg"]'); pg.wait_for_timeout(200)
             if pg.locator("dialog[open]").count(): ok(pg)
             pg.click('[data-a="leSpeichern"][data-k="l"]'); pg.wait_for_timeout(300)
-            auf(pg, ["listen.js:eigenerTermin", []]); L.pruefe("Werkstatt" not in werte(pg, "art") and "Schulung" in werte(pg, "art"), "entfernte Terminart ist weg und kommt nicht zurück", werte(pg, "art")); zu(pg)
+            auf(pg, ["terminfenster.js:terminDialog", []]); L.pruefe("Werkstatt" not in werte(pg, "art") and "Schulung" in werte(pg, "art"), "entfernte Terminart ist weg und kommt nicht zurück", werte(pg, "art")); zu(pg)
 
         with abschnitt(pg, "Eigener Termin über mehrere Tage"):
             gehe("/kalender", "table.kalender")
             pg.evaluate("async () => (await import('./js/kern.js')).A.kaMonat({ dataset: { s: '0' } })")
             m = HEUTE.replace(day=1); e = (m + datetime.timedelta(days=32)).replace(day=1); von = e - datetime.timedelta(days=2); bis = e + datetime.timedelta(days=1)      # über den Monatswechsel
-            auf(pg, ["listen.js:eigenerTermin", []]); fuell(pg, titel="Winterurlaub", art="Urlaub / Abwesenheit", datum=von.isoformat(), bisDatum=(von - datetime.timedelta(days=1)).isoformat())
+            auf(pg, ["A.kaNeu", {}]); fuell(pg, titel="Winterurlaub", art="Urlaub / Abwesenheit", datum=von.isoformat(), bisDatum=(von - datetime.timedelta(days=1)).isoformat())
             L.pruefe("vor dem" in fehler(pg), "letzter Tag vor dem ersten: abgewiesen")
             fuell(pg, bisDatum=(von + datetime.timedelta(days=370)).isoformat()); L.pruefe("371 Tage" in fehler(pg), "sehr langer Zeitraum: Rückfrage")
             fuell(pg, bisDatum=bis.isoformat()); ok(pg); weg(pg)
@@ -64,7 +64,7 @@ try:
             z = pg.locator("tr", has_text="Winterurlaub"); L.pruefe(z.count() == 1 and "bis" in z.inner_text() and bis.strftime("%d.%m.%Y") in z.inner_text(), "Terminliste: Zeitraum, sichtbar bis zum letzten Tag", z.all_inner_texts())
             speichere(pg, "termin", t[0]["id"], {"datum": T(-2), "bisDatum": T(0)}); gehe("/mein", '[data-termin="%s"]' % t[0]["id"])
             L.pruefe("bis" in pg.inner_text('[data-termin="%s"]' % t[0]["id"]), "Mein Bereich: laufende Abwesenheit mit Zeitraum", pg.inner_text('[data-termin="%s"]' % t[0]["id"]))
-            auf(pg, ["A.kaTermin", {"id": t[0]["id"]}]); L.pruefe(pg.input_value(D + "#f-bisDatum") == T(0), "Bearbeiten zeigt den letzten Tag"); fuell(pg, bisDatum=""); ok(pg); weg(pg)
+            auf(pg, ["A.kaTermin", {"id": t[0]["id"]}]); L.pruefe(pg.input_value(D + "#te-bisDatum") == T(0), "Bearbeiten zeigt den letzten Tag"); fuell(pg, bisDatum=""); ok(pg); weg(pg)
             L.pruefe(not hol(pg, t[0]["id"]).get("bisDatum"), "ohne letzten Tag wieder eintägig")
 
         with abschnitt(pg, "Ab 10 h am Tag"):

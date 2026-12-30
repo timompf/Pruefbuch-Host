@@ -1,4 +1,4 @@
-"""Browsertest – Quartal nur bei Prüfungsterminen (27.12.2026): Wartung und Inspektion gehören zu Jahr und Quartal, andere Termine nur zu ihrem Datum.
+"""Browsertest – Quartal nur bei Prüfungsterminen (27.12.2026): Wartung und Inspektion gehören zu das Quartal, andere Termine nur zu ihrem Datum.
 Aufruf: python tests/browser_termin_quartal.py"""
 import sys, os
 from playwright.sync_api import sync_playwright
@@ -14,11 +14,11 @@ D = "dialog[open] "
 
 def planen(pg):
     pg.evaluate("async () => { const k = await import('./js/kern.js'); const b = document.createElement('button'); b.dataset.id = 'a1'; k.A.terminPlanen(b); }")
-    pg.wait_for_selector(D + "#f-art")
+    pg.wait_for_selector(D + "#te-0-art")
 
 
 def sichtbar(pg):
-    return [pg.locator(D + "#f-" + k).is_visible() for k in ("jahr", "quartal")]
+    return pg.locator(D + "#te-0-quartal").count() == 1
 
 
 try:
@@ -26,20 +26,20 @@ try:
         b, pg = browser(U, p)
         pg.goto(U.host + "/#/anlage/a1/termine"); pg.wait_for_selector("table.k-termin")
         planen(pg)
-        L.pruefe(pg.input_value(D + "#f-art") == "Wartung" and sichtbar(pg) == [True, True], "Wartung: Jahr und Quartal werden abgefragt", sichtbar(pg))
-        pg.select_option(D + "#f-art", "Instandsetzung")
-        L.pruefe(sichtbar(pg) == [False, False], "Instandsetzung: Jahr und Quartal ausgeblendet", sichtbar(pg))
+        L.pruefe(pg.input_value(D + "#te-0-art") == "Wartung" and sichtbar(pg) , "Wartung: das Quartal werden abgefragt", sichtbar(pg))
+        pg.select_option(D + "#te-0-art", "Instandsetzung")
+        L.pruefe(sichtbar(pg) is False, "Instandsetzung: das Quartal ausgeblendet", sichtbar(pg))
         ok(pg)
         L.pruefe("Erster Tag" in pg.locator(D + ".fehler").inner_text(), "Instandsetzung braucht ein Datum", pg.locator(D + ".fehler").inner_text())
-        pg.select_option(D + "#f-art", "Inspektion")
-        L.pruefe(sichtbar(pg) == [True, True], "Inspektion: Jahr und Quartal wieder da", sichtbar(pg))
-        pg.select_option(D + "#f-art", "Begehung"); pg.fill(D + "#f-datum", "2027-08-03"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+        pg.select_option(D + "#te-0-art", "Inspektion")
+        L.pruefe(sichtbar(pg) , "Inspektion: das Quartal wieder da", sichtbar(pg))
+        pg.select_option(D + "#te-0-art", "Begehung"); pg.fill(D + "#te-datum", "2027-08-03"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
         t = [x for x in liste(pg, "termin") if x.get("art") == "Begehung"]
         L.pruefe(len(t) == 1 and t[0]["jahr"] == 2027 and not t[0]["quartal"], "Begehung: Jahr aus dem Datum, kein Quartal", t)
         # Wartung bleibt ohne Datum planbar
-        planen(pg); pg.select_option(D + "#f-jahr", "2027"); pg.select_option(D + "#f-quartal", "4"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+        planen(pg); pg.select_option(D + "#te-0-quartal", "2027-4"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
         t = [x for x in liste(pg, "termin") if x.get("art") == "Wartung"]
-        L.pruefe(len(t) == 1 and t[0]["jahr"] == 2027 and t[0]["quartal"] == 4 and not t[0]["datum"], "Wartung ohne Datum: Jahr und Quartal gespeichert", t)
+        L.pruefe(len(t) == 1 and t[0]["jahr"] == 2027 and t[0]["quartal"] == 4 and not t[0]["datum"], "Wartung ohne Datum: das Quartal gespeichert", t)
         # Listen: Spalte Quartal nur bei Prüfungen gefüllt, auch bei früher angelegten Terminen
         for ort in ("/#/anlage/a1/termine", "/#/termine"):
             pg.goto(U.host + ort); pg.wait_for_selector("table.k-termin tbody tr")
@@ -47,8 +47,8 @@ try:
             L.pruefe("Q2/2027" not in alt and "Q4/2027" in wa, "Liste %s: Quartal nur bei der Wartung" % ort, [alt, wa])
         # früher angelegten Termin bearbeiten: kein Quartal mehr
         pg.evaluate("async () => { const k = await import('./js/kern.js'); const b = document.createElement('button'); b.dataset.id = 'tAlt'; k.A.terminBearbeiten(b); }")
-        pg.wait_for_selector(D + "#f-art")
-        L.pruefe(sichtbar(pg) == [False, False], "Bearbeiten einer Instandsetzung: ohne Jahr und Quartal", sichtbar(pg))
+        pg.wait_for_selector(D + "#te-0-art")
+        L.pruefe(sichtbar(pg) is False, "Bearbeiten einer Instandsetzung: ohne das Quartal", sichtbar(pg))
         ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
         x = hol(pg, "tAlt")
         L.pruefe(not x["quartal"] and x["jahr"] == 2027 and x["datum"] == "2027-05-04", "Bearbeiten: Quartal entfernt, Datum bleibt", x)
