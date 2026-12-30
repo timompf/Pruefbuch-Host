@@ -91,7 +91,7 @@ try:
         L.pruefe(stil(pg, "#haupt .b.primaer", "borderTopLeftRadius") == "0px", "hell: Hauptknopf eckig", stil(pg, "#haupt .b.primaer", "borderTopLeftRadius"))
         neben = "#haupt .titelzeile .b:not(.primaer)"
         L.pruefe(stil(pg, neben, "backgroundColor") in ("rgba(0, 0, 0, 0)", "transparent"), "hell: Nebenknopf durchsichtig", stil(pg, neben, "backgroundColor"))
-        L.pruefe(rgb(stil(pg, neben, "borderTopColor")) == (139, 144, 152), "hell: Nebenknopf mit Linie #8b9098", stil(pg, neben, "borderTopColor"))
+        L.pruefe(rgb(stil(pg, neben, "borderTopColor")) == (130, 135, 143), "hell: Nebenknopf mit Linie #82878f", stil(pg, neben, "borderTopColor"))
         L.pruefe(stil(pg, "#haupt .karte", "boxShadow") == "none" and stil(pg, "#haupt .karte", "borderTopLeftRadius") == "0px", "hell: Karten eckig und ohne Schatten", [stil(pg, "#haupt .karte", "boxShadow"), stil(pg, "#haupt .karte", "borderTopLeftRadius")])
         L.pruefe(stil(pg, ".kopf", "borderBottomWidth") == "2px" and rgb(stil(pg, ".kopf", "borderBottomColor")) == (165, 82, 75), "hell: rote Linie (2 px, #a5524b) unter der Kopfzeile", [stil(pg, ".kopf", "borderBottomWidth"), stil(pg, ".kopf", "borderBottomColor")])
         balken = pg.evaluate("getComputedStyle(document.querySelector('.seitenmenue a.aktiv'), '::after').backgroundColor")
