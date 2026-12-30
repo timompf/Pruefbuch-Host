@@ -78,6 +78,10 @@ def ansichten(pg, handy):
     pg.goto(U.host + "/#/anlage/a1"); ruhe(pg); popup(pg); g = lage(pg, FL)
     L.pruefe(g["w"] <= g["cw"] + 1 and g["h"] <= g["ch"] + 1 and wert(pg) == 100, n + "Plan-Fenster: beim Öffnen ist der ganze Plan zu sehen", g); bild(pg, n + "plan-ganz")
     s = pg.evaluate("() => { const e = document.querySelector('#plan-popup .dlg-inhalt'); return [e.scrollHeight, e.clientHeight, document.activeElement.id]; }"); L.pruefe(s[0] <= s[1] + 1 and s[2] == 'pp-flaeche', n + 'Plan-Fenster: Leiste und Plan passen ohne Rollen, Tasten wirken sofort', s)
+    # breite Systemschrift: die Leiste bricht um, Leiste und Plan müssen trotzdem ohne Rollen passen (30.12.2026)
+    weit = pg.add_style_tag(content="#plan-popup .zoomleiste .b{letter-spacing:.3em}#plan-popup footer .b{padding-top:22px;padding-bottom:22px}"); pg.wait_for_timeout(200)
+    s = pg.evaluate("() => { const e = document.querySelector('#plan-popup .dlg-inhalt'), f = document.querySelector('#pp-flaeche'); return [e.scrollHeight, e.clientHeight, f.offsetHeight]; }"); L.pruefe(s[0] <= s[1] + 1 and s[2] >= 140, n + "Plan-Fenster: passt auch bei breiter Schrift ohne Rollen", s)
+    weit.evaluate("e => e.remove()"); pg.wait_for_timeout(200)
     x, y = mitte(pg, FL)
     if handy:
         F.zwei((x, y), 80, 240); z = wert(pg); L.pruefe(200 < z < 400, "handy-Plan: zwei Finger zoomen", z)
