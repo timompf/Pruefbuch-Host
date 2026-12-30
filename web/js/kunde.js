@@ -118,7 +118,7 @@ A.kdKontakt = async el => {
   const kid = el.dataset.k || KID, k = hol(kid), L = [...(k.kontakte || [])], i = el.dataset.i === undefined ? -1 : +el.dataset.i, w = i >= 0 ? L[i] : {};
   const r = await dialog(i >= 0 ? 'Ansprechpartner bearbeiten' : 'Ansprechpartner', `<div class="raster">${felder([['name', 'Name', 'text', { pflicht: true, max: 120 }], ['firma', 'Firma', 'text', { max: 120, platz: 'z. B. Elektrofirma' }],
     ['funktion', 'Funktion', 'text', { max: 120, platz: 'z. B. Projektleiter' }], ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 300 }]], { ...w, funktion: kontaktFunktion(w) })}</div>
-    <h3>Kontaktdaten${optMarke()}</h3><ul class="schlicht kd-daten">${(w.daten || []).map(datumZeile).join('')}</ul><button type="button" class="b klein" data-a="kdDatumNeu">＋ Kontaktdaten</button>`, {
+    <h3>Kontaktdaten</h3><ul class="schlicht kd-daten">${(w.daten || []).map(datumZeile).join('')}</ul><button type="button" class="b klein" data-a="kdDatumNeu">＋ Kontaktdaten</button>`, {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => {
       pflicht(d); const x = lesen(d);

@@ -86,7 +86,7 @@ function startrecht(v, a, auftrag) {
   toast(F.startText(v, a), 'fehler'); return null;
 }
 /** Feld „Auftrag“ der Startdialoge; nur zugewiesen: Pflicht, der einzige ist vorgewählt */
-const auftragFeld = R => [['auftrag', 'Auftrag', 'wahl', { werte: R.AU.map(x => [x.id, `${x.nummer || ''} · ${x.titel || ''}`]), pflicht: R.pflicht, std: R.pflicht && R.AU.length === 1 ? R.AU[0].id : '' }]];
+const auftragFeld = R => [['auftrag', 'Auftrag', 'wahl', { werte: R.AU.map(x => [x.id, `${x.nummer || ''} · ${x.titel || ''}`]), pflicht: R.pflicht, optional: 'leer: interner Auftrag', std: R.pflicht && R.AU.length === 1 ? R.AU[0].id : '' }]];
 /** Beginn in der Zukunft: möglich, aber meist ein Tippfehler – einmal nachfragen */
 const tagFrage = (d, datum) => bestaetigen(d, inZukunft(datum, heute()) ? `Das Datum ${de(datum)} liegt in der Zukunft.` : '');
 export async function ibnStarten(aid, vor0 = {}) {

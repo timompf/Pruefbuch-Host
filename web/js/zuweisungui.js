@@ -15,7 +15,7 @@ export function zuweisungHtml(z, { werte = [], id = 'f-techniker', hilfe = '', o
 /** Techniker eines Termins: mehrere Namen ohne Hauptzuständigen; pflicht = mindestens einer */
 export function technikerFeld(wert, { werte = [], id, pflicht = false } = {}) {
   const L = namen(wert);
-  return `<div class="feld zuw ohne-haupt" data-zuw="${esc(id)}"><span>Techniker${pflicht ? ' *' : optMarke()}</span>${(L.length ? L : ['']).map((n, i) => zeile(n, false, id, i === 0, true, pflicht)).join('')}
+  return `<div class="feld zuw ohne-haupt" data-zuw="${esc(id)}"><span>Techniker${pflicht ? ' *' : ''}</span>${(L.length ? L : ['']).map((n, i) => zeile(n, false, id, i === 0, true, pflicht)).join('')}
     <div><button type="button" class="b klein" data-zuwplus>＋ Techniker</button></div><datalist id="${esc(id)}-l">${werte.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>`;
 }
 /** Vorschlag im Termin-Fenster austauschen (andere Anlage) */

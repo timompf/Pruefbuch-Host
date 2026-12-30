@@ -34,12 +34,12 @@ try:
 
         with abschnitt(pg, "Pflicht und optional"):
             planen()
-            L.pruefe([marke(pg, k) for k in ("art", "datum", "bisDatum", "zeit", "bis", "techniker", "notiz")] == ["Art *", "Erster Tag optional", "Letzter Tag optional", "Uhrzeit von optional", "Uhrzeit bis optional", "Techniker optional", "Notiz optional"], "Wartung: jedes Feld ist Pflicht oder optional", [marke(pg, k) for k in ("art", "datum", "bisDatum", "zeit", "bis", "techniker", "notiz")])
+            L.pruefe([marke(pg, k) for k in ("art", "datum", "bisDatum", "zeit", "bis", "techniker", "notiz")] == ["Art *", "Erster Tag leer: nur das Quartal steht fest", "Letzter Tag optional", "Uhrzeit von optional", "Uhrzeit bis optional", "Techniker", "Notiz optional"], "Wartung: Pflicht, sollte (Techniker) und optional", [marke(pg, k) for k in ("art", "datum", "bisDatum", "zeit", "bis", "techniker", "notiz")])
             fuell(pg, art="Montage"); L.pruefe(marke(pg, "datum") == "Erster Tag *", "andere Art: erster Tag ist Pflicht", marke(pg, "datum"))
-            L.pruefe("Erster Tag" in fehler(pg), "ohne ersten Tag: Meldung"); fuell(pg, art="Wartung"); L.pruefe(marke(pg, "datum") == "Erster Tag optional", "zurück auf Wartung: wieder optional", marke(pg, "datum")); zu(pg)
+            L.pruefe("Erster Tag" in fehler(pg), "ohne ersten Tag: Meldung"); fuell(pg, art="Wartung"); L.pruefe(marke(pg, "datum") == "Erster Tag leer: nur das Quartal steht fest", "zurück auf Wartung: kein Pflichtfeld mehr", marke(pg, "datum")); zu(pg)
             for ziel in (["termine.js:terminDialog", [None, {"auftrag": "auM"}]], ["listen.js:eigenerTermin", []]):
-                auf(pg, ziel); ohne = pg.evaluate("[...document.querySelectorAll('dialog[open] label.feld')].filter(l => l.offsetParent && !/\\*|optional/.test(l.querySelector('span')?.textContent)).map(l => l.textContent.slice(0, 40))")
-                L.pruefe(not ohne, ziel[0] + ": kein Feld ohne Kennzeichen", ohne); zu(pg)
+                auf(pg, ziel); ohne = pg.evaluate("[...document.querySelectorAll('dialog[open] label.feld')].filter(l => l.offsetParent && !/\\*|optional|leer:|^(Anlage|Techniker|Auftrag)/.test(l.querySelector('span')?.textContent)).map(l => l.textContent.slice(0, 40))")
+                L.pruefe(not ohne, ziel[0] + ": ohne Zusatz nur, was eingetragen werden sollte", ohne); zu(pg)
 
         with abschnitt(pg, "Arbeitszeit je Tag"):
             planen(); fuell(pg, art="Montage", datum="2027-01-14", bisDatum="2027-01-19")

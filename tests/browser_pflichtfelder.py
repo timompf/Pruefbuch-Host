@@ -30,6 +30,10 @@ def hat(pg, *soll):
     ist = pg.evaluate(NAMEN); fehlt = [s for s in soll if s not in ist]; L.pruefe(not fehlt, "gekennzeichnet: " + ", ".join(soll), (fehlt, ist))
 
 
+def sollte(pg, *namen):
+    ist = pg.evaluate(NAMEN); falsch = [n for n in namen if n not in ist]; L.pruefe(not falsch, "sollte ausgefüllt werden, ohne Zusatz: " + ", ".join(namen), (falsch, ist))
+
+
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p); pg.set_default_timeout(8000)
@@ -58,20 +62,21 @@ try:
             L.pruefe(hol(pg, "mAlt")["text"].endswith("ergänzt"), "Mangel ohne Art und Name bleibt speicherbar")
 
         with abschnitt(pg, "Mangel und andere Fenster"):
-            auf(pg, ["anlage.js:mangelDialog", ["a1"]]); hat(pg, "Mangelart *", "Festgestellt von *", "Herkunft optional", "Foto optional"); bild(pg, "mangel")
+            auf(pg, ["anlage.js:mangelDialog", ["a1"]]); hat(pg, "Mangelart *", "Festgestellt von *", "Herkunft optional", "Foto optional"); bild(pg, "mangel"); sollte(pg, "Meldergruppe", "Melder-Nummer")
             fuell(pg, text="Neu", art=""); m = fehler(pg); L.pruefe("Mangelart" in m, "neuer Mangel ohne Art: Meldung", m); zu(pg)
-            auf(pg, ["app.js:kundeDialog", []]); hat(pg, "Kunde (Name) *", "Telefon (Zentrale) optional"); bild(pg, "kunde"); zu(pg)
+            auf(pg, ["app.js:kundeDialog", []]); hat(pg, "Kunde (Name) *"); sollte(pg, "Telefon (Zentrale)", "E-Mail"); bild(pg, "kunde"); zu(pg)
+            pg.goto(U.host + "/#/anlage/a1/technik/netz"); pg.wait_for_timeout(500); pg.evaluate("() => { import('./js/kern.js').then(k => k.A.netzNeu({ dataset: {} })); }"); pg.wait_for_selector(D + ".feld"); sollte(pg, "Akku-Hersteller", "Akkutyp", "Kapazität je Akku (Ah)"); bild(pg, "netzteil"); zu(pg)
 
-        with abschnitt(pg, "Ganz freiwillig, wechselnde Felder"):
-            pg.evaluate("""() => import('./js/kern.js').then(K => { K.dialog('Probe', '<div class="raster">' + K.felder([['a', 'Eins'], ['b', 'Zwei']]) + '</div>'); })"""); pg.wait_for_selector(D + "#f-a")
-            L.pruefe(pg.evaluate(NAMEN) == ["Eins optional", "Zwei optional"], "alles freiwillig: an jedem Feld", pg.evaluate(NAMEN)); zu(pg)
-            pg.evaluate("""() => import('./js/kern.js').then(K => { K.dialog('Probe', '<h3>Pflicht</h3><div class="raster">' + K.felder([['a', 'Eins', 'text', { pflicht: true }], ['b', 'Zwei']]) + '</div><h3>Frei</h3><div class="raster">' + K.felder([['c', 'Drei'], ['w', 'Wahl', 'wahl', { werte: ['x'] }], ['h', 'Haken', 'check']]) + '</div>'); })"""); pg.wait_for_selector(D + "#f-a")
-            L.pruefe(pg.evaluate(NAMEN) == ["Eins *", "Zwei optional", "Drei optional", "Wahl optional"] and pg.evaluate(KOEPFE) == ["Pflicht", "Frei"], "freier Abschnitt: an jedem Feld, nicht an der Überschrift", (pg.evaluate(NAMEN), pg.evaluate(KOEPFE)))
+        with abschnitt(pg, "Drei Stufen, wechselnde Felder"):
+            pg.evaluate("""() => import('./js/kern.js').then(K => { K.dialog('Probe', '<div class="raster">' + K.felder([['a', 'Eins'], ['b', 'Bemerkung'], ['c', 'Drei', 'text', { optional: true }]]) + '</div>'); })"""); pg.wait_for_selector(D + "#f-a")
+            L.pruefe(pg.evaluate(NAMEN) == ["Eins", "Bemerkung optional", "Drei optional"], "„optional“ nur an Nebensächlichem", pg.evaluate(NAMEN)); zu(pg)
+            pg.evaluate("""() => import('./js/kern.js').then(K => { K.dialog('Probe', '<h3>Pflicht</h3><div class="raster">' + K.felder([['a', 'Eins', 'text', { pflicht: true }], ['b', 'Notiz']]) + '</div><h3>Frei</h3><div class="raster">' + K.felder([['c', 'Kürzel'], ['w', 'Wahl', 'wahl', { werte: ['x'] }], ['h', 'Haken', 'check']]) + '</div>'); })"""); pg.wait_for_selector(D + "#f-a")
+            L.pruefe(pg.evaluate(NAMEN) == ["Eins *", "Notiz optional", "Kürzel optional", "Wahl"] and pg.evaluate(KOEPFE) == ["Pflicht", "Frei"], "drei Stufen nebeneinander, nichts an der Überschrift", (pg.evaluate(NAMEN), pg.evaluate(KOEPFE)))
             pg.evaluate("() => { document.querySelector('dialog[open] #f-c').required = true; }"); pg.wait_for_timeout(80)
-            L.pruefe(pg.evaluate(KOEPFE) == ["Pflicht", "Frei"] and pg.evaluate(NAMEN)[-2:] == ["Drei *", "Wahl optional"], "ändert sich das Formular, zieht die Kennzeichnung nach", (pg.evaluate(NAMEN), pg.evaluate(KOEPFE)))
-            L.pruefe(pg.get_by_label("Zwei optional").count() == 1, "Vorlesegerät: Zusatz gehört zum Namen des Feldes"); zu(pg)
-            pg.evaluate("""() => import('./js/kern.js').then(K => { K.dialog('Probe', '<fieldset><legend>Auswahl *</legend><label class="check"><input type="checkbox"> x</label><div class="raster">' + K.felder([['a', 'Eins'], ['b', 'Zwei']]) + '</div></fieldset>'); })"""); pg.wait_for_selector(D + "#f-a")
-            L.pruefe(pg.evaluate(NAMEN) == ["Eins optional", "Zwei optional"], "Pflicht am Abschnitt: freie Felder darin einzeln", pg.evaluate(NAMEN)); zu(pg)
+            L.pruefe(pg.evaluate(KOEPFE) == ["Pflicht", "Frei"] and pg.evaluate(NAMEN)[-2:] == ["Kürzel *", "Wahl"], "ändert sich das Formular, zieht die Kennzeichnung nach", (pg.evaluate(NAMEN), pg.evaluate(KOEPFE)))
+            L.pruefe(pg.get_by_label("Notiz optional").count() == 1, "Vorlesegerät: Zusatz gehört zum Namen des Feldes"); zu(pg)
+            pg.evaluate("""() => import('./js/kern.js').then(K => { K.dialog('Probe', '<fieldset><legend>Auswahl *</legend><label class="check"><input type="checkbox"> x</label><div class="raster">' + K.felder([['a', 'Eins'], ['b', 'Notiz']]) + '</div></fieldset>'); })"""); pg.wait_for_selector(D + "#f-a")
+            L.pruefe(pg.evaluate(NAMEN) == ["Eins", "Notiz optional"], "Pflicht am Abschnitt: Felder darin einzeln", pg.evaluate(NAMEN)); zu(pg)
             pg.evaluate("""() => import('./js/kern.js').then(K => { K.dialog('Probe', '<div class="raster">' + K.felder([['a', 'Eins'], ['b', 'Zwei']]) + '</div>'); })"""); pg.wait_for_selector(D + "#f-a")
             pg.evaluate("() => { const e = document.querySelector('dialog[open] #f-a'); e.dataset.auto = '1'; e.required = true; }"); pg.wait_for_timeout(80)
             L.pruefe(pg.locator(D + "#f-a").count() == 1, "Nachziehen entfernt nur die eigene Kennzeichnung, nie ein Feld"); zu(pg)

@@ -178,7 +178,7 @@ A.voStundenAus = async el => {
 A.voBearb = async el => {
   const { art, id, e } = el.dataset, r = hol(id), E = r && V.eintraege(r).find(x => x.id === e); if (!E) return;
   const knoepfe = '<button type="button" class="b" data-zu>Abbrechen</button><button class="b" value="loeschen" data-vo-loeschen>Eintrag löschen</button><button class="b primaer" value="ok">Speichern</button>';
-  const erg = await dialog('Zeit vor Ort bearbeiten', `<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['von', 'Beginn', 'zeit', { pflicht: true }], ['bis', 'Ende', 'zeit', { hilfe: 'leer = läuft noch' }], ['techniker', 'Techniker', 'liste', { werte: F.techniker, pflicht: true }]], E, 'vz-')}</div>`, {
+  const erg = await dialog('Zeit vor Ort bearbeiten', `<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['von', 'Beginn', 'zeit', { pflicht: true }], ['bis', 'Ende', 'zeit', { optional: 'leer: läuft noch' }], ['techniker', 'Techniker', 'liste', { werte: F.techniker, pflicht: true }]], E, 'vz-')}</div>`, {
     knoepfe, beiOk: d => {
       pflicht(d); const x = lesen(d), f = x.von === E.von && x.bis === (E.bis || '') ? '' : AG.zeitraumFehler(x.von, x.bis); if (f) throw new Error(`${f} Über Mitternacht bitte zwei Einträge.`);
       if (AG.inZukunft(x.datum, heute())) throw new Error('Das Datum darf nicht in der Zukunft liegen.');

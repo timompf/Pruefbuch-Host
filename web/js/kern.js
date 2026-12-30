@@ -331,7 +331,7 @@ export function felder(liste, werte = {}, praefix = 'f-') {
       const im = art === 'zahl' ? ' inputmode="decimal"' : '';
       feld = `<input id="${id}" data-k="${k}" type="${typ}"${im} value="${esc(v)}" maxlength="${opt.max || 200}"${pf}${ro}${opt.platz ? ` placeholder="${esc(opt.platz)}"` : ''}>`;
     }
-    return `<label class="feld${breit}"${fuer}><span>${esc(name)}${altleer ? optMarke('fehlt noch') : opt.pflicht || opt.stern ? ' *' : opt.optional ? optMarke(opt.optional) : ''}${km}</span>${feld}${hilfe}</label>`;   // pflicht = „*“ · altleer = ältere Datensätze ohne Wert bleiben speicherbar · optional = true oder Text („leer: …“); „optional“ setzt in Fenstern sonst optional.js (30.12.2026)
+    return `<label class="feld${breit}"${fuer}><span>${esc(name)}${altleer ? optMarke('fehlt noch') : opt.pflicht || opt.stern ? ' *' : opt.optional ? optMarke(opt.optional) : ''}${km}</span>${feld}${hilfe}</label>`;   // pflicht = „*“ · altleer = ältere Datensätze ohne Wert bleiben speicherbar · optional = true oder Text („leer: …“); ohne Zusatz = sollte ausgefüllt werden; Nebensächliches kennzeichnet optional.js (30.12.2026)
   }).join('');
 }
 /** Bemerkungsfeld in einer Zeile oder Tabelle: eine Zeile hoch, Enter macht einen Umbruch, wächst mit dem Text (taWachs; attr: fertige Attribute, wert: Text) */

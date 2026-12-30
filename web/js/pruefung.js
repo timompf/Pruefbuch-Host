@@ -303,7 +303,7 @@ export function melderSetzen(pid, key, e, { ts = jetztIso(), quelle = '', bem, e
 /** Mängel dieser Prüfung an einem Melder (nr gesetzt) bzw. an der ganzen Gruppe, noch offen */
 const eigeneMaengel = (pid, mg, nr = null) => liste('mangel', x => x.pruefung === pid && F.istOffen(x) && +x.bezug?.mg === +mg && (nr === null ? x.bezug?.typ === 'gruppe' : x.bezug?.typ === 'melder' && +x.bezug.nr === +nr));
 const mangelWeg = L => L.forEach(x => speichere('mangel', x.id, { status: 'geloescht', geloescht: { datum: heute(), von: S.benutzer.name, grund: 'In der Prüfung zurückgenommen' } }));
-const bemDialog = (titel, bem = '', hinweis = '') => dialog(titel, `${hinweis ? `<p class="mut">${esc(hinweis)}</p>` : ''}<div class="raster">${felder([['bem', 'Bemerkung', 'textlang', { zeilen: 3, max: 500 }]], { bem }, 'mb-')}</div>`, { beiOk: d => ({ bem: (lesen(d).bem || '').trim() }) });
+const bemDialog = (titel, bem = '', hinweis = '') => dialog(titel, `${hinweis ? `<p class="mut">${esc(hinweis)}</p>` : ''}<div class="raster">${felder([['bem', hinweis.startsWith('Warum') ? 'Begründung' : 'Bemerkung', 'textlang', { zeilen: 3, max: 500 }]], { bem }, 'mb-')}</div>`, { beiOk: d => ({ bem: (lesen(d).bem || '').trim() }) });
 function unsicherWeg(pid, key) { const [mg, nr] = key.split('/'), u = hol(pid)['u_' + mg]; if (u?.[nr]) { const n = { ...u }; delete n[nr]; speichere('pruefung', pid, { ['u_' + mg]: n }); } }
 /** Ergebnis eines Melders setzen (Wartung, Inbetriebnahme, Meldertausch) – mit allem, was dazugehört.
     mitDialog (Menü): „Mangel“ öffnet die Mangelaufnahme, „nicht möglich“ fragt nach einer Bemerkung. Ohne (einfacher Klick): kein Fenster;

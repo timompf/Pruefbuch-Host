@@ -38,7 +38,7 @@ export async function terminDialog(t = null, vor = {}) {
   let id = null;
   const T = terminTeil('te-', w, { t, artTyp: 'liste', einzeln: d => !!t?.serie || !!$('#te-wdh', d)?.value });   // Serientermine: ein Tag, ohne Folgetermine
   const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin', `<div class="raster">${T.artHtml}${technikerFeld(w.techniker, { id: 'te-techniker', werte: F.techniker() })}${felder([
-      ['anlage', 'Anlage', 'wahl', { optional: true, werte: AN.map(a => [a, hol(a) ? F.anlageTitel(hol(a), true) : a]) }], ['vorgang', 'Schritt', 'wahl', { optional: true, leer: 'ohne Schritt', werte: P.map(p => [p.id, PH.reiterName(p) + (p.titel ? ' · ' + p.titel : '')]) }],
+      ['anlage', 'Anlage', 'wahl', { werte: AN.map(a => [a, hol(a) ? F.anlageTitel(hol(a), true) : a]) }], ['vorgang', 'Schritt', 'wahl', { optional: true, leer: 'ohne Schritt', werte: P.map(p => [p.id, PH.reiterName(p) + (p.titel ? ' · ' + p.titel : '')]) }],
       ], w, 'te-')}</div>${T.zeitHtml}${T.folgeHtml}
     <div class="raster tz-ende">${felder([['notiz', 'Bemerkung', 'textlang', { zeilen: 2, max: 2000, optional: true }], ...(t ? [['erledigt', 'erledigt', 'check']] : [['wdh', 'Wiederholung', 'wahl', { optional: true, werte: [['', 'keine'], ...Object.entries(SE.REGELN)] }]])], w, 'te-')}
     ${t ? '' : `<div class="feld breit" id="te-serie" hidden><span>Serie</span><div class="knopfreihe" id="te-tage">${WT.map((n, i) => `<label class="check"><input type="checkbox" value="${i + 1}"> ${n}</label>`).join('')}</div>

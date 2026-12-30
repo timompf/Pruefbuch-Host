@@ -1,7 +1,7 @@
 // BMA Servicebuch – Oberfläche der Steuermatrix (Lastenheft 16.12.2026, 3.3 B3). Zwei Orte:
 // Anlage › Anlagentechnik › Steuermatrix (Ansicht und Simulation; Bearbeiten nur im Vorgang bzw. mit „ohne Vorgang ändern“) und
 // im Vorgang (IBN, Anlagenänderung) Reiter Anlage › Steuermatrix mit Bearbeiten im Entwurf (el_sm_<id>, Übernahme beim Abschluss).
-import { A, UI, $, $$, esc, escz, zeilenFeld, uid, dialog, toast } from './kern.js';
+import { A, UI, $, $$, esc, escz, zeilenFeld, uid, dialog, toast, optMarke } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
@@ -84,7 +84,7 @@ async function zuordnungDialog(z = null, vor = {}) {
         <div><span class="mut">Bereiche:</span> <span id="sm-ber-liste">${(x.bereiche || []).map(berFeld).join('')}</span> <button type="button" class="b klein" data-a="smBerPlus">＋ Bereich</button></div>
         <div class="sm-bed"><span class="mut">Bedingung:</span> ${Object.entries(SM.BEDINGUNGEN).map(([k, n]) => `<label class="check"><input type="radio" name="sm-bed" value="${k}" ${(x.bedingung || 'jeder') === k ? 'checked' : ''}> ${esc(n)}</label>`).join(' ')}</div></div>
       <div data-fuer="andere"><div id="sm-import">${''}</div><div><span class="mut">Nummer und Text:</span> <span id="sm-frei-liste">${(x.frei || []).map(freiFeld).join('')}</span> <button type="button" class="b klein" data-a="smFreiPlus">＋ Auslöser</button></div></div>
-      <div class="raster"><label class="feld"><span>Verzögerung (s)</span><input id="sm-verz" inputmode="numeric" value="${esc(x.verz ?? '')}" class="kurz"></label><label class="feld"><span>Bemerkung</span>${zeilenFeld('id="sm-bem" maxlength="200"', x.bem)}</label></div></fieldset>`, {
+      <div class="raster"><label class="feld"><span>Verzögerung (s)${optMarke('leer: sofort')}</span><input id="sm-verz" inputmode="numeric" value="${esc(x.verz ?? '')}" class="kurz"></label><label class="feld"><span>Bemerkung</span>${zeilenFeld('id="sm-bem" maxlength="200"', x.bem)}</label></div></fieldset>`, {
     breit: true, okText: 'Übernehmen',
     beiOk: d => {
       const n = v => { const i = parseInt(String(v).trim(), 10); return Number.isFinite(i) && i >= 0 ? i : null; }, art = $('#sm-art', d).value;
