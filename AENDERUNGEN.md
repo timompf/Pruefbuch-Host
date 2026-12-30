@@ -17,6 +17,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Behoben – falsch aufgebaute Felder:** Schickte ein Gerät einen Verweis (Anlage, Auftrag, Vorgang …) in falscher Form oder sehr tief geschachtelte Daten, meldete der Server einen internen Fehler und verwarf das ganze Paket. Jetzt wird nur dieser Eintrag abgelehnt, die übrigen kommen an (`server.py`).
 - Tests: `tests/server_test_eingaben.py`.
 
+- **Anmeldung:** Fehlversuche werden an einer Stelle gezählt; das Entsperren per Fingerabdruck oder Gesicht zählt mit. Die Sperre bleibt: fünf Fehlversuche, dann eine Minute (`server.py`).
+- **Verbindungen:** Ungenutzte offene Verbindungen schließt der Server nach 30 Sekunden (einstellbar: `wartezeit_kopf` in `einstellungen.json`). Hochladen und Herunterladen großer Dateien über langsame Leitungen bleiben wie bisher möglich (`server.py`).
+- Tests: `tests/server_test_anmeldung.py`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

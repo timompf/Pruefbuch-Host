@@ -60,6 +60,7 @@ STANDARD = {
     "ghostscript": "",             # Pfad zu Ghostscript für „PDF verkleinern“ bei Plänen (leer = selbst suchen)
     "container": False, "aussen_adresse": "", "aussen_port": 0, "aussen_https_port": 0,   # setzt docker/start.py: Adresse und Ports, unter denen Geräte den Container erreichen
     "mail_takt_min": 5,            # so oft versucht der Server, wartende Mails aus dem Postausgang zu senden
+    "wartezeit_kopf": 30,          # Sekunden: so lange wartet der Server auf Anfragezeile und Kopfzeilen (auch im Leerlauf einer offenen Verbindung)
 }
 ROLLEN = ["Benutzer", "Monteur", "Techniker", "Projektleiter", "Administrator"]
 # Stufe der Rolle (Schreib-/Löschrechte je Datensatzart). Der Monteur (20.12.2026) steht auf der Stufe des Technikers;
@@ -114,6 +115,53 @@ schreib_sperre = threading.Lock()        # Abgleich-Schreibvorgänge nacheinande
 sicherung_sperre = threading.Lock()
 versuche = {}                             # (ip, login) -> [Anzahl, gesperrt_bis]
 versuche_sperre = threading.Lock()
+VERSUCHE_MAX = 20000                      # so viele Einträge höchstens; darüber entfallen alle ohne laufende Sperre
+WARTEZEIT_INHALT, WARTEZEIT_SENDEN = 300, 3600     # Sekunden: Pause beim Empfang des Inhalts; Dauer einer Antwort (große Dateien über langsame Leitungen)
+BLIND = {"salz": "p6$" + secrets.token_hex(16), "je_minute": 20, "zaehler": {}}      # Rechenzeit für unbekannte Anmeldenamen (siehe blind_rechnen)
+
+
+def versuch_beginnen(key):
+    """Fehlversuche je (Adresse, Anmeldename): fünf, dann eine Minute Sperre. Der Versuch zählt beim Beginn. Ein Erfolg nimmt den Eintrag
+    heraus (versuch_gelungen), ein Abbruch ohne Passwortprüfung zählt nicht (versuch_zurueck)."""
+    with versuche_sperre:
+        jetzt_ = time.time()
+        n, bis = versuche.get(key, (0, 0))
+        if bis > jetzt_:
+            raise Fehler(429, "Zu viele Fehlversuche. Bitte in einer Minute erneut versuchen.")
+        if len(versuche) > VERSUCHE_MAX:
+            for k in [k for k, v in versuche.items() if v[1] <= jetzt_]:
+                del versuche[k]
+        versuche[key] = (0, jetzt_ + 60) if n + 1 >= 5 else (n + 1, 0)
+
+
+def versuch_gelungen(key):
+    with versuche_sperre:
+        versuche.pop(key, None)
+
+
+def versuch_zurueck(key):
+    with versuche_sperre:
+        n, bis = versuche.get(key, (0, 0))
+        n = 4 if bis else n - 1
+        if n > 0:
+            versuche[key] = (n, 0)
+        else:
+            versuche.pop(key, None)
+
+
+def blind_rechnen(ip, pw):
+    """Unbekannter Anmeldename: dieselbe Rechenzeit wie bei einem bekannten. Je Adresse höchstens BLIND[je_minute] Mal in der Minute."""
+    with versuche_sperre:
+        z = BLIND["zaehler"]
+        if len(z) > 5000:
+            z.clear()
+        n, seit = z.get(ip, (0, 0))
+        if time.time() - seit > 60:
+            n, seit = 0, time.time()
+        z[ip] = (n + 1, seit)
+    if n < BLIND["je_minute"]:
+        pw_hash(pw, BLIND["salz"])
+    return False
 
 
 # ---------------------------------------------------------------- Einstellungen
@@ -2455,6 +2503,7 @@ class Handler(BaseHTTPRequestHandler):
             body = daten.encode("utf-8")
         else:
             body = daten or b""
+        self.wartezeit(WARTEZEIT_SENDEN)
         self.send_response(code)
         self.send_header("Content-Type", typ)
         self.send_header("Content-Length", str(len(body)))
@@ -2559,7 +2608,20 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self):
         self.tun("DELETE")
 
+    def handle_one_request(self):
+        """Wartezeiten je Abschnitt: kurz für Anfragezeile und Kopfzeilen (auch im Leerlauf einer offenen Verbindung), länger für Pausen im
+        Inhalt (Hochladen über langsame Leitungen), lang für die Antwort (große Dateien)."""
+        self.wartezeit(float(cfg.get("wartezeit_kopf") or 30))
+        super().handle_one_request()
+
+    def wartezeit(self, sek):
+        try:
+            self.connection.settimeout(sek)
+        except OSError:
+            pass
+
     def tun(self, m):
+        self.wartezeit(WARTEZEIT_INHALT)
         try:
             self.rest = max(0, int(self.headers.get("Content-Length") or 0))
         except ValueError:
@@ -2602,6 +2664,8 @@ class Handler(BaseHTTPRequestHandler):
             self.antwort(e.code, dict({"fehler": e.text}, **e.extra))
         except (BrokenPipeError, ConnectionResetError):
             pass
+        except TimeoutError:                 # Inhalt kam nicht weiter oder die Antwort wurde nicht abgenommen
+            self.close_connection = True
         except (T.TresorZu, sqlite3.OperationalError) as e:
             if cfg.get("geraet") and not T.offen():      # Zugriff auf verschlüsselte Inhalte ohne geöffneten Schlüssel
                 return self.antwort(401, {"fehler": "Die Daten dieses Geräts sind verschlossen. Bitte anmelden."})
@@ -2691,6 +2755,7 @@ class Handler(BaseHTTPRequestHandler):
                                                 "script-src 'self' 'wasm-unsafe-eval'; media-src 'self' blob:; connect-src 'self' http://127.0.0.1:8765 http://localhost:8765; "
                                                 "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
             extra["X-Frame-Options"] = "DENY"
+        self.wartezeit(WARTEZEIT_SENDEN)
         self.send_response(200)
         self.send_header("Content-Type", typ)
         self.send_header("Content-Length", str(len(inhalt)))
@@ -2883,37 +2948,38 @@ class Handler(BaseHTTPRequestHandler):
         x = self.json_body(65536)
         login, pw = str(x.get("login", "")).strip(), str(x.get("passwort", ""))
         key = (self.ip(), login.lower())
-        with versuche_sperre:
-            n, bis = versuche.get(key, (0, 0))
-            if bis > time.time():
-                raise Fehler(429, "Zu viele Fehlversuche. Bitte in einer Minute erneut versuchen.")
+        versuch_beginnen(key)
         d = db()
         if x.get("bio") and cfg.get("app"):      # Android-App: Geheimnis aus dem Keystore, freigegeben durch Fingerabdruck oder Gesicht (25.12.2026)
             r = K.bio_entsperren(str(x.get("benutzer") or ""), str(x["bio"]))
+            versuch_gelungen(key)
             verlauf(r["name"], "Anmeldung", (str(x.get("geraet", "")) + " (Fingerabdruck/Gesicht)")[:80])
             if K.gekoppelt():
                 K.anstossen()
             return self.antwort(200, self.sitzung(d, r["id"], str(x.get("geraet", ""))))
         if cfg.get("geraet") and K.gekoppelt():
-            return self.anmelden_geraet(d, x, login, pw, key, n)
+            try:
+                return self.anmelden_geraet(d, x, login, pw, key)
+            except Fehler as e:
+                if e.code != 401:
+                    versuch_zurueck(key)      # Sperrfrist, anderes Konto, Server nicht erreichbar: kein Fehlversuch
+                raise
         r = d.execute("SELECT * FROM benutzer WHERE login=?", (login,)).fetchone()
-        if r and not r["aktiv"] and r["antrag"] and pw_pruefen(r, pw):
+        passt = pw_pruefen(r, pw) if r and r["hash"] and r["salz"] else blind_rechnen(self.ip(), pw)
+        if r and not r["aktiv"] and r["antrag"] and passt:
+            versuch_zurueck(key)
             raise Fehler(403, "Deine Registrierung ist noch nicht freigegeben. Ein Administrator muss sie bestätigen.")
-        if not r or not r["aktiv"] or not pw_pruefen(r, pw):
-            with versuche_sperre:
-                n += 1
-                versuche[key] = (0, time.time() + 60) if n >= 5 else (n, 0)
+        if not r or not r["aktiv"] or not passt:
             log.warning("Anmeldung fehlgeschlagen: %s von %s", login, self.ip())
             raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
-        with versuche_sperre:
-            versuche.pop(key, None)
+        versuch_gelungen(key)
         pw_aufwerten(d, r, pw)
         if cfg.get("geraet"):
             K.entsperren(r, pw)          # eigenständiges Gerät: Schlüssel der Gerätedaten mit dem Passwort öffnen
         verlauf(r["name"], "Anmeldung", str(x.get("geraet", ""))[:80])
         return self.antwort(200, self.sitzung(d, r["id"], str(x.get("geraet", ""))))
 
-    def anmelden_geraet(self, d, x, login, pw, key, n):
+    def anmelden_geraet(self, d, x, login, pw, key):
         """Anmeldung an einem gekoppelten Gerät (seit 1.5.2 ohne Passwort-Prüfwert): Das Passwort gilt als richtig, wenn es das Schlüsselpaket des
         gebundenen Kontos öffnet – oder, ohne Paket (erste Anmeldung, Sperrfrist abgelaufen, Passwort geändert), wenn der Server es bestätigt."""
         server_da = False
@@ -2938,13 +3004,9 @@ class Handler(BaseHTTPRequestHandler):
             K.entsperren(r, pw, ueber_server=frist)        # Frist abgelaufen, Server erreichbar: nur der Server öffnet
         except Fehler as e:
             if e.code == 401:
-                with versuche_sperre:
-                    n += 1
-                    versuche[key] = (0, time.time() + 60) if n >= 5 else (n, 0)
                 log.warning("Anmeldung am Gerät fehlgeschlagen: %s", login)
             raise
-        with versuche_sperre:
-            versuche.pop(key, None)
+        versuch_gelungen(key)
         verlauf(r["name"], "Anmeldung", str(x.get("geraet", ""))[:80])
         K.anstossen()
         return self.antwort(200, self.sitzung(d, r["id"], str(x.get("geraet", ""))))
