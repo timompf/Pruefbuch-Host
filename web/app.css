@@ -429,10 +429,13 @@ ul.kontakte li a{overflow-wrap:anywhere}
 /* Version 1.5.5: Wartungsfelder je Intervall (1–4 Felder in einer Zelle), ganze Zeile der Übersicht anklickbar */
 summary{min-height:24px}label.check{min-height:24px}
 td.qzelle{min-width:13rem;padding-top:6px;padding-bottom:6px}
-.qfelder{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:4px}
+/* Wartungsfelder (30.12.2026): kein Feld ist schmaler als sein Inhalt. Jedes Feld hält den Platz für ein Datum frei (::after, unsichtbar),
+   damit gleiche Felder in jeder Zeile gleich breit sind – ob ein Datum darin steht oder nicht – und das Datum in jeder Schrift in einer Zeile bleibt */
+.qfelder{display:grid;grid-template-columns:repeat(var(--n,4),minmax(min-content,1fr));gap:4px}
 .qfelder .q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:2.6rem;padding:3px 2px;border-radius:6px;font-weight:600;line-height:1.15}
 .qfelder .q small{font-size:.8rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.qfelder .q b{font-size:.8rem}
+.qfelder .q b{font-size:.8rem;white-space:nowrap;font-variant-numeric:tabular-nums}      /* Ziffern gleich breit: jedes Datum ist so breit wie der Platzhalter */
+.qfelder .q::after{content:"00.00.";font-size:.8rem;font-weight:bolder;font-variant-numeric:tabular-nums;white-space:nowrap;height:0;margin-top:-1px;overflow:hidden;visibility:hidden}
 table.k-ue tbody tr[data-anlage]{cursor:pointer}/* 25.12.2026: Markierung der Zeile durchgehend über alle Zellen, neutral getönt (die rötliche Tönung glich den Feldern „überfällig“, deshalb war die Zelle der Wartungsfelder ausgenommen und die Markierung unterbrochen); roter Strich links als Kennzeichen */
 @media (hover:hover){table.k-ue:not(.karten) tbody tr[data-anlage]:hover>td{background:color-mix(in srgb,var(--text) 6%,var(--flaeche))}table.k-ue:not(.karten) tbody tr[data-anlage]:hover>td:first-child{box-shadow:inset 3px 0 0 var(--akzent)}}
 table.k-ue td[data-l="Intervall"] small{white-space:nowrap}
@@ -1196,7 +1199,7 @@ dialog.dlg.nt-dlg{width:min(860px,97vw)}
 }
 /* Karte: Kunde · Objekt und Ort · Anlage neben den Wartungsfeldern · Techniker, Mängel, Aufträge. Feste Spalten, damit jede Angabe an ihrem Platz bleibt. */
 table.liste.karten.k-ue .nur-karte{display:inline}
-table.liste.karten.k-ue>tbody>tr{grid-template-columns:minmax(0,1fr) 5.3rem 5.3rem;grid-template-areas:"ku ku ku" "ob ob ob" "an wa wa" "te mg au";gap:3px 6px;padding:8px 10px;margin-bottom:6px;align-items:start}
+table.liste.karten.k-ue>tbody>tr{grid-template-columns:minmax(0,1fr) minmax(5.3rem,min-content) minmax(5.3rem,min-content);grid-template-areas:"ku ku ku" "ob ob ob" "an wa wa" "te mg au";gap:3px 6px;padding:8px 10px;margin-bottom:6px;align-items:start}
 table.liste.karten.k-ue>tbody>tr>td::before{display:none!important}
 table.liste.karten.k-ue>tbody>tr>td::after{content:none!important}
 table.liste.karten.k-ue>tbody>tr>td[data-l="Intervall"],table.liste.karten.k-ue>tbody>tr>td.aktion,table.liste.karten.k-ue>tbody>tr>td br{display:none}
@@ -1205,8 +1208,11 @@ table.liste.karten.k-ue>tbody>tr>td[data-l="Objekt"] small{display:none}
 table.liste.karten.k-ue>tbody>tr>td[data-l="Anlage"] small{display:none}
 table.liste.karten.k-ue>tbody>tr>td[data-l="Techniker"]{color:var(--mut);font-size:.9rem;min-height:1.5rem}
 table.liste.karten.k-ue>tbody>tr>td[data-l="Mängel"],table.liste.karten.k-ue>tbody>tr>td[data-l="Aufträge"]{text-align:right;white-space:nowrap}
-table.liste.karten.k-ue>tbody>tr>td.qzelle .q{min-height:2.1rem;padding:2px 1px}
+table.liste.karten.k-ue>tbody>tr>td.qzelle .q{min-height:2.1rem;padding:2px 0}table.liste.karten.k-ue>tbody>tr>td.qzelle .qfelder{gap:3px}      /* eng, damit vier Felder mit Datum neben den Namen der Anlage passen (30.12.2026) */
 table.liste.karten.k-ue>tbody>tr>td.qzelle .q small{font-size:.8rem}table.liste.karten.k-ue>tbody>tr>td.qzelle .q b{font-size:.8rem}
+/* Die Zelle der Wartungsfelder ist in jeder Karte so breit wie vier Felder mit Datum (unsichtbarer Platzhalter: vier Daten in der Schrift der Felder, 900 = „bolder“ im Feld,
+   getrennt durch ein Zeichen ohne Breite, damit sie so breit sind wie vier einzelne; dazu drei Abstände zu 3 px), damit Mängel und Aufträge in jeder Karte an derselben Stelle stehen – ob die Anlage ein, zwei, drei oder vier Felder hat */
+table.liste.karten.k-ue>tbody>tr>td.qzelle::after{content:"00.00.\200B 00.00.\200B 00.00.\200B 00.00."!important;display:block;height:0;padding-right:9px;overflow:hidden;visibility:hidden;white-space:nowrap;font-size:.8rem;font-weight:900;font-variant-numeric:tabular-nums}
 /* Paket 2 (E16): kleine Kundenübersicht „Vor Ort“ in den Vorgängen */
 .vorort p{margin:.2rem 0 .5rem}.vorort .vo-hinweis{margin:.3rem 0 .6rem}
 ul.vo-kontakte{list-style:none;margin:.2rem 0 .6rem;padding:0}
@@ -1501,7 +1507,7 @@ table.k-auftrag:not(.karten) td.aktionen{display:table-cell;min-width:7.5rem}tab
 .nb-e2{font-size:.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nb-e2:empty{display:none}
 .nb-name{flex:1 1 0;min-width:0;overflow-wrap:anywhere}.nb-name>b{margin-right:4px}.nb-e2 .marke{font-size:.8rem}
 /* Anlage links, Wartungsfelder rechts in fester Breite (gleiche Felder genau untereinander); die Felder selbst bleiben wie überall */
-.nb-e3{display:flex;align-items:center;gap:8px;font-size:.88rem}.nb-e3>.mut{flex:1 1 0;min-width:0;overflow-wrap:anywhere;line-height:1.3}.nb-e3>.qfelder{flex:none;width:calc(var(--n,4)*46px)}
+.nb-e3{display:flex;align-items:center;gap:8px;font-size:.88rem}.nb-e3>.mut{flex:1 1 0;min-width:0;overflow-wrap:anywhere;line-height:1.3}.nb-e3>.qfelder{flex:none;width:min-content;min-width:calc(var(--n,4)*46px)}
 @media (min-width:1000px) and (min-height:481px){
   .nb-wahl{display:inline-flex;margin-left:auto;flex:none}
   .nb-wahl .b{border-radius:0;gap:6px;min-height:36px}.nb-wahl .b:first-child{border-radius:7px 0 0 7px}.nb-wahl .b:last-child{border-radius:0 7px 7px 0;border-left:0}

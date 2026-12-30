@@ -4,6 +4,7 @@ Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste 
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
 ## Unveröffentlicht
+- **Wartungsfelder: Datum in einer Zeile.** Das Datum im Feld („30.12.“) bricht nicht mehr um – in der Übersicht (Tabelle, Karten am Handy, Liste „Nebeneinander“) und auf Kunden- und Objektseite. In der Liste „Nebeneinander“ wird die Beschriftung („Mai–Aug“, „1. Halbjahr“) nicht mehr gekürzt. Die Ziffern im Datum sind gleich breit, jedes Datum braucht also denselben Platz; die Felder sind nie schmaler als ihr Inhalt und in jeder Zeile gleich breit, ob ein Datum darin steht oder nicht. In den Karten stehen Mängel und Aufträge weiter in jeder Karte an derselben Stelle (`web/app.css`, `tests/browser_wartungsfeld.py`, Plan `docs/superpowers/plans/2026-12-30-wartungsfeld-datum-plan.md`).
 
 - **PDF-Erzeugung am Server:** Der Wandler (Chrome, Edge, Chromium) bekommt das Dokument jetzt über eine eigene Adresse auf dem Server selbst, mit festen Regeln für die ganze Seite: Sie zeigt nur, was im Dokument steht, und lädt nichts nach. Das gilt auch für Protokolle im Mail-Anhang. Der Wandler fragt dabei nicht mehr im Internet nach eigenen Aktualisierungen (`lib/pdfwandler.py`).
 - **Behoben – Text in Dokument-PDFs:** Stand in einem Dokument Text wie „data =5“ oder „action = Reset“, fehlte er in der PDF. Jetzt bleibt er stehen (`lib/pdfwandler.py`).
