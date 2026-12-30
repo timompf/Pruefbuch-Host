@@ -16,6 +16,15 @@ const b = G.aufgabeBilden({ auftrag: 'au1', vorgang: '', titel: 'ohne' }, P);
 t(b.frist === '' && b.material.length === 0 && b.termin === '' && b.vorgang === '', 'leere Optionen');
 t(G.aufgabeStatus({ erledigt: false, frist: '2026-12-01' }, '2026-12-10') === 'ueberfaellig' && G.aufgabeStatus({ erledigt: false, frist: '2026-12-10' }, '2026-12-10') === 'offen'
   && G.aufgabeStatus({ erledigt: true, frist: '2026-01-01' }, '2026-12-10') === 'erledigt' && G.aufgabeStatus({ erledigt: false }, '2026-12-10') === 'offen', 'Status');
+// Gliederung nach Fälligkeit (30.12.2026)
+const H = '2026-12-30', A_ = (id, frist, o = {}) => ({ id, titel: id, frist, erledigt: false, ...o });
+const GR = G.gruppieren([A_('s', '2027-01-07'), A_('o', ''), A_('b7', '2027-01-06'), A_('u2', '2026-12-29'), A_('h', H), A_('u1', '2026-12-01'), A_('e1', '2026-12-01', { erledigt: true, erledigtAm: '2026-12-05' }), A_('e2', '', { erledigt: true, erledigtAm: '2026-12-20' }), A_('b', H)], H);
+t(GR.map(g => g.key + ':' + g.aufgaben.map(x => x.id).join(',')).join(' ') === 'ueberfaellig:u1,u2 bald:b,h,b7 spaeter:s ohne:o erledigt:e2,e1', 'Gruppen, Grenze 7 Tage, Reihenfolge, zuletzt Erledigtes zuerst', GR);
+t(GR.map(g => g.name).join('|') === 'Überfällig|Nächste 7 Tage|Später|Ohne Frist|Erledigt', 'Namen der Gruppen');
+t(G.gruppieren([], H).length === 0 && G.gruppieren([A_('x')], H).map(g => g.key).join() === 'ohne', 'leere Gruppen entfallen, fehlende Frist = ohne');
+const FA = (f, h = H) => G.fristAbstand(f, h);
+t(FA('2026-12-29') === 'seit 1 Tag überfällig' && FA('2026-12-22') === 'seit 8 Tagen überfällig' && FA(H) === 'heute' && FA('2026-12-31') === 'morgen' && FA('2027-01-04') === 'in 5 Tagen' && FA('2027-01-13') === 'in 14 Tagen', 'Abstand über den Jahreswechsel');
+t(FA('2027-01-14') === '' && FA('') === '' && FA(undefined) === '' && FA('2027-03-29', '2027-03-27') === 'in 2 Tagen', 'weit weg oder ohne Frist: kein Zusatz; Zeitumstellung');
 // Umstellung: To-dos eines Vorgangs mit Auftrag → Aufgaben; Notizfeld wird null; andere Notizen bleiben
 const v = { id: 'e1', auftrag: 'au1', anlage: 'a1', no_n1: { id: 'n1', art: 'todo', text: 'Melder tauschen', ts: '2026-12-01 10:00:00', erledigt: false, von: 'Anna' },
   no_n2: { id: 'n2', art: 'todo', text: 'Abnahme anmelden', ts: '2026-12-02 10:00:00', erledigt: true, erledigtTs: '2026-12-03 09:00:00' },

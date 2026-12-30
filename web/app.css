@@ -726,17 +726,10 @@ table.liste.karten.k-stunden>tbody>tr,table.liste.karten.k-buchung>tbody>tr{posi
 table.liste.karten.k-stunden>tbody>tr>td:first-child,table.liste.karten.k-buchung>tbody>tr>td:first-child{padding-right:3rem}
 table.liste.karten.k-stunden>tbody>tr>td.aktion,table.liste.karten.k-buchung>tbody>tr>td.aktion{position:absolute;top:8px;right:8px;display:block;width:auto}
 table.liste.karten.k-stunden>tbody>tr>td.aktion>.b,table.liste.karten.k-buchung>tbody>tr>td.aktion>.b{flex:none;min-width:2.2rem}
-table.liste.karten.k-stunden>tbody>tr>td:empty,table.liste.karten.k-buchung>tbody>tr>td:empty,table.liste.karten.k-phasen>tbody>tr>td.leerwert,table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Benötigt"]:empty,table.liste.karten.k-aufmass>tbody>tr>td[data-l="geleistet"]:empty{display:none}
+table.liste.karten.k-stunden>tbody>tr>td:empty,table.liste.karten.k-buchung>tbody>tr>td:empty,table.liste.karten.k-phasen>tbody>tr>td.leerwert,table.liste.karten.k-aufmass>tbody>tr>td[data-l="geleistet"]:empty{display:none}
 table.liste.karten.k-stunden>tbody>tr>td[data-l="Nachweis"],table.liste.karten.k-buchung>tbody>tr>td[data-l="Nachweis"],table.liste.karten.k-phasen>tbody>tr>td[data-l="Anlage"]{grid-column:1/-1}
 table.liste.karten.k-stunden td .check,table.liste.karten.k-buchung td .check{margin:0}
 table.liste.karten.k-aufmass>tbody>tr{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
-table.liste.karten.k-aufgabe>tbody>tr{grid-template-columns:1.7rem minmax(0,1fr) minmax(0,1fr);align-items:start}
-table.liste.karten.k-aufgabe>tbody>tr>td.aktion:first-child{grid-column:1;grid-row:1;order:0;display:block}
-table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Aufgabe"]{grid-column:2/-1;order:1}table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Aufgabe"]::before{display:none!important}
-table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Frist"]{grid-column:2;order:2}table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Termin"]{grid-column:3;order:3}
-table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Phase"],table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Benötigt"]{grid-column:2/-1;order:4}
-table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Status"]{grid-column:2;order:6;align-self:center}table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Status"]::before{display:none!important}
-table.liste.karten.k-aufgabe>tbody>tr>td.aktion:last-child{grid-column:3;order:7;display:flex;justify-content:flex-end}table.liste.karten.k-aufgabe>tbody>tr>td.aktion:last-child>.b{flex:none}
 table.liste.karten.k-abstell>tbody>tr{align-items:start}
 table.liste.karten.k-abstell>tbody>tr>td[data-l="Ort"]{order:1;grid-column:1/-1;font-weight:600}table.liste.karten.k-abstell>tbody>tr>td[data-l="Ort"]::before{display:none!important}
 table.liste.karten.k-abstell>tbody>tr>td[data-l="Mangel"]{order:2;grid-column:1/-1}table.liste.karten.k-abstell>tbody>tr>td[data-l="Mangel"]::before{display:none!important}
@@ -1978,3 +1971,18 @@ input:is([data-liste],[data-cb]):not(:disabled){padding-right:28px;background-im
 table.liste:not(.karten) td.ganz{white-space:nowrap}
 @media (max-width:400px){.za-schritt .heute-kette{white-space:normal}}
 [aria-invalid=true]{border-color:var(--rot)!important;box-shadow:0 0 0 1px var(--rot)}
+
+/* Aufgaben im Auftrag (30.12.2026): Gruppen nach Fälligkeit, Zeilen der gemeinsamen Übersicht (.sl) mit Haken links */
+#ag-stand{margin:0}.sl.ag{--sl-spalten:minmax(0,2.2fr) minmax(8.5rem,1.2fr) minmax(0,1.4fr) minmax(0,1.4fr) 1rem;margin-top:6px}
+.ag .sl-reihe{grid-template-columns:44px minmax(0,1fr) 7.6rem}.ag .sl-kopfzeile{padding-left:48px}.ag .sl-kopf{padding-left:4px}.ag .sl-mehr{padding-left:48px}
+.ag-haken{display:grid;place-items:center;width:44px;height:44px;cursor:pointer}.ag-haken>input{width:20px;height:20px;margin:0}
+.ag .sl-name small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ag .sl-kopf[aria-expanded=true] .sl-name small{display:none}
+.ag .sl-zelle small{display:block;color:var(--mut);font-size:.86rem;white-space:normal}.ag-datum{white-space:nowrap;font-variant-numeric:tabular-nums}.ag-teil{display:block}
+.ag-ueberfaellig .ag-datum,.ag .ag-ueberfaellig .ag-datum+small,.ag [data-gruppe=ueberfaellig]>h3{color:var(--rot)}.ag-ueberfaellig .ag-datum{font-weight:600}
+.ag .sl-gruppe>h3{font-size:1rem}.ag-erledigt .sl-name b{font-weight:400}.ag-schmal{display:none}.ag .sl-knoepfe:empty{display:none}.ag .sl-daten{grid-template-columns:minmax(0,1fr)}
+#ag-erledigt{margin-top:14px}#ag-erledigt>summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:600;list-style:none}#ag-erledigt>summary::-webkit-details-marker{display:none}
+#ag-erledigt>summary::before{content:"▸" / "";width:1.1em;color:var(--mut)}#ag-erledigt[open]>summary::before{content:"▾" / ""}
+@container (max-width:680px){.ag .sl-reihe{grid-template-columns:44px minmax(0,1fr)}.ag .sl-bearb{display:none}.ag-schmal{display:contents}.ag .sl-zelle{grid-template-columns:5.2rem minmax(0,1fr)}
+  .ag .sl-zelle>span:last-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}.ag-teil{flex:1 1 100%}}
+@container (max-width:17rem){.ag .sl-zelle{grid-template-columns:minmax(0,1fr)}}      /* sehr schmal mit großer Schrift: Beschriftung über dem Wert, das Datum bleibt in einer Zeile */
+.ag-mitknopf{grid-column:1/-1;margin-bottom:8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:end}.ag-mat{display:grid;grid-template-columns:minmax(0,1fr) 7rem;gap:8px;margin-bottom:6px}.ag-plus{justify-self:start;align-self:flex-start}

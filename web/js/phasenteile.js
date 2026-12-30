@@ -10,6 +10,7 @@ import * as F from './fach.js';
 import * as ZW from './zuweisung.js';
 import * as PH from './phasen.js';
 import * as AG from './aufgaben.js';
+import { zeileHtml, kopfzeileHtml, datenHtml } from './eintragsliste.js';
 import * as CL from './checklisten.js';
 import * as ASU from './aufschaltungui.js';
 import * as TB from './tab.js';
@@ -92,37 +93,47 @@ A.phMangel = async () => {
 };
 A.phDateiAuf = async el => { const name = el.textContent.trim(); await (await import('./dateifenster.js')).dateiZeigen({ id: el.dataset.id, name }); };
 
-// ---------------------------------------------------------------- Aufgaben (B4): nur in ihrer Phase und im Reiter Gesamt
+// ---------------------------------------------------------------- Aufgaben (B4): am Auftrag, nach Fälligkeit gegliedert (30.12.2026)
 let AU_ = null;
 const TAB_FOLGEN = ['In dieser Checkliste sind schon Punkte bearbeitet.', ['weg', 'Wird ausgeblendet', 'Punkte der bisherigen TAB'], ['bleibt', 'Bleibt erhalten', 'Haken an allen übrigen Punkten']];
-const STATUSMARKE = { erledigt: '<span class="marke gruen">erledigt</span>', ueberfaellig: '<span class="marke rot">überfällig</span>', offen: '<span class="marke blau">offen</span>' };
 let AG_ANLAGE = '', AG_VORGABE = '';   // Phase, mit der „＋ Aufgabe“ vorbelegt (gefilterte Liste)
 /** Namen der Phasen eines Auftrags { id: Name } – Spalte und Auswahl „Phase“ */
 export const phasenNamenVon = auId => { const AK = F.anlagenKennung(auId), je = F.mehrereAnlagen(hol(auId), F.verknuepft(auId)), ort = v => je && v.anlage ? ' · ' + AK.name(v.anlage) : ''; return Object.fromEntries([...liste('einsatz', e => e.auftrag === auId).map(v => [v.id, PH.PHASENARTEN[PH.phasenArt(v, 'einsatz')] + (v.titel ? ' · ' + v.titel : '') + ort(v)]), ...liste('pruefung', p => p.auftrag === auId).map(v => [v.id, PH.PHASENARTEN[PH.phasenArt(v, 'pruefung')] + ort(v)])]); };
-/** Liste der Aufgaben einer Phase (vorgang) bzw. aller Phasen (vorgang = null, Reiter Gesamt) */
-export function aufgabenListe(d, au, vorgang, ed, filter = '') {   // filter (nur bei vorgang = null): Phase, 'auftrag' = ohne Phase (Lastenheft 16.12., 1.0b)
-  AU_ = au.id; AG_ANLAGE = ZW.filterAnlage(filter) || ''; AG_VORGABE = vorgang || (filter && filter !== 'auftrag' && ZW.filterAnlage(filter) === null ? filter : '');
-  const L = liste('aufgabe', x => x.auftrag === au.id && !x.weg && (vorgang === null ? ZW.passt(filter, x, vg => hol(vg)?.anlage || '') : x.vorgang === vorgang))
-    .sort((x, y) => (x.erledigt - y.erledigt) || String(x.frist || '9999').localeCompare(String(y.frist || '9999')) || String(x.titel).localeCompare(String(y.titel)));
-  const P = phasenNamenVon(au.id);
-  const pos = Object.fromEntries((F.positionen(au) || []).map(p => [p.pid, p]));
-  const h = heute();
-  d.insertAdjacentHTML('beforeend', `<div class="karte" id="ph-aufgaben"><div class="titelzeile"><h3>Aufgaben <small class="mut">${L.filter(x => !x.erledigt).length} offen</small></h3>${ed ? `<button class="b klein" data-a="agNeu" data-vorgang="${esc(AG_VORGABE)}">＋ Aufgabe</button>` : ''}</div>
-    ${L.length ? `<table class="liste eng k-aufgabe" id="ag-liste"><thead><tr><th><span class="nur-vorlesen">Erledigt</span></th><th>Aufgabe</th><th>Frist</th>${vorgang === null ? '<th>Schritt</th>' : ''}<th>Benötigt</th><th>Termin</th><th>Status</th><th><span class="nur-vorlesen">Aktionen</span></th></tr></thead><tbody>${L.map(x => { const st = AG.aufgabeStatus(x, h), t = x.termin && hol(x.termin);
-      return `<tr data-aufgabe="${esc(x.id)}" class="${st === 'ueberfaellig' ? 'rot' : ''}"><td><input type="checkbox" data-c="agErledigt" data-id="${esc(x.id)}" ${x.erledigt ? 'checked' : ''} ${ed ? '' : 'disabled'} aria-label="erledigt"></td>
-        <td><b>${esc(x.titel)}</b>${x.text ? `<br><small>${escz(x.text)}</small>` : ''}</td><td>${x.frist ? de(x.frist) : '–'}</td>${vorgang === null ? `<td>${P[x.vorgang] ? `<a href="#/auftrag/${esc(au.id)}/aufgaben/${esc(x.vorgang)}">${esc(P[x.vorgang])}</a>` : '<span class="mut">ohne Schritt</span>'}</td>` : ''}
-        <td>${esc(x.benoetigt || '')}${(x.material || []).map(m => `<br><small>${esc(pos[m.pos]?.artikel || m.pos)}: ${komma(m.menge, 3)}</small>`).join('')}</td><td>${t ? esc(terminZeit(t)) : '–'}</td><td>${STATUSMARKE[st]}${x.erledigt && x.erledigtVon ? ` <small class="mut">${esc(x.erledigtVon)}</small>` : ''}</td>
-        <td>${ed ? `<button class="b mini" data-a="agBearb" data-id="${esc(x.id)}">bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '<p class="leer">Keine Aufgaben.</p>'}</div>`);
+/** Eine Aufgabe als Zeile der gemeinsamen Übersicht (eintragsliste.js): Haken, Titel, Frist, Schritt, Benötigt; Klick zeigt Beschreibung und Termin */
+function aufgabeZeile(x, { ed, P, pos, h, auId, anlageName }) {
+  const t = x.termin && hol(x.termin), st = AG.aufgabeStatus(x, h), abstand = st === 'erledigt' ? '' : AG.fristAbstand(x.frist, h), bearb = ed ? `<button type="button" class="b klein" data-a="agBearb" data-id="${esc(x.id)}" aria-label="Bearbeiten: ${esc(x.titel)}">Bearbeiten</button>` : '';
+  const frist = x.frist ? `<span class="ag-datum">${de(x.frist)}</span>${abstand ? `<small>${esc(abstand)}</small>` : ''}` : '', fertig = `${x.erledigtAm ? `<span class="ag-datum">${de(x.erledigtAm)}</span>` : ''}${x.erledigtVon ? `<small>${esc(x.erledigtVon)}</small>` : ''}`;
+  const benoetigt = [x.benoetigt && esc(x.benoetigt), ...(x.material || []).map(m => `${esc(pos[m.pos]?.artikel || m.pos)}: ${komma(m.menge, 3)}`)].filter(Boolean).map(z => `<span class="ag-teil">${z}</span>`).join('');
+  const zelle = (name, html) => html ? [name, html] : ['', ''], daten = datenHtml([['Beschreibung', x.text ? escz(x.text) : ''], ['Termin', t ? esc(`${terminZeit(t)} · ${artText(t)}`) : ''], ['Frist', st === 'erledigt' && x.frist ? de(x.frist) : '']]);
+  return zeileHtml({ k: `${auId}|aufgabe|${x.id}`, did: `ag-mehr-${esc(x.id)}`, id: x.id, klasse: `ag-${st}`, titel: esc(x.titel), unter: x.text ? esc(x.text) : '',
+    vor: `<label class="ag-haken"><input type="checkbox" data-c="agErledigt" data-id="${esc(x.id)}" ${x.erledigt ? 'checked' : ''} ${ed ? '' : 'disabled'} aria-label="Erledigt: ${esc(x.titel)}"></label>`,
+    zellen: [st === 'erledigt' ? zelle('Erledigt', fertig) : zelle('Frist', frist), P[x.vorgang] || !anlageName ? zelle('Schritt', esc(P[x.vorgang] || '')) : zelle('Anlage', esc(anlageName(x))), zelle('Benötigt', benoetigt)],
+    mehr: `${daten || '<p class="mut">Keine weiteren Angaben.</p>'}<div class="knopfreihe sl-knoepfe">${bearb ? `<span class="ag-schmal">${bearb}</span>` : ''}${P[x.vorgang] ? `<a class="b klein" href="#/auftrag/${esc(auId)}/phase-${esc(x.vorgang)}">Zum Schritt</a>` : ''}</div>`, bearb });
 }
+/** Aufgaben des Auftrags; filter: '' alle, 'auftrag' ohne Schritt, ein Schritt oder eine Anlage (zuweisung.js › passt) */
+export function aufgabenListe(d, au, ed, filter = '') {
+  AU_ = au.id; AG_ANLAGE = ZW.filterAnlage(filter) || ''; AG_VORGABE = filter && filter !== 'auftrag' && ZW.filterAnlage(filter) === null ? filter : '';
+  const L = liste('aufgabe', x => x.auftrag === au.id && !x.weg && ZW.passt(filter, x, vg => hol(vg)?.anlage || '')), h = heute(), G = AG.gruppieren(L, h);
+  const o = { ed, h, auId: au.id, P: phasenNamenVon(au.id), pos: Object.fromEntries((F.positionen(au) || []).map(p => [p.pid, p])) };
+  if (F.mehrereAnlagen(au, F.verknuepft(au.id))) { const AK = F.anlagenKennung(au.id); o.anlageName = x => { const a = ZW.anlageVon(x); return a ? AK.name(a) : 'ganzer Auftrag'; }; }   // mehrere Anlagen: ohne Schritt steht dort die Anlage
+  const n = L.filter(x => !x.erledigt).length, ueber = G.find(g => g.key === 'ueberfaellig')?.aufgaben.length || 0, kopf = erste => kopfzeileHtml('Aufgabe', [erste, o.anlageName ? 'Anlage / Schritt' : 'Schritt', 'Benötigt']), zeilen = g => `<ul class="sl-liste">${g.aufgaben.map(x => aufgabeZeile(x, o)).join('')}</ul>`;
+  const offen = G.filter(g => g.key !== 'erledigt'), fertig = G.find(g => g.key === 'erledigt');
+  d.insertAdjacentHTML('beforeend', `<div id="ph-aufgaben"><div class="titelzeile"><p id="ag-stand">${n ? `<b>${n} offen</b>${ueber ? `, <b class="rot">${ueber} überfällig</b>` : ''}` : L.length ? 'Alles erledigt' : ''}</p>${ed ? `<button type="button" class="b" data-a="agNeu" data-vorgang="${esc(AG_VORGABE)}">＋ Aufgabe</button>` : ''}</div>
+    ${L.length ? `<div class="sl ag" id="ag-liste">${offen.length ? kopf('Frist') : ''}${offen.map(g => `<section class="sl-gruppe" data-gruppe="${g.key}"><h3>${g.name} <small>${g.aufgaben.length}</small></h3>${zeilen(g)}</section>`).join('')}
+      ${fertig ? `<details class="sl-gruppe" id="ag-erledigt" data-gruppe="erledigt"><summary>${fertig.aufgaben.length} erledigt</summary>${kopf('Erledigt')}${zeilen(fertig)}</details>` : ''}</div>`
+    : `<p class="leer">${filter ? (ZW.filterAnlage(filter) !== null ? 'Für diese Auswahl gibt es keine Aufgaben.' : filter === 'auftrag' ? 'Es gibt keine Aufgaben ohne Schritt.' : 'Zu diesem Schritt gibt es keine Aufgaben.') : 'Noch keine Aufgaben.'}</p>`}</div>`);
+}
+const matZeile = (P, m = {}) => `<div class="ag-mat"><select class="ag-pos" aria-label="Position"><option value="">– Position –</option>${P.map(p => `<option value="${esc(p.pid)}" ${p.pid === m.pos ? 'selected' : ''}>${esc(p.artikel)}</option>`).join('')}</select><input class="ag-menge" aria-label="Menge" inputmode="decimal" size="6" placeholder="Menge" value="${esc(m.menge ?? '')}"></div>`;
 async function aufgabeDialog(x) {
   const au = hol(AU_), AN = F.auftragAnlagen(au), P = F.positionen(au) || [], pids = P.map(p => p.pid), PN = phasenNamenVon(AU_);
   const T = F.terminTeile({ auftrag: AU_ }).sort((a, b) => String(a.datum || '').localeCompare(String(b.datum || '')));
-  const zeile = (m = {}) => `<div class="ag-mat knopfreihe"><select class="ag-pos" aria-label="Position"><option value="">– Position –</option>${P.map(p => `<option value="${esc(p.pid)}" ${p.pid === m.pos ? 'selected' : ''}>${esc(p.artikel)}</option>`).join('')}</select><input class="ag-menge" aria-label="Menge" inputmode="decimal" size="6" placeholder="Menge" value="${esc(m.menge ?? '')}"></div>`;
-  return dialog(x.id ? 'Aufgabe bearbeiten' : 'Aufgabe', `<div class="raster">${felder([['titel', 'Titel', 'text', { pflicht: true, max: 200 }], ['frist', 'Frist', 'datum'], ['text', 'Beschreibung', 'textlang', { zeilen: 2 }],
-      ['benoetigt', 'Benötigt (Material, Werkzeug, Zugang …)', 'text', { max: 500 }], ['termin', 'Termin', 'wahl', { optional: true, werte: T.map(t => [t.id, `${terminZeit(t)} · ${artText(t)}`]) }],
-      ...(Object.keys(PN).length ? [['vorgang', 'Schritt', 'wahl', { werte: Object.entries(PN) }]] : []),
-      ...(AN.length > 1 ? [['anlage', 'Anlage (ohne Schritt)', 'wahl', { werte: [['-', 'ganzer Auftrag (keine einzelne Anlage)'], ...AN.map(a => [a, hol(a) ? F.anlageTitel(hol(a), true) : a])] }]] : [])], { ...x, anlage: x.ohneAnlage || !x.anlage ? '-' : x.anlage }, 'ag-')}<div class="feld"><span class="leerlabel">&nbsp;</span><button type="button" class="b klein" data-a="agTerminNeu" data-vorgang="${esc(x.vorgang || '')}">＋ Neuer Termin</button></div>
-    ${P.length ? `<div class="feld breit"><span>Material aus den Positionen des Auftrags</span><div id="ag-material">${[...(x.material || []), {}].map(zeile).join('')}</div><button type="button" class="b klein" data-a="agMatZeile">＋ Position</button></div>` : ''}</div>`, {
+  const AW = AN.length > 1, werte = { ...x, anlage: x.ohneAnlage || !x.anlage ? '-' : x.anlage }, f = l => felder(l, werte, 'ag-'), schritte = Object.entries(PN);
+  return dialog(x.id ? 'Aufgabe bearbeiten' : 'Neue Aufgabe', `<div class="raster">${f([['titel', 'Titel', 'text', { pflicht: true, max: 200, breit: true }], ['text', 'Beschreibung', 'textlang', { zeilen: 2 }],
+      ['frist', 'Frist', 'datum', { breit: !schritte.length }], ...(schritte.length ? [['vorgang', 'Schritt', 'wahl', { werte: schritte }]] : []),
+      ...(AW ? [['anlage', 'Anlage (ohne Schritt)', 'wahl', { breit: true, werte: [['-', 'ganzer Auftrag (keine einzelne Anlage)'], ...AN.map(a => [a, hol(a) ? F.anlageTitel(hol(a), true) : a])] }]] : [])])}
+    <div class="ag-mitknopf">${f([['termin', 'Termin', 'wahl', { optional: true, werte: T.map(t => [t.id, `${terminZeit(t)} · ${artText(t)}`]) }]])}<button type="button" class="b" data-a="agTerminNeu" data-vorgang="${esc(x.vorgang || '')}">＋ Neuer Termin</button></div>
+    ${f([['benoetigt', 'Benötigt (Material, Werkzeug, Zugang …)', 'text', { max: 500, breit: true }]])}
+    ${P.length ? `<div class="feld breit"><span>Material aus den Positionen des Auftrags</span><div id="ag-material">${[...(x.material || []), {}].map(m => matZeile(P, m)).join('')}</div><button type="button" class="b klein ag-plus" data-a="agMatZeile">＋ Position</button></div>` : ''}</div>`, {
     beiOk: d => {
       const w = lesen(d), material = $$('.ag-mat', d).map(r => ({ pos: $('.ag-pos', r).value, menge: $('.ag-menge', r).value })).filter(m => m.pos || String(m.menge).trim());
       const vorgang = Object.keys(PN).length ? (w.vorgang || '') : (x.vorgang || ''), ziel = ZW.zielAnlage(vorgang || !w.anlage || w.anlage === '-' ? '' : w.anlage, vorgang && hol(vorgang)?.anlage, AN);
@@ -130,10 +141,16 @@ async function aufgabeDialog(x) {
       speichere('aufgabe', x.id || null, a); return true;
     } });
 }
-A.agMatZeile = el => { const P = F.positionen(hol(AU_)) || []; $('#ag-material').insertAdjacentHTML('beforeend', `<div class="ag-mat knopfreihe"><select class="ag-pos" aria-label="Position"><option value="">– Position –</option>${P.map(p => `<option value="${esc(p.pid)}">${esc(p.artikel)}</option>`).join('')}</select><input class="ag-menge" aria-label="Menge" inputmode="decimal" size="6" placeholder="Menge"></div>`); };
+A.agMatZeile = () => $('#ag-material').insertAdjacentHTML('beforeend', matZeile(F.positionen(hol(AU_)) || []));
 A.agNeu = async el => { if (await aufgabeDialog({ vorgang: el.dataset.vorgang || '', anlage: AG_ANLAGE })) UI.neuZeichnen(); };
 A.agBearb = async el => { const x = hol(el.dataset.id); if (x && await aufgabeDialog(x)) UI.neuZeichnen(); };
-A.agErledigt = el => { speichere('aufgabe', el.dataset.id, el.checked ? { erledigt: true, erledigtAm: heute(), erledigtVon: S.benutzer.name } : { erledigt: false, erledigtAm: '', erledigtVon: '' }); UI.neuZeichnen(); };
+A.agErledigt = el => {
+  const id = el.dataset.id, an = el.checked, inListe = !!el.closest('#ag-liste'), IDS = () => $$('#ag-liste [data-c="agErledigt"]').filter(e => !e.closest('details:not([open])')), nr = IDS().findIndex(e => e.dataset.id === id);
+  speichere('aufgabe', id, an ? { erledigt: true, erledigtAm: heute(), erledigtVon: S.benutzer.name } : { erledigt: false, erledigtAm: '', erledigtVon: '' }); UI.neuZeichnen();
+  if (!inListe) return;
+  toast(`${an ? 'Erledigt' : 'Wieder offen'}: ${hol(id)?.titel || 'Aufgabe'}`);
+  const R = IDS(); if (!R.some(e => e.dataset.id === id)) (R[Math.min(nr, R.length - 1)] || $('#ag-erledigt > summary'))?.focus({ preventScroll: true });      // die Zeile liegt jetzt im eingeklappten Block: weiter mit der nächsten
+};
 A.agTerminNeu = async el => {   // 1.9.0 (B11): Termin aus dem Aufgabendialog anlegen, Phase vorbelegt; der Aufgabendialog behält seine Eingaben
   const d = el.closest('dialog'), s = d && $('#ag-termin', d); if (!s) return;
   const tid = await (await import('./terminfenster.js')).terminDialog(null, { auftrag: AU_, aus: AU_, vorgang: el.dataset.vorgang || '' });
