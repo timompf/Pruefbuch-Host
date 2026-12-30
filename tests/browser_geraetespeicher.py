@@ -46,7 +46,7 @@ try:
         # ---- Papierkorb unter „Server & Sicherung“
         pg.goto(H + "/#/einstellungen/server"); expect(pg.locator("#pk-tage")).to_have_value("30"); expect(pg.locator("#pk-liste")).to_contain_text("Lieferschein.pdf"); pg.select_option("#pk-tage", "90"); wann(lambda: hol(pg, "vorgaben")["papierkorbTage"] == 90, "Frist des Papierkorbs gespeichert")
         pg.locator("#pk-liste").scroll_into_view_if_needed(); bild(pg, "23-papierkorb-pc")
-        pg.click('#pk-liste [data-a="loEndgueltig"]'); L.pruefe("endgültig" in pg.inner_text(D).lower(), "endgültig löschen fragt nach"); ok(pg); expect(pg.locator("#pk-liste")).to_contain_text("Der Papierkorb ist leer"); L.gut("Liste danach leer")
+        L.pruefe(pg.locator('#pk-liste [data-a="arVorzeitig"]').count() == 0, "Lieferschein: Aufbewahrungsfrist, kein vorzeitiges Löschen"); pg.click('#pk-liste [data-a="loZurueck"]'); expect(pg.locator("#pk-liste")).to_contain_text("Der Papierkorb ist leer"); L.gut("wiederhergestellt, Liste danach leer")
         pg.evaluate(SYNC); pg.wait_for_timeout(500)
         # ---- gekoppeltes Gerät
         U.start_geraet("g1"); G = U.koppeln("g1", "tom"); g = U.url("g1"); U.jetzt("g1", G)

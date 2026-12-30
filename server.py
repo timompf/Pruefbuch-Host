@@ -104,12 +104,14 @@ TYPEN_WEB = {".html": "text/html; charset=utf-8", ".js": "text/javascript; chars
 INLINE = {"pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "gif": "image/gif",
           "webp": "image/webp", "txt": "text/plain; charset=utf-8", "csv": "text/plain; charset=utf-8"}
 
+import archiv as AR       # noqa: E402  Regeln des Archivs (30.12.2026)
 import partner as P       # noqa: E402  Abgleich App ↔ Laptop ohne Server (seit 21.12.2026)
 import kopplung as K      # noqa: E402  Kopplung von Geräten (Einmal-Code, Gerätebindung, Abgleich Gerät ↔ Server)
 import tresor as T        # noqa: E402  Verschlüsselung der Daten auf Geräten
 import aktualisierung as UPD  # noqa: E402  neue Versionen: Unterschrift prüfen, laden (28.12.2026)
 import zipupdate as ZU      # noqa: E402  Update im ZIP-Ordner (28.12.2026)
 import geraetupdate as GU   # noqa: E402  Updates auf Laptops (29.12.2026)
+import archivdienst as AD   # noqa: E402  Archiv für Gelöschtes, endgültiges Löschen (30.12.2026)
 import btbruecke           # noqa: E402  Bluetooth-Brücke (Kennzeichnung der Anfragen über Bluetooth)
 
 cfg = {}
@@ -172,6 +174,8 @@ def db():
         if cfg.get("geraet"):
             d.execute("PRAGMA secure_delete=ON")     # gelöschte Inhalte (Schlüsselpakete, Sitzungen) werden überschrieben
             K.funktionen(d)          # ver- und entschlüsseln in den Sichten (siehe kopplung.sichten)
+        else:
+            d.execute("PRAGMA secure_delete=FAST")   # ersetzte Fassungen nicht im freien Platz der Seiten stehen lassen (endgültiges Löschen, archivdienst.py)
         lokal.db = d
     return d
 
@@ -204,6 +208,8 @@ def db_start():
         d.execute("ALTER TABLE sitzungen ADD COLUMN loeschen INTEGER NOT NULL DEFAULT 0")   # 1 = Gerät soll beim nächsten Kontakt seine Daten löschen
     if cfg.get("geraet"):
         K.sichten(d)
+    else:
+        AD.start(d)
     sicht_ausloeser(d)
 
 
@@ -1280,8 +1286,14 @@ def zurueck_darf(d, ich, art, x, geloescht_von):
     return darf_verw(ich, "dateien") if u == "zu" else u == "loeschen" or geloescht_von == ich["name"]
 
 
+def satz_zurueck_darf(ich, art):
+    """Übrige Einträge aus dem Papierkorb holen: wer diese Art löschen darf."""
+    return STUFE.get(ich["rolle"], 0) >= loesch_stufe(ich, art) and (art not in STAMM_RECHTE or darf_stamm(ich, art))
+
+
 def papierkorb_liste(d, ich, auftrag=""):
-    """Gelöschte Dateien und Dokumente, die sich noch wiederherstellen lassen. Ersetzte PDF und die PDF gelöschter Dokumente erscheinen nicht eigens."""
+    """Gelöschtes, das sich noch wiederherstellen lässt: Dateien und Dokumente, ohne auftrag am Server auch alle übrigen Einträge (30.12.2026, Archiv).
+    Ersetzte PDF und die PDF gelöschter Dokumente erscheinen nicht eigens. frei: keine gesetzliche Frist, vorzeitig löschbar."""
     V, tage, L = sicht(d, ich), papierkorb_tage(d), []
     sichtbar = lambda a: V is None or not a or a in V
     weg_dok = {r["id"]: r for r in d.execute("SELECT * FROM daten WHERE art='dokument' AND weg=1")}
@@ -1294,7 +1306,8 @@ def papierkorb_liste(d, ich, auftrag=""):
             bis = (datetime.datetime.fromisoformat(am[:19]) + datetime.timedelta(days=tage)).date().isoformat()
         except ValueError:
             bis = ""
-        L.append({"art": art, "id": x["id"], "name": name, "kat": kat, "anlage": x.get("anlage") or "", "auftrag": (au or {}).get("id", ""), "nummer": (au or {}).get("nummer", ""), "am": am, "von": von, "bis": bis, "darf": zurueck_darf(d, ich, art, x, von)})
+        L.append({"art": art, "id": x["id"], "name": name, "kat": kat, "anlage": x.get("anlage") or "", "auftrag": (au or {}).get("id", ""), "nummer": (au or {}).get("nummer", ""), "am": am, "von": von, "bis": bis,
+                  "darf": zurueck_darf(d, ich, art, x, von) if art in ("datei", "dokument") else satz_zurueck_darf(ich, art), "artname": AR.ART_NAMEN.get(art, art), "frei": AR.klasse(art, x) == "andere"})
     for r in d.execute("SELECT * FROM dateien WHERE weg=1 AND weg_am IS NOT NULL"):
         b = str(r["bezug"] or "")
         if sichtbar(r["anlage"]) and not b.startswith("vorlage:") and not (b.startswith("dokument:") and b[9:] in weg_dok):
@@ -1304,21 +1317,12 @@ def papierkorb_liste(d, ich, auftrag=""):
         g = x.get("geloescht") or {}
         if x and sichtbar(r["anlage"]):
             dazu("dokument", dict(x, id=r["id"], anlage=r["anlage"]), x.get("titel") or "Dokument", x.get("art") or "", g.get("von") or r["von"] or "", str(g.get("zeit") or r["zeit"] or ""))
+    if not auftrag and not cfg.get("geraet"):
+        for r in d.execute("SELECT * FROM daten WHERE weg=1 AND d<>'{}' AND art NOT IN ('dokument','einstellung','eigennotiz','loeschantrag')"):
+            if V is None or (r["anlage"] and r["anlage"] in V):
+                x = _json(r["d"], {})
+                dazu(r["art"], dict(x, id=r["id"], anlage=r["anlage"]), AR.titel(r["art"], x), "", r["von"] or "", str(r["zeit"] or ""))
     return sorted(L, key=lambda x: x["am"], reverse=True)
-
-
-def endgueltig_datei(d, fid):
-    p = datei_pfad(fid)
-    if os.path.exists(p):
-        os.remove(p)
-    d.execute("DELETE FROM dateien WHERE id=?", (fid,))
-
-
-def endgueltig_dokument(d, rid):
-    """Inhalt entfernen; die Kennung bleibt gelöscht stehen, damit kein Gerät das Dokument zurückbringt."""
-    d.execute("UPDATE daten SET d='{}', fv='{}', v=? WHERE id=? AND art='dokument' AND weg=1", (naechste_seq(d), rid))
-    for r in d.execute("SELECT id FROM dateien WHERE bezug=? AND weg=1", ("dokument:" + rid,)).fetchall():
-        endgueltig_datei(d, r["id"])
 
 
 def buchung_erlaubt(d, ich, b):
@@ -1911,6 +1915,15 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
     if row and row["art"] != art:
         raise Fehler(409, "Die Kennung gehört zu einem anderen Datensatz.")
     weg = bool(aend.get("weg"))
+    if row and row["weg"] and row["d"] == "{}" and art != "einstellung":
+        # leere Kennung: Inhalt im Archiv oder endgültig gelöscht (lib/archivdienst.py) – sie bleibt leer, auch wenn ein Gerät noch Felder schickt
+        if weg or not felder:
+            return {"id": rid, "v": row["v"], "d": {}, "weg": True, "konflikt": []}
+        wo = AD.bekannt(d, "satz", rid)
+        if wo == "endgueltig":
+            raise Fehler(409, "Dieser Eintrag ist endgültig gelöscht.", {"geloescht": True})
+        if aend.get("wiederherstellen") is True:
+            raise Fehler(409, "Dieser Eintrag liegt im Archiv. Ein Administrator kann ihn dort wiederherstellen." if wo else "Dieser Eintrag ist gelöscht. Ein Administrator kann ihn am Server wiederherstellen, solange er im Archiv liegt.", {"geloescht": True})
     # Feldprüfung je Feld: ein ungültiges Feld verwirft nicht den ganzen (womöglich neuen) Datensatz, sondern nur sich selbst;
     # es wird am Ende als Konflikt aufgehoben (abgelehnt_ablegen). Sind alle gesendeten Felder ungültig, bleibt es beim 400.
     felder, abgelehnt = felder_trennen(art, felder, _json(row["d"], {}) if row and art == "person" else None)
@@ -2025,8 +2038,6 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
                               "sie ist unter Einstellungen › Geräte & Abgleich › Konflikte aufgehoben." % (datum, row["von"] or "?"), {"ablegen": True, "geloescht": True})
         if art == "dokument":
             x = _json(row["d"], {})
-            if not x:
-                raise Fehler(410, "Das Dokument ist endgültig gelöscht.")
             if not zurueck_darf(d, ich, art, dict(x, id=rid), (x.get("geloescht") or {}).get("von") or row["von"]):
                 raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.", {"ablegen": True})
             felder = dict(felder, geloescht=None)
@@ -2245,6 +2256,7 @@ class Fehler(Exception):
 
 # ---------------------------------------------------------------- Sicherung und Aufräumen
 K.S, K.Fehler = sys.modules[__name__], Fehler
+AD.S = sys.modules[__name__]
 P.S, P.Fehler = sys.modules[__name__], Fehler
 
 
@@ -2279,13 +2291,9 @@ def sicherung_machen():
 
 
 def papierkorb_leeren():
+    """Jede Nacht am Server: Papierkorb ins Archiv, bestätigte Löschungen ausführen (lib/archivdienst.py), abgelaufene Sitzungen und alten Verlauf entfernen."""
     d = db()
-    grenze = (datetime.datetime.now() - datetime.timedelta(days=papierkorb_tage(d))).isoformat(timespec="seconds")
-    for r in d.execute("SELECT id FROM dateien WHERE weg=1 AND weg_am<?", (grenze,)).fetchall():
-        endgueltig_datei(d, r["id"])
-    with schreib_sperre:
-        for r in d.execute("SELECT id FROM daten WHERE art='dokument' AND weg=1 AND zeit<? AND d<>'{}'", (grenze,)).fetchall():
-            endgueltig_dokument(d, r["id"])
+    AD.nachts(d)
     d.execute("DELETE FROM sitzungen WHERE ablauf<?", (time.time(),))
     d.execute("DELETE FROM verlauf WHERE zeit<?", ((datetime.datetime.now() - datetime.timedelta(days=730)).isoformat(timespec="seconds"),))
 
@@ -2678,6 +2686,16 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
+    def antwort_datei(self, p, name, typ):
+        """Große Datei in Stücken senden, ohne sie ganz in den Speicher zu nehmen."""
+        self.send_response(200)
+        for k, v in (("Content-Type", typ), ("Content-Length", str(os.path.getsize(p))), ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"),
+                     ("Cache-Control", "no-store"), ("Content-Disposition", "attachment; filename*=UTF-8''" + quote(name))):
+            self.send_header(k, v)
+        self.end_headers()
+        with open(p, "rb") as f:
+            shutil.copyfileobj(f, self.wfile, 1 << 20)
+
     def body(self, limit):
         try:
             n = int(self.headers.get("Content-Length") or 0)
@@ -2976,6 +2994,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.benutzer(m, teile[1] if len(teile) > 1 else "", ich)
         if a == "papierkorb":
             return self.papierkorb(m, q, ich)
+        if a == "archiv":
+            return AD.anfrage(self, m, teile[1] if len(teile) > 1 else "", ich, lambda k: (q.get(k) or [""])[0])
         if a == "dateien":
             return self.dateien(m, teile[1] if len(teile) > 1 else "", q, ich)
         if a == "plan" and len(teile) > 1 and teile[1] == "seiten" and m == "POST":
@@ -3295,11 +3315,14 @@ class Handler(BaseHTTPRequestHandler):
             if marken:
                 return self.antwort(200, {"liste": [{k: r[k] for k in ("id", "datensatz", "art", "feld", "verworfen", "behalten", "von", "zeit")} for r in rows]})
             # weg: der Datensatz ist am Server gelöscht – die Oberfläche bietet dann „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“ (P1.2)
-            weg = {r["id"] for r in d.execute("SELECT id FROM daten WHERE weg=1 AND id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else set()
-            return self.antwort(200, {"liste": [dict(r, weg=r["datensatz"] in weg) for r in rows]})
+            # archiv: der Inhalt liegt im Archiv (nur noch die leere Kennung da), zurück holt ihn dort der Administrator
+            weg = {r["id"]: r["d"] == "{}" for r in d.execute("SELECT id,d FROM daten WHERE weg=1 AND id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else {}
+            return self.antwort(200, {"liste": [dict(r, weg=r["datensatz"] in weg, archiv=bool(weg.get(r["datensatz"]))) for r in rows]})
         if m == "POST" and kid.isdigit():
             self.darf(ich, 2)
             d.execute("UPDATE konflikte SET erledigt=1 WHERE id=?", (int(kid),))
+            if not cfg.get("geraet"):
+                d.execute("UPDATE konflikte SET erledigt_am=? WHERE id=?", (jetzt(), int(kid)))
             return self.antwort(200, {"ok": True})
         raise Fehler(405, "Nicht erlaubt.")
 
@@ -3522,7 +3545,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.antwort(200, {"texte": pdfwandler.pdf_texte(inhalt, [(b * 2, h * 2) for b, h in map(pdfwandler.png_groesse, bilder)])})
 
     def papierkorb(self, m, q, ich):
-        """Papierkorb (30.12.2026): GET ?auftrag=… bzw. alles (Recht „dateien“ oder „sicherung“); POST {art, id, was: zurueck|endgueltig}."""
+        """Papierkorb (30.12.2026): GET ?auftrag=… bzw. alles (Recht „dateien“ oder „sicherung“); POST {art, id, was: zurueck}. Endgültig gelöscht wird nur im Archiv (lib/archivdienst.py)."""
         d = db()
         if m == "GET":
             au = (q.get("auftrag") or [""])[0]
@@ -3537,18 +3560,14 @@ class Handler(BaseHTTPRequestHandler):
         e = next((y for y in papierkorb_liste(d, ich) if y["art"] == art and y["id"] == rid), None)
         if not e:
             raise Fehler(404, "Der Eintrag liegt nicht mehr im Papierkorb.")
-        if was == "endgueltig":
-            self.darf(ich, 3)
-            if cfg.get("geraet"):
-                raise Fehler(409, "Endgültig löschen geht nur am Server.")
-            with schreib_sperre:
-                (endgueltig_datei if art == "datei" else endgueltig_dokument)(d, rid)
-        elif was == "zurueck":
+        if was == "zurueck":
             if not e["darf"]:
                 raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.")
             with schreib_sperre:
                 if art == "datei":
                     datei_zurueck(d, d.execute("SELECT * FROM dateien WHERE id=?", (rid,)).fetchone())
+                elif art != "dokument":
+                    d.execute("UPDATE daten SET weg=0, v=?, von=?, zeit=? WHERE id=? AND weg=1 AND d<>'{}'", (naechste_seq(d), ich["name"], jetzt(), rid))
                 else:
                     r = d.execute("SELECT * FROM daten WHERE id=?", (rid,)).fetchone()
                     d.execute("BEGIN IMMEDIATE")
@@ -3561,7 +3580,7 @@ class Handler(BaseHTTPRequestHandler):
             K.zustand["dateien"] = True
         else:
             raise Fehler(400, "Unbekannte Aktion.")
-        verlauf(ich["name"], "Endgültig gelöscht" if was == "endgueltig" else "Aus dem Papierkorb geholt", e["name"])
+        verlauf(ich["name"], "Aus dem Papierkorb geholt", e["name"])
         return self.antwort(200, {"ok": True})
 
     def datei_umhaengen(self, d, V, r, anlage, bezug):
@@ -3610,7 +3629,7 @@ class Handler(BaseHTTPRequestHandler):
             nid = g("id") or ("f" + uuid.uuid4().hex)
             if not ID_OK.match(nid):
                 raise Fehler(400, "Ungültige Kennung.")
-            if d.execute("SELECT 1 FROM dateien WHERE id=?", (nid,)).fetchone():
+            if d.execute("SELECT 1 FROM dateien WHERE id=?", (nid,)).fetchone() or AD.bekannt(d, "datei", nid):
                 return self.antwort(200, {"id": nid, "schon": True})   # erneut gesendet (Warteschlange): nichts doppelt
             inhalt = self.body(int(cfg["max_upload_mb"]) * 1048576)
             if g("bezug") == "vorlage:logo" and (len(inhalt) > 512 * 1024 or (endung == "svg" and re.search(rb"<script|\son\w+\s*=", inhalt, re.I))):
@@ -3963,7 +3982,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise
         n_dat = 0
         for f in x.get("dateien") or []:
-            if not isinstance(f, dict) or not ID_OK.match(str(f.get("id", ""))) or d.execute("SELECT 1 FROM dateien WHERE id=?", (f["id"],)).fetchone():
+            if not isinstance(f, dict) or not ID_OK.match(str(f.get("id", ""))) or d.execute("SELECT 1 FROM dateien WHERE id=?", (f["id"],)).fetchone() \
+                    or AD.bekannt(d, "datei", f["id"]):
                 continue
             name = str(f.get("name") or "Datei")[:180]
             endung = name.rsplit(".", 1)[-1].lower() if "." in name else ""

@@ -14,6 +14,7 @@ import * as TB from './tab.js';
 import { anlagentypenAnsicht } from './katalogeditor.js';
 import { checklistenKarte } from './checklisteneditor.js';
 import * as SPU from './speicherui.js';
+import * as AU from './archivui.js';
 import { notdienstEinstellungen } from './notdienstplan.js';
 import { fristenAnsicht, firmaVorgabenHtml, wortVorlagenHtml, wortVorlagenLaden, importvorlagenAnsicht } from './vorgaben.js';
 import { mailEinstellungen } from './mail.js';
@@ -771,16 +772,16 @@ async function server(c) {
     <h3>Sicherung</h3><p class="mut">Der Server sichert die Datenbank jede Nacht. Bitte den ganzen Ordner „daten“ in die Datensicherung der Firma aufnehmen.</p>
     <p><button class="b" data-a="svSichern">Jetzt sichern</button> <button class="b" data-a="svExport">Alle Daten als JSON exportieren</button></p><p class="mut klein">Der JSON-Export enthält alle Datensätze lesbar (ohne Dokumente und Fotos), z. B. zur Ablage oder Auswertung.</p>
     <table class="liste eng"><tbody>${s.liste.slice(0, 10).map(f => `<tr><td>${esc(f.name)}</td><td>${komma(f.groesse / 1048576, 1)} MB</td></tr>`).join('')}</tbody></table>
-    ${SPU.papierkorbHtml()}
+    ${AU.darfArchiv() ? AU.archivHtml(SPU.papierkorbHtml('h4')) : SPU.papierkorbHtml()}
     <h3>Verlauf</h3><p class="mut klein">Die letzten Verwaltungsschritte am Server (wer, was, wann).</p><table class="liste eng"><tbody>${x.verlauf.map(v => `<tr><td>${de(v.zeit)}</td><td>${esc(v.wer)}</td><td>${esc(v.aktion)}</td><td><small>${esc(v.ziel || '')}</small></td></tr>`).join('')}</tbody></table>`;
-  SPU.papierkorbLaden();
+  SPU.papierkorbLaden(); if (AU.darfArchiv()) AU.archivLaden();
 }
 /** Konflikte = gleichzeitige Änderungen (seit 1.5.4 unter Abgleich) */
 async function konflikte(c) {
   if (!c) return;
   let k; try { k = await api('konflikte'); } catch (e) { c.innerHTML = `<h2>Konflikte</h2><p class="hinweis">${esc(e.message)} – die Liste liegt am Server.</p>`; return; }
   // Zu einem inzwischen gelöschten Datensatz (z.weg, P1.2): „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“, nur mit Löschrecht für die Art
-  const knopf = z => z.weg ? (F.darfLoeschen(z.art) ? `<button class="b mini" data-a="kfWiederherstellen" data-ds="${esc(z.datensatz)}">Eintrag wiederherstellen</button> ` : '<span class="mut klein">gelöscht</span> ')
+  const knopf = z => z.archiv ? '<span class="mut klein">im Archiv</span> ' : z.weg ? (F.darfLoeschen(z.art) ? `<button class="b mini" data-a="kfWiederherstellen" data-ds="${esc(z.datensatz)}">Eintrag wiederherstellen</button> ` : '<span class="mut klein">gelöscht</span> ')
     : `<button class="b mini" data-a="kfUebernehmen" data-z='${esc(JSON.stringify(z))}'>Verworfenen übernehmen</button> `;
   c.innerHTML = `<h2>Konflikte (${k.liste.length})</h2><p class="mut">Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Der verworfene Wert lässt sich hier übernehmen.</p>${anleitungLink('bedienung-abgleich')}
     ${k.liste.length ? '' : '<p class="leer">Keine offenen Konflikte.</p>'}<table class="liste eng" ${k.liste.length ? '' : 'hidden'}><thead><tr><th>Zeit</th><th>Datensatz</th><th>Feld</th><th>Verworfen</th><th>Behalten</th><th></th></tr></thead><tbody>

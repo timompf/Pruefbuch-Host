@@ -77,12 +77,11 @@ try:
     pruefe(put(A, F1, {"bezug": "auftrag:au2"})[0] == 403 and fe(U.sync(H, A, E("d4", "dokument", auftrag="au2"))), "auch nicht über den Umweg Umhängen")
     pruefe(pk(T, "datei", F2)[0] == 403 and pk(PA, "datei", F2)[0] == 200, "Wiederherstellen nach dem Abschluss nur mit dem Recht „dateien“")
     U.sync(H, A, E("au1", "auftrag", status="offen")); pruefe(weg(T, F1)[0] == 200, "wieder geöffnet: Löschen geht wieder")
-    # ---- interne Aufträge, Frist, endgültig
+    # ---- interne Aufträge, Frist
     U.sync(H, A, E("ai", "auftrag", anlage="a1", intern=True, status="offen"), E("w1", "pruefung", anlage="a1", auftrag="ai", art="Wartung", status="laufend", datum="2026-12-30"))
     FW = hoch(T, "wartung.jpg", anlage="a1", kat="Foto", bezug="vorgang:w1"); U.sync(H, A, E("w1", "pruefung", status="abgeschlossen"))
     pruefe(weg(A, FW)[0] == 403, "Wartung ohne Auftrag: gesperrt, sobald sie abgeschlossen ist")
-    pruefe(pk(PA, "datei", F1, "endgueltig")[0] == 403 and pk(A, "datei", F1, "endgueltig")[0] == 200 and pk(A, "datei", F1)[0] == 404, "endgültig löschen nur der Administrator")
-    pruefe(pk(A, "dokument", "d1", "endgueltig")[0] == 200 and d_("d1")["d"] == {} and d_("d1")["weg"] and fe(U.sync(H, A, dict(E("d1", "dokument", titel="x"), wiederherstellen=True))), "Dokument endgültig weg: nur die Kennung bleibt", d_("d1"))
+    pruefe(pk(A, "datei", F1, "endgueltig")[0] == 400 and pk(A, "dokument", "d1", "endgueltig")[0] == 400 and d_("d1")["d"], "endgültig löschen nur noch über das Archiv (server_test_archiv)")
     pruefe(not fe(U.sync(H, A, E("vorgaben", "einstellung", papierkorbTage=90))) and korb(A)[1]["tage"] == 90, "Frist einstellbar")
     # ---- Gerät
     G = U.koppeln("g1", "tom"); g = U.url("g1"); U.jetzt("g1", G); K1 = hoch(T, "vomserver.pdf", anlage="a1", kat="Plan", bezug="auftrag:au1"); U.jetzt("g1", G)

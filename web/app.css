@@ -1847,3 +1847,9 @@ dialog.ah-dlg{width:min(680px,calc(100vw - 24px))}.ah-nein{color:var(--rot);marg
 /* Speicher auf diesem Gerät, Papierkorb unter „Server & Sicherung“ (30.12.2026): Felder nicht breiter als ihr Inhalt braucht */
 .gs-gilt{margin:0 0 12px;max-width:460px}.gs-gilt .radio{display:flex;align-items:flex-start;margin:4px 0}.gs-gilt .radio small{display:block}
 .gs-frist{max-width:460px;margin-bottom:8px}#gs-inhalt>.check{margin:2px 0}
+/* Archiv für Gelöschtes (30.12.2026, archivui.js) */
+.gz-stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:10px 0 16px}.gz-stat .karte{margin:0;padding:10px 14px;overflow-wrap:anywhere}.gz-stat b{display:block;font-size:1.25rem}.gz-stat small{display:block}
+#gz-kopf .titelzeile h4,#gz-archiv .titelzeile h4,#gz-geplant h4{margin:0}.gz-r{display:flex;align-items:center;gap:12px}.gz-seiten{align-items:center;margin-top:10px}#gz-archiv .werkzeug input{flex:1 1 16rem;min-width:0}
+#mein-archiv{display:contents}.gz-wahl{max-width:none}.gz-wahl .check{margin:6px 0}.gz-wahl small{display:block}
+.gz-fristen{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 20px;max-width:900px;align-items:start}.gz-fristen .feld{margin:0}
+@media (max-width:560px){.gz-stat{gap:6px}.gz-stat .karte{padding:8px}.gz-stat b{font-size:1.1rem}.gz-r{flex:1 1 100%;justify-content:space-between}#gz-faellig .titelzeile .knopfreihe{flex:1 1 100%}#gz-faellig .titelzeile .b{flex:1 1 auto;justify-content:center}}
