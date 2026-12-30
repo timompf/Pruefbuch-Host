@@ -33,7 +33,7 @@ menue = lambda z: (z.locator("summary").click(), z.locator(".mehr-liste").inner_
 
 def bild(pg, n):
     if os.environ.get("BILDER"):
-        pg.wait_for_timeout(400); pg.screenshot(path=os.path.join(os.environ["BILDER"], n + ".png"), full_page=pg.viewport_size["width"] < 700)
+        pg.evaluate("document.getElementById('toasts')?.replaceChildren()"); pg.wait_for_timeout(400); pg.screenshot(path=os.path.join(os.environ["BILDER"], n + ".png"), full_page=pg.viewport_size["width"] < 700)
 
 
 def konto(b, n, breite=1300, hoehe=950):

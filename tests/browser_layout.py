@@ -165,7 +165,7 @@ def a_meinegeraete(ctx, ids):
     k = kopf("benutzer"); pruef(k[0] == "Benutzer" and "Selbst registrieren" in k and any(x.startswith("Mit Konto") for x in k) and "Vorgaben der Rollen" not in k, "Benutzer: Personen und Selbstregistrierung, ohne Rollen", k)
     k = kopf("benutzer/rechte"); pruef(k[:3] == ["Rechte", "Rechte je Benutzer", "Vorgaben der Rollen"], "Rechte: je Benutzer, je Rolle", k)
     k = kopf("konflikte"); pruef(k and k[0].startswith("Konflikte"), "Konflikte: eigener Abschnitt", k)
-    k = kopf("server"); pruef(k == ["Server & Sicherung", "Zustand", "Updates", "Sicherung", "Verlauf"], "Server & Sicherung: Zustand, Updates, Sicherung, Verlauf", k)
+    k = kopf("server"); pruef(k == ["Server & Sicherung", "Zustand", "Updates", "Sicherung", "Papierkorb", "Verlauf"], "Server & Sicherung: Zustand, Updates, Sicherung, Papierkorb, Verlauf", k)
     k = kopf("vorgaben"); pruef(pg.locator("#ein-abschnitte a.aktiv").inner_text().strip() == "Prüfregeln" and pg.locator("#vg-frist, #vg-ueb, #vg-firma").count() == 0, "alte Adresse …/vorgaben zeigt Prüfregeln (ohne Sperrfrist, Firma, Übergabe-Checkliste)", k)
     k = kopf("dokumente"); pruef(k == ["Logo", "Firmenlogo", "Firma"], "Dokumente › Logo: Firmenlogo und Firma", k)
     k = kopf("dokumente/vorlagen"); pruef(k == ["Vorlagen", "Word-Vorlagen"], "Dokumente › Vorlagen", k)

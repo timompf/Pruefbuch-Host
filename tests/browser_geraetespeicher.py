@@ -14,7 +14,7 @@ U = Umgebung(); D = "dialog[open] "; SYNC = "import('./js/speicher.js').then(m =
 
 def bild(pg, n):
     if os.environ.get("BILDER"):
-        pg.wait_for_timeout(400); pg.screenshot(path=os.path.join(os.environ["BILDER"], n + ".png"), full_page=True)
+        pg.evaluate("document.getElementById('toasts')?.replaceChildren()"); pg.wait_for_timeout(400); pg.screenshot(path=os.path.join(os.environ["BILDER"], n + ".png"), full_page=True)
 
 
 def wann(f, was, zeig=None):
