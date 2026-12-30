@@ -723,7 +723,7 @@ def a_kunde(ctx, ids):
     pruef(d.locator("#au-kontakt-wahl option", has_text="Peter Projekt").count() == 1, "Auftrag: Ansprechpartner aus dem Kunden zur Auswahl (1.8.0: Liste mit Funktion)", d.locator("#au-kontakt-wahl").inner_text())
     o = [x.strip() for x in d.locator("#f-rechnung option").all_inner_texts()]
     pruef(any("Postfach 12" in x for x in o), "Auftrag: Rechnungsadresse auswählbar", o)
-    d.locator("#f-nummer").fill("2026-5555"); d.locator("#f-titel").fill("Erweiterung"); d.locator("#au-kontakt-wahl").select_option(label=d.locator("#au-kontakt-wahl option", has_text="Peter Projekt").inner_text()); d.locator('[data-a="auKontaktDazu"]').click()
+    d.locator("#f-nummer").fill("2026-5555"); d.locator("#f-titel").fill("Erweiterung"); d.locator("#f-techniker").fill("Anna Admin"); d.locator("#au-kontakt-wahl").select_option(label=d.locator("#au-kontakt-wahl option", has_text="Peter Projekt").inner_text()); d.locator('[data-a="auKontaktDazu"]').click()
     d.locator("#f-rechnung").select_option(index=[i for i, x in enumerate(o) if "Postfach 12" in x][0]); d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(500)
     au = pg.evaluate("async () => (await import('/js/speicher.js')).liste('auftrag', a => a.nummer === '2026-5555')[0]")
     pruef(any(c.get("name") == "Peter Projekt" and c.get("funktion") == "Projektleiter" for c in au.get("kontakte") or []) and "Postfach 12" in (au.get("rechnung") or ""), "Auftrag speichert Ansprechpartner und Rechnungsadresse", au)
