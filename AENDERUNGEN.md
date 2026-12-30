@@ -52,6 +52,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Gesperrt wird nichts:** Konto und Daten bleiben, neu anmelden genügt; nicht abgeglichene Eingaben bleiben auf dem Gerät. Gekoppelte Geräte (App, Laptop) gleichen unverändert weiter ab.
 - Zu beachten: Wer im Browser länger als die Vorgabe ohne Verbindung arbeitet, meldet sich nach der Rückkehr ins Netz neu an (`server.py`, Hinweis in `web/js/einstellungen.js`). Test: `tests/server_test_sitzung.py`.
 
+### Kennwort des Mail-Kontos am Server (30.12.2026)
+- **Verschlüsselt abgelegt:** Der Server legt das Kennwort des eigenen Ausgangsservers (Einstellungen › Mein Konto › E-Mail) verschlüsselt ab. Der Schlüssel liegt als eigene Datei im Datenordner (`daten/mail.schluessel`, nur für den Besitzer lesbar), nicht in der Datenbank und nicht in deren Sicherungen. Vorhandene Einträge bringt der Server beim ersten Start in das neue Format; an der Bedienung ändert sich nichts (`lib/mailgeheim.py`, `server.py`).
+- **Zu beachten beim Umzug:** Wer den Server auf einen anderen Rechner umzieht, nimmt `daten/mail.schluessel` mit. Fehlt die Datei, bleiben alle übrigen E-Mail-Einstellungen erhalten; jeder trägt nur sein Kennwort einmal neu ein, der Versand weist darauf hin. Gekoppelte Geräte (App, Laptop) sind nicht betroffen, dort ist die Tabelle wie bisher mit dem Schlüssel des Geräts verschlüsselt. Test: `tests/server_test_mailgeheim.py`.
+
 ## Version 1.32.1 – Fehlerbehebungen (29.12.2026)
 
 - **Behoben – PDF nach mehreren Unterschriften:** Folgte die nächste Unterschrift, bevor das vorige PDF fertig war, konnte das ältere PDF das neuere ersetzen; die letzte Unterschrift fehlte dann im abgelegten PDF, nicht im Dokument selbst. Die PDF eines Dokuments entstehen jetzt nacheinander (`web/js/dokumenteditor.js`).

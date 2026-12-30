@@ -6,6 +6,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 ## In Arbeit
 - Gesamtprüfung Sicherheit, Effizienz, Fehler, Betrieb (30.12.2026): Korrekturen in kleinen Pull Requests, Branches `claude/project-thread-k5f998-…` – **Claude**
 - Sitzungen enden am Server nach der Vorgabe „Automatisch abmelden“ (30.12.2026): umgesetzt, Durchsicht – **Timon**. Branch `claude/project-thread-k5f998-sitzung` – **Claude**.
+- Kennwort des Mail-Kontos am Server verschlüsselt ablegen (30.12.2026): umgesetzt, Durchsicht – **Timon**. Branch `claude/project-thread-k5f998-mailkennwort` – **Claude**. Danach: Hinweis auf `daten/mail.schluessel` in die Anleitung zum Wiederherstellen aufnehmen, sobald diese in `main` ist.
 - Auftragsdarstellung: Übersicht, Liste, Notizen, Abschluss, Handy (29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-auftragsdarstellung-design.md`): umgesetzt mit Version 1.32.0 – **Claude**, Durchsicht – **Timon**. Möglicher Ausbau: Dialog „Auftrag bearbeiten“ (44 Felder) gliedern.
 - Geräte wie im Geräteverzeichnis erfassen, Prüfpunkte nach Geräten (29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-geraetetabelle-design.md`): umgesetzt mit Version 1.32.0 – **Claude**, Durchsicht – **Timon**.
 - Lautsprecherverzeichnis und Nummern aus Planbildern (29.12.2026, Entwurf `docs/superpowers/specs/2026-12-29-lautsprecherverzeichnis-design.md`): umgesetzt mit Version 1.32.0 – **Claude**. Mit eigenen Plänen als JPEG und PDF am Gerät ausprobieren – **Timon**.

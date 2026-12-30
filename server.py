@@ -108,6 +108,7 @@ INLINE = {"pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "
 import partner as P       # noqa: E402  Abgleich App ↔ Laptop ohne Server (seit 21.12.2026)
 import kopplung as K      # noqa: E402  Kopplung von Geräten (Einmal-Code, Gerätebindung, Abgleich Gerät ↔ Server)
 import tresor as T        # noqa: E402  Verschlüsselung der Daten auf Geräten
+import mailgeheim as MG   # noqa: E402  Kennwort des Mail-Kontos am Server verschlüsselt ablegen (30.12.2026)
 import aktualisierung as UPD  # noqa: E402  neue Versionen: Unterschrift prüfen, laden (28.12.2026)
 import zipupdate as ZU      # noqa: E402  Update im ZIP-Ordner (28.12.2026)
 import geraetupdate as GU   # noqa: E402  Updates auf Laptops (29.12.2026)
@@ -252,6 +253,8 @@ def db_start():
         d.execute("ALTER TABLE sitzungen ADD COLUMN loeschen INTEGER NOT NULL DEFAULT 0")   # 1 = Gerät soll beim nächsten Kontakt seine Daten löschen
     if cfg.get("geraet"):
         K.sichten(d)
+    else:
+        mail_pw_umstellen(d)
     sicht_ausloeser(d)
 
 
@@ -271,6 +274,43 @@ def verlauf(wer, aktion, ziel=""):
         db().execute("INSERT INTO verlauf(zeit,wer,aktion,ziel) VALUES(?,?,?,?)", (jetzt(), wer, aktion, ziel[:300]))
     except sqlite3.Error:
         pass
+
+
+# ---------------------------------------------------------------- Kennwort des Mail-Kontos (am Server verschlüsselt, siehe lib/mailgeheim.py)
+MAIL_PW_NEU = "Das Kennwort des E-Mail-Kontos ist auf diesem Server nicht mehr lesbar (zum Beispiel nach einem Umzug auf einen anderen Rechner). Bitte unter Einstellungen › Mein Konto › E-Mail neu eintragen."
+
+
+def mail_pw_ein(benutzer, klar):
+    """Kennwort → Wert für kontomail.pw. Auf einem Gerät verschlüsselt die Sicht der Tabelle (Schlüssel des Geräts)."""
+    if cfg.get("geraet") or not klar:
+        return klar or ""
+    return MG.ein(MG.schluessel(pfad(cfg["daten"]), anlegen=True), benutzer, klar)
+
+
+def mail_pw_aus(benutzer, wert):
+    """Wert aus kontomail.pw → Kennwort; None, wenn es sich am Server nicht mehr lesen lässt (dann: neu eintragen)"""
+    if cfg.get("geraet") or not wert:
+        return wert or ""
+    return MG.aus(MG.schluessel(pfad(cfg["daten"])), benutzer, wert)
+
+
+def mail_pw_umstellen(d):
+    """Einträge im früheren Format (bis Version 1.32.1) beim Start in das neue bringen; der alte Inhalt wird überschrieben."""
+    rows = d.execute("SELECT benutzer, pw FROM kontomail WHERE pw IS NOT NULL AND pw<>'' AND substr(pw,1,?)<>?", (len(MG.VOR), MG.VOR)).fetchall()
+    if not rows:
+        return
+    d.execute("PRAGMA secure_delete=ON")
+    d.execute("BEGIN IMMEDIATE")
+    try:
+        for r in rows:
+            d.execute("UPDATE kontomail SET pw=? WHERE benutzer=?", (mail_pw_ein(r["benutzer"], r["pw"]), r["benutzer"]))
+        d.execute("COMMIT")
+    except BaseException:
+        d.execute("ROLLBACK")
+        raise
+    d.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    d.execute("PRAGMA secure_delete=OFF")
+    log.info("E-Mail-Einstellungen: %d Kennwörter verschlüsselt abgelegt", len(rows))
 
 
 # ---------------------------------------------------------------- Passwörter
@@ -2178,7 +2218,13 @@ def postausgang_senden(nur=None):
                 d.execute("UPDATE postausgang SET fehler=? WHERE id=?", ("E-Mail-Einstellungen fehlen.", r["id"]))
                 erg["fehler"] += 1
                 continue
-            c["pw"] = k["pw"] or ""
+            c["pw"] = mail_pw_aus(r["benutzer"], k["pw"])
+            if c["pw"] is None and not c.get("benutzer"):
+                c["pw"] = ""           # ohne Anmeldung am Ausgangsserver wird es nicht gebraucht
+            if c["pw"] is None:
+                d.execute("UPDATE postausgang SET fehler=? WHERE id=?", (MAIL_PW_NEU, r["id"]))
+                erg["fehler"] += 1
+                continue
             ordner = os.path.join(pfad(cfg["daten"]), "postausgang", str(r["id"]))
             anh = []
             try:
@@ -3635,7 +3681,10 @@ class Handler(BaseHTTPRequestHandler):
         if pflicht and not post.bereit(c):
             raise Fehler(409, "Bitte zuerst unter Einstellungen › Mein Konto › E-Mail den eigenen Ausgangsserver eintragen.")
         if r:
-            c["pw"] = r["pw"] or ""
+            pw = mail_pw_aus(ich["id"], r["pw"])
+            if pw is None and pflicht and c.get("benutzer"):      # ohne Anmeldung am Ausgangsserver wird es nicht gebraucht
+                raise Fehler(409, MAIL_PW_NEU)
+            c["pw"] = pw or ""
         return c
 
     def mail(self, m, teile, q, ich):
@@ -3655,7 +3704,7 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as e:
                 raise Fehler(400, str(e))
             alt = d.execute("SELECT pw FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
-            pw = str(x["passwort"])[:500] if isinstance(x.get("passwort"), str) and x["passwort"] != "" else (alt["pw"] if alt else "")
+            pw = mail_pw_ein(ich["id"], str(x["passwort"])[:500]) if isinstance(x.get("passwort"), str) and x["passwort"] != "" else (alt["pw"] if alt else "")
             if x.get("passwort_loeschen"):
                 pw = ""
             d.execute("INSERT OR REPLACE INTO kontomail(benutzer,d,pw) VALUES(?,?,?)", (ich["id"], json.dumps(c, ensure_ascii=False), pw))
