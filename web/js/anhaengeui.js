@@ -39,6 +39,7 @@ export async function anhaengeSeite(c, au, P) {
   await seiteLaden(c);
 }
 export async function anlageSeite(c, a) {
+  if (!c.isConnected) return;      // Der Reiter wird nachgeladen: inzwischen andere Seite
   K = { a }; LI.ansichtStart(a.id, K);
   c.innerHTML = seiteHtml(a.id, 'Unterlagen dieser Anlage, auch aus abgeschlossenen Aufträgen.', 'bedienung-anhaenge');
   import('./mail.js').then(m => m.versandHtml(a.id)).then(h => { const z = $('#dokversand', c); if (z) z.innerHTML = h; });

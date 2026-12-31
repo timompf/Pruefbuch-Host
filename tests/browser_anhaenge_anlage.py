@@ -114,6 +114,9 @@ try:
             klein = pg.evaluate("[...document.querySelectorAll('#au-anhaenge :is(button,summary,input,select,a.b)')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).map(e => e.outerHTML.slice(0, 120))"); L.pruefe(not klein, "Handy: Tippflächen 44 px (%s)" % n, klein); bild(pg, "10-%s-handy" % n)
         T = pg.evaluate("() => [...document.querySelectorAll('#ah-liste .ah-zeile')].map(l => { const r = l.getBoundingClientRect(); l.scrollIntoView({ block: 'center' }); const q = l.getBoundingClientRect(), e = document.elementFromPoint(q.left + 20, q.top + q.height / 2); return [Math.round(r.height), !!e?.closest('.ah-text > a')]; })"); L.pruefe(T and all(h >= 44 and a for h, a in T), "Handy: die ganze Zeile öffnet den Anhang", T)
         z = zeile(pg, "Übersichtsplan Werk"); z.locator("summary").click(); L.pruefe(z.locator('.mehr-liste [data-a="ahAuswerten"]').is_visible(), "Handy: „Auswerten“ steht im Menü"); bild(pg, "11-menue-handy")
+        # Reiter kam erst an, als die Seite schon verlassen war: nichts anfassen (sonst Skriptfehler, und der offene Auftrag bekäme die Anhänge der Anlage)
+        f = pg.evaluate("async () => { const [m, sp] = await Promise.all([import('./js/anhaengeui.js'), import('./js/speicher.js')]), c = document.createElement('section'); try { await m.anlageSeite(c, sp.hol('a1')); } catch (e) { return String(e); } return c.innerHTML.length; }")
+        L.pruefe(f == 0, "Seite schon verlassen: der nachgeladene Reiter zeichnet nicht mehr", f)
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
