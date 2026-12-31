@@ -160,6 +160,11 @@ export const planDerSeite = f => f?.id && (f.kat === 'Plan' || /^plan:/.test(f.b
 export const darfPlanWeg = p => !!p && darfLoeschen('plan') && (!p.kopieVon || p.grund === 'Unter Dokumente abgelegt') && LR.stand(loeschOrt(p), auftragFertig, () => []) !== 'zu';
 /** Auftrag und Vorgang einer Datei bzw. eines Dokuments */
 export const loeschOrt = x => LR.ortVon(x, hol);
+const phasenDaten = id => [...liste('einsatz', e => e.auftrag === id), ...liste('pruefung', p => p.auftrag === id)];
+/** Stand einer Unterlage (Datei, Plan, Dokument): 'laufend' = ihr Auftrag bzw. Vorgang läuft noch, 'zu' = abgeschlossen, '' = gehört direkt zur Anlage */
+export const unterlageStand = x => LR.stand(loeschOrt(x), auftragFertig, phasenDaten);
+/** An der Anlage zu sehen? Aus einem Auftrag erst nach dessen Abschluss (Vorgabe 31.12.2026) und nicht, wenn „Bleibt im Auftrag“ gesetzt ist. Planstände folgen ihrem Plan */
+export const beiAnlage = x => !x.nurAuftrag && unterlageStand(x) !== 'laufend' && (!x.kopieVon || !hol(x.kopieVon) || beiAnlage(hol(x.kopieVon)));
 /** Was darf ich mit dieser Datei (art 'datei'), diesem Dokument bzw. dieser Aufgabe? 'loeschen' | 'antrag' | 'zu' | '' – wie loesch_urteil in server.py (30.12.2026).
  *  antrag: es liegt ein offener Löschantrag vor (sonst wird nachgesehen) */
 export function loeschUrteil(x, art = 'datei', antrag = null) {
@@ -167,7 +172,7 @@ export function loeschUrteil(x, art = 'datei', antrag = null) {
   if (x.warte) return darf(1) ? 'loeschen' : '';      // noch nicht hochgeladen: gehört nur diesem Gerät
   if (art === 'datei' && planDerSeite(x)) return '';
   const ort = loeschOrt(x), dok = art === 'dokument', ich = S.benutzer?.name, eigen = !!ich && (x.von === ich || dok && x.ersteller === ich), M = new Set(meineSchluessel());
-  const stand = LR.stand(ort, auftragFertig, id => [...liste('einsatz', e => e.auftrag === id), ...liste('pruefung', p => p.auftrag === id)]);
+  const stand = LR.stand(ort, auftragFertig, phasenDaten);
   return LR.urteil({ stand, stufe: stufe(), recht: RR.anhaengeRecht(S.benutzer, hol('rollenrechte'), dok), eigen, pl: RR.namenVon(ort.auftrag?.projektleiter, PE.schluessel).some(n => M.has(n)),
     alt: art === 'aufgabe' || (dok ? darfDok('dok_loeschen') : darfVerw('dateien') || dateiFrei(x)), antrag: antrag ?? (eigen && liste('loeschantrag', y => y.ziel === x.id && y.status === 'offen').length > 0) });
 }

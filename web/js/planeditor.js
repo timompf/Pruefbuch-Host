@@ -22,8 +22,8 @@ import { symbolListe } from './symbolwahl.js';
 
 /** Pläne einer Anlage: an der Anlage und am Objekt der Anlage (1.9.0, Spec B8: ein Gebäudeplan gilt für alle Anlagen des Objekts) */
 export const planeVon = aid => { const ob = hol(aid)?.objekt; return liste('plan', p => (p.anlage === aid || (ob && p.objekt === ob)) && !p.kopieVon).sort((a, b) => String(a.name).localeCompare(String(b.name), 'de')); };
-/** Pläne eines Auftrags: der Objekte und Anlagen des Auftrags */
-export const planeDesAuftrags = au => { const AN = F.auftragAnlagen(au), OB = new Set(AN.map(a => hol(a)?.objekt).filter(Boolean)); return liste('plan', p => !p.kopieVon && (AN.includes(p.anlage) || OB.has(p.objekt))).sort((a, b) => String(a.name).localeCompare(String(b.name), 'de')); };
+/** Pläne eines Auftrags: der Objekte und Anlagen des Auftrags, ohne die anderer Aufträge, die noch laufen */
+export const planeDesAuftrags = au => { const AN = F.auftragAnlagen(au), OB = new Set(AN.map(a => hol(a)?.objekt).filter(Boolean)); return liste('plan', p => !p.kopieVon && (AN.includes(p.anlage) || OB.has(p.objekt)) && (p.auftrag === au.id || F.beiAnlage(p))).sort((a, b) => String(a.name).localeCompare(String(b.name), 'de')); };
 export const markerVon = planId => liste('marker', m => m.plan === planId);
 /** Melder für die Auswahl am Marker: Anlage plus Entwurf einer IBN (geprueft: Set geprüfter Schlüssel) – setzt ibn.js */
 let KONTEXT = { melder: aid => F.melderVon(hol(aid)).map(m => ({ key: m.key, art: m.art, ort: m.ort })), geprueft: () => new Set(), pid: '' };
@@ -59,38 +59,39 @@ A.plWeg = async el => {
   if (!await satzLoeschen(p.id, p.kopieVon ? 'Planstand' : 'Plan', p.name, [...(n ? [['weg', 'Geht mit', n === 1 ? '1 Marker' : `${n} Marker`]] : []), ...(st ? [['bleibt', 'Bleibt', st === 1 ? '1 Planstand' : `${st} Planstände`]] : [])])) return;
   if (!zurueck) UI.neuZeichnen(); else if (location.hash.startsWith('#/plan/' + p.id)) location.hash = zurueck;      // wer inzwischen weitergeklickt hat, bleibt dort
 };
-/** Bibliothek: Liste der Pläne einer Anlage, Hochladen (PDF wird am Server in Seitenbilder gewandelt) */
-export function planBibliothek(el, aid, { rueck = '' } = {}) {
-  const L = planeVon(aid), ed = F.darf(1), ST = planstaendeVon(aid);
-  el.innerHTML = `<div class="titelzeile"><h2>Pläne <small class="mut">${L.length}</small></h2>${anleitungLink('bedienung-plaene')}${ed ? `<button class="b primaer" data-a="plNeu" data-aid="${esc(aid)}">＋ Plan hochladen</button>` : ''}</div>
-    <p class="mut">Pläne als PDF oder Bild, darauf Melder, Messpunkte und Notizen.</p>
+/** Bibliothek: Liste der Pläne einer Anlage, Hochladen (PDF wird am Server in Seitenbilder gewandelt).
+ *  vorgang: Pläne in einem Vorgang (neue gehören zu ihm); ohne Vorgang ist es die Seite der Anlage: Pläne laufender Aufträge fehlen dort bis zum Abschluss, hinweis = HTML dazu */
+export function planBibliothek(el, aid, { rueck = '', vorgang = null, hinweis = '' } = {}) {
+  const da = vorgang ? () => true : F.beiAnlage, L = planeVon(aid).filter(da), ed = F.darf(1), ST = planstaendeVon(aid).filter(da);
+  el.innerHTML = `<div class="titelzeile"><h2>Pläne <small class="mut">${L.length}</small></h2>${anleitungLink('bedienung-plaene')}${ed ? `<button class="b primaer" data-a="plNeu" data-aid="${esc(aid)}"${vorgang ? ` data-auftrag="${esc(vorgang.auftrag || '')}" data-vorgang="${esc(vorgang.id)}"` : ''}>＋ Plan hochladen</button>` : ''}</div>
+    <p class="mut">Pläne als PDF oder Bild, darauf Melder, Messpunkte und Notizen.</p>${hinweis}
     ${L.length ? `<ul class="planliste">${L.map(p => `<li><a href="#/plan/${p.id}${rueck ? '?zurueck=' + encodeURIComponent(rueck) : ''}" data-plan="${p.id}">${esc(p.name)}</a> <small class="mut">${(p.seiten || []).length} ${(p.seiten || []).length === 1 ? 'Seite' : 'Seiten'} · ${markerVon(p.id).length} Marker</small>${planWegKnopf(p)}</li>`).join('')}</ul>` : '<p class="leer">Noch keine Pläne.</p>'}
     ${ST.length ? `<details id="pl-staende" class="block"><summary>Planstände <small class="mut">${ST.length} · abgelegt bei Abschluss, nicht bearbeitbar</small></summary><ul class="planliste">${ST.map(p => `<li><span class="marke grau planrev" title="Revisionsnummer des Planstands">${P.planstandRevText(P.planstandRevVon(p, ST))}</span> <a href="#/plan/${p.id}${rueck ? '?zurueck=' + encodeURIComponent(rueck) : ''}">${esc(p.name)}</a> <small class="mut">${esc(p.grund || '')} · ${markerVon(p.id).length} Marker</small>${planWegKnopf(p)}</li>`).join('')}</ul></details>` : ''}
     ${messTabelleHtml({ anlage: aid, pruefung: messPid(aid) })}`;
 }
 /** Plan aus einer Datei (PDF oder Bild) anlegen → Kennung; PDF-Seiten wandelt der Server, ein Bild geht auch ohne Verbindung */
-export async function planAnlegen({ anlage, objekt = '', name, datei }) {
+export async function planAnlegen({ anlage, objekt = '', name, datei, auftrag = '', vorgang = '', planart = '' }) {
   const id = 'pl' + uid(), buf = await datei.arrayBuffer(); let seiten, texte = [];
   try { ({ seiten, texte = [] } = await api(`plan/seiten?${new URLSearchParams({ anlage, name: datei.name, plan: id })}`, { methode: 'POST', roh: buf })); }
   catch (e) {
     if (/pdf/i.test(datei.type || datei.name)) throw new Error(e.code ? e.message : 'PDF-Pläne brauchen die Verbindung zum Server (Seiten werden dort in Bilder gewandelt). Ohne Verbindung: Plan als Bild hochladen.');
     seiten = [await dateiAblegen({ anlage, name: datei.name, kat: 'Plan', bezug: 'plan:' + id, blob: datei })];
   }
-  speichere('plan', id, { anlage, ...(objekt ? { objekt } : {}), name, seiten, ...(texte.some(s => s.t?.length) ? { texte } : {}), ebenen: Object.keys(P.EBENEN), von: S.benutzer.name, zeit: jetztIso() });
+  speichere('plan', id, { anlage, ...(objekt ? { objekt } : {}), ...(auftrag ? { auftrag } : {}), ...(vorgang ? { vorgang } : {}), ...(planart ? { planart } : {}), name, seiten, ...(texte.some(s => s.t?.length) ? { texte } : {}), ebenen: Object.keys(P.EBENEN), von: S.benutzer.name, zeit: jetztIso() });
   return id;
 }
 A.plNeu = async el => {
-  const au = el.dataset.auftrag && hol(el.dataset.auftrag), AN = au ? F.auftragAnlagen(au) : [el.dataset.aid];
+  const au = el.dataset.auftrag && hol(el.dataset.auftrag), vorgang = el.dataset.vorgang || '', AN = au && !vorgang ? F.auftragAnlagen(au) : [el.dataset.aid];
   const SW = await import('./suchwahl.js'), ob0 = hol(AN[0])?.objekt || '';
   let suchen = true;
-  const ok = await dialog('Plan hochladen', `<div class="raster">${felder([['name', 'Bezeichnung', 'text', { pflicht: true, max: 120, platz: 'z. B. Grundriss EG' }]], {}, 'pl-')}
+  const ok = await dialog('Plan hochladen', `<div class="raster">${felder([['name', 'Bezeichnung', 'text', { pflicht: true, max: 120, platz: 'z. B. Grundriss EG' }], ['planart', 'Art', 'wahl', { werte: [['Plan', 'Plan / Grundriss'], ['Übersichtsplan', 'Übersichtsplan']], std: 'Plan', pflicht: true }]], {}, 'pl-')}
     <div class="feld breit"><span>Objekt (der Plan gilt für alle Anlagen des Objekts)${optMarke('leer: nur diese Anlage')}</span>${SW.wahlFeld('pl-objekt', 'objekt', ob0, { leer: '– nur diese Anlage –' })}</div>
     <label class="feld breit"><span>Datei (PDF oder Bild)</span><input type="file" id="pl-datei" accept=".pdf,image/png,image/jpeg" required></label>
     <label class="check breit"><input type="checkbox" id="pl-lesen" checked> Nummern im Plan danach erkennen</label></div>`, {
     okText: 'Hochladen', beiOk: async d => {
       pflicht(d); const f = $('#pl-datei', d).files[0]; if (!f) throw new Error('Bitte eine Datei wählen.');
       const objekt = $('#pl-objekt', d)?.value || '', aid = AN.find(a => objekt && hol(a)?.objekt === objekt) || AN[0] || el.dataset.aid;   // Ablage und Sichtbarkeit über eine Anlage des Objekts
-      suchen = $('#pl-lesen', d).checked; return planAnlegen({ anlage: aid, objekt, name: lesen(d).name, datei: f });
+      suchen = $('#pl-lesen', d).checked; const x = lesen(d); return planAnlegen({ anlage: aid, objekt, name: x.name, datei: f, auftrag: au?.id || '', vorgang, planart: x.planart });
     }
   });
   if (!ok) return;
@@ -166,7 +167,7 @@ export async function planAnsicht(el, planId, o = {}) {
     ${notizListe(sicht)}${p.kopieVon ? '' : messTabelleHtml({ anlage: p.anlage, pruefung: messPid(p.anlage), plan: planId })}${p.kopieVon ? '' : geraeteHtml(planId, ZUSTAND.zeigen, ed)}`;
   const sid = (p.seiten || [])[ZUSTAND.seite - 1];
   const hoeheFrei = () => { const fl2 = $('#pl-flaeche'); if (fl2) fl2.style.minHeight = ''; };   // gemerkte Höhe nur bis Bild geladen oder gescheitert (Liste 15.12.2026)
-  const bild = $('#pl-bild'), bildDa = () => { hoeheFrei(); const r = bild.naturalHeight / bild.naturalWidth; if (r > 0 && Math.abs(r - ZUSTAND.r) > 0.001) { ZUSTAND.r = r; $('#pl-svg').setAttribute('viewBox', `0 0 1000 ${Math.round(1000 * r)}`); if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) UI.neuZeichnenBald(); else UI.neuZeichnen(); } };   // Plan kam später: eine angefangene Eingabe darunter bleibt stehen
+  const bild = $('#pl-bild'), bildDa = () => { hoeheFrei(); const r = bild.naturalHeight / bild.naturalWidth; if (r > 0 && Math.abs(r - ZUSTAND.r) > 0.001) { ZUSTAND.r = r; $('#pl-svg')?.setAttribute('viewBox', `0 0 1000 ${Math.round(1000 * r)}`); if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) UI.neuZeichnenBald(); else UI.neuZeichnen(); } };   // Plan kam später: eine angefangene Eingabe darunter bleibt stehen
   const laden = () => { hoeheFrei(); bildLaden({ id: sid, bild, kasten: $('#pl-flaeche'), sperren: [$('.zoomwahl')].filter(Boolean), was: (p.seiten || []).length > 1 ? 'Die Planseite' : 'Der Plan', da: u => { BILDURL.set(sid, u); bildDa(); } }); };
   if (sid && BILDURL.has(sid)) { bild.onload = bildDa; bild.onerror = () => { bild.onerror = null; BILDURL.delete(sid); laden(); }; bild.src = BILDURL.get(sid); }   // schon geladen: sofort, kein Flackern; doch nicht lesbar: Hinweis statt kaputtem Bild
   else if (sid) laden();
@@ -470,18 +471,18 @@ export async function planAblegen(planId) {
   if (!/^data:image\/jpeg/.test(bild) || bild.length < 200) bild = '';
   const filter = [ZUSTAND.mg ? `nur MG ${ZUSTAND.mg}` : '', ZUSTAND.nurUngeprueft ? 'nur ungeprüfte' : '', (p.seiten || []).length > 1 ? `Seite ${ZUSTAND.seite}` : ''].filter(Boolean).join(' · ');
   const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${esc(name)}</title><style>@page{size:A4 landscape;margin:10mm}body{margin:0;font:10pt system-ui,sans-serif}h1{font-size:12pt;margin:0 0 3mm}h1 small{font-weight:400;color:#555}.planflaeche{position:relative;width:${Math.min(277, Math.floor(172 / (ZUSTAND.r || 0.75)))}mm;margin:0 auto;break-inside:avoid;page-break-inside:avoid}.planflaeche img{display:block;width:100%;opacity:${deck}}.planflaeche svg{position:absolute;left:0;top:0;width:100%;height:100%}.planflaeche.ohnebild svg{position:static;height:auto}${stil}</style></head><body><h1>${esc(name)}${filter ? ` <small>${esc(filter)}</small>` : ''}</h1><div class="planflaeche${bild ? '' : ' ohnebild'}">${bild ? `<img src="${bild}" alt="">` : ''}${svgText}</div></body></html>`;
-  try { const r = await api(`dokument/pdf?${new URLSearchParams({ anlage: aid, name, bezug, kat: 'Plan' })}`, { methode: 'POST', roh: html, kopf: { 'Content-Type': 'text/html; charset=utf-8' } }); return { stand, pdf: r.id, meldung: 'Plan als PDF unter Dokumente › Dateien und als Planstand abgelegt.' }; }
+  try { const r = await api(`dokument/pdf?${new URLSearchParams({ anlage: aid, name, bezug, kat: 'Plan' })}`, { methode: 'POST', roh: html, kopf: { 'Content-Type': 'text/html; charset=utf-8' } }); return { stand, pdf: r.id, meldung: 'Plan als PDF unter „Anhänge“ und als Planstand abgelegt.' }; }
   catch (e) {   // ohne Verbindung oder ohne PDF-Wandler: ein Bild (PNG) – es wird hochgeladen, sobald der Server erreichbar ist
     const B = img.naturalWidth || 1600, H = Math.round(B * ZUSTAND.r) || img.naturalHeight || 1200, c = document.createElement('canvas'); c.width = B; c.height = H; const x = c.getContext('2d');
     x.fillStyle = '#fff'; x.fillRect(0, 0, B, H); if (img.naturalWidth) { x.globalAlpha = deck; x.drawImage(img, 0, 0, B, H); x.globalAlpha = 1; }
     k.setAttribute('width', B); k.setAttribute('height', H); k.insertAdjacentHTML('afterbegin', `<style>${esc(stil.replaceAll('.planflaeche ', ''))}</style>`);
     await new Promise(ok => { const i = new Image(); i.onload = () => { x.drawImage(i, 0, 0, B, H); ok(); }; i.onerror = () => ok(); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(k)); });
     const blob = await new Promise(ok => c.toBlob(ok, 'image/png')); const id = await dateiAblegen({ anlage: aid, name: name + '.png', kat: 'Plan', bezug, blob });
-    return { stand, bild: id, meldung: `Planstand abgelegt. Statt der PDF liegt ein Bild (PNG) unter Dokumente › Dateien – ${e.message || 'der Server war nicht erreichbar'}` };
+    return { stand, bild: id, meldung: `Planstand abgelegt. Statt der PDF liegt ein Bild (PNG) unter „Anhänge“ – ${e.message || 'der Server war nicht erreichbar'}` };
   }
 }
 A.plAblegen = async el => { const id = el.dataset.plan;
-  if (!await frage('Unter Dokumente ablegen', ['Abgelegt wird der Plan genau so, wie du ihn gerade siehst.', ['plus', 'PDF', 'Dokumente › Dateien', 'Kategorie „Plan“'], ['plus', 'Planstand', 'Pläne › Planstände', 'mit Revisionsnummer']], 'Ablegen')) return;
+  if (!await frage('Unter Dokumente ablegen', ['Abgelegt wird der Plan genau so, wie du ihn gerade siehst.', ['plus', 'PDF', 'Anhänge', 'Gruppe „Pläne“'], ['plus', 'Planstand', 'Pläne › Planstände', 'mit Revisionsnummer']], 'Ablegen')) return;
   try { const r = await planAblegen(id); toast(r.meldung, r.pdf ? 'ok' : 'warn'); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); };
 /** Abgelegte Planstände einer Anlage (gesperrte Kopien), neueste zuerst */
 export const planstaendeVon = aid => { const ob = hol(aid)?.objekt; return liste('plan', p => (p.anlage === aid || (ob && p.objekt === ob)) && p.kopieVon).sort(P.planstandFolge); };

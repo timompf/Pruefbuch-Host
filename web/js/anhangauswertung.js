@@ -20,18 +20,18 @@ export async function zumZiel(z) { if (z.reiter) (await import('./ibnanlage.js')
 /** Eine Datei (Dateien der Zentrale: mehrere) auswerten → Ziel für meta.ziel, '' = abgebrochen */
 async function eine(au, G) {
   const f = G[0], a = hol(f.anlage); if (!a) throw new Error('Die Anlage dieser Datei ist auf diesem Gerät nicht geladen.');
-  const { phasenVon } = await import('./auftrag.js'), pid = AH.entwurfVorgang(phasenVon(au.id), a.id, AH.schrittVon(f.bezug)), wo = pid ? 'pruefung:' + pid : 'anlage:' + a.id;
+  const { phasenVon } = await import('./auftrag.js'), pid = !au ? '' : AH.entwurfVorgang(phasenVon(au.id), a.id, AH.schrittVon(f.bezug)), wo = pid ? 'pruefung:' + pid : 'anlage:' + a.id;
   const D = await Promise.all(G.map(dateiVon));
-  if (f.kat === 'Plan') {
-    const PE = await import('./planeditor.js'), id = await PE.planAnlegen({ anlage: a.id, objekt: a.objekt || '', name: f.name.replace(/\.[^.]+$/, ''), datei: D[0] });
+  if (AH.istPlan(f.kat)) {
+    const PE = await import('./planeditor.js'), id = await PE.planAnlegen({ anlage: a.id, objekt: a.objekt || '', name: f.name.replace(/\.[^.]+$/, ''), datei: D[0], auftrag: au?.id || '', vorgang: AH.schrittVon(f.bezug), planart: f.kat });
     toast('Der Plan steht unter „Pläne“.'); await PE.nummernSuchen(id); return 'plan:' + id;
   }
   if (f.kat === 'Blockschaltbild') return 'dokument:' + await (await import('./dokumenteditor.js')).bsbAusBuildWatch(a, pid ? hol(pid) : null, au, D[0]);
   if (f.kat === 'Lautsprecherverzeichnis') {
     let ref = wo;
     if (!pid && (await import('./anlage.js')).anlageNurLesen(a)) {      // Anlagendaten ändert man über einen Vorgang
-      if (!await frage('Lautsprecherlinien übernehmen', ['Dafür braucht die Anlage eine Anlagenänderung.', ['neu', 'Wird angelegt', 'Anlagenänderung in diesem Auftrag'], ['bleibt', 'Bleibt abgelegt', 'Die Datei, auch ohne Auswerten']], 'Anlagenänderung anlegen')) return '';
-      const neu = await (await import('./ibn.js')).aenderungStarten(a.id, { auftrag: au.id }); if (!neu) return '';
+      if (!await frage('Lautsprecherlinien übernehmen', ['Dafür braucht die Anlage eine Anlagenänderung.', ['neu', 'Wird angelegt', au ? 'Anlagenänderung in diesem Auftrag' : 'Anlagenänderung an dieser Anlage'], ['bleibt', 'Bleibt abgelegt', 'Die Datei, auch ohne Auswerten']], 'Anlagenänderung anlegen')) return '';
+      const neu = await (await import('./ibn.js')).aenderungStarten(a.id, au ? { auftrag: au.id } : {}); if (!neu) return '';
       ref = 'pruefung:' + neu;
     }
     return await (await import('./lautsprecherui.js')).einlesen(ref, D[0]) ? 'linien:' + ref : '';
@@ -42,7 +42,7 @@ async function eine(au, G) {
   return 'import:' + wo;
 }
 
-/** Dateien nacheinander auswerten. Abbruch einer Vorschau lässt die Datei „nicht ausgewertet“ und geht zur nächsten.
+/** Dateien nacheinander auswerten (au = null: an der Anlage, ohne Auftrag). Abbruch einer Vorschau lässt die Datei „nicht ausgewertet“ und geht zur nächsten.
  *  Bei nur einer Datei öffnet sich danach das Ergebnis, wenn dort noch etwas zu tun ist. */
 export async function auswerten(au, L) {
   const Z = AH.laufPlan(L); let fertig = 0, z = null;
@@ -50,7 +50,7 @@ export async function auswerten(au, L) {
     UI.dialogHinweis = `Auswerten${Z.length > 1 ? ` ${i + 1} von ${Z.length}` : ''}: ${G.map(f => f.name).join(', ')}`;
     try {
       const ziel = await eine(au, G);
-      if (ziel) { for (const f of G) await dateiAngaben(f.id, { ausgewertet: jetztIso(), ziel }); fertig += G.length; z = AH.ziel(ziel, au.id); if (Z.length === 1 && /^(dokument|import):/.test(ziel)) { await zumZiel(z); return; } }
+      if (ziel) { for (const f of G) await dateiAngaben(f.id, { ausgewertet: jetztIso(), ziel }); fertig += G.length; z = AH.ziel(ziel, au?.id || '', G[0].anlage); if (Z.length === 1 && /^(dokument|import):/.test(ziel)) { if (z) await zumZiel(z); return; } }
     } catch (e) { toast(`„${G[0].name}“ wurde nicht ausgewertet: ${e.message || e}`, 'fehler'); }
     finally { UI.dialogHinweis = ''; }
   }
