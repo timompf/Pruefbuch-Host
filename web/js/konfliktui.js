@@ -51,13 +51,13 @@ A.kfMarke = async el => {
   const L = feld ? f.get(feld) || [] : [...f.values()].flat();
   const darf = F.darf(2), da = !!hol(ds);
   const knopf = z => darf ? `<p class="knopfreihe">${da && z.feld !== 'weg' ? `<button type="button" class="b mini" data-a="kfMarkeTun" data-tun="uebernehmen" data-z='${esc(JSON.stringify(z))}'>Verworfenen übernehmen</button> ` : ''}<button type="button" class="b mini" data-a="kfMarkeTun" data-tun="erledigt" data-id="${z.id}">Erledigt</button></p>` : '';
-  const inhalt = `<p class="mut">${esc(titel(ds))}${da ? '' : ' (nicht mehr vorhanden)'}: Zwei Geräte haben gleichzeitig geändert; gespeichert ist der behaltene Wert.</p>
+  const inhalt = `<p class="mut">${esc(titel(ds))}${da ? '' : ' (nicht mehr vorhanden)'}: ${L.every(z => /\(nicht übernommen: /.test(z.von || '')) ? 'Der Server hat die Änderung abgelehnt' : 'Zwei Geräte haben gleichzeitig geändert'}; gespeichert ist der behaltene Wert.</p>
     <ul class="kf-liste">${L.map(z => `<li><b>${esc(feldLesbar(z.feld))}</b> <span class="mut klein">${esc(de(z.zeit))} · ${esc(z.von || '?')}</span>
       <div class="kf-werte"><span class="mut">Verworfen</span><span>${esc(wertLesbar(z.verworfen, z.feld))}</span><span class="mut">Behalten</span><span>${esc(wertLesbar(z.behalten, z.feld))}</span></div>${knopf(z)}</li>`).join('')}</ul>
     ${darf ? '<p><a href="#/einstellungen/konflikte" data-zu>Alle gleichzeitigen Änderungen</a></p>' : ''}`;
   await dialog(L.length === 1 ? 'Gleichzeitige Änderung' : `${L.length} gleichzeitige Änderungen`, inhalt, { knoepfe: '<button type="button" class="b primaer" data-zu>Schließen</button>' });
 };
-/** Knöpfe im Popup: Popup schließen, dann wie unter Einstellungen › Geräte & Abgleich › Konflikte, danach die Marken neu laden */
+/** Knöpfe im Popup: Popup schließen, dann wie unter Einstellungen › Abgleich › Konflikte, danach die Marken neu laden */
 A.kfMarkeTun = async el => {
   el.closest('dialog')?._fertig?.(null);
   if (el.dataset.tun === 'uebernehmen') await A.kfUebernehmen(el); else await A.kfErledigt(el);

@@ -29,6 +29,7 @@ try:
         def neu():
             pg.evaluate("async () => { await (await import('./js/kern.js')).UI.neuZeichnen(); }")
         pg.goto(url + "/#lk=" + H.lk); pg.fill("#f-login", "tom"); pg.fill("#f-passwort", PW["tom"]); pg.click("#anm button:not([type=button])"); pg.wait_for_selector("#haupt")
+        pg.wait_for_selector("#mein-heute"); assert pg.url.endswith("/#/mein"), pg.url      # Startbildschirm der App (30.12.2026)
         pg.goto(url + "/#/einstellungen/abgleich/abgleich"); k = pg.locator("#gt-hintergrund"); s = k.get_by_role("switch", name="Abgleich im Hintergrund")
         expect(s).to_have_attribute("aria-checked", "true"); expect(k).to_contain_text("noch nicht"); expect(k.locator('a[href*="bedienung-abgleich"]')).to_have_count(1); gut("eingeschaltet, noch nicht gelaufen, Hilfe")
         assert warte(lambda: (s.bounding_box() or {"height": 0})["height"] >= 44, 5); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"); gut("Schalter groß genug, keine Überbreite")
@@ -49,7 +50,7 @@ try:
             pg.set_viewport_size({"width": w, "height": h}); pg.wait_for_timeout(300); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), w
         gut("Handy hoch und quer ohne Überbreite")
         pb = b.new_page(); pb.goto(U.host); pb.fill("#f-login", "tom"); pb.fill("#f-passwort", PW["tom"]); pb.click("#anm button.primaer"); pb.wait_for_selector("#haupt")
-        pb.goto(U.host + "/#/einstellungen/abgleich/abgleich"); expect(pb.locator("#gt-dateiregel, #gt-umfang").first).to_be_visible(); expect(pb.locator("#gt-hintergrund")).to_have_count(0); gut("im Browser: nichts davon zu sehen")
+        pb.goto(U.host + "/#/einstellungen/abgleich"); expect(pb.locator('#einh [data-a="syncJetzt"]')).to_be_visible(); expect(pb.locator("#gt-hintergrund")).to_have_count(0); gut("im Browser: nichts davon zu sehen")
         # ---- nach Ablauf der Zeit zurück in die App: gleich abgemeldet, bevor jemand tippt
         H.abmelden()       # Sitzung des Tests selbst; danach ist nur noch die Oberfläche angemeldet
         pg.evaluate("() => { localStorage.setItem('servicebuch-sperre', '15'); const t = Date.now; Date.now = () => t() + 16 * 60000; }"); zeig(True); zeig(False)

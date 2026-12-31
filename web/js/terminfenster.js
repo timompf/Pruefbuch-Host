@@ -69,7 +69,7 @@ export async function terminDialog(t = null, vor = {}) {
       ...(F.terminMitQuartal(k.art) && k.art ? [['quartal', 'Quartal', 'wahl', { pflicht: true, werte: QUARTALE.some(([x]) => x === k.q) || !k.q ? QUARTALE : [[k.q, `${k.q.slice(5)}. Quartal ${k.q.slice(0, 4)}`], ...QUARTALE] }]] : []),
     ], { art: k.art, fuer: teilweise ? 'teil' : k.fuer?.[0] || '', auftrag: k.auftrag, vorgang: k.vorgang, quartal: k.q }, pre);
     const haken = t ? `<label class="check tf-erledigt"><input type="checkbox" id="${pre}erledigt" ${k.erledigt ? 'checked' : ''}> erledigt${!k.erledigt && fertig ? ` <small class="mut">(${fertig} von ${ges} Anlagen sind es)</small>` : ''}</label>` : '';
-    return `<div class="tf-karte${viele ? '' : ' allein'}" role="group" aria-label="${esc(k.art || `Arbeit ${i + 1}`)}" data-i="${i}">${viele ? `<div class="tf-kopf"><b>${esc(k.art || `Arbeit ${i + 1}`)}</b><button type="button" class="b klein tf-weg" aria-label="${esc(k.art || `Arbeit ${i + 1}`)} entfernen" title="Entfernen">×</button></div>` : ''}<div class="raster">${f}</div>${haken}</div>`;
+    return `<div class="tf-karte${viele ? '' : ' allein'}" role="group" aria-label="${esc(k.art || `Arbeit ${i + 1}`)}" data-i="${i}">${viele ? `<div class="tf-kopf"><b>${esc(k.art || `Arbeit ${i + 1}`)}</b><button type="button" class="b loesch tf-weg" aria-label="${esc(k.art || `Arbeit ${i + 1}`)} entfernen" title="Entfernen">×</button></div>` : ''}<div class="raster">${f}</div>${haken}</div>`;
   }
   function zeichnen(d) {
     const fokus = document.activeElement?.id, da = [...new Set([...anlagenAm(st.objekt), ...st.anlagen])], an = mitArbeit(), wdh = !!$('#te-wdh', d)?.value;

@@ -7,13 +7,13 @@ export const OFFEN = '<span class="sl-offen">nicht angegeben</span>';
 /** Text oder „nicht angegeben“ */
 export const wert = v => String(v ?? '').trim() ? `<span>${esc(v)}</span>` : OFFEN;
 
-/** Eine Zeile. z = { k (Schlüssel), did (Id der Einzelheiten), id, titel (HTML), name (Text für Vorlesehilfen), unter (HTML), zellen: [[Titel, HTML]], mehr (HTML), bearb (HTML des Knopfs), attr, klasse, tiefe } */
+/** Eine Zeile. z = { k (Schlüssel), did (Id der Einzelheiten), id, titel (HTML), name (Text für Vorlesehilfen), unter (HTML), zellen: [[Titel, HTML]], mehr (HTML), bearb (HTML des Knopfs), attr, klasse, tiefe, vor (HTML links vor der Zeile, z. B. ein Haken) } */
 export function zeileHtml(z) {
   const auf = AUF.has(z.k);
   return `<li class="sl-zeile${z.klasse ? ' ' + z.klasse : ''}" ${z.attr || ''} data-id="${esc(z.id ?? '')}"${z.tiefe != null ? ` data-tiefe="${z.tiefe}" style="--sl-tiefe:${Math.min(z.tiefe, 6)}"` : ''}>
-      <div class="sl-reihe"><button type="button" class="sl-kopf" data-a="slAuf" data-k="${esc(z.k)}" aria-expanded="${auf}" aria-controls="${z.did}">
+      <div class="sl-reihe">${z.vor || ''}<button type="button" class="sl-kopf" data-a="slAuf" data-k="${esc(z.k)}" aria-expanded="${auf}" aria-controls="${z.did}">
         <span class="sl-name"><b>${z.titel}</b>${z.unter ? `<small class="mut">${z.unter}</small>` : ''}</span>
-        ${z.zellen.map(([t, h]) => `<span class="sl-zelle${t || h ? '' : ' leer'}"><span class="sl-titel">${esc(t)}<span class="nur-vorlesen">: </span></span><span>${h}</span></span>`).join('')}
+        ${z.zellen.map(([t, h]) => `<span class="sl-zelle${t || h ? '' : ' leer'}"><span class="sl-titel">${t ? `${esc(t)}<span class="nur-vorlesen">: </span>` : ''}</span><span>${h}</span></span>`).join('')}
         <span class="sl-pfeil" aria-hidden="true"></span></button><span class="sl-bearb">${z.bearb || ''}</span></div>
       <div class="sl-mehr" id="${z.did}" ${auf ? '' : 'hidden'}>${z.mehr}</div></li>`;
 }

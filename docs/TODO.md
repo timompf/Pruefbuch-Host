@@ -4,6 +4,18 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
+- Handy: „Termine“ unten wechselt per Tipp zum Kalender und zurück (30.12.2026) – umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
+- Neue Version in „Mein Bereich“ kleiner, Änderungen im Popup (30.12.2026): umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
+- Einstellungen: „Abgleich“ und „Geräte“ getrennt, kurze Seiten je Thema (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-abgleich-einstellungen-design.md`): umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
+- App startet mit „Mein Bereich“ (30.12.2026): umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
+- Zeiten vor Ort je Tag und Techniker zusammenfassen (30.12.2026) – umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
+- Seitenmenü durch Wischen vom linken Rand öffnen (30.12.2026): umgesetzt mit Version 1.34.0 – **Claude**. Am echten Handy zu prüfen – **Timon**: mit Gestensteuerung ganz am Rand ansetzen, „Zurück“ rechts und bei offenem Menü.
+- Seitenmenü im Auftrag am Handy: beim Öffnen nur den eigenen Überpunkt aufklappen (30.12.2026) – umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
+- Falsch angelegte Schritte im Auftrag löschen (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-schritt-loeschen-design.md`): umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
+- Seite springt beim Abgleich (30.12.2026): umgesetzt mit Version 1.34.0 – **Claude**, am echten Handy ausprobieren – **Timon**.
+- Neues aus dem Import direkt in die Inbetriebnahme, Bestand bleibt draußen (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-ibn-import-neue-melder-design.md`): umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
+- Aufgaben im Auftrag übersichtlicher (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-aufgaben-uebersicht-design.md`) – umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**. Enthält auch das Löschen von Aufgaben. Möglicher Ausbau: Zuständige je Aufgabe.
+- Löschen nachrüsten (Pläne, Lieferscheine, Mangelfotos, Logo, Vorlagen, eigene Dateien) und Lösch-Schaltflächen beruhigen (31.12.2026): Durchsicht – **Timon**, umgesetzt mit Version 1.34.0 – **Claude**.
 - Gesamtprüfung Sicherheit, Effizienz, Fehler, Betrieb (30.12.2026): Korrekturen in kleinen Pull Requests – **Claude**. Umgesetzt mit Version 1.33.0.
 - Sitzungen enden am Server nach der Vorgabe „Automatisch abmelden“ (30.12.2026): umgesetzt mit Version 1.33.0, Durchsicht – **Timon**, **Claude**.
 - Allgemeines Mail-Postfach durch den Administrator, Blindkopie an die eigene Adresse (30.12.2026): umgesetzt mit Version 1.33.0, Durchsicht – **Timon**, **Claude**. Geräte senden über den Server, das Kennwort bleibt dort (Wahl des Auftraggebers vom 30.12.2026). Nicht geprüft: echter Mailserver.
@@ -82,7 +94,6 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Gefunden am 20.12.2026: `browser_liste1212` und `browser_planeditor_vor` auf GitHub erst im 2. Versuch grün (PR 67) – Protokoll künftig im Artefakt „wackelig“.
 - Gefunden am 20.12.2026: `tests/sicherheit_test.py` war einmal rot (`umbinden_sofort_wenn_bisheriges_konto_gesperrt`), im nächsten Lauf grün – Ursache offen.
 - Recherche F5/F6, zweiter Lauf: VdS-Nummern der übrigen 102 Typen, Kategorie „Melder“, offene Prüfpunkte aus dem ersten Lauf – Auftrag `docs/recherche/2026-12-18-auftrag-vds-rest.md`, danach Einpflegen als eigener Pull Request
-- Rest aus „Feld abgelehnt“ (Branch `fix/abgleich-feld-abgelehnt`): Wird ein **neuer** Datensatz als Ganzes abgelehnt (z. B. 403 fehlende Tätigkeit/Sicht, Aufgabe ohne gültigen Auftrag), löscht das Gerät ihn weiter lokal, ohne Konflikt am Server (`senden()` in `web/js/speicher.js`, `konflikt_ablegen` legt ohne Datensatz nichts ab). Einzelne ungültige Felder sind behoben.
 - Zurückgestellt aus 1b: Unterreiter „Instandsetzung“, „Inbetriebnahme“, „Abnahme/SV“, „Übergabe/Unterweisung“ unter Vorgänge bleiben als Arbeitslisten (Spec: nur Aufträge) – mit dem Auftraggeber klären
 - Zurückgestellt aus K2: Gleichzeitiges Verschieben im selben Blockschaltbild kann für die gezeichneten Blätter (Feld bloecke) noch einen Konflikt ablegen; die Positionen selbst bleiben erhalten
 - Grenze aus P4: Die JS-Regeln (`abschluesseZusammenfuehren` in `web/js/abschluss.js`) dienen nur dem Gleichlauf mit dem Server bzw. den Tests – die Oberfläche führt selbst nicht zusammen

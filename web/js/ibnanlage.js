@@ -32,6 +32,7 @@ import * as LS from './lautsprecher.js';
 import { importZentraleAnsicht } from './importzentrale.js';
 import * as SI from './steuerimport.js';
 import * as IV from './importverlauf.js';
+import * as UF from './ibnumfang.js';
 
 let PID = '';
 const MOD = { reiter: '' };
@@ -58,6 +59,30 @@ export function listeEntwurf(p, liste, a = hol(p.anlage)) {
     if (e) return e.weg ? { ...x, bestand: true, entfernen: true } : { ...e, entwurf: true, geaendert: true };
     return ez(x) ? { ...SG.ergaenzungAnwenden(x, ez(x)), bestand: true, ergaenzt: true } : { ...x, bestand: true }; }), ...neu];
 }
+/** Umfang der Inbetriebnahme einer Liste mit eigenen Prüfpunkten (ibnumfang.js): { drin, draussen, W }; null für Listen ohne Prüfpunkte und andere Vorgänge */
+export function umfangVon(p, a, k) {
+  const s = p?.art === 'Inbetriebnahme' && a && (F.KAT.ibn[a.typ] || F.KAT.ibn.ALLG).abschnitte.find(x => UF.listeVon(x.liste) === k); if (!s) return null;
+  const W = p['i_' + s.id] || {}; return { ...UF.umfang(p, k, listeEntwurf(p, k, a), { W, dazu: UF.dazuVon(p, a, hol(p.auftrag)) }), W };
+}
+/** Knopf an einem Bestandseintrag: in die Inbetriebnahme holen bzw. zurück (nicht, solange er beantwortete Prüfpunkte hat) */
+export function umfangKnopf(p, k, x, U, name) {
+  const el = p[`el_${k}_${x.id}`]; if (!U || x.id == null || x.entfernen || UF.voll(p) || (el && !el.ersetzt)) return '';
+  const drin = U.drin.some(y => String(y.id) === String(x.id)); if (drin && UF.beantwortet(U.W[x.id])) return '';
+  return `<button class="b klein" data-a="iaUmfang" data-l="${esc(k)}" data-id="${esc(x.id)}" data-an="${drin ? '' : 1}" aria-label="${esc(name)}: ${drin ? 'zurück in den Bestand' : 'in die Inbetriebnahme holen'}">${drin ? 'Zurück in den Bestand' : 'In die Inbetriebnahme holen'}</button>`;
+}
+A.iaUmfang = el => {   // ohne data-id: alle Einträge der Liste, die noch draußen sind
+  const pid = el.closest('[data-pid]')?.dataset.pid || PID, p = hol(pid), k = el.dataset.l, U = umfangVon(p, hol(p.anlage), k); if (!U) return;
+  const ids = el.dataset.id ? [el.dataset.id] : U.draussen.map(x => x.id); if (!ids.length) return;
+  if (!el.dataset.an && UF.beantwortet(U.W[ids[0]])) return toast('Dafür sind schon Prüfpunkte beantwortet, der Eintrag bleibt in der Inbetriebnahme.', 'fehler');
+  const block = el.closest('details')?.id, stelle = block ? $$('[data-a="iaUmfang"]', el.closest('details')).indexOf(el) : -1;
+  speichere('pruefung', pid, Object.fromEntries(ids.map(id => [UF.feldName(k, id), !!el.dataset.an])));
+  toast(el.dataset.an ? `${mehrzahl(ids.length, 'Eintrag', 'Einträge')} in die Inbetriebnahme geholt.` : 'Zurück in den Bestand gesetzt.'); UI.neuZeichnen();
+  if (el.dataset.an && block) requestAnimationFrame(() => {   // Tastatur: weiter beim nächsten Eintrag statt am Seitenanfang
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const b = document.getElementById(block), K = b ? $$('[data-a="iaUmfang"]', b) : [];
+    (K[Math.min(stelle, K.length - 1)] || b?.querySelector('summary') || $('#iinhalt summary'))?.focus({ preventScroll: true });
+  });
+};
 /** Entwurf der Prüfung; noch ohne Felder (z. B. IBN von vor 1.7.0) aus dem Bestand der Anlage */
 export const entwurfVon = (p, a = hol(p.anlage)) => E.entwurfMitBestand(p, a?.gruppen);
 const speichereGruppe = (w, mg, pid = PID) => speichere('pruefung', pid, E.gruppenFeld(w, mg));
@@ -84,11 +109,11 @@ export function ibnAnlageAnsicht(el, pid) {
   if (akt === 'import') importZentraleAnsicht(c, { art: 'pruefung', id: pid });
   else if (akt === 'mg') { c.innerHTML = `<div class="titelzeile"><h3>Meldegruppen und Melder</h3><div class="knopfreihe"><button class="b primaer" data-a="iaGruppeNeu">＋ Meldegruppe</button><button class="b" data-a="iaGruppenSchnell">Mehrere anlegen</button><button class="b" data-a="iaImport">Melder importieren</button><button class="b" data-a="iaHolen">In Inbetriebnahme holen …</button></div></div>
     <div class="kennzahlen" id="ia-zahlen"><span><b>${z.bestand}</b> Bestand</span><span><b>${z.neu}</b> neu</span><span><b>${z.umbau}</b> in Umbau</span><span><b>${z.getauscht}</b> getauscht</span><span class="${z.entfaellt ? 'rot' : ''}"><b>${z.entfaellt}</b> entfällt</span></div>
-    <p class="mut klein" id="ia-hinweis">Klick auf einen Bestandsmelder schaltet weiter: in Umbau → getauscht → Bestand. Alles Weitere per Rechtsklick (am Handy: lange drücken).</p>
+    <p class="mut klein" id="ia-hinweis">Klick auf einen Bestandsmelder schaltet weiter: in Umbau → getauscht → Bestand.${M.some(m => m.ersetzt) ? ' Was der Import an bekannter Stelle als neu erkannt hat, setzt ein Klick zurück in den Bestand.' : ''} Alles Weitere per Rechtsklick (am Handy: lange drücken).</p>
     <p class="legende"><span class="mz ent-bestand">1</span> Bestand (gesperrt) <span class="mz ent-neu">1</span> neu <span class="mz ent-umbau">1</span> in Umbau <span class="mz ent-getauscht">1</span> getauscht <span class="mz ent-entfaellt">1</span> entfällt</p>
     <div class="melder-matrix" id="ia-matrix">${G.map(g => `<div class="mzeile" data-mg="${g.mg}"><div class="mkopf"><b>MG ${g.mg}</b> ${g.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}<small>${esc(g.text || '')}</small>
-      ${mt ? alleKnopf(w, g.mg) : `<button class="b mini" data-a="iaGruppeHolen" data-mg="${g.mg}" title="Alle Bestandsmelder dieser Gruppe in die Inbetriebnahme holen">holen</button>`}<button class="b mini" data-a="iaMelderBearb" data-mg="${g.mg}" title="Melder bearbeiten" aria-label="Melder der Meldegruppe ${g.mg} bearbeiten">✎</button><button class="b mini" data-gm="${g.mg}" title="Ganze Gruppe: holen, getauscht, zurück in den Bestand" aria-label="Menü der Meldegruppe ${g.mg}">⋯</button>${g.bestand ? '' : `<button class="b mini gefahr" data-a="iaGruppeWeg" data-mg="${g.mg}">×</button>`}</div>
-      <div class="mzellen">${Object.values(g.melder || {}).sort((x, y) => x.nr - y.nr).map(m => `<button class="mz ent-${m.status}" data-a="iaMelder" data-k="${g.mg}/${m.nr}" data-status="${m.status}" title="MG ${g.mg} / Melder ${m.nr} · ${esc(E.STATUS_TEXT[m.status])}${m.art || g.art ? ' · ' + esc(F.melderTypName(m.art || g.art)) : ''}${m.ort ? ' · ' + esc(m.ort) : ''}">${zelleInhalt(m.art || g.art, m.nr)}</button>`).join('')}</div></div>`).join('')}</div>
+      ${mt ? alleKnopf(w, g.mg) : `<button class="b mini" data-a="iaGruppeHolen" data-mg="${g.mg}" title="Alle Bestandsmelder dieser Gruppe in die Inbetriebnahme holen">holen</button>`}<button class="b mini" data-a="iaMelderBearb" data-mg="${g.mg}" title="Melder bearbeiten" aria-label="Melder der Meldegruppe ${g.mg} bearbeiten">✎</button><button class="b mini" data-gm="${g.mg}" title="Ganze Gruppe: holen, getauscht, zurück in den Bestand" aria-label="Menü der Meldegruppe ${g.mg}">⋯</button>${g.bestand ? '' : `<button class="b loesch" data-a="iaGruppeWeg" data-mg="${g.mg}" aria-label="Meldegruppe ${g.mg} entfernen" title="Meldegruppe ${g.mg} entfernen">×</button>`}</div>
+      <div class="mzellen">${Object.values(g.melder || {}).sort((x, y) => x.nr - y.nr).map(m => `<button class="mz ent-${m.status}" data-a="iaMelder" data-k="${g.mg}/${m.nr}" data-status="${m.status}"${m.ersetzt ? ' data-ersetzt="1"' : ''} title="MG ${g.mg} / Melder ${m.nr} · ${esc(E.STATUS_TEXT[m.status])}${m.ersetzt ? ' an bekannter Stelle' : ''}${m.art || g.art ? ' · ' + esc(F.melderTypName(m.art || g.art)) : ''}${m.ort ? ' · ' + esc(m.ort) : ''}">${zelleInhalt(m.art || g.art, m.nr)}</button>`).join('')}</div></div>`).join('')}</div>
     ${G.length ? '' : '<p class="leer">Noch keine Meldegruppen – lege sie im Entwurf an oder importiere die Melderliste der Zentrale.</p>'}`;
     // Raster wie in den übrigen Melder-Matrizen (Liste 13.12.2026); rechts: Zahl der Melder, Primärleitung, Meldertyp
     raster(c, { melder: G.flatMap(g => Object.values(g.melder || {}).map(m => ({ mg: g.mg, nr: m.nr, key: `${g.mg}/${m.nr}`, art: m.art || g.art, ring: m.ring || g.ring, zustand: m.status, lage: m.lage || '' }))), rechts: [], ohneStand: true });
@@ -100,10 +125,10 @@ export function ibnAnlageAnsicht(el, pid) {
       <p class="mut klein">Bereiche lassen sich verschachteln (Gebäude › Geschoss › Raum).</p>
       ${L.length ? AL.bereichListe(L, geraeteImEntwurf(p, a), t.melder, { key: p.id, stand: standMarke, bearb: x => x.bestand ? '' : standKnopf('bereiche', x), knoepfe: x => `<button class="b klein" data-a="iaListeNeu" data-l="bereiche" data-eltern="${esc(x.id)}" title="Unterbereich von „${esc(x.name)}“ anlegen">＋ Unterbereich</button>` }) : '<p class="leer">Noch keine Bereiche.</p>'}`;
   } else {
-    const [k, titel, FL] = LI.find(x => x[0] === akt), L = listeEntwurf(p, k, a), o = { key: p.id, stand: standMarke, bearb: x => standKnopf(k, x), klasse: x => x.entfernen ? 'sl-weg' : '', knoepfe: x => AL.MIT_MEHREREN.includes(k) && !x.entfernen ? `<button class="b klein" data-a="iaKopie" data-l="${k}" data-id="${esc(x.id)}">Kopieren</button>` : '' };
+    const [k, titel, FL] = LI.find(x => x[0] === akt), L = listeEntwurf(p, k, a), U = umfangVon(p, a, k), o = { key: p.id, stand: standIn(p, k, U), bearb: x => standKnopf(k, x), klasse: x => x.entfernen ? 'sl-weg' : '', knoepfe: x => `${umfangKnopf(p, k, x, U, standName(k, x))}${AL.MIT_MEHREREN.includes(k) && !x.entfernen ? `<button class="b klein" data-a="iaKopie" data-l="${k}" data-id="${esc(x.id)}">Kopieren</button>` : ''}` };
     const ls = LU.istLinien(k), LL = ls ? L.filter(x => !x.entfernen) : []; if (ls) Object.assign(o, LU.optionen());
-    c.innerHTML = `${k === 'steuer' ? vorschlagKarte(p, true) : ''}<div class="titelzeile"><h3>${esc(titel)}</h3>${k === 'geraeteliste' ? anleitungLink('bedienung-geraete') : LU.istLinien(k) ? anleitungLink('bedienung-lautsprecherverzeichnis') : ''}${k === 'geraeteliste' ? geraeteKnoepfe : kopfKnoepfe(k, ls ? LU.knoepfe('pruefung:' + p.id, LL, true) : k === 'steuer' && L.filter(x => SA.istUebertragung(x) && !x.entfernen).length > 1 ? '<button class="b" data-a="ueZusammen">Übertragungen zusammenführen</button>' : '')}</div>${ls ? LU.summe(LL) : ''}
-      ${k === 'geraeteliste' ? glTabelle(L, { ...o, ...geraeteOpt(p, a) }) : !L.length ? '<p class="leer">Noch keine Einträge.</p>' : k === 'steuer' ? steuerUebersicht(p, a, L) : k === 'netz' ? AL.netzListe(L, { ...o, geraete: listeEntwurf(p, 'geraeteliste', a) }) : AL.seitenListe(L, F.typInfo(a.typ).felder.filter(f => f.bereich === k.slice(1)), k, o)}`;
+    c.innerHTML = `${k === 'steuer' ? vorschlagKarte(p, true) : ''}<div class="titelzeile"><h3>${esc(titel)}</h3>${k === 'geraeteliste' ? anleitungLink('bedienung-geraete') : LU.istLinien(k) ? anleitungLink('bedienung-lautsprecherverzeichnis') : ''}${k === 'geraeteliste' ? geraeteKnoepfe : kopfKnoepfe(k, ls ? LU.knoepfe('pruefung:' + p.id, LL, true) : k === 'steuer' && L.filter(x => SA.istUebertragung(x) && !x.entfernen).length > 1 ? '<button class="b" data-a="ueZusammen">Übertragungen zusammenführen</button>' : '')}</div>${ls ? LU.summe(LL) : ''}${U?.draussen.length && !UF.voll(p) ? `<p class="mut klein" id="ia-umfang">Geprüft wird nur Neues. ${mehrzahl(U.draussen.length, 'Eintrag aus dem Bestand bleibt', 'Einträge aus dem Bestand bleiben')} außen vor. Zum Holen die Zeile aufklappen.</p>` : ''}
+      ${k === 'geraeteliste' ? glTabelle(L, { ...o, ...geraeteOpt(p, a) }) : !L.length ? '<p class="leer">Noch keine Einträge.</p>' : k === 'steuer' ? steuerUebersicht(p, a, L, U) : k === 'netz' ? AL.netzListe(L, { ...o, geraete: listeEntwurf(p, 'geraeteliste', a) }) : AL.seitenListe(L, F.typInfo(a.typ).felder.filter(f => f.bereich === k.slice(1)), k, o)}`;
   }
 }
 /** Geräte im Vorgang (Entwurf 29.12.2026, Gerätetabelle): Eingabezeile, Ergänzungen und „keine vorhanden“ liegen im Entwurf */
@@ -131,14 +156,16 @@ A.iaGruppenSchnell = async () => {
     speichere('pruefung', PID, f); })) UI.neuZeichnen(); };
 /** Stand eines Eintrags im Vorgang und der passende Knopf */
 const standMarke = x => x.ergaenzt ? '<span class="marke blau" title="Bestand, durch den Import um Teilnehmer ergänzt – geht beim Abschluss in die Anlage">Bestand · ergänzt</span>' : x.entfernen ? '<span class="marke rot">Bestand · wird entfernt</span>' : x.geaendert ? '<span class="marke gelb">Bestand · geändert</span>' : x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>';
+/** Stand im Vorgang, bei Bestand mit dem Hinweis, dass er mitgeprüft wird */
+const standIn = (p, k, U) => { const drin = new Set((UF.voll(p) ? [] : U?.drin || []).map(x => String(x.id))); return x => `${standMarke(x)}${x.id != null && drin.has(String(x.id)) && (x.bestand || x.geaendert) ? ' <span class="marke blau">wird geprüft</span>' : ''}`; };
 const standName = (k, x) => k === 'steuer' ? [SA.nrVon(x), SA.nameVon(x)].filter(Boolean).join(' ') : x.ort || x.bez || x.name || 'Eintrag';
 const standKnopf = (k, x) => x.ergaenzt ? '' : x.bestand && x.id != null ? `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}" data-bestand="1" aria-label="${x.entfernen ? 'Zurückholen' : 'Ändern'}: ${esc(standName(k, x))}">${x.entfernen ? 'Zurückholen' : 'Ändern'}</button>` : x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}" aria-label="Bearbeiten: ${esc(standName(k, x))}">Bearbeiten</button>`;
 const ueImEntwurf = (p, a) => listeEntwurf(p, 'geraeteliste', a).filter(x => istUeGeraet(x) && !x.entfernen);
 /** Steuergruppen im Vorgang: dieselbe Übersicht wie in der Anlagentechnik, statt der letzten Prüfung der Stand (29.12.2026) */
-function steuerUebersicht(p, a, L) {
+function steuerUebersicht(p, a, L, U = null) {
   const ZM = SMU.zuordnungenVon(a, p), Z = ZM.length ? ZM : SMX.ausAlterMatrix(a.matrix || {}, L);
-  return SL.steuerListeHtml(L, { key: p.id, kf: s => SMX.kurzfassung(s.id, Z), marke: standMarke, ue: ueImEntwurf(p, a), mehrere: SD.znrFragen({}, listeEntwurf(p, 'geraeteliste', a), L),
-    bearb: s => standKnopf('steuer', s), knoepfe: s => `${s.entfernen ? '' : `<button class="b klein" data-a="iaSteuerKopie" data-id="${esc(s.id)}">Kopieren</button>`}<button class="b klein" data-a="iaReiter" data-r="steuermatrix">Steuermatrix</button>` });
+  return SL.steuerListeHtml(L, { key: p.id, kf: s => SMX.kurzfassung(s.id, Z), marke: standIn(p, 'steuer', U), ue: ueImEntwurf(p, a), mehrere: SD.znrFragen({}, listeEntwurf(p, 'geraeteliste', a), L),
+    bearb: s => standKnopf('steuer', s), knoepfe: s => `${umfangKnopf(p, 'steuer', s, U, standName('steuer', s))}${s.entfernen ? '' : `<button class="b klein" data-a="iaSteuerKopie" data-id="${esc(s.id)}">Kopieren</button>`}<button class="b klein" data-a="iaReiter" data-r="steuermatrix">Steuermatrix</button>` });
 }
 A.iaSteuerKopie = el => { const p = hol(PID), s = listeEntwurf(p, 'steuer', hol(p.anlage)).find(x => String(x.id) === el.dataset.id); return s && listeDialog('steuer', '', null, SD.steuerKopie(s)); };
 /** Geräte für die Zuordnung zu Bereichen: Bestand der Anlage plus Einträge im Entwurf */
@@ -156,7 +183,7 @@ export function entwurfSetzen(pid, keys, st) {
 /** Melder einer Gruppe im Entwurf (Schlüssel) */
 export const entwurfGruppenMelder = (pid, mg) => Object.values(entwurfVon(hol(pid)).gruppen[String(mg)]?.melder || {}).map(m => `${mg}/${m.nr}`);
 A.iaMelder = el => {   // Antwort vom 13.12.2026: Klickfolge statt Vorauswahl – in Umbau → getauscht → zurück in den Bestand
-  const k = el.dataset.k, st = el.dataset.status, neu = MP.naechsterEntwurf(st);
+  const k = el.dataset.k, st = el.dataset.status, neu = el.dataset.ersetzt ? 'bestand' : MP.naechsterEntwurf(st);   // vom Import als neu erkannt: ein Klick setzt zurück
   if (!neu) { toast(st === 'neu' ? 'Neue Melder bearbeitest du über „Melder bearbeiten“.' : 'Diesen Melder über das Menü (Rechtsklick) in die Inbetriebnahme holen.'); return; }
   entwurfSetzen(PID, [k], neu); UI.neuZeichnen();
 };
@@ -219,7 +246,7 @@ A.iaMelderBearb = async el => {
   const ok = await dialog(`Melder der Meldegruppe ${mg} (Entwurf)`, `<p class="mut">Bestandsmelder sind gesperrt; hole sie für Änderungen zuerst in die Inbetriebnahme.</p><div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>Nr.</th><th>Stand</th><th>Meldertyp</th><th>Einbauort</th><th>Lage</th><th></th></tr></thead><tbody>
     ${M.map(m => { const ro = m.status === 'bestand' || m.status === 'entfaellt' ? 'disabled' : ''; return `<tr><td>${m.nr}</td><td>${esc(E.STATUS_TEXT[m.status])}</td><td><select data-nr="${m.nr}" data-f="art" aria-label="Meldertyp Melder ${m.nr}" ${ro}><option value="">wie Gruppe</option>${F.MELDERTYPEN.map(([t]) => `<option ${m.art === t ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
       <td><input data-nr="${m.nr}" data-f="ort" aria-label="Einbauort Melder ${m.nr}" value="${esc(m.ort || '')}" maxlength="80" ${ro}></td><td><select data-nr="${m.nr}" data-f="lage" aria-label="Lage Melder ${m.nr}" ${ro}>${LAGE.map(([v, t]) => `<option value="${v}" ${MP.lageWert(m.lage) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
-      <td>${m.status === 'neu' ? `<label class="check"><input type="checkbox" data-weg="${m.nr}"> entfernen</label>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`, {
+      <td>${m.status === 'neu' && !m.ersetzt ? `<label class="check"><input type="checkbox" data-weg="${m.nr}"> entfernen</label>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`, {
     breit: true, beiOk: d => {
       const n = JSON.parse(JSON.stringify(w)), ng = n.gruppen[String(mg)];
       for (const i of $$('[data-nr]', d)) { const m = ng.melder[i.dataset.nr]; if (!m || m.status === 'bestand' || m.status === 'entfaellt') continue; if (i.value.trim()) m[i.dataset.f] = i.value.trim(); else delete m[i.dataset.f]; }
@@ -264,7 +291,7 @@ export async function listeDialog(liste, id, el = null, vor = {}) {   // vor: Vo
       if (st?.id && !p[`el_steuer_${st.id}`]) st = null;   // gemerkte Gruppe aus dem Bestand: im Entwurf nicht umbenennen
       const sid = st?.id || 's' + Date.now().toString(36) + 'g', neu = { ...alt, ...x, id: nid, ...(st ? { steuerId: sid } : {}) };
       if (liste === 'geraeteliste' && !id) GTB.eingabeLeeren('p:' + PID);
-      speichere('pruefung', PID, { [`el_${liste}_${nid}`]: neu, ...(st ? { [`el_steuer_${sid}`]: { ...st, id: sid } } : {}), ...(liste === 'geraeteliste' && !id ? ergaenzenEntwurf(p, a, neu).felder : {}) }); gespeichert = neu; }
+      speichere('pruefung', PID, { [`el_${liste}_${nid}`]: neu, ...(neu.ersetzt && umfangVon(p, a, liste) ? { [UF.feldName(liste, nid)]: true } : {}), ...(st ? { [`el_steuer_${sid}`]: { ...st, id: sid } } : {}), ...(liste === 'geraeteliste' && !id ? ergaenzenEntwurf(p, a, neu).felder : {}) }); gespeichert = neu; }
   }, liste === 'geraeteliste' ? geraetSichtbar : st0 ? SD.steuerBinden : liste === 'netz' ? d => ND.netzBinden(d, GR) : ls ? LU.dialogBinden : null);
   if (ok === 'weg') speichere('pruefung', PID, { [feld]: { ...alt, weg: true }, ...(liste === 'geraeteliste' ? Object.fromEntries(listeEntwurf(p, 'netz', a).filter(n => n.entwurf && !n.geaendert && n.zentrale === id && PG.netzteilLeer(n)).map(({ entwurf, ...n }) => [`el_netz_${n.id}`, { ...n, weg: true }])) : {}) });   // von selbst ergänztes, leeres Netzteil geht mit
   if (gespeichert && liste === 'geraeteliste') await ueSteuerungEntwurf(gespeichert, alt);
@@ -279,14 +306,14 @@ async function ueSteuerungEntwurf(g, vorher) {
   for (const n of ab.neu) { f[`el_steuer_${n.id}`] = n; const z = ueZuordnung(n, entwurfGruppen(p, a).map(x => x.mg)); if (z) f['el_sm_' + uid()] = z; }
   if (await ueEntfernenFragen(ab, S_)) {
     for (const id of ab.weg) { const x = S_.find(y => y.id === id); f[`el_steuer_${id}`] = { ...ohneMarken(x), ...(x.bestand ? { ersetzt: true } : {}), weg: true }; }
-    for (const y of ab.aendern) { const x = S_.find(z => z.id === y.id); f[`el_steuer_${y.id}`] = { ...ohneMarken(y), ...(x?.bestand ? { ersetzt: true } : {}) }; }
+    for (const y of ab.aendern) { const x = S_.find(z => z.id === y.id); if (x?.bestand) f[UF.feldName('steuer', y.id)] = true; f[`el_steuer_${y.id}`] = { ...ohneMarken(y), ...(x?.bestand ? { ersetzt: true } : {}) }; }
   }
   if (Object.keys(f).length) speichere('pruefung', PID, f);
 }
 /** 3.4 B4: ÜE-Steuerungen im Entwurf zusammenführen; Zuordnungen der Steuermatrix zeigen danach auf die gemeinsame Gruppe */
 A.ueZusammen = async () => {
   const p = hol(PID), a = hol(p.anlage), S_ = listeEntwurf(p, 'steuer', a).filter(x => !x.entfernen), ids = await ueZusammenDialog(S_); if (!ids) return;
-  const G = ids.map(id => S_.find(x => x.id === id)), Z = SG.ueZusammenfuehren(G.map(ohneMarken)), f = { [`el_steuer_${Z.id}`]: { ...Z, ...(G[0].bestand ? { ersetzt: true } : {}) } };
+  const G = ids.map(id => S_.find(x => x.id === id)), Z = SG.ueZusammenfuehren(G.map(ohneMarken)), f = { [`el_steuer_${Z.id}`]: { ...Z, ...(G[0].bestand ? { ersetzt: true } : {}) }, ...(G[0].bestand ? { [UF.feldName('steuer', Z.id)]: true } : {}) };
   for (const x of G.slice(1)) f[`el_steuer_${x.id}`] = { ...ohneMarken(x), ...(x.bestand ? { ersetzt: true } : {}), weg: true };
   for (const z of SMU.zuordnungenVon(a, p)) if ((z.steuer || []).some(s => ids.slice(1).includes(s))) { const { id, entwurf, ...r } = z; f['el_sm_' + id] = { ...r, steuer: [...new Set(z.steuer.map(s => ids.includes(s) ? Z.id : s))] }; }
   speichere('pruefung', PID, f); UI.neuZeichnen();
@@ -306,7 +333,7 @@ export const sgZiel = () => ({ art: 'pruefung', id: PID, vorhandene: p => listeE
 function vorschlagKarte(p, mitGruppen) {
   const v = p.sgv; if (SK.sgLeer(v)) return '';
   const ger = (v.geraete || []).length ? `<div id="sg-geraete"><div class="titelzeile"><h4>Geräte aus dem Import</h4><button class="b mini" data-a="sgGeraeteWeg" title="alle Geräte-Vorschläge verwerfen">alle verwerfen</button></div><ul class="knopfspalte">${v.geraete.map(g => `<li><span>${esc(g.bez || '–')} <small class="mut">${esc(g.ziel === 'netz' ? 'Netzteile und Akkus' : katName(g) + (g.unterart ? ' · ' + g.unterart : ''))}${g.typ ? ' · ' + esc(g.typ) : ''}${g.akkutyp ? ' · Akku ' + esc(g.akkutyp) : ''}${g.bem ? ' · ' + escz(g.bem) : ''}</small></span>
-      <span class="knopfreihe"><button class="b mini" data-a="sgGeraet" data-id="${esc(g.id)}">Übernehmen</button><button class="b mini" data-a="sgGeraetWeg" data-id="${esc(g.id)}" aria-label="Vorschlag ${esc(g.bez)} verwerfen" title="Vorschlag verwerfen">×</button></span></li>`).join('')}</ul></div>` : '';
+      <span class="knopfreihe"><button class="b mini" data-a="sgGeraet" data-id="${esc(g.id)}">Übernehmen</button><button class="b loesch" data-a="sgGeraetWeg" data-id="${esc(g.id)}" aria-label="Vorschlag ${esc(g.bez)} verwerfen" title="Vorschlag verwerfen">×</button></span></li>`).join('')}</ul></div>` : '';
   return SK.sgKarte(sgZiel(), p, { arten: SD.artWahl(), mitGruppen, geraeteHtml: ger });
 }
 const sgSpeichern = SK.sgSpeichern;

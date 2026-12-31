@@ -1,6 +1,6 @@
 // BMA Servicebuch – Start, Anmeldung, Navigation, Übersicht (Wartungsverzeichnis), Kunden/Objekte/Anlagen, Termine, Vorgänge (Aufträge und Einsätze)
 import { hintergrundStarten } from './hintergrund.js';
-import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen, eingabenSichern, eingabenHerstellen, designVomKonto, bestaetigen, optMarke } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen, RUHE, ankerSichern, ankerVersatz, eingabenSichern, eingabenHerstellen, designVomKonto, bestaetigen, optMarke } from './kern.js';
 import * as AG from './angaben.js';
 import * as SP from './speicher.js';
 import { restzeit, fehlversucheZeigen, browserBekannt } from './anmeldeschutz.js';
@@ -158,8 +158,8 @@ async function appStarten() {
   konflikteLaden(true);
   technikerHolen(); browserBekannt();
   updatePopup();
-  // Administrator und Projektleiter: auf wartende Kopplungsanfragen hinweisen (Freigabe unter Einstellungen › Mein Konto › Meine Geräte bzw. Geräte & Abgleich › Kopplung)
-  if (!S.geraet && F.stufe() >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › ${F.darfVerw('geraete') ? 'Geräte & Abgleich › Kopplung' : 'Mein Konto › Meine Geräte'}).`); }).catch(() => {});
+  // Administrator und Projektleiter: auf wartende Kopplungsanfragen hinweisen (Freigabe unter Einstellungen › Mein Konto › Meine Geräte bzw. Geräte › Kopplung)
+  if (!S.geraet && F.stufe() >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › ${F.darfVerw('geraete') ? 'Geräte › Kopplung' : 'Mein Konto › Meine Geräte'}).`); }).catch(() => {});
 }
 /** Gerät im Abgleich über Bluetooth: von selbst kommen nur Stammdaten – die übrigen Daten einer Anlage lädt man hier nach. */
 async function btHinweis(el, aid) {
@@ -293,7 +293,7 @@ async function koppelSeite(g, meldung = '', zurueck = false) {
   if (g.anfrage) return anfrageSeite(g, meldung);
   const bt = btListe();
   document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1>${meldung ? `<p class="hinweis">${esc(meldung)}</p>` : ''}<p><b>Gerät mit dem Server koppeln.</b> Dafür brauchst du einen Einmal-Code für dein Konto:
-    Dein Administrator zeigt ihn als QR-Code (Einstellungen › Geräte & Abgleich › Kopplung › „Gerät koppeln …“) – oder du forderst ihn unten selbst an.</p>
+    Dein Administrator zeigt ihn als QR-Code (Einstellungen › Geräte › Kopplung › „Gerät koppeln …“) – oder du forderst ihn unten selbst an.</p>
     <form id="kop">${bt ? `<fieldset class="feld"><legend>Verbindung zum Server</legend><label class="radio"><input type="radio" name="weg" value="netz" checked> Netzwerk (WLAN, VPN)</label> <label class="radio"><input type="radio" name="weg" value="bt"> Bluetooth (PC in der Nähe, ohne Netzwerk)</label></fieldset>` : ''}
     <div data-weg="netz">${felder([['url', 'Adresse des Servers', 'text', { stern: true, platz: 'z. B. servicebuch:8080', std: g.server && !g.server.startsWith('Bluetooth') ? g.server : '' }]])}</div>
     ${bt ? `<div data-weg="bt" hidden><label class="feld"><span>PC mit dem Servicebuch (in Android per Bluetooth gekoppelt)</span>${btAuswahl('kop-bt', g.bt?.adresse)}</label></div>` : ''}
@@ -345,7 +345,7 @@ async function koppelSeite(g, meldung = '', zurueck = false) {
   $('#kop-ohne')?.addEventListener('click', () => anmeldung('', true));
   $('#kop-qr').addEventListener('click', async () => {
     const { codeScan } = await import('./scan.js');
-    const u = await codeScan({ titel: 'Kopplungs-QR scannen', hinweis: 'Den QR-Code in das Bild halten, den der Administrator unter Einstellungen › Geräte & Abgleich › Kopplung › „Gerät koppeln …“ anzeigt.', pruef: t => /^https?:\/\/[^\s#]+#k=[A-Za-z0-9-]{8,9}(&f=[0-9a-fA-F]{16,64})?$/.test(t.trim()) ? t.trim() : null });
+    const u = await codeScan({ titel: 'Kopplungs-QR scannen', hinweis: 'Den QR-Code in das Bild halten, den der Administrator unter Einstellungen › Geräte › Kopplung › „Gerät koppeln …“ anzeigt.', pruef: t => /^https?:\/\/[^\s#]+#k=[A-Za-z0-9-]{8,9}(&f=[0-9a-fA-F]{16,64})?$/.test(t.trim()) ? t.trim() : null });
     if (u) { $('#f-url').value = u.replace(/\/?#k=.*$/, ''); $('#f-code').value = u.replace(/^.*#k=/, '').replace(/&.*$/, ''); koppeln({ name: $('#f-name').value, qr: u }); }
   });
 }
@@ -408,7 +408,7 @@ function rahmen() {
     <nav aria-label="Hauptmenü" id="hauptmenue">${MENUE.map(([h, t, d]) => `<a href="${h}" data-nav="${h}">${menueSymbol(d)}<span>${t}</span></a>`).join('')}</nav>
     <button class="chip" id="chip" data-a="syncJetzt" title="Abgleich mit dem Server"></button>
     <span class="wer">${esc(S.benutzer.name)} <small>${esc(S.benutzer.rolle)}</small></span><button class="b klein abmelden" data-a="abmelden">Abmelden</button></header>
-    <div id="menue-feld" class="menuefeld" role="dialog" aria-modal="true" aria-label="Menü" hidden><div class="mf-kopf"><b>${esc(S.benutzer.name)}</b> <small class="mut">${esc(S.benutzer.rolle)}</small></div>
+    <div id="menue-feld" class="menuefeld" role="dialog" aria-modal="true" aria-label="Menü" hidden><div class="mf-kopf"><b>${esc(S.benutzer.name)}</b> <small class="mut">${esc(S.benutzer.rolle)}</small><a class="b" id="mf-abgleich" href="#/einstellungen/abgleich">Abgleich</a></div>
       <nav aria-label="Hauptmenü (Handy)">${MENUE.map(([h, t]) => `<a href="${h}" data-nav="${h}">${t}</a>`).join('')}</nav>
       <div class="mf-fuss"><button type="button" class="b" data-a="abmelden">Abmelden</button><button type="button" class="b primaer" data-a="menueZu">Schließen</button></div></div>
     <aside id="nb-liste" aria-label="Liste" hidden></aside>
@@ -436,7 +436,7 @@ addEventListener('popstate', () => { const f = $('#menue-feld'); if (f && !f.hid
 addEventListener('hashchange', () => { const f = $('#menue-feld'); if (f && !f.hidden) { f.hidden = true; document.body.style.overflow = ''; $('#menue-knopf')?.setAttribute('aria-expanded', 'false'); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#menue-feld:not([hidden])')) menue(false); });
 document.addEventListener('click', e => { if (e.target.id === 'menue-feld') menue(false); });
-// Abgleich-Punkt gedrückt halten (oder Rechtsklick): Einstellungen › Geräte & Abgleich › Abgleich zur Fehlerdiagnose (seit 1.5.5)
+// Abgleich-Punkt gedrückt halten (oder Rechtsklick): Einstellungen › Abgleich zur Fehlerdiagnose (seit 1.5.5)
 let chipHalten = 0, chipLang = false;
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#chip')) return; chipLang = false; clearTimeout(chipHalten); chipHalten = setTimeout(() => { chipLang = true; location.hash = '#/einstellungen/abgleich'; }, 600); });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => document.addEventListener(t, e => { if (e.target.closest?.('#chip')) clearTimeout(chipHalten); }));
@@ -447,7 +447,7 @@ function chip() {
   const c = $('#chip'); if (!c) return;
   // Auf einem Gerät (S.geraet) kommen Kopplung/Netz/offene Daten aus /geraet/status (S.geraetSt); S.nurLokal heißt „Offline-Anmeldung“ und bleibt davon getrennt
   const { k, t, z } = chipZustand(chipEingang(S, S.geraet ? S.geraetSt : null));
-  c.innerHTML = `<span class="lang">${esc(t)}</span><span class="kurz" aria-hidden="true">${z}</span>`; c.className = 'chip ' + k; c.setAttribute('aria-label', t + ' – antippen: jetzt abgleichen, gedrückt halten: Einstellungen › Geräte & Abgleich › Abgleich');
+  c.innerHTML = `<span class="lang">${esc(t)}</span><span class="kurz" aria-hidden="true">${z}</span>`; c.className = 'chip ' + k; c.setAttribute('aria-label', t + ' – antippen: jetzt abgleichen, gedrückt halten: Einstellungen › Abgleich');
   c.title = (S.fehler ? S.fehler + '\n' : '') + (S.zuletzt ? 'Zuletzt abgeglichen: ' + S.zuletzt : 'Noch nicht abgeglichen') + (S.warte ? `\n${S.warte} Datei(en) warten auf das Hochladen` : '');
 }
 A.syncJetzt = () => SP.abgleich();
@@ -461,9 +461,19 @@ A.registrieren = async () => {
 document.addEventListener('focusin', e => { if (e.target.id === 'rg-passwort') e.target.type = 'password'; });
 
 let zeichnenTimer = null;
-function neuZeichnenBald() { clearTimeout(zeichnenTimer); zeichnenTimer = setTimeout(() => { if (ungespeichert()) { zeichnenTimer = setTimeout(neuZeichnenBald, 3000); return; } const ae = document.activeElement; if (ae && (haupt()?.contains(ae) || nbFeld()?.contains(ae)) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) { ae.addEventListener('blur', () => neuZeichnenBald(), { once: true }); return; } if (!$('dialog[open]')) zeigenMitEingaben(); }, 400); }
+/** nach einem Abgleich: zeichnet erst, wenn niemand tippt, wischt oder die Seite ausrollt (30.12.2026: sonst sprang sie am Handy unter dem Finger zurück) */
+function neuZeichnenBald(ms = 400) {
+  clearTimeout(zeichnenTimer);
+  zeichnenTimer = setTimeout(() => {
+    if (ungespeichert()) { zeichnenTimer = setTimeout(neuZeichnenBald, 3000); return; }
+    const ae = document.activeElement;
+    if (ae && (haupt()?.contains(ae) || nbFeld()?.contains(ae)) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) { ae.addEventListener('blur', () => neuZeichnenBald(), { once: true }); return; }
+    const w = RUHE.warten(Date.now()); if (w) { neuZeichnenBald(w); return; }
+    if (!$('dialog[open]')) zeigenMitEingaben(true);
+  }, ms);
+}
 /** Neuzeichnen, das der Benutzer nicht mit einem Knopf ausgelöst hat: angefangene Eingaben bleiben stehen */
-function zeigenMitEingaben() { const el = haupt(), E = eingabenSichern(el); zeigen(true); eingabenHerstellen(el, E); }
+function zeigenMitEingaben(abgleich = false) { const el = haupt(), E = eingabenSichern(el), anker = abgleich ? ankerSichern(el) : []; zeigen(true, anker); eingabenHerstellen(el, E); }
 let AUSLOESER = ''; for (const ev of ['click', 'change']) document.addEventListener(ev, () => { AUSLOESER = ev; }, true);      // Knopf (z. B. „Speichern“, „Eintragen“) oder Auswahl bzw. Häkchen
 export function neuZeichnen() { if (AUSLOESER === 'change') zeigenMitEingaben(); else zeigen(true); }
 UI.neuZeichnen = neuZeichnen; UI.neuZeichnenBald = neuZeichnenBald;
@@ -489,10 +499,10 @@ function fokusSetzen(el, f) {
 /** Seite zeichnen. still = Neuzeichnen an Ort und Stelle: Der Fokus eines Knopfs, Auswahlfelds oder Häkchens steht danach sofort wieder –
  *  im selben Zug, nicht erst über eine Zeitschaltung (in die Lücke fiel sonst der nächste Tabulator und landete im Menü; 13.12.2026).
  *  Die Zeitschaltungen bleiben für Ansichten, die ihren Inhalt erst nachladen. */
-function zeigen(still = false) {
+function zeigen(still = false, anker = []) {
   const el = haupt(); if (!el) return;
   const L = nbFeld(), fokus = still ? fokusMerken(el) || (L && fokusMerken(L) && { ...fokusMerken(L), links: 1 }) : null;
-  zeichnen(el, still);
+  zeichnen(el, still, anker);
   if (fokus?.links) { const setzen = () => fokusSetzen(nbFeld(), fokus); setzen(); setTimeout(setzen, 0); }
   else if (fokus) { const setzen = () => fokusSetzen(el, fokus); setzen(); setTimeout(setzen, 0); setTimeout(setzen, 120); }
 }
@@ -513,7 +523,15 @@ function rollNachfassen(y) {
   const hand = rollHand, da = history.state?.roll;
   for (const ms of [80, 250, 600, 1200]) setTimeout(() => { if (rollHand === hand && history.state?.roll === da && Math.abs(scrollY - y) > 2) scrollTo(0, y); }, ms);
 }
-function zeichnen(el, still) {
+/** Einträge im Blick an ihrer Stelle halten (kern.js: ankerSichern), auch wenn Abschnitte nachladen; greift der Benutzer ein, gilt seine Lage */
+function ankerHalten(el, anker) {
+  if (!anker.length) return;
+  const hand = RUHE.hand(), ort = location.hash, stand = ++ankerLauf;
+  const halten = () => { if (RUHE.hand() !== hand || location.hash !== ort || stand !== ankerLauf) return; const d = ankerVersatz(el, anker); if (Math.abs(d) > 1) scrollBy(0, d); };
+  halten(); requestAnimationFrame(() => requestAnimationFrame(halten)); for (const ms of [80, 250, 600]) setTimeout(halten, ms);
+}
+let ankerLauf = 0;
+function zeichnen(el, still, anker = []) {
   const teile = (location.hash.replace(/^#\/?/, '') || '').split('/').map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });   // fehlerhaftes % bricht die Anzeige nicht ab
   const [seite, id, unter] = teile;
   if (location.hash === '' || location.hash === '#') { location.replace('#/mein'); return; }      // Startseite ist „Mein Bereich“ (Liste 14.12.2026, vorher seit 1.5.4 der Kalender); #/ bleibt die Übersicht
@@ -571,8 +589,8 @@ function zeichnen(el, still) {
   if (['kunde', 'anlage', 'auftrag'].includes(seite) && id) kopfMarkeEinsetzen(el, [id, String(unter || '').startsWith('phase-') ? unter.slice(6) : '']);
   zeilenMarkieren(el);
   beschriften(el);      // Karten sofort einordnen (nicht erst nach dem Zeichnen), damit die Seitenhöhe stimmt
-  if (zust) zustandHerstellen(el, zust);
-  if (still) { scrollTo(0, pos); hoeheTimer = setTimeout(() => { el.style.minHeight = ''; }, 2500); } else { scrollTo(0, pos); if (pos) rollNachfassen(pos); }
+  if (zust) { zustandHerstellen(el, zust); ankerHalten(el, anker); zust.fy = scrollY; }      // fy: zustandHerstellen stellt im nächsten Bild noch einmal her
+  if (still) { hoeheTimer = setTimeout(() => { el.style.minHeight = ''; }, 2500); } else { scrollTo(0, pos); if (pos) rollNachfassen(pos); }
   aktuelleAnsicht = seite;
   // Tastatur und Vorlesen (29.12.2026): Der gewählte Link ist nach dem Wechsel weg – der Fokus beginnt am neuen Inhalt statt oben auf der Seite. Der Fenstertitel nennt die Stelle.
   if ((fokusInhalt || !still && pfadAlt !== null && pfadAlt !== pfad) && (!document.activeElement || document.activeElement === document.body || document.activeElement.closest('[data-nav]')) && !$('dialog[open]')) zumInhalt({ preventScroll: true });

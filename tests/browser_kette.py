@@ -72,11 +72,11 @@ try:
         L.pruefe(len(AB) == 1 and AB[0]["id"] == "eV1" and pg.evaluate("() => Object.values(window.__sp.hol('auV')).some(v => v && v.art === 'abnahme' && v.vorgang === 'eV1')"), "nachträgliche Auftragsart: die vorhandene Abnahme wird zum Schritt, kein zweiter Einsatz", [e["id"] for e in AB])
         # ---------- Streichen und Umordnen im Dialog
         pg.goto(U.host + "/#/auftrag/" + aid); pg.wait_for_selector('[data-a="auftragBearb"]'); pg.locator('[data-a="auftragBearb"]').first.click(); pg.wait_for_selector("dialog[open] #sc-liste .sc-zeile")
-        pg.locator('dialog[open] .sc-zeile[data-art="unterweisung"] [data-schritt]').uncheck()
+        pg.locator('dialog[open] .sc-zeile[data-art="unterweisung"] [data-schritt]').click(); pg.get_by_role("dialog", name="Schritt löschen").get_by_role("button", name="Löschen", exact=True).click()
         pg.locator('dialog[open] .sc-zeile[data-art="doku"] [data-sc="auf"]').click()
         pg.locator("dialog[open] button[value=ok]").last.click(); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(500)
         L.pruefe(pg.evaluate(SCHRITTE, aid) == "arbeiten doku ibn abnahme* uebergabe* abnahme*", "Schritt gestrichen und umgeordnet", pg.evaluate(SCHRITTE, aid))   # Teil F: der zweite Schritt ist eine weitere Sachverständigenabnahme
-        L.pruefe(len([e for e in liste(pg, "einsatz") if e.get("auftrag") == aid and e["art"] == "unterweisung" and not e.get("geloescht")]) == 1, "der Einsatz des gestrichenen Schritts bleibt bestehen")
+        L.pruefe(len([e for e in liste(pg, "einsatz") if e.get("auftrag") == aid and e["art"] == "unterweisung" and not e.get("geloescht")]) == 0, "der Einsatz des gestrichenen Schritts geht mit (30.12.2026)")
 
         # ---------- Techniker ohne Recht „Aufträge“
         pt = anmelden(b, "tom", "tomgeheim1")

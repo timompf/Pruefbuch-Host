@@ -39,7 +39,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-VERSION = "1.33.0"
+VERSION = "1.34.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
@@ -607,7 +607,7 @@ VORGABEN_VERW = {"akkuJahre": "kataloge", "ohneKomp": "kataloge", "lebensdauer":
 TERMINE = {"alle": "alle Termine planen", "eigene": "nur eigene Termine planen", "keine": "keine Termine planen"}
 # Inbetriebnahme abschließen (30.12.2026): selbst oder als Anfrage an den Projektleiter; ab Projektleiter immer selbst
 ABSCHLUSS = {"selbst": "Inbetriebnahme selbst abschließen", "anfrage": "Abschluss der Inbetriebnahme beim Projektleiter anfragen"}
-# Eigene Fotos selbst löschen: Stunden nach dem Hochladen (0 = nie), je Rolle bzw. Konto (fotofrist); mit Recht „dateien“ jederzeit alle
+# Eigene Fotos und Dateien selbst löschen: Stunden nach dem Hochladen (0 = nie), je Rolle bzw. Konto (fotofrist); mit Recht „dateien“ jederzeit alle
 FOTOFRIST_STD = [0, 1, 4, 24, 72, 168]
 FOTOFRIST_VORGABE = 24
 # Im laufenden Auftrag Anhänge und Dokumente löschen (30.12.2026), je Rolle bzw. Konto (anhaenge); ohne Wert: alle mit dem Recht „dateien“, sonst eigene
@@ -655,7 +655,7 @@ def vorgaben_server(d):
 
 def offline_tage(ich=None):
     """Sperrfrist in Tagen: so lange nach dem letzten Kontakt mit dem Server arbeitet ein Gerät ohne Verbindung (0 = unbegrenzt).
-    Einstellbar unter Einstellungen › Geräte & Abgleich › Kopplung; sonst der Wert aus einstellungen.json. Ein Gerät kennt die Frist, die ihm der Server genannt hat.
+    Einstellbar unter Einstellungen › Geräte › Vorgaben; sonst der Wert aus einstellungen.json. Ein Gerät kennt die Frist, die ihm der Server genannt hat.
     ich = Konto (21.12.2026): eine Sperrfrist des Kontos bzw. seiner Rolle geht der allgemeinen Vorgabe vor."""
     if not cfg.get("geraet") and ich and ich.get("rolle"):
         k = _json(ich.get("rechte"), {}).get("sperrfrist")
@@ -1231,7 +1231,7 @@ def nicht_ausgeben(r):
 
 
 def abgelehnt_ablegen(d, rid, art, abgelehnt, dd, wer, erg):
-    """Abgelehnte Felder einer sonst übernommenen Änderung unter Einstellungen › Geräte & Abgleich › Konflikte aufheben (verworfen = Wert des Geräts,
+    """Abgelehnte Felder einer sonst übernommenen Änderung unter Einstellungen › Abgleich › Konflikte aufheben (verworfen = Wert des Geräts,
     behalten = Stand des Servers) und im Ergebnis nennen („abgelehnt“: [{feld, fehler}]), damit das Gerät es meldet. Erst nach dem
     Schreiben: wird die Änderung vorher noch abgelehnt, entsteht kein Konflikt zu einer Änderung, die es nicht gibt."""
     for k, v, _t in abgelehnt:
@@ -1371,7 +1371,7 @@ def abschluss_recht(ich):
 
 
 def fotofrist(ich):
-    """Stunden, in denen ein Konto eigene Fotos selbst löschen darf (Konto vor Rolle, 0 = nie)."""
+    """Stunden, in denen ein Konto eigene Fotos und Dateien selbst löschen darf (Konto vor Rolle, 0 = nie)."""
     k = _json(ich.get("rechte"), {}).get("fotofrist")
     return k if _foto_ok(k) else rollen_vorgabe(ich["rolle"])["fotofrist"]
 
@@ -1463,7 +1463,8 @@ def auftrag_zustaendig(d, ich, aid, nur_vorgaenge=False, ausser=None):
 
 
 # ---------------------------------------------------------------- Löschen im laufenden Auftrag, Papierkorb (30.12.2026, Regeln in lib/loeschen.py)
-ZU_TEXT = "Der Auftrag ist abgeschlossen. Anhänge und Dokumente lassen sich nicht mehr löschen."
+ZU_TEXT = "Der Auftrag ist abgeschlossen. Anhänge, Dokumente und Aufgaben lassen sich nicht mehr löschen."
+LOE_SAETZE = ("dokument", "aufgabe")      # Datensätze mit den Löschregeln des laufenden Auftrags; Dateien stehen in einer eigenen Tabelle
 
 
 def _satz(d, rid):
@@ -1482,18 +1483,18 @@ def loesch_stand(d, x):
     return LOE.stand(ort, auftrag_fertig_regel(d), lambda i: _phasen(d, i)), ort
 
 
-def foto_frei(ich, r):
-    """Eigenes Foto innerhalb der Frist (Fotofrist, Stunden nach dem Hochladen)."""
+def datei_frei(ich, r):
+    """Eigene Datei innerhalb der Frist (Fotofrist, Stunden nach dem Hochladen; seit 31.12.2026 nicht nur Fotos). Für die PDF eines Dokuments gilt das Recht am Dokument."""
     h = fotofrist(ich)
     try:
         alter = (datetime.datetime.now() - datetime.datetime.fromisoformat(str(r.get("zeit") or "")[:19])).total_seconds() / 3600
     except ValueError:
         return False
-    return bool(r.get("kat") == "Foto" and h and r.get("von") == ich["name"] and alter <= h)
+    return bool(h and r.get("von") == ich["name"] and alter <= h and (r.get("kat") == "Foto" or not str(r.get("bezug") or "").startswith("dokument:")))
 
 
 def loesch_urteil(d, ich, art, x, antrag=None):
-    """Was darf das Konto mit dieser Datei (art „datei“) bzw. diesem Dokument? → 'loeschen' | 'antrag' | 'zu' | ''."""
+    """Was darf das Konto mit dieser Datei (art „datei“), diesem Dokument bzw. dieser Aufgabe? → 'loeschen' | 'antrag' | 'zu' | ''."""
     st, ort = loesch_stand(d, x)
     dok = art == "dokument"
     eigen = x.get("von") == ich["name"] or (dok and x.get("ersteller") == ich["name"])
@@ -1501,7 +1502,7 @@ def loesch_urteil(d, ich, art, x, antrag=None):
         antrag = st == "laufend" and eigen and bool(antraege_offen(d, x["id"]))
     return LOE.urteil(stand=st, stufe=STUFE.get(ich["rolle"], 0), recht=anhaenge_recht(ich, dok), eigen=eigen, antrag=antrag,
                       pl=bool(st == "laufend" and ort[0] and _namen(ort[0].get("projektleiter")) & meine_namen(d, ich)),
-                      alt=darf_dok(ich, "dok_loeschen") if dok else darf_verw(ich, "dateien") or foto_frei(ich, x))
+                      alt=art == "aufgabe" or (darf_dok(ich, "dok_loeschen") if dok else darf_verw(ich, "dateien") or datei_frei(ich, x)))
 
 
 def antraege_offen(d, ziel=None, auftrag=None):
@@ -1534,9 +1535,9 @@ def loeschantrag_pruefen(d, ich, row, felder, weg):
         if alt.get("status") != "offen" or not felder:
             return {}            # inzwischen entschieden: nichts mehr zu ändern
     x = dict(alt, **felder)
-    if x.get("ziel_art") not in ("datei", "dokument") or not isinstance(x.get("ziel"), str) or not ID_OK.match(x["ziel"]):
+    if x.get("ziel_art") not in ("datei",) + LOE_SAETZE or not isinstance(x.get("ziel"), str) or not ID_OK.match(x["ziel"]):
         raise Fehler(400, "Löschantrag ohne gültiges Ziel.")
-    z = d.execute("SELECT * FROM dateien WHERE id=? AND weg=0", (x["ziel"],)).fetchone() if x["ziel_art"] == "datei" else d.execute("SELECT * FROM daten WHERE id=? AND art='dokument' AND weg=0", (x["ziel"],)).fetchone()
+    z = d.execute("SELECT * FROM dateien WHERE id=? AND weg=0", (x["ziel"],)).fetchone() if x["ziel_art"] == "datei" else d.execute("SELECT * FROM daten WHERE id=? AND art=? AND weg=0", (x["ziel"], x["ziel_art"])).fetchone()
     if z:
         z = dict(z) if x["ziel_art"] == "datei" else dict(_json(z["d"], {}), id=z["id"], anlage=z["anlage"])
         V = sicht(d, ich)
@@ -1557,7 +1558,7 @@ def loeschantrag_pruefen(d, ich, row, felder, weg):
         return {"status": "zurueckgezogen", "erledigt": jetzt()}
     if x["status"] == "abgelehnt" and (not z or loesch_urteil(d, ich, x["ziel_art"], z, antrag=True) == "loeschen"):
         return {"status": "abgelehnt", "durch": ich["name"], "erledigt": jetzt(), "antwort": str(x.get("antwort") or "")[:500]}
-    raise Fehler(403, "Über diesen Antrag entscheidet der Projektleiter oder wer den Anhang hochgeladen hat.")
+    raise Fehler(403, "Über diesen Antrag entscheidet der Projektleiter oder wer den Eintrag hochgeladen bzw. angelegt hat.")
 
 
 def nach_dokument_weg(d, ich, x, wer):
@@ -1570,12 +1571,82 @@ def nach_dokument_weg(d, ich, x, wer):
     antraege_schliessen(d, "angenommen", wer, ziel=x["id"])
 
 
-def datei_weg(d, r, wer):
-    d.execute("UPDATE dateien SET weg=1, weg_am=?, meta=? WHERE id=?", (jetzt(), json.dumps(dict(_json(r["meta"], {}), geloeschtVon=wer), ensure_ascii=False), r["id"]))
+def datei_weg(d, r, wer, mit=""):
+    """Datei in den Papierkorb. mit = Kennung des Plans oder Lieferscheins, mit dem sie geht (steht dann nicht eigens im Papierkorb)."""
+    d.execute("UPDATE dateien SET weg=1, weg_am=?, meta=? WHERE id=?", (jetzt(), json.dumps(dict(_json(r["meta"], {}), geloeschtVon=wer, **({"geloeschtMit": mit} if mit else {})), ensure_ascii=False), r["id"]))
+    verweis_nachfuehren(d, r, True)
 
 
 def datei_zurueck(d, r):
-    d.execute("UPDATE dateien SET weg=0, weg_am=NULL, meta=? WHERE id=?", (json.dumps({k: v for k, v in _json(r["meta"], {}).items() if k != "geloeschtVon"}, ensure_ascii=False), r["id"]))
+    d.execute("UPDATE dateien SET weg=0, weg_am=NULL, meta=? WHERE id=?", (json.dumps({k: v for k, v in _json(r["meta"], {}).items() if k not in ("geloeschtVon", "geloeschtMit")}, ensure_ascii=False), r["id"]))
+    verweis_nachfuehren(d, r, False)
+
+
+# ---- Löschen nachgerüstet (31.12.2026, docs/superpowers/specs/2026-12-31-loeschen-nachruesten-design.md).
+# Was mitgeht, bestimmt nur der Server; Geräte bekommen es mit dem Abgleich. Lehnt er die Löschung ab, ist am Gerät nichts verloren.
+MIT = '%"geloeschtMit":%'           # Mitgelöschtes erkennen (im Text eines Eintrags stünde \" statt ")
+PLANSTAND_ABGELEGT = "Unter Dokumente abgelegt"     # von Hand abgelegter Planstand (planAblegen in planeditor.js): löschbar, die Stände aus einem Abschluss nicht
+
+
+def verweis_nachfuehren(d, r, weg):
+    """Foto am Mangel, Beleg am Lieferschein: der Eintrag nennt eine gelöschte Datei nicht mehr und eine zurückgeholte wieder."""
+    art, _, rid = str(r["bezug"] or "").partition(":")
+    if cfg.get("geraet") or art not in ("mangel", "lieferschein"):
+        return
+    z = d.execute("SELECT d FROM daten WHERE id=? AND art=? AND weg=0", (rid, art)).fetchone()
+    if not z:
+        return
+    x, fid = _json(z["d"], {}), r["id"]
+    if art == "mangel":
+        L = x.get("fotos") if isinstance(x.get("fotos"), list) else []
+        neu = [f for f in L if f != fid] + ([] if weg else [fid])
+        if weg and fid in L or not weg and fid not in L:
+            felder_vom_server(d, rid, {"fotos": neu})
+    elif weg and x.get("datei") == fid or not weg and not x.get("datei"):
+        felder_vom_server(d, rid, {"datei": "" if weg else fid})
+
+
+def plan_der_seite(d, fid, ausser=""):
+    """Plan oder Planstand, der diese Datei als Seite nutzt → dict mit id oder None."""
+    for r in d.execute("SELECT id,d FROM daten WHERE art='plan' AND weg=0 AND id<>? AND d LIKE ?", (ausser, "%" + fid + "%")):
+        x = _json(r["d"], {})
+        if fid in (x.get("seiten") or []):
+            return dict(x, id=r["id"])
+    return None
+
+
+def mitgehen(d, art, rid, x, wer):
+    """Plan bzw. Lieferschein gelöscht: Seiten und Marker bzw. Beleg gehen mit. Seiten, die noch ein Planstand nutzt, bleiben."""
+    if cfg.get("geraet"):
+        return
+    if art == "plan":
+        F = [f for f in x.get("seiten") or [] if isinstance(f, str) and not plan_der_seite(d, f, rid)]
+        for m in d.execute("SELECT id,d FROM daten WHERE art='marker' AND weg=0 AND d LIKE ?", ("%" + rid + "%",)).fetchall():
+            y = _json(m["d"], {})
+            if y.get("plan") == rid:
+                felder_vom_server(d, m["id"], {"geloeschtMit": rid})
+                d.execute("UPDATE daten SET weg=1, von=?, zeit=? WHERE id=?", (wer, jetzt(), m["id"]))
+    else:
+        F = [r["id"] for r in d.execute("SELECT id FROM dateien WHERE bezug=?", ("lieferschein:" + rid,))]
+    for f in F:
+        r = d.execute("SELECT * FROM dateien WHERE id=? AND weg=0", (f,)).fetchone()
+        if r:
+            datei_weg(d, r, wer, rid)
+
+
+def mitkommen(d, art, rid):
+    """Plan bzw. Lieferschein wiederhergestellt: was mitging, kommt zurück; beim Plan auch Seiten, die inzwischen mit einem Planstand gingen."""
+    if cfg.get("geraet") or art not in ("plan", "lieferschein"):
+        return
+    z = d.execute("SELECT d FROM daten WHERE id=?", (rid,)).fetchone()
+    S_ = (_json(z["d"], {}).get("seiten") or []) if z and art == "plan" else []
+    for r in d.execute("SELECT * FROM dateien WHERE weg=1 AND meta LIKE ?", (MIT,)).fetchall():
+        if _json(r["meta"], {}).get("geloeschtMit") == rid or r["id"] in S_:
+            datei_zurueck(d, r)
+    for m in d.execute("SELECT id,d FROM daten WHERE art='marker' AND weg=1 AND d LIKE ?", (MIT,)).fetchall() if art == "plan" else []:
+        x = _json(m["d"], {})
+        if x.pop("geloeschtMit", None) == rid:
+            d.execute("UPDATE daten SET d=?, weg=0, v=?, zeit=? WHERE id=?", (json.dumps(x, ensure_ascii=False), naechste_seq(d), jetzt(), m["id"]))
 
 
 def protokolle_fehlen(d, aid, au):
@@ -1583,7 +1654,9 @@ def protokolle_fehlen(d, aid, au):
         return []
     P = {r["id"] for r in d.execute("SELECT id,d FROM daten WHERE art IN ('einsatz','pruefung') AND weg=0") if _json(r["d"], {}).get("auftrag") == aid}
     D = [_json(r["d"], {}) for r in d.execute("SELECT d FROM daten WHERE art='dokument' AND weg=0")]
-    return LOE.fehlende_protokolle(au, [x for x in D if x.get("auftrag") == aid or LOE.schritt_von(x) in P])
+    fehlt = LOE.fehlende_protokolle(au, [x for x in D if x.get("auftrag") == aid or LOE.schritt_von(x) in P])
+    weg = {r["id"] for r in d.execute("SELECT id FROM daten WHERE art IN ('einsatz','pruefung') AND weg=1")}      # Schritt gelöscht: sein Protokoll wird nicht mehr verlangt
+    return [x for x in fehlt if x.get("schritt") not in weg]
 
 
 def papierkorb_tage(d):
@@ -1620,18 +1693,23 @@ def papierkorb_liste(d, ich, auftrag=""):
         except ValueError:
             bis = ""
         L.append({"art": art, "id": x["id"], "name": name, "kat": kat, "anlage": x.get("anlage") or "", "auftrag": (au or {}).get("id", ""), "nummer": (au or {}).get("nummer", ""), "am": am, "von": von, "bis": bis,
-                  "darf": zurueck_darf(d, ich, art, x, von) if art in ("datei", "dokument") else satz_zurueck_darf(ich, art), "artname": AR.ART_NAMEN.get(art, art), "frei": AR.klasse(art, x) == "andere"})
+                  "darf": zurueck_darf(d, ich, art, x, von) if art in ("datei",) + LOE_SAETZE else satz_zurueck_darf(ich, art), "artname": AR.ART_NAMEN.get(art, art), "frei": AR.klasse(art, x) == "andere"})
     for r in d.execute("SELECT * FROM dateien WHERE weg=1 AND weg_am IS NOT NULL"):
         b = str(r["bezug"] or "")
-        if sichtbar(r["anlage"]) and not b.startswith("vorlage:") and not (b.startswith("dokument:") and b[9:] in weg_dok):
+        if sichtbar(r["anlage"]) and not b.startswith("vorlage:") and not (b.startswith("dokument:") and b[9:] in weg_dok) and not _json(r["meta"], {}).get("geloeschtMit"):
             dazu("datei", dict(r), r["name"], r["kat"], _json(r["meta"], {}).get("geloeschtVon") or "", str(r["weg_am"]))
     for r in weg_dok.values():
         x = _json(r["d"], {})
         g = x.get("geloescht") or {}
         if x and sichtbar(r["anlage"]):
             dazu("dokument", dict(x, id=r["id"], anlage=r["anlage"]), x.get("titel") or "Dokument", x.get("art") or "", g.get("von") or r["von"] or "", str(g.get("zeit") or r["zeit"] or ""))
+    for r in d.execute("SELECT * FROM daten WHERE art='aufgabe' AND weg=1 AND d<>'{}'"):
+        if sichtbar(r["anlage"]):
+            x = _json(r["d"], {})
+            g = x.get("geloescht") or {}
+            dazu("aufgabe", dict(x, id=r["id"], anlage=r["anlage"]), x.get("titel") or "Aufgabe", "", g.get("von") or r["von"] or "", str(g.get("zeit") or r["zeit"] or ""))
     if not auftrag and not cfg.get("geraet"):
-        for r in d.execute("SELECT * FROM daten WHERE weg=1 AND d<>'{}' AND art NOT IN ('dokument','einstellung','eigennotiz','loeschantrag')"):
+        for r in d.execute("SELECT * FROM daten WHERE weg=1 AND d<>'{}' AND art NOT IN ('dokument','aufgabe','einstellung','eigennotiz','loeschantrag') AND NOT (art='marker' AND d LIKE ?)", (MIT,)):
             if V is None or (r["anlage"] and r["anlage"] in V):
                 x = _json(r["d"], {})
                 dazu(r["art"], dict(x, id=r["id"], anlage=r["anlage"]), AR.titel(r["art"], x), "", r["von"] or "", str(r["zeit"] or ""))
@@ -2374,7 +2452,7 @@ def abschluss_als_revision(d, art, rid, alt, felder, ich, wer, roh=None):
 # ---------------------------------------------------------------- Serverprotokoll: was von den Datensätzen hineingehört (30.12.2026)
 RECHTE_NAMEN = {"kunden": "Kunden", "anlagen": "Anlagen", "typen": "Anlagentypen", "hersteller": "Hersteller", "zugewiesen": "Nur zugewiesene Anlagen", "taetig": "Tätigkeiten",
                 "selbst": "Ohne Zuweisung beginnen", "taetigHer": "Tätigkeiten je Hersteller", "stamm": "Stammdaten", "dok": "Dokumente", "verw": "Verwaltung",
-                "abmelden": "Automatisch abmelden (Minuten)", "sperrfrist": "Sperrfrist (Tage)", "termine": "Termine planen", "fotofrist": "Eigene Fotos löschen (Stunden)"}
+                "abmelden": "Automatisch abmelden (Minuten)", "sperrfrist": "Sperrfrist (Tage)", "termine": "Termine planen", "fotofrist": "Eigene Dateien löschen (Stunden)"}
 RECHTE_VORGABE = {"taetig", "selbst", "stamm", "dok", "verw", "abmelden", "sperrfrist", "termine", "fotofrist", "zugewiesen"}      # ohne eigenen Wert gilt die Vorgabe der Rolle
 RECHTE_TEXT = {"taetig": TAETIGKEITEN, "selbst": TAETIGKEITEN, "stamm": dict(STAMM_RECHTE, **STAMM_ZUSATZ), "dok": DOK_RECHT_NAMEN, "verw": VERW_RECHTE}
 EINST_NAMEN = {"vorgaben": "Vorgaben", "listen": "Auswahllisten", "katalog": "Anlagentypen", "checklisten": "Checklisten & TAB", "importvorlagen": "Import-Begriffe",
@@ -2514,6 +2592,10 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
     felder, abgelehnt = felder_trennen(art, felder, _json(row["d"], {}) if row and art == "person" else None)
     if abgelehnt:
         aend = dict(aend, felder=felder)     # ein gekoppeltes Gerät reicht nur die übernommenen Felder weiter
+    if art == "aufgabe":
+        felder = {k: v for k, v in felder.items() if k != "geloescht" and (k != "von" or not row or umzug)}      # Ersteller und Löschvermerk setzt der Server
+        if not row and not umzug:
+            felder["von"] = ich["name"]
     if art == "aufgabe" and not weg:
         aufgabe_pruefen(d, {**(_json(row["d"], {}) if row else {}), **felder})
     if art == "objekt" and not weg and felder.get("kunde"):
@@ -2543,6 +2625,10 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             u = loesch_urteil(d, ich, "dokument", dict(_json(row["d"], {}), id=rid)) if row else ""
             if u != "loeschen":
                 raise Fehler(403, ZU_TEXT if u == "zu" else "Das Dokument hat jemand anders erstellt. Du kannst die Löschung beantragen." if u == "antrag" else "Dokumente löschen ist für dich nicht freigegeben.")
+    elif weg and art == "aufgabe" and row and not row["weg"] and stufe >= schreib:      # 30.12.2026: eigene direkt, fremde auf Antrag, nach dem Abschluss keine
+        u = loesch_urteil(d, ich, "aufgabe", dict(_json(row["d"], {}), id=rid))
+        if u != "loeschen":
+            raise Fehler(403, ZU_TEXT if u == "zu" else "Die Aufgabe hat jemand anders angelegt. Du kannst die Löschung beantragen." if u == "antrag" else "Im Auftrag löschen ist für dich nicht freigegeben.")
     elif stufe < schreib or (weg and stufe < noetig):
         raise Fehler(403, "Dafür fehlt die Berechtigung (Rolle %s)." % ich["rolle"] if stufe < 1 or (99 not in (schreib, noetig if weg else 0)) else "Dafür fehlt dir das Recht (Einstellungen › Benutzer & Rechte › Rechte).")
     if art in STAMM_RECHTE and not darf_stamm(ich, art):
@@ -2553,8 +2639,12 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
         stammvorschlag_pruefen(d, ich, row, felder, weg, sicht(d, ich))
     if art == "loeschantrag":
         felder = loeschantrag_pruefen(d, ich, row, felder, weg)
-    if art == "plan" and weg and row and loesch_stand(d, dict(_json(row["d"], {}), id=rid))[0] == "zu":
-        raise Fehler(403, ZU_TEXT)
+    if art in ("plan", "lieferschein") and weg and row and not row["weg"]:
+        x = dict(_json(row["d"], {}), id=rid)
+        if loesch_stand(d, x)[0] == "zu":
+            raise Fehler(403, ZU_TEXT)
+        if x.get("kopieVon") and x.get("grund") != PLANSTAND_ABGELEGT:
+            raise Fehler(403, "Der Planstand gehört zu einem Abschluss und bleibt.")
     if art == "dokument" and row and not weg and any(k in felder and _json(row["d"], {}).get(k) and felder[k] != _json(row["d"], {})[k] for k in ("auftrag", "vorgang", "pruefung")) \
             and loesch_stand(d, dict(_json(row["d"], {}), id=rid))[0] == "zu":
         raise Fehler(403, "Der Auftrag ist abgeschlossen. Das Dokument bleibt bei ihm.")
@@ -2608,7 +2698,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
                 raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")
         elif ziel and ziel not in V and not ((nur_vo or art == "termin") and sichtbar_mehrfach(row, V)):
             # K2.3: die Änderung geht nicht verloren (z. B. Anlage inzwischen gelöscht oder nicht mehr zugewiesen) – der Aufrufer legt die Felder
-            # unter Einstellungen › Geräte & Abgleich › Konflikte ab; sichtbar nur für Konten mit Sicht auf diese Anlage
+            # unter Einstellungen › Abgleich › Konflikte ab; sichtbar nur für Konten mit Sicht auf diese Anlage
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.", {"ablegen": True} if felder and not weg else None)
         if art == "auftrag" and not nur_vo and not auftrag_anlagen(json.loads(row["d"])) <= V:
             raise Fehler(403, "Der Auftrag umfasst eine Anlage, die für dich nicht freigegeben ist.")
@@ -2620,8 +2710,8 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             z = str(row["zeit"] or "")[:10]
             datum = ".".join(reversed(z.split("-"))) if z else "?"
             raise Fehler(409, "Dieser Eintrag wurde inzwischen gelöscht (am %s von %s). Deine Änderung wurde nicht übernommen; "
-                              "sie ist unter Einstellungen › Geräte & Abgleich › Konflikte aufgehoben." % (datum, row["von"] or "?"), {"ablegen": True, "geloescht": True})
-        if art == "dokument":
+                              "sie ist unter Einstellungen › Abgleich › Konflikte aufgehoben." % (datum, row["von"] or "?"), {"ablegen": True, "geloescht": True})
+        if art in LOE_SAETZE:
             x = _json(row["d"], {})
             if not zurueck_darf(d, ich, art, dict(x, id=rid), (x.get("geloescht") or {}).get("von") or row["von"]):
                 raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.", {"ablegen": True})
@@ -2752,7 +2842,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             nach_schluss = False
     else:
         nach_schluss = art == "auftrag" and bool(felder.get("archiv")) and not weg
-    if art == "dokument" and weg and row and not row["weg"]:
+    if art in LOE_SAETZE and weg and row and not row["weg"]:
         felder = dict(felder, geloescht={"von": ich["name"], "zeit": jetzt()})
         vom_server.add("geloescht")
     seq = naechste_seq(d)
@@ -2795,6 +2885,12 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
                   (rid, art, json.dumps(dd, ensure_ascii=False), seq, json.dumps(fv), 1 if weg else 0, anlage, wer, jetzt()))
     if art == "dokument" and weg and row and not row["weg"]:
         nach_dokument_weg(d, ich, dict(dd, id=rid), ich["name"])
+    if art == "aufgabe" and weg and row and not row["weg"]:
+        antraege_schliessen(d, "angenommen", ich["name"], ziel=rid)
+    if art in ("plan", "lieferschein") and weg and row and not row["weg"]:
+        mitgehen(d, art, rid, dd, ich["name"])
+    if wieder:
+        mitkommen(d, art, rid)
     if art == "dokument" and wieder:
         for r in d.execute("SELECT * FROM dateien WHERE bezug=? AND weg=1 AND weg_am IS NOT NULL ORDER BY zeit DESC LIMIT 1", ("dokument:" + rid,)).fetchall():
             datei_zurueck(d, r)
@@ -2834,22 +2930,184 @@ def import_geloescht(n):
     return ["1 Eintrag ist hier gelöscht und wurde nicht wiederhergestellt." if n == 1 else "%d Einträge sind hier gelöscht und wurden nicht wiederhergestellt." % n]
 
 
-def konflikt_ablegen(d, a, e, von, ohne_datensatz=False):
+NEU_FELD = "_neu"       # Konflikt „neuer Eintrag“: verworfen = alle Felder, behalten = Grund der Ablehnung
+DATEI_FELD = "_datei"   # Konflikt „neue Datei“: verworfen = Angaben, behalten = Grund; der Inhalt liegt schon an seinem Platz (datei_pfad), ohne Zeile in „dateien“
+AUFHEBEN_MAX = 1024 ** 3      # so viele Bytes abgelehnter Dateien hebt der Server je Absender auf; was darüber liegt, bleibt am Gerät
+
+
+def datei_aufheben(d, nid, x, inhalt, wer, von, grund):
+    """Datei, zu der die Berechtigung fehlt, unter Konflikte aufheben statt verwerfen (31.12.2026). x = {anlage, name, kat, bezug, meta}. → aufgehoben?"""
+    if d.execute("SELECT 1 FROM dateien WHERE id=?", (nid,)).fetchone() or AD.bekannt(d, "datei", nid):
+        return True          # inzwischen übernommen
+    z = d.execute("SELECT von FROM konflikte WHERE datensatz=? AND feld=?", (nid, DATEI_FELD)).fetchone()
+    if z:
+        return z["von"] == von          # erneut gesendet; eine fremde Kennung überschreibt nichts
+    if len(inhalt) + sum(int(_json(r["verworfen"], {}).get("groesse") or 0) for r in d.execute("SELECT verworfen FROM konflikte WHERE feld=? AND von=?", (DATEI_FELD, von))) > AUFHEBEN_MAX:
+        return False
+    datei_schreiben(datei_pfad(nid), inhalt)
+    d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
+              (nid, "datei", DATEI_FELD, json.dumps(dict(x, groesse=len(inhalt), wer=wer), ensure_ascii=False), json.dumps(grund, ensure_ascii=False), von, jetzt()))
+    return True
+
+
+def aufgehobene_dateien_entfernen(d, grenze):
+    """Erledigte Konflikte „neue Datei“, deren Frist um ist: Inhalt entfernen, wenn die Datei nicht übernommen wurde."""
+    for r in d.execute("SELECT datensatz FROM konflikte WHERE feld=? AND erledigt=1 AND erledigt_am<?", (DATEI_FELD, grenze)).fetchall():
+        if ID_OK.match(r["datensatz"]) and not d.execute("SELECT 1 FROM dateien WHERE id=?", (r["datensatz"],)).fetchone() and not AD.bekannt(d, "datei", r["datensatz"]):
+            try:
+                os.remove(datei_pfad(r["datensatz"]))
+            except FileNotFoundError:
+                pass
+            except OSError:
+                log.exception("Aufgehobene Datei ließ sich nicht entfernen")
+
+
+def datei_anlegen(d, nid, x, inhalt, wer):
+    """Datei prüfen und ablegen (Hochladen, Übernehmen aus Konflikte). x = {anlage, name, kat, bezug, meta} → Größe vor und nach dem Verkleinern oder {}"""
+    name, bezug, meta = x["name"], x["bezug"], x["meta"]
+    endung = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if bezug == "vorlage:logo" and (len(inhalt) > 512 * 1024 or (endung == "svg" and re.search(rb"<script|\son\w+\s*=", inhalt, re.I))):
+        raise Fehler(422, "Das Firmenlogo muss eine PNG- oder SVG-Datei bis 512 KB ohne Skripte sein.")
+    plan = {}
+    if meta.get("nurPdf") and inhalt[:5] != b"%PDF-":      # Pläne: nur PDF (geprüft am Dateianfang, nicht an der Endung)
+        raise Fehler(422, "„%s“ ist keine PDF-Datei. Pläne werden nur als PDF angenommen." % name)
+    if meta.get("klein") and inhalt[:5] == b"%PDF-":
+        import pdfwandler
+        kleiner = pdfwandler.pdf_verkleinern(inhalt)
+        plan = {"vorher": len(inhalt), "nachher": len(kleiner) if kleiner else len(inhalt)}
+        if kleiner:
+            inhalt = kleiner
+    datei_schreiben(datei_pfad(nid), inhalt)
+    K.zustand["dateien"] = True
+    kat = x["kat"] if x["kat"] in KATEGORIEN else "Sonstiges"
+    meta = {k: str(v)[:300] if not isinstance(v, bool) else v for k, v in meta.items() if k in DATEI_META}
+    meta.update(plan)
+    anlage = x["anlage"][:64]
+    d.execute("INSERT INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit,meta) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+              (nid, anlage, name, endung, kat, bezug[:120], len(inhalt), hashlib.sha256(inhalt).hexdigest(), wer, jetzt(), json.dumps(meta, ensure_ascii=False)))
+    if meta.get("ersetzt") and ID_OK.match(meta["ersetzt"]):   # neue Version: die bisherige gilt nicht mehr, bleibt aber erhalten
+        alt = d.execute("SELECT meta FROM dateien WHERE id=? AND anlage=?", (meta["ersetzt"], anlage)).fetchone()
+        if alt:
+            am = _json(alt["meta"], {})
+            am.update(gueltig=False, ersetztDurch=nid)
+            d.execute("UPDATE dateien SET meta=? WHERE id=?", (json.dumps(am, ensure_ascii=False), meta["ersetzt"]))
+    return plan
+
+
+def neuen_ablegen(d, a, e, von):
+    """Neuen Eintrag, den der Server als Ganzes ablehnt, vollständig unter Konflikte aufheben (30.12.2026): eine Zeile je Eintrag und Absender,
+    erneut Gesendetes ergänzt sie. Ein gekoppeltes Gerät reicht ihn stattdessen an den Server weiter, dort sieht ihn der Projektleiter. → aufgehoben?"""
+    if not (isinstance(a, dict) and isinstance(a.get("felder"), dict) and isinstance(a.get("id"), str) and ID_OK.match(a["id"])) or a.get("weg"):
+        return False
+    art = a.get("art")
+    if art not in ARTEN or art == "loeschantrag" or d.execute("SELECT 1 FROM daten WHERE id=?", (a["id"],)).fetchone():
+        return False
+    felder = {k: v for k, v in a["felder"].items() if FELD_OK.match(str(k)) and k not in REV_FELDER}
+    if not felder:
+        return False
+    try:
+        json.dumps(felder)
+    except RecursionError:      # zu tief geschachtelt: sonst scheiterte das ganze Paket
+        return False
+    if cfg.get("geraet") and K.nachreichen(d, dict(a, felder=felder)):
+        return True
+    grund = json.dumps(e.text, ensure_ascii=False)
+    r = d.execute("SELECT id,verworfen FROM konflikte WHERE datensatz=? AND art=? AND feld=? AND von=? AND erledigt=0", (a["id"], art, NEU_FELD, von)).fetchone()
+    if r:
+        d.execute("UPDATE konflikte SET verworfen=?, behalten=?, zeit=? WHERE id=?",
+                  (json.dumps(dict(_json(r["verworfen"], {}), **felder), ensure_ascii=False), grund, jetzt(), r["id"]))
+    else:
+        d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
+                  (a["id"], art, NEU_FELD, json.dumps(felder, ensure_ascii=False), grund, von, jetzt()))
+    return True
+
+
+def neuen_uebernehmen(d, z, ich):
+    """Aufgehobenen neuen Eintrag anlegen, mit den Rechten des Übernehmenden. z = Zeile aus konflikte. Gibt es ihn inzwischen, kommen nur Felder dazu,
+    die ihm fehlen. Zeilen von vor dem 30.12.2026 tragen je Feld einen Konflikt: sie gehören zusammen. Läuft in der Transaktion des Aufrufers."""
+    rows = d.execute("SELECT * FROM konflikte WHERE datensatz=? AND art=? AND erledigt=0 ORDER BY id", (z["datensatz"], z["art"])).fetchall()
+    row = d.execute("SELECT d,v,weg FROM daten WHERE id=?", (z["datensatz"],)).fetchone()
+    if row and row["weg"]:
+        raise Fehler(409, "Dieser Eintrag wurde inzwischen gelöscht.")
+    if row:
+        rows = [r for r in rows if r["feld"] == NEU_FELD]
+    felder = {}
+    for r in rows:
+        try:
+            w = json.loads(r["verworfen"])
+        except (TypeError, ValueError):      # frühere Zeilen sind bei 200 000 Zeichen gekürzt
+            continue
+        if r["feld"] == NEU_FELD:
+            felder.update(w)
+        elif r["feld"] != "weg":
+            felder[r["feld"]] = w
+    vorhanden = _json(row["d"], {}) if row else {}
+    felder = {k: v for k, v in felder.items() if k not in vorhanden}
+    for k in VERWEIS_FELDER:
+        b = felder.get(k)
+        if isinstance(b, str) and b and not d.execute("SELECT 1 FROM daten WHERE id=?", (b,)).fetchone():
+            o = d.execute("SELECT art FROM konflikte WHERE datensatz=? AND erledigt=0", (b,)).fetchone()
+            if o:
+                raise Fehler(409, "Bitte zuerst übernehmen, wozu dieser Eintrag gehört (%s, steht ebenfalls unter Konflikte)." % AR.ART_NAMEN.get(o["art"], o["art"]))
+    if not row and not felder:
+        raise Fehler(409, "Der aufgehobene Eintrag ist nicht lesbar.")
+    if felder:
+        zusammenfuehren(d, ich["name"], {"id": z["datensatz"], "art": z["art"], "basis": row["v"] if row else 0, "felder": felder}, ich)
+    for r in rows:
+        d.execute("UPDATE konflikte SET erledigt=1 WHERE id=?", (r["id"],))
+        if not cfg.get("geraet"):
+            d.execute("UPDATE konflikte SET erledigt_am=? WHERE id=?", (jetzt(), r["id"]))
+
+
+def neuer_sichtbar(z, V):
+    """Aufgehobener neuer Eintrag bei eingeschränkter Sicht: nur mit einer Anlage, und alle Anlagen müssen freigegeben sein."""
+    f = _json(z["verworfen"], {}) if z["feld"] in (NEU_FELD, DATEI_FELD) else {}
+    try:
+        an = auftrag_anlagen(f)
+    except TypeError:
+        return False
+    return z["art"] not in ("anlage", "objekt", "kunde") and bool(an) and an <= V
+
+
+def aenderung_aufheben(d, a, e, von):
+    """Abgelehnte Änderung an einem vorhandenen Eintrag aufheben, die sonst nur gemeldet würde (31.12.2026). Klärungsfälle und Löschanträge nicht: dort zählt
+    allein der Stand des Servers. Ein gekoppeltes Gerät legt sie dem Server vor. → aufgehoben?"""
+    if not isinstance(a, dict) or a.get("weg") or not a.get("felder") or e.code not in (400, 403, 409, 422) or a.get("art") in ("klaerung", "loeschantrag") or e.extra.get("geloescht"):
+        return False      # geloescht: endgültig Gelöschtes oder Archiviertes bekommt keinen Inhalt zurück
+    if cfg.get("geraet") and isinstance(a["felder"], dict) and isinstance(a.get("id"), str) and a.get("art") in ARTEN and all(FELD_OK.match(str(k)) for k in a["felder"]):
+        try:
+            if K.nachreichen(d, a):
+                return True
+        except RecursionError:
+            return False
+    return konflikt_ablegen(d, a, e, ("%s (nicht übernommen: %s)" % (von, e.text))[:300])
+
+
+def konflikt_ablegen(d, a, e, von):
     """Felder einer abgelehnten Änderung als Konflikt aufheben (verworfen = Wert des Geräts, behalten = Stand des Servers), damit nichts verloren geht.
-    Ohne gespeicherten Datensatz nur mit ohne_datensatz (gekoppeltes Gerät). e = der Fehler (nur zur Nachvollziehbarkeit im Aufruf)."""
+    Neue Einträge (noch kein Datensatz am Server): neuen_ablegen. e = der Fehler (nur zur Nachvollziehbarkeit im Aufruf). → steht die Eingabe unter Konflikte?"""
     if not (isinstance(a, dict) and isinstance(a.get("felder"), dict) and isinstance(a.get("id"), str) and ID_OK.match(a["id"])):
-        return
+        return False
     alt = d.execute("SELECT art,d FROM daten WHERE id=?", (a["id"],)).fetchone()
     if a.get("art") == "eigennotiz" or (alt and alt["art"] == "eigennotiz"):
-        return      # Teststand mit Notizen „nur für mich“: die Konflikte sieht der Projektleiter
-    if not alt and not ohne_datensatz:
-        return
-    dd = _json(alt["d"], {}) if alt else {}
+        return False      # Teststand mit Notizen „nur für mich“: die Konflikte sieht der Projektleiter
+    if not alt or alt["art"] != a.get("art"):
+        return False
+    da = False
+    dd = _json(alt["d"], {})
     felder = dict(a["felder"], **({"weg": True} if a.get("weg") else {}))
-    for k, v in list(felder.items())[:200]:
-        if FELD_OK.match(str(k)) and k not in REV_FELDER and k not in ("protokoll", "protokoll_neu") and dd.get(k) != v:
+    for k, v in list(felder.items())[:5000]:
+        if FELD_OK.match(str(k)) and k not in REV_FELDER and k not in AB_FELDER and k not in ("protokoll", "protokoll_neu") and dd.get(k) != v:
+            try:
+                w = json.dumps(v, ensure_ascii=False)          # ungekürzt: gekürzt ließe es sich nicht mehr übernehmen
+            except RecursionError:
+                continue
+            da = True
+            if d.execute("SELECT 1 FROM konflikte WHERE datensatz=? AND feld=? AND erledigt=0 AND von=? AND verworfen=?", (a["id"], k, von, w)).fetchone():
+                continue
             d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
-                      (a["id"], a.get("art"), k, json.dumps(v, ensure_ascii=False)[:200000], json.dumps(dd.get(k), ensure_ascii=False)[:200000], von, jetzt()))
+                      (a["id"], a.get("art"), k, w, json.dumps(dd.get(k), ensure_ascii=False), von, jetzt()))
+    return da
 
 
 class Fehler(Exception):
@@ -3943,7 +4201,7 @@ class Handler(BaseHTTPRequestHandler):
         if a == "dokument" and len(teile) > 1 and teile[1] == "pdf" and m == "POST":
             return self.dokument_pdf(q, ich)
         if a == "konflikte":
-            return self.konflikte(m, teile[1] if len(teile) > 1 else "", ich, q)
+            return self.konflikte(m, teile[1] if len(teile) > 1 else "", ich, q, teile[2] if len(teile) > 2 else "")
         if a == "sicherung":
             self.darf_recht(ich, "sicherung")
             if m == "GET" and teile[1:] == ["hinweis"]:        # für „Mein Bereich“: nur, was ein Eingreifen braucht
@@ -4182,7 +4440,7 @@ class Handler(BaseHTTPRequestHandler):
         g = d.execute("SELECT id,name FROM benutzer WHERE id=?", (K.m_hol("hub_gebunden"),)).fetchone()
         r = d.execute("SELECT * FROM benutzer WHERE login=?", (login,)).fetchone()
         if r and g and r["id"] != g["id"]:
-            raise Fehler(403, "Dieses Gerät ist an das Konto von %s gebunden. Ein anderes Konto ordnet der Administrator am Server zu (Einstellungen › Geräte & Abgleich › Kopplung)." % g["name"])
+            raise Fehler(403, "Dieses Gerät ist an das Konto von %s gebunden. Ein anderes Konto ordnet der Administrator am Server zu (Einstellungen › Geräte › Kopplung)." % g["name"])
         try:
             if not r or not r["aktiv"]:
                 raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
@@ -4314,7 +4572,12 @@ class Handler(BaseHTTPRequestHandler):
                         for u in uids:
                             d.execute("INSERT OR IGNORE INTO hub_uid(uid,zeit) VALUES(?,?)", (u, time.time()))
                     except Fehler as e:
-                        fehler.append({"id": a.get("id") if isinstance(a, dict) else None, "code": e.code, "fehler": e.text}); abgel.append(a)
+                        ab = {"id": a.get("id") if isinstance(a, dict) else None, "code": e.code, "fehler": e.text}
+                        fehler.append(ab); abgel.append(a)
+                        von_g = self.absender(ich)
+                        if neuen_ablegen(d, a, e, von_g):
+                            ab["aufgehoben"] = True      # neuer Eintrag (30.12.2026): das Gerät nennt, wo er liegt
+                            continue
                         # Revision und Abgleich: Hat ein Gerät an einem Protokoll weitergearbeitet, das am Server inzwischen abgeschlossen ist
                         # (oder umgekehrt), bleibt der Stand des Servers; die Fassung des Geräts wird als Konflikt aufgehoben statt verworfen.
                         # Seit 1.5.2 gilt das für jede abgelehnte Änderung eines gekoppelten Geräts (z. B. Rechte inzwischen geändert): nichts geht verloren.
@@ -4322,8 +4585,12 @@ class Handler(BaseHTTPRequestHandler):
                         protokoll_konflikt = e.code == 409 and isinstance(a, dict) and a.get("art") in ("pruefung", "einsatz")
                         vom_hub = bool(ich.get("hub")) and e.code in (403, 409, 422)      # eigener Name: „geraet“ ist der Umfang des sendenden Geräts (gilt für das ganze Paket)
                         if protokoll_konflikt or vom_hub or e.extra.get("ablegen"):
-                            von = ich["name"] if not vom_hub else ("%s · %s (nicht übernommen: %s)" % (ich["name"], ich.get("hub_name") or "Gerät", e.text))[:300]
-                            konflikt_ablegen(d, a, e, von, ohne_datensatz=vom_hub)
+                            von = ich["name"] if not vom_hub and e.extra.get("geloescht") else ("%s (nicht übernommen: %s)" % (von_g, e.text))[:300]
+                            da = konflikt_ablegen(d, a, e, von)
+                        else:
+                            da = aenderung_aufheben(d, a, e, von_g)
+                        if da and not e.extra.get("geloescht") and not a.get("weg"):       # beim gelöschten Eintrag nennt schon der Fehlertext den Ort
+                            ab["aufgehoben"] = "aenderung"
                 interne_wieder_schliessen(d, ich["name"], ich, abgel)
                 if ich.get("hub"):
                     d.execute("DELETE FROM hub_uid WHERE zeit<?", (time.time() - 60 * 86400,))      # Kennungen 60 Tage merken
@@ -4333,14 +4600,30 @@ class Handler(BaseHTTPRequestHandler):
                 raise
         return self.antwort(200, {"ergebnisse": erg, "fehler": fehler})
 
-    def konflikte(self, m, kid, ich, q=None):
+    def absender(self, ich):
+        """Name unter Konflikte; bei einem gekoppelten Gerät mit dessen Namen"""
+        return ich["name"] if not ich.get("hub") else ("%s · %s" % (ich["name"], ich.get("hub_name") or "Gerät"))[:300]
+
+    def konflikte(self, m, kid, ich, q=None, tun=""):
         d = db()
+        if m == "GET" and kid.isdigit() and tun == "datei":        # aufgehobene Datei ansehen
+            self.darf(ich, 2)
+            z = d.execute("SELECT * FROM konflikte WHERE id=? AND feld=? AND erledigt=0", (int(kid), DATEI_FELD)).fetchone()
+            if not z or not os.path.exists(datei_pfad(z["datensatz"])):
+                raise Fehler(404, "Datei nicht gefunden.")
+            V = sicht(d, ich)
+            if V is not None and not neuer_sichtbar(z, V):
+                raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")
+            name = str(_json(z["verworfen"], {}).get("name") or "Datei")
+            endung = name.rsplit(".", 1)[-1].lower()
+            return self.antwort(200, datei_lesen(datei_pfad(z["datensatz"])), INLINE.get(endung, "application/octet-stream"),
+                                {"Content-Disposition": "attachment; filename*=UTF-8''%s" % quote(name), "Content-Security-Policy": "sandbox", "Cache-Control": "no-store"})
         if m == "GET":
             # marken=1 (21.12.2026): Marke „⚠“ an Feldern – ab Techniker, nur Konflikte sichtbarer Datensätze und nur, was die Marke braucht.
             # Die Liste unter Einstellungen und das Erledigen bleiben ab Projektleiter.
             marken = ((q or {}).get("marken") or [""])[0] == "1"
             self.darf(ich, 1 if marken else 2)
-            rows = d.execute("SELECT * FROM konflikte WHERE erledigt=0 ORDER BY id DESC LIMIT %d" % (1000 if marken else 200)).fetchall()
+            rows = d.execute("SELECT * FROM konflikte WHERE erledigt=0%s ORDER BY id DESC LIMIT %d" % (" AND substr(feld,1,1)<>'_'" if marken else "", 1000 if marken else 200)).fetchall()
             V = sicht(d, ich)
             if V is not None:   # eingeschränkte Konten sehen nur Konflikte ihrer Anlagen (Kunden und Objekte nach sicht_filter)
                 info = {r["id"]: r for r in d.execute("SELECT id,art,anlage FROM daten WHERE id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else {}
@@ -4361,15 +4644,49 @@ class Handler(BaseHTTPRequestHandler):
                         return True
                     werte = [_json(r[k], None) for k in ("verworfen", "behalten")]
                     return all(set(w if isinstance(w, list) else (w or {}).get("anlagen") or []) <= V and (isinstance(w, list) or not w or w.get("anlagen")) for w in werte)
-                rows = [r for r in rows if sichtbar(r["datensatz"]) and arbeit_frei(r)]
+                rows = [r for r in rows if (neuer_sichtbar(r, V) if r["feld"] in (NEU_FELD, DATEI_FELD) else sichtbar(r["datensatz"]) and arbeit_frei(r))]
             if marken:
                 return self.antwort(200, {"liste": [{k: r[k] for k in ("id", "datensatz", "art", "feld", "verworfen", "behalten", "von", "zeit")} for r in rows]})
             # weg: der Datensatz ist am Server gelöscht – die Oberfläche bietet dann „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“ (P1.2)
             # archiv: der Inhalt liegt im Archiv (nur noch die leere Kennung da), zurück holt ihn dort der Administrator
             weg = {r["id"]: r["d"] == "{}" for r in d.execute("SELECT id,d FROM daten WHERE weg=1 AND id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else {}
-            return self.antwort(200, {"liste": [dict(r, weg=r["datensatz"] in weg, archiv=bool(weg.get(r["datensatz"]))) for r in rows]})
+            # neu: den Eintrag gibt es am Server noch nicht – die Oberfläche bietet „Eintrag übernehmen“ (30.12.2026)
+            da = {r["id"] for r in d.execute("SELECT id FROM daten WHERE id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else set()
+            return self.antwort(200, {"liste": [dict(r, weg=r["datensatz"] in weg, archiv=bool(weg.get(r["datensatz"])), neu=r["datensatz"] not in da) for r in rows]})
         if m == "POST" and kid.isdigit():
             self.darf(ich, 2)
+            z = d.execute("SELECT * FROM konflikte WHERE id=?", (int(kid),)).fetchone()
+            if z and z["feld"] in (NEU_FELD, DATEI_FELD):
+                V = sicht(d, ich)
+                if V is not None and not neuer_sichtbar(z, V):
+                    raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")
+            if tun == "uebernehmen":
+                with schreib_sperre:
+                    d.execute("BEGIN IMMEDIATE")
+                    try:
+                        z = d.execute("SELECT * FROM konflikte WHERE id=? AND erledigt=0", (int(kid),)).fetchone()
+                        if not z:
+                            raise Fehler(409, "Dieser Konflikt ist schon erledigt.")
+                        if z["feld"] not in (NEU_FELD, DATEI_FELD) and d.execute("SELECT 1 FROM daten WHERE id=?", (z["datensatz"],)).fetchone():
+                            raise Fehler(409, "Den Eintrag gibt es am Server. Übernommen wird hier nur ein neuer Eintrag.")
+                        if z["feld"] == DATEI_FELD:
+                            x = _json(z["verworfen"], {})
+                            if not os.path.exists(datei_pfad(z["datensatz"])):
+                                raise Fehler(404, "Datei nicht gefunden.")
+                            if not d.execute("SELECT 1 FROM dateien WHERE id=?", (z["datensatz"],)).fetchone():
+                                datei_anlegen(d, z["datensatz"], x, datei_lesen(datei_pfad(z["datensatz"])), x.get("wer") or z["von"])      # Urheber bleibt der Absender
+                            d.execute("UPDATE konflikte SET erledigt=1 WHERE id=?", (z["id"],))
+                            if not cfg.get("geraet"):
+                                d.execute("UPDATE konflikte SET erledigt_am=? WHERE id=?", (jetzt(), z["id"]))
+                        else:
+                            neuen_uebernehmen(d, z, ich)
+                        d.execute("COMMIT")
+                    except Exception:
+                        d.execute("ROLLBACK")
+                        raise
+                return self.antwort(200, {"ok": True, "id": z["datensatz"]})
+            if tun:
+                raise Fehler(404, "Unbekannte Aktion.")
             d.execute("UPDATE konflikte SET erledigt=1 WHERE id=?", (int(kid),))
             if not cfg.get("geraet"):
                 d.execute("UPDATE konflikte SET erledigt_am=? WHERE id=?", (jetzt(), int(kid)))
@@ -4633,13 +4950,18 @@ class Handler(BaseHTTPRequestHandler):
             with schreib_sperre:
                 if art == "datei":
                     datei_zurueck(d, d.execute("SELECT * FROM dateien WHERE id=?", (rid,)).fetchone())
-                elif art != "dokument":
+                elif art not in LOE_SAETZE:
                     d.execute("UPDATE daten SET weg=0, v=?, von=?, zeit=? WHERE id=? AND weg=1 AND d<>'{}'", (naechste_seq(d), ich["name"], jetzt(), rid))
+                    mitkommen(d, art, rid)
                 else:
                     r = d.execute("SELECT * FROM daten WHERE id=?", (rid,)).fetchone()
+                    alt = _json(r["d"], {})
+                    felder = {"titel": alt.get("titel") or ""}
+                    if art == "aufgabe" and alt.get("vorgang") and not d.execute("SELECT 1 FROM daten WHERE id=? AND weg=0", (alt["vorgang"],)).fetchone():
+                        felder["vorgang"] = ""          # Schritt inzwischen gelöscht: die Aufgabe kommt ohne Schritt zurück
                     d.execute("BEGIN IMMEDIATE")
                     try:
-                        zusammenfuehren(d, ich["name"], {"id": rid, "art": art, "basis": r["v"], "felder": {"titel": _json(r["d"], {}).get("titel") or ""}, "wiederherstellen": True}, ich)
+                        zusammenfuehren(d, ich["name"], {"id": rid, "art": art, "basis": r["v"], "felder": felder, "wiederherstellen": True}, ich)
                         d.execute("COMMIT")
                     except Exception:
                         d.execute("ROLLBACK")
@@ -4687,8 +5009,14 @@ class Handler(BaseHTTPRequestHandler):
                     versand[fid2] = {"zeit": v["zeit"], "wer": v["wer"], "an": v["an"], "status": v["status"]}
             return self.antwort(200, {"liste": [{**dict(r), "meta": _json(r["meta"], {}), "versand": versand.get(r["id"])} for r in rows], "kategorien": KATEGORIEN})
         if m == "POST" and not fid:
-            self.darf(ich, 3 if g("bezug").startswith("vorlage:") else 1)   # Firmenvorlagen nur Administrator
-            anlage_frei(g("anlage"))
+            ab = None
+            try:
+                self.darf(ich, 3 if g("bezug").startswith("vorlage:") else 1)   # Firmenvorlagen nur Administrator
+                anlage_frei(g("anlage"))
+            except Fehler as e:
+                if e.code != 403 or cfg.get("geraet") or g("bezug").startswith("vorlage:") or g("anlage") == "vorlagen":
+                    raise
+                ab = e           # fehlende Berechtigung: Inhalt annehmen und unter Konflikte aufheben (31.12.2026)
             name = g("name").strip()[:180] or "Datei"
             endung = name.rsplit(".", 1)[-1].lower() if "." in name else ""
             if endung not in ENDUNGEN:
@@ -4696,34 +5024,15 @@ class Handler(BaseHTTPRequestHandler):
             nid = g("id") or ("f" + uuid.uuid4().hex)
             if not ID_OK.match(nid):
                 raise Fehler(400, "Ungültige Kennung.")
+            x = {"anlage": g("anlage")[:64], "name": name, "kat": g("kat"), "bezug": g("bezug")[:120], "meta": _json(g("meta"), {})}
+            if ab:
+                inhalt = self.body(int(cfg["max_upload_mb"]) * 1048576)
+                with schreib_sperre:
+                    da = datei_aufheben(d, nid, x, inhalt, ich["name"], self.absender(ich), ab.text)
+                raise Fehler(403, ab.text, {"aufgehoben": True} if da else None)
             if d.execute("SELECT 1 FROM dateien WHERE id=?", (nid,)).fetchone() or AD.bekannt(d, "datei", nid):
                 return self.antwort(200, {"id": nid, "schon": True})   # erneut gesendet (Warteschlange): nichts doppelt
-            inhalt = self.body(int(cfg["max_upload_mb"]) * 1048576)
-            if g("bezug") == "vorlage:logo" and (len(inhalt) > 512 * 1024 or (endung == "svg" and re.search(rb"<script|\son\w+\s*=", inhalt, re.I))):
-                raise Fehler(422, "Das Firmenlogo muss eine PNG- oder SVG-Datei bis 512 KB ohne Skripte sein.")
-            meta = _json(g("meta"), {})
-            plan = {}
-            if meta.get("nurPdf") and inhalt[:5] != b"%PDF-":      # Pläne: nur PDF (geprüft am Dateianfang, nicht an der Endung)
-                raise Fehler(422, "„%s“ ist keine PDF-Datei. Pläne werden nur als PDF angenommen." % name)
-            if meta.get("klein") and inhalt[:5] == b"%PDF-":
-                import pdfwandler
-                kleiner = pdfwandler.pdf_verkleinern(inhalt)
-                plan = {"vorher": len(inhalt), "nachher": len(kleiner) if kleiner else len(inhalt)}
-                if kleiner:
-                    inhalt = kleiner
-            datei_schreiben(datei_pfad(nid), inhalt)
-            K.zustand["dateien"] = True
-            kat = g("kat") if g("kat") in KATEGORIEN else "Sonstiges"
-            meta = {k: str(v)[:300] if not isinstance(v, bool) else v for k, v in meta.items() if k in DATEI_META}
-            meta.update(plan)
-            d.execute("INSERT INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit,meta) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                      (nid, g("anlage")[:64], name, endung, kat, g("bezug")[:120], len(inhalt), hashlib.sha256(inhalt).hexdigest(), ich["name"], jetzt(), json.dumps(meta, ensure_ascii=False)))
-            if meta.get("ersetzt") and ID_OK.match(meta["ersetzt"]):   # neue Version: die bisherige gilt nicht mehr, bleibt aber erhalten
-                alt = d.execute("SELECT meta FROM dateien WHERE id=? AND anlage=?", (meta["ersetzt"], g("anlage")[:64])).fetchone()
-                if alt:
-                    am = _json(alt["meta"], {})
-                    am.update(gueltig=False, ersetztDurch=nid)
-                    d.execute("UPDATE dateien SET meta=? WHERE id=?", (json.dumps(am, ensure_ascii=False), meta["ersetzt"]))
+            plan = datei_anlegen(d, nid, x, self.body(int(cfg["max_upload_mb"]) * 1048576), ich["name"])
             return self.antwort(200, dict({"id": nid}, **plan))
         if not ID_OK.match(fid or "-"):
             raise Fehler(400, "Ungültige Kennung.")
@@ -4781,11 +5090,14 @@ class Handler(BaseHTTPRequestHandler):
             self.darf(ich, 1)
             if r["weg"]:
                 return self.antwort(200, {"ok": True})
+            p = plan_der_seite(d, fid)
+            if p:
+                raise Fehler(403, "Die Datei ist eine Seite des Plans „%s“ und geht nur mit ihm." % (p.get("name") or "ohne Namen"))
             u = loesch_urteil(d, ich, "datei", dict(r))
             if u != "loeschen":
                 h = fotofrist(ich)
                 raise Fehler(403, ZU_TEXT if u == "zu" else "Den Anhang hat jemand anders hochgeladen. Du kannst die Löschung beantragen." if u == "antrag"
-                             else "Löschen darfst du nur eigene Fotos, bis %s nach dem Hochladen (Einstellungen › Benutzer & Rechte › Rechte)." % fotofrist_text(h)
+                             else "Löschen darfst du nur eigene Dateien, bis %s nach dem Hochladen (Einstellungen › Benutzer & Rechte › Rechte)." % fotofrist_text(h)
                              if h else "Dateien löschen ist für dich nicht freigegeben (Einstellungen › Benutzer & Rechte › Rechte).")
             with schreib_sperre:
                 datei_weg(d, r, ich["name"])
@@ -5098,9 +5410,13 @@ class Handler(BaseHTTPRequestHandler):
                         erg += 1
                     except Fehler as e:
                         fehler.append({"id": a_.get("id") if isinstance(a_, dict) else None, "code": e.code, "fehler": e.text}); abgel.append(a_)
+                        if neuen_ablegen(d, a_, e, wer):
+                            continue
                         protokoll_konflikt = e.code == 409 and isinstance(a_, dict) and a_.get("art") in ("pruefung", "einsatz")
                         if protokoll_konflikt or e.extra.get("ablegen"):
-                            konflikt_ablegen(d, a_, e, wer)       # wie beim Abgleich: abgelehnte Felder unter Einstellungen › Geräte & Abgleich › Konflikte (P1.2)
+                            konflikt_ablegen(d, a_, e, wer)       # wie beim Abgleich: abgelehnte Felder unter Einstellungen › Abgleich › Konflikte (P1.2)
+                        else:
+                            aenderung_aufheben(d, a_, e, wer)
                 interne_wieder_schliessen(d, wer, ich, abgel)
                 d.execute("COMMIT")
             except Exception:

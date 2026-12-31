@@ -76,6 +76,15 @@ def _satz_ablegen(d, r):
     if r["art"] == "dokument":
         for f in d.execute("SELECT * FROM dateien WHERE bezug=? AND weg=1", ("dokument:" + r["id"],)).fetchall():
             _datei_ablegen(d, f, (r["id"], kl, tag, weg))
+    if r["art"] in ("plan", "lieferschein"):        # Seiten und Marker bzw. Beleg gehen mit (31.12.2026, server.mitgehen)
+        for f in d.execute("SELECT * FROM dateien WHERE weg=1 AND meta LIKE ?", (S.MIT,)).fetchall():
+            if S._json(f["meta"], {}).get("geloeschtMit") == r["id"]:
+                _datei_ablegen(d, f, (r["id"], kl, tag, weg))
+        for m in d.execute("SELECT * FROM daten WHERE art='marker' AND weg=1 AND d LIKE ?", (S.MIT,)).fetchall():
+            y = S._json(m["d"], {})
+            if y.get("geloeschtMit") == r["id"]:
+                _ablegen(d, "satz", m["id"], "marker", kl, AR.titel("marker", y), m["d"], m["anlage"], AR.verweise(y, m["anlage"]), r["id"], m["von"] or "", weg, tag, len(m["d"].encode("utf-8")))
+                d.execute("UPDATE daten SET d='{}', fv='{}', v=? WHERE id=?", (S.naechste_seq(d), m["id"]))
 
 
 def umziehen(d, grenze):
@@ -84,16 +93,16 @@ def umziehen(d, grenze):
     n, nie = 0, ",".join("'%s'" % a for a in AR.NIE)
     while True:
         with _Transaktion(d):
-            L = d.execute("SELECT * FROM daten WHERE weg=1 AND zeit<? AND d<>'{}' AND art NOT IN (%s) LIMIT %d" % (nie, STAPEL), (grenze,)).fetchall()
+            L = d.execute("SELECT * FROM daten WHERE weg=1 AND zeit<? AND d<>'{}' AND art NOT IN (%s) AND NOT (art='marker' AND d LIKE ?) LIMIT %d" % (nie, STAPEL), (grenze, S.MIT)).fetchall()
             for r in L:
                 _satz_ablegen(d, r)
         n += len(L)
         if len(L) < STAPEL:
             break
     while True:
-        with _Transaktion(d):        # die PDF eines Dokuments im Papierkorb wartet auf ihr Dokument
-            L = d.execute("SELECT * FROM dateien WHERE weg=1 AND weg_am<? AND NOT EXISTS (SELECT 1 FROM daten WHERE art='dokument' AND weg=1 AND d<>'{}' AND 'dokument:'||daten.id=dateien.bezug) LIMIT %d"
-                          % STAPEL, (grenze,)).fetchall()
+        with _Transaktion(d):        # die PDF eines Dokuments im Papierkorb wartet auf ihr Dokument, Mitgelöschtes auf seinen Plan bzw. Lieferschein
+            L = d.execute("SELECT * FROM dateien WHERE weg=1 AND weg_am<? AND COALESCE(meta,'') NOT LIKE ? AND NOT EXISTS (SELECT 1 FROM daten WHERE art='dokument' AND weg=1 AND d<>'{}' AND 'dokument:'||daten.id=dateien.bezug) LIMIT %d"
+                          % STAPEL, (grenze, S.MIT)).fetchall()
             for r in L:
                 _datei_ablegen(d, r)
         n += len(L)
@@ -131,14 +140,17 @@ def warten(d):
     return w if w in AR.WARTEN and not isinstance(w, bool) else AR.WARTEN_STD
 
 
+KOPF = ("dokument", "plan", "lieferschein")          # Einträge, mit denen anderes geht (Spalte zu)
+
+
 def zeilen(d):
     """Alle Einträge des Archivs mit dem Ende ihrer Aufbewahrung, ohne die Dateien, die zu einem Dokument gehören (die gehen mit ihm)."""
     F, mit = fristen(d), {}
-    for r in d.execute("SELECT zu, COUNT(*), SUM(groesse) FROM archiv WHERE zu IS NOT NULL GROUP BY zu"):
+    for r in d.execute("SELECT zu, SUM(typ='datei'), SUM(groesse) FROM archiv WHERE zu IS NOT NULL GROUP BY zu"):
         mit[r[0]] = (r[1], r[2] or 0)
     L = []
     for r in d.execute("SELECT typ,id,art,klasse,titel,anlage,verweise,von,geloescht,vorgang,sperre,groesse,lauf FROM archiv WHERE zu IS NULL"):
-        n, b = mit.get(r["id"], (0, 0)) if r["art"] == "dokument" else (0, 0)
+        n, b = mit.get(r["id"], (0, 0)) if r["art"] in KOPF else (0, 0)
         L.append(dict(r, k=(r["typ"], r["id"]), verweise=set(S._json(r["verweise"], [])), bis=AR.bis(r["klasse"], r["vorgang"], r["geloescht"], F[r["klasse"]]),
                       dateien=n + (r["typ"] == "datei"), groesse=r["groesse"] + b))
     return L
@@ -340,8 +352,8 @@ def ausfuehren(d, heute=None):
                     W.append(("mail", "%s@%s" % (z["id"], d.execute("SELECT zeit FROM mailversand WHERE id=?", (z["id"],)).fetchone()[0]), "mail", jetzt))
                     continue
                 W.append((z["typ"], z["id"], z["art"], jetzt))
-                if z["art"] == "dokument":
-                    W += [("datei", r[0], "datei", jetzt) for r in d.execute("SELECT id FROM archiv WHERE zu=?", (z["id"],))]
+                if z["art"] in KOPF:
+                    W += [(r[0], r[1], r[2], jetzt) for r in d.execute("SELECT typ,id,art FROM archiv WHERE zu=?", (z["id"],))]
             _merken(W)
             for w in W:
                 _tilgen(d, w[0], w[1], w[2], w[3])
@@ -382,7 +394,9 @@ def nachts(d):
     grenze = (datetime.datetime.now() - datetime.timedelta(days=S.papierkorb_tage(d))).isoformat(timespec="seconds")
     umziehen(d, grenze)
     ausfuehren(d)
-    d.execute("DELETE FROM konflikte WHERE erledigt=1 AND erledigt_am<?", ((datetime.datetime.now() - datetime.timedelta(days=AR.KONFLIKT_TAGE)).isoformat(timespec="seconds"),))
+    alt = (datetime.datetime.now() - datetime.timedelta(days=AR.KONFLIKT_TAGE)).isoformat(timespec="seconds")
+    S.aufgehobene_dateien_entfernen(d, alt)
+    d.execute("DELETE FROM konflikte WHERE erledigt=1 AND erledigt_am<?", (alt,))
     if S._json(S.meta("archiv_hinweis"), {}).get("monat") != am_monat():          # Vorschlag höchstens einmal im Monat
         S.meta_setzen("archiv_hinweis", json.dumps({"monat": am_monat(), "anzahl": len(_planbar(d)[1])}))
 
@@ -416,6 +430,19 @@ def _zurueck(d, wer, typ, rid):
             _datei_zurueck(d, f, f is jung)            # frühere, ersetzte PDF bleiben ersetzt
         if F:
             d.execute("DELETE FROM archiv WHERE zu=?", (rid,))
+        if r["art"] in ("plan", "lieferschein"):
+            for f in d.execute("SELECT * FROM archiv WHERE zu=? OR typ='datei'", (rid,)).fetchall():
+                if f["zu"] != rid and f["id"] not in (x.get("seiten") or []):       # Seite, die inzwischen mit einem Planstand ging: gehört auch zu diesem Plan
+                    continue
+                y = S._json(f["d"], {})
+                d.execute("DELETE FROM archiv WHERE typ=? AND id=?", (f["typ"], f["id"]))
+                if f["typ"] == "datei":
+                    _datei_zurueck(d, y, True)
+                else:
+                    y.pop("geloeschtMit", None)
+                    seq = S.naechste_seq(d)
+                    d.execute("UPDATE daten SET d=?, fv=?, v=?, weg=0, anlage=?, von=?, zeit=? WHERE id=?", (json.dumps(y, ensure_ascii=False), json.dumps({k: seq for k in y}), seq, f["anlage"], wer, S.jetzt(), f["id"]))
+            S.mitkommen(d, r["art"], rid)
     for v in S._json(r["verweise"], []):
         if v != rid:
             n += _zurueck(d, wer, "satz", v)
@@ -424,7 +451,7 @@ def _zurueck(d, wer, typ, rid):
 
 def _datei_zurueck(d, x, sichtbar):
     if sichtbar:
-        x = dict(x, weg=0, weg_am=None, meta=json.dumps({k: v for k, v in S._json(x.get("meta"), {}).items() if k != "geloeschtVon"}, ensure_ascii=False))
+        x = dict(x, weg=0, weg_am=None, meta=json.dumps({k: v for k, v in S._json(x.get("meta"), {}).items() if k not in ("geloeschtVon", "geloeschtMit")}, ensure_ascii=False))
     K = ("id", "anlage", "name", "endung", "kat", "bezug", "groesse", "sha", "von", "zeit", "weg", "weg_am", "meta")
     d.execute("INSERT INTO dateien(%s) VALUES(%s)" % (",".join(K), ",".join("?" * len(K))), tuple(x.get(k) for k in K))
 
@@ -483,8 +510,8 @@ def liste(d, q="", klasse="", nur="", seite=0):
 def stand(d):
     Z, F = _planbar(d)
     f = fristen(d)
-    korb = d.execute("SELECT COUNT(*) FROM daten WHERE weg=1 AND d<>'{}' AND art NOT IN ('einstellung','eigennotiz','loeschantrag')").fetchone()[0] + \
-        d.execute("SELECT COUNT(*) FROM dateien WHERE weg=1 AND weg_am IS NOT NULL AND NOT EXISTS (SELECT 1 FROM daten WHERE art='dokument' AND weg=1 AND 'dokument:'||daten.id=dateien.bezug)").fetchone()[0]
+    korb = d.execute("SELECT COUNT(*) FROM daten WHERE weg=1 AND d<>'{}' AND art NOT IN ('einstellung','eigennotiz','loeschantrag') AND NOT (art='marker' AND d LIKE ?)", (S.MIT,)).fetchone()[0] + \
+        d.execute("SELECT COUNT(*) FROM dateien WHERE weg=1 AND weg_am IS NOT NULL AND COALESCE(meta,'') NOT LIKE ? AND NOT EXISTS (SELECT 1 FROM daten WHERE art='dokument' AND weg=1 AND 'dokument:'||daten.id=dateien.bezug)", (S.MIT,)).fetchone()[0]
     ort = orte(d) if Z else None
     kunden = {}
     for z in Z:
@@ -533,7 +560,7 @@ def eintraege(d, umfang, wahl):
             E.append({"typ": "mail", "id": "mail-%d" % z["id"], "art": "mail", "klasse": "auftrag", "titel": m["betreff"] or "Mail", "kunde": ort(z["verweise"])[0], "objekt": ort(z["verweise"])[1], "geloescht": "", "von": m["wer"], "bis": z["bis"].isoformat(), "d": m})
             continue
         x = ansicht(z, ort)
-        for r in d.execute("SELECT * FROM archiv WHERE (typ=? AND id=?) OR zu=? ORDER BY zu", (z["typ"], z["id"], z["id"] if z["art"] == "dokument" else "-")).fetchall():
+        for r in d.execute("SELECT * FROM archiv WHERE (typ=? AND id=?) OR zu=? ORDER BY zu", (z["typ"], z["id"], z["id"] if z["art"] in KOPF else "-")).fetchall():
             e = dict({k: x[k] for k in ("klasse", "kunde", "objekt", "geloescht", "von", "bis")}, typ=r["typ"], id=r["id"], art=r["art"], titel=r["titel"], d=S._json(r["d"], {}))
             if r["typ"] == "datei":
                 e["pfad"] = S.datei_pfad(r["id"])

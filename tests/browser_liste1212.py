@@ -19,6 +19,7 @@ try:
         technik_frei(pg, "a1")   # Lastenheft 16.12.2026 (1.0): Dialoge der Anlagentechnik ohne Vorgang prüfen (Administrator)
         pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
         if TEIL in ("alle", "ibn"):
+            speichere(pg, "pruefung", pid, {"ih_netz_n1": True})   # 30.12.2026: Netzteile aus dem Bestand prüft die Inbetriebnahme nur, wenn sie geholt wurden
             # A – eine Seite für Energieversorgung und Netzteile
             pg.goto(U.host + "/#/ibn/%s/energie" % pid); pg.wait_for_selector("#iinhalt .ibzeile")
             R = pg.locator("#pp-abschnitt option").evaluate_all("L => L.map(a => a.value)")      # seit 29.12.2026 Auswahl oben statt Seitenleiste

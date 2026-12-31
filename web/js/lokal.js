@@ -1,9 +1,10 @@
 // BMA Servicebuch – Zugangswert der Android-App (seit 1.5.2). Die App lädt die Oberfläche mit „#lk=<Wert>“; der Dienst auf dem Handy beantwortet
-// /api/ und /geraet/ nur mit diesem Wert (andere Apps erreichen 127.0.0.1 ebenfalls, kennen ihn aber nicht). Klassisches Skript: läuft vor app.js.
+// /api/ und /geraet/ nur mit diesem Wert (andere Apps erreichen 127.0.0.1 ebenfalls, kennen ihn aber nicht).
+// Danach beginnt die App immer mit „Mein Bereich“ (30.12.2026; „#/“ wäre die Übersicht). Klassisches Skript: läuft vor app.js.
 (() => {
   let lk = '';
   const m = location.hash.match(/^#lk=([A-Za-z0-9_-]+)/);
-  if (m) { lk = m[1]; try { sessionStorage.setItem('sb-lk', lk); } catch (e) { /* ohne Speicher: nur bis zum Neuladen */ } history.replaceState(null, '', location.pathname + location.search + '#/'); }
+  if (m) { lk = m[1]; try { sessionStorage.setItem('sb-lk', lk); } catch (e) { /* ohne Speicher: nur bis zum Neuladen */ } history.replaceState(null, '', location.pathname + location.search + '#/mein'); }
   else { try { lk = sessionStorage.getItem('sb-lk') || ''; } catch (e) { lk = ''; } }
   if (!lk) return;
   const f = window.fetch.bind(window);

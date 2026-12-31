@@ -33,7 +33,7 @@ export function geraeteHtml(planId, zeigen, ed) {
     z.marker ? knopf('plGZeig', 'Zeigen', 'Marker auf dem Plan hervorheben') : '',
     z.stand === 'plan' ? knopf('plGUeber', 'Übernehmen', z.marker.ref ? 'Melder in seiner Meldegruppe der Anlage anlegen' : 'Für die Geräteaufstellung vormerken') : '',
     z.stand === 'abweichend' ? knopf('plGPA', '→ Anlage', 'Plan → Anlage: Meldertyp und Adresse/SN des Markers in den Melder der Anlage schreiben') + knopf('plGAP', '→ Plan', 'Anlage → Plan: Meldertyp und Adresse/SN des Melders in den Marker schreiben') : '',
-    z.marker ? `<button class="b mini gefahr" data-a="plGWeg" title="Marker vom Plan entfernen; der Eintrag der Anlage bleibt" aria-label="Marker entfernen">×</button>` : ''].join('');
+    z.marker ? `<button class="b loesch" data-a="plGWeg" aria-label="Marker entfernen" title="Marker vom Plan entfernen; der Eintrag der Anlage bleibt">×</button>` : ''].join('');
   return `<details class="karte plgeraete" id="pl-geraete" open><summary>Geräte: geplant und angelegt <small class="mut">${n('passt')} passen · ${n('abweichend')} weichen ab · ${n('plan')} nur im Plan · ${n('anlage')} nur in der Anlage</small></summary>
     <div class="werkzeug pg-leiste">${schalter('pl-galle', 'plGAlle', Z.alle, 'alle Pläne der Anlage berücksichtigen', 'An: Ein Melder, der auf einem anderen Plan der Anlage liegt, gilt hier nicht als fehlend')}
       ${ed ? `<span id="pl-ganz" class="${Z.sel.size ? '' : 'mut'}">${Z.sel.size} gewählt</span><button class="b klein" data-a="plGSelUeber" ${aus}>Auswahl übernehmen</button><button class="b klein gefahr" data-a="plGSelWeg" ${aus}>Auswahl entfernen</button><button class="b klein" data-a="plGKeine" ${aus}>Auswahl aufheben</button>` : ''}</div>

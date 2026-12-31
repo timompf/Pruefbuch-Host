@@ -153,7 +153,7 @@ with sync_playwright() as p:
     expect(pg.frame_locator("iframe.protokoll").locator("body")).to_contain_text("Melder getauscht")
     pg.locator('[data-a="revStart"]').click(); d = pg.locator("dialog[open]"); expect(d).to_contain_text("R02"); d.locator("#rv-grund").select_option("Korrektur eines Eingabefehlers"); d.locator("#rv-bem").fill("Tippfehler"); ok(pg)
     expect(pg.locator("#revbar")).to_contain_text("Revision R02"); expect(pg.locator("#revbar")).to_contain_text("Korrektur eines Eingabefehlers")
-    expect(pg.locator('[data-a="esWeg"]')).to_have_count(0)                                       # in Revision nicht löschbar
+    expect(pg.locator('[data-a="scWeg"]')).to_have_count(0)                                       # in Revision nicht löschbar
     expect(pg.locator(".sig img")).to_have_count(0)                                               # alte Unterschrift zählt nicht
     pg.fill("#es-arbeiten", "Melder und Sockel getauscht"); pg.locator("#es-arbeiten").dispatch_event("change")
     pg.locator('[data-a="esAbschluss"]').click(); expect(pg.locator("#es-fehlt")).to_contain_text("neue Unterschrift des Technikers")
@@ -191,6 +191,8 @@ with sync_playwright() as p:
     fc.value.set_files([os.path.join(TMP, "kein.pdf")]); toast(pg, "keine PDF-Datei")
     with pg.expect_file_chooser() as fc: pg.locator('[data-a="plaHoch"]').click()
     fc.value.set_files([os.path.join(TMP, "Grundriss EG.pdf"), os.path.join(TMP, "Laufkarten.pdf")])
+    # Der zweite Plan braucht länger als die 1,5 s bis zum ersten Neuzeichnen: Er muss trotzdem von selbst in der Liste erscheinen (31.12.2026)
+    pg.evaluate("() => { const f = window.fetch; window.fetch = async (u, o) => { if (o?.method === 'POST' && String(u).includes('name=Laufkarten')) await new Promise(z => setTimeout(z, 3000)); return f(u, o); }; }")
     d = pg.locator("dialog[open]"); expect(d.locator("#plaf tbody tr")).to_have_count(2)
     expect(d.locator('[data-pf="planart"][data-i="1"]')).to_have_value("Feuerwehrlaufkarten"); d.locator('[data-pf="rev"][data-i="0"]').fill("Index A"); ok(pg)
     expect(pg.locator("#plal tbody tr")).to_have_count(2, timeout=20000); expect(pg.locator("#plal tr", has_text="Grundriss EG")).to_contain_text("Index A")
@@ -233,19 +235,19 @@ with sync_playwright() as p:
     rc = [u for u in api("/api/benutzer")["liste"] if u["login"] == "tom"][0]["rechte"]
     assert rc["taetigV"] == 4 and "abnahme" not in rc["taetig"] and rc["taetigHer"] == {"Hekatron|Integral IP": ["inspektion"]}, rc
     expect(pg.locator("tr", has_text="Tom Tech")).to_contain_text("eigene Tätigkeiten für Hekatron Integral IP")
-    pg.goto(URL + "/#/einstellungen/abgleich/kopplung"); pg.locator('[data-a="bnZugang"]').click();   # 22.12.2026 (gewollt): Kopplungscode unter „Kopplung“
+    pg.goto(URL + "/#/einstellungen/geraete/kopplung"); pg.locator('[data-a="bnZugang"]').click();   # 22.12.2026 (gewollt): Kopplungscode unter „Kopplung“
     pg.locator("dialog[open] #kp-los").click(); expect(pg.locator("dialog[open] #kp-code")).to_be_visible()   # seit 1.5: Einmal-Code je Konto (ausführlich: browser_kopplung.py)
     if pg.locator("dialog[open] .zugangqr").count():      # Adresse im Netz vorhanden: QR-Code mit dieser Adresse, nie mit 127.0.0.1 (für andere Geräte nutzlos)
         expect(pg.locator("dialog[open] .zugangqr svg").first).to_be_visible(); assert "127.0.0.1" not in pg.locator("dialog[open] .zugangqr").inner_text()
     ok(pg)
 
     # ------------------------------------------------ Datenumfang, Kennung nachladen, Bereinigen
-    pg.goto(URL + "/#/einstellungen/abgleich"); pg.select_option("#gt-umfang", "zugewiesen"); toast(pg, "nur deine Anlagen"); pg.wait_for_timeout(800)
+    pg.goto(URL + "/#/einstellungen/abgleich/daten"); pg.select_option("#gt-umfang", "zugewiesen"); toast(pg, "nur deine Anlagen"); pg.wait_for_timeout(800)
     stand(pg, "async () => { const S = await import('./js/speicher.js'); return [!!S.hol('a1'), !!S.hol('a2')]; }", None, [True, False], "Datenumfang")
     pg.goto(URL + "/#/"); pg.locator('[data-a="qrScannen"]').click(); d = pg.locator("dialog[open]"); d.locator("#sc-hand").fill("anlagenschildalt://a/" + KENN2); ok(pg)
     expect(pg.locator("h1", has_text="BMA Halle")).to_be_visible(); toast(pg, "nachgeladen")
     pg.goto(URL + "/#/qr/ZZZZZZZZ22222222"); expect(pg.locator("#haupt")).to_contain_text("unbekannt oder für dich nicht freigegeben")
-    pg.goto(URL + "/#/einstellungen/abgleich"); expect(pg.locator("#haupt")).to_contain_text("Zusätzlich nachgeladen: 1 Anlage")
+    pg.goto(URL + "/#/einstellungen/abgleich/daten"); expect(pg.locator("#haupt")).to_contain_text("Zusätzlich nachgeladen: 1 Anlage")
     pg.locator('[data-a="gtBereinigen"]').click(); d = pg.locator("dialog[open]"); d.locator('[name="bu"][value=""]').check(); ok(pg); toast(pg, "Bereinigt"); pg.wait_for_timeout(500)
     stand(pg, "async () => { const S = await import('./js/speicher.js'); return [!!S.hol('a1'), !!S.hol('a2'), S.S.umfang, S.S.plus.length, S.liste('einsatz').length]; }", None, [True, True, "", 0, 5], "nach Bereinigen")
 

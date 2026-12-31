@@ -87,7 +87,11 @@ try:
         pg.set_viewport_size({"width": 390, "height": 844}); pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-phasen"); bild(pg, "handy-uebersicht", "#au-anlagen")
         pg.click("#an-handy .an-auf"); pg.wait_for_timeout(300); bild(pg, "handy-leiste")
         L.pruefe(pg.evaluate("[...document.querySelectorAll('#au-ablauf .an-anl, #au-ablauf .an-plus')].every(b => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().width >= 44)"), "Handy: Kopf und „＋“ jeder Anlage in Daumengröße")
+        AO = "() => [...document.querySelectorAll('#au-ablauf .an-anlage')].filter(b => b.querySelector('.an-schritte').checkVisibility()).map(b => b.dataset.anlage)"
+        L.pruefe(pg.evaluate(AO) == [], "Handy: auf der Übersicht sind alle Anlagen in der Leiste zu", pg.evaluate(AO))
+        pg.click('#au-ablauf .an-anlage[data-anlage="a3"] .an-anl'); L.pruefe(pg.evaluate(AO) == ["a3"], "Handy: Anlage lässt sich von Hand aufklappen", pg.evaluate(AO))
         pg.keyboard.press("Escape"); pg.click('#au-phasen [data-karte="a1"] tbody a'); expect(pg.locator("#an-handy small")).to_contain_text("4711"); expect(pg.locator("#wechsel .wz-vor")).to_contain_text("5000: "); L.gut("Handy: Zeile oben nennt die Anlage, „weiter“ die nächste"); bild(pg, "handy-schritt")
+        pg.click("#an-handy .an-auf"); pg.wait_for_timeout(300); L.pruefe(pg.evaluate(AO) == ["a1"], "Handy: im Schritt ist nur seine Anlage offen", pg.evaluate(AO)); bild(pg, "handy-leiste-schritt"); pg.keyboard.press("Escape")
         pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-phasen")
         breit = "document.documentElement.scrollWidth <= innerWidth"; L.pruefe(pg.evaluate(breit) and pg.locator('[data-a="auAnlageNeu"]').is_visible(), "Handy: Knopf sichtbar, nichts ragt hinaus")
         pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.click('[data-a="auftragNeuGlobal"]'); pg.click("#au-anlageplus"); nimm(pg, "a1"); pg.click("#au-anlageplus"); nimm(pg, "a2"); pg.select_option("#f-auart", "neuanlage")

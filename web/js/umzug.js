@@ -13,7 +13,7 @@ async function los() {
   if (!n.aenderungen && !n.dateien) return weiter();
   const was = [n.aenderungen ? mehrzahl(n.aenderungen, 'Änderung', 'Änderungen') : '', n.dateien ? mehrzahl(n.dateien, 'Datei', 'Dateien') : ''].filter(Boolean).join(' und ');
   zeigen(`<p><b>Das Servicebuch läuft jetzt verschlüsselt unter einer neuen Adresse.</b></p><p>In diesem Browser sind noch nicht gesendet: ${esc(was)}. So gehen sie nicht verloren:</p>
-    <ol><li>Hier als Datei speichern.</li><li>Zur neuen Adresse wechseln und anmelden.</li><li>Dort unter Einstellungen › Geräte &amp; Abgleich › Abgleich „Abgleichsdatei einlesen“ wählen.</li></ol>
+    <ol><li>Hier als Datei speichern.</li><li>Zur neuen Adresse wechseln und anmelden.</li><li>Dort unter Einstellungen › Abgleich „Abgleichsdatei einlesen“ wählen.</li></ol>
     <div class="knopfreihe"><button type="button" class="b primaer" id="uz-datei">Als Datei speichern</button><button type="button" class="b" id="uz-weiter" disabled>Zur neuen Adresse</button></div>`);
   $('#uz-datei').addEventListener('click', async () => {
     herunterladen(`abgleich-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`, JSON.stringify(await SP.abgleichsdatei()));

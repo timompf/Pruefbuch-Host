@@ -119,7 +119,7 @@ try:
             warte(pg, "document.querySelector('#ag-liste') && document.querySelector('#ag-liste').innerText.includes('Melder MG 3')")
             ag = [x for x in liste(pg, "aufgabe") if x.get("titel") == "Melder MG 3 setzen"]
             L.pruefe(len(ag) == 1 and ag[0]["vorgang"] == "e92" and ag[0]["auftrag"] == "au9" and ag[0]["termin"] == "t91" and ag[0]["material"] == [{"pos": "p1", "menge": 4}] and ag[0]["anlage"] == "a1", "Aufgabe der Phase mit Frist, Termin, Material", ag)
-            z = pg.locator('#ag-liste tr', has_text="Melder MG 3")
+            z = pg.locator('#ag-liste .sl-zeile', has_text="Melder MG 3"); z.locator(".sl-kopf").click()   # 30.12.2026: Zeile statt Tabelle, Termin in den Einzelheiten
             L.pruefe("überfällig" in z.inner_text() and "Rauchmelder: 4" in z.inner_text() and "05.12.2026" in z.inner_text(), "Liste: überfällig, Material, Termin", z.inner_text())
             pg.goto(U.host + "/#/auftrag/au9/phase-e92/ueberblick"); pg.wait_for_selector("#ph-naechstes")
             L.pruefe("Melder MG 3" in pg.inner_text("#ph-naechstes") and pg.locator('#ph-kennzahlen [data-k="ueberfaellig"] b').inner_text() == "1", "Überblick: offene und überfällige Aufgabe", pg.inner_text("#ph-kennzahlen"))
@@ -138,8 +138,8 @@ try:
             # Abschlussprüfung I5: gelöschte Phase – Aufgaben bleiben ohne Phase bearbeitbar
             speichere(pg, "einsatz", "e97", {"anlage": "a1", "auftrag": "au9", "art": "instandsetzung", "titel": "wird gelöscht", "datum": "2026-12-04", "status": "offen"})
             speichere(pg, "aufgabe", "ag97", {"auftrag": "au9", "vorgang": "e97", "anlage": "a1", "titel": "Aufgabe der gelöschten Phase", "erledigt": False})
-            pg.goto(U.host + "/#/auftrag/au9/phase-e97/bericht"); pg.wait_for_selector('.phasenkopf [data-a="esWeg"]', state="attached")
-            pg.click(".phasenkopf details.mehr.punkte > summary"); pg.click('.phasenkopf [data-a="esWeg"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "true"); pg.wait_for_timeout(400)
+            pg.goto(U.host + "/#/auftrag/au9/phase-e97/bericht"); pg.wait_for_selector('.phasenkopf [data-a="scWeg"]', state="attached")
+            pg.click(".phasenkopf details.mehr.punkte > summary"); pg.click('.phasenkopf [data-a="scWeg"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "true"); pg.wait_for_timeout(400)
             L.pruefe(hol(pg, "ag97").get("vorgang") == "", "Phase gelöscht: Aufgabe ohne Phase", hol(pg, "ag97"))
             pg.goto(U.host + "/#/kalender"); pg.wait_for_timeout(800)
             L.pruefe("Melder MG 3" not in pg.inner_text("#haupt"), "Aufgaben nicht im Kalender")

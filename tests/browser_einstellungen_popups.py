@@ -127,7 +127,7 @@ with sync_playwright() as p:
     pg.set_viewport_size({"width": 1300, "height": 950})
 
     print("- Fragen nennen Gerät und Person")
-    geh(pg, "abgleich/geraete"); pg.wait_for_selector("#bn-geraete table")
+    geh(pg, "geraete"); pg.wait_for_selector("#bn-geraete table")
     for a, was in (("gtAbmelden", "Abmelden"), ("gtFernLoeschen", "Daten löschen")):
         pg.locator('#bn-geraete tr', has_text="Tom Tech").locator('[data-a="%s"]' % a).first.click(); t = dlg(pg).inner_text(); L.pruefe("Tom Tech" in t and "Testhandy" in t, "„%s“ nennt Gerät und Person" % was, t); pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
 

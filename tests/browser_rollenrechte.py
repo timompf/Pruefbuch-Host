@@ -175,8 +175,8 @@ try:
                  "Techniker mit Recht „Kataloge“: Reiter Kataloge; keine Dokumente, keine Sicherung, keine Technikerliste", menue)
         st.goto(U.host + "/#/einstellungen/anlagentypen"); st.wait_for_timeout(800)
         L.pruefe("Dafür fehlt dir das Recht" not in st.inner_text("#einh"), "Anlagentypen öffnen sich für den Techniker")
-        L.pruefe(st.evaluate("import('./js/fach.js').then(F => F.darfTermin({ techniker: 'Bob Bau' }) && F.loeschUrteil({ kat: 'Datenblatt', von: 'Tom Tech', zeit: new Date().toISOString() }) === '')"),
-                 "Techniker: Termin für andere planen (Rolle „alle“), fremde Datei nicht löschen")
+        L.pruefe(st.evaluate("import('./js/fach.js').then(F => F.darfTermin({ techniker: 'Bob Bau' }) && F.loeschUrteil({ kat: 'Datenblatt', von: 'Ada Admin', zeit: new Date().toISOString() }) === '' && F.loeschUrteil({ kat: 'Datenblatt', von: 'Tom Tech', zeit: new Date().toISOString() }) === 'loeschen')"),
+                 "Techniker: Termin für andere planen (Rolle „alle“), eigene frische Datei löschen, fremde nicht (31.12.2026)")
         L.pruefe(st.evaluate("import('./js/fach.js').then(F => F.loeschUrteil({ kat: 'Foto', von: 'Tom Tech', zeit: new Date(Date.now() - 3600e3).toISOString().slice(0, 19) }) === 'loeschen' && F.loeschUrteil({ kat: 'Foto', von: 'Tom Tech', zeit: new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 19) }) === '')"),
                  "Techniker: eigenes Foto bis 4 Stunden löschbar, danach nicht")
         sm.evaluate(SYNC); sm.wait_for_timeout(800)

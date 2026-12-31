@@ -9,6 +9,7 @@ import { S, hol, liste, listeVon, speichere } from './speicher.js';
 import * as AS from './auftragsammlung.js';
 import * as F from './fach.js';
 import * as LO from './loeschen.js';
+import * as SL from './schrittloeschen.js';
 import * as ZW from './zuweisung.js';
 import { technikerText } from './zuweisungui.js';
 import { jeAnlageZeichnen } from './jeanlage.js';
@@ -174,6 +175,8 @@ async function phaseZeichnen(c, au, ph, abschnitt, lauf, s = null, eigen = null)
   const d = $('#ph-inhalt'), v = hol(ph.id), kn = $('#ph-knoepfe');   // Knöpfe des Vorgangs im Kopf, in jedem Abschnitt gleich (B1)
   if (kn && ph.quelle === 'pruefung' && v) kn.innerHTML = F.ibnArt(v.art) ? IB.ibnKnoepfe(v) : v.status === 'laufend' ? PR.pruefungKnoepfe(v) : PR.abgeschlossenKnoepfe(v);
   if (kn && ph.quelle === 'einsatz' && v) kn.innerHTML = ES.einsatzKnoepfe(v);
+  const weg = kn && v ? SL.menuepunkt(ohne ? '' : au.id, ph.id) : '';      // „Schritt löschen“ (30.12.2026): letzter Punkt unter „⋯“
+  if (weg) { if (!$(':scope > details.mehr.punkte', kn)) kn.insertAdjacentHTML('beforeend', '<details class="mehr punkte"><summary title="Weitere Aktionen" aria-label="Weitere Aktionen">⋯</summary><div class="mehr-liste"></div></details>'); $(':scope > details.mehr.punkte .mehr-liste', kn).insertAdjacentHTML('beforeend', weg); }
   if (istHandy()) kopfKompakt($('.phasenkopf', c), v?.status === 'laufend' || v?.status === 'offen' || !v);
   if (eigen) return eigen(d, au);
   if (z.ziel === 'vorgang') { vorgangZeichnen(d, ph, z.schritt); return ueberschriften(d); }
@@ -206,10 +209,10 @@ A.phKunde = el => {
 function schrittZeichnen(c, au, s, P) {
   if (!s) { location.replace(`#/auftrag/${au.id}`); return; }
   const sch = au['sch_' + s.id] || {}, a = hol(sch.anlage || au.anlage), kann = F.darf(1) && !F.auftragFertig(au);
-  if (s.stand === 'fehlt') { c.innerHTML = `<div class="karte" id="au-schritt"><h2>${esc(s.name)}</h2><p class="hinweis">Dieser Vorgang ist hier nicht verfügbar: gelöscht oder Anlage nicht für dich freigegeben.</p></div>`; return; }
+  if (s.stand === 'fehlt') { c.innerHTML = `<div class="karte" id="au-schritt"><h2>${esc(s.name)}</h2><p class="hinweis">Dieser Vorgang ist hier nicht verfügbar: gelöscht oder Anlage nicht für dich freigegeben.</p><div class="knopfreihe links">${SL.knopf(au, s.id, 'Schritt aus dem Auftrag löschen …', 'b')}</div></div>`; return; }
   if (K.PRUEF_SCHRITTE.includes(s.art)) {
-    const v = s.art === 'ibn' ? 'inbetriebnahme' : s.art, darf = kann && a && F.darfStarten(v, a, au.id);
-    c.innerHTML = `<div class="karte" id="au-schritt"><h2>${esc(s.name)} <span class="marke grau">geplant</span></h2><p>${a ? esc(F.anlageTitel(a)) : ''}</p>
+    const v = s.art === 'ibn' ? 'inbetriebnahme' : s.art, darf = kann && a && F.darfStarten(v, a, au.id), weg = SL.knopf(au, s.id);
+    c.innerHTML = `<div class="karte" id="au-schritt"><div class="titelzeile"><h2>${esc(s.name)} <span class="marke grau">geplant</span></h2>${weg ? `<div class="knopfreihe"><details class="mehr punkte"><summary title="Weitere Aktionen" aria-label="Weitere Aktionen">⋯</summary><div class="mehr-liste">${weg}</div></details></div>` : ''}</div><p>${a ? esc(F.anlageTitel(a)) : ''}</p>
       <p class="mut">Die Prüfung entsteht, sobald du beginnst. Sie gehört dann zu diesem Auftrag.</p>${kann && a && !darf ? `<p class="hinweis" id="sc-nurzu">${esc(F.startText(v, a))}</p>` : ''}${darf ? `<p><button class="b primaer" data-a="scBeginnen" data-au="${esc(au.id)}" data-anlage="${esc(a.id)}" data-art="${esc(s.art)}">▶ ${esc(s.name)} beginnen</button></p>` : ''}</div>`;
     return;
   }
@@ -256,7 +259,7 @@ function auftragAbschnitt(c, au, P, reiter, f) {
   const d = $('#au-abschnitt', c);
   if (reiter === 'zeiten') { d.innerHTML = zeitenFuer('auftrag', au.id, false, { phasen: PN, filter: f }); AB.auftragAbschnitt(d, au.id, [0, 3], { filter: f, phasen: PN }); }
   else if (reiter === 'material') AB.auftragAbschnitt(d, au.id, [1, 2], { filter: f, phasen: PN });
-  else if (reiter === 'aufgaben') PT.aufgabenListe(d, au, null, F.darf(1), f);
+  else if (reiter === 'aufgaben') PT.aufgabenListe(d, au, F.darf(1), f);
   else if (reiter === 'bericht') {
     const L = berichteVon(au, P).filter(x => ZW.passt(f, { ...x.eintrag, vorgang: x.quelle === 'auftrag' ? '' : x.quelle }, vg => hol(vg)?.anlage || ''));
     d.innerHTML = `<div class="karte" id="au-bericht"><div class="titelzeile"><h3>Einträge <small class="mut">${L.length}</small></h3>${ed ? `<button class="b klein" data-a="auBerichtNeu" data-au="${esc(au.id)}" data-phase="${esc(f && f !== 'auftrag' && fa === null ? f : '')}" data-anlage="${esc(fa || '')}">＋ Eintrag</button>` : ''}</div>

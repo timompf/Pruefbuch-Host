@@ -9,8 +9,12 @@ const STUNDE = 3600000;
 let stand = null, geholt = 0;
 
 const neuHtml = n => `${n.neuerungen.length ? `<ul class="schlicht">${n.neuerungen.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`;
+/** In „Mein Bereich“ nur ein Knopf: Die Änderungen öffnen sich im Popup (Vorgabe 30.12.2026) */
+const neuKnopf = n => n.neuerungen.length ? '<button class="b" data-a="upNeues">Was ist neu?</button> ' : '';
+A.upNeues = () => { if (stand?.neu) dialog(`Neu in Version ${stand.neu.version}`, neuHtml(stand.neu), { knoepfe: '<button type="button" class="b primaer" data-zu>Schließen</button>' }); };
 const ladenKnopf = u => u.einspielen ? `<button class="b primaer" data-a="upJetzt" ${u.wartet ? 'disabled' : ''}>Jetzt aktualisieren</button> <a class="b" href="${esc(u.seite)}" target="_blank" rel="noopener noreferrer">Auf GitHub ansehen</a>`
   : `<a class="b primaer" href="${esc(u.seite)}" target="_blank" rel="noopener noreferrer">Neue Version laden</a>`;
+const EINSTELLUNGEN = wo => `<a class="b" href="#/einstellungen/${wo}">Einstellungen</a>`;
 const auto = u => u.einspielen && u.suchen && u.wunsch.modus === 'auto';
 
 /** Was mit der neuen Version geschieht (ein Satz) */
@@ -55,21 +59,23 @@ const ladenText = u => u.geladen ? 'Weiterladen' : u.groesse ? `Laden (${mb(u.gr
 const restHtml = u => u.geladen && !u.laeuft && u.lage !== 'bereit' ? `<p class="mut klein">${mb(u.geladen)}${u.groesse ? ` von ${mb(u.groesse)}` : ''} MB sind schon geladen.</p>` : '';
 const grund = u => (u.text && !u.laeuft ? `<p class="hinweis" ${gewartet ? 'role="alert"' : ''}>${esc(u.text)}</p>` : '');
 const laufSatz = u => (u.laeuft.phase === 'sucht' && !gewartet ? 'ist verfügbar.' : 'wird geladen. Du kannst weiterarbeiten.');      // von selbst nachgesehen oder geladen
-function geraetLage(u) {
+/** knapp (Karte in „Mein Bereich“): Änderungen hinter „Was ist neu?“, alle Knöpfe in einer Reihe */
+function geraetLage(u, knapp = false) {
+  const liste = knapp ? '' : neuHtml(u.neu || { neuerungen: [] }), mehr = knapp ? ` ${neuKnopf(u.neu)}${EINSTELLUNGEN('abgleich')}` : '';
   if (!u.neu) return u.laeuft ? laufHtml(u) : `<p>${u.text ? esc(u.text) : u.gekoppelt ? 'Dieses Gerät hat die Version seines Servers.' : u.geprueft ? 'Keine neuere Version verfügbar.' : 'Noch nicht gesucht.'}</p>`;
   const v = esc(u.neu.version), von = u.gekoppelt ? ' Der Server läuft schon damit.' : '';
-  if (u.laeuft) return `<p><b>Version ${v}</b> ${laufSatz(u)}</p>${laufHtml(u)}${neuHtml(u.neu)}`;
+  if (u.laeuft) return `<p><b>Version ${v}</b> ${laufSatz(u)}</p>${laufHtml(u)}${liste}${mehr && `<p>${mehr}</p>`}`;
   const app = u.art === 'apk';
   const seite = app ? '' : `<a class="b" href="${esc(u.seite)}" target="_blank" rel="noopener noreferrer">${u.art && u.lage !== 'paket' ? 'Auf GitHub ansehen' : 'Neue Version laden'}</a>`;
   const holen = u.art ? `<button class="b primaer" data-a="guLaden">${ladenText(u)}</button> ` : '';
   const [satz, knopf] = { bereit: app ? appBereit(u) : ['ist geladen und wird eingespielt, sobald du das Servicebuch schließt.', NEUSTART + ' '], laeuft: ['wird installiert.', ''] }[u.lage]
     || [`ist verfügbar.${von}`, u.lage === 'paket' ? '' : holen];
-  return `<p><b>Version ${v}</b> ${satz}</p>${grund(u)}${restHtml(u)}${neuHtml(u.neu)}<p>${knopf}${seite}</p>`;
+  return `<p><b>Version ${v}</b> ${satz}</p>${grund(u)}${restHtml(u)}${liste}<p>${knopf}${seite}${mehr}</p>`;
 }
 const geraetInnen = u => `${geraetLage(u)}
     ${u.art ? `<p><label>Neue Versionen <select data-c="guModus"><option value="auto" ${u.modus === 'auto' ? 'selected' : ''}>${u.art === 'apk' ? 'automatisch im WLAN laden und installieren' : 'automatisch laden und beim Schließen einspielen'}</option><option value="melden" ${u.modus === 'melden' ? 'selected' : ''}>nur melden</option></select></label></p>` : ''}
     ${u.laeuft ? '' : '<p><button class="b" data-a="guSuchen">Jetzt prüfen</button></p>'}<p class="mut klein">Installiert: ${esc(u.version)}${u.geprueft ? ` · zuletzt geprüft: ${esc(de(u.geprueft))}` : ''}</p>`;
-/** Abschnitt „Updates“ unter Einstellungen › Geräte & Abgleich auf dem Laptop; gefüllt von geraetUpdateHolen */
+/** Abschnitt „Updates“ unter Einstellungen › Über das Programm (App und Laptop); gefüllt von geraetUpdateHolen */
 export const geraetUpdateHtml = () => `<h3>Updates</h3>${anleitungLink('bedienung-installation')}<div id="geraet-update"><p class="mut">Lade …</p></div>`;
 // Ein Stand, drei Orte: Abschnitt in den Einstellungen, Karte in „Mein Bereich“, Popup. Solange etwas läuft, wird jede Sekunde nachgefragt.
 let geraetUhr = 0, gezeigt = '', gewartet = false;
@@ -129,7 +135,7 @@ A.guInstallieren = async () => {
   huelle()?.updateInstallieren();
 };
 /** Laptop: in „Mein Bereich“ nur, was der Benutzer wissen oder tun muss */
-const geraetKarte = u => u.neu && u.lage !== 'laeuft' ? `<section class="karte mein-teil" data-teil="update"><div class="mein-kopf"><h2>Neue Version ${esc(u.neu.version)}</h2></div>${geraetLage(u)}<p><a class="b" href="#/einstellungen/abgleich">Einstellungen</a></p></section>` : '';
+const geraetKarte = u => u.neu && u.lage !== 'laeuft' ? `<section class="karte mein-teil" data-teil="update"><div class="mein-kopf"><h2>Neue Version ${esc(u.neu.version)}</h2></div>${geraetLage(u, true)}</section>` : '';
 
 // ---- Popup bei jedem Start (Vorgabe 30.12.2026), solange eine neue Version bereitsteht; zusätzlich zur Karte in „Mein Bereich“
 const betrifft = () => (S.geraet ? !S.geraet.app || !!huelle() : F.darfVerw('sicherung'));
@@ -177,7 +183,7 @@ document.addEventListener('visibilitychange', () => {
 
 /** Karte in „Mein Bereich“: erst Platzhalter, dann füllen – ohne Verbindung oder ohne neue Version bleibt sie weg */
 export const updateKarte = () => betrifft() ? `<div id="mein-update">${karte()}</div>` : '';
-const karte = () => S.geraet ? (stand ? geraetKarte(stand) : '') : stand?.neu ? `<section class="karte mein-teil" data-teil="update"><div class="mein-kopf"><h2>Version ${esc(stand.neu.version)} ist verfügbar</h2></div>${neuHtml(stand.neu)}${plan(stand)}<p>${ladenKnopf(stand)} <a class="b" href="#/einstellungen/server">Einstellungen</a></p></section>` : '';
+const karte = () => S.geraet ? (stand ? geraetKarte(stand) : '') : stand?.neu ? `<section class="karte mein-teil" data-teil="update"><div class="mein-kopf"><h2>Version ${esc(stand.neu.version)} ist verfügbar</h2></div>${plan(stand)}<p>${ladenKnopf(stand)} ${neuKnopf(stand.neu)}${EINSTELLUNGEN('server')}</p></section>` : '';
 export async function updateHolen() {
   if (!$('#mein-update') || Date.now() - geholt < STUNDE) return;
   geholt = Date.now();

@@ -51,7 +51,7 @@ try:
         geh(pg, "#/auftrag/au1/phase-e1/bericht", '[data-a="esAbschluss"]')
         o = pg.evaluate("(() => { const y = q => document.querySelector(q).getBoundingClientRect().top; return y('[data-a=esAbschluss]') > y('.sigs'); })()")
         L.pruefe(o, "„Abschließen“ steht hinter den Unterschriften")
-        L.pruefe(not pg.is_visible('[data-a="esWeg"]') and pg.locator('.phasenkopf .mehr-liste [data-a="esWeg"]').count() == 1, "„Löschen“ liegt unter „⋯“")
+        L.pruefe(not pg.is_visible('[data-a="scWeg"]') and pg.locator('.phasenkopf .mehr-liste [data-a="scWeg"]').count() == 1, "„Löschen“ liegt unter „⋯“")
         pg.click('[data-a="esAbschluss"]'); pg.wait_for_selector("#es-fehlt li"); pg.wait_for_timeout(300)
         f, k = pg.locator("#es-fehlt").bounding_box(), pg.locator('[data-a="esAbschluss"]').bounding_box()
         L.pruefe(0 <= k["y"] - f["y"] - f["height"] < 40 and f["y"] > 0 and k["y"] < 844, "was fehlt, steht direkt über „Abschließen“ und im Bild", [f, k])
@@ -68,8 +68,8 @@ try:
         pg = seite(b, U, 1366, 900, touch=False)
         geh(pg, "#/auftrag/au1/phase-e1/bericht", '[data-a="esAbschluss"]')
         L.pruefe(pg.is_visible("#ph-kunde") and pg.locator('.phasenkopf [data-a="esDruck"]').is_visible() and pg.is_visible("#haupt .pfad"), "PC: Kunde, Protokoll und Pfad sichtbar")
-        L.pruefe(not pg.is_visible('[data-a="esWeg"]'), "PC: „Löschen“ unter „⋯“"); pg.click(".phasenkopf #ph-knoepfe details.mehr.punkte > summary"); pg.click('[data-a="esWeg"]')
-        expect(pg.get_by_role("dialog", name="Einsatz löschen")).to_be_visible(); L.pruefe(not pg.fehler, "keine Fehler im Browser (PC)", pg.fehler)
+        L.pruefe(not pg.is_visible('[data-a="scWeg"]'), "PC: „Löschen“ unter „⋯“"); pg.click(".phasenkopf #ph-knoepfe details.mehr.punkte > summary"); pg.click('[data-a="scWeg"]')
+        expect(pg.get_by_role("dialog", name="Schritt löschen")).to_be_visible(); L.pruefe(not pg.fehler, "keine Fehler im Browser (PC)", pg.fehler)
         b.close()
 finally:
     U.ende() if hasattr(U, "ende") else None

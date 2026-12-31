@@ -36,8 +36,9 @@ try:
         b, pg = browser(U, p, breite=1366)
         geh = lambda h, sel: (pg.goto(U.host + "/" + h), pg.wait_for_selector(sel), pg.wait_for_timeout(250))
         geh("#/vorgaenge/instandsetzung", "table.k-einsatz"); marken(pg, "Vorgänge")
-        z = pg.locator("table.k-einsatz tr", has_text=re.compile("Geplant")).locator("td.ganz")
-        L.pruefe(z.count() == 2 and all(z.nth(i).evaluate("e => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size; }") == 1 for i in range(z.count())), "Auftragsnummer und Techniker stehen in einer Zeile")
+        # in einem Zug gemessen: zeichnet der Abgleich die Tabelle zwischen Suchen und Messen neu, hat das alte Feld keine Zeilen mehr
+        z = pg.evaluate("""() => [...document.querySelectorAll('table.k-einsatz tr')].filter(x => x.textContent.includes('Geplant')).flatMap(x => [...x.querySelectorAll('td.ganz')]).map(e => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size; })""")
+        L.pruefe(z == [1, 1], "Auftragsnummer und Techniker stehen in einer Zeile", z)
         geh("#/vorgaenge/ibn", "table.k-pruef"); m = pg.locator("table.k-pruef .marke").first
         L.pruefe(m.inner_text() == "läuft" and "blau" in m.get_attribute("class"), "Inbetriebnahmen: „läuft“ ist blau", m.get_attribute("class"))
         geh("#/vorgaenge/aufschaltung", "p.leer"); L.pruefe(pg.inner_text("p.leer") == "Keine Aufschaltungen.", "leere Liste nennt die Art", pg.inner_text("p.leer"))
@@ -51,7 +52,7 @@ try:
         for breite in (1366, 390):
             pg.set_viewport_size({"width": breite, "height": 900})
             for h in ("mein", "notdienst", "statistik", "anlage/a1/maengel", "anlage/a1/plaene", "anlage/a1/technik/steuer", "anlage/a1/technik/geraeteliste", "anlage/a1/dokumente", "vorgaenge/klaerung", "kundenimport",
-                      "einstellungen/benutzer", "einstellungen/benutzer/rechte", "einstellungen/kataloge", "einstellungen/kataloge/listen", "einstellungen/kataloge/import", "einstellungen/kataloge/notdienst", "einstellungen/checklisten", "einstellungen/darstellung", "einstellungen/abgleich", "einstellungen/abgleich/kopplung", "einstellungen/abgleich/geraete",
+                      "einstellungen/benutzer", "einstellungen/benutzer/rechte", "einstellungen/kataloge", "einstellungen/kataloge/listen", "einstellungen/kataloge/import", "einstellungen/kataloge/notdienst", "einstellungen/checklisten", "einstellungen/darstellung", "einstellungen/abgleich", "einstellungen/abgleich/daten", "einstellungen/geraete/vorgaben", "einstellungen/geraete/kopplung", "einstellungen/abgleich/geraete",
                       "auftrag/au9/phase-eG/maengel", "auftrag/au9/phase-pI/ueberblick", "auftrag/au9/phase-pI/anlage", "auftrag/au9/phase-pI/pruefung", "auftrag/au9/phase-pI/bericht"):
                 pg.goto(U.host + "/#/" + h); pg.wait_for_timeout(650)
                 f = [x for x in pg.evaluate(HILFE) if not x.startswith("ohne Überschrift davor") or h != "kundenimport"]

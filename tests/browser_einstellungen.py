@@ -1,4 +1,4 @@
-"""Einstellungen nach der Gliederung des Auftraggebers (22.12.2026): 6 Reiter mit Abschnitten, „Über das Programm“ abgesetzt am Ende; am Handy
+"""Einstellungen nach der Gliederung des Auftraggebers (22.12.2026): Reiter mit Abschnitten, „Abgleich“ (eigenes Gerät) und „Geräte“ (Verwaltung) getrennt seit 30.12.2026, „Über das Programm“ abgesetzt am Ende; am Handy
 Zeile „Bereiche ›“ mit Schublade, untere Leiste blättert erst durch die Abschnitte, dann zum nächsten Reiter; Rechte gelten je Abschnitt.
 „Benutzer“ zeigt je Person Konto, Technikernamen und Geräte; die Darstellung gilt für das Konto oder nur für das Gerät."""
 import sys, os, time
@@ -7,15 +7,15 @@ from ibn_helfer import *
 from sicherheit_test import req
 
 L = Lauf("browser_einstellungen")
-SOLL = [("konto", "Mein Konto", ["Anmeldung", "E-Mail", "Meine Geräte", "Darstellung"]), ("dokumente", "Dokumente", ["Logo", "Vorlagen"]), ("benutzer", "Benutzer & Rechte", ["Benutzer", "Rechte"]),
+SOLL = [("konto", "Mein Konto", ["Anmeldung", "E-Mail", "Meine Geräte", "Darstellung"]), ("abgleich", "Abgleich", ["Stand", "Daten auf dem Gerät", "Konflikte"]), ("dokumente", "Dokumente", ["Logo", "Vorlagen"]), ("benutzer", "Benutzer & Rechte", ["Benutzer", "Rechte"]),
         ("kataloge", "Kataloge", ["Anlagentypen", "Hersteller & Typen", "Symbole", "Auswahllisten", "Prüfregeln", "Checklisten & TAB", "Arbeitszeit & Notdienst", "Import"]),
-        ("abgleich", "Geräte & Abgleich", ["Abgleich", "Konflikte", "Kopplung", "Geräte"]), ("server", "Server & Sicherung", ["Zustand", "Sicherung", "Papierkorb", "Archiv", "Aufbewahrung", "Mail-Postfach", "Serverprotokoll"]), ("info", "Über das Programm", [])]
+        ("geraete", "Geräte", ["Alle Geräte", "Kopplung", "Vorgaben"]), ("server", "Server & Sicherung", ["Zustand", "Sicherung", "Papierkorb", "Archiv", "Aufbewahrung", "Mail-Postfach", "Serverprotokoll"]), ("info", "Über das Programm", [])]
 # frühere Adressen (bis 1.24.2) → heutige Stelle
 ALT = {"": "konto", "mail": "konto/mail", "geraet": "konto/geraete", "dieses": "konto/darstellung", "darstellung": "konto/darstellung", "abgleich/darstellung": "konto/darstellung", "dieses/abgleich": "abgleich", "dieses/info": "info",
        "firma": "dokumente", "techniker": "benutzer", "benutzer/techniker": "benutzer", "pruefvorgaben": "kataloge", "anlagentypen": "kataloge", "pruefvorgaben/fristen": "kataloge/pruefregeln", "pruefung": "kataloge/pruefregeln",
        "vorgaben": "kataloge/pruefregeln", "pruefvorgaben/checklisten": "kataloge/checklisten", "checklisten": "kataloge/checklisten", "listen": "kataloge/listen", "listen/hersteller": "kataloge/hersteller", "hersteller": "kataloge/hersteller",
        "listen/symbole": "kataloge/symbole", "symbole": "kataloge/symbole", "listen/import": "kataloge/import", "importvorlagen": "kataloge/import", "uebernahme": "kataloge/import",
-       "geraete": "abgleich/geraete", "geraete/konflikte": "abgleich/konflikte", "konflikte": "abgleich/konflikte"}
+       "abgleich/geraete": "geraete", "abgleich/kopplung": "geraete/kopplung", "geraete/konflikte": "abgleich/konflikte", "konflikte": "abgleich/konflikte"}
 
 
 def anmelden(b, U, w, h, touch=True, login="admin", pw=None):
@@ -50,10 +50,10 @@ try:
         geh(pg, "#/einstellungen/kataloge/symbole")
         t = pg.inner_text("#an-handy"); L.pruefe("Kataloge" in t and "Bereiche" in t and not pg.is_visible(".einstellnav"), "Handy: Zeile nennt den Reiter, Schublade zu", t)
         L.pruefe(tasten(pg) == ["‹ Hersteller & Typen", "Auswahllisten ›"], "untere Leiste blättert die Abschnitte", tasten(pg))
-        geh(pg, "#/einstellungen/kataloge/import"); L.pruefe(tasten(pg)[-1] == "Geräte & Abgleich ›", "am letzten Abschnitt geht es zum nächsten Reiter", tasten(pg))
+        geh(pg, "#/einstellungen/kataloge/import"); L.pruefe(tasten(pg)[-1] == "Geräte ›", "am letzten Abschnitt geht es zum nächsten Reiter", tasten(pg))
         pg.click("#an-handy .an-auf"); pg.wait_for_timeout(350)
         n = [x.strip() for x in pg.locator(".einstellnav .ein-name").all_inner_texts()]
-        L.pruefe(pg.is_visible(".einstellnav") and n == [s[1] for s in SOLL] and pg.locator(".einstellnav .menuegruppe").count() == 0, "Schublade: 6 Reiter und „Über das Programm“", n)
+        L.pruefe(pg.is_visible(".einstellnav") and n == [s[1] for s in SOLL] and pg.locator(".einstellnav .menuegruppe").count() == 0, "Schublade: 7 Reiter und „Über das Programm“", n)
         L.pruefe("Anmeldung · E-Mail · Meine Geräte · Darstellung" in pg.inner_text(".einstellnav"), "Abschnitte stehen klein unter dem Reiter")
         L.pruefe(pg.evaluate("document.activeElement?.getAttribute('aria-current')") == "page", "Fokus auf dem geöffneten Reiter")
         L.pruefe(min(pg.evaluate("[...document.querySelectorAll('.einstellnav > a')].map(a => a.offsetHeight)")) >= 44, "Einträge mindestens 44 px")
@@ -67,17 +67,19 @@ try:
             for h in pg.evaluate("[...document.querySelectorAll('#ein-abschnitte a')].map(a => a.getAttribute('href'))") or ["#/einstellungen/" + k]:
                 geh(pg, h); pg.wait_for_timeout(300); n += 1; u = pg.evaluate("document.documentElement.scrollWidth - innerWidth")
                 if u > 1 or pg.fehler: L.pruefe(False, "Handy: %s" % h, [u, pg.fehler])
-        L.pruefe(n == 28 and not pg.fehler, "alle 28 Seiten am Handy ohne Überbreite und Fehler", [n, pg.fehler])
+        L.pruefe(n == 30 and not pg.fehler, "alle 30 Seiten am Handy ohne Überbreite und Fehler", [n, pg.fehler])
+        geh(pg, "#/einstellungen/konto"); pg.click("#menue-knopf"); pg.click("#mf-abgleich"); pg.wait_for_selector('[data-a="syncJetzt"].primaer'); pg.wait_for_timeout(300)
+        L.pruefe(not pg.is_visible("#menue-feld") and pg.evaluate("location.hash") == "#/einstellungen/abgleich", "Handy: ☰ › Abgleich führt direkt zur Seite")
         # reine Funktionen: Rechte je Abschnitt, gekoppeltes Gerät, alte Adressen
         r = pg.evaluate("""async () => { const m = await import('/js/einstellungen.js');
           const n = (f, g) => m.einstellungenReiter(f, g).map(t => t[1]), a = (f, g, k) => m.einstellungenAbschnitte(m.einstellungenReiter(f, g).find(t => t[0] === k), f, g).map(x => x[1]);
           const stufe = (s, R = []) => x => typeof x === 'string' ? R.includes(x) : s >= x, admin = stufe(3, ['kataloge', 'personen', 'geraete', 'sicherung', 'protokoll']);
           return { leser: n(stufe(0), false), kat: n(stufe(1, ['kataloge']), false), pers: a(stufe(2, ['personen']), false, 'benutzer'), tech: a(stufe(1), false, 'abgleich'), pl: a(stufe(2), false, 'abgleich'), geraet: a(admin, true, 'abgleich'), server: a(admin, false, 'server'), sich: a(stufe(2, ['sicherung']), false, 'server'), sgeraet: n(admin, true) }; }""")
-        L.pruefe(r["leser"] == ["Mein Konto", "Geräte & Abgleich", "Über das Programm"], "Benutzer: nur Konto, Abgleich und Über", r)
-        L.pruefe(r["kat"] == ["Mein Konto", "Kataloge", "Geräte & Abgleich", "Über das Programm"], "Recht „Kataloge“ zeigt die Kataloge", r)
+        L.pruefe(r["leser"] == ["Mein Konto", "Abgleich", "Über das Programm"], "Benutzer: nur Konto, Abgleich und Über", r)
+        L.pruefe(r["kat"] == ["Mein Konto", "Abgleich", "Kataloge", "Über das Programm"], "Recht „Kataloge“ zeigt die Kataloge", r)
         L.pruefe(r["pers"] == ["Benutzer"], "Recht „Technikerliste“ zeigt Benutzer, nicht Rechte", r)
-        L.pruefe(r["tech"] == ["Abgleich"] and r["pl"] == ["Abgleich", "Konflikte"], "Techniker: nur Abgleich, Projektleiter: dazu Konflikte", r)
-        L.pruefe(r["geraet"] == ["Abgleich"], "gekoppeltes Gerät: nur der eigene Abgleich", r)
+        L.pruefe(r["tech"] == ["Stand", "Daten auf dem Gerät"] and r["pl"] == ["Stand", "Daten auf dem Gerät", "Konflikte"], "Techniker: nur das eigene Gerät, Projektleiter: dazu Konflikte", r)
+        L.pruefe(r["geraet"] == ["Stand", "Verbindung", "Daten auf dem Gerät"] and "Geräte" not in r["sgeraet"], "gekoppeltes Gerät: dazu die Verbindung, keine Geräteverwaltung", r)
         ohne = ["Zustand", "Sicherung", "Papierkorb", "Aufbewahrung"]; L.pruefe(len(r["server"]) == 7 and r["sich"] == ohne and "Server & Sicherung" not in r["sgeraet"], "Archiv nur für Administratoren, der ganze Punkt nur am Server", r)
         z = pg.evaluate("async A => { const m = await import('/js/einstellungen.js'); return A.map(x => { const [t, a = ''] = x.split('/'); return m.einstellungenZiel(t, a).filter(Boolean).join('/'); }); }", list(ALT))
         falsch = [(a, i, s) for a, i, s in zip(ALT, z, ALT.values()) if i != s]; L.pruefe(not falsch, "alle %d früheren Adressen führen zur neuen Stelle" % len(ALT), falsch)

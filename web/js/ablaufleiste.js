@@ -36,14 +36,25 @@ document.addEventListener('click', e => {
 // Schublade am Handy
 /** Navigation, die als Schublade aufgeht: Leiste im Auftrag oder Menü der Einstellungen (seit 21.12.2026) */
 const SCHUBLADE = '#au-ablauf, #ein-menue';
-const offen = () => document.body.classList.contains('nav-offen');
-function schublade(auf) {
+export const offen = () => document.body.classList.contains('nav-offen');
+export function schublade(auf) {
   document.body.classList.toggle('nav-offen', auf);
   const knopf = document.getElementById('an-handy')?.querySelector('.an-auf'), s = document.querySelector('.an-schleier');
   if (knopf) knopf.setAttribute('aria-expanded', String(auf));
   if (s) s.hidden = !auf;
-  if (auf) { const n = document.querySelector(SCHUBLADE), z = n?.querySelector('[aria-current="page"]') || n?.querySelector('a.aktiv') || n?.querySelector('a');
+  if (auf) { const n = document.querySelector(SCHUBLADE); if (n?.id === 'au-ablauf') nurHier(n);
+    const z = n?.querySelector('[aria-current="page"]') || n?.querySelector('a.aktiv') || n?.querySelector('a');
     if (z) { z.focus({ preventScroll: true }); z.scrollIntoView({ block: 'nearest' }); } }
+}
+/** Seitenmenü, das hier als Schublade liegt (schmaler Bildschirm) – sonst null */
+export const schubladeDa = () => { const n = document.querySelector(SCHUBLADE); return n && getComputedStyle(n).position === 'fixed' ? n : null; };
+/** Beim Öffnen ist nur der Überpunkt aufgeklappt, in dem man ist (Auftraggeber 30.12.2026): Schritt und Anlage. Der Zustand ersetzt den gemerkten,
+ *  damit ein Neuzeichnen bei offener Schublade (Abgleich) dasselbe zeigt; von Hand Aufgeklapptes gilt bis zum nächsten Öffnen */
+function nurHier(n) {
+  const m = {}, hier = x => x.classList.contains('hier');
+  for (const g of n.querySelectorAll('.an-gruppe')) klappen(g, m[g.dataset.gruppe] = hier(g));
+  for (const b of n.querySelectorAll('.an-anlage')) anlageKlappen(b, m['anl-' + b.dataset.anlage] = hier(b));
+  try { localStorage.setItem(SCHLUESSEL(n.dataset.au), JSON.stringify(m)); } catch { /* ohne Speicher: nur bis zum Neuzeichnen */ }
 }
 A.navAuf = () => schublade(!offen());
 A.navZu = () => { schublade(false); document.querySelector('#an-handy .an-auf')?.focus(); };

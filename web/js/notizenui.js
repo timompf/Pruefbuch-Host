@@ -8,6 +8,7 @@ import { S, hol, listeVon, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as PH from './phasen.js';
 import * as NO from './notizen.js';
+import { PAPIERKORB } from './loeschknopf.js';
 
 let WAHL = 'intern';                // zuletzt gewählte Art im Fenster (bis zum Neuladen)
 const ENTWURF = new Map();          // angefangener Text je Vorgang und Karte: bleibt beim Schließen des Fensters und beim Neuzeichnen stehen
@@ -33,7 +34,7 @@ const bemerkungen = (quelle, id) => quelle !== 'auftrag' ? bemVon(id).map(n => (
 
 const angaben = n => [n.wo ?? n.ab, n.von, de(n.ts), n.bearb ? 'geändert' + (n.bearbVon ? ' von ' + n.bearbVon : '') : ''].filter(Boolean).map(esc).join(' · ');
 const kennung = n => `data-n="${esc(n.id)}"${n.q ? ` data-bq="${esc(n.q)}" data-bid="${esc(n.bezug)}"` : ''}`;
-const knoepfe = (n, art) => `<div class="knopfreihe"><button type="button" class="b mini" data-a="nzBearb" ${kennung(n)} data-art="${art}">Bearbeiten</button><button type="button" class="b mini" data-a="nzWeg" ${kennung(n)} data-art="${art}">Löschen</button></div>`;
+const knoepfe = (n, art) => `<div class="knopfreihe"><button type="button" class="b mini" data-a="nzBearb" ${kennung(n)} data-art="${art}">Bearbeiten</button><button type="button" class="b loesch" data-a="nzWeg" ${kennung(n)} data-art="${art}" aria-label="Notiz löschen" title="Notiz löschen">${PAPIERKORB}</button></div>`;
 const leer = t => `<p class="mut klein">${t}</p>`;
 function internHtml(quelle, id) {
   const L = interne(quelle, id);

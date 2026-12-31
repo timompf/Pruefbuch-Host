@@ -28,6 +28,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Importierte Daten überschreiben nichts, was der Benutzer von Hand angelegt hat. Bei Abweichungen zeigt das Programm eine Gegenüberstellung zur Auswahl (15.12.2026, Beispiel Steuergruppen).
 - **Import von Steuerungen geführt** (30.12.2026): Vorher angelegte Steuerungen darf ein Import nicht überschreiben. Felder ohne Daten in der Datei bleiben, wie sie sind. Umsetzung für alle Importe: leere Felder füllen, bei Abweichung je Feld wählen, eigene Angabe vorgewählt (`web/js/steuerimport.js`, `web/js/importabgleich.js`).
 
+- **Neues aus dem Import gehört in die Inbetriebnahme, Bestand nicht** (30.12.2026): Was es vor Beginn des Auftrags schon gab, bleibt draußen, außer es wird von Hand ausgewählt. Gilt für Melder, Geräte, Netzteile, Steuerungen und alle übrigen Listen. Neue Melder heißen „neu“, nicht „getauscht“. Umsetzung: `web/js/neuerkennung.js`, `web/js/ibnumfang.js`.
 - **Importe gleichen alles ab** (20.12.2026): Bei jedem späteren Import werden alle Bereiche (Melder, Ringe, Steuergruppen, Zentralen, Baugruppen, Geräte, Netzteile, Akkus) mit dem Bestand abgeglichen; nichts wird doppelt angelegt, was schon vorhanden ist.
 - **Import an der Anlage ohne Vorgang** (20.12.2026): Ein Import an der Anlage führt nur bei größeren Änderungen zu einer Anlagenänderung; kleinere Ergänzungen gehen direkt (Abgrenzung im Entwurf `docs/superpowers/specs/2026-12-20-import-zentrale-design.md`).
 - **Mehrere Zentralen** (20.12.2026): Eine Anlage kann aus mehreren Zentralen bestehen; sie stehen in den Geräten, eine davon ist die Hauptzentrale.
@@ -52,7 +53,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Schalter sehen aus wie Schaltflächen und sind aktiv in der Akzentfarbe hinterlegt.
 - Editoren (Plan, Blockschaltbild, Dokumente) öffnen im Rahmen ihrer Herkunft, mit „← Zurück“ an die Stelle, von der sie geöffnet wurden.
 - Dokument-Editor: Bausteine in voller Breite, Vorschau darunter einklappbar; Tabellenspalten nach Inhalt breit, damit Texte lesbar bleiben (20.12.2026).
-- Startseite ist „Mein Bereich“.
+- Startseite ist „Mein Bereich“ – auch die Android-App beginnt bei jedem Start dort (30.12.2026).
 - **Arbeitselemente bleiben in jedem Design gleich** (22.12.2026): Symbole, ihre Anzeige in der Melder-Matrix und alles, was für den Ablauf und die Arbeit mit dem Programm wichtig ist (Prüfpunkte, Anlagentechnik, Wartungsfelder), werden durch ein neues Design, einen anderen Aufbau oder ein Farbdesign nicht verändert. Angepasst werden darf nur das Drumherum (Rahmen, Menü, Listen, Karten).
 - **Das bisherige Design bleibt** (22.12.2026): Neue Darstellungen und Ansichten kommen zusätzlich und sind wählbar; die Voreinstellung ist das bisherige Aussehen („Klassisch“, Ansicht „Liste“).
 - **Nie drei Spalten** (22.12.2026): Steht links eine Liste und rechts die gewählte Seite, liegt die Navigation dieser Seite als Zeile über der Seite – nicht als weitere Spalte zwischen Liste und Inhalt.
@@ -66,7 +67,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 
 ### 16.12.2026
 - Bestätigungsdialoge: Die Bestätigung hat den Fokus, Enter löst sie aus – nur bei Dialogen, die nichts löschen. Bei Löschen und Verwerfen liegt der Fokus auf „Abbrechen“; Enter löst dort nichts aus, Strg+Enter bestätigt.
-- Kein Springen nach Klick, Neuzeichnen oder Auf-/Zuklappen (Rollposition, offene Abschnitte und Fokus bleiben).
+- Kein Springen nach Klick, Neuzeichnen oder Auf-/Zuklappen (Rollposition, offene Abschnitte und Fokus bleiben). Seit dem 30.12.2026 auch beim Abgleich: Solange der Benutzer wischt oder die Seite ausrollt, wird nicht neu gezeichnet (`UI.neuZeichnenBald`).
 - Zeilen zum Bearbeiten öffnen per Klick auf die ganze Zeile (nicht auf Haken, Knöpfen oder Feldern der Zeile). Seit dem 19.12.2026 gilt das nur für Einträge ohne eigene Seite – siehe unten „Klick auf einen Block“.
 - Daten an der Anlage sind gesperrt. Geändert wird nur über einen Vorgang (Inbetriebnahme, Einsatz/Instandsetzung, Auftrag, Wartung, Anlagenänderung). Ansehen geht immer.
 - Unterschrift am Handy im Querformat.
@@ -100,7 +101,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Keine großen Textblöcke in der Oberfläche** (20.12.2026): Längere Texte, die nur erklären (wie früher im Reiter „Import & Zentrale“), wandern in die Hilfe (Wiki-Artikel) – im Programm bleibt höchstens ein Satz plus „Hilfe“. Erklärungen, die niemand braucht, entfallen. Gilt programmweit, auch für neue Seiten und Dialoge.
 
 ### 20.12.2026
-- **Navigationsleiste links im Auftrag:** Alle Vorgänge liegen in einem (internen) Auftrag. Die Reiter der Auftragsseite stehen deshalb links in einer Leiste: je Schritt (Phase) eine Überschrift mit Standzeichen, darunter seine Abschnitte; kein „Mehr“ – Nebenabschnitte stehen grau unter einem Trennstrich. Überschriften lassen sich einklappen; aufgeklappt ist die geöffnete, den Klappzustand merkt sich das Gerät je Auftrag. Am Handy ist die Leiste eine Schublade hinter „☰“, darüber steht „Schritt › Abschnitt“. Umsetzung: `web/js/auftragsnav.js`, `web/js/ablaufleiste.js`; Entwurf `docs/superpowers/specs/2026-12-20-vorgangsnavigation-design.md`.
+- **Navigationsleiste links im Auftrag:** Alle Vorgänge liegen in einem (internen) Auftrag. Die Reiter der Auftragsseite stehen deshalb links in einer Leiste: je Schritt (Phase) eine Überschrift mit Standzeichen, darunter seine Abschnitte; kein „Mehr“ – Nebenabschnitte stehen grau unter einem Trennstrich. Überschriften lassen sich einklappen; aufgeklappt ist die geöffnete, den Klappzustand merkt sich das Gerät je Auftrag. Am Handy ist die Leiste eine Schublade hinter „☰“, darüber steht „Schritt › Abschnitt“. Beim Öffnen der Schublade ist nur der Überpunkt aufgeklappt, in dem man ist (Schritt und Anlage), alle anderen sind zu (30.12.2026). Umsetzung: `web/js/auftragsnav.js`, `web/js/ablaufleiste.js`; Entwurf `docs/superpowers/specs/2026-12-20-vorgangsnavigation-design.md`.
 
 ### 21.12.2026 – Lesbarkeit und Bedienung auf PC und Handy
 - **Beide Plattformen gleichwertig:** Alles ist am PC und am Handy gut lesbar und bedienbar – geprüft hoch und quer sowie mit 130 % Schrift; keine Seite läuft über den Rand.
@@ -109,7 +110,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Tippflächen** auf Handy und Touch-Tablet mindestens 44 px hoch (Ausnahme: Felder der Melder-Matrix und des Plans). Die bei der Abschlussprüfung vom 30.12.2026 gemessenen kleineren Flächen (`docs/befunde/2026-12-30-abschlusspruefung-oberflaeche.md`, Listen A und B) bleiben nach Entscheidung des Auftraggebers unverändert.
 - **Abschließen ans Ende, Löschen ins Menü:** Die abschließende Aktion steht hinter dem letzten Eingabeschritt; Löschen und Abbrechen liegen unter „⋯“, nie direkt neben „Abschließen“.
 - **Kopf am Handy knapp:** Name, Stand, Hauptaktion; alles Weitere unter „⋯“, damit die Eingabe ohne Rollen beginnt. Am PC bleiben häufige Aktionen sichtbar.
-- **Einstellungen: Gliederung vom Auftraggeber vorgegeben** (22.12.2026): *Mein Konto* (Anmeldung · E-Mail · Meine Geräte · Darstellung), *Dokumente* (Logo · Vorlagen), *Benutzer & Rechte* (Benutzer · Rechte), *Kataloge* (Anlagentypen · Hersteller & Typen · Symbole · Auswahllisten · Prüfregeln · Checklisten & TAB · Import), *Geräte & Abgleich* (Abgleich · Konflikte · Kopplung · Geräte), *Server & Sicherung* (Zustand · Sicherung · Papierkorb · Archiv · Aufbewahrung · Mail-Postfach · Serverprotokoll, seit 30.12.2026: je Seite ein Thema, keine überladenen Seiten); „Über das Programm“ steht abgesetzt am Ende. Neue Einstellungen kommen als Abschnitt in einen vorhandenen Reiter, nicht als neuer Reiter.
+- **Einstellungen: Gliederung vom Auftraggeber vorgegeben** (22.12.2026): *Mein Konto* (Anmeldung · E-Mail · Meine Geräte · Darstellung), *Abgleich* (Stand · Verbindung · Daten auf dem Gerät · Konflikte), *Dokumente* (Logo · Vorlagen), *Benutzer & Rechte* (Benutzer · Rechte), *Kataloge* (Anlagentypen · Hersteller & Typen · Symbole · Auswahllisten · Prüfregeln · Checklisten & TAB · Import), *Geräte* (Alle Geräte · Kopplung · Vorgaben), *Server & Sicherung* (Zustand · Sicherung · Papierkorb · Archiv · Aufbewahrung · Mail-Postfach · Serverprotokoll, seit 30.12.2026: je Seite ein Thema, keine überladenen Seiten); „Über das Programm“ steht abgesetzt am Ende. Neue Einstellungen kommen als Abschnitt in einen vorhandenen Reiter, nicht als neuer Reiter. **Abgleich und Geräte getrennt** (30.12.2026): „Abgleich“ zeigt jedem Benutzer nur sein eigenes Gerät und steht direkt unter „Mein Konto“; die Verwaltung aller Geräte steht unter „Geräte“.
 - **Benutzer und Techniker gehören zusammen** (22.12.2026): je Person eine Zeile mit Konto, Verknüpfung als Techniker und Geräten.
 - **Darstellung** (Farbmodus, Design, Form) gilt wahlweise für das Konto auf allen Geräten oder nur für dieses Gerät (22.12.2026).
 - **Schrift nie unter 12 px** (`.8rem`); ausgenommen Zeichnungen, Pläne und Ausdrucke.
@@ -204,6 +205,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Reihenfolge nach der Zeit:** zuerst, was vorher zu erledigen ist, dann, was geschieht, zuletzt, was danach zu beachten ist.
 ### 30.12.2026 – Neue Versionen
 - **Popup bei jedem Start:** Solange eine neue Version bereitsteht, zeigt das Programm sie bei jedem Start als Popup, zusätzlich zur Karte in „Mein Bereich“. Umsetzung: `updatePopup` in `web/js/updates.js`.
+- **Änderungen nicht groß in „Mein Bereich“:** Die Karte bleibt klein, die Liste der Änderungen steht hinter „Was ist neu?“ in einem Popup. Umsetzung: `neuKnopf` und `A.upNeues` in `web/js/updates.js`.
 
 ## Abgleich im Hintergrund (30.12.2026)
 - **Nur bei geöffneter App:** Die Android-App gleicht im Hintergrund oder bei gesperrtem Handy ab, nie, wenn sie geschlossen ist. „Achte dabei vor allem auf Sicherheit und Datenschutz.“
@@ -215,9 +217,15 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 
 ### 30.12.2026 – Löschen und Speicher
 - **Im laufenden Auftrag lässt sich löschen, nach dem Abschluss nichts mehr.** Was zum Abschluss nötig ist, muss vorher neu erstellt werden. Umsetzung: `web/js/loeschregeln.js`, `lib/loeschen.py`.
-- **Fremdes nur auf Antrag:** Es bestätigt der Projektleiter des Auftrags oder wer den Eintrag hochgeladen hat.
+- **Fremdes nur auf Antrag:** Es bestätigt der Projektleiter des Auftrags oder wer den Eintrag hochgeladen bzw. angelegt hat. Gilt für Anhänge, Dokumente und Aufgaben.
 - **Gelöschtes liegt eine Zeit im Papierkorb,** bevor es ins Archiv kommt. Endgültig gelöscht wird erst nach der gesetzlichen Aufbewahrung und nur, wenn ein Administrator zustimmt; vorher lässt es sich exportieren (30.12.2026).
 - **„Löschen“ und „vom Gerät entfernen“ sind zweierlei:** Löschen betrifft alle, Entfernen nur die Kopie auf dem Gerät. Die Wörter nie mischen. Umsetzung: `lib/geraetespeicher.py`, `web/js/speicherui.js`.
+
+### 31.12.2026 – Lösch-Schaltflächen
+- **Löschen ist nie groß oder aufdringlich und nimmt wenig Platz weg.** In Zeilen, Listen und Karten steht am Ende ein kleines graues Zeichen ohne Rand; Rot erscheint erst beim Zeigen oder mit der Tastatur. Am Handy ist die Tippfläche 44 px groß, ohne sichtbaren Kasten.
+- **Papierkorb = Eintrag löschen, × = Zeile oder Zuordnung herausnehmen.** Jedes Zeichen nennt seine Aktion samt Eintrag (`aria-label`, `title`).
+- **Im Fuß eines Fensters** steht „Löschen“ als roter Text links, getrennt von „Speichern“. Nur die Rückfrage selbst hat einen deutlichen Knopf.
+- Umsetzung: `loeschKnopf()` und `wegKnopf()` in `web/js/loeschknopf.js`, Klasse `.b.loesch`; `tests/loeschknopf_test.mjs` meldet Abweichungen.
 
 ### 30.12.2026 – Unterbrechen und Abbrechen
 - **Angebrochene Arbeit lässt sich fortführen:** Eingaben gehen durch Unterbrechen oder Abbrechen nicht verloren.

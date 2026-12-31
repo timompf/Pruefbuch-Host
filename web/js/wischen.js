@@ -3,11 +3,16 @@
 // Nicht im Eingabefeld mit Schreibmarke, im Unterschriftfeld, auf Matrizen, in Dialogen und in allem, was selbst in Wischrichtung scrollen kann.
 // Seit 1.5.4 großzügiger: bis 1 Sekunde, auch schräg (waagerecht mindestens das 1,2-Fache der senkrechten Bewegung), Start auch auf
 // Auswahllisten, Knöpfen, Haken und Eingabefeldern ohne Schreibmarke – vorher griff die Geste auf Seiten mit vielen Feldern oft nicht.
+// Seit 30.12.2026: Wischen vom linken Rand öffnet das Seitenmenü (Schublade im Auftrag und in den Einstellungen), Wischen nach links schließt es.
+// Dort ist der Rand vor dem Reiterwechsel dran; Seiten ohne Schublade und breite Bildschirme verhalten sich wie bisher.
 import * as LE from './leiste.js';
+import { offen, schublade, schubladeDa } from './ablaufleiste.js';
 
 const AUS = 'textarea, canvas, input[type=range], .sigflaeche, table.matrix, .melder-matrix, .mzeile, .breit, dialog[open], .kopf, .fussmenue, [contenteditable], .reiterleiste, .unterreiter, .seitenmenue, .auftragsnav, .an-handy';
 const AKTIV = '.aktiv, [aria-current="page"], [aria-selected="true"]';
 const WEG = 60, ZEIT = 1000, SCHRAEG = 1.2;
+const RAND = 40, ZUG = 40;      // Randstreifen etwas breiter als der von Androids „Zurück“-Geste: knapp daneben angesetzt klappt es auf ganzer Höhe
+const KEINRAND = 'canvas, input[type=range], .sigflaeche, .planflaeche, .zoomflaeche, dialog[open], #menue-feld';
 
 /** Leiste, deren Reiter das Wischen ab start wechselt – oder null, wenn dort nicht gewischt werden soll (richtung: +1 = nach links gewischt) */
 export function ziel(start, richtung = 0) {
@@ -46,17 +51,39 @@ export function nachbarSeite(leiste, richtung) {
   return null;
 }
 
+/** Kann ein Zug ab x auf el das Seitenmenü öffnen? */
+const vomRand = (x, el) => x <= RAND && !offen() && !el.closest?.(KEINRAND) && !document.querySelector('dialog[open]') && !!schubladeDa();
+/** Seitenmenü öffnen oder schließen, sobald der Zug weit genug ist → true, wenn die Geste damit verbraucht ist */
+function menueZug(s, t) {
+  const dx = t.clientX - s.x, dy = t.clientY - s.y;
+  if (Math.abs(dx) < ZUG || Math.abs(dx) < SCHRAEG * Math.abs(dy)) return false;
+  if (s.rand && dx > 0) { schublade(true); return true; }
+  if (s.offen && dx < 0 && offen()) { schublade(false); return true; }
+  return false;
+}
+let randStand = null;
+/** App-Hülle: den linken Rand für diese Geste freihalten, solange ein geschlossenes Seitenmenü da ist (sonst nimmt Android ihn für „Zurück“); Aufruf aus tasten.js */
+export function randMelden() {
+  if (!window.SBAndroid?.randWischen) return;
+  const an = !offen() && !document.querySelector('dialog[open]') && document.getElementById('menue-feld')?.hidden !== false && !!schubladeDa();
+  if (an !== randStand) { randStand = an; window.SBAndroid.randWischen(an); }
+}
+
 let start = null;
 document.addEventListener('touchstart', e => {
   const t = e.touches[0];
-  start = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, zeit: Date.now(), el: e.target, scroll: scrollY } : null;
+  start = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, zeit: Date.now(), ab: e.timeStamp, el: e.target, scroll: scrollY, rand: vomRand(t.clientX, e.target), offen: offen() } : null;
 }, { passive: true });
-document.addEventListener('touchmove', e => { if (e.touches.length !== 1) start = null; }, { passive: true });      // Zoomen mit zwei Fingern ist kein Wischen
+document.addEventListener('touchmove', e => {
+  if (e.touches.length !== 1) start = null;      // Zoomen mit zwei Fingern ist kein Wischen
+  else if (start && e.timeStamp >= start.ab && (start.rand || start.offen) && menueZug(start, e.touches[0])) start = null;
+}, { passive: true });      // ältere Zeitstempel: Chromium reicht beim Rollen die letzte Bewegung der vorigen Berührung nach
 document.addEventListener('touchcancel', () => { start = null; }, { passive: true });
 document.addEventListener('touchend', e => {
   const s = start; start = null;
   if (!s || e.changedTouches.length !== 1) return;
   const t = e.changedTouches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
+  if ((s.rand || s.offen) && menueZug(s, t) || s.offen) return;      // bei offenem Seitenmenü blättert nichts dahinter
   if (Math.abs(dx) < WEG || Math.abs(dx) < SCHRAEG * Math.abs(dy) || Date.now() - s.zeit > ZEIT) return;
   if (Math.abs(scrollY - s.scroll) > 40) return;      // die Seite ist dabei deutlich gescrollt: das war Blättern nach unten/oben
   const r = dx < 0 ? 1 : -1, l = ziel(s.el, r), n = l && nachbarSeite(l, r);
