@@ -1396,9 +1396,6 @@ def _namen(v):
     return out
 
 
-HAUPT_VERTRETUNG = False      # True: Projektleiter und Administrator kennzeichnen auch dann, wenn ein anderer hauptzuständig ist (wie in web/js/zuweisung.js)
-
-
 def anlage_zuweisung(au, aid):
     """Zuweisung einer Anlage im Auftrag (at_<Anlage>) oder {}."""
     z = au.get(anlage_feldname(aid)) if aid else None
@@ -1420,8 +1417,8 @@ def haupt_namen(au, b):
 
 
 def verbuchen_pruefen(d, ich, alt, felder, weg):
-    """Hauptzuständiger (29.12.2026): Gibt es für die Anlage der Buchung oder den ganzen Auftrag einen, kennzeichnet nur er Stunden und Material als
-    verbucht (nachweis = nachgewiesen) und ändert oder löscht verbuchte Zeilen. Frei bleiben Umhängen (Auftrag, Schritt, Lieferschein) und das
+    """Hauptzuständiger (29.12.2026): Gibt es für die Anlage der Buchung oder den ganzen Auftrag einen, kennzeichnen nur er, Projektleiter und Administrator (31.12.2026)
+    Stunden und Material als verbucht (nachweis = nachgewiesen) und ändern oder löschen verbuchte Zeilen. Frei bleiben Umhängen (Auftrag, Schritt, Lieferschein) und das
     Zusammenführen von Technikernamen (Recht „personen“). alt = gespeicherte Buchung oder None."""
     war = bool(alt) and alt.get("nachweis") == "nachgewiesen"
     neu = {**(alt or {}), **felder}
@@ -1431,7 +1428,7 @@ def verbuchen_pruefen(d, ich, alt, felder, weg):
             return
     elif weg or neu.get("nachweis") != "nachgewiesen":
         return
-    if HAUPT_VERTRETUNG and STUFE.get(ich["rolle"], 0) >= 2:
+    if STUFE.get(ich["rolle"], 0) >= 2:
         return
     meine = None
     for b in ([alt] if war else [alt, neu] if alt else [neu]):
@@ -1440,7 +1437,7 @@ def verbuchen_pruefen(d, ich, alt, felder, weg):
         if haupt:
             meine = meine_namen(d, ich) if meine is None else meine
             if not haupt & meine:
-                raise Fehler(403, "Als verbucht (nachgewiesen) kennzeichnet und ändert diese Zeile nur der Hauptzuständige.", {"ablegen": True} if alt and felder and not weg else None)
+                raise Fehler(403, "Als verbucht (nachgewiesen) kennzeichnet und ändert diese Zeile nur der Hauptzuständige oder ein Projektleiter.", {"ablegen": True} if alt and felder and not weg else None)
 
 
 def auftrag_zustaendig(d, ich, aid, nur_vorgaenge=False, ausser=None):

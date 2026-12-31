@@ -143,7 +143,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 
 ### 29.12.2026 – Mehrere Techniker, Hauptzuständiger
 - **Aufträge haben mehrere Techniker,** bei mehreren Anlagen auch je Anlage. Namen nie als einzelnen Text lesen, sondern über `web/js/zuweisung.js` (`alle`, `fuerAnlage`).
-- **Verbuchen (Nachweis) nur durch den Hauptzuständigen,** sobald es für die Anlage oder den Auftrag einen gibt; eigene Stunden notiert jeder. Gilt für Stunden, Material und jede künftige Art von Buchung, in der Oberfläche und am Server.
+- **Verbuchen (Nachweis) nur durch den Hauptzuständigen, Projektleiter und Administrator,** sobald es für die Anlage oder den Auftrag einen Hauptzuständigen gibt (Projektleiter und Administrator: Timon 31.12.2026); eigene Stunden notiert jeder. Gilt für Stunden, Material und jede künftige Art von Buchung, in der Oberfläche und am Server.
 - **Bei mehreren Anlagen je Anlage ausweisbar:** Was im Auftrag erfasst wird, nennt seine Anlage oder „ganzer Auftrag“.
 
 ### 28.12.2026 – Termine und Arbeitszeit

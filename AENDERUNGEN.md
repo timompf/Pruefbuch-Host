@@ -3,6 +3,10 @@
 Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste Version oben.
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
+## Unveröffentlicht
+
+- **Verbuchen:** Projektleiter und Administrator kennzeichnen Stunden und Material auch dann als nachgewiesen, wenn ein anderer hauptzuständig ist. Sie nehmen die Kennzeichnung auch zurück und ändern oder löschen verbuchte Zeilen (`server.py`, `web/js/zuweisung.js`, `web/js/auftragsbuch.js`).
+
 ## Version 1.34.0 – Aufgaben, Schritte und Pläne löschen, Einstellungen neu geordnet, nichts Abgelehntes geht verloren (31.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.**

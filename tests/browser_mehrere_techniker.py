@@ -49,11 +49,11 @@ try:
         L.pruefe(sorted((x["anlage"], bool(x.get("ohneAnlage")), x["std"]) for x in S) == [("a1", False, 4), ("a1", True, 1), ("a2", False, 3)], "drei Zeilen am selben Tag: zwei Anlagen und ganzer Auftrag", S)
         pg.click('[data-a="buStunde"]'); pg.select_option("#bs-anlage", "a2"); pg.fill("#bs-std", "2"); ok(pg)
         expect(pg.locator("dialog[open]")).to_contain_text("an dieser Anlage schon eine Zeile"); L.gut("zweite Zeile an derselben Anlage abgelehnt"); pg.keyboard.press("Escape"); zu(pg)
-        # ---- Verbuchen: Ada nur an a2
+        # ---- Verbuchen: Ada (Administratorin) überall, auch wo Tom hauptzuständig ist (31.12.2026)
         z = lambda t: pg.locator("#au-stundenliste tbody tr", has_text=t).locator('[data-c="buNachweis"]')
-        L.pruefe(z("ganzer Auftrag").is_disabled() and pg.locator('#au-stundenliste [data-c="buNachweis"]:not([disabled])').count() == 1, "Haken nur an der Anlage frei, für die Ada hauptzuständig ist")
-        pg.locator('#au-stundenliste [data-c="buNachweis"]:not([disabled])').check(); pg.wait_for_timeout(400)
-        L.pruefe([x["anlage"] for x in liste(pg, "buchung") if x["nachweis"] == "nachgewiesen"] == ["a2"], "Ada verbucht die Stunden an a2")
+        L.pruefe(pg.locator('#au-stundenliste [data-c="buNachweis"]:not([disabled])').count() == 3, "alle Haken frei, auch beim Hauptzuständigen Tom")
+        z("ganzer Auftrag").check(); pg.wait_for_timeout(400)
+        L.pruefe([bool(x.get("ohneAnlage")) for x in liste(pg, "buchung") if x["nachweis"] == "nachgewiesen"] == [True], "Ada verbucht die Stunden des ganzen Auftrags")
         expect(pg.locator("#au-haupt")).to_contain_text("Tom Tech (ganzer Auftrag)"); bild(pg, "zeiten")
         # ---- Filter nach Anlage
         pg.select_option("#au-phasenfilter select", "anlage-a2"); expect(pg.locator("#au-stundenliste tbody tr")).to_have_count(1); L.gut("Zeiten nach Anlage gefiltert")

@@ -129,7 +129,7 @@ const meineSchluessel = () => [...PE.meineNamen(S.benutzer, liste('person'), tec
 export const zustaendig = au => RR.zustaendig(au, au ? [...liste('einsatz', e => e.auftrag === au.id && !e.weg), ...liste('pruefung', p => p.auftrag === au.id && !p.weg)] : [], meineSchluessel(), PE.schluessel);
 /** Stunden und Material an diesem Auftrag buchen: mit Recht „buchen“ überall, sonst nur zuständig; eigene Stunden bucht jeder (Server: buchung_erlaubt) */
 export const darfBuchen = au => darf(1) && (darfVerw('buchen') || zustaendig(au));
-/** Buchung als verbucht (nachgewiesen) kennzeichnen bzw. verbucht ändern (29.12.2026): mit Hauptzuständigem nur er – wie verbuchen_pruefen in server.py */
+/** Buchung als verbucht (nachgewiesen) kennzeichnen bzw. verbucht ändern (29.12.2026): mit Hauptzuständigem nur er, Projektleiter und Administrator – wie verbuchen_pruefen in server.py */
 export const darfVerbuchen = (au, b) => darf(1) && ZW.darfVerbuchen(au, b, meineSchluessel(), PE.schluessel, stufe());
 /** Anlage der eigenen Zuweisung ('' = keine oder mehrere) – Vorbelegung beim Buchen */
 export const meineAnlage = au => ZW.meineAnlage(au, meineSchluessel(), PE.schluessel);
