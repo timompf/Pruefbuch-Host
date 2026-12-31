@@ -70,6 +70,13 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Behoben – Seite springt beim Abgleich:** Kam am Handy ein Abgleich, während du gewischt hast, sprang die Seite zurück (gesehen in der Melder-Matrix). Neue Daten erscheinen jetzt erst, wenn der Finger weg ist und die Seite eine halbe Sekunde steht. Kommt über der sichtbaren Stelle etwas dazu, etwa neue Meldegruppen eines Kollegen, bleibt der Blick auf demselben Eintrag. Gilt für alle Ansichten (`web/js/app.js`, `web/js/kern.js`, `web/js/bedienung.js`).
 - Tests: `tests/browser_springen.py`, `tests/bedienung_test.mjs`.
 
+## Unveröffentlicht
+
+- **Import in der Inbetriebnahme: Neues ist sofort dabei.** Melder an bekannter Stelle erkennt der Import über Seriennummer und Melderalter als neu. Sie müssen nicht mehr als getauscht gekennzeichnet werden. Bestand bleibt draußen; ohne Vergleichsangaben wählt man im Importfenster, was mit soll. Ein Klick setzt einen erkannten Melder zurück (`web/js/neuerkennung.js`, `web/js/entwurf.js`, `web/js/importe.js`, `web/js/ibnanlage.js`, `web/js/matrixmenue.js`).
+- **Prüfpunkte nur für Neues:** Netzteile, Steuergruppen und die übrigen Listen stehen nur noch in den Prüfpunkten und im Protokoll, wenn sie neu sind, von Hand geändert oder geholt wurden. Der übrige Bestand steht darunter mit „holen“. Beantwortete Punkte und schon abgeschlossene Inbetriebnahmen bleiben, wie sie sind (`web/js/ibnumfang.js`, `web/js/ibn.js`, `web/js/protokoll.js`).
+- **Behoben – Melderalter:** Im Vorgang ging das Melderalter aus der Datei verloren; neue Melder bekamen das Datum des Abschlusses. Jetzt gilt die Angabe der Datei (`web/js/entwurf.js`).
+- Tests: `tests/neuerkennung_test.mjs`, `tests/ibnumfang_test.mjs`, `tests/browser_ibn_umfang.py`, `tests/browser_ibn_import.py`.
+
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.

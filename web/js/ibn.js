@@ -31,7 +31,8 @@ import * as DST from './dokstand.js';
 import { zuordnungenVon } from './steuermatrixui.js';
 import * as KA from './katalogauto.js';
 import { kontrollBlock, klNurSetzen } from './kontrollliste.js';
-import { ibnAnlageAnsicht, melderHinweis, listeEntwurf, entwurfGruppen, listenUebernahme, ergaenzungVerwaist } from './ibnanlage.js';
+import * as UF from './ibnumfang.js';
+import { ibnAnlageAnsicht, melderHinweis, listeEntwurf, umfangVon, umfangKnopf, entwurfGruppen, listenUebernahme, ergaenzungVerwaist } from './ibnanlage.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
 import * as WA from './wiederaufnahmeui.js';
 import * as AF from './abschlussanfrage.js';
@@ -109,7 +110,7 @@ export async function ibnStarten(aid, vor0 = {}) {
         gruppen: G.length ? `${G.filter(g => g.typ !== 'hand').length} automatisch / ${G.filter(g => g.typ === 'hand').length} Handfeuermelder` : '', firmware: a.firmware || '', tab: F.ckTabText({ anlage: aid, art: 'Inbetriebnahme' }),
         signalgeber: VB.signalgeberText(a.geraeteliste), artDerArbeit: VB.artDerArbeit(hol(x.auftrag || vor0.auftrag)?.art) } });      // Vorgabe 19.12.2026 (22:20): z. B. Erweiterung → „Art der Arbeit“
       const ibk = vb.ibk;
-      const id = speichere('pruefung', null, { anlage: aid, art: 'Inbetriebnahme', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ibk, ...(vb.anzahl ? { ibkAus: vb.aus, ...(letzte && Object.values(vb.aus).includes('letzte') ? { ibkVon: letzte.datum || '' } : {}) } : {}), ckab: AS.mitAufschaltung(katalog(a)), ...((x.auftrag || vor0.auftrag) ? { auftrag: x.auftrag || vor0.auftrag } : {}) });
+      const id = speichere('pruefung', null, { anlage: aid, art: 'Inbetriebnahme', umfangAb: 1, jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ibk, ...(vb.anzahl ? { ibkAus: vb.aus, ...(letzte && Object.values(vb.aus).includes('letzte') ? { ibkVon: letzte.datum || '' } : {}) } : {}), ckab: AS.mitAufschaltung(katalog(a)), ...((x.auftrag || vor0.auftrag) ? { auftrag: x.auftrag || vor0.auftrag } : {}) });
       vorgangAuftragSichern('pruefung', id);   // Lastenheft 16.12. (1.0a): jeder Vorgang hängt an einem Auftrag
       ringeInVorgang(id);   // 1.8: Ringe der Anlage als Ausgangsstand
       if (zt) { const f = F.typFinden(zt.typ, zt.hersteller), zid = 'g' + Date.now().toString(36), Z = { [`el_geraeteliste_${zid}`]: { id: zid, kat: 'zentrale', unterart: 'Zentrale', bez: f?.bez || 'Brandmelderzentrale', hersteller: zt.hersteller, typ: zt.typ, vds: f?.vds || '', ...(f?.artnr ? { artnr: f.artnr } : {}), anz: '1' } };
@@ -188,9 +189,10 @@ export async function aenderungStarten(aid, vor = {}) {
   return ok || '';
 }
 
-/** Einträge einer Anlage für einen Listenabschnitt: [{key, name}] – mit p (seit 1.7.0) einschließlich der Einträge im Entwurf der IBN */
-export function listenEintraege(a, liste_, p = null) {
-  const L = (k, bestand) => p ? listeEntwurf(p, k, a) : bestand;
+/** Einträge einer Anlage für einen Listenabschnitt: [{key, name}] – mit p (seit 1.7.0) einschließlich der Einträge im Entwurf der IBN; seit 30.12.2026 nur, was
+ *  zur Inbetriebnahme gehört (ibnumfang.js): Neues und Geholtes. draussen: stattdessen der übrige Bestand */
+export function listenEintraege(a, liste_, p = null, draussen = false) {
+  const L = (k, bestand) => { const U = p && umfangVon(p, a, k); return U ? draussen ? U.draussen : U.drin : draussen ? [] : p ? listeEntwurf(p, k, a) : bestand; };
   if (liste_ === 'netzteile') return L('netz', a.netz || []).map(n => ({ key: n.id, name: n.ort, n }));
   if (liste_ === 'gruppen') return (p ? entwurfGruppen(p, a) : F.gruppenVon(a)).map(g => ({ key: 'g' + g.mg, name: `MG ${g.mg} ${g.text || ''}`.trim() }));
   if (liste_ === 'steuer') return L('steuer', a.steuer || []).map(s => ({ key: s.id, name: s.gruppe }));
@@ -403,7 +405,7 @@ const aussen = (x, v) => { const o = x[3] || {}, z = zahl(v); return x[2] === 'w
 function abschnitt(c, p, a, s) {
   const nz = netzIn(katalog(a), s);
   c.innerHTML = abschnittHtml(p, a, s) + (nz ? abschnittHtml(p, a, nz, true) : '');
-  c.dataset.s = s.id;
+  c.dataset.s = s.id; c.dataset.pid = p.id;
 }
 /** unter: als Teil einer anderen Seite (Netzteile unter „Energieversorgung“) – Überschrift eine Stufe tiefer */
 function abschnittHtml(p, a, s, unter = false) {
@@ -416,12 +418,16 @@ function abschnittHtml(p, a, s, unter = false) {
       <td>${zeilenFeld(`data-c="ibSchall" data-i="${i}" data-f="bem" aria-label="Bemerkung"`, r.bem)}</td><td><button class="b mini" data-a="ibSchallWeg" data-i="${i}">×</button></td></tr>`).join('')}</tbody></table>
       <button class="b klein" data-a="ibSchallNeu" data-s="${s.id}">＋ Raum</button><p class="mut klein">Mindestens 65 dB(A) bzw. 10 dB(A) über dem Umgebungsgeräusch (DIN VDE 0833-2); Schlafräume 75 dB(A) am Kopfende.</p>`;
   } else if (s.liste) {
-    const E = listenEintraege(a, s.liste, p);
+    const E = listenEintraege(a, s.liste, p), B = listenEintraege(a, s.liste, p, true), k = UF.listeVon(s.liste), U = k && umfangVon(p, a, k), roh = U ? new Map(U.drin.map(x => [x.id, x])) : null;
     html += E.length ? E.map(e => `<details class="block" open><summary>${esc(e.name)}${e.n ? ` <small class="mut">${esc(F.akkuName(e.n))} ${e.n.anz ? e.n.anz + ' × ' : ''}${e.n.ah ? e.n.ah + ' Ah' : ''}</small>` : ''}</summary>${s.p.map(x => punktHtml(x, W[e.key]?.[x[0]], `${s.id}|${e.key}`)).join('')}
-      ${s.liste === 'netzteile' ? netzRechnung(e.n, W[e.key]) : ''}</details>`).join('') : `<p class="leer">Keine Einträge. <a class="b klein imtext" href="#/ibn/${p.id}/anlage">＋ Neu im Entwurf</a></p>`;
+      ${s.liste === 'netzteile' ? netzRechnung(e.n, W[e.key]) : ''}${roh?.has(e.key) ? (kn => kn && `<p>${kn}</p>`)(umfangKnopf(p, k, roh.get(e.key), U, e.name)) : ''}</details>`).join('') : `<p class="leer">${B.length ? 'Nichts Neues.' : 'Keine Einträge.'} <a class="b klein imtext" href="#/ibn/${p.id}/anlage">＋ Neu im Entwurf</a></p>`;
+    html += bestandHtml(s, k, B, !E.length);
   } else html += (s.p.length ? '' : '<p class="leer">Alle Prüfpunkte dieses Abschnitts sind ausgeblendet.</p>') + s.p.filter(x => !KA.istSchall(a.typ, s.id, x[0])).map(x => punktHtml(x, W[x[0]], s.id, KA.zuordnung(a.typ, s.id, x))).join('') + `<button class="b klein" data-a="ibAlleOk" data-s="${s.id}">Alle offenen Prüfpunkte: OK</button>${fehlendHtml(p, a, s)}`;
   return html;
 }
+/** Bestand, der nicht zur Inbetriebnahme gehört: unter den Prüfpunkten, einzeln oder ganz zu holen (Vorgabe Timon 30.12.2026) */
+const bestandHtml = (s, k, B, auf) => !B.length ? '' : `<details class="block" id="ib-bestand-${s.id}" data-auf="ib-bestand-${s.id}" ${auf ? 'open' : ''}><summary>Bestand, nicht in dieser Inbetriebnahme <span class="mut">${B.length}</span></summary><p class="mut klein">War vor Beginn des Auftrags schon da. Hole, was du mitprüfen willst.</p>
+    <ul class="schlicht fehlend">${B.map(e => `<li><span>${esc(e.name || '–')}</span><button class="b klein" data-a="iaUmfang" data-an="1" data-l="${esc(k)}" data-id="${esc(e.key)}" aria-label="${esc(e.name || 'Eintrag')}: in die Inbetriebnahme holen">holen</button></li>`).join('')}</ul>${B.length > 1 ? `<button class="b klein" data-a="iaUmfang" data-an="1" data-l="${esc(k)}">Alle ${B.length} holen</button>` : ''}</details>`;
 /** Punkte ohne Gerät in der Geräteliste: eingeklappt am Ende des Abschnitts, einblendbar (29.12.2026) */
 function fehlendHtml(p, a, s) {
   const L = ibnFehlend(p, a).filter(f => f.s === s.id), an = s.p.filter(x => p[`pe_${s.id}_${x[0]}`] && !p[feld(s.id)]?.[x[0]]?.e); if (!L.length && !an.length) return '';
@@ -438,7 +444,8 @@ function sanft() {
   if (!s || s.liste === 'schall') return UI.neuZeichnen();
   const t = document.createElement('section'); abschnitt(t, p, a, s);
   const Z0 = $$('.ibzeile', c), Z1 = $$('.ibzeile', t), R0 = $$('.netzrechnung', c), R1 = $$('.netzrechnung', t), ae = document.activeElement;
-  if (Z0.length !== Z1.length || R0.length !== R1.length) return UI.neuZeichnen();
+  const U = '[data-a="iaUmfang"]';   // „Zurück in den Bestand“ gibt es nur, solange nichts beantwortet ist
+  if (Z0.length !== Z1.length || R0.length !== R1.length || $$(U, c).length !== $$(U, t).length) return UI.neuZeichnen();
   Z0.forEach((z, i) => {
     const n = Z1[i]; if (z.outerHTML === n.outerHTML) return;
     if (!z.contains(ae)) { z.replaceWith(n); return; }
@@ -617,11 +624,12 @@ A.ibAbschliessen = async () => {
   const s = p.art === 'Meldertausch' || ae ? null : katalog(a).abschnitte.find(x => x.liste === 'netzteile');
   if (s) { const W = p[feld(s.id)] || {}; speichere('anlage', a.id, { netz: (hol(a.id).netz || []).map(n => { const w = W[n.id] || {}, z = {}; for (const k of ['ul', 'ir', 'ia']) if (w[k]?.wert) z[k] = w[k].wert; return Object.keys(z).length ? { ...n, ...z, ref: { ...z, datum: p.datum || p.tage?.[0] || heute(), pruefung: p.id } } : n; }) }); }   // Referenzwerte für spätere Wartungen
   if (p.ibk?.k08 && !a.firmware) speichere('anlage', a.id, { firmware: p.ibk.k08 });
+  const uf = UF.festhalten(p, Object.fromEntries(['netz', 'steuer', ...(F.typInfo(a.typ).seiten || []).map(x => 's' + x.id)].map(k => [k, umfangVon(p, a, k)?.drin || []])), UF.dazuVon(p, a, hol(p.auftrag)));
   const revF = revAbschlussFelder(p);
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }
   if (p.art === 'Inbetriebnahme' && !rev) { const PE = await import('./planeditor.js'); if (PE.planeVon(a.id).length) speichere('pruefung', p.id, { planstand: PE.planstandKopieren(a.id, `Inbetriebnahme ${de(p.datum)}`) }); }   // Planstand als nicht bearbeitbare Kopie für die Dokumentation
   const ck = p.ckab && (p.ckfest || AS.hatHaken(p)) && !F.ckBeiAufschaltung(p) ? (() => { const c = F.ckVon(p); return CL.festschreiben(p, c.vorgabe, c.tabAktiv ? c.tab.profil : null, { offen: c.offen }); })() : {};   // Haken aus der Zeit vor dem Vorgang „Aufschaltung“ (29.12.2026) bleiben als Nachweis im Protokoll
-  speichere('pruefung', p.id, { ...AF.antwort(p, 'abgeschlossen', { von: S.benutzer.name, zeit: jetztIso() }), ...revF, ...ck, ...(ae ? {} : nv), status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : da.filter(Boolean).map(m => m.id)), ...neu] });
+  speichere('pruefung', p.id, { ...AF.antwort(p, 'abgeschlossen', { von: S.benutzer.name, zeit: jetztIso() }), ...revF, ...uf, ...ck, ...(ae ? {} : nv), status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : da.filter(Boolean).map(m => m.id)), ...neu] });
   termineErledigen('vorgang', p.id);
   vorgangBeenden('pruefung', p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C)
   internerAuftragFertig(p.id);

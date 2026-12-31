@@ -42,10 +42,11 @@ export function geaenderteFelder(vorher, nachher) {
 export const gruppenFeld = (entwurf, mg) => ({ ['eg_' + (+mg)]: entwurf.gruppen[String(+mg)] });
 
 /** Melderliste in den Entwurf abgleichen. Zeilen im Bestand bleiben unverändert, fehlende Bestandsmelder werden „entfällt“,
- *  Melder im Import, die im Entwurf noch nicht sind, „neu“ (schon = früher im Entwurf neu angelegt). Leere Texte und Ringe werden gefüllt, abweichende nur bei Gruppen in o.ersetzen. Wiederholter Import derselben Datei ändert nichts. */
+ *  Melder im Import, die im Entwurf noch nicht sind, „neu“ (schon = früher im Entwurf neu angelegt). o.neuHier (30.12.2026): Schlüssel vorhandener Melder, an deren
+ *  Stelle ein neuer sitzt – Status o.als („neu“, im Meldertausch „getauscht“), auch in der Rückgabe ersetzt; o.einz: je Zeile ein Melder, sein Alter kommt aus der Datei. Leere Texte und Ringe werden gefüllt, abweichende nur bei Gruppen in o.ersetzen. Wiederholter Import derselben Datei ändert nichts. */
 export function importAbgleichen(entwurf, zeilen, o = {}) {
   const aus = new Set((o.ausgenommen || []).map(Number));   // im Import abgewählte Gruppen: übersprungen, nicht „entfällt“
-  const w = kopie(entwurf), bestand = [], neu = [], entfaellt = [], schon = [], gesehen = new Set();
+  const w = kopie(entwurf), bestand = [], neu = [], entfaellt = [], schon = [], ersetzt = [], gesehen = new Set();
   for (const z of zeilen || []) {
     const mg = +z.mg, nr = +z.nr; if (!(mg >= 1) || !(nr >= 1) || aus.has(mg)) continue;
     const k = schluessel(mg, nr); if (gesehen.has(k)) continue; gesehen.add(k);
@@ -55,17 +56,28 @@ export function importAbgleichen(entwurf, zeilen, o = {}) {
       if (g[f] && g.bestand) g.ausDatei = [...new Set([...(g.ausDatei || []), f])];   // Auswahl „aus der Datei“: gilt beim Abschluss auch gegen den Bestand
       g[f] = String(z[f]); }
     const m = g.melder[String(nr)];
-    if (!m) { g.melder[String(nr)] = { nr, ...(z.art ? { art: z.art } : {}), ...(z.ort ? { ort: z.ort } : {}), status: 'neu' }; neu.push(k); continue; }
+    if (!m) { g.melder[String(nr)] = { nr, ...(z.art ? { art: z.art } : {}), ...(z.ort ? { ort: z.ort } : {}), ...(o.einz && z.alter ? { alter: z.alter } : {}), status: 'neu' }; neu.push(k); continue; }
     if (m.status === 'entfaellt') m.status = 'bestand';
-    if (m.status === 'bestand') bestand.push(k);
-    else if (m.status === 'neu') { schon.push(k); if (z.art && !m.art) m.art = z.art; if (z.ort && !m.ort) m.ort = z.ort; }
+    if (m.status === 'bestand' && o.neuHier?.has(k)) { einsetzen(m, z, g, o); neu.push(k); ersetzt.push(k); }
+    else if (m.status === 'bestand') bestand.push(k);
+    else if (m.status === 'getauscht') { if (o.einz && z.alter && o.neuHier?.has(k) && !m.alterDatei) m.alterDatei = z.alter; }
+    else if (m.status === 'neu') { schon.push(k); if (z.art && !m.art && z.art !== g.art) m.art = z.art; if (z.ort && !m.ort) m.ort = z.ort; if (o.einz && z.alter && !m.alter) m.alter = z.alter; }
   }
   for (const g of Object.values(w.gruppen)) for (const m of Object.values(g.melder)) {
     if (aus.has(+g.mg)) continue;
     const k = schluessel(g.mg, m.nr);
     if (!gesehen.has(k) && m.status === 'bestand') { m.status = 'entfaellt'; entfaellt.push(k); }
   }
-  return { entwurf: w, bestand: bestand.sort(sortKey), neu: neu.sort(sortKey), entfaellt: entfaellt.sort(sortKey), schon: schon.sort(sortKey) };
+  return { entwurf: w, bestand: bestand.sort(sortKey), neu: neu.sort(sortKey), entfaellt: entfaellt.sort(sortKey), schon: schon.sort(sortKey), ersetzt: ersetzt.sort(sortKey) };
+}
+/** Neuer Melder an bekannter Stelle: Ort und Lage bleiben, Typ und Alter kommen aus der Datei; ersetzt = Angaben des alten Melders zum Zurücksetzen */
+function einsetzen(m, z, g, o) {
+  const alter = o.einz && z.alter || '';
+  const tauschTs = m.tauschTs; m.tauschTs = o.ts; delete m.nichtNeu;
+  if (o.als === 'getauscht') { m.status = 'getauscht'; m.ausImport = true; if (alter) m.alterDatei = alter; return; }
+  m.ersetzt = { ...(m.alter ? { alter: m.alter } : {}), ...(m.art ? { art: m.art } : {}), ...(tauschTs ? { tauschTs } : {}) };
+  m.status = 'neu'; if (alter) m.alter = alter; else delete m.alter;
+  if (z.art && z.art !== (m.art || g.art)) m.art = z.art;
 }
 function setze(entwurf, keys, f) {
   const w = kopie(entwurf);
@@ -78,8 +90,13 @@ export const holeInUmbau = (entwurf, keys) => setze(entwurf, keys, m => { if (m.
 export const markiereGetauscht = (entwurf, keys, ts) => setze(entwurf, keys, m => { if (m.status !== 'neu') { m.status = 'getauscht'; m.tauschTs = ts; } });
 /** Ganze Gruppe getauscht? Alle Melder außer neuen sind „getauscht“ (mindestens einer) – Schalter „alle“ je Gruppe im Meldertausch (20.12.2026) */
 export const gruppeGetauscht = (entwurf, mg) => { const L = Object.values(entwurf?.gruppen?.[String(+mg)]?.melder || {}).filter(m => m.status !== 'neu'); return L.length > 0 && L.every(m => m.status === 'getauscht'); };
-/** Rücknahme: Melder zurück in den Bestand (nur umbau/getauscht) */
-export const zurueckInBestand = (entwurf, keys) => setze(entwurf, keys, m => { if (m.status === 'umbau' || m.status === 'getauscht') { m.status = 'bestand'; delete m.tauschTs; } });
+/** Rücknahme: Melder zurück in den Bestand (umbau, getauscht und neue an bekannter Stelle). nichtNeu: der nächste Import holt ihn nicht wieder */
+export const zurueckInBestand = (entwurf, keys) => setze(entwurf, keys, m => {
+  if (m.status !== 'umbau' && m.status !== 'getauscht' && !m.ersetzt) return;
+  if (m.ersetzt) { for (const f of ['alter', 'art', 'tauschTs']) if (m.ersetzt[f]) m[f] = m.ersetzt[f]; else delete m[f]; } else delete m.tauschTs;
+  if (m.ersetzt || m.ausImport) m.nichtNeu = true;
+  delete m.ersetzt; delete m.alterDatei; delete m.ausImport; m.status = 'bestand';
+});
 
 /** Prüfumfang: Melder mit Status neu, umbau, getauscht – sortiert nach MG, Nummer */
 export function pruefumfang(entwurf) {
@@ -90,9 +107,10 @@ export function pruefumfang(entwurf) {
 /** Melder des Entwurfs mit Status (für Anzeige/Matrix) */
 export function melderDesEntwurfs(entwurf) {
   const out = [];
-  for (const g of Object.values(entwurf?.gruppen || {}).sort((a, b) => a.mg - b.mg)) for (const m of Object.values(g.melder || {}).sort((a, b) => a.nr - b.nr)) out.push({ key: schluessel(g.mg, m.nr), mg: +g.mg, nr: +m.nr, art: m.art || g.art || '', ort: m.ort || '', status: m.status, g });
+  for (const g of Object.values(entwurf?.gruppen || {}).sort((a, b) => a.mg - b.mg)) for (const m of Object.values(g.melder || {}).sort((a, b) => a.nr - b.nr)) out.push({ key: schluessel(g.mg, m.nr), mg: +g.mg, nr: +m.nr, art: m.art || g.art || '', ort: m.ort || '', status: m.status, ...(m.ersetzt ? { ersetzt: true } : {}), g });
   return out;
 }
+const NUR_ENTWURF = ['status', 'ersetzt', 'nichtNeu', 'alterDatei', 'ausImport'];   // Vermerke des Entwurfs, gehören nicht in die Anlage
 const alterAus = ts => { const m = String(ts || '').match(/^(\d{4})-(\d\d)/); return m ? `${m[2]}.${m[1].slice(2)}` : ''; };
 
 /** Entwurf in die Anlage übernehmen (auf den AKTUELLEN Gruppenstand): neu → angelegt; umbau → Daten ersetzt; getauscht → tauschTs, Alter neu;
@@ -109,11 +127,11 @@ export function uebernehmen(gruppen, entwurf, o = {}) {
     g.melder = [...(g.melder || [])];
     for (const m of aend) {
       const k = schluessel(mg, m.nr), i = g.melder.findIndex(x => +x.nr === +m.nr);
-      const daten = {}; for (const [f, v] of Object.entries(m)) if (f !== 'status') daten[f] = v;
+      const daten = {}; for (const [f, v] of Object.entries(m)) if (!NUR_ENTWURF.includes(f)) daten[f] = v;
       if (m.status === 'entfaellt') { if (weg.has(k) && i >= 0) g.melder.splice(i, 1); continue; }
-      if (m.status === 'getauscht') { daten.tauschTs = m.tauschTs || o.ts; daten.alter = alterAus(daten.tauschTs || o.ts); }
+      if (m.status === 'getauscht') { daten.tauschTs = m.tauschTs || o.ts; daten.alter = m.alterDatei || alterAus(daten.tauschTs || o.ts); }
       if (m.status === 'neu' && !daten.alter && o.ts) daten.alter = alterAus(o.ts);
-      if (i >= 0) g.melder[i] = m.status === 'getauscht' ? { ...g.melder[i], ...daten } : { ...daten };
+      if (i >= 0) g.melder[i] = m.status === 'getauscht' || m.ersetzt ? { ...g.melder[i], ...daten } : { ...daten };
       else g.melder.push({ ...daten });
     }
     g.melder.sort((x, y) => x.nr - y.nr);

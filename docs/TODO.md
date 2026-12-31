@@ -13,6 +13,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Seitenmenü im Auftrag am Handy: beim Öffnen nur den eigenen Überpunkt aufklappen (30.12.2026, Branch `claude/project-thread-srg225`) – **Claude**, Durchsicht – **Timon**.
 - Falsch angelegte Schritte im Auftrag löschen (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-schritt-loeschen-design.md`): umgesetzt im Branch `claude/project-thread-90cfft` – **Claude**, Durchsicht – **Timon**.
 - Seite springt beim Abgleich (30.12.2026, Branch `claude/project-thread-6b31b6`): **Claude**, am echten Handy ausprobieren – **Timon**.
+- Neues aus dem Import direkt in die Inbetriebnahme, Bestand bleibt draußen (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-ibn-import-neue-melder-design.md`): **Claude**, Branch `claude/project-thread-bmb684`, Durchsicht – **Timon**.
 - Gesamtprüfung Sicherheit, Effizienz, Fehler, Betrieb (30.12.2026): Korrekturen in kleinen Pull Requests – **Claude**. Umgesetzt mit Version 1.33.0.
 - Sitzungen enden am Server nach der Vorgabe „Automatisch abmelden“ (30.12.2026): umgesetzt mit Version 1.33.0, Durchsicht – **Timon**, **Claude**.
 - Allgemeines Mail-Postfach durch den Administrator, Blindkopie an die eigene Adresse (30.12.2026): umgesetzt mit Version 1.33.0, Durchsicht – **Timon**, **Claude**. Geräte senden über den Server, das Kennwort bleibt dort (Wahl des Auftraggebers vom 30.12.2026). Nicht geprüft: echter Mailserver.

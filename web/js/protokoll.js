@@ -14,6 +14,7 @@ import { plausText } from './plausstand.js';
 import * as CL from './checklisten.js';
 import { artVon } from './steuerarten.js';
 import * as AS from './aufschaltung.js';
+import * as UF from './ibnumfang.js';
 
 const CSS = `@page{size:A4;margin:14mm 12mm 16mm}body{font:10pt/1.35 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#111;margin:0;padding:12px}
 h1{font-size:15pt;margin:0 0 2px}h2{font-size:11.5pt;margin:14px 0 4px;border-bottom:1.5px solid #333;padding-bottom:2px;break-after:avoid}h3{font-size:10.5pt;margin:8px 0 3px}
@@ -162,7 +163,8 @@ export function ibnHtml(p) {
     if (!(s.liste === 'netzteile' && K.abschnitte.some(x => x.id === 'energie' && !x.liste))) h += `<h2>${esc(s.t)}</h2>`;   // Netzteile stehen im Abschnitt „Energieversorgung“ (Liste 12.12.2026)
     if (s.liste === 'schall') h += (S2.raeume || []).length ? `<table><tr><th>Raum</th><th>Soll dB(A)</th><th>Gemessen dB(A)</th><th>Bemerkung</th></tr>${S2.raeume.map(r => `<tr><td>${esc(r.raum)}</td><td>${esc(r.soll)}</td><td class="${zahl(r.ist) < zahl(r.soll) ? 'rot' : ''}">${esc(r.ist)}</td><td>${escz(r.bem || '')}</td></tr>`).join('')}</table>` : '<p class="mut">keine Messungen</p>';
     else if (s.liste) {
-      const E = s.liste === 'netzteile' ? (a.netz || []).map(n => ({ key: n.id, name: n.ort })) : s.liste === 'gruppen' ? F.gruppenVon(a).map(g => ({ key: 'g' + g.mg, name: `MG ${g.mg} ${g.text || ''}` })) : s.liste === 'steuer' ? (a.steuer || []).map(x => ({ key: x.id, name: x.gruppe })) : (((a.geraete || {})[s.liste.slice(6)]) || []).map(r => ({ key: r.id, name: Object.values(r).find(v => typeof v === 'string' && v && v !== r.id) || '?' }));
+      const uk = UF.listeVon(s.liste), drin = uk ? new Set(UF.umfang(p, uk, uk === 'netz' ? a.netz : uk === 'steuer' ? a.steuer : (a.geraete || {})[uk.slice(1)], { W: S2, dazu: UF.dazuVon(p, a, hol(p.auftrag)) }).drin.map(x => x.id)) : null;   // 30.12.2026: nur, was zur Inbetriebnahme gehört
+      const E = (s.liste === 'netzteile' ? (a.netz || []).map(n => ({ key: n.id, name: n.ort })) : s.liste === 'gruppen' ? F.gruppenVon(a).map(g => ({ key: 'g' + g.mg, name: `MG ${g.mg} ${g.text || ''}` })) : s.liste === 'steuer' ? (a.steuer || []).map(x => ({ key: x.id, name: x.gruppe })) : (((a.geraete || {})[s.liste.slice(6)]) || []).map(r => ({ key: r.id, name: Object.values(r).find(v => typeof v === 'string' && v && v !== r.id) || '?' }))).filter(e => !drin || drin.has(e.key));
       if (s.liste === 'gruppen' && E.length) {   // Liste 12.12.2026: Meldegruppen mit gleichem Ergebnis in einer Tabelle; einzeln nur mit Abweichung oder Bemerkung
         const sig = w => s.p.map(x => { const v = w?.[x[0]] || {}; return [v.anz || '', v.e || '', v.wert || ''].join('~'); }).join('|');
         const Z = ZF.gleicheZusammen(F.gruppenVon(a).map(g => { const w = S2['g' + g.mg]; return { key: 'g' + g.mg, nr: g.mg, sig: sig(w), einzeln: s.p.some(x => w?.[x[0]]?.bem || w?.[x[0]]?.e === 'Nicht OK'), name: `MG ${g.mg} ${g.text || ''}`.trim() }; }));
