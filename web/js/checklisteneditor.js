@@ -19,18 +19,18 @@ const optionen = (W, w) => Object.entries(W).map(([k, n]) => `<option value="${k
 
 export function checklistenKarte() {
   const L = CK.L || gueltig(), eigene = !!hol('checklisten')?.[CK.liste]?.[CK.art]?.length, letzte = L.length - 1;
-  const knopf = (a, g, p, text, name, an = true, mehr = '') => `<button type="button" class="b mini${mehr}" data-a="${a}" data-g="${g}"${p === null ? '' : ` data-p="${p}"`} ${an ? '' : 'disabled'} aria-label="${name}">${text}</button>`;
+  const knopf = (a, g, p, text, name, an = true) => `<button type="button" class="b mini" data-a="${a}" data-g="${g}"${p === null ? '' : ` data-p="${p}"`} ${an ? '' : 'disabled'} aria-label="${name}">${text}</button>`;
   const zeile = (p, gi, pi, n) => { const d = `data-c="cePunkt" data-i="cePunkt" data-g="${gi}" data-p="${pi}"`;
     return `<tr><td><textarea class="wachs" rows="1" maxlength="300" ${d} data-f="text" aria-label="Punkt">${esc(p.text)}</textarea></td>
       <td><select data-c="cePunkt" data-g="${gi}" data-p="${pi}" data-f="kat" aria-label="Kennzeichen">${optionen(CL.KATEGORIEN, p.kat)}</select></td>
       <td><input value="${esc(p.norm || '')}" maxlength="80" ${d} data-f="norm" aria-label="Normbezug"></td>
-      <td class="aktionen">${knopf('ceAuf', gi, pi, '↑', 'nach oben', gi > 0 || pi > 0)}${knopf('ceAb', gi, pi, '↓', 'nach unten', gi < letzte || pi < n - 1)}${knopf('ceWeg', gi, pi, '×', 'Punkt entfernen', true, ' gefahr')}</td></tr>`; };
+      <td class="aktionen">${knopf('ceAuf', gi, pi, '↑', 'nach oben', gi > 0 || pi > 0)}${knopf('ceAb', gi, pi, '↓', 'nach unten', gi < letzte || pi < n - 1)}<button type="button" class="b loesch" data-a="ceWeg" data-g="${gi}" data-p="${pi}" aria-label="${esc(p.text || 'Leerer Punkt')}: Punkt entfernen" title="Punkt entfernen">×</button></td></tr>`; };
   return `<div class="karte" id="ck-karte"><h3>Checkliste bearbeiten</h3><div class="werkzeug"><select data-c="ckListe" id="ck-liste" aria-label="Checkliste">${optionen(LISTEN, CK.liste)}</select>
       <select data-c="ckArt" id="ck-art" aria-label="Anlagenart">${optionen(CK.liste === 'ibn' ? { bma: ARTEN.bma } : ARTEN, CK.art)}</select>
       <span class="marke ${eigene ? 'blau' : 'grau'}">${eigene ? 'eigene Liste' : 'mitgelieferte Vorgabe (Recherche, bis zur eigenen Liste)'}</span></div>
     <p class="mut klein">Wirkt auf offene Schritte. Umformulierte Punkte behalten ihre Haken, für andere Inhalte einen neuen Punkt anlegen.</p>
     ${L.map((g, gi) => `<div class="keblock ck-block"><div class="titelzeile"><input class="ketitel" value="${esc(g.gruppe)}" data-c="ceGruppe" data-i="ceGruppe" data-g="${gi}" aria-label="Name der Gruppe" maxlength="120">
-      <div class="knopfreihe">${knopf('ceGAuf', gi, null, '↑', 'Gruppe nach oben', gi > 0)}${knopf('ceGAb', gi, null, '↓', 'Gruppe nach unten', gi < letzte)}<button type="button" class="b loesch" data-a="ceGWeg" data-g="${gi}" aria-label="Gruppe entfernen" title="Gruppe entfernen">${PAPIERKORB}</button></div></div>
+      <div class="knopfreihe">${knopf('ceGAuf', gi, null, '↑', 'Gruppe nach oben', gi > 0)}${knopf('ceGAb', gi, null, '↓', 'Gruppe nach unten', gi < letzte)}<button type="button" class="b loesch" data-a="ceGWeg" data-g="${gi}" aria-label="${esc(g.gruppe)}: Gruppe entfernen" title="Gruppe entfernen">${PAPIERKORB}</button></div></div>
       ${g.punkte.length ? `<table class="liste eng"><thead><tr><th>Punkt</th><th>Kennzeichen</th><th>Normbezug</th><th></th></tr></thead><tbody>${g.punkte.map((p, pi) => zeile(p, gi, pi, g.punkte.length)).join('')}</tbody></table>` : '<p class="leer">Noch keine Punkte.</p>'}
       <p class="knopfreihe links"><button type="button" class="b klein" data-a="ceNeu" data-g="${gi}">＋ Punkt</button><button type="button" class="b klein" data-a="ceMehrere" data-g="${gi}">＋ Mehrere …</button></p></div>`).join('')}
     <p><button type="button" class="b" data-a="ceGNeu">＋ Gruppe</button></p>
