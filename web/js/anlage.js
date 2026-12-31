@@ -8,7 +8,7 @@ import * as ZW from './zuweisung.js';
 import { zuweisungHtml, zuweisungLesen } from './zuweisungui.js';
 import * as AG from './angaben.js';
 import { anleitungLink } from './wiki.js';
-import { S, hol, liste, speichere, loesche, dateiAblegen, dateiBlob, dateienListe, api } from './speicher.js';
+import { S, hol, liste, speichere, loesche, dateiAblegen, wartetNoch, dateiBlob, dateienListe, api } from './speicher.js';
 import * as F from './fach.js';
 import { menuepunkt, antragMarke } from './loeschen.js';
 import * as ABS from './abschlussauftrag.js';
@@ -1215,6 +1215,12 @@ function plaene(a, L, gilt, wartet, mail) {
 const istPdf = async f => new TextDecoder('latin1').decode(await f.slice(0, 5).arrayBuffer()) === '%PDF-';
 const kleinFeld = fl => `${fl.some(f => f.size >= PLAN_WARN) ? `<p class="hinweis" id="plawarn">${fl.filter(f => f.size >= PLAN_WARN).map(f => `${esc(f.name)} (${mb(f.size)})`).join(', ')}: ab 5 MB dauert das Hochladen und Öffnen unterwegs spürbar länger.${S.server?.pdf_klein ? '' : ' Am Server ist kein Ghostscript eingerichtet – die Datei wird unverändert gespeichert.'}</p>` : ''}
   ${S.server?.pdf_klein ? `<label class="check"><input type="checkbox" id="pla-klein" ${fl.some(f => f.size >= PLAN_WARN) ? 'checked' : ''}> PDF am Server verkleinern (Bilder auf 150 dpi); gespeichert wird die kleinere Fassung</label>` : ''}`;
+/** Nach dem Ablegen neu zeichnen; ist dann noch etwas unterwegs, noch einmal, sobald alles am Server liegt (sonst fehlte die Datei in der Liste) */
+const nachHochladen = async (ids, ms = 1500) => {
+  const ort = location.hash, pause = n => new Promise(z => setTimeout(z, n)); await pause(ms);
+  let offen = await wartetNoch(ids); UI.neuZeichnen();
+  for (let i = 0; offen && i < 240; i++) { await pause(500); if (location.hash !== ort) return; offen = await wartetNoch(ids); if (!offen) UI.neuZeichnenBald(); }
+};
 A.plaHoch = async () => {
   const fl = await dateiWahl('.pdf,application/pdf', true); if (!fl?.length) return;
   for (const f of fl) if (!await istPdf(f)) { toast(`„${f.name}“ ist keine PDF-Datei. Pläne werden nur als PDF angenommen.`, 'fehler'); return; }
@@ -1225,15 +1231,15 @@ A.plaHoch = async () => {
     breit: true, okText: 'Hochladen', beiOk: d => fl.map((f, i) => { const g = k => d.querySelector(`[data-pf="${k}"][data-i="${i}"]`).value.trim(); if (!g('titel')) throw new Error('Jeder Plan braucht eine Bezeichnung.'); return { titel: g('titel'), planart: g('planart'), rev: g('rev'), datum: g('datum'), nurPdf: true, klein: !!d.querySelector('#pla-klein')?.checked }; })
   });
   if (!ok) return;
-  for (let i = 0; i < fl.length; i++) await dateiAblegen({ anlage: AID, name: fl[i].name, kat: ok[i].planart, blob: fl[i], meta: ok[i] });
-  toast(`${mehrzahl(fl.length, 'Plan wird', 'Pläne werden')} hochgeladen.`); setTimeout(() => UI.neuZeichnen(), 1500);
+  const ids = []; for (let i = 0; i < fl.length; i++) ids.push(await dateiAblegen({ anlage: AID, name: fl[i].name, kat: ok[i].planart, blob: fl[i], meta: ok[i] }));
+  toast(`${mehrzahl(fl.length, 'Plan wird', 'Pläne werden')} hochgeladen.`); nachHochladen(ids);
 };
 A.plaVersion = async el => {
   const f = await dateiWahl('.pdf,application/pdf'); if (!f) return;
   if (!await istPdf(f)) { toast(`„${f.name}“ ist keine PDF-Datei.`, 'fehler'); return; }
   const ok = await dialog('Neue Version des Plans', `<p>${esc(f.name)} (${mb(f.size)}) ersetzt „${esc(el.dataset.titel)}“. Die bisherige Fassung bleibt erhalten und ist als „ersetzt“ gekennzeichnet.</p><div class="raster">${felder([['titel', 'Bezeichnung', 'text', { max: 200, pflicht: true }], ['rev', 'Stand', 'text', { max: 40, platz: 'z. B. Index D' }], ['datum', 'Datum', 'datum'], ['notiz', 'Was hat sich geändert?', 'textlang', { zeilen: 2, max: 300 }]], { titel: el.dataset.titel, datum: heute() })}</div>${kleinFeld([f])}`, { okText: 'Hochladen', beiOk: d => { pflicht(d); return { ...lesen(d), klein: !!d.querySelector('#pla-klein')?.checked }; } });
   if (!ok) return;
-  await dateiAblegen({ anlage: AID, name: f.name, kat: el.dataset.kat, blob: f, meta: { ...ok, planart: el.dataset.kat, nurPdf: true, ersetzt: el.dataset.id } }); toast('Wird hochgeladen.'); setTimeout(() => UI.neuZeichnen(), 1500);
+  const id = await dateiAblegen({ anlage: AID, name: f.name, kat: el.dataset.kat, blob: f, meta: { ...ok, planart: el.dataset.kat, nurPdf: true, ersetzt: el.dataset.id } }); toast('Wird hochgeladen.'); nachHochladen([id]);
 };
 A.dokTab = el => { DOK.tab = el.dataset.dt; UI.neuZeichnen(); };
 A.dokErstellen = () => { DOK.tab = 'dk'; const h = `#/anlage/${AID}/dokumente`; if (location.hash === h) UI.neuZeichnen(); else location.hash = h; };
@@ -1250,14 +1256,14 @@ A.dokVersion = async el => {
   const f = await dateiWahl(''); if (!f) return;
   const ok = await dialog('Neue Version hochladen', `<p>${esc(f.name)} ersetzt „${esc(el.dataset.titel)}“. Die bisherige Fassung bleibt erhalten und ist als „ersetzt“ gekennzeichnet.</p><div class="raster">${felder([['titel', 'Titel', 'text', { max: 200, pflicht: true, altleer: true }], ['rev', 'Revisionsstand', 'text', { max: 40 }], ['datum', 'Stand vom', 'datum'], ['notiz', 'Was hat sich geändert?', 'textlang', { zeilen: 2, max: 300 }]], { titel: el.dataset.titel, datum: heute() })}</div>`, { okText: 'Hochladen', beiOk: d => { pflicht(d); return lesen(d); } });
   if (!ok) return;
-  await dateiAblegen({ anlage: AID, name: f.name, kat: el.dataset.kat, blob: f, meta: { ...ok, ersetzt: el.dataset.id } }); toast('Wird hochgeladen.'); setTimeout(() => UI.neuZeichnen(), 1200);
+  const id = await dateiAblegen({ anlage: AID, name: f.name, kat: el.dataset.kat, blob: f, meta: { ...ok, ersetzt: el.dataset.id } }); toast('Wird hochgeladen.'); nachHochladen([id], 1200);
 };
 A.dokHoch = async () => {
   const fl = await dateiWahl('', true); if (!fl?.length) return;
   const ok = await dialog('Dateien hochladen', `<p>${mehrzahl(fl.length, 'Datei', 'Dateien')}: ${fl.map(f => esc(f.name)).join(', ')}</p><div class="raster">${felder([['kat', 'Art', 'wahl', { werte: DOKKAT, std: 'Sonstiges', pflicht: true }], ['rev', 'Revisionsstand', 'text', { max: 40 }], ['datum', 'Stand vom', 'datum']])}</div>`, { okText: 'Hochladen', beiOk: d => { pflicht(d); return lesen(d); } });
   if (!ok) return;
-  for (const f of fl) await dateiAblegen({ anlage: AID, name: f.name, kat: ok.kat, blob: f.type.startsWith('image/') && ok.kat === 'Foto' ? await verkleinern(f, 2400) : f, meta: ok.rev || ok.datum ? { rev: ok.rev, datum: ok.datum } : null });
-  toast('Dateien werden hochgeladen.'); setTimeout(() => UI.neuZeichnen(), 1500);
+  const ids = []; for (const f of fl) ids.push(await dateiAblegen({ anlage: AID, name: f.name, kat: ok.kat, blob: f.type.startsWith('image/') && ok.kat === 'Foto' ? await verkleinern(f, 2400) : f, meta: ok.rev || ok.datum ? { rev: ok.rev, datum: ok.datum } : null }));
+  toast('Dateien werden hochgeladen.'); nachHochladen(ids);
 };
 A.dokOeffnen = async el => (await import('./dateifenster.js')).dateiZeigen({ id: el.dataset.id, name: el.dataset.name });
 

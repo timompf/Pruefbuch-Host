@@ -514,6 +514,8 @@ export async function dateiAblegen({ anlage, name, kat = 'Sonstiges', bezug = ''
   S.warte++; melden(); hochladen().catch(() => {});
   return id;
 }
+/** Warten noch Dateien aus ids auf das Hochladen? */
+export const wartetNoch = async ids => (await req(tx('warteschlange').getAllKeys())).some(k => ids.includes(k));
 export const warteschlange = () => req(tx('warteschlange').getAll());
 /** Fotos und Dateien über mobile Daten (direkt am Server, z. B. im Browser am Handy): Regel dieses Browsers ('' | 'wlan' | 'sofort', abgleichtakt.js).
  *  Auf einem Gerät (App, Laptop) gilt die Regel des Geräts (Einstellungen › Geräte & Abgleich › Abgleich); die Oberfläche lädt dort nur in dessen eigenes Servicebuch. */

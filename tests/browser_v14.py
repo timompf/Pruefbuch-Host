@@ -191,6 +191,8 @@ with sync_playwright() as p:
     fc.value.set_files([os.path.join(TMP, "kein.pdf")]); toast(pg, "keine PDF-Datei")
     with pg.expect_file_chooser() as fc: pg.locator('[data-a="plaHoch"]').click()
     fc.value.set_files([os.path.join(TMP, "Grundriss EG.pdf"), os.path.join(TMP, "Laufkarten.pdf")])
+    # Der zweite Plan braucht länger als die 1,5 s bis zum ersten Neuzeichnen: Er muss trotzdem von selbst in der Liste erscheinen (31.12.2026)
+    pg.evaluate("() => { const f = window.fetch; window.fetch = async (u, o) => { if (o?.method === 'POST' && String(u).includes('name=Laufkarten')) await new Promise(z => setTimeout(z, 3000)); return f(u, o); }; }")
     d = pg.locator("dialog[open]"); expect(d.locator("#plaf tbody tr")).to_have_count(2)
     expect(d.locator('[data-pf="planart"][data-i="1"]')).to_have_value("Feuerwehrlaufkarten"); d.locator('[data-pf="rev"][data-i="0"]').fill("Index A"); ok(pg)
     expect(pg.locator("#plal tbody tr")).to_have_count(2, timeout=20000); expect(pg.locator("#plal tr", has_text="Grundriss EG")).to_contain_text("Index A")
