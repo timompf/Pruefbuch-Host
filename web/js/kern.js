@@ -255,7 +255,7 @@ if (typeof document !== 'undefined') document.addEventListener('change', e => {
   const box = el.closest('dialog') || el.closest('.raster') || document;
   for (const f of box.querySelectorAll(`select[data-frei][data-nach~="${el.dataset.k}"]`)) { const n = NACH.get(f.id); if (n) { const W = nachWerte(n, el.value, box); f.innerHTML = auswahlOptionen(W, flach(W).some(x => wertVon(x) === f.value) ? f.value : ''); } }
 });
-const mfEintrag = (x, max, platz, name) => `<span class="mf-eintrag"><input value="${esc(x)}" maxlength="${max}" placeholder="${esc(platz)}" aria-label="${esc(name)}"><button type="button" class="b mini ohnerand" data-mfweg title="Eintrag entfernen" aria-label="Eintrag entfernen">×</button></span>`;
+const mfEintrag = (x, max, platz, name) => `<span class="mf-eintrag"><input value="${esc(x)}" maxlength="${max}" placeholder="${esc(platz)}" aria-label="${esc(name)}"><button type="button" class="b loesch" data-mfweg aria-label="Eintrag entfernen" title="Eintrag entfernen">×</button></span>`;
 if (typeof document !== 'undefined') document.addEventListener('click', e => {
   const plus = e.target.closest?.('[data-mfplus]'), weg = e.target.closest?.('[data-mfweg]');
   if (plus) { const m = plus.closest('[data-mehrfach]'); plus.insertAdjacentHTML('beforebegin', mfEintrag('', m.dataset.max, m.dataset.platz, m.dataset.name)); plus.previousElementSibling.querySelector('input').focus(); }

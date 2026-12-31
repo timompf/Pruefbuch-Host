@@ -31,7 +31,7 @@ try:
     U.sync(H, A, E("au1", "auftrag", anlage="a1", anlagen=["a1", "a2"], nummer="A-1", titel="Halle", status="offen", projektleiter="Bob Bau", techniker="Tom Tech"),
            E("e1", "einsatz", anlage="a1", auftrag="au1", art="errichtung", datum="2026-12-01", status="offen"), E("au2", "auftrag", anlage="a1", nummer="A-2", titel="Büro", status="offen"))
     # ---- Rechte an Dateien
-    FT, FA, FE, FX = hoch(T, "tom.pdf", anlage="a1", kat="Plan", bezug="auftrag:au1"), hoch(A, "ada.pdf", anlage="a1", kat="Plan", bezug="vorgang:e1"), hoch(A, "ada2.pdf", anlage="a1", kat="Plan", bezug="auftrag:au2"), hoch(T, "frei.pdf", anlage="a1", kat="Plan")
+    FT, FA, FE, FX = hoch(T, "tom.pdf", anlage="a1", kat="Plan", bezug="auftrag:au1"), hoch(A, "ada.pdf", anlage="a1", kat="Plan", bezug="vorgang:e1"), hoch(A, "ada2.pdf", anlage="a1", kat="Plan", bezug="auftrag:au2"), hoch(A, "frei.pdf", anlage="a1", kat="Plan")
     pruefe(weg(T, FT)[0] == 200 and FT not in da(T, "auftrag:au1"), "Techniker: eigener Anhang geht ohne Zeitgrenze")
     s, x = weg(T, FA); pruefe(s == 403 and "beantragen" in x["fehler"], "Techniker: fremder Anhang nur auf Antrag", (s, x))
     pruefe(weg(T, FX)[0] == 403, "außerhalb von Aufträgen gilt das bisherige Recht")

@@ -146,7 +146,7 @@ export function terminTeil(pre, w, { t = null, arten = () => [], datumPflicht = 
       else if (b.matches('.tz-zurueck')) { delete st.tg[TP.tagFeld(li.dataset.tag)]; zeile(d, li, true); $('.tz-von', li).focus(); }
       else if (b.matches('.tz-az')) { const z = N.arbeitszeit(wert(d, 'datum'), E); $(id('zeit'), d).value = z.von; $(id('bis'), d).value = z.bis; zeichnen(d); $(id('zeit'), d).focus(); }
       else if (b.matches('.tz-folgeplus')) {
-        $('.tz-folge', d).insertAdjacentHTML('beforeend', `<li role="group"><b></b><button type="button" class="b klein tz-folgeweg">×</button><div class="raster tz-zeit">${zeitFelder('tz-f')}</div></li>`);
+        $('.tz-folge', d).insertAdjacentHTML('beforeend', `<li role="group"><b></b><button type="button" class="b loesch tz-folgeweg" aria-label="Folgetermin entfernen" title="Folgetermin entfernen">×</button><div class="raster tz-zeit">${zeitFelder('tz-f')}</div></li>`);
         const n = $$('.tz-folge>li', d).at(-1); $('.tz-f-von', n).value = wert(d, 'zeit'); $('.tz-f-bis', n).value = wert(d, 'bis'); nummern(d); $('.tz-f-datum', n).focus();
       } else if (b.matches('.tz-folgeweg')) { li.remove(); nummern(d); $('.tz-folgeplus', d).focus(); }
     });

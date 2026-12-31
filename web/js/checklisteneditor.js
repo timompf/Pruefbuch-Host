@@ -5,6 +5,7 @@ import { hol, speichere } from './speicher.js';
 import { arbeitskopie, verlassenFragen } from './ungespeichert.js';
 import * as CL from './checklisten.js';
 import * as F from './fach.js';
+import { PAPIERKORB } from './loeschknopf.js';
 
 const CK = { liste: 'unterweisung', art: 'bma', L: null };   // L: Arbeitskopie, solange etwas geändert ist
 arbeitskopie(() => CK.L ? 'Checklisten & TAB' : '', () => { CK.L = null; });
@@ -29,7 +30,7 @@ export function checklistenKarte() {
       <span class="marke ${eigene ? 'blau' : 'grau'}">${eigene ? 'eigene Liste' : 'mitgelieferte Vorgabe (Recherche, bis zur eigenen Liste)'}</span></div>
     <p class="mut klein">Wirkt auf offene Schritte. Umformulierte Punkte behalten ihre Haken, für andere Inhalte einen neuen Punkt anlegen.</p>
     ${L.map((g, gi) => `<div class="keblock ck-block"><div class="titelzeile"><input class="ketitel" value="${esc(g.gruppe)}" data-c="ceGruppe" data-i="ceGruppe" data-g="${gi}" aria-label="Name der Gruppe" maxlength="120">
-      <div class="knopfreihe">${knopf('ceGAuf', gi, null, '↑', 'Gruppe nach oben', gi > 0)}${knopf('ceGAb', gi, null, '↓', 'Gruppe nach unten', gi < letzte)}<button type="button" class="b mini gefahr" data-a="ceGWeg" data-g="${gi}">Gruppe entfernen</button></div></div>
+      <div class="knopfreihe">${knopf('ceGAuf', gi, null, '↑', 'Gruppe nach oben', gi > 0)}${knopf('ceGAb', gi, null, '↓', 'Gruppe nach unten', gi < letzte)}<button type="button" class="b loesch" data-a="ceGWeg" data-g="${gi}" aria-label="Gruppe entfernen" title="Gruppe entfernen">${PAPIERKORB}</button></div></div>
       ${g.punkte.length ? `<table class="liste eng"><thead><tr><th>Punkt</th><th>Kennzeichen</th><th>Normbezug</th><th></th></tr></thead><tbody>${g.punkte.map((p, pi) => zeile(p, gi, pi, g.punkte.length)).join('')}</tbody></table>` : '<p class="leer">Noch keine Punkte.</p>'}
       <p class="knopfreihe links"><button type="button" class="b klein" data-a="ceNeu" data-g="${gi}">＋ Punkt</button><button type="button" class="b klein" data-a="ceMehrere" data-g="${gi}">＋ Mehrere …</button></p></div>`).join('')}
     <p><button type="button" class="b" data-a="ceGNeu">＋ Gruppe</button></p>

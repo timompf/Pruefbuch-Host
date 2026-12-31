@@ -62,7 +62,7 @@ export function nichtVorhandenFelder(p, a) { const o = {}; for (const f of ibnFe
 /** Lastenheft 16.12.2026 (1.8): Hat die Anlage noch keine Zentrale (neu angelegt), sind beim Start der IBN Hersteller und Zentralentyp Pflicht;
  *  Zentralenbestandteile als eigene Zeilen („＋ Bestandteil“). Daraus entstehen Geräte im Entwurf (el_geraeteliste_*). */
 const zentraleDa = a => (a?.geraeteliste || []).some(g => g && g.kat === 'zentrale' && !g.bestandteil);
-const bestandteilZeile = (i, w = {}) => `<div class="zb-zeile" data-zb="${i}"><input data-zbf="bez" placeholder="Bestandteil (z. B. Bedienfeld, Ringmodul)" value="${esc(w.bez || '')}" maxlength="80" aria-label="Bestandteil"><input data-zbf="typ" placeholder="Typ" value="${esc(w.typ || '')}" maxlength="60" aria-label="Typ"><input data-zbf="anz" type="number" min="1" max="99" value="${esc(w.anz || '1')}" aria-label="Anzahl"><button type="button" class="b mini" data-zbweg aria-label="Zeile entfernen">✕</button></div>`;
+const bestandteilZeile = (i, w = {}) => `<div class="zb-zeile" data-zb="${i}"><input data-zbf="bez" placeholder="Bestandteil (z. B. Bedienfeld, Ringmodul)" value="${esc(w.bez || '')}" maxlength="80" aria-label="Bestandteil"><input data-zbf="typ" placeholder="Typ" value="${esc(w.typ || '')}" maxlength="60" aria-label="Typ"><input data-zbf="anz" type="number" min="1" max="99" value="${esc(w.anz || '1')}" aria-label="Anzahl"><button type="button" class="b loesch" data-zbweg aria-label="Zeile entfernen" title="Zeile entfernen">×</button></div>`;
 function zentraleHtml(a) {
   // Teil F (19.12.2026): Hersteller und Typ stehen aus den Anlagendaten schon da (unbekannter Typ im Freitext) – nur prüfen, nicht neu eingeben
   // 20.12.2026: nur Zentralen (keine Baugruppen); ein älterer Typ der Anlage (z. B. Teilzentrale „B9-X2-2“) wird auf seine Zentrale abgebildet
@@ -413,7 +413,7 @@ function abschnittHtml(p, a, s, unter = false) {
     const R = W.raeume || [];
     html += `<table class="liste eng"><thead><tr><th>Raum</th><th>Soll dB(A)</th><th>Gemessen dB(A)</th><th>Bemerkung</th><th></th></tr></thead><tbody>${R.map((r, i) => `<tr class="${zahl(r.ist) < zahl(r.soll) ? 'warn' : ''}"><td><input value="${esc(r.raum || '')}" data-c="ibSchall" data-i="${i}" data-f="raum" aria-label="Raum"></td>
       <td><input inputmode="decimal" size="5" value="${esc(r.soll || '65')}" data-c="ibSchall" data-i="${i}" data-f="soll" aria-label="Soll dB(A)"></td><td><input inputmode="decimal" size="5" value="${esc(r.ist || '')}" data-c="ibSchall" data-i="${i}" data-f="ist" aria-label="Gemessen dB(A)"></td>
-      <td>${zeilenFeld(`data-c="ibSchall" data-i="${i}" data-f="bem" aria-label="Bemerkung"`, r.bem)}</td><td><button class="b mini" data-a="ibSchallWeg" data-i="${i}">×</button></td></tr>`).join('')}</tbody></table>
+      <td>${zeilenFeld(`data-c="ibSchall" data-i="${i}" data-f="bem" aria-label="Bemerkung"`, r.bem)}</td><td><button class="b loesch" data-a="ibSchallWeg" data-i="${i}" aria-label="Raum entfernen" title="Raum entfernen">×</button></td></tr>`).join('')}</tbody></table>
       <button class="b klein" data-a="ibSchallNeu" data-s="${s.id}">＋ Raum</button><p class="mut klein">Mindestens 65 dB(A) bzw. 10 dB(A) über dem Umgebungsgeräusch (DIN VDE 0833-2); Schlafräume 75 dB(A) am Kopfende.</p>`;
   } else if (s.liste) {
     const E = listenEintraege(a, s.liste, p);

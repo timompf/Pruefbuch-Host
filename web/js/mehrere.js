@@ -11,7 +11,7 @@ const feld = ([k, titel, art = 'text', o = {}], v) => art === 'wahl'
 /** „30.11.2026“ → 2026-11-30; anderes unverändert */
 const datumAus = v => { const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(v); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : v; };
 
-const zeile = (S, x = {}, an = false) => `<tr${an ? ' data-an="1"' : ''}>${S.map(s => `<td data-l="${esc(s[1])}"${s[3]?.breit ? ' class="breit"' : ''}>${feld(s, x[s[0]])}</td>`).join('')}<td class="weg"><button type="button" class="b mini" data-mzweg aria-label="Zeile entfernen">×</button></td></tr>`;
+const zeile = (S, x = {}, an = false) => `<tr${an ? ' data-an="1"' : ''}>${S.map(s => `<td data-l="${esc(s[1])}"${s[3]?.breit ? ' class="breit"' : ''}>${feld(s, x[s[0]])}</td>`).join('')}<td class="weg"><button type="button" class="b loesch" data-mzweg aria-label="Zeile entfernen" title="Zeile entfernen">×</button></td></tr>`;
 const lesenZ = tr => Object.fromEntries($$('[data-f]', tr).map(f => [f.dataset.f, f.value.trim()]));
 /** Eingabetabelle, auch in anderen Dialogen (Lautsprecher einer Linie, 29.12.2026). S: Spalten wie in mehrereDialog, X: vorhandene Zeilen, leer: Vorbelegung der ersten freien Zeile */
 export const eingabeHtml = (S, X = [], leer = {}) => `${S.filter(s => s[2] !== 'wahl' && s[3]?.werte).map(s => `<datalist id="mz-${s[0]}">${s[3].werte.map(w => `<option value="${esc(w)}">`).join('')}</datalist>`).join('')}

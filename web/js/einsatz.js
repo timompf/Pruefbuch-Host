@@ -165,7 +165,7 @@ function personen(e) {
   const L = e.personen || [];
   return `<h2>${e.art === 'unterweisung' ? 'Teilnehmer' : 'Unterwiesene Personen'}</h2><div class="karte">${e.thema ? felder([['thema', 'Inhalte der Unterweisung (bisherige Angabe)', 'textlang', { zeilen: 2 }]], e, 'es-') : ''}
     <table class="liste eng" id="es-personen"><thead><tr><th>Name</th><th>Funktion</th><th>Telefon</th><th>schlüssel&shy;berechtigt</th><th>entscheidungs&shy;berechtigt</th><th>Unterschrift</th><th></th></tr></thead><tbody>
-    ${L.map((p, i) => `<tr><td>${esc(p.name)}</td><td>${esc(p.funktion || '')}</td><td>${esc(p.telefon || '')}</td><td>${ja(p.schluessel)}</td><td>${ja(p.entscheidung)}</td><td>${hatSig(p) ? `${sigHtml(p)}` : `<button class="b mini" data-a="esPersonSign" data-i="${i}">Unterschreiben</button>`}</td><td><button class="b mini" data-a="esPersonWeg" data-i="${i}">×</button></td></tr>`).join('')}</tbody></table>
+    ${L.map((p, i) => `<tr><td>${esc(p.name)}</td><td>${esc(p.funktion || '')}</td><td>${esc(p.telefon || '')}</td><td>${ja(p.schluessel)}</td><td>${ja(p.entscheidung)}</td><td>${hatSig(p) ? `${sigHtml(p)}` : `<button class="b mini" data-a="esPersonSign" data-i="${i}">Unterschreiben</button>`}</td><td><button class="b loesch" data-a="esPersonWeg" data-i="${i}" aria-label="Person entfernen" title="Person entfernen">×</button></td></tr>`).join('')}</tbody></table>
     <button class="b klein" data-a="esPersonNeu">＋ Person</button><p class="mut klein">Wer nicht unterschreibt, bekommt im Ausdruck eine leere Unterschriftszeile.</p></div>`;
 }
 const setz = f => speichere('einsatz', EID, f);

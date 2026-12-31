@@ -149,11 +149,15 @@ export function darfTermin(t = null) {
   if (r === 'alle' || !t) return r !== 'keine';
   return RR.terminErlaubt(r, t, meineSchluessel(), PE.schluessel, id => zustaendig(hol(id)));
 }
-/** Eigenes Foto innerhalb der Frist (Fotofrist) */
-function fotoFrei(f) {
+/** Eigene Datei innerhalb der Frist (Fotofrist; seit 31.12.2026 nicht nur Fotos). Für die PDF eines Dokuments gilt das Recht am Dokument – wie datei_frei in server.py */
+function dateiFrei(f) {
   const h = RR.fotofrist(S.benutzer, hol('rollenrechte')), t = Date.parse(String(f.zeit || '').slice(0, 19));
-  return f.kat === 'Foto' && !!h && f.von === S.benutzer?.name && Number.isFinite(t) && Date.now() - t <= h * 3600e3;
+  return (f.kat === 'Foto' || !/^dokument:/.test(f.bezug || '')) && !!h && f.von === S.benutzer?.name && Number.isFinite(t) && Date.now() - t <= h * 3600e3;
 }
+/** Plan oder Planstand, zu dem diese Datei als Seite gehört: Sie geht nur mit ihm (31.12.2026) */
+export const planDerSeite = f => f?.id && (f.kat === 'Plan' || /^plan:/.test(f.bezug || '')) ? liste('plan', p => (p.seiten || []).includes(f.id)).sort((a, b) => !!a.kopieVon - !!b.kopieVon)[0] : undefined;
+/** Diesen Plan löschen? Planstände aus einem Abschluss bleiben, von Hand abgelegte nicht */
+export const darfPlanWeg = p => !!p && darfLoeschen('plan') && (!p.kopieVon || p.grund === 'Unter Dokumente abgelegt') && LR.stand(loeschOrt(p), auftragFertig, () => []) !== 'zu';
 /** Auftrag und Vorgang einer Datei bzw. eines Dokuments */
 export const loeschOrt = x => LR.ortVon(x, hol);
 /** Was darf ich mit dieser Datei (art 'datei') bzw. diesem Dokument? 'loeschen' | 'antrag' | 'zu' | '' – wie loesch_urteil in server.py (30.12.2026).
@@ -161,10 +165,11 @@ export const loeschOrt = x => LR.ortVon(x, hol);
 export function loeschUrteil(x, art = 'datei', antrag = null) {
   if (!x) return '';
   if (x.warte) return darf(1) ? 'loeschen' : '';      // noch nicht hochgeladen: gehört nur diesem Gerät
+  if (art === 'datei' && planDerSeite(x)) return '';
   const ort = loeschOrt(x), dok = art === 'dokument', ich = S.benutzer?.name, eigen = !!ich && (x.von === ich || dok && x.ersteller === ich), M = new Set(meineSchluessel());
   const stand = LR.stand(ort, auftragFertig, id => [...liste('einsatz', e => e.auftrag === id), ...liste('pruefung', p => p.auftrag === id)]);
   return LR.urteil({ stand, stufe: stufe(), recht: RR.anhaengeRecht(S.benutzer, hol('rollenrechte'), dok), eigen, pl: RR.namenVon(ort.auftrag?.projektleiter, PE.schluessel).some(n => M.has(n)),
-    alt: dok ? darfDok('dok_loeschen') : darfVerw('dateien') || fotoFrei(x), antrag: antrag ?? (eigen && liste('loeschantrag', y => y.ziel === x.id && y.status === 'offen').length > 0) });
+    alt: dok ? darfDok('dok_loeschen') : darfVerw('dateien') || dateiFrei(x), antrag: antrag ?? (eigen && liste('loeschantrag', y => y.ziel === x.id && y.status === 'offen').length > 0) });
 }
 /** Einstellungs-Reiter: Mindeststufe (Zahl) oder Verwaltungsrecht (Text) */
 export const darfReiter = x => typeof x === 'string' ? darf(1) && darfVerw(x) : darf(x);

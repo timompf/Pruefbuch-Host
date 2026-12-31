@@ -4,6 +4,7 @@ import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, me
 import { anleitungLink } from './wiki.js';
 import { S, hol, api } from './speicher.js';
 import * as F from './fach.js';
+import { PAPIERKORB } from './loeschknopf.js';
 
 /** Einstellungen › Mein Konto › E-Mail */
 export async function mailEinstellungen(c) {
@@ -21,7 +22,7 @@ export async function mailEinstellungen(c) {
       <p class="fehler breit" aria-live="polite"></p><div class="knopfreihe breit"><button class="b primaer">Speichern</button><button type="button" class="b" data-a="mlTest">Testmail an mich</button></div></form>
     <p class="mut klein">${e.pdf ? 'Protokolle werden am Server in PDF umgewandelt.' : '<b>Hinweis:</b> Am Server ist kein Edge, Chrome oder Chromium gefunden worden. Protokolle lassen sich deshalb nicht als PDF anhängen (Dokumente der Ablage gehen trotzdem). Bitte einen dieser Browser am Server installieren oder den Pfad in einstellungen.json unter „pdf_browser“ eintragen.'}</p>
     <h3>Postausgang (${p.liste.length})</h3>${p.liste.length ? `<p class="mut">Der Server versucht den Versand alle paar Minuten erneut.</p><table class="liste eng" id="mlpost"><thead><tr><th>Zeit</th><th>An</th><th>Betreff</th><th>Anhänge</th><th>Letzter Fehler</th><th></th></tr></thead><tbody>${p.liste.map(m => `<tr><td>${de(m.zeit)}</td><td>${esc((m.an || []).join(', '))}</td><td>${esc(m.betreff || '')}</td><td><small>${esc((m.namen || []).join(', '))}</small></td><td><small class="rot">${esc(m.fehler)}</small> <small class="mut">(${m.versuche}×)</small></td>
-      <td><button class="b mini" data-a="mlPostWeg" data-id="${m.id}">Löschen</button></td></tr>`).join('')}</tbody></table><p><button class="b" data-a="mlPostSenden">Jetzt senden</button></p>` : '<p class="leer">Der Postausgang ist leer.</p>'}`;
+      <td><button class="b loesch" data-a="mlPostWeg" data-id="${m.id}" aria-label="Mail löschen" title="Mail löschen">${PAPIERKORB}</button></td></tr>`).join('')}</tbody></table><p><button class="b" data-a="mlPostSenden">Jetzt senden</button></p>` : '<p class="leer">Der Postausgang ist leer.</p>'}`;
   kennzeichnen(c.querySelector('#mlf'));
   const pw = c.querySelector('#ml-passwort'); if (pw) { pw.type = 'password'; pw.autocomplete = 'new-password'; }
   c.querySelector('#mlf').addEventListener('submit', async ev => {
