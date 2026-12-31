@@ -221,6 +221,12 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Gelöschtes liegt eine Zeit im Papierkorb,** bevor es ins Archiv kommt. Endgültig gelöscht wird erst nach der gesetzlichen Aufbewahrung und nur, wenn ein Administrator zustimmt; vorher lässt es sich exportieren (30.12.2026).
 - **„Löschen“ und „vom Gerät entfernen“ sind zweierlei:** Löschen betrifft alle, Entfernen nur die Kopie auf dem Gerät. Die Wörter nie mischen. Umsetzung: `lib/geraetespeicher.py`, `web/js/speicherui.js`.
 
+### 31.12.2026 – Lösch-Schaltflächen
+- **Löschen ist nie groß oder aufdringlich und nimmt wenig Platz weg.** In Zeilen, Listen und Karten steht am Ende ein kleines graues Zeichen ohne Rand; Rot erscheint erst beim Zeigen oder mit der Tastatur. Am Handy ist die Tippfläche 44 px groß, ohne sichtbaren Kasten.
+- **Papierkorb = Eintrag löschen, × = Zeile oder Zuordnung herausnehmen.** Jedes Zeichen nennt seine Aktion samt Eintrag (`aria-label`, `title`).
+- **Im Fuß eines Fensters** steht „Löschen“ als roter Text links, getrennt von „Speichern“. Nur die Rückfrage selbst hat einen deutlichen Knopf.
+- Umsetzung: `loeschKnopf()` und `wegKnopf()` in `web/js/loeschknopf.js`, Klasse `.b.loesch`; `tests/loeschknopf_test.mjs` meldet Abweichungen.
+
 ### 30.12.2026 – Unterbrechen und Abbrechen
 - **Angebrochene Arbeit lässt sich fortführen:** Eingaben gehen durch Unterbrechen oder Abbrechen nicht verloren.
 - **Abbrechen ist eindeutig:** Der Knopf nennt, was er abbricht („Inbetriebnahme abbrechen“); „Abbrechen“ allein schließt nur ein Fenster. Die Rückfrage bietet daneben den Weg ohne Folgen an. Umsetzung: `A.ibVerwerfen` in `web/js/ibn.js`.

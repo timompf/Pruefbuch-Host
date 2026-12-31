@@ -87,6 +87,18 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Behoben – Aufgaben am Handy:** Der Name des Schritts brach Buchstabe für Buchstabe um, eine Aufgabe war über 500 Pixel hoch.
 - Tests: `tests/browser_aufgaben.py`, `tests/aufgaben_test.mjs`, `tests/server_test_loeschen.py`, `tests/browser_loeschen.py`.
 
+## Unveröffentlicht
+
+### Löschen nachgerüstet
+- **Pläne löschen:** in der Planliste und im geöffneten Plan. Seiten und Marker gehen mit in den Papierkorb und kommen beim Wiederherstellen zurück. Planstände abgeschlossener Aufträge bleiben. Eine einzelne Planseite lässt sich nicht mehr löschen (`web/js/planeditor.js`, `server.py`, `lib/archivdienst.py`).
+- **Lieferscheine löschen,** bis der Auftrag abgeschlossen ist. Der Beleg geht mit, Buchungen bleiben (`web/js/auftragsbuch.js`).
+- **Foto am Mangel entfernen,** direkt im Fenster des Mangels (`web/js/anlage.js`).
+- **Firmenlogo entfernen;** „Eigene Vorlage entfernen“ führt immer zur mitgelieferten Word-Vorlage zurück, nicht zu einer älteren eigenen (`web/js/einstellungen.js`, `web/js/vorgaben.js`).
+- **Eigene Dateien an der Anlage** löscht jeder so lange selbst wie eigene Fotos (Vorgabe 24 Stunden). Bisher galt das nur für Fotos (`server.py`, `web/js/fach.js`).
+
+### Lösch-Schaltflächen im ganzen Programm
+- **Klein und ruhig statt rot umrandet:** am Ende einer Zeile ein graues Zeichen ohne Kasten, rot erst beim Zeigen. Papierkorb löscht einen Eintrag, × nimmt eine Zeile heraus. In Fenstern steht „Löschen“ als Text unten links, getrennt von „Speichern“ (`web/js/loeschknopf.js`, `web/app.css`).
+
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.

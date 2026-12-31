@@ -10,6 +10,7 @@ import * as SP from './speicher.js';
 import { S, hol, liste, speichere, api } from './speicher.js';
 import { updatesHtml, geraetUpdateHtml, geraetUpdateHolen } from './updates.js';
 import * as F from './fach.js';
+import { loeschKnopf, PAPIERKORB } from './loeschknopf.js';
 import * as PL from './plaene.js';
 import * as TB from './tab.js';
 import { anlagentypenAnsicht } from './katalogeditor.js';
@@ -91,7 +92,7 @@ function tabZuordnung() {
   const E = Object.entries(hol('tabzuordnung') || {}).filter(([k, v]) => /^[op]_/.test(k) && v && typeof v === 'object').sort((x, y) => String(x[1].plz || x[1].ort).localeCompare(String(y[1].plz || y[1].ort), 'de'));
   const L = TB.profilListe(F.TAB), wahl = (w, attr) => `<select ${attr}>${L.map(x => `<option value="${esc(x.id)}" ${x.id === w ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
   return `<div class="karte" id="tab-zuordnung"><h3>TAB der Feuerwehr: Zuordnung der Orte</h3><p class="mut klein">Die TAB wird aus der Postleitzahl des Objekts vorgeschlagen. Eigene Einträge gehen der mitgelieferten Zuordnung vor.</p>
-    ${E.length ? `<table class="liste eng"><thead><tr><th>PLZ / Ort</th><th>TAB</th><th></th></tr></thead><tbody>${E.map(([k, v]) => `<tr data-tz="${esc(k)}"><td>${esc(v.plz || v.ort)}</td><td>${wahl(v.tab, `data-c="tzTab" data-feld="${esc(k)}" aria-label="TAB für ${esc(v.plz || v.ort)}"`)}</td><td><button class="b mini" data-a="tzWeg" data-feld="${esc(k)}">entfernen</button></td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine eigenen Einträge.</p>'}
+    ${E.length ? `<table class="liste eng"><thead><tr><th>PLZ / Ort</th><th>TAB</th><th></th></tr></thead><tbody>${E.map(([k, v]) => `<tr data-tz="${esc(k)}"><td>${esc(v.plz || v.ort)}</td><td>${wahl(v.tab, `data-c="tzTab" data-feld="${esc(k)}" aria-label="TAB für ${esc(v.plz || v.ort)}"`)}</td><td><button class="b loesch" data-a="tzWeg" data-feld="${esc(k)}" aria-label="${esc(v.plz || v.ort)}: Zuordnung entfernen" title="${esc(v.plz || v.ort)}: Zuordnung entfernen">${PAPIERKORB}</button></td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine eigenen Einträge.</p>'}
     <div class="knopfreihe"><input id="tz-ort" aria-label="PLZ oder Ort" maxlength="80" placeholder="PLZ oder Ort, z. B. 30974">${wahl('', 'id="tz-tab" aria-label="TAB"')}<button class="b" data-a="tzNeu">＋ Zuordnung</button></div>
     <details><summary>Mitgelieferte Zuordnung</summary>${(F.TAB?.profile || []).filter(p => (p.orte || []).length).map(p => `<p class="klein"><b>${esc(p.name)}</b>: ${esc((p.plz || []).join(', '))}${(p.plz || []).length ? '<br>' : ''}${esc(p.orte.join(', '))}</p>`).join('')}</details></div>`;
 }
@@ -110,7 +111,7 @@ async function logoAnsicht(c) {
     <div class="karte" id="logo-karte"><h3>Firmenlogo</h3><p class="mut klein">Steht links in der Kopfleiste aller Dokumente (drei Kacheln: Logo · Titel · Seite n / m). PNG oder SVG, höchstens 512 KB.</p>
       <div id="logo-vorschau" class="mut">Lade …</div><p class="knopfreihe links"><input type="file" id="logo-datei" aria-label="Datei mit dem Firmenlogo" accept="image/png,image/svg+xml,.png,.svg"> <button class="b primaer" data-a="logoHoch">Hochladen</button></p></div>
     ${firmaVorgabenHtml()}`;
-  try { const L = (await SP.dateienListe(null, 'vorlage:logo')).liste || [], f = L[L.length - 1]; const v = c.querySelector('#logo-vorschau'); if (!v) return; if (f) { v.innerHTML = `<img alt="Firmenlogo" style="max-height:60px" id="logo-bild"> <small>${esc(f.name)}</small>`; c.querySelector('#logo-bild').src = await SP.dateiUrl(f.id); } else v.textContent = 'Noch kein Logo hinterlegt.'; }
+  try { const L = (await SP.dateienListe(null, 'vorlage:logo')).liste || [], f = L[L.length - 1]; const v = c.querySelector('#logo-vorschau'); if (!v) return; if (f) { v.innerHTML = `<img alt="Firmenlogo" style="max-height:60px" id="logo-bild"> <small>${esc(f.name)}</small>${loeschKnopf('data-a="logoWeg"', 'Firmenlogo entfernen')}`; c.querySelector('#logo-bild').src = await SP.dateiUrl(f.id); } else v.textContent = 'Noch kein Logo hinterlegt.'; }
   catch (e) { const v = c.querySelector('#logo-vorschau'); if (v) v.textContent = 'Logo nicht abrufbar (offline?).'; }
 }
 A.logoHoch = async () => {
@@ -121,6 +122,11 @@ A.logoHoch = async () => {
   if (svg && /<script|\son\w+=/i.test(new TextDecoder().decode(b))) { toast('Das SVG enthält Skripte und wird nicht angenommen.', 'fehler'); return; }
   try { await api(`dateien?${new URLSearchParams({ anlage: 'vorlagen', name: svg ? 'firmenlogo.svg' : 'firmenlogo.png', kat: 'Vorlage', bezug: 'vorlage:logo' })}`, { methode: 'POST', roh: b }); (await import('./dokumenteditor.js')).logoVergessen(); toast('Logo gespeichert.'); UI.neuZeichnen(); }
   catch (e) { toast(e.message, 'fehler'); }
+};
+
+A.logoWeg = async () => {
+  if (!await frage('Firmenlogo entfernen', ['Dokumente, Protokolle und Anlagenschilder erscheinen dann ohne Logo.', ['bleibt', 'Bleibt', 'Abgelegte Protokolle, wie sie sind']], 'Entfernen')) return;
+  try { await (await import('./loeschen.js')).vorlageLeeren('vorlage:logo'); (await import('./dokumenteditor.js')).logoVergessen(); toast('Logo entfernt.'); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); }
 };
 
 /** Rollen kurz erklärt (Mein Konto, Benutzer & Rechte) */
@@ -207,8 +213,8 @@ function rollenVorgabenHtml() {
     <div class="raster" id="abmeldenvorgaben">${F.ROLLEN.map(r => `<label class="feld"><span>${esc(r)}</span><select data-c="rvAbmelden" data-rolle="${r}" aria-label="Automatisch abmelden: ${esc(r)}">${F.ABMELDEN_MIN.map(m => `<option value="${m}" ${m === F.rollenVorgabe(r).abmelden ? 'selected' : ''}>${m ? 'nach ' + F.abmeldenText(m) : 'keine Vorgabe'}</option>`).join('')}</select></label>`).join('')}</div>
     <h3 id="al-titel">Im laufenden Auftrag löschen</h3><p class="mut klein">Anhänge, Dokumente und Aufgaben eines Auftrags, bis er abgeschlossen ist. Einen Löschantrag bestätigt der Projektleiter des Auftrags oder wer den Eintrag hochgeladen bzw. angelegt hat. ${anleitungA('bedienung-loeschen')}</p>
     <div class="raster" id="anhaengevorgaben">${R.map(r => `<label class="feld"><span>${esc(r)}</span><select data-c="rvAnhaenge" data-rolle="${r}" aria-label="Im laufenden Auftrag löschen: ${esc(r)}">${loeschOptionen(F.anhaengeVorgabe(r))}</select></label>`).join('')}</div>
-    <h3 id="ff-titel">Eigene Fotos löschen</h3><p class="mut klein">Außerhalb von Aufträgen: So lange nach dem Hochladen darf jeder seine eigenen Fotos wieder löschen.</p>
-    <div class="raster" id="fotofristvorgaben">${R.map(r => `<label class="feld"><span>${esc(r)}</span><select data-c="rvFotofrist" data-rolle="${r}" aria-label="Eigene Fotos löschen: ${esc(r)}">${F.FOTOFRIST_STD.map(h => `<option value="${h}" ${h === V[r].fotofrist ? 'selected' : ''}>${h ? 'bis ' + F.fotofristText(h) + ' danach' : 'nie'}</option>`).join('')}</select></label>`).join('')}</div>
+    <h3 id="ff-titel">Eigene Fotos und Dateien löschen</h3><p class="mut klein">Außerhalb von Aufträgen: So lange nach dem Hochladen darf jeder seine eigenen Fotos und Dateien wieder löschen.</p>
+    <div class="raster" id="fotofristvorgaben">${R.map(r => `<label class="feld"><span>${esc(r)}</span><select data-c="rvFotofrist" data-rolle="${r}" aria-label="Eigene Fotos und Dateien löschen: ${esc(r)}">${F.FOTOFRIST_STD.map(h => `<option value="${h}" ${h === V[r].fotofrist ? 'selected' : ''}>${h ? 'bis ' + F.fotofristText(h) + ' danach' : 'nie'}</option>`).join('')}</select></label>`).join('')}</div>
     <h3 id="sf-titel">Sperrfrist</h3><p class="mut klein">Tage ohne Kontakt zum Server, bis das Gerät seine Daten sperrt. „Allgemein“ = Vorgabe unter Geräte › Vorgaben (${sperrText(hol('vorgaben')?.sperrfristTage ?? 14)}).</p>
     <div class="raster" id="sperrfristvorgaben">${F.ROLLEN.map(r => `<label class="feld"><span>${esc(r)}</span><select data-c="rvSperrfrist" data-rolle="${r}" aria-label="Sperrfrist: ${esc(r)}"><option value="">allgemein</option>${F.SPERRFRIST_TAGE.map(t => `<option value="${t}" ${t === F.rollenVorgabe(r).sperrfrist ? 'selected' : ''}>${sperrText(t)}</option>`).join('')}</select></label>`).join('')}</div>`;
 }
@@ -235,7 +241,7 @@ A.rvAbmelden = el => {
   toast(m ? `${r}: abmelden nach ${F.abmeldenText(m)} ohne Eingabe.` : `${r}: keine Vorgabe zum Abmelden.`);
 };
 A.rvTermine = el => { const r = el.dataset.rolle; speichere('einstellung', 'rollenrechte', { [r]: { ...F.rollenVorgabe(r), tv: F.TAETIG_V, termine: el.value } }); toast(`${r}: ${F.TERMINE[el.value]}.`); UI.neuZeichnen(); };
-A.rvFotofrist = el => { const r = el.dataset.rolle, h = +el.value; rvZeitSetzen(r, 'fotofrist', h); toast(h ? `${r}: eigene Fotos bis ${F.fotofristText(h)} nach dem Hochladen löschen.` : `${r}: eigene Fotos nicht selbst löschen.`); };
+A.rvFotofrist = el => { const r = el.dataset.rolle, h = +el.value; rvZeitSetzen(r, 'fotofrist', h); toast(h ? `${r}: eigene Dateien bis ${F.fotofristText(h)} nach dem Hochladen löschen.` : `${r}: eigene Dateien nicht selbst löschen.`); };
 A.rvAnhaenge = el => { const r = el.dataset.rolle; rvZeitSetzen(r, 'anhaenge', el.value === F.anhaengeVorgabe(r, true) ? null : el.value); toast(`${r}: im laufenden Auftrag löschen – ${F.ANHAENGE[el.value]}.`); };
 A.rvSperrfrist = el => { const r = el.dataset.rolle, t = el.value === '' ? null : +el.value; rvZeitSetzen(r, 'sperrfrist', t); toast(t === null ? `${r}: allgemeine Sperrfrist.` : `${r}: Sperrfrist ${sperrText(t)}.`); };
 A.rvAuslieferung = async () => {
@@ -506,7 +512,7 @@ function rechteText(b) {
   if (Array.isArray(r.stamm)) t.push(r.stamm.length ? 'Stammdaten: ' + r.stamm.map(k => ({ kunde: 'Kunden', objekt: 'Objekte', anlage: 'Anlagen', vorschlag: 'Vorschläge' })[k]).join(', ') : 'keine Stammdaten');
   if (r.termine) t.push(F.TERMINE[r.termine] || r.termine);
   if (r.abschluss && F.stufeVon(b.rolle) < 2) t.push(r.abschluss === 'anfrage' ? 'Inbetriebnahme auf Anfrage abschließen' : 'Inbetriebnahme selbst abschließen');
-  if (Number.isInteger(r.fotofrist)) t.push(r.fotofrist ? `eigene Fotos löschen bis ${F.fotofristText(r.fotofrist)}` : 'eigene Fotos nicht löschen');
+  if (Number.isInteger(r.fotofrist)) t.push(r.fotofrist ? `eigene Dateien löschen bis ${F.fotofristText(r.fotofrist)}` : 'eigene Dateien nicht löschen');
   if (r.anhaenge) t.push(`im Auftrag löschen: ${F.ANHAENGE[r.anhaenge] || r.anhaenge}`);
   if (r.taetigHer && Object.keys(r.taetigHer).length) t.push(`eigene Tätigkeiten für ${Object.keys(r.taetigHer).map(k => k.replace('|', ' ')).join(', ')}`);
   return t.join(' · ') || 'keine';
@@ -521,7 +527,7 @@ const START_HILFE = 'selbst = jederzeit an jeder Anlage; nur zugewiesen = als Pr
 const NUR_HAKEN = Object.fromEntries(Object.entries(F.TAETIGKEITEN).filter(([k]) => !(k in F.VORGAENGE)));
 const herZeile = (k, tl, H) => { const [h, m = ''] = String(k).split('|');
   return `<tr class="herregel"><td><input ${listenAttr('rc-herl')} data-hr="h" value="${esc(h)}" placeholder="Hersteller" aria-label="Hersteller"></td><td><input data-hr="m" value="${esc(m)}" placeholder="alle Fabrikate" aria-label="Fabrikat (Typ der Zentrale)"></td>
-    <td>${Object.entries(F.TAETIGKEITEN).map(([t, n]) => `<label class="check klein"><input type="checkbox" data-hr="t" value="${t}" ${tl.includes(t) ? 'checked' : ''}> ${esc(n)}</label>`).join(' ')}</td><td><button type="button" class="b mini" data-herweg aria-label="Regel entfernen">×</button></td></tr>`; };
+    <td>${Object.entries(F.TAETIGKEITEN).map(([t, n]) => `<label class="check klein"><input type="checkbox" data-hr="t" value="${t}" ${tl.includes(t) ? 'checked' : ''}> ${esc(n)}</label>`).join(' ')}</td><td><button type="button" class="b loesch" data-herweg aria-label="Regel entfernen" title="Regel entfernen">×</button></td></tr>`; };
 document.addEventListener('click', e => {
   if (e.target.id === 'rc-herneu') $('#rc-her tbody').insertAdjacentHTML('beforeend', herZeile('', [], []));
   if (e.target.matches?.('[data-herweg]')) e.target.closest('tr').remove();
@@ -585,7 +591,7 @@ A.bnRechte = async el => {
     <fieldset class="feld breit" id="rc-tf"><legend>Termine, Anhänge und Fotos</legend><div class="raster">
     <label class="feld"><span>Termine planen</span><select id="rc-termine"><option value="">Vorgabe der Rolle (${esc(F.TERMINE[F.rollenVorgabe(b.rolle).termine])})</option>${Object.entries(F.TERMINE).map(([k, t]) => `<option value="${k}" ${r.termine === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
     <label class="feld"><span>Im laufenden Auftrag löschen</span><select id="rc-anhaenge"><option value="">Vorgabe der Rolle (${esc(F.ANHAENGE[F.anhaengeVorgabe(b.rolle)])})</option>${loeschOptionen(r.anhaenge)}</select></label>
-    <label class="feld"><span>Eigene Fotos löschen (außerhalb von Aufträgen)</span><select id="rc-fotofrist"><option value="">Vorgabe der Rolle (${F.rollenVorgabe(b.rolle).fotofrist ? 'bis ' + F.fotofristText(F.rollenVorgabe(b.rolle).fotofrist) : 'nie'})</option>${F.FOTOFRIST_STD.map(h => `<option value="${h}" ${r.fotofrist === h ? 'selected' : ''}>${h ? 'bis ' + F.fotofristText(h) + ' nach dem Hochladen' : 'nie'}</option>`).join('')}</select></label></div>
+    <label class="feld"><span>Eigene Fotos und Dateien löschen (außerhalb von Aufträgen)</span><select id="rc-fotofrist"><option value="">Vorgabe der Rolle (${F.rollenVorgabe(b.rolle).fotofrist ? 'bis ' + F.fotofristText(F.rollenVorgabe(b.rolle).fotofrist) : 'nie'})</option>${F.FOTOFRIST_STD.map(h => `<option value="${h}" ${r.fotofrist === h ? 'selected' : ''}>${h ? 'bis ' + F.fotofristText(h) + ' nach dem Hochladen' : 'nie'}</option>`).join('')}</select></label></div>
     <p class="mut klein">Eigene Termine: als Techniker eingetragen oder für den Auftrag zuständig.</p></fieldset>${rcAbmelden(b, r)}`, {
     breit: true, beiOk: async d => {
       const sel = id => wahllisteWerte(id, d);
@@ -675,7 +681,7 @@ function listen(c, teil = LE?.teil || 'listen') {
 function leGtKarte() {
   const L = F.eigeneGeraetetypen(), KT = F.GERAETETYPEN.kategorien || {};
   const z = (t, i) => `<tr><td>${esc(KT[t.kat] || t.kat || '')}</td><td>${esc(t.unterart || '')}</td><td>${esc(t.marke || '')}</td><td>${esc(t.bez || '')}</td><td><b>${esc(t.typ)}</b></td><td>${esc(t.artnr || '')}</td><td>${esc(t.vds || '')}</td>
-    <td class="knopfreihe"><button type="button" class="b mini" data-a="leGT" data-w="um" data-i="${i}">Ändern</button><button type="button" class="b mini" data-a="leGT" data-w="weg" data-i="${i}">Entfernen</button></td></tr>`;
+    <td class="knopfreihe"><button type="button" class="b mini" data-a="leGT" data-w="um" data-i="${i}">Ändern</button><button type="button" class="b loesch" data-a="leGT" data-w="weg" data-i="${i}" aria-label="${esc(t.typ)}: Entfernen" title="Gerätetyp entfernen">${PAPIERKORB}</button></td></tr>`;
   return `<div class="karte" id="le-gt"><h3>Gerätetypen: eigene Einträge</h3><p class="mut klein">Ergänzen die ${F.GERAETETYPEN.typen?.length || 0} mitgelieferten Typen und stehen in der Auswahl danach.</p>
     ${L.length ? `<div class="tabelle-rahmen"><table class="liste eng" id="le-gt-t"><thead><tr><th>Kategorie</th><th>Unterart</th><th>Hersteller</th><th>Bezeichnung</th><th>Typ</th><th>Art.-Nr.</th><th>VdS-Nr.</th><th></th></tr></thead><tbody>${L.map(z).join('')}</tbody></table></div>` : '<p class="mut">Noch keine eigenen Gerätetypen.</p>'}
     <p class="knopfreihe links"><button type="button" class="b" data-a="leGT" data-w="neu">＋ Gerätetyp</button> <span class="mut" id="le-m-gt">${esc(LE.m.gt || '')}</span></p></div>`;

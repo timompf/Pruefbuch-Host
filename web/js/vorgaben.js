@@ -8,6 +8,7 @@ import { VORLAGEN } from './word.js';
 import { anleitungLink } from './wiki.js';
 import * as IBG from './importbegriffe.js';
 import { arbeitskopie, gespeichert } from './ungespeichert.js';
+import { PAPIERKORB } from './loeschknopf.js';
 
 // Form: Felder in Reihen, Lebensdauer der Melder als Zeilen (Typ, Hersteller, Jahre, ✕)
 // mit „＋ Zeile“, Prüfergebnisse mit „Vorgabe wiederherstellen“, unten „Speichern“ mit Rückmeldung daneben.
@@ -19,13 +20,13 @@ const vgZeilen = () => {
   return (VG.ml.length ? VG.ml.map((m, i) => `<div class="vgmat"><select data-c="vgMl" data-i="vgMl" data-n="${i}" data-f="typ" aria-label="Meldertyp">${[...new Set([...F.MELDERTYPEN.map(t => t[0]), m.typ].filter(Boolean))].map(t => `<option ${t === m.typ ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <input data-i="vgMl" data-n="${i}" data-f="her" ${listenAttr('vg-hl')} value="${esc(m.her || '')}" placeholder="alle Hersteller" maxlength="40" aria-label="Hersteller">
     <input data-i="vgMl" data-n="${i}" data-f="j" type="number" min="1" max="40" step="1" inputmode="numeric" value="${esc(m.j)}" aria-label="Jahre">
-    <button type="button" class="b mini" data-a="vgMlWeg" data-n="${i}" aria-label="Zeile entfernen">✕</button></div>`).join('') : '<p class="mut">Keine Lebensdauer hinterlegt – es gilt nur die Frist der Meldegruppe.</p>')
+    <button type="button" class="b loesch" data-a="vgMlWeg" data-n="${i}" aria-label="Zeile entfernen" title="Zeile entfernen">×</button></div>`).join('') : '<p class="mut">Keine Lebensdauer hinterlegt – es gilt nur die Frist der Meldegruppe.</p>')
     + `<datalist id="vg-hl">${H.map(h => `<option value="${esc(h)}">`).join('')}</datalist>`;
 };
 /** Lastenheft 16.12.2026 (2.2): Vorschlagsliste „Prüfergebnisse“ – Text und Kategorie je Zeile */
 const peZeilen = () => VG.pe.map((e, i) => `<div class="vgmat vgpe"><input data-i="vgPe" data-n="${i}" data-f="t" value="${esc(e.t)}" maxlength="80" aria-label="Prüfergebnis ${i + 1}">
   <select data-c="vgPe" data-n="${i}" data-f="k" aria-label="Kategorie ${i + 1}">${[...PERG.KATEGORIEN, 'sonstiges'].map(k => `<option value="${k}" ${k === e.k ? 'selected' : ''}>${esc(PERG.KATEGORIE_NAMEN[k])}</option>`).join('')}</select>
-  <button type="button" class="b mini" data-a="vgPeWeg" data-n="${i}" aria-label="Zeile entfernen">✕</button></div>`).join('');
+  <button type="button" class="b loesch" data-a="vgPeWeg" data-n="${i}" aria-label="Zeile entfernen" title="Zeile entfernen">×</button></div>`).join('');
 /** Einstellungen › Kataloge › Prüfregeln (bis 20.12.2026 „Vorgaben“): Lebensdauer der Melder, Akkus, Prüfergebnisse der Melder */
 export function fristenAnsicht(c) {
   const v = F.vorgaben();
@@ -120,10 +121,10 @@ A.ibSuche = el => {
 };
 /** Karte „Word-Vorlagen“ unter Einstellungen › Dokumente › Vorlagen; den Stand je Vorlage lädt wortVorlagenLaden() nach */
 export const wortVorlagenHtml = () => `<div class="karte" id="iv-wortkarte"><h3>Word-Vorlagen</h3>${anleitungLink('bedienung-firma')}<p class="mut klein">Vorlagen für Meldegruppenverzeichnis, Geräteaufstellung und Laufzettel.</p>
-    <table class="liste"><tbody id="iv-wort">${Object.entries(VORLAGEN).map(([k, x]) => `<tr><td><b>${esc(x.name)}</b></td><td id="iv-st-${k}" class="mut">…</td><td class="aktionen"><button class="b mini" data-a="ivStd" data-k="${k}">Mitgelieferte herunterladen</button> <button class="b mini" data-a="ivHoch" data-k="${k}">Eigene Vorlage hochladen</button> <button class="b mini" data-a="ivWeg" data-k="${k}" hidden>Eigene entfernen</button></td></tr>`).join('')}</tbody></table></div>`;
+    <table class="liste"><tbody id="iv-wort">${Object.entries(VORLAGEN).map(([k, x]) => `<tr><td><b>${esc(x.name)}</b></td><td class="mut"><span id="iv-st-${k}">…</span> <button class="b loesch" data-a="ivWeg" data-k="${k}" hidden aria-label="${esc(x.name)}: Eigene Vorlage entfernen" title="${esc(x.name)}: Eigene Vorlage entfernen">${PAPIERKORB}</button></td><td class="aktionen"><button class="b mini" data-a="ivStd" data-k="${k}">Mitgelieferte herunterladen</button> <button class="b mini" data-a="ivHoch" data-k="${k}">Eigene Vorlage hochladen</button></td></tr>`).join('')}</tbody></table></div>`;
 export async function wortVorlagenLaden() {
   for (const k of Object.keys(VORLAGEN)) {
-    try { const L = (await api('dateien?bezug=' + encodeURIComponent('vorlage:' + k))).liste || []; const z = $('#iv-st-' + k); if (!z) return; z.textContent = L.length ? `eigene Vorlage „${L.at(-1).name}“ vom ${de(L.at(-1).zeit)}` : 'mitgeliefert'; if (L.length) { const b = $(`[data-a="ivWeg"][data-k="${k}"]`); b.hidden = false; b.dataset.id = L.at(-1).id; } }
+    try { const L = (await api('dateien?bezug=' + encodeURIComponent('vorlage:' + k))).liste || []; const z = $('#iv-st-' + k); if (!z) return; z.textContent = L.length ? `eigene Vorlage „${L.at(-1).name}“ vom ${de(L.at(-1).zeit)}` : 'mitgeliefert'; if (L.length) { const b = $(`[data-a="ivWeg"][data-k="${k}"]`); b.hidden = false; } }
     catch (e) { const z = $('#iv-st-' + k); if (z) z.textContent = 'Stand nur mit Verbindung sichtbar'; }
   }
 }
@@ -137,4 +138,4 @@ A.ivSpeichern = () => {
 };
 A.ivStd = async el => { const x = VORLAGEN[el.dataset.k]; const b = await (await fetch(x.datei)).blob(); herunterladen(x.datei.split('/').pop(), b, b.type); };
 A.ivHoch = async el => { const f = await dateiWahl('.docx'); if (!f) return; if (!/\.docx$/i.test(f.name)) { toast('Bitte eine Word-Datei (.docx) wählen.', 'fehler'); return; } const id = await dateiAblegen({ anlage: 'vorlagen', name: f.name, kat: 'Sonstiges', bezug: 'vorlage:' + el.dataset.k, blob: f }); toast('Vorlage wird hochgeladen.'); dateienWacht($('#iv-wort'), [id], () => UI.neuZeichnenBald()); };
-A.ivWeg = async el => { if (!await frage('Eigene Vorlage entfernen', 'Danach gilt wieder die mitgelieferte Vorlage.', 'Entfernen')) return; try { await api('dateien/' + el.dataset.id, { methode: 'DELETE' }); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
+A.ivWeg = async el => { if (!await frage('Eigene Vorlage entfernen', 'Danach gilt wieder die mitgelieferte Vorlage.', 'Entfernen')) return; try { await (await import('./loeschen.js')).vorlageLeeren('vorlage:' + el.dataset.k); toast('Es gilt wieder die mitgelieferte Vorlage.'); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };

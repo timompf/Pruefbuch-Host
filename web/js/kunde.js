@@ -113,7 +113,7 @@ A.kdAdresse = async el => {
   if (r === 'weg' && await frage('Adresse entfernen', 'Diese Adresse entfernen?', 'Entfernen')) { L.splice(i, 1); VS.stammSpeichern('kunde', KID, { adressen: L }, { namen: { adressen: 'Weitere Adressen' } }); }
   if (r) UI.neuZeichnen();
 };
-const datumZeile = (d = { art: 'Telefon', wert: '' }) => `<li><select aria-label="Art">${DATENARTEN.map(a => `<option ${a === d.art ? 'selected' : ''}>${a}</option>`).join('')}</select><input value="${esc(d.wert)}" aria-label="Wert" maxlength="120"><button type="button" class="b mini" data-a="kdDatumWeg" aria-label="Kontaktdatum entfernen">×</button></li>`;
+const datumZeile = (d = { art: 'Telefon', wert: '' }) => `<li><select aria-label="Art">${DATENARTEN.map(a => `<option ${a === d.art ? 'selected' : ''}>${a}</option>`).join('')}</select><input value="${esc(d.wert)}" aria-label="Wert" maxlength="120"><button type="button" class="b loesch" data-a="kdDatumWeg" aria-label="Kontaktdatum entfernen" title="Kontaktdatum entfernen">×</button></li>`;
 A.kdKontakt = async el => {
   const kid = el.dataset.k || KID, k = hol(kid), L = [...(k.kontakte || [])], i = el.dataset.i === undefined ? -1 : +el.dataset.i, w = i >= 0 ? L[i] : {};
   const r = await dialog(i >= 0 ? 'Ansprechpartner bearbeiten' : 'Ansprechpartner', `<div class="raster">${felder([['name', 'Name', 'text', { pflicht: true, max: 120 }], ['firma', 'Firma', 'text', { max: 120, platz: 'z. B. Elektrofirma' }],

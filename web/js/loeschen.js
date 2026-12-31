@@ -6,6 +6,7 @@ import { S, hol, liste, speichere, loesche, api, abgleich, warteschlangeWeg } fr
 import * as F from './fach.js';
 import * as D from './dokument.js';
 import * as AH from './anhaenge.js';
+import { PAPIERKORB } from './loeschknopf.js';
 import { PROTOKOLL_ARTEN, fehlendeProtokolle, schrittVon } from './loeschregeln.js';
 
 const lauscher = new Set();
@@ -47,9 +48,9 @@ export function antraegeHtml(auId, art = '') {
 }
 
 // ---------------------------------------------------------------- Menüpunkte
-/** Menüpunkt zum Löschen: „Löschen“, „Löschung beantragen“, „Antrag zurückziehen“ oder nichts. art: 'datei' | 'dokument' | 'aufgabe'; klasse = Klasse des Knopfs, aktion = eigene Aktion der Seite */
+/** Menüpunkt zum Löschen: „Löschen“, „Löschung beantragen“, „Antrag zurückziehen“ oder nichts. art: 'datei' | 'dokument' | 'aufgabe'; klasse = Klasse des Knopfs ('b loesch': kleines Zeichen am Ende einer Zeile), aktion = eigene Aktion der Seite */
 export function menuepunkt(x, art = 'datei', klasse = '', aktion = 'loWeg') {
-  const u = F.loeschUrteil(x, art), an = u === 'antrag' && offenerAntrag(x.id), k = (a, t, mehr = '', id = x.id) => `<button type="button"${klasse ? ` class="${klasse}"` : ''} data-a="${a}" data-id="${esc(id)}" data-art="${art}" data-name="${esc(x.name || x.titel || '')}"${art === 'aufgabe' ? ` aria-label="${t}: ${esc(x.titel || '')}"` : ''}${mehr}>${t}</button>`;
+  const u = F.loeschUrteil(x, art), an = u === 'antrag' && offenerAntrag(x.id), zeichen = !an && /\bloesch\b/.test(klasse), k = (a, t, mehr = '', id = x.id) => `<button type="button"${klasse ? ` class="${an && /\bloesch\b/.test(klasse) ? 'b mini' : klasse}"` : ''} data-a="${a}" data-id="${esc(id)}" data-art="${art}" data-name="${esc(x.name || x.titel || '')}"${art === 'aufgabe' ? ` aria-label="${t}: ${esc(x.titel || '')}"` : ''}${mehr}${zeichen ? ` aria-label="${esc(`${x.name || x.titel || 'Eintrag'}: ${t}`)}" title="${t}"` : ''}>${zeichen ? PAPIERKORB : t}</button>`;
   if (u === 'loeschen') return k(aktion, 'Löschen', `${x.meta?.ausgewertet ? ' data-ausgewertet="1"' : ''}${x.warte ? ' data-warte="1"' : ''}`);
   if (u !== 'antrag') return '';
   if (an) return an.von === ich() ? k('loZurueckziehen', 'Löschantrag zurückziehen', '', an.id) : '';
@@ -79,6 +80,16 @@ export async function loeschen(x, art = 'datei', bestaetigt = '') {
   toast(x.warte ? 'Anhang verworfen.' : 'In den Papierkorb gelegt.');
   return true;
 }
+/** Übriger Eintrag (Plan, Lieferschein): Rückfrage, löschen, abgleichen → true, wenn gelöscht. was = „Plan“, folgen = weitere Zeilen der Rückfrage (folgen.js) */
+export async function satzLoeschen(id, was, name, folgen = []) {
+  if (!await frage(`${was} löschen`, [`„${name}“ wird für alle gelöscht.`, ['weg', 'Papierkorb', `${tage()} Tage lang wiederherstellbar, danach im Archiv`], ...folgen], 'Löschen')) return false;
+  loesche(id); await abgleich().catch(() => {});      // was mitgeht (Seiten, Marker, Beleg), bestimmt der Server
+  if (hol(id)) return false;      // vom Server abgelehnt: die Meldung kommt vom Abgleich
+  toast('In den Papierkorb gelegt.'); return true;
+}
+/** Firmenlogo bzw. eigene Vorlage entfernen: alle Fassungen, sonst gälte wieder die vorige */
+export async function vorlageLeeren(bezug) { for (const f of (await api('dateien?bezug=' + encodeURIComponent(bezug))).liste || []) await api('dateien/' + encodeURIComponent(f.id), { methode: 'DELETE' }); }
+const standNeu = () => document.dispatchEvent(new Event('sb-loeschstand'));      // offene Fenster mit Lösch-Zeichen zeichnen ihre Liste neu
 export const dokumenteVon = auId => { const V = new Set([...liste('einsatz', e => e.auftrag === auId), ...liste('pruefung', p => p.auftrag === auId)].map(x => x.id)); return liste('dokument', d => d.auftrag === auId || V.has(schrittVon(d))); };
 A.loWeg = async el => { const s = el.dataset; if (await loeschen({ id: s.id, name: s.name, warte: !!s.warte, ausgewertet: !!s.ausgewertet }, s.art)) UI.neuZeichnen(); };
 A.loAntrag = async el => {
@@ -87,7 +98,7 @@ A.loAntrag = async el => {
     <label class="feld breit"><span>Grund${optMarke()}</span><textarea id="lo-grund" rows="3" maxlength="500"></textarea></label>`, { okText: 'Beantragen', gefahr: false, beiOk: d => ({ grund: $('#lo-grund', d).value.trim() }) });
   if (!g) return;
   speichere('loeschantrag', null, { ziel: s.id, ziel_art: s.art, status: 'offen', titel: s.name, anlage: s.anlage, auftrag: s.auftrag, vorgang: s.vorgang, eigner: s.eigner, von: ich(), zeit: jetztIso(), grund: g.grund });
-  toast('Löschung beantragt.'); UI.neuZeichnen();
+  toast('Löschung beantragt.'); UI.neuZeichnen(); standNeu();
 };
 A.loAnnehmen = async el => { const x = hol(el.dataset.id); if (x && await loeschen({ id: x.ziel, name: x.titel }, x.ziel_art, x.von)) UI.neuZeichnen(); };
 A.loAblehnen = async el => {
@@ -96,7 +107,7 @@ A.loAblehnen = async el => {
   if (!g) return;
   speichere('loeschantrag', x.id, { status: 'abgelehnt', antwort: g.antwort }); toast('Löschung abgelehnt.'); UI.neuZeichnen();
 };
-A.loZurueckziehen = el => { speichere('loeschantrag', el.dataset.id, { status: 'zurueckgezogen' }); toast('Löschantrag zurückgezogen.'); UI.neuZeichnen(); };
+A.loZurueckziehen = el => { speichere('loeschantrag', el.dataset.id, { status: 'zurueckgezogen' }); toast('Löschantrag zurückgezogen.'); UI.neuZeichnen(); standNeu(); };
 
 // ---------------------------------------------------------------- Papierkorb
 let KORB = null;      // zuletzt gezeigte Liste { ziel, auftrag, L }

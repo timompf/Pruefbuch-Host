@@ -10,7 +10,7 @@ import * as AG from './angaben.js';
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere, loesche, dateiAblegen, dateiBlob, dateienListe, dateienWacht, warteschlange, api } from './speicher.js';
 import * as F from './fach.js';
-import { menuepunkt, antragMarke } from './loeschen.js';
+import { menuepunkt, antragMarke, loeschen } from './loeschen.js';
 import * as ABS from './abschlussauftrag.js';
 import * as VS from './vorschlaege.js';
 import { adressText } from './kunde.js';
@@ -52,6 +52,7 @@ import * as GT from './geraetetabelle.js';
 import * as NZ from './netzzentrale.js';
 import * as LU from './lautsprecherui.js';
 import * as ND from './netzdialog.js';
+import { PAPIERKORB } from './loeschknopf.js';
 const PLAUS_AUF = new Set();
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.plaus) d.open ? PLAUS_AUF.add(d.dataset.plaus) : PLAUS_AUF.delete(d.dataset.plaus); }, true);
 
@@ -449,7 +450,7 @@ export async function gruppenSchnellDialog(holG, sichern) {
   const typen = v => F.melderTypGruppen().map(x => `<optgroup label="${esc(x.name)}">${x.werte.map(([k, t]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(k)} – ${esc(t)}</option>`).join('')}</optgroup>`).join('');
   const zeile = (x = {}) => `<tr><td><input data-f="mg" inputmode="numeric" size="5" maxlength="4" value="${esc(x.mg ?? '')}" aria-label="Meldegruppe"></td><td><input data-f="anz" inputmode="numeric" size="4" maxlength="3" value="${esc(x.anz ?? '')}" aria-label="Anzahl Melder"></td>
     <td><select data-f="art" aria-label="Meldertyp">${typen(x.art || 'ORM')}</select></td><td><input data-f="text" maxlength="80" value="${esc(x.text ?? '')}" aria-label="Text / Bereich"></td><td><input data-f="ring" maxlength="60" ${listenAttr('gs-ringe')} value="${esc(x.ring ?? '')}" aria-label="Primärleitung"></td>
-    <td><button type="button" class="b mini" data-gsweg aria-label="Zeile entfernen">×</button></td></tr>`;
+    <td><button type="button" class="b loesch" data-gsweg aria-label="Zeile entfernen" title="Zeile entfernen">×</button></td></tr>`;
   const ok = await dialog('Mehrere Meldegruppen anlegen', `<datalist id="gs-ringe">${ringe.map(r => `<option value="${esc(r)}">`).join('')}</datalist>
     <fieldset class="feld breit gs-reihe" id="gs-reihe"><legend>Reihe eintragen</legend><label>MG von <input id="gr-von" inputmode="numeric" size="5" maxlength="4"></label><label>bis <input id="gr-bis" inputmode="numeric" size="5" maxlength="4"></label><label>Melder je Gruppe <input id="gr-anz" inputmode="numeric" size="4" maxlength="3"></label>
       <label>Meldertyp <select id="gr-art">${typen('ORM')}</select></label><label>Primärleitung <input id="gr-ring" maxlength="60" ${listenAttr('gs-ringe')} size="10"></label><button type="button" class="b klein" data-gsreihe>Zeilen eintragen</button></fieldset>
@@ -525,7 +526,7 @@ A.ueWachSpeichern = () => { const a = hol(AID); speichere('anlage', AID, { seite
 function steuer(z, a) {
   const L = a.steuer || [], ed = technikEd(a), Z = SMX.zuordnungenAus(a), ZA = Z.length ? Z : SMX.ausAlterMatrix(a.matrix || {}, L);
   // Vorgabe Timon 29.12.2026: Übersicht als Liste, Klick klappt die Einzelheiten auf (steuerliste.js)
-  const knoepfe = s => { const i = L.indexOf(s); return `${ed ? `<button class="b klein" data-a="steuerKopie" data-i="${i}">Kopieren</button>` : ''}<a class="b klein" data-a="sgMatrix" href="#/anlage/${esc(a.id)}/technik/steuermatrix">Steuermatrix</a>${ed ? `<button class="b klein gefahr" data-a="steuerWeg" data-i="${i}">Löschen</button>` : ''}`; };
+  const knoepfe = s => { const i = L.indexOf(s); return `${ed ? `<button class="b klein" data-a="steuerKopie" data-i="${i}">Kopieren</button>` : ''}<a class="b klein" data-a="sgMatrix" href="#/anlage/${esc(a.id)}/technik/steuermatrix">Steuermatrix</a>${ed ? `<button class="b loesch" data-a="steuerWeg" data-i="${i}" aria-label="${esc([SA.nrVon(s), SA.nameVon(s)].filter(Boolean).join(' '))}: Löschen" title="${esc([SA.nrVon(s), SA.nameVon(s)].filter(Boolean).join(' '))}: Löschen">${PAPIERKORB}</button>` : ''}`; };
   z.innerHTML = `${ed ? SK.sgKarte(sgZiel(a), a, { arten: SD.artWahl() }) : (SK.sgLeer(a.sgv) ? '' : `<p class="mut klein" id="sg-nur-lesen">${esc('Offener Steuergruppen-Vorschlag aus dem Import – Übernehmen nur mit Schreibrecht')}</p>`)}<div class="titelzeile"><h2>Steuergruppen</h2>${anleitungLink('bedienung-steuergruppen')}${ed ? `<div class="knopfreihe">${L.filter(SA.istUebertragung).length > 1 ? '<button class="b" data-a="ueZusammenAnlage">Übertragungen zusammenführen</button>' : ''}<button class="b" data-a="anMehrere" data-l="steuer">Mehrere anlegen</button><button class="b primaer" data-a="steuerNeu">＋ Steuergruppe</button></div>` : ''}</div>
     ${L.length ? SL.steuerListeHtml(L, { key: a.id, kf: s => SMX.kurzfassung(s.id, ZA), stand: SL.steuerStand(a.id), knoepfe, bearb: s => bearbKnopf(ed, 'steuerBearb', L.indexOf(s), [SA.nrVon(s), SA.nameVon(s)].filter(Boolean).join(' ')), ue: ueVon(a), mehrere: SD.znrFragen({}, a.geraeteliste, L) }) : '<p class="leer">Keine Steuergruppen.</p>'}`;
 }
@@ -795,7 +796,7 @@ export function geraetSichtbar(d) {
   if (erst) GT.dialogBinden(d, x => { geraetSichtbar(x); vdsHinweis(x); });   // Felder mit gegenseitig gefilterter Auswahl (29.12.2026)
 }
 // ---------- Lastenheft 16.12.2026 (3.4 B4): Übertragungseinrichtung – „Übertragene Meldungen“, je Meldung ein Feld; jede Meldung wird eine Steuerung
-const ueZeile = m => `<span class="ue-zeile"><input class="ue-m" value="${esc(m)}" maxlength="80" aria-label="Meldung"><button type="button" class="b mini ohnerand" data-a="ueMeldungWeg" aria-label="Meldung entfernen">×</button></span>`;
+const ueZeile = m => `<span class="ue-zeile"><input class="ue-m" value="${esc(m)}" maxlength="80" aria-label="Meldung"><button type="button" class="b loesch" data-a="ueMeldungWeg" aria-label="Meldung entfernen" title="Meldung entfernen">×</button></span>`;
 export const ueBlockHtml = g => `<fieldset class="feld breit" id="ue-meldungen" ${istUeGeraet(g) ? '' : 'hidden'}><legend>Übertragene Meldungen</legend>
   <div class="knopfreihe">${SG.UE_VORSCHLAEGE.map(m => `<button type="button" class="b klein" data-a="ueVorschlag" data-m="${esc(m)}">${esc(m)}</button>`).join('')}<button type="button" class="b klein" data-a="ueMeldungPlus">＋ Meldung</button></div>
   <div id="ue-liste">${(g?.meldungen || []).map(ueZeile).join('')}</div><p class="mut klein">Jede Meldung wird eine Steuergruppe; „Brand“ und „Störung“ bekommen ihren Auslöser in der Steuermatrix.</p></fieldset>`;
@@ -916,7 +917,7 @@ function maengel(c, a) {
     ${L.map(m => `<tr class="${F.istOffen(m) ? '' : 'erledigt'}"><td>${esc(F.mangelOrt(m))}</td><td>${escz(m.text)}</td><td>${esc(m.art || '')}${m.quelle && m.quelle !== 'Eigene Prüfung' ? `<br><small class="marke blau">${esc(m.quelle)}</small>` : ''}</td><td>${de(m.datum)}<br><small class="mut">${esc(m.von || '')}</small></td>
       <td>${(m.fotos || []).map(f => `<button class="b mini" data-a="fotoZeigen" data-id="${f}">Foto</button>`).join(' ')}</td>
       <td>${F.mangelStatusHtml(m, true)}</td>
-      <td class="aktionen">${ed && F.istOffen(m) ? `<button class="b mini" data-a="mangelBearb" data-id="${m.id}">Bearbeiten</button><button class="b mini" data-a="mangelAbstellen" data-id="${m.id}">Abgestellt</button><button class="b mini" data-a="mangelGeloescht" data-id="${m.id}">Löschen</button>` : ''}</td></tr>`).join('')}</tbody></table>
+      <td class="aktionen">${ed && F.istOffen(m) ? `<button class="b mini" data-a="mangelBearb" data-id="${m.id}">Bearbeiten</button><button class="b mini" data-a="mangelAbstellen" data-id="${m.id}">Abgestellt</button><button class="b loesch" data-a="mangelGeloescht" data-id="${m.id}" aria-label="${esc(m.text)}: Löschen" title="${esc(m.text)}: Löschen">${PAPIERKORB}</button>` : ''}</td></tr>`).join('')}</tbody></table>
     ${L.length ? '' : '<p class="leer">Keine Mängel.</p>'}`;
 }
 export async function mangelDialog(aid, m = null, vorgabe = {}) {
@@ -927,7 +928,7 @@ export async function mangelDialog(aid, m = null, vorgabe = {}) {
     ${G.length ? `<label class="feld"><span>Meldergruppe</span><select id="m-mg"><option value="">– keine (Anlage allgemein) –</option>${G.map(g => `<option ${bez.mg === g.mg ? 'selected' : ''}>${g.mg}</option>`).join('')}</select></label>
     <label class="feld"><span>Melder-Nummer</span><input id="m-nr" inputmode="numeric" value="${esc(bez.nr ?? '')}"></label>` : ''}
     ${felder([['text', 'Beschreibung des Mangels', 'textlang', { pflicht: true, zeilen: 3 }], ['art', 'Mangelart', 'wahl', { pflicht: true, altleer: true, werte: F.MANGELARTEN }], ['datum', 'Festgestellt am', 'datum', { pflicht: true }], ['von', 'Festgestellt von', 'liste', { pflicht: true, altleer: true, werte: F.techniker }], ['quelle', 'Herkunft', 'wahl', { werte: F.MANGELQUELLEN }]], w)}
-    <label class="feld breit"><span>Foto</span><input type="file" id="m-foto" accept="image/*" capture="environment"></label></div>`, {
+    ${m?.fotos?.length ? '<div class="feld breit" id="m-fotos"></div>' : ''}<label class="feld breit"><span>${m?.fotos?.length ? 'Weiteres Foto' : 'Foto'}</span><input type="file" id="m-foto" accept="image/*" capture="environment"></label></div>`, {
     beiOk: async d => {
       pflicht(d); const x = lesen(d);
       const mg = $('#m-mg', d)?.value, nr = $('#m-nr', d)?.value.trim();
@@ -935,14 +936,35 @@ export async function mangelDialog(aid, m = null, vorgabe = {}) {
       if (nr && !mg) throw new Error('Zur Melder-Nummer bitte auch die Meldergruppe wählen.');
       if (nr) { AG.zahlAngabe(nr, 'Melder-Nummer', { min: 1, max: 999 }); if (!F.melderVon(a).some(y => y.mg === +mg && y.nr === +nr)) bestaetigen(d, `In Meldergruppe ${mg} gibt es keinen Melder ${+nr}.`); }
       const bezug = mg ? (nr ? { typ: 'melder', mg: +mg, nr: +nr } : { typ: 'gruppe', mg: +mg }) : (bez.typ && bez.typ !== 'melder' && bez.typ !== 'gruppe' ? bez : { typ: 'frei' });
-      const fotos = [...(w.fotos || [])], f = $('#m-foto', d).files[0];
+      const fotos = [...((m && hol(m.id) || w).fotos || [])], f = $('#m-foto', d).files[0];      // im Fenster gelöschte Fotos stehen nicht mehr am Mangel
       const id = m?.id || null;
       const mid = speichere('mangel', id, { anlage: aid, ...x, bezug, status: w.status || 'offen', pruefung: w.pruefung || vorgabe.pruefung || null, fotos, ...(w.vorgang || vorgabe.vorgang ? { vorgang: w.vorgang || vorgabe.vorgang } : {}), ...(!m && vorgabe.quelle ? { quelle: vorgabe.quelle } : {}) });   // 1.9.0: Mangel einer Phase
       if (f) { const fid = await dateiAblegen({ anlage: aid, name: 'Mangel-' + heute() + '.jpg', kat: 'Foto', bezug: 'mangel:' + mid, blob: await verkleinern(f) }); speichere('mangel', mid, { fotos: [...fotos, fid] }); }
       return mid;
     }
-  });
+  }, d => mangelFotos(d, m));
   return ok;
+}
+/** Fotos im Fenster „Mangel bearbeiten“: ansehen und löschen (31.12.2026) */
+async function mangelFotos(d, m) {
+  const z = $('#m-fotos', d); if (!z) return;
+  const { warteschlange, dateiUrl } = await import('./speicher.js');
+  const zeichnen = async () => {
+    const ids = hol(m.id)?.fotos || []; let D = [];
+    try { D = (await dateienListe(null, 'mangel:' + m.id)).liste || []; } catch { /* ohne Verbindung: ansehen geht, löschen nicht */ }
+    D = [...D, ...(await warteschlange()).map(f => ({ ...f, warte: true }))]; if (!z.isConnected) return;
+    z.hidden = !ids.length;
+    z.innerHTML = `<span>Fotos</span><ul class="m-fotos">${ids.map((id, i) => { const f = D.find(x => x.id === id), n = `Foto ${i + 1}`; return `<li data-foto="${esc(id)}"><button type="button" class="m-bild" data-a="fotoZeigen" data-id="${esc(id)}" aria-label="${n} ansehen"><img alt="" data-bild="${esc(id)}"><span>${n}</span></button>${f ? antragMarke(id) + menuepunkt({ ...f, name: n }, 'datei', 'b loesch', 'mangelFotoWeg') : ''}</li>`; }).join('')}</ul>`;
+    for (const b of $$('img[data-bild]', z)) dateiUrl(b.dataset.bild).then(u => { b.src = u; b.parentElement.classList.add('da'); }).catch(() => {});
+  };
+  A.mangelFotoWeg = async el => {
+    const s = el.dataset; if (!await loeschen({ id: s.id, name: s.name, warte: !!s.warte })) return;
+    const L = hol(m.id)?.fotos || []; if (L.includes(s.id)) speichere('mangel', m.id, { fotos: L.filter(x => x !== s.id) });
+    UI.neuZeichnen(); await zeichnen(); ($('#m-fotos .loesch', d) || $('#m-foto', d))?.focus();
+  };
+  const neu = () => z.isConnected ? zeichnen() : document.removeEventListener('sb-loeschstand', neu);
+  document.addEventListener('sb-loeschstand', neu);
+  await zeichnen();
 }
 const nichtFrei = t => { if (F.darfTaetig(t, hol(AID))) return false; toast(`Die Tätigkeit „${F.TAETIGKEITEN[t]}“ ist für dich nicht freigegeben.`, 'fehler'); return true; };
 A.mangelNeu = async () => { if (await mangelDialog(AID)) UI.neuZeichnen(); };
@@ -996,7 +1018,7 @@ function einsaetze(c, a) {
 function notizen(c, a) {
   const N = liste('notiz', n => n.anlage === a.id).sort((x, y) => sortDe(y.datum, x.datum)), AU = liste('auftrag', x => F.auftragHat(x, a.id)).sort((x, y) => sortDe(y.datum, x.datum)), ed = F.darf(1);
   c.innerHTML = `<div class="titelzeile"><h2>Notizen und Bemerkungen</h2>${ed ? '<button class="b" data-a="notizNeu">＋ Notiz</button>' : ''}</div>
-    <ul class="notizen">${N.map(n => `<li><small class="mut">${de(n.datum)} · ${esc(n.von || '')} · ${esc(n.art || 'Notiz')}</small><p>${esc(n.text)}</p>${ed ? `<button class="b mini" data-a="notizWeg" data-id="${n.id}">Entfernen</button>` : ''}</li>`).join('') || '<li class="leer">Keine Notizen.</li>'}</ul>
+    <ul class="notizen">${N.map(n => `<li><small class="mut">${de(n.datum)} · ${esc(n.von || '')} · ${esc(n.art || 'Notiz')}</small><p>${esc(n.text)}</p>${ed ? `<button class="b loesch" data-a="notizWeg" data-id="${n.id}" aria-label="Notiz löschen" title="Notiz löschen">${PAPIERKORB}</button>` : ''}</li>`).join('') || '<li class="leer">Keine Notizen.</li>'}</ul>
     <div class="titelzeile"><h2>Aufträge</h2>${ed && F.darfTaetig('auftraege', a) ? '<button class="b" data-a="auftragNeu">＋ Auftrag</button>' : ''}</div>
     <table class="liste k-auftrag"><thead><tr><th>Datum</th><th>Nummer</th><th>Titel</th><th>Status</th><th></th></tr></thead><tbody>
     ${AU.map(x => `<tr><td>${de(x.datum)}</td><td><a href="#/auftrag/${x.id}">${esc(x.nummer || 'öffnen')}</a>${x.intern ? ' <span class="marke grau">intern</span>' : ''}</td><td>${esc(x.titel || '')}<br><small class="mut">${esc((x.text || '').slice(0, 140))}</small>${(x.positionen || []).length ? `<br><small>${posText(x)}</small>` : ''}</td><td>${esc(x.status || '')}${x.archiv ? ' <small class="mut">(Archiv)</small>' : ''}</td><td>${ed && (F.darfTaetig('auftraege', a) || x.intern) ? `<button class="b mini" data-a="auftragBearb" data-id="${x.id}">Bearbeiten</button> ` : ''}<button class="b mini" data-a="laufzettelWord" data-id="${x.id}">Laufzettel</button></td></tr>`).join('')}</tbody></table>${AU.length ? '' : '<p class="leer">Keine Aufträge.</p>'}`;
@@ -1009,7 +1031,7 @@ const posZeile = (p = {}, i) => `<tr data-pid="${esc(p.pid || '')}"><td><input d
   <td><select data-pos="${i}" data-f="einheit" aria-label="Einheit, Position ${i + 1}">${EINHEITEN.map(e => `<option ${(p.einheit || 'Stk.') === e ? 'selected' : ''}>${e}</option>`).join('')}</select></td>
   <td><input data-pos="${i}" data-f="artikel" value="${esc(p.artikel || '')}" maxlength="150" aria-label="Artikel"></td>
   <td><select data-pos="${i}" data-f="ep" class="pep" aria-label="Art der Position" title="EP = Eventualposition: zählt erst, wenn sie beauftragt ist"><option value="">fest</option><option value="ep" ${p.ep && !p.ep_ok ? 'selected' : ''}>EP</option><option value="ok" ${p.ep && p.ep_ok ? 'selected' : ''}>EP beauftragt</option></select></td>
-  <td><button type="button" class="b mini" data-posweg aria-label="Position entfernen">×</button></td></tr>`;
+  <td><button type="button" class="b loesch" data-posweg aria-label="Position entfernen" title="Position entfernen">×</button></td></tr>`;
 /** Positionen eines Auftrags als kurze Zeilen: feste und beauftragte, dahinter „+ n EP“ */
 export const posText = (x, trenner = ' · ') => { const f = F.posFest(x), e = F.posEp(x); return f.map(p => `${esc(p.anz)} ${esc(p.einheit)} ${esc(p.artikel)}${p.ep ? ' <small class="mut">(EP beauftragt)</small>' : ''}`).join(trenner) + (e.length ? `${f.length ? trenner : ''}<span class="marke grau epmarke" title="${esc(e.map(p => `${p.anz} ${p.einheit} ${p.artikel}`).join(', '))}">+ ${e.length} EP</span>` : ''); };
 export async function auftragDialog(id, aid = AID, vorgabe = null) {
@@ -1035,7 +1057,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
   // 30.12.2026 (Timon): mehrere Anlagen schon beim Anlegen und beim Bearbeiten. AL = Anlagen des Auftrags; ohne Vorgabe ist die erste das Pflichtfeld „Anlage“
   const AB = await import('./auftragsbuch.js'), wahl = !aid; let AL = (id ? F.auftragAnlagen(w) : [aid]).filter(Boolean); if (!wahl && !AL.length) AL = [aid];
   const alleAnlagen = d => [...new Set([wahl ? $('#au-anlage', d)?.value : '', ...AL].filter(Boolean))];
-  const alListe = () => (wahl ? AL : AL.length ? AL : []).map(x => `<li data-anlage="${esc(x)}"><span>${hol(x) ? esc(F.anlageTitel(hol(x))) : 'Anlage nicht verfügbar'}</span>${wahl || AL.length > 1 ? `<button type="button" class="b mini" data-alweg="${esc(x)}" title="Anlage aus dem Auftrag nehmen" aria-label="${esc(hol(x) ? F.anlageTitel(hol(x), true) : 'Anlage')} aus dem Auftrag nehmen">×</button>` : ''}</li>`).join('');
+  const alListe = () => (wahl ? AL : AL.length ? AL : []).map(x => `<li data-anlage="${esc(x)}"><span>${hol(x) ? esc(F.anlageTitel(hol(x))) : 'Anlage nicht verfügbar'}</span>${wahl || AL.length > 1 ? `<button type="button" class="b loesch" data-alweg="${esc(x)}" aria-label="${esc(hol(x) ? F.anlageTitel(hol(x), true) : 'Anlage')} aus dem Auftrag nehmen" title="Anlage aus dem Auftrag nehmen">×</button>` : ''}</li>`).join('');
   const an0 = hol(aid || w.anlage), anl = w.intern ? '' : `<div class="feld breit" id="au-anlagenwahl"><span>${wahl ? 'Anlage *' : 'Anlagen'}</span>${wahl ? SW.wahlFeld('au-anlage', 'anlage', '') : ''}<ul class="au-weitere" id="au-weitere">${alListe()}</ul><button type="button" class="b klein" id="au-anlageplus">＋ Weitere Anlage</button></div>`;
   const fuehrung = id ? '' : [wahl && 'Zuerst die Anlage wählen: Techniker, Fahrzone, Ansprechpartner und Rechnungsadresse kommen daraus.', SC && 'Die Auftragsart schlägt Titel, Grund des Besuches und Schritte vor.'].filter(Boolean).join(' ');
   const kopf = anl || SC ? `${stufe(anl && SC ? 'Anlage und Auftragsart' : anl ? 'Anlage' : 'Auftragsart')}${fuehrung ? `<p class="mut klein" id="au-fuehrung">${fuehrung} Alles Vorgeschlagene bleibt änderbar.</p>` : ''}<div class="raster">${anl}${SC ? SC.artFeld(w) : ''}</div>` : '';
@@ -1200,9 +1222,11 @@ async function dokumente(c, a) {
     ${l.map(f => `<tr class="${gilt(f) ? '' : 'erledigt'}"><td><input type="checkbox" class="dokwahl" data-id="${f.id}" data-name="${esc(f.name)}" aria-label="${esc(f.name)} auswählen"></td><td>${f.meta?.titel ? `<b>${esc(f.meta.titel)}</b><br>` : ''}<a href="#" data-a="dokOeffnen" data-id="${f.id}" data-name="${esc(f.name)}">${esc(f.name)}</a>${gilt(f) ? '' : ` <span class="marke grau">ersetzt</span>`}${f.meta?.notiz ? `<br><small class="mut">${escz(f.meta.notiz)}</small>` : ''}${versandInfo(f)}</td>
       <td>${esc(f.meta?.rev || '')}</td><td>${de(f.meta?.datum || '')}</td><td>${komma(f.groesse / 1048576, 2)} MB</td><td>${de(f.zeit)}<br><small class="mut">${esc(f.von || '')}</small></td>
       <td class="aktionen">${F.darf(1) ? `<button class="b mini" data-a="dokMeta" data-w='${esc(JSON.stringify({ id: f.id, kat: f.kat, ...(f.meta || {}) }))}'>Angaben</button>${gilt(f) ? ` <button class="b mini" data-a="dokVersion" data-id="${f.id}" data-kat="${esc(f.kat)}" data-titel="${esc(f.meta?.titel || f.name)}">Neue Version</button>` : ''}` : ''}${mail(f)}
-      ${menuepunkt(f, 'datei', 'b mini')}${antragMarke(f.id)}</td></tr>`).join('')}</tbody></table>`).join('')}${L.length ? '' : '<p class="leer">Keine Dokumente.</p>'}<div id="dokversand"></div>`;
+      ${antragMarke(f.id)}${menuepunkt(f, 'datei', 'b loesch')}${seiteVon(f)}</td></tr>`).join('')}</tbody></table>`).join('')}${L.length ? '' : '<p class="leer">Keine Dokumente.</p>'}<div id="dokversand"></div>`;
   import('./mail.js').then(m => m.versandHtml(a.id)).then(h => { const z = $('#dokversand'); if (z) z.innerHTML = h; });
 }
+/** Seitenbild eines Plans: geht nur mit dem Plan (31.12.2026) – dorthin führt der Verweis */
+const seiteVon = f => { const p = F.planDerSeite(f); return p ? `<a class="klein seite-von" href="#/plan/${esc(p.id)}" title="Diese Seite gehört zum Plan und wird mit ihm gelöscht">Seite von ${esc(p.name)}</a>` : ''; };
 /** Reiter „Pläne“: Pläne und Feuerwehrlaufkarten als PDF, je Datei Bezeichnung, Planart, Stand, Datum; neue Version ersetzt die alte */
 function plaene(a, L, gilt, wartet, mail) {
   const sicht = L.filter(f => DOK.alte || gilt(f)).sort((x, y) => sortDe(x.kat, y.kat) || sortDe(x.meta?.titel || x.name, y.meta?.titel || y.name)), alt = L.length - L.filter(gilt).length;
@@ -1213,7 +1237,7 @@ function plaene(a, L, gilt, wartet, mail) {
       <td>${esc(f.meta?.planart || f.kat)}</td><td>${esc(String(f.meta?.rev || ''))}</td><td>${de(f.meta?.datum || '')}</td>
       <td>${mb(f.groesse)}${+f.meta?.vorher > +f.meta?.nachher ? `<br><small class="mut">verkleinert von ${mb(+f.meta.vorher)}</small>` : ''}</td><td>${de(f.zeit)}<br><small class="mut">${esc(f.von || '')}</small></td>
       <td class="aktionen">${F.darf(1) ? `<button class="b mini" data-a="dokMeta" data-plan="1" data-w='${esc(JSON.stringify({ id: f.id, kat: f.kat, ...(f.meta || {}) }))}'>Angaben</button>${gilt(f) ? ` <button class="b mini" data-a="plaVersion" data-id="${f.id}" data-kat="${esc(f.kat)}" data-titel="${esc(f.meta?.titel || f.name)}">Neue Version</button>` : ''}` : ''}${mail(f)}
-      ${menuepunkt(f, 'datei', 'b mini')}${antragMarke(f.id)}</td></tr>`).join('')}</tbody></table>${sicht.length ? '' : '<p class="leer">Noch keine Pläne.</p>'}`;
+      ${antragMarke(f.id)}${menuepunkt(f, 'datei', 'b loesch')}${seiteVon(f)}</td></tr>`).join('')}</tbody></table>${sicht.length ? '' : '<p class="leer">Noch keine Pläne.</p>'}`;
 }
 const istPdf = async f => new TextDecoder('latin1').decode(await f.slice(0, 5).arrayBuffer()) === '%PDF-';
 const kleinFeld = fl => `${fl.some(f => f.size >= PLAN_WARN) ? `<p class="hinweis" id="plawarn">${fl.filter(f => f.size >= PLAN_WARN).map(f => `${esc(f.name)} (${mb(f.size)})`).join(', ')}: ab 5 MB dauert das Hochladen und Öffnen unterwegs spürbar länger.${S.server?.pdf_klein ? '' : ' Am Server ist kein Ghostscript eingerichtet – die Datei wird unverändert gespeichert.'}</p>` : ''}
@@ -1272,7 +1296,7 @@ function ereignisse(c, a, unter) {
     <p class="mut">Importierte Ereignisspeicher und Mitschnitte aus der Melderprüfung.</p>
     <table class="liste"><thead><tr><th>Zeit</th><th>Quelle</th><th>Format / Datei</th><th>Ereignisse</th><th>Prüfung</th><th></th></tr></thead><tbody>
     ${L.map(e => { const p = e.pruefung && hol(e.pruefung); return `<tr class="${e.id === unter ? 'gewaehlt' : ''}"><td>${de(e.zeit)}</td><td>${esc(e.quelle)}</td><td>${esc(e.fmt || '')}<br><small class="mut">${esc(e.datei || '')}</small></td><td>${(e.ev || []).length}</td>
-      <td>${p ? `<a href="#/pruefung/${p.id}">${esc(p.art)} ${de(p.datum || p.tage?.[0])}</a>` : ''}</td><td><a class="b mini" href="#/anlage/${a.id}/ereignisse/${e.id}">Anzeigen</a>${F.darfLoeschen('ereignisse') ? ` <button class="b mini" data-a="ereignisWeg" data-id="${e.id}">Entfernen</button>` : ''}</td></tr>`; }).join('')}</tbody></table>
+      <td>${p ? `<a href="#/pruefung/${p.id}">${esc(p.art)} ${de(p.datum || p.tage?.[0])}</a>` : ''}</td><td><a class="b mini" href="#/anlage/${a.id}/ereignisse/${e.id}">Anzeigen</a>${F.darfLoeschen('ereignisse') ? ` <button class="b loesch" data-a="ereignisWeg" data-id="${e.id}" aria-label="Ereignisspeicher löschen" title="Ereignisspeicher löschen">${PAPIERKORB}</button>` : ''}</td></tr>`; }).join('')}</tbody></table>
     ${L.length ? '' : '<p class="leer">Noch keine Ereignisse.</p>'}
     ${sel ? `<div class="titelzeile"><h3>${esc(sel.quelle)} – ${esc(sel.fmt || sel.datei || '')}</h3><button class="b klein" data-a="ereignisCsv" data-id="${sel.id}">Als CSV-Datei speichern</button></div><div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>Zeit</th><th>Ereignis</th><th>MG</th><th>Melder</th><th>Zeile</th></tr></thead><tbody>
       ${(sel.ev || []).map(e => `<tr><td>${esc(e.ts || '')}</td><td>${esc(e.st || e.typ || '')}</td><td>${e.mg ?? ''}</td><td>${e.nr ?? ''}</td><td><small>${esc(e.zeile || e.roh || '')}</small></td></tr>`).join('')}</tbody></table></div>` : ''}`;

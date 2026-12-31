@@ -40,7 +40,7 @@ export async function kontaktDialog(vorgabe = {}) {
 }
 
 // ---------- Ansprechpartner im Auftragsdialog: Liste #au-kontakte (Daten im Attribut data-kontakt), Auswahl #au-kontakt-wahl
-const zeile = c => `<li data-kontakt="${esc(JSON.stringify(c))}"><span><b>${esc(c.name)}</b>${c.funktion ? ` <small class="mut">${esc(c.funktion)}</small>` : ''}${(c.daten || []).map(d => ` <small>· ${esc(d.art)} ${esc(d.wert)}</small>`).join('')}</span><button type="button" class="b mini" data-a="auKontaktWeg" aria-label="entfernen">×</button></li>`;
+const zeile = c => `<li data-kontakt="${esc(JSON.stringify(c))}"><span><b>${esc(c.name)}</b>${c.funktion ? ` <small class="mut">${esc(c.funktion)}</small>` : ''}${(c.daten || []).map(d => ` <small>· ${esc(d.art)} ${esc(d.wert)}</small>`).join('')}</span><button type="button" class="b loesch" data-a="auKontaktWeg" aria-label="Kontakt entfernen" title="Kontakt entfernen">×</button></li>`;
 export const kontakteFeld = (L = [], auswahl = []) => `<div class="feld breit"><span>Ansprechpartner</span><ul class="schlicht" id="au-kontakte">${L.map(zeile).join('')}</ul>
   <div class="knopfreihe"><select id="au-kontakt-wahl" aria-label="Ansprechpartner wählen">${optionen(auswahl)}</select><button type="button" class="b klein" data-a="auKontaktDazu">Hinzufügen</button><button type="button" class="b klein" data-a="auKontaktNeu">＋ Neu</button></div></div>`;
 const optionen = L => `<option value="">– aus Kunde oder Objekt wählen –</option>${L.map(c => `<option value="${esc(JSON.stringify({ name: c.name, funktion: c.funktion, daten: c.daten, quelle: c.quelle }))}">${esc(c.text)}</option>`).join('')}`;

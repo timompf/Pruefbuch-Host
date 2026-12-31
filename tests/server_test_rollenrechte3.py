@@ -96,7 +96,7 @@ try:
     f_tom, f_bob, d_tom = hoch("tom", "Foto", "t.png"), hoch("bob", "Foto", "b.png"), hoch("tom", "Datenblatt", "d.png")
     pruefe(all((f_tom, f_bob, d_tom)), "Dateien hochgeladen")
     pruefe(req(U.host, "/api/dateien/" + f_bob, None, U.tok["tom"], "DELETE")[0] == 403, "Techniker: fremdes Foto löschen verboten (403, vorher erlaubt)")
-    pruefe(req(U.host, "/api/dateien/" + d_tom, None, U.tok["tom"], "DELETE")[0] == 403, "Techniker: eigene Datei (kein Foto) löschen verboten (403)")
+    pruefe(req(U.host, "/api/dateien/" + d_tom, None, U.tok["tom"], "DELETE")[0] == 200, "Techniker: eigene Datei innerhalb der Frist löschen (seit 31.12.2026 wie Fotos)")
     pruefe(req(U.host, "/api/dateien/" + f_tom, None, U.tok["tom"], "DELETE")[0] == 200, "Techniker: eigenes Foto innerhalb der Frist löschen")
     aend(U, "admin", "rollenrechte", {"Techniker": {"fotofrist": 0}}, "einstellung")
     pruefe(req(U.host, "/api/dateien/" + hoch("bob", "Foto", "b2.png"), None, U.tok["bob"], "DELETE")[0] == 403, "Frist 0 (nie): auch eigenes Foto 403")
