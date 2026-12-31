@@ -22,8 +22,8 @@ Auf einen Blick: wie viel an welcher Anlage gebucht ist und wo noch etwas offen 
 ## Aufbau
 - **Eine Liste** nach der gemeinsamen Übersicht (`zeileHtml` aus `web/js/eintragsliste.js`): Anlage · Stunden · Material · Aufgaben, Mängel · Nachweis. Unter dem Namen stehen Techniker nur, wenn sie von denen des Auftrags abweichen.
 - **Aufgaben, Mängel:** nur Offenes; Mängel rot, von den Aufgaben nur „überfällig“ rot. **Nachweis:** „4 offen“ (gelb) oder „vollständig“ (grün). Null steht als „–“.
-- **„Ganzer Auftrag“** heißt weiter so, mit dem Zusatz „keiner Anlage zugeordnet“. Letzte Zeile: **„Summe“**.
-- **Aufgeklappt:** vier Blöcke Stunden, Material, Aufgaben und Mängel, Bericht, je mit Link in den gefilterten Abschnitt. Zeilen mit Name links und Wert rechts, keine Tabellen. Darüber Zeit vor Ort und Schritte. Unten „Anlage öffnen“ und „Nur diese Anlage drucken“.
+- **„Ganzer Auftrag“** heißt weiter so, mit dem Zusatz „keiner Anlage zugeordnet“. Letzte Zeile: **„Summe“**, ohne Material (verschiedene Artikel lassen sich nicht zusammenzählen).
+- **Aufgeklappt:** vier Blöcke Stunden, Material, Aufgaben und Mängel, Bericht, je mit Link in den gefilterten Abschnitt. Zeilen mit Name links und Wert rechts, keine Tabellen. Darüber Zeit vor Ort, Fahrt gesamt (wenn mehrere gefahren sind) und Schritte. Überfälliges steht zuerst; ein Mangel führt in seinen Schritt. Unten „Anlage öffnen“ und „Nur diese Anlage drucken“.
 - **Handy:** je Anlage zwei bis drei Textzeilen; leere Angaben entfallen, eine leere Anlage zeigt „nichts gebucht“.
 - Was aufgeklappt ist, bleibt beim Neuzeichnen offen. „Drucken / PDF“ oben und der Ausdruck selbst bleiben unverändert.
 

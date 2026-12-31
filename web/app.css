@@ -2016,7 +2016,7 @@ dialog.dlg footer>.b.gefahr:is([value=weg],[data-a]):hover{background:var(--rot-
   dialog.dlg footer>.b.gefahr:is([value=weg],[data-a]){flex:0 1 auto}dialog.dlg footer:has(>.b.gefahr:is([value=weg],[data-a]))>.b:not(.gefahr){flex:1 1 0;min-width:max-content}
 }
 /* „Je Anlage“ im Auftrag (31.12.2026): je Anlage eine Zeile (.sl), darunter die Summe im selben Raster; Einzelheiten in vier Blöcken, Name links, Wert rechts */
-.sl.ja{--sl-spalten:minmax(0,2.4fr) minmax(0,.9fr) minmax(0,.8fr) minmax(0,1.5fr) minmax(0,1.1fr) 1rem;font-variant-numeric:tabular-nums;margin-top:6px;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius)}
+.sl.ja{--sl-spalten:minmax(0,2.4fr) minmax(0,.9fr) minmax(0,.8fr) minmax(0,1.5fr) minmax(0,1.1fr) 1rem;font-variant-numeric:tabular-nums;margin-top:6px;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius);overflow:clip}
 .ja .sl-reihe{grid-template-columns:minmax(0,1fr)}.ja .sl-bearb{display:none}.ja .sl-kopfzeile{padding-right:12px;background:var(--grund);border-bottom:1px solid var(--linie);border-radius:var(--radius) var(--radius) 0 0}
 .ja .sl-liste,.ja .sl-liste:last-child{border:0;border-radius:0;margin:0}.ja .sl-name b{hyphens:auto}.ja .sl-name small{white-space:normal}.ja-eins{white-space:nowrap}.ja-wort{display:none}.ja-leer{color:var(--mut)}
 .ja-summe{display:grid;grid-template-columns:var(--sl-spalten);gap:4px 14px;padding:10px 12px;font-size:.93rem;border-top:2px solid var(--linie);font-weight:600}
@@ -2026,5 +2026,5 @@ dialog.dlg footer>.b.gefahr:is([value=weg],[data-a]):hover{background:var(--rot-
 .ja-werte{list-style:none;margin:0;padding:0}.ja-werte>li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--linie)}.ja-werte>li>span{min-width:0;overflow-wrap:anywhere}.ja-werte b{font-weight:600;white-space:nowrap}.ja-werte small{display:block}
 @container (max-width:680px){.ja .sl-kopf,.ja-summe{display:flex;flex-wrap:wrap;gap:1px 12px;position:relative;padding-right:36px}.ja .sl-name{flex:1 1 calc(100% - 7rem)}.ja .sl-zelle{display:block}.ja .sl-zelle:has(.ja-leer){display:none}
   .ja .sl-titel{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.ja .sl-name+.sl-zelle{flex:none;font-weight:600}.ja .sl-pfeil{position:absolute;right:14px;top:10px}.ja-wort{display:inline}.ja-bloecke{grid-template-columns:minmax(0,1fr);gap:10px}
-  .ja-block h3 a,.ja .sl-daten a{display:inline-flex;align-items:center;min-height:44px}.ja .sl-mehr .b{min-height:44px}}
-@media (pointer:coarse){.ja-block h3 a,.ja .sl-daten a{display:inline-flex;align-items:center;min-height:44px}.ja .sl-mehr .b{min-height:44px}}
+  .ja-block h3 a,.ja .sl-daten a,.ja-werte a{display:inline-flex;align-items:center;min-height:44px}.ja .sl-mehr .b{min-height:44px}}
+@media (pointer:coarse){.ja-block h3 a,.ja .sl-daten a,.ja-werte a{display:inline-flex;align-items:center;min-height:44px}.ja .sl-mehr .b{min-height:44px}}
