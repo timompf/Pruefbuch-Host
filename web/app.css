@@ -280,8 +280,8 @@ input.kurz{width:4.5em}
   table.liste.karten tr.warn{background:var(--rot-h)}table.liste.karten tr.gewaehlt{background:var(--blau-h)}
   table.liste.karten td input:not([type=checkbox]):not([type=radio]),table.liste.karten td select,table.liste.karten td textarea{width:100%;min-width:0}
 /* Version 1.5.3: eigene Raster der Hauptlisten in der Kartenansicht – jede Angabe hat in jeder Karte ihren festen Platz (Reihenfolge per order, volle Breite wo nötig) */
-  table.liste.karten.k-termin>tbody>tr>td:first-child,table.liste.karten.k-mangel>tbody>tr>td:first-child,table.liste.karten.k-einsatz>tbody>tr>td:first-child,table.liste.karten.k-auftrag>tbody>tr>td:first-child,table.liste.karten.k-pruef>tbody>tr>td:first-child,table.liste.karten.k-mg>tbody>tr>td:first-child,table.liste.karten.k-benutzer>tbody>tr>td:first-child,table.liste.karten.k-dok>tbody>tr>td:first-child{grid-column:auto;font-weight:400}
-  table.liste.karten.k-termin>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-mangel>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-einsatz>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-auftrag>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-pruef>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-mg>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-benutzer>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-dok>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before{content:attr(data-l);display:block;font-size:.8rem;font-weight:600;color:var(--mut);margin-bottom:1px}
+  table.liste.karten.k-termin>tbody>tr>td:first-child,table.liste.karten.k-mangel>tbody>tr>td:first-child,table.liste.karten.k-einsatz>tbody>tr>td:first-child,table.liste.karten.k-auftrag>tbody>tr>td:first-child,table.liste.karten.k-pruef>tbody>tr>td:first-child,table.liste.karten.k-mg>tbody>tr>td:first-child,table.liste.karten.k-benutzer>tbody>tr>td:first-child{grid-column:auto;font-weight:400}
+  table.liste.karten.k-termin>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-mangel>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-einsatz>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-auftrag>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-pruef>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-mg>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-benutzer>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before{content:attr(data-l);display:block;font-size:.8rem;font-weight:600;color:var(--mut);margin-bottom:1px}
   table.liste.karten.k-termin>tbody>tr>td.aktion,table.liste.karten.k-mangel>tbody>tr>td.aktion,table.liste.karten.k-einsatz>tbody>tr>td.aktion,table.liste.karten.k-auftrag>tbody>tr>td.aktion,table.liste.karten.k-pruef>tbody>tr>td.aktion,table.liste.karten.k-mg>tbody>tr>td.aktion,table.liste.karten.k-benutzer>tbody>tr>td.aktion{order:20;grid-column:1/-1}
   table.liste.karten.k-termin>tbody>tr>td[data-l="Datum"]{order:1;font-weight:600}
   table.liste.karten.k-termin>tbody>tr>td[data-l="Datum"]::before{display:none!important}
@@ -345,17 +345,6 @@ input.kurz{width:4.5em}
   table.liste.karten.k-ue>tbody>tr>td[data-l="Mängel"]{grid-area:mg}
   table.liste.karten.k-ue>tbody>tr>td[data-l="Aufträge"]{grid-area:au}
   table.liste.karten.k-ue>tbody>tr>td.aktion{grid-area:ak}
-  table.liste.karten.k-dok>tbody>tr{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)}
-  table.liste.karten.k-dok>tbody>tr>td.aktion:first-child{grid-column:1;order:0}table.liste.karten.k-dok>tbody>tr>td.aktion:last-child{grid-column:1/-1;order:20}
-  table.liste.karten.k-dok>tbody>tr>td[data-l="Titel / Datei"]{grid-column:2/-1;order:1}
-  table.liste.karten.k-dok>tbody>tr>td[data-l="Bezeichnung"]{grid-column:1/-1;order:1}
-  table.liste.karten.k-dok>tbody>tr>td[data-l="Revision"]{grid-column:2;order:2}
-  table.liste.karten.k-dok>tbody>tr>td[data-l="Planart"]{grid-column:2;order:2}
-  table.liste.karten.k-dok>tbody>tr>td[data-l="Stand"]{grid-column:3;order:3}
-  table.liste.karten.k-dok>tbody>tr>td[data-l="Datum"]{grid-column:2;order:4}
-  table.liste.karten.k-dok>tbody>tr>td[data-l="Größe"]{grid-column:2;order:5}
-  table.liste.karten.k-dok>tbody>tr>td[data-l="Hochgeladen"]{grid-column:3;order:6}
-  table.liste.karten.k-dok>tbody>tr>td[data-l="Titel / Datei"],table.liste.karten.k-dok>tbody>tr>td[data-l="Bezeichnung"]{font-weight:600}table.liste.karten.k-dok>tbody>tr>td[data-l="Titel / Datei"]::before,table.liste.karten.k-dok>tbody>tr>td[data-l="Bezeichnung"]::before{display:none!important}
 /* Version 1.5.3: Schrift bleibt im Kasten, nichts verrutscht – Tabellen am PC/Tablet brechen um statt über die Seite zu ragen */
 .liste td{overflow-wrap:break-word}dd,.karte,.kachel,h1,h2,h3,.daten dt{overflow-wrap:anywhere}
 .liste th{overflow-wrap:normal;hyphens:manual;white-space:nowrap}
@@ -419,7 +408,7 @@ table.liste.karten>tbody>tr>td:first-child:has(input,select,textarea):not(.aktio
 table.liste.karten>tbody>tr>td:first-child:has(input,select,textarea){font-weight:400}
 table.liste.karten>tbody>tr>td:has(input[type=datetime-local]){grid-column:1/-1}
 table.liste.karten .aktion>.b.mini:only-child{flex:0 0 auto;margin-left:auto;min-width:2.5rem}
-table.liste.karten>tbody>tr:has(>td>input,>td>select){align-items:end}table.liste.karten.k-dok>tbody>tr{align-items:start}
+table.liste.karten>tbody>tr:has(>td>input,>td>select){align-items:end}
 [data-a="prUeNeu"]{margin:2px 0 10px}
 .fehler:empty{display:none}
 ul.kontakte li a{overflow-wrap:anywhere}
@@ -811,7 +800,6 @@ table.k-mg tr.gewaehlt>td{background:var(--akzent-h)}
 fieldset.gs-reihe{margin-bottom:10px;flex-direction:row;justify-content:flex-start;align-items:center;text-align:left}fieldset.gs-reihe input,fieldset.gs-reihe select{width:auto}table.gs-tabelle input,table.gs-tabelle select{width:100%;min-width:0;box-sizing:border-box}table.gs-tabelle:not(.mz-tabelle) td:nth-child(1){width:5.5rem}table.gs-tabelle:not(.mz-tabelle) td:nth-child(2){width:5rem}table.gs-tabelle:not(.mz-tabelle) td:nth-child(6){width:2.6rem}
 /* Liste 14.12.2026 (A3): Löschen am rechten Rand, abgesetzt von „Bearbeiten“; Mail-Knöpfe antippbar */
 .mgl-weg{justify-content:flex-end}.mgl-name.weg,.mgl-weg{border-top:1px solid var(--linie);padding-top:8px}
-.b.mini.mailknopf{font-size:1.25rem;min-width:max(2.25rem,36px);min-height:max(2.25rem,36px)}
 @media (max-width:700px),(max-width:960px) and (max-height:480px){.mgleiste{grid-template-columns:1fr;gap:4px}.mgl-name{margin-top:4px}}
 /* Rückmeldung 13.12.2026 (zweite Runde): Meldegruppen antippen statt eintippen, Rückfrage bei der Ablage, Revisionsnummer am Planstand */
 .gruppenwahl,.ih-melder,.ab-frage{display:flex;flex-direction:column;gap:8px}.gw-chips{display:flex;flex-wrap:wrap;gap:5px;max-height:11.5rem;overflow-y:auto}.gw-chips:empty{display:none}

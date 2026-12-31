@@ -169,16 +169,16 @@ with sync_playwright() as p:
 
     # --- Dokumentversionen
     open(os.path.join(TMP, "plan.pdf"), "wb").write(b"%PDF-1.4 Plan A")
-    pg.goto(URL + "/#/anlage/a1/dokumente"); pg.click('#doktab [data-dt="dok"]')   # seit 13.12.2026 eigener Reiter „Dateien“
-    with pg.expect_file_chooser() as fc: pg.click("text=＋ Dateien hochladen")
-    fc.value.set_files(os.path.join(TMP, "plan.pdf")); d = pg.locator("dialog[open]"); d.locator("#f-kat").select_option("Plan"); d.locator("#f-rev").fill("A"); n0 = pg.evaluate(DATEIEN); ok(pg); hochgeladen(pg, n0)
-    pg.goto(URL + "/#/anlage/a1/uebersicht"); pg.goto(URL + "/#/anlage/a1/dokumente")
-    expect(pg.locator("td", has_text="A").first).to_be_visible()
+    # 31.12.2026 (gewollte Änderung): Hochgeladenes steht unter „Anhänge“, ältere Fassungen über den Filter
+    pg.goto(URL + "/#/anlage/a1/anhaenge"); pg.click('[data-a="ahNeu"]'); pg.wait_for_selector("dialog[open] #ah-wahl", state="attached"); pg.set_input_files("dialog[open] #ah-wahl", os.path.join(TMP, "plan.pdf"))
+    d = pg.locator("dialog[open]"); d.locator('[data-ah="art"]').select_option("Plan"); d.locator('[data-ah="ausw"][aria-checked="true"]').click(); d.locator(".ah-genau summary").click(); d.locator('[data-k="rev"]').fill("A"); n0 = pg.evaluate(DATEIEN); ok(pg); hochgeladen(pg, n0)
+    z = pg.locator('#ah-liste [data-g="plaene"] .ah-zeile'); expect(z).to_contain_text("Index A"); expect(z).not_to_contain_text("wartet")
     open(os.path.join(TMP, "plan2.pdf"), "wb").write(b"%PDF-1.4 Plan B")
-    with pg.expect_file_chooser() as fc: pg.click("text=Neue Version")
-    fc.value.set_files(os.path.join(TMP, "plan2.pdf")); pg.locator("dialog[open] #f-rev").fill("B"); n0 = pg.evaluate(DATEIEN); ok(pg); hochgeladen(pg, n0)
-    pg.goto(URL + "/#/anlage/a1/uebersicht"); pg.goto(URL + "/#/anlage/a1/dokumente")
-    expect(pg.locator('[data-c="dokAlte"]')).to_be_visible(); pg.locator('[data-c="dokAlte"]').check(); time.sleep(1)
+    z.locator("summary").click()
+    with pg.expect_file_chooser() as fc: z.locator('[data-a="ahFassung"]').click()
+    fc.value.set_files(os.path.join(TMP, "plan2.pdf")); pg.locator('dialog[open] [data-k="rev"]').fill("B"); n0 = pg.evaluate(DATEIEN); ok(pg); hochgeladen(pg, n0)
+    expect(z).to_have_count(1); expect(z).to_contain_text("Index B")
+    pg.click('[data-a="ahFilterDlg"]'); pg.check('dialog[open] [data-ahf="alte"]'); ok(pg)
     expect(pg.locator(".marke", has_text="ersetzt")).to_be_visible()
 
     # --- Design

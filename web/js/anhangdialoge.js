@@ -17,6 +17,9 @@ const ANGABEN = [['titel', 'Titel', 'text', { max: 200, platz: 'sonst der Datein
 const gefuellt = x => Object.fromEntries(Object.entries(x).filter(([, v]) => v));
 const metaVon = x => Object.keys(x).length ? x : null;
 const istPdf = f => /pdf$/i.test(f.type || f.name);
+/** Namen der Dateien, die sich PDF nennen, aber keine sind (beschädigt oder falsch benannt) */
+const keinePdf = async L => { const R = []; for (const f of L) if (istPdf(f) && !(await f.slice(0, 1024).text()).includes('%PDF')) R.push(`„${f.name}“`); return R; };
+const keinePdfText = N => `${N.join(', ')} ${N.length > 1 ? 'sind keine lesbaren PDF-Dateien' : 'ist keine lesbare PDF-Datei'}.`;
 /** Große PDF: Hinweis und „am Server verkleinern“ (ab 5 MB vorgewählt; die eigene Wahl bleibt) */
 export const PDF_WARN = 5 * 1048576;
 function kleinBlock(ziel) {
@@ -82,6 +85,7 @@ export async function anhangDialog(K, { schritt = '', anlage = '', dateien = [],
       const offen = Z.filter(x => !x.kat);
       for (const x of Z) { const s = $('select[data-ah=art]', li(x)); if (x.kat) s.removeAttribute('aria-invalid'); else s.setAttribute('aria-invalid', 'true'); }
       if (offen.length) { $('select[data-ah=art]', li(offen[0])).focus(); throw new Error(`Bitte die Art wählen: ${offen.map(x => x.name).join(', ')}`); }
+      const kaputt = await keinePdf(Z.map(x => x.f)); if (kaputt.length) throw new Error(keinePdfText(kaputt));
       const schon = Z.filter(x => AH.doppelt(da, x.f));      // gleicher Name und gleiche Größe: nachfragen, nicht sperren
       if (schon.length && !await frage(schon.length === 1 ? 'Schon vorhanden' : 'Teilweise schon vorhanden', [`${schon.length === 1 ? 'Diese Datei liegt' : 'Diese Dateien liegen'} hier bereits mit gleichem Namen und gleicher Größe:`, ...schon.map(x => ['achtung', 'Schon da', x.name])], 'Trotzdem hochladen')) return false;
       return Z.map(x => ({ name: x.name, f: x.f, kat: x.kat, ausw: x.ausw && !!kann(x)?.ja, angaben: gefuellt(lesen($('.ah-genau', li(x)))), klein: klein.wert(), ...zuordnung(K, zielVon(x)) }));
@@ -132,6 +136,7 @@ export async function angabenDialog(K, f) {
 export async function fassungDialog(K, f) {
   const n = await dateiWahl(''); if (!n) return false;
   if (!AH.annehmbar(n.name)) { toast(`„${n.name}“: Diesen Dateityp nimmt der Server nicht an.`, 'fehler'); return false; }
+  const kaputt = await keinePdf([n]); if (kaputt.length) { toast(keinePdfText(kaputt), 'fehler'); return false; }
   const lauf = K.au && !F.auftragFertig(K.au), name = f.meta?.titel || f.name, fremd = lauf && F.loeschOrt(f).auftrag?.id !== K.au.id; let D = null; const klein = kleinBlock(() => $('#ah-klein', D));
   const ok = await dialog('Neue Fassung', `<p>„${esc(n.name)}“ (${groesse(n.size)}) ersetzt „${esc(name)}“. Die bisherige Fassung bleibt erhalten${fremd ? ' und gilt an der Anlage, bis dieser Auftrag abgeschlossen ist' : ''}.</p>
     <div class="raster">${felder([['titel', 'Titel', 'text', { max: 200 }], ['rev', 'Index', 'text', { max: 40, platz: 'z. B. D' }], ['datum', 'Stand vom', 'datum'], ['notiz', 'Was hat sich geändert?', 'textlang', { zeilen: 2, max: 300 }]], { titel: f.meta?.titel || '', datum: heute() })}</div><div id="ah-klein"></div>`, {

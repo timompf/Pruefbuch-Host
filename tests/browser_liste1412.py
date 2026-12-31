@@ -95,18 +95,12 @@ try:
         if teil("mail"):
             # A4 – Mail-Schaltflächen groß genug zum Antippen
             s, x = req(U.host, "/api/dateien?anlage=a1&name=Bericht.pdf&kat=Protokoll", None, U.A, "POST", roh=b"%PDF-1.4 test")
-            pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector('[data-dt="dok"]'); pg.click('[data-dt="dok"]')
-            pg.wait_for_selector('[data-a="dokMail"]')
-            M = pg.locator('[data-a="dokMail"]')
-            L.pruefe(M.count() >= 1, "mindestens ein Mail-Knopf am Dokument", [s, x])
-            G = M.evaluate_all("L => L.map(b => { const r = b.getBoundingClientRect(); return [b.classList.contains('mailknopf'), r.width, r.height]; })")
-            L.pruefe(all(k and w >= 36 and h >= 36 for k, w, h in G), "jeder Mail-Knopf hat die Klasse mailknopf und mindestens 36 x 36 px", G)
-            FS = "() => { const w = parseFloat(getComputedStyle(document.documentElement).fontSize); return [...document.querySelectorAll('[data-a=dokMail]')].map(b => [parseFloat(getComputedStyle(b).fontSize), w * 1.25]); }"
-            F1 = pg.evaluate(FS)
-            L.pruefe(all(abs(f - e) < 0.5 for f, e in F1), "Mail-Knopf: Schrift 1,25 x Wurzelschrift (nicht von .b.mini überschrieben)", F1)
-            pg.set_viewport_size({"width": 390, "height": 844}); ruhe(pg)
-            G2 = M.evaluate_all("L => L.map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; })"); F2 = pg.evaluate(FS)
-            L.pruefe(all(w >= 36 and h >= 36 for w, h in G2) and all(abs(f - e) < 0.5 for f, e in F2), "Mail-Knopf am Handy (390 x 844): mindestens 36 x 36 px, Schrift 1,25 x Wurzelschrift", [G2, F2])
+            # 31.12.2026 (gewollte Änderung): „Per E-Mail senden“ steht im Menü der Zeile unter „Anhänge“
+            pg.goto(U.host + "/#/anlage/a1/anhaenge"); z = pg.locator("#ah-liste .ah-zeile", has_text="Bericht.pdf"); z.wait_for()
+            GR = "L => L.map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; })"
+            for w, h in ((1280, 950), (390, 844)):
+                pg.set_viewport_size({"width": w, "height": h}); ruhe(pg); z.locator("summary").click(); M = z.locator('[data-a="ahMail"]')
+                G = M.evaluate_all(GR); L.pruefe(len(G) == 1 and all(a >= 36 and c >= (44 if w == 390 else 32) for a, c in G), "„Per E-Mail senden“ im Menü des Anhangs, groß genug zum Antippen (%d px)" % w, [s, x, G]); z.locator("summary").click()
             pg.set_viewport_size({"width": 1280, "height": 950})
         if teil("dokument"):
             # A6 – Dokument-Ansichten bei 390 px ohne waagerechten Überlauf; A7 – „Zurück“ führt zur Herkunft
@@ -116,11 +110,11 @@ try:
               const ts = [...document.querySelectorAll('#haupt table')].concat([...D.querySelectorAll('table')]);
               const lose = ts.filter(t => { let e = t.parentElement; while (e && e.tagName !== 'BODY' && e.id !== 'haupt') { if (/auto|scroll/.test(getComputedStyle(e).overflowX)) return false; e = e.parentElement; } return true; }).length;
               return [document.documentElement.scrollWidth, D.documentElement.scrollWidth, f.clientWidth, lose]; }"""
-            pg.goto(U.host + "/#/anlage/a1/dokumente"); reiter(pg, '#doktab [data-dt="dk"]'); pg.wait_for_selector("#dk-erzeugen")
+            pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#dk-erzeugen")
             arten = pg.locator("#dk-erzeugen [data-art]:not([disabled])").evaluate_all("L => L.map(b => b.dataset.art)")
             L.pruefe(len(arten) >= 2, "mindestens zwei Dokumentarten mit Daten erzeugbar", arten)
             for art in arten:
-                pg.goto(U.host + "/#/anlage/a1/dokumente"); reiter(pg, '#doktab [data-dt="dk"]'); pg.wait_for_selector("#dk-erzeugen")
+                pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#dk-erzeugen")
                 pg.click('#dk-erzeugen [data-art="%s"]' % art); warte(pg, "location.hash.startsWith('#/dokument/')"); wende()
                 m = pg.evaluate(MESS)
                 L.pruefe(m[0] <= 390 and m[1] <= m[2] and m[3] == 0, "%s: bei 390 px kein Überlauf der Seite, Tabellen im rollbaren Rahmen" % art, m)
@@ -157,11 +151,12 @@ try:
             L.pruefe(kf and all(kf), "Kopfkacheln bleiben im Bild", kf)
             # A7 – Zurück: Dokumentliste der Anlage
             pg.set_viewport_size({"width": 1280, "height": 950})
-            pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#dk-liste a[href*='#/dokument/']")
-            pg.click("#dk-liste tbody tr >> nth=0 >> a"); warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#haupt [data-zurueck]")
+            # 31.12.2026 (gewollte Änderung): die Liste der Dokumente steht unter „Anhänge“
+            pg.goto(U.host + "/#/anlage/a1/anhaenge"); z = "#ah-liste .ah-text a[href*='#/dokument/'] >> nth=0"; pg.wait_for_selector(z)
+            pg.click(z); warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#haupt [data-zurueck]")
             h = pg.locator("#haupt [data-zurueck]").get_attribute("href")
-            L.pruefe(h == "#/anlage/a1/dokumente" and "zurueck=" in pg.evaluate("location.hash"), "aus der Dokumentliste der Anlage geöffnet: Zurück zur Dokumentliste", [h, pg.evaluate("location.hash")])
-            pg.click("#haupt [data-zurueck]"); warte(pg, "location.hash === '#/anlage/a1/dokumente'")
+            L.pruefe(h == "#/anlage/a1/anhaenge" and "zurueck=" in pg.evaluate("location.hash"), "aus den Anhängen der Anlage geöffnet: Zurück zu den Anhängen", [h, pg.evaluate("location.hash")])
+            pg.click("#haupt [data-zurueck]"); warte(pg, "location.hash === '#/anlage/a1/anhaenge'")
             # A7 – Zurück: IBN › Dokumentation (neu erzeugt) und Phase eines Auftrags
             ph_dok = "#/auftrag/au9/phase-p96/dokumentation"
             pg.goto(U.host + "/" + ph_dok); pg.wait_for_selector("#dk-erzeugen [data-art]:not([disabled])")
