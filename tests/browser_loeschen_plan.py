@@ -4,7 +4,7 @@ Aufruf: python tests/browser_loeschen_plan.py (BILDER=<Ordner> legt Bildschirmfo
 import os, sys
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, ok, HIER
+from ibn_helfer import Lauf, aufbauen, browser, ok, reiter, HIER
 from sicherheit_test import req, PW, NAMEN
 
 L = Lauf("Löschen nachrüsten")
@@ -76,7 +76,7 @@ try:
         # ---- 7. Techniker am Handy: eigene Datei löschen, fremde beantragen
         c = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, device_scale_factor=2); h = c.new_page(); h.fehler = []; h.on("pageerror", lambda e: h.fehler.append(str(e)))
         h.goto(H); h.fill("#f-login", "tom"); h.fill("#f-passwort", PW["tom"]); h.click("#anm button.primaer"); h.wait_for_selector("#haupt"); h.wait_for_timeout(1200)
-        auf(h, "anlage/a1/dokumente", "#doktab"); h.click('#doktab [data-dt="dok"]'); h.wait_for_selector("tr:has-text('Notizblatt.pdf')"); h.wait_for_timeout(300); masse(h, "Dateien am Handy", False); bild(h, "8-dateien-handy")
+        auf(h, "anlage/a1/dokumente", "#doktab"); reiter(h, '#doktab [data-dt="dok"]'); h.wait_for_selector("tr:has-text('Notizblatt.pdf')"); h.wait_for_timeout(300); masse(h, "Dateien am Handy", False); bild(h, "8-dateien-handy")
         z = h.locator("tr", has_text="Notizblatt.pdf").locator(".loesch"); L.pruefe(z.get_attribute("aria-label") == "Notizblatt.pdf: Löschen", "eigene Datei: löschen", z.get_attribute("aria-label"))
         L.pruefe(h.locator("tr", has_text="Datenblatt.pdf").locator('[data-a="loWeg"]').count() == 0, "fremde Datei: kein Löschen"); z.click(); bild(h, "9-datei-frage-handy"); ok(h); expect(h.locator("tr", has_text="Notizblatt.pdf")).to_have_count(0); L.gut("gelöscht")
         auf(h, "anlage/a1/plaene", ".planliste"); L.pruefe(h.locator('[data-a="plWeg"]').count() == 0, "Techniker ohne Recht „Dateien löschen“: Pläne ohne Zeichen")
