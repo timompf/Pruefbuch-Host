@@ -22,6 +22,12 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Handy, Aufbau „Wie die App“ – zwischen Terminen und Kalender wechseln:** „Termine“ unten öffnet die Terminliste, nochmal antippen den Kalender, erneut antippen wieder die Termine. Unten stehen Name und Symbol der Ansicht, zu der der nächste Tipp führt; der Eintrag ist in beiden Ansichten markiert, im Kalender also nicht mehr „Mehr“ (`web/js/appleiste.js`, Hilfe: `web/wiki.json`).
 - Tests: `tests/appleiste_test.mjs`, `tests/browser_app_handy.py`.
 
+## Unveröffentlicht
+
+### Neue Version in „Mein Bereich“ kleiner (30.12.2026)
+- Die Karte zeigt nur noch die Version und die Knöpfe. Die Liste der Änderungen öffnet sich über **Was ist neu?** in einem Popup, am Server, am Laptop und in der App (`web/js/updates.js`).
+- Tests: `tests/browser_update.py`.
+
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.

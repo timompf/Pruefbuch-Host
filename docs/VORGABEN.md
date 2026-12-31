@@ -204,6 +204,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Reihenfolge nach der Zeit:** zuerst, was vorher zu erledigen ist, dann, was geschieht, zuletzt, was danach zu beachten ist.
 ### 30.12.2026 – Neue Versionen
 - **Popup bei jedem Start:** Solange eine neue Version bereitsteht, zeigt das Programm sie bei jedem Start als Popup, zusätzlich zur Karte in „Mein Bereich“. Umsetzung: `updatePopup` in `web/js/updates.js`.
+- **Änderungen nicht groß in „Mein Bereich“:** Die Karte bleibt klein, die Liste der Änderungen steht hinter „Was ist neu?“ in einem Popup. Umsetzung: `neuKnopf` und `A.upNeues` in `web/js/updates.js`.
 
 ## Abgleich im Hintergrund (30.12.2026)
 - **Nur bei geöffneter App:** Die Android-App gleicht im Hintergrund oder bei gesperrtem Handy ab, nie, wenn sie geschlossen ist. „Achte dabei vor allem auf Sicherheit und Datenschutz.“
