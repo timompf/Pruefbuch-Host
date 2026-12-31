@@ -382,7 +382,9 @@ def nachts(d):
     grenze = (datetime.datetime.now() - datetime.timedelta(days=S.papierkorb_tage(d))).isoformat(timespec="seconds")
     umziehen(d, grenze)
     ausfuehren(d)
-    d.execute("DELETE FROM konflikte WHERE erledigt=1 AND erledigt_am<?", ((datetime.datetime.now() - datetime.timedelta(days=AR.KONFLIKT_TAGE)).isoformat(timespec="seconds"),))
+    alt = (datetime.datetime.now() - datetime.timedelta(days=AR.KONFLIKT_TAGE)).isoformat(timespec="seconds")
+    S.aufgehobene_dateien_entfernen(d, alt)
+    d.execute("DELETE FROM konflikte WHERE erledigt=1 AND erledigt_am<?", (alt,))
     if S._json(S.meta("archiv_hinweis"), {}).get("monat") != am_monat():          # Vorschlag höchstens einmal im Monat
         S.meta_setzen("archiv_hinweis", json.dumps({"monat": am_monat(), "anzahl": len(_planbar(d)[1])}))
 

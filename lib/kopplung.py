@@ -1314,6 +1314,18 @@ def merken(d, aend):
     zustand["erste"] = zustand.get("erste") or t
 
 
+def nachreichen(d, aend):
+    """Eintrag bzw. Änderung, die schon das Gerät ablehnt, dem Server vorlegen: Er nimmt ihn an (Rechte inzwischen geändert) oder hebt ihn unter Konflikte auf.
+    Nicht ins Tagebuch für den Partner: dort gälte er als angenommen. → vorgemerkt?"""
+    if not gekoppelt():
+        return False
+    d.execute("INSERT INTO hub_aus(id,art,felder,weg,extra,uid) VALUES(?,?,?,0,?,?)",
+              (aend["id"], aend["art"], json.dumps(aend["felder"], ensure_ascii=False), extra_aus(aend), P.uid()))
+    zustand["letzte"] = t = time.time()
+    zustand["erste"] = zustand.get("erste") or t
+    return True
+
+
 def cfg_anwenden():
     for k, v in S._json(m_hol("hub_cfg"), {}).items():
         if k in HUB_CFG and isinstance(v, (int, float)):
@@ -1753,8 +1765,8 @@ def senden():
                             continue     # M7: Protokoll nach zweitem Abschluss schon anderswo neu erzeugt – kein „Nicht übernommen“; Stand des Servers holen
                         S.verlauf("Abgleich", "Vom Server nicht übernommen", "%s: %s" % (p["art"], abg[p["id"]].get("fehler") or "")[:300])
                         m_setz("hub_abgelehnt", int(m_zahl("hub_abgelehnt")) + 1)
-                        m_setz("hub_hinweis", "Nicht übernommen (%s): %s Die Fassung dieses Geräts liegt am Server bei den gleichzeitigen Änderungen "
-                                              "(Einstellungen › Server)." % (p["art"], abg[p["id"]].get("fehler") or ""))
+                        m_setz("hub_hinweis", "Nicht übernommen (%s): %s Die Fassung dieses Geräts liegt am Server "
+                                              "(Einstellungen › Geräte & Abgleich › Konflikte)." % (p["art"], abg[p["id"]].get("fehler") or ""))
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")
@@ -2065,6 +2077,9 @@ def dateien_abgleichen(bt=False):
                 raise
             setz(r["id"], "abgelehnt")
             S.verlauf("Abgleich", "Datei vom Server nicht übernommen", "%s: %s" % (r["name"], e.text))
+            m_setz("hub_abgelehnt", int(m_zahl("hub_abgelehnt")) + 1)
+            m_setz("hub_hinweis", "Datei „%s“ nicht übernommen: %s %s" % (r["name"], e.text, "Sie liegt am Server (Einstellungen › Geräte & Abgleich › Konflikte)."
+                                                                             if e.extra.get("aufgehoben") else "Sie bleibt auf diesem Gerät."))
     if m_hol("hub_umfang") == "nichts" or (bt and not bt_geladen()):
         return
     x = anfrage("GET", "/api/hub/dateien?" + urlencode(dict(umfang_q(), **({"anlagen": ",".join(bt_geladen())} if bt else {}))), timeout=120)

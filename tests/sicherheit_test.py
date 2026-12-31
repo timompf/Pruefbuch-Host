@@ -560,7 +560,9 @@ def abgelehnte_offline_aenderung_wird_konflikt():
         U.start_geraet("G3"); T = U.anmelden("G3", "bob"); U.jetzt("G3", T); U.jetzt("G3", T)
         k = [x for x in req(U.host, "/api/konflikte", None, U.A)[1]["liste"] if x["datensatz"] == "nbob"]
         f = {x["feld"]: x for x in k}
-        pruefe("text" in f and "verschmutzt" in f["text"]["verworfen"] and "Bob Bau" in f["text"]["von"] and "nicht übernommen" in f["text"]["von"],
+        # seit 30.12.2026 eine Zeile „neuer Eintrag“ mit allen Feldern statt je Feld eine; der Grund steht in „behalten“
+        n = f.get("_neu") or {}
+        pruefe(len(k) == 1 and "verschmutzt" in n.get("verworfen", "") and '"a3"' in n["verworfen"] and "Bob Bau" in n["von"] and "nicht freigegeben" in n["behalten"],
                "abgelehnte Änderung liegt als Konflikt am Server (alle Felder, Verfasser, Grund)", k)
         st = req(U.url("G3"), "/geraet/status")[1]
         pruefe(st.get("abgelehnt", 0) >= 1 and "nicht übernommen" in (st.get("hinweis") or "").lower(), "Gerät meldet die abgelehnte Änderung", (st.get("abgelehnt"), st.get("hinweis")))

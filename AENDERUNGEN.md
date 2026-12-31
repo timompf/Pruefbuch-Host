@@ -7,6 +7,16 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 - **Behoben – Pläne und Dateien nach dem Hochladen:** Brauchte eine von mehreren Dateien länger, fehlte sie in der Liste, bis man die Seite neu öffnete. Jetzt erscheint sie von selbst, sobald sie hochgeladen ist, auch wenn die Verbindung erst später da ist. Bis dahin steht sie im Hinweis über der Liste. Gilt für Pläne, Dateien, neue Versionen und eigene Word-Vorlagen (`web/js/speicher.js`, `web/js/anlage.js`, `web/js/vorgaben.js`, `tests/browser_plaene_hochladen.py`).
 
+## Unveröffentlicht
+
+- **Behoben – neue Einträge gingen verloren:** Lehnte der Server einen neuen Eintrag als Ganzes ab (z. B. weil ein Recht inzwischen fehlt), verschwand er im Browser. Jetzt steht er vollständig unter Einstellungen › Geräte & Abgleich › Konflikte, mit Absender und Grund. Ab Projektleiter: „Eintrag übernehmen“ oder „Verwerfen“ (mit Rückfrage). Die Meldung beim Techniker nennt den Ort (`server.py`, `web/js/speicher.js`, `web/js/einstellungen.js`).
+- **App und Laptop:** Abgelehnte neue Einträge stehen am Server jetzt als eine Zeile statt je Feld und lassen sich übernehmen; danach sind sie auf dem Gerät wieder abgeglichen. Lehnt schon das Gerät ab, legt es den Eintrag dem Server vor (`lib/kopplung.py`). Dasselbe gilt für Abgleichsdateien.
+- **Behoben – abgelehnte Änderungen:** Auch eine abgelehnte Änderung an einem vorhandenen Eintrag steht jetzt immer unter Konflikte, je Feld und ungekürzt. Die Liste zeigt bei jeder Zeile den Absender, bei Abgelehntem auch den Grund. Abgelehntes Löschen und Löschanträge stehen dort nicht (`server.py`, `web/js/einstellungen.js`, `web/js/konfliktui.js`).
+- **Behoben – abgelehnte Fotos und Dateien:** Fehlt die Berechtigung, hebt der Server die Datei unter Konflikte auf (bis 1 GB je Absender). Ab Projektleiter: „Ansehen“, „Datei übernehmen“, „Verwerfen“. Verworfene Dateien löscht der Server 90 Tage später (`server.py`, `lib/archivdienst.py`).
+- **Behoben – Hochladen:** Dateien lädt immer nur ein Lauf hoch, die Anzeige „ausstehend“ oben stimmt danach (`web/js/speicher.js`).
+- **Dateien, die der Server gar nicht annimmt** (Dateityp, Größe), bleiben im Browser: Einstellungen › Geräte & Abgleich › Abgleich › „Nicht übernommene Dateien“ mit „Speichern“, „Erneut senden“, „Entfernen“. App und Laptop melden eine abgelehnte Datei jetzt auch beim Abgleich (`web/js/speicher.js`, `web/js/dateifenster.js`, `lib/kopplung.py`).
+- Tests: `tests/server_test_neue_abgelehnt.py`, `tests/server_test_abgelehnt_rest.py`, `tests/browser_neue_abgelehnt.py`, `tests/browser_abgelehnt_dateien.py`.
+
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.

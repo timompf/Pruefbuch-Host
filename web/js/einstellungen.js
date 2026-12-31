@@ -3,6 +3,7 @@ import { folgenHtml } from './folgen.js';
 import { A, UI, $, $$, esc, escz, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, designSetzen, designGilt, DESIGN_TEILE, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest, nurBei, wachsen, wahlliste, wahllisteWerte, wahllisteZeigen, zustandSichern, zustandHerstellen, listenAttr, optMarke } from './kern.js';
 import { arbeitskopie, gespeichert } from './ungespeichert.js';
 import { artLesbar, wertLesbar } from './konfliktui.js';
+import { dateiZeigen } from './dateifenster.js';
 import { kabelListe } from './blockschaltbild.js';
 import { feldLesbar } from './abschluss.js';
 import * as SP from './speicher.js';
@@ -813,12 +814,14 @@ async function konflikte(c) {
   if (!c) return;
   let k; try { k = await api('konflikte'); } catch (e) { c.innerHTML = `<h2>Konflikte</h2><p class="hinweis">${esc(e.message)} – die Liste liegt am Server.</p>`; return; }
   // Zu einem inzwischen gelöschten Datensatz (z.weg, P1.2): „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“, nur mit Löschrecht für die Art
-  const knopf = z => z.archiv ? '<span class="mut klein">im Archiv</span> ' : z.weg ? (F.darfLoeschen(z.art) ? `<button class="b mini" data-a="kfWiederherstellen" data-ds="${esc(z.datensatz)}">Eintrag wiederherstellen</button> ` : '<span class="mut klein">gelöscht</span> ')
+  // Neuer Eintrag, den der Server abgelehnt hat (30.12.2026): als Ganzes übernehmen oder verwerfen
+  const neu = z => ganz(z) || z.neu;
+  const knopf = z => neu(z) && !z.weg ? `<button class="b mini" data-a="kfNeuUebernehmen" data-id="${z.id}">${z.feld === DATEI_FELD ? 'Datei' : 'Eintrag'} übernehmen</button> ${z.feld === DATEI_FELD ? `<button class="b mini" data-a="kfDateiAnsehen" data-id="${z.id}" data-ds="${esc(z.datensatz)}" data-name="${esc(angaben(z).name || 'Datei')}">Ansehen</button> ` : ''}` : z.archiv ? '<span class="mut klein">im Archiv</span> ' : z.weg ? (F.darfLoeschen(z.art) && !ganz(z) ? `<button class="b mini" data-a="kfWiederherstellen" data-ds="${esc(z.datensatz)}">Eintrag wiederherstellen</button> ` : '<span class="mut klein">gelöscht</span> ')
     : `<button class="b mini" data-a="kfUebernehmen" data-z='${esc(JSON.stringify(z))}'>Verworfenen übernehmen</button> `;
-  c.innerHTML = `<h2>Konflikte (${k.liste.length})</h2>${anleitungLink('bedienung-abgleich')}<p class="mut">Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Der verworfene Wert lässt sich hier übernehmen.</p>
+  c.innerHTML = `<h2>Konflikte (${k.liste.length})</h2>${anleitungLink('bedienung-abgleich')}<p class="mut">Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Der verworfene Wert lässt sich hier übernehmen. Auch was der Server abgelehnt hat, steht hier: Änderungen, neue Einträge, Fotos und Dateien.</p>
     ${k.liste.length ? '' : '<p class="leer">Keine offenen Konflikte.</p>'}<table class="liste eng" ${k.liste.length ? '' : 'hidden'}><thead><tr><th>Zeit</th><th>Datensatz</th><th>Feld</th><th>Verworfen</th><th>Behalten</th><th></th></tr></thead><tbody>
-    ${k.liste.map(z => `<tr data-kf="${z.id}"><td>${de(z.zeit)}</td><td>${esc([artLesbar(z.art), titelVon(z)].filter(Boolean).join(': '))}</td><td title="${esc(z.feld)}">${esc(feldLesbar(z.feld))}</td><td><small>${esc(wertLesbar(z.verworfen, z.feld))}</small></td><td><small>${esc(wertLesbar(z.behalten, z.feld))}</small></td>
-    <td>${knopf(z)}<button class="b mini" data-a="kfErledigt" data-id="${z.id}">Erledigt</button></td></tr>`).join('')}</tbody></table>`;
+    ${k.liste.map(z => `<tr data-kf="${z.id}"><td>${de(z.zeit)}</td><td>${esc([artLesbar(z.art), titelVon(z)].filter(Boolean).join(': '))}${z.von ? `<br><small class="mut">von ${esc(z.von.split(' (nicht übernommen: ')[0])}</small>` : ''}</td><td title="${esc(z.feld)}">${z.feld === NEU_FELD ? '<b>Neuer Eintrag</b>' : z.feld === DATEI_FELD ? '<b>Neue Datei</b>' : esc(feldLesbar(z.feld))}</td><td><small>${esc(ganz(z) ? neuInhalt(z) : wertLesbar(z.verworfen, z.feld))}</small></td><td><small>${ganz(z) ? 'Abgelehnt: ' : ''}${esc(wertLesbar(z.behalten, z.feld))}${/ \(nicht übernommen: /.test(z.von || '') ? `<br><span class="mut">Abgelehnt: ${esc(z.von.split(' (nicht übernommen: ')[1].replace(/\)$/, ''))}</span>` : ''}</small></td>
+    <td>${knopf(z)}${ganz(z) ? `<button class="b mini" data-a="kfNeuVerwerfen" data-id="${z.id}">Verwerfen</button>` : `<button class="b mini" data-a="kfErledigt" data-id="${z.id}">Erledigt</button>`}</td></tr>`).join('')}</tbody></table>`;
 }
 /** Gerät und Person für die Rückfragen (data-wer am Knopf) */
 const werGeraet = (geraet, person) => `„${geraet || 'Gerät'}“${person ? ` von ${person}` : ''}`;
@@ -826,7 +829,18 @@ const geraeteTabelle = (L, admin) => `<table class="liste eng"><thead><tr>${admi
   <td class="aktionen">${g.loeschen ? '<span class="marke rot">wird gelöscht</span>' : `${g.dieses ? '' : `<button class="b mini" data-a="gtAbmelden" data-k="${esc(g.k)}" data-wer="${esc(werGeraet(g.geraet, admin && g.name))}">Abmelden</button>`}${admin && !g.dieses ? ` <button class="b mini gefahr" data-a="gtFernLoeschen" data-k="${esc(g.k)}" data-wer="${esc(werGeraet(g.geraet, g.name))}">Daten löschen</button>` : ''}`}</td></tr>`).join('')}</tbody></table>`;
 A.gtAbmelden = async el => { if (!await frage('Gerät abmelden', `Die Anmeldung auf ${el.dataset.wer} beenden?`, 'Abmelden')) return; try { await api('geraete/' + el.dataset.k, { methode: 'POST', daten: { aktion: 'abmelden' } }); toast('Gerät abgemeldet.'); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
 A.gtFernLoeschen = async el => { if (!await frage('Daten auf dem Gerät löschen', [`${el.dataset.wer}, beim nächsten Kontakt mit dem Server:`, ['weg', 'Wird gelöscht', 'Alle Daten auf dem Gerät', 'das Gerät wird abgemeldet'], ['achtung', 'Geht verloren', 'Änderungen, die noch nicht abgeglichen sind']], 'Daten löschen')) return; try { await api('geraete/' + el.dataset.k, { methode: 'POST', daten: { aktion: 'loeschen' } }); toast('Fernlöschung angeordnet.'); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
-function titelVon(z) { const r = hol(z.datensatz); if (!r) return ''; if (z.art === 'anlage') return F.anlageTitel(r, true); return r.name || r.titel || r.text?.slice(0, 40) || ''; }
+const NEU_FELD = '_neu', DATEI_FELD = '_datei';      // wie server.py: Konflikt „neuer Eintrag“ (verworfen = alle Felder) bzw. „neue Datei“ (Angaben)
+const ganz = z => z.feld === NEU_FELD || z.feld === DATEI_FELD;
+const angaben = z => { try { return JSON.parse(z.verworfen) || {}; } catch { return {}; } };
+const groesseText = n => n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${komma(n / 1048576, 1)} MB`;
+/** Inhalt eines neuen Eintrags in Worten; Art und Anlage stehen schon in der Spalte „Datensatz“ */
+function neuInhalt(z) {
+  const { art, anlage, ...rest } = angaben(z);
+  if (z.feld === DATEI_FELD) { const zu = /^(auftrag|vorgang):(.+)$/.exec(rest.bezug || ''), r = zu && hol(zu[2]); return [rest.kat, groesseText(rest.groesse || 0), r && `zu „${r.titel || r.nummer || artLesbar(zu[1])}“`].filter(Boolean).join(' · '); }
+  return wertLesbar(JSON.stringify(rest), '', 400);
+}
+function titelVon(z) { let r = hol(z.datensatz); if (!r && ganz(z)) { r = angaben(z); const a = hol(r.anlage); return [r.name || r.titel || r.text?.slice(0, 40) || r.nummer || '', a && (a.name || F.anlageTitel(a, true))].filter(Boolean).join(' · '); }
+  if (!r) return ''; if (z.art === 'anlage') return F.anlageTitel(r, true); return r.name || r.titel || r.text?.slice(0, 40) || ''; }
 A.svSichern = async () => { try { const r = await api('sicherung', { methode: 'POST' }); toast('Sicherung erstellt: ' + r.datei + (r.ziel ? '. Die Ablage am zweiten Ort läuft.' : '')); UI.neuZeichnen(); if (r.ziel) setTimeout(svZielNeu, 3000); } catch (e) { toast(e.message, 'fehler'); } };
 /** Stand des zweiten Ablageorts nachladen, solange dorthin kopiert wird (ohne die Seite neu zu zeichnen) */
 async function svZielNeu() {
@@ -840,11 +854,28 @@ A.svZiel = async () => {
 };
 A.svExport = async () => { try { const r = await api('export'); herunterladen(`servicebuch-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(r)); } catch (e) { toast(e.message, 'fehler'); } };
 A.kfErledigt = async el => { await api('konflikte/' + el.dataset.id, { methode: 'POST' }); UI.neuZeichnen(); };
+A.kfDateiAnsehen = el => { SP.aufgehobeneDatei(el.dataset.ds, el.dataset.id); return dateiZeigen({ id: el.dataset.ds, name: el.dataset.name }); };
+/** Dateien, die nur noch in diesem Browser liegen, weil der Server sie nicht annimmt (Dateityp, Größe …) */
+const abgelehnteHtml = L => L.length ? `<h3>Nicht übernommene Dateien</h3><p class="mut">Der Server nimmt sie nicht an. Sie liegen nur auf diesem Gerät.</p>
+  <table class="liste eng" id="gt-abgelehnte"><thead><tr><th>Datei</th><th>Grund</th><th></th></tr></thead><tbody>${L.map(f => `<tr><td>${esc(f.name)}<br><small class="mut">${esc([hol(f.anlage)?.name, groesseText(f.blob?.size || 0)].filter(Boolean).join(' · '))}</small></td><td><small>${esc(f.abgelehnt)}</small></td>
+  <td class="aktionen">${[['gtDateiSpeichern', 'Speichern'], ['gtDateiErneut', 'Erneut senden'], ['gtDateiWeg', 'Entfernen']].map(([a, t]) => `<button class="b mini" data-a="${a}" data-id="${esc(f.id)}" data-name="${esc(f.name)}">${t}</button>`).join(' ')}</td></tr>`).join('')}</tbody></table>` : '';
+A.gtDateiSpeichern = async el => { const b = await SP.dateiBlob(el.dataset.id); herunterladen(el.dataset.name, b, b.type || 'application/octet-stream'); };
+A.gtDateiErneut = async el => { try { await SP.dateiErneutSenden(el.dataset.id); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); };
+A.gtDateiWeg = async el => { if (!await frage('Datei entfernen', [['weg', 'Wird gelöscht', el.dataset.name, 'sie liegt nur auf diesem Gerät']], 'Entfernen')) return; await SP.warteschlangeWeg(el.dataset.id); UI.neuZeichnen(); };
+/** Abgelehnten neuen Eintrag anlegen (der Server prüft die Rechte des Übernehmenden) bzw. verwerfen */
+A.kfNeuUebernehmen = async el => {
+  try { await api(`konflikte/${el.dataset.id}/uebernehmen`, { methode: 'POST' }); } catch (e) { toast(e.message, 'fehler'); return; }
+  toast('Übernommen.'); await SP.abgleich(); UI.neuZeichnen();
+};
+A.kfNeuVerwerfen = async el => {
+  if (!await frage('Abgelehntes verwerfen', [['weg', 'Wird verworfen', el.closest('tr').cells[1].innerText.replace(/\n/g, ' '), 'wird nicht angelegt']], 'Verwerfen')) return;
+  await A.kfErledigt(el);
+};
 /** Gelöschten Eintrag mit allen aufgehobenen Feldern seiner offenen Konflikte wiederherstellen (P1.2); der Server verlangt das Löschrecht */
 A.kfWiederherstellen = async el => {
   const ds = el.dataset.ds;
   let k; try { k = await api('konflikte'); } catch (e) { toast(e.message, 'fehler'); return; }
-  const L = k.liste.filter(z => z.datensatz === ds);
+  const L = k.liste.filter(z => z.datensatz === ds && !ganz(z));
   if (!L.length) { UI.neuZeichnen(); return; }
   const { felder } = F.wiederherstellFelder(L);
   // ohne aufgehobenes Feld (nur der Löschvermerk) gäbe es nichts zu senden: der Eintrag wäre nur hier sichtbar und käme am Server nie zurück
@@ -962,9 +993,9 @@ async function darstellung(c) {
 }
 /** Abgleich dieses Geräts: Stand, Verbindung zum Server (App), Datenumfang und Bereinigen, Abgleich ohne Netz */
 async function abgleich(c) {
-  const { T, gd } = await geraetTeile();
+  const { T, gd } = await geraetTeile(), nicht = await SP.abgelehnteDateien();
   if (!c.isConnected) return;
-  c.innerHTML = `<h2>Abgleich</h2>${anleitungLink('bedienung-abgleich')}<p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darfVerw('geraete') && !gd ? ' Vorgaben für alle Geräte stehen unter <a href="#/einstellungen/abgleich/geraete">Geräte</a>.' : ''}</p>${gd ? T.hub : T.stand}${hintergrundHtml(gd)}${gd && (!gd.app || window.SBAndroid?.updateStand) ? geraetUpdateHtml() : ''}${T.dateien}${SPU.speicherHtml(gd)}${T.partner}${T.umfang}${T.ohnenetz}`;
+  c.innerHTML = `<h2>Abgleich</h2>${anleitungLink('bedienung-abgleich')}<p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darfVerw('geraete') && !gd ? ' Vorgaben für alle Geräte stehen unter <a href="#/einstellungen/abgleich/geraete">Geräte</a>.' : ''}</p>${gd ? T.hub : T.stand}${abgelehnteHtml(nicht)}${hintergrundHtml(gd)}${gd && (!gd.app || window.SBAndroid?.updateStand) ? geraetUpdateHtml() : ''}${T.dateien}${SPU.speicherHtml(gd)}${T.partner}${T.umfang}${T.ohnenetz}`;
   SPU.speicherZeigen();
   geraetNach(gd);
   geraetUpdateHolen();
@@ -1035,7 +1066,7 @@ const hubFrage = async (pfad, daten, titel) => {      // 409 mit „offen“: ni
 };
 A.gtLeeren = async () => {
   const gd = await SP.geraetStatus();
-  const n = (gd?.offen || 0) + S.offen + S.warte, wieviel = mehrzahl(n, 'Änderung oder Datei', 'Änderungen oder Dateien');
+  const n = (gd?.offen || 0) + S.offen + S.warte + (await SP.abgelehnteDateien()).length, wieviel = mehrzahl(n, 'Änderung oder Datei', 'Änderungen oder Dateien');
   if (!await frage('Daten auf diesem Gerät löschen', [
     n && gd?.gekoppelt && ['vorher', 'Noch nicht am Server', wieviel, 'vor dem Löschen wird ein Abgleich versucht'],
     ['weg', 'Wird gelöscht', gd ? 'Alle Daten, Dokumente und Konten auf diesem Gerät' : 'Alle Daten auf diesem Gerät', gd ? '' : 'du wirst abgemeldet'],

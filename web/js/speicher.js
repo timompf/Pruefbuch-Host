@@ -89,7 +89,7 @@ export async function bestandLesen() {
   idb = await oeffnen();
   for (const r of await req(tx('daten').getAll())) einsetzen(r);
   const sitz = await metaHol('sitzung'); if (sitz) Object.assign(S, { benutzer: sitz.benutzer, kennung: sitz.kennung || '' });
-  return { aenderungen: ausstehend().length, dateien: (await warteschlange()).length };
+  return { aenderungen: ausstehend().length, dateien: (await alleWartenden()).length };
 }
 export async function start() {
   idb = await oeffnen();
@@ -437,6 +437,8 @@ export function ausstehend(max = Infinity) {
 /** Änderung, die nur das nach einem zweiten Abschluss neu erzeugte Protokoll sendet: genau {protokoll, protokoll_neu: null} (P4.3/P4.4),
  *  bei Prüfungen mit Protokoll als Dokument nur {protokoll_neu: null} (Lastenheft 16.12.2026, 5.0) */
 export const nurProtokollNeu = f => !!f && typeof f === 'object' && ['protokoll,protokoll_neu', 'protokoll_neu'].includes(Object.keys(f).sort().join()) && f.protokoll_neu === null;
+/** Vom Server abgelehnt, dort aber aufgehoben (30.12.2026): neuer Eintrag, Änderung („aenderung“) oder Datei */
+const aufgehobenText = (was, pron) => ` ${was} ist nicht verloren: Ein Projektleiter kann ${pron} unter Einstellungen › Geräte & Abgleich › Konflikte übernehmen.`;
 async function senden() {
   for (let runde = 0; runde < 20; runde++) {
     const paket = ausstehend(300);
@@ -471,7 +473,7 @@ async function senden() {
       const r = alle.get(f.id); if (!r) continue;
       // P4.4: Hat ein anderes Gerät das Protokoll nach einem zweiten Abschluss schon neu erzeugt, lehnt der Server das zweite mit 409 ab –
       // ohne Meldung: das Protokoll ist ja da; der Stand des Servers wird wie sonst geholt
-      if (!(f.code === 409 && nurProtokollNeu(snap.get(f.id)?.felder))) toast('Nicht übernommen: ' + f.fehler, 'fehler');
+      if (!(f.code === 409 && nurProtokollNeu(snap.get(f.id)?.felder))) toast('Nicht übernommen: ' + f.fehler + (f.aufgehoben === 'aenderung' ? aufgehobenText('Deine Änderung', 'sie') : f.aufgehoben ? aufgehobenText('Der Eintrag', 'ihn') : ''), 'fehler');
       r.dirty = {}; r.wegDirty = false; r.wiederDirty = false; r.listenBasis = undefined;
       try {
         const s = await api('daten/' + encodeURIComponent(f.id));
@@ -525,17 +527,33 @@ const urls = new Map();
 export async function dateiAblegen({ anlage, name, kat = 'Sonstiges', bezug = '', blob, meta = null }) {
   const id = uid('f');
   await req(tx('warteschlange', 'readwrite').put({ id, anlage, name, kat, bezug, blob, meta, zeit: Date.now() }));
-  S.warte++; melden(); hochladen().catch(() => {});
+  S.warte++; melden(); hochladen().catch(() => {}).finally(melden);
   return id;
 }
-export const warteschlange = () => req(tx('warteschlange').getAll());
+const alleWartenden = () => req(tx('warteschlange').getAll());
+export const warteschlange = async () => (await alleWartenden()).filter(f => !f.abgelehnt);
+/** Dateien, die der Server weder annimmt noch aufhebt (Dateityp, Größe …): bleiben in diesem Browser, bis jemand sie speichert, erneut sendet oder entfernt */
+export const abgelehnteDateien = async () => (await alleWartenden()).filter(f => f.abgelehnt);
+export async function dateiErneutSenden(id) {
+  const st = tx('warteschlange', 'readwrite'), f = await req(st.get(id)); if (!f) return;
+  const { abgelehnt, ...rest } = f; await req(st.put(rest)); S.warte++; melden(); try { await hochladen(); } finally { melden(); }
+}
 /** Fotos und Dateien über mobile Daten (direkt am Server, z. B. im Browser am Handy): Regel dieses Browsers ('' | 'wlan' | 'sofort', abgleichtakt.js).
  *  Auf einem Gerät (App, Laptop) gilt die Regel des Geräts (Einstellungen › Geräte & Abgleich › Abgleich); die Oberfläche lädt dort nur in dessen eigenes Servicebuch. */
 export const dateiregel = () => { try { return localStorage.getItem('servicebuch-dateiregel') || ''; } catch { return ''; } };
 export const dateiregelSetzen = r => { try { localStorage.setItem('servicebuch-dateiregel', r || ''); } catch { /* ohne Speicher: Standard */ } if (!S.geraet) hochladen().catch(() => {}); };
-async function hochladen() {
+let ladeLauf = null, ladeNochmal = false;
+/** Wartende Dateien senden. Nur ein Lauf zugleich: Zwei gleichzeitige sendeten dieselbe Datei doppelt und verzählten S.warte. Kommt währenddessen etwas dazu, folgt ein weiterer Durchgang. */
+function hochladen() {
+  if (ladeLauf) { ladeNochmal = true; return ladeLauf; }
+  return ladeLauf = (async () => {
+    try { do { ladeNochmal = false; await hochladenLauf(); } while (ladeNochmal); }
+    finally { ladeLauf = null; if (idb && !geschlossen) S.warte = (await warteschlange().catch(() => ({ length: S.warte }))).length; }
+  })();
+}
+async function hochladenLauf() {
   if (!S.token) return;
-  const l = await req(tx('warteschlange').getAll());
+  const l = await warteschlange();
   S.warte = l.length; S.wlanWartet = 0;
   const mobil = !S.geraet && gemessen(navigator.connection), regel = dateiregel();
   for (const f of l) {
@@ -544,9 +562,12 @@ async function hochladen() {
     Object.assign(f, jetzt); let ok = true;                                         // inzwischen geänderte Angaben (Anhänge im Auftrag)
     const q = new URLSearchParams({ id: f.id, anlage: f.anlage || '', name: f.name, kat: f.kat, bezug: f.bezug || '', ...(f.meta ? { meta: JSON.stringify(f.meta) } : {}) });
     try { await api('dateien?' + q, { methode: 'POST', roh: f.blob, kopf: { 'Content-Type': 'application/octet-stream' } }); }
-    catch (e) {   // endgültig abgelehnt (Dateityp, Größe, Berechtigung): aus der Warteschlange nehmen, sonst blockiert sie alle weiteren
+    catch (e) {   // abgelehnt (Dateityp, Größe, Berechtigung): nicht mehr senden, sonst blockiert sie alle weiteren. Der Server hebt sie auf, sonst bleibt sie hier
       if (![400, 403, 413, 422].includes(e.code)) throw e;
-      toast(`Datei „${f.name}“ wurde nicht übernommen: ${e.message}`, 'fehler'); ok = false;
+      const da = !!e.extra?.aufgehoben; ok = false;
+      if (!da) { const st = tx('warteschlange', 'readwrite'), hier = await req(st.get(f.id)); if (hier) await req(st.put({ ...hier, abgelehnt: e.message || 'abgelehnt' })); }
+      toast(`Datei „${f.name}“ wurde nicht übernommen: ${e.message}${da ? aufgehobenText('Sie', 'sie') : ' Sie bleibt auf diesem Gerät: Einstellungen › Geräte & Abgleich › Abgleich.'}`, 'fehler');
+      if (!da) { S.warte--; continue; }
     }
     for (;;) {   // während des Hochladens geändert: Angaben nachreichen; prüfen und entfernen in einem Zug, sonst ginge eine Änderung dazwischen verloren
       const st = tx('warteschlange', 'readwrite'), nach = await req(st.get(f.id));
@@ -557,7 +578,9 @@ async function hochladen() {
   }
 }
 /** Inhalt einer Datei (Warteschlange oder Server). Nicht über fetch(dateiUrl): Das sperrt die Sicherheitsregel der Seite (connect-src). */
-export async function dateiBlob(id) { const w = await req(tx('warteschlange').get(id)); return w ? w.blob : api('dateien/' + encodeURIComponent(id), { antwort: 'blob' }); }
+const aufgehobeneDateien = new Map();      // Datei → Konflikt, unter dem der Server sie aufhebt (Ansehen vor dem Übernehmen)
+export const aufgehobeneDatei = (id, konflikt) => { aufgehobeneDateien.set(id, konflikt); };
+export async function dateiBlob(id) { const w = await req(tx('warteschlange').get(id)), k = aufgehobeneDateien.get(id); return w ? w.blob : api(k ? `konflikte/${k}/datei` : 'dateien/' + encodeURIComponent(id), { antwort: 'blob' }); }
 /** URL zum Anzeigen einer Datei (aus der Warteschlange oder vom Server, mit Anmeldung) */
 export async function dateiUrl(id) {
   if (urls.has(id)) return urls.get(id);
@@ -573,5 +596,5 @@ export async function dateiAngaben(id, x) {
   await req(st.put({ ...w, anlage, bezug, kat, meta: { ...(w.meta || {}), ...meta }, stand: (w.stand || 0) + 1 }));
 }
 /** Datei aus der Warteschlange nehmen (noch nicht hochgeladen) */
-export async function warteschlangeWeg(id) { await req(tx('warteschlange', 'readwrite').delete(id)); S.warte = Math.max(0, S.warte - 1); melden(); }
+export async function warteschlangeWeg(id) { const f = await req(tx('warteschlange').get(id)); await req(tx('warteschlange', 'readwrite').delete(id)); if (!f?.abgelehnt) S.warte = Math.max(0, S.warte - 1); melden(); }
 export const dateienListe = (anlage, bezug) => api('dateien?' + new URLSearchParams(bezug ? { bezug } : { anlage }));
