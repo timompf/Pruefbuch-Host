@@ -1972,17 +1972,20 @@ table.liste:not(.karten) td.ganz{white-space:nowrap}
 @media (max-width:400px){.za-schritt .heute-kette{white-space:normal}}
 [aria-invalid=true]{border-color:var(--rot)!important;box-shadow:0 0 0 1px var(--rot)}
 
-/* Aufgaben im Auftrag (30.12.2026): Gruppen nach Fälligkeit, Zeilen der gemeinsamen Übersicht (.sl) mit Haken links */
-#ag-stand{margin:0}.sl.ag{--sl-spalten:minmax(0,2.2fr) minmax(8.5rem,1.2fr) minmax(0,1.4fr) minmax(0,1.4fr) 1rem;margin-top:6px}
-.ag .sl-reihe{grid-template-columns:44px minmax(0,1fr) 7.6rem}.ag .sl-kopfzeile{padding-left:48px}.ag .sl-kopf{padding-left:4px}.ag .sl-mehr{padding-left:48px}
-.ag-haken{display:grid;place-items:center;width:44px;height:44px;cursor:pointer}.ag-haken>input{width:20px;height:20px;margin:0}
-.ag .sl-name small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ag .sl-kopf[aria-expanded=true] .sl-name small{display:none}
-.ag .sl-zelle small{display:block;color:var(--mut);font-size:.86rem;white-space:normal}.ag-datum{white-space:nowrap;font-variant-numeric:tabular-nums}.ag-teil{display:block}
-.ag-ueberfaellig .ag-datum,.ag .ag-ueberfaellig .ag-datum+small,.ag [data-gruppe=ueberfaellig]>h3{color:var(--rot)}.ag-ueberfaellig .ag-datum{font-weight:600}
-.ag .sl-gruppe>h3{font-size:1rem}.ag-erledigt .sl-name b{font-weight:400}.ag-schmal{display:none}.ag-weg{margin-left:auto}.ag-weg[data-a=agWeg]{color:var(--rot)}.ag .sl-knoepfe:empty{display:none}.ag .sl-daten{grid-template-columns:minmax(0,1fr)}
-#ag-erledigt{margin-top:14px}#ag-erledigt>summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:600;list-style:none}#ag-erledigt>summary::-webkit-details-marker{display:none}
+/* Aufgaben im Auftrag (30./31.12.2026): ein Rahmen, Gruppen nach Fälligkeit als schmale Zwischenzeilen, je Aufgabe höchstens zwei Zeilen (.sl) mit Haken links */
+#ag-stand{margin:0}.sl.ag{--sl-spalten:minmax(0,1fr) auto 1rem;margin-top:6px}.ag-rahmen{border:1px solid var(--linie);border-radius:var(--radius);background:var(--flaeche);overflow:clip}
+.ag .sl-reihe{grid-template-columns:44px minmax(0,1fr) 7.6rem;align-items:center}.ag .sl-kopf{padding:6px 12px 6px 2px;align-items:center;align-content:center;border-radius:0}.ag .sl-bearb{padding-block:4px}.ag .sl-mehr{padding-left:46px}
+.ag-haken{display:grid;place-items:center;width:44px;height:44px;cursor:pointer}.ag-haken>input{width:20px;height:20px;margin:0}.ag .sl-pfeil{margin-top:0;translate:0 -2px}.ag .sl-kopf[aria-expanded=true] .sl-pfeil{margin-top:0;translate:0 3px}
+.ag .sl-name b{font-weight:600;hyphens:auto}.ag .sl-name small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}.ag .sl-name small .marke{white-space:nowrap}.ag-kurz{display:none}.ag-ohne .sl-name small{display:none}
+.ag .sl-zelle{white-space:nowrap;text-align:right}.ag .sl-zelle small{display:block;color:var(--mut);font-size:.86rem;line-height:1.4}.ag-datum{font-variant-numeric:tabular-nums}.ag-teil{display:block}
+.ag-ueberfaellig :is(.ag-datum,.ag-kurz),.ag .ag-ueberfaellig .ag-datum+small,.ag [data-gruppe=ueberfaellig]>h3{color:var(--rot)}.ag-ueberfaellig :is(.ag-datum,.ag-kurz){font-weight:600}
+.ag .ag-rahmen h3{margin:0;padding:5px 12px;font-size:.86rem;line-height:1.4;background:var(--grund);border-bottom:1px solid var(--linie)}.ag-rahmen>section+section{border-top:1px solid var(--linie)}.ag-rahmen .sl-liste{border:0;border-radius:0;margin:0}
+.ag-erledigt .sl-name b{font-weight:400}.ag-schmal{display:none}.ag-weg{margin-left:auto}.ag-weg[data-a=agWeg]{color:var(--rot)}.ag .sl-knoepfe:empty{display:none}
+.ag .sl-daten{grid-template-columns:minmax(0,1fr);gap:4px;margin-top:2px}.ag .sl-daten>div{display:grid;grid-template-columns:6.4rem minmax(0,1fr);gap:0 8px;align-items:baseline}
+#ag-erledigt{margin-top:8px}#ag-erledigt>summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:600;list-style:none}#ag-erledigt>summary::-webkit-details-marker{display:none}
 #ag-erledigt>summary::before{content:"▸" / "";width:1.1em;color:var(--mut)}#ag-erledigt[open]>summary::before{content:"▾" / ""}
-@container (max-width:680px){.ag .sl-reihe{grid-template-columns:44px minmax(0,1fr)}.ag .sl-bearb{display:none}.ag-schmal{display:contents}.ag .sl-zelle{grid-template-columns:5.2rem minmax(0,1fr)}
-  .ag .sl-zelle>span:last-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}.ag-teil{flex:1 1 100%}}
-@container (max-width:17rem){.ag .sl-zelle{grid-template-columns:minmax(0,1fr)}}      /* sehr schmal mit großer Schrift: Beschriftung über dem Wert, das Datum bleibt in einer Zeile */
+@container (max-width:680px){.ag .sl-reihe{grid-template-columns:44px minmax(0,1fr)}.ag .sl-bearb,.ag .sl-zelle{display:none}.ag .sl-mehr{padding-left:12px}.ag .sl-knoepfe .b{flex:0 1 auto;width:auto}.ag .sl-knoepfe .ag-weg{margin-left:auto}.ag-schmal{display:contents}.ag .sl-name small,.ag-kurz{display:block}.ag .ag-kurz{display:inline}.ag-kurz+span::before{content:"· "}.ag-ohne .sl-name small:not(:has(.ag-kurz)){display:none}
+  .ag .sl-kopf[aria-expanded=false] .sl-name b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}}
+@container (max-width:17rem){.ag .sl-daten>div{grid-template-columns:minmax(0,1fr)}}      /* sehr schmal mit großer Schrift: Beschriftung über dem Wert */
+.titelzeile:has(>#au-phasenfilter)>h2{flex:1 1 auto;min-width:0;margin-block:0}      /* Überschrift und Filter am Handy in einer Zeile, wenn beides passt */
 .ag-mitknopf{grid-column:1/-1;margin-bottom:8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:end}.ag-mat{display:grid;grid-template-columns:minmax(0,1fr) 7rem;gap:8px;margin-bottom:6px}.ag-plus{justify-self:start;align-self:flex-start}

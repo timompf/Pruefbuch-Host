@@ -38,17 +38,20 @@ try:
         pg.goto(H); pg.wait_for_selector("#ag-liste"); ruhe(pg)
         L.pruefe(gruppen() == ["ueberfaellig:g1", "bald:g2", "spaeter:g3", "ohne:g4,g6", "erledigt:g5"], "Gruppen nach Fälligkeit", gruppen())
         L.pruefe(pg.inner_text("#ag-stand").split() == ["5", "offen,", "1", "überfällig"], "Kopf nennt offene und überfällige", pg.inner_text("#ag-stand"))
-        t = zeile("g1").locator(".sl-kopf").inner_text(); L.pruefe("seit 8 Tagen überfällig" in t and "Instandsetzung · Melder setzen" in t and "Schilder" in t, "Zeile: Frist mit Abstand, Schritt, Anfang der Beschreibung", t)
-        t = zeile("g2").locator(".sl-kopf").inner_text(); L.pruefe("in 3 Tagen" in t and "Rauchmelder: 4" in t and "weg: 1" in t, "Material steht unter Benötigt, auch ohne Position im Auftrag", t)
+        t = zeile("g1").locator(".sl-kopf").inner_text(); L.pruefe("seit 8 Tagen überfällig" in t and "Instandsetzung · Melder setzen" in t and "Schilder" not in t, "Zeile: Frist mit Abstand und Schritt, Beschreibung erst in den Einzelheiten", t)
+        L.pruefe(zeile("g2").locator(".sl-name small").inner_text().startswith("Instandsetzung · Melder setzen · Rauchmelder: 4"), "zweite Zeile: Schritt, dann Benötigtes", zeile("g2").locator(".sl-name small").inner_text())
+        L.pruefe(zeile("g3").locator(".sl-name small").is_hidden(), "ohne Schritt, Benötigtes und Beschreibung: keine zweite Zeile")
+        L.pruefe(pg.locator("#ag-liste > .ag-rahmen > section").count() == 4 and pg.locator("#ag-liste .sl-kopfzeile").count() == 0, "ein Rahmen für alle offenen Aufgaben, keine Kopfzeile"); m = pg.evaluate(MASSE); L.pruefe(m["hoch"] <= 80 and zeile("g2").evaluate("e => e.offsetHeight") <= 56, "PC: Aufgabe höchstens 56 px, mit zweizeiligem Titel 80 px", m)
+        t = zeile("g2").locator(".sl-kopf").inner_text(); L.pruefe("in 3 Tagen" in t and "Rauchmelder: 4" in t and "weg: 1" in t, "Material in der Zeile, auch ohne Position im Auftrag", t)
         L.pruefe("<b>holen</b>" in zeile("g4").inner_text(), "Titel wird als Text gezeigt")
         L.pruefe(pg.locator("#ag-liste .marke.blau").count() == 0 and zeile("g5").is_hidden(), "keine Marke „offen“, Erledigtes eingeklappt")
         L.pruefe(pg.locator("#au-inhalt :is(h2,h3)").all_inner_texts().count("Aufgaben") == 1, "Überschrift nur einmal")
-        L.pruefe(pg.locator("#fremd").count() == 0 and "<i id=fremd>" in zeile("g6").inner_text() and len(zeile("g6").locator(".sl-name small").text_content()) <= 121, "unlesbare Frist als Text, lange Beschreibung gekürzt", zeile("g6").inner_text())
+        L.pruefe(pg.locator("#fremd").count() == 0 and "<i id=fremd>" in zeile("g6").inner_text() and len(zeile("g6").locator(".sl-name small > span").last.text_content()) <= 120, "unlesbare Frist als Text, lange Beschreibung gekürzt", zeile("g6").inner_text())
         # ---------------- Einzelheiten
         t = zeile("g6").locator(".sl-daten").text_content(); L.pruefe("Wartung" in t and "Termin ·" not in t and "Termin · " not in t, "Termin ohne Datum: kein loser Punkt", t)
         L.pruefe(zeile("g1").locator(".sl-mehr").is_hidden(), "Einzelheiten zuerst zu")
         zeile("g1").locator(".sl-kopf").click(); t = zeile("g1").locator(".sl-mehr").inner_text()
-        L.pruefe("Zwei je Melder." in t and "09:00" in t and pg.locator("dialog[open]").count() == 0, "Klick zeigt Beschreibung und Termin, bearbeitet nicht", t)
+        L.pruefe(all(w in t for w in ("Zwei je Melder.", "09:00", "Instandsetzung · Melder setzen", tag(-8)[8:] + "." + tag(-8)[5:7] + "." + tag(-8)[:4])) and pg.locator("dialog[open]").count() == 0, "Klick zeigt alle Angaben vollständig, bearbeitet nicht", t)
         L.pruefe(zeile("g1").locator('.sl-mehr a[href="#/auftrag/auG/phase-eG1"]').count() == 1, "Einzelheiten führen zum Schritt")
         # ---------------- Abhaken
         zeile("g1").locator("input").focus(); pg.keyboard.press("Space"); expect(pg.locator('#ag-liste .sl-gruppe[data-gruppe="erledigt"] .sl-zeile')).to_have_count(2)
@@ -65,7 +68,7 @@ try:
         pg.goto(H + "/eG2"); pg.wait_for_selector("#ph-aufgaben .leer"); L.pruefe("Schritt" in pg.inner_text("#ph-aufgaben .leer"), "Schritt ohne Aufgaben: eigener Text", pg.inner_text("#ph-aufgaben"))
         # ---------------- mehrere Anlagen: ohne Schritt steht die Anlage da
         pg.goto(U.host + "/#/auftrag/auM/aufgaben"); pg.wait_for_selector('#ag-liste [data-id="m1"]')
-        L.pruefe("4712" in zeile("m1").inner_text() and "ganzer Auftrag" in zeile("m2").inner_text() and "Anlage / Schritt" in pg.inner_text("#ag-liste .sl-kopfzeile"), "mehrere Anlagen: Aufgabe nennt Anlage oder „ganzer Auftrag“", pg.inner_text("#ag-liste"))
+        L.pruefe("4712" in zeile("m1").inner_text() and "ganzer Auftrag" in zeile("m2").inner_text(), "mehrere Anlagen: Aufgabe nennt Anlage oder „ganzer Auftrag“", pg.inner_text("#ag-liste"))
         pg.goto(H + "/eG2"); pg.wait_for_selector("#ph-aufgaben .leer")
         # ---------------- Fenster
         pg.click('#ph-aufgaben [data-a="agNeu"]'); d = pg.locator("dialog[open]"); d.locator("#ag-titel").wait_for()
@@ -88,7 +91,10 @@ try:
         for breite in (390, 320):
             pg.set_viewport_size({"width": breite, "height": 844}); pg.goto(H); pg.reload(); pg.wait_for_selector("#ag-liste"); ruhe(pg); m = pg.evaluate(MASSE)
             L.pruefe(m["breit"] <= breite, "%d px: nichts ragt über den Rand" % breite, m); L.pruefe(min(m["haken"] + m["kopf"]) >= 44, "%d px: Tippflächen ab 44 px" % breite, m)
-            if breite == 390: L.pruefe(m["hoch"] <= 230, "390 px: keine Aufgabe höher als 230 px (vorher über 500)", m)
+            if breite == 390: 
+                L.pruefe(m["hoch"] <= 85, "390 px: keine Aufgabe höher als 85 px (vorher bis 230)", m); t = zeile("g1").locator(".sl-kopf").inner_text()
+                L.pruefe("seit 8 Tagen" in t and "Instandsetzung" in t and t.count("seit 8") == 1, "390 px: Frist und Schritt in der zweiten Zeile, Frist nur einmal", t)
+                zeile("g4").locator(".sl-kopf").click(); L.pruefe(zeile("g4").locator(".sl-name b").evaluate("e => e.scrollHeight <= e.clientHeight + 1"), "aufgeklappt: langer Titel ganz zu lesen"); zeile("g4").locator(".sl-kopf").click()
         pg.set_viewport_size({"width": 390, "height": 844}); z = zeile("g2"); L.pruefe(z.locator('[data-a="agBearb"]:visible').count() == 0, "Handy: „Bearbeiten“ erst in den Einzelheiten")
         z.locator(".sl-kopf").click(); z.locator('[data-a="agBearb"]:visible').click(); d.locator("#ag-titel").wait_for()
         L.pruefe(d.locator("h2").inner_text() == "Aufgabe bearbeiten" and d.locator("#ag-titel").input_value() == "Melder bereitlegen", "Handy: Bearbeiten öffnet das Fenster")

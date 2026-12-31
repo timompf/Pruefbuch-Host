@@ -40,3 +40,21 @@ Aus `docs/VORGABEN.md`: Klick zeigt, „Bearbeiten“ ist ein eigener Knopf; Tip
 - Regeln wie bei Anhängen und Dokumenten (`docs/superpowers/specs/2026-12-30-loeschen-geraetespeicher-design.md`), samt Einstellung „Im laufenden Auftrag löschen“, Löschantrag und Papierkorb unter der Liste.
 - Den Ersteller (`von`) setzt der Server beim Anlegen. Ältere Aufgaben haben keinen und gelten als fremd.
 - Ist der Schritt inzwischen gelöscht, kommt eine Aufgabe ohne Schritt aus dem Papierkorb zurück.
+
+## Nachtrag: kompaktere Liste (Timon, 31.12.2026)
+
+**Auftrag:** „Versuch die einzelnen Karten für die Aufgaben kleiner und die Liste übersichtlicher zu gestalten.“
+
+**Befund:** Eine Aufgabe ist am Handy bis zu 155 px hoch (Frist, Schritt, Benötigt je eigene Zeile mit Beschriftung), zwei passen auf den Bildschirm. Am PC sind die Spalten halb leer, Titel brechen trotzdem um. Jede Gruppe hat einen eigenen Rahmen mit Abstand.
+
+| Weg | Folge |
+|---|---|
+| **A Zwei Zeilen** (umgesetzt) | Titel, darunter Frist, Schritt und Benötigtes in einer Zeile; alles Wichtige bleibt ohne Antippen sichtbar |
+| B Eine Zeile | nur Titel und Frist; am Handy brechen die Titel dann um und fast nichts wird kürzer, Schritt und Benötigtes erst nach dem Antippen |
+
+- Ein Rahmen für alle offenen Aufgaben, die Gruppe steht als schmale Zwischenzeile darin.
+- Handy: höchstens zwei Zeilen Titel, dann Frist kurz („22.12., seit 8 Tagen“, „heute“, „04.01., in 5 Tagen“, ab 15 Tagen mit Jahr), Schritt, Benötigtes. Was nicht passt, endet mit „…“ und steht vollständig in den Einzelheiten.
+- PC: gleicher Aufbau, die Frist mit vollem Datum in einer eigenen Spalte rechts. Die Kopfzeile mit Spaltennamen entfällt.
+- Ohne Schritt und Benötigtes steht dort der Anfang der Beschreibung; ohne alles entfällt die zweite Zeile.
+- Einzelheiten zeigen alles: Beschreibung, Frist, Schritt, Benötigt, Termin.
+- Haken und Zeile bleiben mindestens 44 px hoch.

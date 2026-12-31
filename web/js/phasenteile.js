@@ -10,7 +10,7 @@ import * as F from './fach.js';
 import * as ZW from './zuweisung.js';
 import * as PH from './phasen.js';
 import * as AG from './aufgaben.js';
-import { zeileHtml, kopfzeileHtml, datenHtml } from './eintragsliste.js';
+import { zeileHtml, datenHtml } from './eintragsliste.js';
 import * as CL from './checklisten.js';
 import * as ASU from './aufschaltungui.js';
 import * as TB from './tab.js';
@@ -99,16 +99,20 @@ const TAB_FOLGEN = ['In dieser Checkliste sind schon Punkte bearbeitet.', ['weg'
 let AG_ANLAGE = '', AG_VORGABE = '';   // Phase, mit der „＋ Aufgabe“ vorbelegt (gefilterte Liste)
 /** Namen der Phasen eines Auftrags { id: Name } – Spalte und Auswahl „Phase“ */
 export const phasenNamenVon = auId => { const AK = F.anlagenKennung(auId), je = F.mehrereAnlagen(hol(auId), F.verknuepft(auId)), ort = v => je && v.anlage ? ' · ' + AK.name(v.anlage) : ''; return Object.fromEntries([...liste('einsatz', e => e.auftrag === auId).map(v => [v.id, PH.PHASENARTEN[PH.phasenArt(v, 'einsatz')] + (v.titel ? ' · ' + v.titel : '') + ort(v)]), ...liste('pruefung', p => p.auftrag === auId).map(v => [v.id, PH.PHASENARTEN[PH.phasenArt(v, 'pruefung')] + ort(v)])]); };
-/** Eine Aufgabe als Zeile der gemeinsamen Übersicht (eintragsliste.js): Haken, Titel, Frist, Schritt, Benötigt; Klick zeigt Beschreibung und Termin */
+/** Eine Aufgabe als Zeile der gemeinsamen Übersicht (eintragsliste.js), höchstens zwei Zeilen hoch (Timon, 31.12.2026): Haken, Titel, darunter Schritt und Benötigtes;
+ *  die Frist steht am PC rechts, am Handy kurz vor dem Schritt. Klick zeigt alle Angaben vollständig */
 function aufgabeZeile(x, { ed, P, pos, h, auId, anlageName }) {
-  const t = x.termin && hol(x.termin), st = AG.aufgabeStatus(x, h), abstand = st === 'erledigt' ? '' : AG.fristAbstand(x.frist, h), bearb = ed ? `<button type="button" class="b klein" data-a="agBearb" data-id="${esc(x.id)}" aria-label="Bearbeiten: ${esc(x.titel)}">Bearbeiten</button>` : '';
-  const frist = x.frist ? `<span class="ag-datum">${esc(de(x.frist))}</span>${abstand ? `<small>${esc(abstand)}</small>` : ''}` : '', fertig = `${x.erledigtAm ? `<span class="ag-datum">${esc(de(x.erledigtAm))}</span>` : ''}${x.erledigtVon ? `<small>${esc(x.erledigtVon)}</small>` : ''}`;
-  const benoetigt = [x.benoetigt && esc(x.benoetigt), ...(x.material || []).map(m => `${esc(pos[m.pos]?.artikel || m.pos)}: ${komma(m.menge, 3)}`)].filter(Boolean).map(z => `<span class="ag-teil">${z}</span>`).join('');
+  const t = x.termin && hol(x.termin), st = AG.aufgabeStatus(x, h), fertig = st === 'erledigt', abstand = fertig ? '' : AG.fristAbstand(x.frist, h);
+  const am = fertig ? x.erledigtAm : x.frist, dazu = fertig ? x.erledigtVon : abstand, kurz = fertig ? [am && de(am), dazu].filter(Boolean).join(', ') : AG.fristKurz(x.frist, h);
+  const rechts = am || dazu ? `${am ? `<span class="ag-datum">${esc(de(am))}</span> ` : ''}${dazu ? `<small>${esc(dazu)}</small>` : ''}` : '';
+  const brauche = [x.benoetigt, ...(x.material || []).map(m => `${pos[m.pos]?.artikel || m.pos}: ${komma(m.menge, 3)}`)].filter(Boolean), wo = P[x.vorgang] || (anlageName ? anlageName(x) : '');
   const zeile1 = String(x.text || '').trim().split('\n')[0], anfang = zeile1.length > 120 ? zeile1.slice(0, 119) + '…' : zeile1;   // nur der Anfang: Vorlesehilfen lesen die Zeile ganz
-  const zelle = (name, html) => html ? [name, html] : ['', ''], daten = datenHtml([['Beschreibung', x.text ? escz(x.text) : ''], ['Termin', t ? esc([terminZeit(t), artText(t)].filter(Boolean).join(' · ')) : ''], ['Frist', st === 'erledigt' && x.frist ? esc(de(x.frist)) : '']]);
-  return zeileHtml({ k: `${auId}|aufgabe|${x.id}`, did: `ag-mehr-${esc(x.id)}`, id: x.id, klasse: `ag-${st}`, titel: esc(x.titel), unter: [anfang && esc(anfang), antragMarke(x.id)].filter(Boolean).join(' '),
+  const rest = [wo, ...brauche].filter(Boolean).join(' · ') || anfang, unter = [antragMarke(x.id), kurz && `<span class="ag-kurz"><span class="nur-vorlesen">${fertig ? 'Erledigt' : 'Frist'}: </span>${esc(kurz)}</span>`, rest && `<span>${esc(rest)}</span>`].filter(Boolean).join(' ');
+  const daten = datenHtml([['Beschreibung', x.text ? escz(x.text) : ''], ['Frist', x.frist ? esc(de(x.frist)) : ''], [P[x.vorgang] ? 'Schritt' : 'Anlage', esc(wo)], ['Benötigt', brauche.map(z => `<span class="ag-teil">${esc(z)}</span>`).join('')], ['Termin', t ? esc([terminZeit(t), artText(t)].filter(Boolean).join(' · ')) : '']]);
+  const bearb = ed ? `<button type="button" class="b klein" data-a="agBearb" data-id="${esc(x.id)}" aria-label="Bearbeiten: ${esc(x.titel)}">Bearbeiten</button>` : '';
+  return zeileHtml({ k: `${auId}|aufgabe|${x.id}`, did: `ag-mehr-${esc(x.id)}`, id: x.id, klasse: `ag-${st}${rest || antragMarke(x.id) ? '' : ' ag-ohne'}`, titel: esc(x.titel), unter,
     vor: `<label class="ag-haken"><input type="checkbox" data-c="agErledigt" data-id="${esc(x.id)}" ${x.erledigt ? 'checked' : ''} ${ed ? '' : 'disabled'} aria-label="Erledigt: ${esc(x.titel)}"></label>`,
-    zellen: [st === 'erledigt' ? zelle('Erledigt', fertig) : zelle('Frist', frist), P[x.vorgang] || !anlageName ? zelle('Schritt', esc(P[x.vorgang] || '')) : zelle('Anlage', esc(anlageName(x))), zelle('Benötigt', benoetigt)],
+    zellen: [rechts ? [fertig ? 'Erledigt' : 'Frist', rechts] : ['', '']],
     mehr: `${daten || '<p class="mut">Keine weiteren Angaben.</p>'}<div class="knopfreihe sl-knoepfe">${bearb ? `<span class="ag-schmal">${bearb}</span>` : ''}${P[x.vorgang] ? `<a class="b klein" href="#/auftrag/${esc(auId)}/phase-${esc(x.vorgang)}">Zum Schritt</a>` : ''}${menuepunkt(x, 'aufgabe', 'b klein ag-weg', 'agWeg')}</div>`, bearb });
 }
 /** Aufgaben des Auftrags; filter: '' alle, 'auftrag' ohne Schritt, ein Schritt oder eine Anlage (zuweisung.js › passt) */
@@ -117,11 +121,11 @@ export function aufgabenListe(d, au, ed, filter = '') {
   const L = liste('aufgabe', x => x.auftrag === au.id && !x.weg && ZW.passt(filter, x, vg => hol(vg)?.anlage || '')), h = heute(), G = AG.gruppieren(L, h);
   const o = { ed, h, auId: au.id, P: phasenNamenVon(au.id), pos: Object.fromEntries((F.positionen(au) || []).map(p => [p.pid, p])) };
   if (F.mehrereAnlagen(au, F.verknuepft(au.id))) { const AK = F.anlagenKennung(au.id); o.anlageName = x => { const a = ZW.anlageVon(x); return a ? AK.name(a) : 'ganzer Auftrag'; }; }   // mehrere Anlagen: ohne Schritt steht dort die Anlage
-  const n = L.filter(x => !x.erledigt).length, ueber = G.find(g => g.key === 'ueberfaellig')?.aufgaben.length || 0, kopf = erste => kopfzeileHtml('Aufgabe', [erste, o.anlageName ? 'Anlage / Schritt' : 'Schritt', 'Benötigt']), zeilen = g => `<ul class="sl-liste">${g.aufgaben.map(x => aufgabeZeile(x, o)).join('')}</ul>`;
+  const n = L.filter(x => !x.erledigt).length, ueber = G.find(g => g.key === 'ueberfaellig')?.aufgaben.length || 0, zeilen = g => `<ul class="sl-liste">${g.aufgaben.map(x => aufgabeZeile(x, o)).join('')}</ul>`;
   const offen = G.filter(g => g.key !== 'erledigt'), fertig = G.find(g => g.key === 'erledigt');
   d.insertAdjacentHTML('beforeend', `<div id="ph-aufgaben"><div class="titelzeile"><p id="ag-stand">${n ? `<b>${n} offen</b>${ueber ? `, <b class="rot">${ueber} überfällig</b>` : ''}` : L.length ? 'Alles erledigt' : ''}</p>${ed ? `<button type="button" class="b" data-a="agNeu" data-vorgang="${esc(AG_VORGABE)}">＋ Aufgabe</button>` : ''}</div>
-    ${L.length ? `<div class="sl ag" id="ag-liste">${offen.length ? kopf('Frist') : ''}${offen.map(g => `<section class="sl-gruppe" data-gruppe="${g.key}"><h3>${g.name} <small>${g.aufgaben.length}</small></h3>${zeilen(g)}</section>`).join('')}
-      ${fertig ? `<details class="sl-gruppe" id="ag-erledigt" data-gruppe="erledigt"><summary>${fertig.aufgaben.length} erledigt</summary>${kopf('Erledigt')}${zeilen(fertig)}</details>` : ''}</div>`
+    ${L.length ? `<div class="sl ag" id="ag-liste">${offen.length ? `<div class="ag-rahmen">${offen.map(g => `<section class="sl-gruppe" data-gruppe="${g.key}"><h3>${g.name} <small>${g.aufgaben.length}</small></h3>${zeilen(g)}</section>`).join('')}</div>` : ''}
+      ${fertig ? `<details class="sl-gruppe" id="ag-erledigt" data-gruppe="erledigt"><summary>${fertig.aufgaben.length} erledigt</summary>${zeilen(fertig)}</details>` : ''}</div>`
     : `<p class="leer">${filter ? (ZW.filterAnlage(filter) !== null ? 'Für diese Auswahl gibt es keine Aufgaben.' : filter === 'auftrag' ? 'Es gibt keine Aufgaben ohne Schritt.' : 'Zu diesem Schritt gibt es keine Aufgaben.') : 'Noch keine Aufgaben.'}</p>`}${antraegeHtml(au.id, 'aufgabe')}<div id="ag-korb"></div></div>`);
   papierkorbZeigen($('#ag-korb', d), au.id, 'aufgabe');
 }

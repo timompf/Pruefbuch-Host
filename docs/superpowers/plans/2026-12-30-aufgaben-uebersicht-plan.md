@@ -26,3 +26,9 @@
 ## Aufgabe 4: Abschluss
 - [x] `tests/browser_auftrag_phasen.py` an die Zeilen anpassen (gewollte Änderung), Hilfe „Aufträge, Schritte und Stand“, `AENDERUNGEN.md`, `docs/TODO.md`.
 - [x] Prüfung der Oberfläche (hell, dunkel, Handy, breite Schrift, Tastatur, Kontrast), `bash tests/alle.sh --browser`.
+
+## Nachtrag 31.12.2026: kompaktere Liste
+- [x] Test `tests/aufgaben_test.mjs`: `fristKurz(frist, heute)` → „22.12., seit 8 Tagen“, „heute“, „morgen“, „04.01., in 5 Tagen“, „15.02.2027“, überfällig über 180 Tage mit Jahr, unlesbare Frist als Text.
+- [x] Test `tests/browser_aufgaben.py`: Aufgabe am Handy höchstens 85 px (vorher bis 230), am PC höchstens 56 px, mit zweizeiligem Titel 80 px; ein Rahmen; zweite Zeile nennt Schritt und Benötigtes; Einzelheiten nennen alles vollständig; 44 px Tippfläche; kein Überlauf bei 320 px.
+- [x] Umsetzen in `aufgaben.js`, `phasenteile.js`, `app.css`.
+- [x] Hilfe, `AENDERUNGEN.md`, Prüfung der Oberfläche (hell, dunkel, PC, 390, 320 px mit großer Schrift, Tastatur, Kontrast), betroffene Tests.

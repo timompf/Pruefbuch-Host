@@ -23,6 +23,12 @@ export function fristAbstand(frist, heute) {
   if (!datumOk(frist)) return ''; const n = tageBis(frist, heute);
   return n < 0 ? `seit ${-n} ${n === -1 ? 'Tag' : 'Tagen'} überfällig` : n === 0 ? 'heute' : n === 1 ? 'morgen' : n <= 14 ? `in ${n} Tagen` : '';
 }
+/** Frist für die kompakte Zeile: „22.12., seit 8 Tagen“, „heute“, „04.01., in 5 Tagen“; weit weg mit Jahr und ohne Abstand */
+export function fristKurz(frist, heute) {
+  if (!datumOk(frist)) return String(frist || ''); const n = tageBis(frist, heute), abstand = fristAbstand(frist, heute).replace(' überfällig', '');
+  if (n === 0 || n === 1) return abstand;
+  return `${frist.slice(8)}.${frist.slice(5, 7)}.${!abstand || n < -180 ? frist.slice(0, 4) : ''}${abstand && ', ' + abstand}`;
+}
 const GRUPPEN = [['ueberfaellig', 'Überfällig'], ['bald', 'Nächste 7 Tage'], ['spaeter', 'Später'], ['ohne', 'Ohne Frist'], ['erledigt', 'Erledigt']];
 const gruppeVon = (a, heute) => { const st = aufgabeStatus(a, heute); return st !== 'offen' ? st : !datumOk(a.frist) ? 'ohne' : tageBis(a.frist, heute) <= 7 ? 'bald' : 'spaeter'; };
 /** Aufgaben nach Fälligkeit gliedern (30.12.2026) → [{ key, name, aufgaben }] ohne leere Gruppen; je Gruppe nach Frist und Titel, zuletzt Erledigtes zuerst */
