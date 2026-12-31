@@ -39,7 +39,7 @@ A.ahFilterDlg = async () => {
   const S = ANS.S, werte = k => [...new Set(ANS.Z.map(z => z[k]).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'de', { numeric: true }));
   const wahl = (k, name) => { const W = werte(k); return W.length > 1 || S[k] ? `<label class="feld"><span>${name}</span><select data-ahf="${k}"><option value="">alle</option>${W.map(w => `<option${S[k] === w ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select></label>` : ''; };
   const haken = (k, name, da) => da || S[k] ? `<label class="check breit"><input type="checkbox" data-ahf="${k}"${S[k] ? ' checked' : ''}> ${name}</label>` : '', alt = ANS.Z.filter(z => z.alt).length;
-  const r = await dialog('Filter', `<div class="raster"><label class="feld ah-sort-dlg"><span>Sortieren</span><select data-ahf="sort">${sortOptionen()}</select></label>${wahl('wo', WO())}${wahl('ort', 'Anlage')}${wahl('von', 'Hochgeladen von')}
+  const r = await dialog('Filter', `<div class="raster" data-ohneopt><label class="feld ah-sort-dlg"><span>Sortieren</span><select data-ahf="sort">${sortOptionen()}</select></label>${wahl('wo', WO())}${wahl('ort', 'Anlage')}${wahl('von', 'Hochgeladen von')}
     <label class="feld"><span>Hochgeladen ab</span><input type="date" data-ahf="ab" value="${esc(S.ab || '')}"></label><label class="feld"><span>Hochgeladen bis</span><input type="date" data-ahf="bis" value="${esc(S.bis || '')}"></label>
     ${haken('offen', 'nur nicht Ausgewertetes', ANS.Z.some(z => z.offen))}${haken('alte', `ältere Fassungen zeigen (${alt})`, alt)}</div>`, { okText: 'Anwenden',
     knoepfe: '<button type="button" class="b" data-ahf-leer>Zurücksetzen</button><button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Anwenden</button>',
@@ -100,7 +100,7 @@ function menue(z, nur = false) {
 }
 /** Lässt sich herunterladen: Datei, Plan (Seitenbilder), Dokument mit PDF */
 const ladbar = z => z.quelle === 'datei' || (z.quelle === 'plan' ? (z.s.seiten || []).length > 0 : !!z.s.pdf);
-const haken = z => `<label class="ah-haken"${ladbar(z) ? '' : ' title="Noch keine PDF: erst fertigstellen"'}><input type="checkbox" data-c="ahHaken" data-id="${esc(z.id)}"${ANS.wahl.has(z.id) ? ' checked' : ''}${ladbar(z) ? '' : ' disabled'} aria-label="${esc(z.name)} auswählen${ladbar(z) ? '' : ' (noch keine PDF)'}"></label>`;
+const haken = z => `<label class="ah-haken"${ladbar(z) ? '' : ' title="Noch keine PDF: erst fertigstellen"'}><input type="checkbox" id="ahw-${esc(z.id)}" data-c="ahHaken" data-id="${esc(z.id)}"${ANS.wahl.has(z.id) ? ' checked' : ''}${ladbar(z) ? '' : ' disabled'} aria-label="${esc(z.name)} auswählen${ladbar(z) ? '' : ' (noch keine PDF)'}"></label>`;
 function kachel(z, W, nur) {
   const w = ANS.wahl && !nur, t = [z.wo !== AD.OHNE_SCHRITT && z.wo, z.ort, de(String(z.warte ? '' : z.zeit).slice(0, 10))].filter(Boolean).join(' · ');
   return `<li class="ah-foto${z.alt ? ' alt' : ''}" data-datei="${esc(z.id)}">${w ? haken(z) : ''}<button type="button" class="ah-bild" data-a="${w ? 'ahBildHaken' : 'dokOeffnen'}" ${daten(z)} aria-label="Foto ${esc(z.name)} ${w ? 'auswählen' : 'öffnen'}"${w ? ' tabindex="-1"' : ''}><img alt="" data-bild="${esc(z.id)}"></button>
@@ -108,7 +108,7 @@ function kachel(z, W, nur) {
 }
 function zeile(z, W, nur) {
   const w = ANS.wahl && !nur, M = marken(z);
-  return `<li class="ah-zeile${w ? ' wahl' : ''}${z.alt ? ' alt' : ''}" data-datei="${esc(z.id)}">${w ? haken(z) : `<span class="ah-typ" aria-hidden="true">${esc(AH.kachelText(z))}</span>`}<div class="ah-text">${link(z, W)}<small class="mut">${AH.hervorheben(angaben(z), W)}${z.notiz ? `<br>${AH.hervorheben(z.notiz, W)}` : ''}${z.versand ? `<br>versendet ${de(z.versand.zeit)} an ${esc(z.versand.an)}` : ''}</small>${LO.antragMarke(z.id)}</div>
+  return `<li class="ah-zeile${w ? ' wahl' : ''}${z.alt ? ' alt' : ''}" data-datei="${esc(z.id)}">${w ? haken(z) : `<span class="ah-typ" aria-hidden="true">${esc(AH.kachelText(z))}</span>`}<div class="ah-text">${w ? `<label class="ah-name" for="ahw-${esc(z.id)}">${AH.hervorheben(z.name, W)}</label>` : link(z, W)}<small class="mut">${AH.hervorheben(angaben(z), W)}${z.notiz ? `<br>${AH.hervorheben(z.notiz, W)}` : ''}${z.versand ? `<br>versendet ${de(z.versand.zeit)} an ${esc(z.versand.an)}` : ''}</small>${LO.antragMarke(z.id)}</div>
     <span class="ah-marke">${M}</span>${w ? '' : haupt(z, 'b') + menue(z, nur)}</li>`;
 }
 /** Vorschaubilder erst laden, wenn sie in Sicht kommen */

@@ -13,7 +13,7 @@ const nameVon = p => PH.listenName(p);
 const anlagenVon = K => K.au ? F.auftragAnlagen(K.au).map(hol).filter(Boolean) : [K.a];
 
 // ---------------------------------------------------------------- Zuordnung: Anlage und Schritt
-const ANGABEN = [['titel', 'Titel', 'text', { max: 200, platz: 'sonst der Dateiname' }], ['rev', 'Index', 'text', { max: 40, platz: 'z. B. C' }], ['datum', 'Stand vom', 'datum'], ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 300 }]];
+const ANGABEN = [['titel', 'Titel', 'text', { max: 200, platz: 'sonst der Dateiname' }], ['rev', 'Index', 'text', { max: 40, platz: 'z. B. C', optional: true }], ['datum', 'Stand vom', 'datum', { optional: true }], ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 300 }]];
 const gefuellt = x => Object.fromEntries(Object.entries(x).filter(([, v]) => v));
 const metaVon = x => Object.keys(x).length ? x : null;
 const istPdf = f => /pdf$/i.test(f.type || f.name);
@@ -139,7 +139,7 @@ export async function fassungDialog(K, f) {
   const kaputt = await keinePdf([n]); if (kaputt.length) { toast(keinePdfText(kaputt), 'fehler'); return false; }
   const lauf = K.au && !F.auftragFertig(K.au), name = f.meta?.titel || f.name, fremd = lauf && F.loeschOrt(f).auftrag?.id !== K.au.id; let D = null; const klein = kleinBlock(() => $('#ah-klein', D));
   const ok = await dialog('Neue Fassung', `<p>„${esc(n.name)}“ (${groesse(n.size)}) ersetzt „${esc(name)}“. Die bisherige Fassung bleibt erhalten${fremd ? ' und gilt an der Anlage, bis dieser Auftrag abgeschlossen ist' : ''}.</p>
-    <div class="raster">${felder([['titel', 'Titel', 'text', { max: 200 }], ['rev', 'Index', 'text', { max: 40, platz: 'z. B. D' }], ['datum', 'Stand vom', 'datum'], ['notiz', 'Was hat sich geändert?', 'textlang', { zeilen: 2, max: 300 }]], { titel: f.meta?.titel || '', datum: heute() })}</div><div id="ah-klein"></div>`, {
+    <div class="raster">${felder([['titel', 'Titel', 'text', { max: 200 }], ['rev', 'Index', 'text', { max: 40, platz: 'z. B. D', optional: true }], ['datum', 'Stand vom', 'datum', { optional: true }], ['notiz', 'Was hat sich geändert?', 'textlang', { zeilen: 2, max: 300, optional: true }]], { titel: f.meta?.titel || '', datum: heute() })}</div><div id="ah-klein"></div>`, {
     okText: 'Hochladen', beiOk: d => ({ ...gefuellt(lesen(d)), ...(klein.wert() ? { klein: true } : {}) }) }, d => { D = d; klein.zeigen([n]); });
   if (!ok) return false;
   const bezug = !K.au ? '' : fremd ? 'auftrag:' + K.au.id : f.bezug;

@@ -78,6 +78,7 @@ try:
         # ---- Auswählen und als ZIP herunterladen
         pg.click('[data-a="ahWahl"]'); L.pruefe(pg.locator('[data-a="ahZip"]').is_disabled() and pg.locator('#ah-liste [data-c="ahHaken"]:disabled').count() == 1, "ohne Auswahl gesperrt; Dokument ohne PDF nicht wählbar")
         pg.click('[data-a="ahAlle"]'); expect(pg.locator("#ah-wahlzahl")).to_have_text("7 ausgewählt"); bild(pg, "6-auswaehlen-pc")
+        hk = pg.locator("#ah-liste .ah-zeile", has_text="Laufkarten Halle").locator("input"); pg.click("#ah-liste .ah-name:has-text('Laufkarten Halle')"); L.pruefe(not hk.is_checked() and pg.locator("dialog[open]").count() == 0, "beim Auswählen setzt der Name den Haken, statt zu öffnen"); pg.click("#ah-liste .ah-name:has-text('Laufkarten Halle')"); expect(hk).to_be_checked()
         with pg.expect_download() as dl: pg.click('[data-a="ahZip"]')
         z = zipfile.ZipFile(dl.value.path()); L.pruefe(z.testzip() is None and len(z.namelist()) == 7 and "Übersichtsplan Werk.pdf" in z.namelist() and dl.value.suggested_filename.endswith(".zip"), "ZIP mit allen gewählten Dateien", (dl.value.suggested_filename, z.namelist())); pg.click('[data-a="ahWahl"]')
         # ---- Pläne: im Auftrag hochgeladen, an der Anlage erst danach
@@ -111,6 +112,7 @@ try:
             hin(pg); expect(pg.locator("#ah-liste .ah-zeile").first).to_be_visible(); pg.wait_for_timeout(300)
             L.pruefe(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Handy: %s passt in die Breite" % n)
             klein = pg.evaluate("[...document.querySelectorAll('#au-anhaenge :is(button,summary,input,select,a.b)')].filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).map(e => e.outerHTML.slice(0, 120))"); L.pruefe(not klein, "Handy: Tippflächen 44 px (%s)" % n, klein); bild(pg, "10-%s-handy" % n)
+        T = pg.evaluate("() => [...document.querySelectorAll('#ah-liste .ah-zeile')].map(l => { const r = l.getBoundingClientRect(); l.scrollIntoView({ block: 'center' }); const q = l.getBoundingClientRect(), e = document.elementFromPoint(q.left + 20, q.top + q.height / 2); return [Math.round(r.height), !!e?.closest('.ah-text > a')]; })"); L.pruefe(T and all(h >= 44 and a for h, a in T), "Handy: die ganze Zeile öffnet den Anhang", T)
         z = zeile(pg, "Übersichtsplan Werk"); z.locator("summary").click(); L.pruefe(z.locator('.mehr-liste [data-a="ahAuswerten"]').is_visible(), "Handy: „Auswerten“ steht im Menü"); bild(pg, "11-menue-handy")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
