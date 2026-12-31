@@ -1,6 +1,6 @@
 // BMA Servicebuch – Schritt „Abschluss“ eines Auftrags (Auftragskette Stufe 1, Entwurf 18.12.2026, Abschnitt 4):
 // Prüfliste, „Fertig melden“ (Techniker, geführtes Fenster), „Zurückgeben“ und „Auftrag abschließen“ (Büro), Revision der Dokumentation nach der Abnahme.
-import { A, UI, esc, escz, de, heute, jetztIso, dialog, frage, hinweis, toast, optMarke } from './kern.js';
+import { A, UI, esc, escz, de, heute, jetztIso, dialog, frage, hinweis, toast, optMarke, mehrzahl } from './kern.js';
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
@@ -87,7 +87,9 @@ A.auStatusWeiter = async el => { const L = F.listen().auftragstatus, i = L.index
 A.abAbschliessen = async el => {
   const id = el.dataset.au, { au, L } = await daten(id), offen = L.filter(x => !x.ok), letzter = F.listen().auftragstatus.at(-1), N = offen.filter(x => x.sperrt);
   if (N.length) { await hinweis('Noch nicht abschließbar', `<p>${SPERRE(N)}</p><ul>${N.map(x => `<li><b>${esc(x.titel)}</b> (${esc(x.zusatz)})</li>`).join('')}</ul><p>Neu erstellen: <a href="#/auftrag/${esc(id)}/schritt-abschluss" data-zu>Schritt „Abschluss“</a></p>`); return; }
-  if (!await frage('Auftrag abschließen', [['vorher', 'Noch offen', zeilenListe(offen.map(x => x.text), 8)], ['ok', 'Neuer Stand', `„${letzter}“`, au.nummer && `Auftrag ${au.nummer}`]], 'Abschließen')) return;
+  const A_ = await Promise.race([(await import('./anhangdaten.js')).uebergang(au).catch(() => null), new Promise(r => setTimeout(r, 3000, null))]), nA = A_ && A_.geht + A_.bleibt;
+  if (!await frage('Auftrag abschließen', [['vorher', 'Noch offen', zeilenListe(offen.map(x => x.text), 8)], ['ok', 'Neuer Stand', `„${letzter}“`, au.nummer && `Auftrag ${au.nummer}`],
+    ...(au.intern || A_ && !nA ? [] : A_ ? [['ok', 'Zur Anlage', A_.geht ? mehrzahl(A_.geht, 'Anhang', 'Anhänge') : 'keine Anhänge', A_.bleibt && `${A_.bleibt} ${A_.bleibt === 1 ? 'bleibt' : 'bleiben'} im Auftrag`]] : [['ok', 'Zur Anlage', 'die Anhänge dieses Auftrags']])], 'Abschließen')) return;
   speichere('auftrag', id, { status: letzter, verlauf: [...(au.verlauf || []), { stand: letzter, zeit: jetztIso(), von: S.benutzer?.name || '' }], ...V.offeneSchliessen(hol(id), new Date().toTimeString().slice(0, 5)), pausiert: false });
   VO.termineErledigen('auftrag', id);
   UI.neuZeichnen();
