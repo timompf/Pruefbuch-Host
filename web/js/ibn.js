@@ -444,7 +444,8 @@ function sanft() {
   if (!s || s.liste === 'schall') return UI.neuZeichnen();
   const t = document.createElement('section'); abschnitt(t, p, a, s);
   const Z0 = $$('.ibzeile', c), Z1 = $$('.ibzeile', t), R0 = $$('.netzrechnung', c), R1 = $$('.netzrechnung', t), ae = document.activeElement;
-  if (Z0.length !== Z1.length || R0.length !== R1.length) return UI.neuZeichnen();
+  const U = '[data-a="iaUmfang"]';   // „Zurück in den Bestand“ gibt es nur, solange nichts beantwortet ist
+  if (Z0.length !== Z1.length || R0.length !== R1.length || $$(U, c).length !== $$(U, t).length) return UI.neuZeichnen();
   Z0.forEach((z, i) => {
     const n = Z1[i]; if (z.outerHTML === n.outerHTML) return;
     if (!z.contains(ae)) { z.replaceWith(n); return; }

@@ -2,7 +2,7 @@
 Aufruf: python tests/browser_ibn_umfang.py"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, ibn_starten, sync_playwright, ibn_zu, speichere, ok
+from ibn_helfer import Lauf, aufbauen, browser, hol, ibn_starten, sync_playwright, ibn_zu, ruhe, speichere, ok
 
 L = Lauf("IBN-Umfang")
 U = aufbauen({"netz": [{"id": "n1", "ort": "BMZ", "ah": "12", "anz": "2"}, {"id": "n2", "ort": "Unterzentrale", "ah": "12", "anz": "2"}],
@@ -23,7 +23,9 @@ try:
         pg.click('%s [data-a="iaUmfang"]' % BLOCK); pg.wait_for_function("s => document.querySelectorAll(s).length === 1", arg=BLOCK); L.pruefe(offen() == n0, "zurück in den Bestand")
         ibn_zu(pg, "energie"); pg.wait_for_selector("#ib-bestand-netz[open]"); L.pruefe(pg.locator(BLOCK).count() == 0 and "Nichts Neues" in pg.inner_text("#iinhalt"), "ohne neues Netzteil ist der Bestand gleich offen")
         pg.click('#ib-bestand-netz > button'); pg.wait_for_function("s => document.querySelectorAll(s).length === 2", arg=BLOCK); L.gut("Alle holen")
-        pg.locator(BLOCK).first.locator('[data-a="ibOk"][data-e="OK"]').first.click(); pg.reload(); pg.wait_for_selector(BLOCK)
+        n = pg.evaluate("s => { document.querySelector(s + ' [data-a=\"ibOk\"][data-e=\"OK\"]').click(); return document.querySelector(s).querySelectorAll('[data-a=\"iaUmfang\"]').length; }", BLOCK)
+        L.pruefe(n == 0, "nach der ersten Antwort verschwindet „Zurück in den Bestand“ sofort, auch ohne Verbindung", n); ruhe(pg)
+        pg.reload(); pg.wait_for_selector(BLOCK)   # erst nach ruhe(): ein Neuladen mitten im Speichern bricht das Schreiben auf langsamen Rechnern ab
         L.pruefe(pg.locator(BLOCK).first.locator('[data-a="iaUmfang"]').count() == 0 and pg.locator(BLOCK).nth(1).locator('[data-a="iaUmfang"]').count() == 1, "beantwortet: kein Weg zurück in den Bestand")
         pg.locator(BLOCK).nth(1).locator('[data-a="iaUmfang"]').click(); pg.wait_for_function("s => document.querySelectorAll(s).length === 1", arg=BLOCK)
         # Übersicht in „Anlagendaten erfassen“
