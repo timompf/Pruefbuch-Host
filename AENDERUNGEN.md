@@ -77,6 +77,15 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Behoben – Melderalter:** Im Vorgang ging das Melderalter aus der Datei verloren; neue Melder bekamen das Datum des Abschlusses. Jetzt gilt die Angabe der Datei (`web/js/entwurf.js`).
 - Tests: `tests/neuerkennung_test.mjs`, `tests/ibnumfang_test.mjs`, `tests/browser_ibn_umfang.py`, `tests/browser_ibn_import.py`.
 
+## Unveröffentlicht
+
+- **Aufgaben im Auftrag übersichtlicher:** Statt einer Tabelle mit acht Spalten gibt es Gruppen nach Fälligkeit (Überfällig, Nächste 7 Tage, Später, Ohne Frist), Erledigtes steht eingeklappt am Ende. Alle offenen Aufgaben stehen in einem Rahmen, jede mit Haken, Titel und einer zweiten Zeile für Schritt und Benötigtes; die Frist („in 5 Tagen“, „seit 8 Tagen überfällig“) steht am PC rechts, am Handy vor dem Schritt. Ein Klick zeigt alle Angaben. Am Handy ist eine Aufgabe 52 bis 75 statt bis zu 155 Pixel hoch. Bei mehreren Anlagen nennen Aufgaben ohne Schritt ihre Anlage oder „ganzer Auftrag“ (`web/js/phasenteile.js`, `web/js/aufgaben.js`, `web/js/eintragsliste.js`, `web/app.css`).
+- **Fenster „Aufgabe“ geordnet:** „＋ Neuer Termin“ steht neben dem Termin, Position und Menge stehen in einer Zeile.
+- **Aufgaben löschen:** „Löschen“ steht in den Einzelheiten der Aufgabe. Es gelten dieselben Regeln wie bei Anhängen und Dokumenten: eigene selbst, fremde auf Antrag, nach dem Abschluss keine; der Papierkorb steht unter der Liste. Bei Aufgaben von vor diesem Stand ist nicht bekannt, wer sie angelegt hat, sie gelten als fremd (`server.py`, `web/js/loeschen.js`, `web/js/phasenteile.js`).
+- **Behoben – Speicher auf dem Gerät:** Nach „Jetzt aufräumen“ zeigte die Seite manchmal weiter den alten Stand (`web/js/speicherui.js`).
+- **Behoben – Aufgaben am Handy:** Der Name des Schritts brach Buchstabe für Buchstabe um, eine Aufgabe war über 500 Pixel hoch.
+- Tests: `tests/browser_aufgaben.py`, `tests/aufgaben_test.mjs`, `tests/server_test_loeschen.py`, `tests/browser_loeschen.py`.
+
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.

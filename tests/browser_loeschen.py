@@ -50,8 +50,17 @@ try:
         tom.keyboard.press("Escape"); L.pruefe("Lieferschein.pdf" in (tom.evaluate("document.activeElement.getAttribute('aria-label')") or ""), "abgebrochen: Fokus wieder auf „⋯“"); menue(z); z.locator('[data-a="loWeg"]').click(); ok(tom); expect(z).to_have_count(0)
         expect(tom.locator("#lo-papierkorb summary")).to_contain_text("1"); tom.click("#lo-papierkorb summary"); t = tom.inner_text("#lo-papierkorb"); L.pruefe("Lieferschein.pdf" in t and "von Tom Tech" in t and "ins Archiv am" in t, "Papierkorb: was, wer, bis wann", t)
         tom.click('[data-a="loZurueck"]'); expect(zeile(tom, "Lieferschein.pdf")).to_be_visible(); expect(tom.locator("#lo-papierkorb")).to_have_count(0); L.gut("wiederhergestellt, leerer Papierkorb verschwindet")
+        # ---- Aufgaben: eigene löschen, fremde beantragen, Projektleiter entscheidet auf der Seite „Aufgaben“
+        U.sync(H, A, E("ag1", "aufgabe", auftrag="au1", anlage="a1", vorgang="", titel="Gerüst bestellen", material=[], erledigt=False)); U.sync(H, U.tok["tom"], E("ag2", "aufgabe", auftrag="au1", anlage="a1", vorgang="", titel="Akku tauschen", material=[], erledigt=False))
+        ag = lambda g, i: g.locator('#ag-liste .sl-zeile[data-id="%s"]' % i); auf(tom, "aufgaben"); expect(ag(tom, "ag1")).to_be_visible()
+        for i in ("ag1", "ag2"): ag(tom, i).locator(".sl-kopf").click()
+        L.pruefe(ag(tom, "ag2").locator('[data-a="agWeg"]').count() == 1 and ag(tom, "ag1").locator('[data-a="agWeg"]').count() == 0, "Aufgabe: eigene löschen, fremde nicht")
+        ag(tom, "ag1").locator('[data-a="loAntrag"]').click(); L.pruefe("Ada Admin" in tom.inner_text(D), "Antrag nennt, wer entscheidet"); ok(tom); expect(ag(tom, "ag1")).to_contain_text("Löschung beantragt"); expect(tom.locator("#ph-aufgaben #lo-antraege")).to_contain_text("Gerüst bestellen"); bild(tom, "aufgabe-antrag-pc")
+        tom.evaluate(SYNC); tom.wait_for_timeout(500); auf(pl, "aufgaben"); pl.click('#ph-aufgaben [data-a="loAnnehmen"]'); ok(pl); expect(ag(pl, "ag1")).to_have_count(0); expect(pl.locator("#ag-korb summary")).to_contain_text("1"); L.gut("Projektleiter löscht auf Antrag")
+        auf(tom, "aufgaben"); expect(ag(tom, "ag1")).to_have_count(0); L.pruefe(tom.locator("#lo-antraege").count() == 0, "Antrag erledigt")
+        pl.click("#ag-korb summary"); pl.click('#ag-korb [data-a="loZurueck"]'); expect(ag(pl, "ag1")).to_have_count(1); pl.evaluate("Promise.all(['ag1','ag2'].map(i => import('./js/speicher.js').then(m => m.loesche(i))))"); pl.evaluate(SYNC); pl.wait_for_timeout(500)
         # ---- Techniker: fremdes nur beantragen; Projektleiter entscheidet
-        z = zeile(tom, "Datenblatt.pdf"); M = menue(z); L.pruefe("Löschung beantragen" in M and "Löschen" not in M, "fremder Anhang: „Löschung beantragen“", M)
+        auf(tom); z = zeile(tom, "Datenblatt.pdf"); M = menue(z); L.pruefe("Löschung beantragen" in M and "Löschen" not in M, "fremder Anhang: „Löschung beantragen“", M)
         z.locator('[data-a="loAntrag"]').click(); L.pruefe("Ada Admin" in tom.inner_text(D), "Dialog nennt, wer entscheidet"); tom.fill("#lo-grund", "Falscher Melder"); bild(tom, "3-beantragen-pc"); ok(tom)
         expect(zeile(tom, "Datenblatt.pdf")).to_contain_text("Löschung beantragt"); expect(tom.locator("#lo-antraege")).to_contain_text("Falscher Melder"); bild(tom, "4-antrag-techniker-pc")
         z = zeile(tom, "Datenblatt.pdf"); L.pruefe("Löschantrag zurückziehen" in menue(z), "zurückziehen im Menü"); tom.evaluate(SYNC); tom.wait_for_timeout(500)

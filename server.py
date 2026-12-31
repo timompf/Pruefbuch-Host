@@ -1463,7 +1463,8 @@ def auftrag_zustaendig(d, ich, aid, nur_vorgaenge=False, ausser=None):
 
 
 # ---------------------------------------------------------------- Löschen im laufenden Auftrag, Papierkorb (30.12.2026, Regeln in lib/loeschen.py)
-ZU_TEXT = "Der Auftrag ist abgeschlossen. Anhänge und Dokumente lassen sich nicht mehr löschen."
+ZU_TEXT = "Der Auftrag ist abgeschlossen. Anhänge, Dokumente und Aufgaben lassen sich nicht mehr löschen."
+LOE_SAETZE = ("dokument", "aufgabe")      # Datensätze mit den Löschregeln des laufenden Auftrags; Dateien stehen in einer eigenen Tabelle
 
 
 def _satz(d, rid):
@@ -1493,7 +1494,7 @@ def foto_frei(ich, r):
 
 
 def loesch_urteil(d, ich, art, x, antrag=None):
-    """Was darf das Konto mit dieser Datei (art „datei“) bzw. diesem Dokument? → 'loeschen' | 'antrag' | 'zu' | ''."""
+    """Was darf das Konto mit dieser Datei (art „datei“), diesem Dokument bzw. dieser Aufgabe? → 'loeschen' | 'antrag' | 'zu' | ''."""
     st, ort = loesch_stand(d, x)
     dok = art == "dokument"
     eigen = x.get("von") == ich["name"] or (dok and x.get("ersteller") == ich["name"])
@@ -1501,7 +1502,7 @@ def loesch_urteil(d, ich, art, x, antrag=None):
         antrag = st == "laufend" and eigen and bool(antraege_offen(d, x["id"]))
     return LOE.urteil(stand=st, stufe=STUFE.get(ich["rolle"], 0), recht=anhaenge_recht(ich, dok), eigen=eigen, antrag=antrag,
                       pl=bool(st == "laufend" and ort[0] and _namen(ort[0].get("projektleiter")) & meine_namen(d, ich)),
-                      alt=darf_dok(ich, "dok_loeschen") if dok else darf_verw(ich, "dateien") or foto_frei(ich, x))
+                      alt=art == "aufgabe" or (darf_dok(ich, "dok_loeschen") if dok else darf_verw(ich, "dateien") or foto_frei(ich, x)))
 
 
 def antraege_offen(d, ziel=None, auftrag=None):
@@ -1534,9 +1535,9 @@ def loeschantrag_pruefen(d, ich, row, felder, weg):
         if alt.get("status") != "offen" or not felder:
             return {}            # inzwischen entschieden: nichts mehr zu ändern
     x = dict(alt, **felder)
-    if x.get("ziel_art") not in ("datei", "dokument") or not isinstance(x.get("ziel"), str) or not ID_OK.match(x["ziel"]):
+    if x.get("ziel_art") not in ("datei",) + LOE_SAETZE or not isinstance(x.get("ziel"), str) or not ID_OK.match(x["ziel"]):
         raise Fehler(400, "Löschantrag ohne gültiges Ziel.")
-    z = d.execute("SELECT * FROM dateien WHERE id=? AND weg=0", (x["ziel"],)).fetchone() if x["ziel_art"] == "datei" else d.execute("SELECT * FROM daten WHERE id=? AND art='dokument' AND weg=0", (x["ziel"],)).fetchone()
+    z = d.execute("SELECT * FROM dateien WHERE id=? AND weg=0", (x["ziel"],)).fetchone() if x["ziel_art"] == "datei" else d.execute("SELECT * FROM daten WHERE id=? AND art=? AND weg=0", (x["ziel"], x["ziel_art"])).fetchone()
     if z:
         z = dict(z) if x["ziel_art"] == "datei" else dict(_json(z["d"], {}), id=z["id"], anlage=z["anlage"])
         V = sicht(d, ich)
@@ -1557,7 +1558,7 @@ def loeschantrag_pruefen(d, ich, row, felder, weg):
         return {"status": "zurueckgezogen", "erledigt": jetzt()}
     if x["status"] == "abgelehnt" and (not z or loesch_urteil(d, ich, x["ziel_art"], z, antrag=True) == "loeschen"):
         return {"status": "abgelehnt", "durch": ich["name"], "erledigt": jetzt(), "antwort": str(x.get("antwort") or "")[:500]}
-    raise Fehler(403, "Über diesen Antrag entscheidet der Projektleiter oder wer den Anhang hochgeladen hat.")
+    raise Fehler(403, "Über diesen Antrag entscheidet der Projektleiter oder wer den Eintrag hochgeladen bzw. angelegt hat.")
 
 
 def nach_dokument_weg(d, ich, x, wer):
@@ -1622,7 +1623,7 @@ def papierkorb_liste(d, ich, auftrag=""):
         except ValueError:
             bis = ""
         L.append({"art": art, "id": x["id"], "name": name, "kat": kat, "anlage": x.get("anlage") or "", "auftrag": (au or {}).get("id", ""), "nummer": (au or {}).get("nummer", ""), "am": am, "von": von, "bis": bis,
-                  "darf": zurueck_darf(d, ich, art, x, von) if art in ("datei", "dokument") else satz_zurueck_darf(ich, art), "artname": AR.ART_NAMEN.get(art, art), "frei": AR.klasse(art, x) == "andere"})
+                  "darf": zurueck_darf(d, ich, art, x, von) if art in ("datei",) + LOE_SAETZE else satz_zurueck_darf(ich, art), "artname": AR.ART_NAMEN.get(art, art), "frei": AR.klasse(art, x) == "andere"})
     for r in d.execute("SELECT * FROM dateien WHERE weg=1 AND weg_am IS NOT NULL"):
         b = str(r["bezug"] or "")
         if sichtbar(r["anlage"]) and not b.startswith("vorlage:") and not (b.startswith("dokument:") and b[9:] in weg_dok):
@@ -1632,8 +1633,13 @@ def papierkorb_liste(d, ich, auftrag=""):
         g = x.get("geloescht") or {}
         if x and sichtbar(r["anlage"]):
             dazu("dokument", dict(x, id=r["id"], anlage=r["anlage"]), x.get("titel") or "Dokument", x.get("art") or "", g.get("von") or r["von"] or "", str(g.get("zeit") or r["zeit"] or ""))
+    for r in d.execute("SELECT * FROM daten WHERE art='aufgabe' AND weg=1 AND d<>'{}'"):
+        if sichtbar(r["anlage"]):
+            x = _json(r["d"], {})
+            g = x.get("geloescht") or {}
+            dazu("aufgabe", dict(x, id=r["id"], anlage=r["anlage"]), x.get("titel") or "Aufgabe", "", g.get("von") or r["von"] or "", str(g.get("zeit") or r["zeit"] or ""))
     if not auftrag and not cfg.get("geraet"):
-        for r in d.execute("SELECT * FROM daten WHERE weg=1 AND d<>'{}' AND art NOT IN ('dokument','einstellung','eigennotiz','loeschantrag')"):
+        for r in d.execute("SELECT * FROM daten WHERE weg=1 AND d<>'{}' AND art NOT IN ('dokument','aufgabe','einstellung','eigennotiz','loeschantrag')"):
             if V is None or (r["anlage"] and r["anlage"] in V):
                 x = _json(r["d"], {})
                 dazu(r["art"], dict(x, id=r["id"], anlage=r["anlage"]), AR.titel(r["art"], x), "", r["von"] or "", str(r["zeit"] or ""))
@@ -2516,6 +2522,10 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
     felder, abgelehnt = felder_trennen(art, felder, _json(row["d"], {}) if row and art == "person" else None)
     if abgelehnt:
         aend = dict(aend, felder=felder)     # ein gekoppeltes Gerät reicht nur die übernommenen Felder weiter
+    if art == "aufgabe":
+        felder = {k: v for k, v in felder.items() if k != "geloescht" and (k != "von" or not row or umzug)}      # Ersteller und Löschvermerk setzt der Server
+        if not row and not umzug:
+            felder["von"] = ich["name"]
     if art == "aufgabe" and not weg:
         aufgabe_pruefen(d, {**(_json(row["d"], {}) if row else {}), **felder})
     if art == "objekt" and not weg and felder.get("kunde"):
@@ -2545,6 +2555,10 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             u = loesch_urteil(d, ich, "dokument", dict(_json(row["d"], {}), id=rid)) if row else ""
             if u != "loeschen":
                 raise Fehler(403, ZU_TEXT if u == "zu" else "Das Dokument hat jemand anders erstellt. Du kannst die Löschung beantragen." if u == "antrag" else "Dokumente löschen ist für dich nicht freigegeben.")
+    elif weg and art == "aufgabe" and row and not row["weg"] and stufe >= schreib:      # 30.12.2026: eigene direkt, fremde auf Antrag, nach dem Abschluss keine
+        u = loesch_urteil(d, ich, "aufgabe", dict(_json(row["d"], {}), id=rid))
+        if u != "loeschen":
+            raise Fehler(403, ZU_TEXT if u == "zu" else "Die Aufgabe hat jemand anders angelegt. Du kannst die Löschung beantragen." if u == "antrag" else "Im Auftrag löschen ist für dich nicht freigegeben.")
     elif stufe < schreib or (weg and stufe < noetig):
         raise Fehler(403, "Dafür fehlt die Berechtigung (Rolle %s)." % ich["rolle"] if stufe < 1 or (99 not in (schreib, noetig if weg else 0)) else "Dafür fehlt dir das Recht (Einstellungen › Benutzer & Rechte › Rechte).")
     if art in STAMM_RECHTE and not darf_stamm(ich, art):
@@ -2623,7 +2637,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             datum = ".".join(reversed(z.split("-"))) if z else "?"
             raise Fehler(409, "Dieser Eintrag wurde inzwischen gelöscht (am %s von %s). Deine Änderung wurde nicht übernommen; "
                               "sie ist unter Einstellungen › Abgleich › Konflikte aufgehoben." % (datum, row["von"] or "?"), {"ablegen": True, "geloescht": True})
-        if art == "dokument":
+        if art in LOE_SAETZE:
             x = _json(row["d"], {})
             if not zurueck_darf(d, ich, art, dict(x, id=rid), (x.get("geloescht") or {}).get("von") or row["von"]):
                 raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.", {"ablegen": True})
@@ -2754,7 +2768,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             nach_schluss = False
     else:
         nach_schluss = art == "auftrag" and bool(felder.get("archiv")) and not weg
-    if art == "dokument" and weg and row and not row["weg"]:
+    if art in LOE_SAETZE and weg and row and not row["weg"]:
         felder = dict(felder, geloescht={"von": ich["name"], "zeit": jetzt()})
         vom_server.add("geloescht")
     seq = naechste_seq(d)
@@ -2797,6 +2811,8 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
                   (rid, art, json.dumps(dd, ensure_ascii=False), seq, json.dumps(fv), 1 if weg else 0, anlage, wer, jetzt()))
     if art == "dokument" and weg and row and not row["weg"]:
         nach_dokument_weg(d, ich, dict(dd, id=rid), ich["name"])
+    if art == "aufgabe" and weg and row and not row["weg"]:
+        antraege_schliessen(d, "angenommen", ich["name"], ziel=rid)
     if art == "dokument" and wieder:
         for r in d.execute("SELECT * FROM dateien WHERE bezug=? AND weg=1 AND weg_am IS NOT NULL ORDER BY zeit DESC LIMIT 1", ("dokument:" + rid,)).fetchall():
             datei_zurueck(d, r)
@@ -4856,13 +4872,17 @@ class Handler(BaseHTTPRequestHandler):
             with schreib_sperre:
                 if art == "datei":
                     datei_zurueck(d, d.execute("SELECT * FROM dateien WHERE id=?", (rid,)).fetchone())
-                elif art != "dokument":
+                elif art not in LOE_SAETZE:
                     d.execute("UPDATE daten SET weg=0, v=?, von=?, zeit=? WHERE id=? AND weg=1 AND d<>'{}'", (naechste_seq(d), ich["name"], jetzt(), rid))
                 else:
                     r = d.execute("SELECT * FROM daten WHERE id=?", (rid,)).fetchone()
+                    alt = _json(r["d"], {})
+                    felder = {"titel": alt.get("titel") or ""}
+                    if art == "aufgabe" and alt.get("vorgang") and not d.execute("SELECT 1 FROM daten WHERE id=? AND weg=0", (alt["vorgang"],)).fetchone():
+                        felder["vorgang"] = ""          # Schritt inzwischen gelöscht: die Aufgabe kommt ohne Schritt zurück
                     d.execute("BEGIN IMMEDIATE")
                     try:
-                        zusammenfuehren(d, ich["name"], {"id": rid, "art": art, "basis": r["v"], "felder": {"titel": _json(r["d"], {}).get("titel") or ""}, "wiederherstellen": True}, ich)
+                        zusammenfuehren(d, ich["name"], {"id": rid, "art": art, "basis": r["v"], "felder": felder, "wiederherstellen": True}, ich)
                         d.execute("COMMIT")
                     except Exception:
                         d.execute("ROLLBACK")

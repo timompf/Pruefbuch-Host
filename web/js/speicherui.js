@@ -25,7 +25,9 @@ let ST = null;
 const kontoFeld = () => 'b_' + S.benutzer?.id, kontoRegel = () => (hol('geraetespeicher') || {})[kontoFeld()] || null;
 /** Läuft schon ein Abgleich, kehrt abgleich() sofort zurück: erst abwarten, dann die eben gemachte Änderung senden */
 export async function senden() { for (let i = 0; i < 50 && S.laeuft; i++) await new Promise(r => setTimeout(r, 100)); await abgleich().catch(() => {}); }
-const post = daten => api('geraet/speicher', { methode: 'POST', daten });
+// Nacheinander: Überholte eine Antwort die andere, stünde nach dem Aufräumen wieder der alte Stand da (30.12.2026)
+let letzte = Promise.resolve();
+const post = daten => { const p = letzte.then(() => api('geraet/speicher', { methode: 'POST', daten })); letzte = p.catch(() => {}); return p; };
 export const speicherHtml = gd => gd?.gekoppelt ? `<section id="gs"><h3>Speicher auf diesem Gerät</h3><div id="gs-inhalt"><p class="mut">Lade …</p></div></section>` : '';
 export async function speicherZeigen() {
   const z = $('#gs-inhalt'); if (!z) return;

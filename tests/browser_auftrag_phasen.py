@@ -119,7 +119,7 @@ try:
             warte(pg, "document.querySelector('#ag-liste') && document.querySelector('#ag-liste').innerText.includes('Melder MG 3')")
             ag = [x for x in liste(pg, "aufgabe") if x.get("titel") == "Melder MG 3 setzen"]
             L.pruefe(len(ag) == 1 and ag[0]["vorgang"] == "e92" and ag[0]["auftrag"] == "au9" and ag[0]["termin"] == "t91" and ag[0]["material"] == [{"pos": "p1", "menge": 4}] and ag[0]["anlage"] == "a1", "Aufgabe der Phase mit Frist, Termin, Material", ag)
-            z = pg.locator('#ag-liste tr', has_text="Melder MG 3")
+            z = pg.locator('#ag-liste .sl-zeile', has_text="Melder MG 3"); z.locator(".sl-kopf").click()   # 30.12.2026: Zeile statt Tabelle, Termin in den Einzelheiten
             L.pruefe("überfällig" in z.inner_text() and "Rauchmelder: 4" in z.inner_text() and "05.12.2026" in z.inner_text(), "Liste: überfällig, Material, Termin", z.inner_text())
             pg.goto(U.host + "/#/auftrag/au9/phase-e92/ueberblick"); pg.wait_for_selector("#ph-naechstes")
             L.pruefe("Melder MG 3" in pg.inner_text("#ph-naechstes") and pg.locator('#ph-kennzahlen [data-k="ueberfaellig"] b').inner_text() == "1", "Überblick: offene und überfällige Aufgabe", pg.inner_text("#ph-kennzahlen"))

@@ -259,7 +259,7 @@ function auftragAbschnitt(c, au, P, reiter, f) {
   const d = $('#au-abschnitt', c);
   if (reiter === 'zeiten') { d.innerHTML = zeitenFuer('auftrag', au.id, false, { phasen: PN, filter: f }); AB.auftragAbschnitt(d, au.id, [0, 3], { filter: f, phasen: PN }); }
   else if (reiter === 'material') AB.auftragAbschnitt(d, au.id, [1, 2], { filter: f, phasen: PN });
-  else if (reiter === 'aufgaben') PT.aufgabenListe(d, au, null, F.darf(1), f);
+  else if (reiter === 'aufgaben') PT.aufgabenListe(d, au, F.darf(1), f);
   else if (reiter === 'bericht') {
     const L = berichteVon(au, P).filter(x => ZW.passt(f, { ...x.eintrag, vorgang: x.quelle === 'auftrag' ? '' : x.quelle }, vg => hol(vg)?.anlage || ''));
     d.innerHTML = `<div class="karte" id="au-bericht"><div class="titelzeile"><h3>Einträge <small class="mut">${L.length}</small></h3>${ed ? `<button class="b klein" data-a="auBerichtNeu" data-au="${esc(au.id)}" data-phase="${esc(f && f !== 'auftrag' && fa === null ? f : '')}" data-anlage="${esc(fa || '')}">＋ Eintrag</button>` : ''}</div>
