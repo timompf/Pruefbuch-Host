@@ -3,6 +3,11 @@
 Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste Version oben.
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
+## Unveröffentlicht
+
+### Auftrag
+- **„Je Anlage“ übersichtlicher** (Auftrag › Arbeiten): eine Liste statt Tabelle und Karten mit denselben Zahlen. Je Anlage eine Zeile mit Stunden, Material, offenen Aufgaben und Mängeln und dem Stand des Nachweises, darunter die Summe. Ein Klick klappt Stunden je Techniker, Material, offene Punkte und Berichte auf; ihre Überschriften führen in den passenden Abschnitt. Der Ausdruck bleibt gleich (`web/js/jeanlage.js`, `web/app.css`).
+
 ## Version 1.34.0 – Aufgaben, Schritte und Pläne löschen, Einstellungen neu geordnet, nichts Abgelehntes geht verloren (31.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.**
