@@ -57,7 +57,7 @@ A.plWeg = async el => {
   const p = hol(el.dataset.plan); if (!F.darfPlanWeg(p)) return;
   const n = markerVon(p.id).length, st = liste('plan', x => x.kopieVon === p.id).length, zurueck = el.dataset.danach;
   if (!await satzLoeschen(p.id, p.kopieVon ? 'Planstand' : 'Plan', p.name, [...(n ? [['weg', 'Geht mit', n === 1 ? '1 Marker' : `${n} Marker`]] : []), ...(st ? [['bleibt', 'Bleibt', st === 1 ? '1 Planstand' : `${st} Planstände`]] : [])])) return;
-  if (zurueck) location.hash = zurueck; else UI.neuZeichnen();
+  if (!zurueck) UI.neuZeichnen(); else if (location.hash.startsWith('#/plan/' + p.id)) location.hash = zurueck;      // wer inzwischen weitergeklickt hat, bleibt dort
 };
 /** Bibliothek: Liste der Pläne einer Anlage, Hochladen (PDF wird am Server in Seitenbilder gewandelt) */
 export function planBibliothek(el, aid, { rueck = '' } = {}) {

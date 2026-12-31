@@ -59,7 +59,7 @@ try:
         expect(pg.locator('.planliste [data-plan="pl1"]')).to_have_count(0); L.pruefe(satz("pl1")["weg"] and satz("mk1")["weg"] and not da(S1) and da(S2) and not satz("ps1")["weg"], "Plan, Marker und Seite im Papierkorb, Planstand und seine Seite bleiben")
         s, x = req(H, "/api/papierkorb", {"art": "plan", "id": "pl1", "was": "zurueck"}, A); L.pruefe(s == 200 and da(S1), "wiederhergestellt", x)
         auf(pg, "plan/pl1", ".editorkopf"); k = pg.locator('.editorkopf [data-a="plWeg"]'); L.pruefe(k.inner_text() == "Löschen", "im geöffneten Plan steht „Löschen“ im Kopf"); bild(pg, "3-plan-offen-pc"); k.click(); ok(pg)
-        pg.wait_for_selector(".editorkopf", state="detached"); L.pruefe(satz("pl1")["weg"], "gelöscht, zurück zur Liste")
+        pg.wait_for_selector(".planliste"); L.pruefe(satz("pl1")["weg"], "gelöscht, zurück zur Liste")
         # ---- 2. Lieferschein
         auf(pg, "auftrag/au1/material", ".ls-liste"); masse(pg, "Auftragsbuch am PC", True); bild(pg, "4-lieferschein-pc")
         pg.click('[data-a="lsWeg"]'); t = pg.inner_text(D); L.pruefe("Beleg" in t and "1 Buchung" in t, "Rückfrage: Beleg geht mit, Buchung bleibt", t); ok(pg); expect(pg.locator(".ls-liste")).to_have_count(0)
