@@ -64,7 +64,7 @@ export function zeilenAuftrag(au, P, L) {
   const wo = id => I.get(id) || (P.length ? OHNE_SCHRITT : ''), schritt = b => { const m = /^(mangel|lieferschein):(.+)$/.exec(b || ''), x = m && hol(m[2]), s = I.get(AH.schrittVon(b) || x?.vorgang || x?.pruefung); return m ? [m[1] === 'mangel' ? 'Mangel' : 'Lieferschein', s].filter(Boolean).join(' · ') : s || wo(''); };
   const DL = L.filter(f => !teilVon(f)), weg = ausAnhang(DL);
   return ersetzte([...DL.map(f => dateiZeile(f, schritt(f.bezug), f.meta?.ganzerAuftrag ? mehrere ? GANZ : '' : ort(f.anlage))),
-    ...liste('plan', p => !p.kopieVon && !weg.has(p.id) && (p.auftrag === au.id || I.has(p.vorgang))).map(p => planZeile(p, wo(p.vorgang), ort(p.anlage))),
+    ...liste('plan', p => !p.kopieVon && !weg.has(p.id) && (F.loeschOrt(p).auftrag?.id === au.id || I.has(p.vorgang))).map(p => planZeile(p, wo(p.vorgang), ort(p.anlage))),
     ...dokZeilen(dokumenteVon(au.id), d => wo(d.vorgang || d.pruefung), d => ort(d.anlage))]);
 }
 /** Herkunft einer Unterlage: aus den Daten des Geräts, sonst die des Servers (der Auftrag ist hier vielleicht nicht geladen) → { stand, auftrag, nummer, vorgang } */

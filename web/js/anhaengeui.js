@@ -1,7 +1,7 @@
 // BMA Servicebuch – Anhänge: die Seite „Anhänge“ im Auftrag (30.12.2026) und an der Anlage (31.12.2026).
 // Im Auftrag steht alles, was zu ihm und seinen Schritten hochgeladen, gezeichnet oder erstellt wurde. An der Anlage steht, was dort direkt abgelegt wurde,
 // und die Unterlagen von Aufträgen erst, wenn sie abgeschlossen sind. Liste: anhangliste.js, Zeilen: anhangdaten.js, Dialoge: anhangdialoge.js
-import { A, UI, $, esc, mehrzahl } from './kern.js';
+import { A, $, esc, mehrzahl } from './kern.js';
 import { anleitungA } from './wiki.js';
 import { warteschlange } from './speicher.js';
 import * as F from './fach.js';

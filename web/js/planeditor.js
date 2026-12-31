@@ -23,7 +23,7 @@ import { symbolListe } from './symbolwahl.js';
 /** Pläne einer Anlage: an der Anlage und am Objekt der Anlage (1.9.0, Spec B8: ein Gebäudeplan gilt für alle Anlagen des Objekts) */
 export const planeVon = aid => { const ob = hol(aid)?.objekt; return liste('plan', p => (p.anlage === aid || (ob && p.objekt === ob)) && !p.kopieVon).sort((a, b) => String(a.name).localeCompare(String(b.name), 'de')); };
 /** Pläne eines Auftrags: der Objekte und Anlagen des Auftrags, ohne die anderer Aufträge, die noch laufen */
-export const planeDesAuftrags = au => { const AN = F.auftragAnlagen(au), OB = new Set(AN.map(a => hol(a)?.objekt).filter(Boolean)); return liste('plan', p => !p.kopieVon && (AN.includes(p.anlage) || OB.has(p.objekt)) && (p.auftrag === au.id || F.beiAnlage(p))).sort((a, b) => String(a.name).localeCompare(String(b.name), 'de')); };
+export const planeDesAuftrags = au => { const AN = F.auftragAnlagen(au), OB = new Set(AN.map(a => hol(a)?.objekt).filter(Boolean)); return liste('plan', p => !p.kopieVon && (AN.includes(p.anlage) || OB.has(p.objekt)) && (F.loeschOrt(p).auftrag?.id === au.id || F.beiAnlage(p))).sort((a, b) => String(a.name).localeCompare(String(b.name), 'de')); };
 export const markerVon = planId => liste('marker', m => m.plan === planId);
 /** Melder für die Auswahl am Marker: Anlage plus Entwurf einer IBN (geprueft: Set geprüfter Schlüssel) – setzt ibn.js */
 let KONTEXT = { melder: aid => F.melderVon(hol(aid)).map(m => ({ key: m.key, art: m.art, ort: m.ort })), geprueft: () => new Set(), pid: '' };

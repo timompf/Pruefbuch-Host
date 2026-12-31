@@ -1193,7 +1193,7 @@ async function dokumente(c, a) {
   c.innerHTML = '<div id="dokl"><p class="mut">Lade …</p></div>';
   const [DE, IB] = await Promise.all([import('./dokumenteditor.js'), import('./ibn.js')]), z = $('#dokl', c); if (!z?.isConnected) return;
   const k = IB.anlageDokKontext(a, DE); DE.dokListe(z, a, { p: null, daten: k.daten, kontext: k.kontext, ohneListe: true });
-  z.insertAdjacentHTML('beforeend', `<p class="mut">Erstellte Dokumente und alle Dateien stehen unter <a class="b imtext" href="#/anlage/${esc(a.id)}/anhaenge">Anhänge</a>.</p>`);
+  z.insertAdjacentHTML('beforeend', `<p class="mut">Erstellte Dokumente und alle Dateien stehen unter <a href="#/anlage/${esc(a.id)}/anhaenge">Anhänge</a>.</p>`);
 }
 A.dokErstellen = el => { location.hash = `#/anlage/${el.dataset.id || AID}/dokumente`; };
 
