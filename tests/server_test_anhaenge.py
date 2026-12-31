@@ -58,6 +58,32 @@ try:
     F4 = hoch(G, "neu.pdf", g, anlage="a1", kat="Lautsprecherverzeichnis", bezug="auftrag:au1")[1]["id"]; pt(G, F4, {"bezug": "vorgang:e1", "ausgewertet": "2026-12-30"}, g); U.jetzt("g1", G); U.jetzt("g1", G)
     f = [x for x in zu(A, "vorgang:e1") if x["id"] == F4]
     pruefe(f and f[0]["kat"] == "Lautsprecherverzeichnis" and f[0]["meta"].get("ausgewertet") and [x["id"] for x in zu(G, "vorgang:e1", g)] == [F4], "vor dem ersten Abgleich umgehängt: kommt richtig an", f)
+
+    # ---- An der Anlage erst nach dem Abschluss (Entwurf 2026-12-31-anhaenge-buendeln-design.md): Herkunft je Datei
+    her = lambda aid="a1", tok=None, basis=None: {f["name"]: f.get("herkunft") for f in req(basis or H, "/api/dateien?anlage=" + aid, None, tok or A)[1].get("liste", [])}
+    U.sync(H, A, E("au9", "auftrag", anlage="a1", anlagen=["a1", "a2"], nummer="A-9", titel="Umbau"), E("e9", "einsatz", anlage="a1", auftrag="au9", art="errichtung", datum="2026-12-05"),
+           E("ai", "auftrag", anlage="a1", anlagen=["a1"], intern=True), E("w9", "pruefung", anlage="a1", auftrag="ai", art="Wartung", status="laufend", datum="2026-12-06"))
+    for n, b in (("frei.pdf", ""), ("amauftrag.pdf", "auftrag:au9"), ("amschritt.pdf", "vorgang:e9"), ("wartung.pdf", "vorgang:w9"), ("unbekannt.pdf", "vorgang:gibtsnicht")):
+        assert hoch(A, n, anlage="a1", kat="Sonstiges", bezug=b)[0] == 200
+    h = her(); au = {"auftrag": "au9", "nummer": "A-9", "stand": "laufend"}
+    pruefe({k: h["amauftrag.pdf"].get(k) for k in au} == au and h["amschritt.pdf"]["vorgang"] == "e9" and h["amschritt.pdf"]["stand"] == "laufend", "Herkunft: Auftrag, Nummer, Schritt, laufend", h)
+    pruefe(h["frei.pdf"]["stand"] == "" and h["unbekannt.pdf"]["stand"] == "" and h["wartung.pdf"]["stand"] == "laufend" and h["wartung.pdf"]["vorgang"] == "w9", "ohne Auftrag: gehört zur Anlage; interner Auftrag: es zählt der Vorgang", h)
+    def setze(i, art, **f):
+        s, x = req(H, "/api/sync", {"aenderungen": [{"id": i, "art": art, "basis": 10 ** 9, "felder": f}]}, A); assert s == 200, x
+    setze("au9", "auftrag", status="abgeschlossen"); h = her()
+    pruefe(h["amauftrag.pdf"]["stand"] == "zu" and h["amschritt.pdf"]["stand"] == "zu" and h["wartung.pdf"]["stand"] == "laufend", "Auftrag abgeschlossen: seine Dateien gehen zur Anlage", h)
+    setze("au9", "auftrag", status="offen"); pruefe(her()["amauftrag.pdf"]["stand"] == "laufend", "wieder geöffnet: wieder nur im Auftrag")
+    # „ganzer Auftrag“ gehört zu jeder Anlage des Auftrags
+    G9 = hoch(A, "alles.pdf", anlage="a1", kat="Vertrag", bezug="auftrag:au9", meta="%7B%22ganzerAuftrag%22%3Atrue%2C%22nurAuftrag%22%3Atrue%7D")[1]["id"]
+    pruefe("alles.pdf" in her("a2") and "amauftrag.pdf" not in her("a2") and list(her("a1")).count("alles.pdf") == 1, "ganzer Auftrag: steht bei jeder seiner Anlagen", her("a2"))
+    s, x = req(H, "/api/benutzer/" + U.id["tom"], {"rechte": {"anlagen": ["a2"]}}, A, "PUT"); assert s == 200, x
+    pruefe("alles.pdf" not in her("a2", U.tok["tom"]), "… aber nur, wer die Datei auch öffnen darf"); req(H, "/api/benutzer/" + U.id["tom"], {"rechte": {}}, A, "PUT")
+    m = lambda basis=None, tok=None: [f["meta"].get("nurAuftrag") for f in zu(tok or A, "auftrag:au9", basis) if f["id"] == G9]
+    pruefe(m() == [True], "„Bleibt im Auftrag“ schon beim Hochladen"); pt(A, G9, {"nurAuftrag": False}); pruefe(m() == [False], "… und nachträglich")
+    U.jetzt("g1", G); s, x = pt(G, G9, {"nurAuftrag": True}, g); U.jetzt("g1", G); U.jetzt("g1", G)
+    pruefe(s == 200 and m() == [True] and m(g, G) == [True], "… auch vom Gerät aus", (s, x, m()))
+    pruefe(her("a1", G, g).get("amauftrag.pdf", {}).get("stand") == "laufend", "Herkunft auch am Gerät", her("a1", G, g))
+    s, x = hoch(A, "plan.pdf", anlage="a1", kat="%C3%9Cbersichtsplan", bezug="auftrag:au9"); pruefe([f["kat"] for f in zu(A, "auftrag:au9") if f["name"] == "plan.pdf"] == ["Übersichtsplan"], "Art „Übersichtsplan“")
 finally:
     U.ende()
 print("Anhänge (Server): %d bestanden, %d fehlgeschlagen" % (ok, len(fehler)))
