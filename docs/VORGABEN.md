@@ -66,7 +66,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 
 ### 16.12.2026
 - Bestätigungsdialoge: Die Bestätigung hat den Fokus, Enter löst sie aus – nur bei Dialogen, die nichts löschen. Bei Löschen und Verwerfen liegt der Fokus auf „Abbrechen“; Enter löst dort nichts aus, Strg+Enter bestätigt.
-- Kein Springen nach Klick, Neuzeichnen oder Auf-/Zuklappen (Rollposition, offene Abschnitte und Fokus bleiben).
+- Kein Springen nach Klick, Neuzeichnen oder Auf-/Zuklappen (Rollposition, offene Abschnitte und Fokus bleiben). Seit dem 30.12.2026 auch beim Abgleich: Solange der Benutzer wischt oder die Seite ausrollt, wird nicht neu gezeichnet (`UI.neuZeichnenBald`).
 - Zeilen zum Bearbeiten öffnen per Klick auf die ganze Zeile (nicht auf Haken, Knöpfen oder Feldern der Zeile). Seit dem 19.12.2026 gilt das nur für Einträge ohne eigene Seite – siehe unten „Klick auf einen Block“.
 - Daten an der Anlage sind gesperrt. Geändert wird nur über einen Vorgang (Inbetriebnahme, Einsatz/Instandsetzung, Auftrag, Wartung, Anlagenänderung). Ansehen geht immer.
 - Unterschrift am Handy im Querformat.

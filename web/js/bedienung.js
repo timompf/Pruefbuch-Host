@@ -32,6 +32,16 @@ export function rollMerker() {
       akt = jetzt.toString(36) + '-' + (++n); return { kennung: akt, y: 0, neu: true };
     } };
 }
+/** Ruht die Seite? (30.12.2026) Ein Abgleich darf sie nicht unter dem Finger neu zeichnen – das bremst das Wischen und setzt die Seite zurück.
+ *  warten(jetzt): ms bis zum Zeichnen, 0 = ruhig. Bewegt gilt sie bis „nachlauf“ ms nach dem Loslassen bzw. der letzten Rollbewegung (Ausrollen).
+ *  Verschwindet das berührte Element, meldet der Browser das Loslassen nicht: nach „haenger“ ms ohne Berührungsereignis zählt der Finger nicht mehr.
+ *  hand(): Zähler der Eingriffe des Benutzers – hat er sich geändert, gilt eine vorher gemerkte Stelle nicht mehr */
+export function ruheMerker(nachlauf = 500, haenger = 15000) {
+  let unten = false, beruehrt = -Infinity, letzte = -Infinity, n = 0;
+  return { finger(zahl, jetzt) { unten = zahl > 0; beruehrt = letzte = jetzt; if (unten) n++; },
+    bewegt(jetzt) { letzte = jetzt; }, eingriff() { n++; }, hand: () => n,
+    warten(jetzt) { if (unten && jetzt - beruehrt < haenger) return nachlauf; return Math.max(0, letzte + nachlauf - jetzt); } };
+}
 /** Lastenheft 16.12.2026 (1.1, kein Springen): Schlüssel, unter dem ein Element vor dem Neuzeichnen gemerkt und danach wiedergefunden wird.
  *  Vorrang: id → data-roll/data-auf → data-a mit sortierten übrigen data-* → Klasse#Index → Text der summary; nichts davon → '' */
 export function zustandSchluessel({ id, roll, auf, a, data = {}, klasse, index, summary } = {}) {

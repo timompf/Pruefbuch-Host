@@ -65,6 +65,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Abschluss:** Ein gelöschtes Protokoll wird nicht mehr verlangt, wenn sein Schritt gelöscht ist (`server.py`, `web/js/abschlussauftrag.js`).
 - Tests: `tests/schrittloesen_test.mjs`, `tests/browser_schritt_loeschen.py`, `tests/server_test_loeschen.py`.
 
+## Unveröffentlicht
+
+- **Behoben – Seite springt beim Abgleich:** Kam am Handy ein Abgleich, während du gewischt hast, sprang die Seite zurück (gesehen in der Melder-Matrix). Neue Daten erscheinen jetzt erst, wenn der Finger weg ist und die Seite eine halbe Sekunde steht. Kommt über der sichtbaren Stelle etwas dazu, etwa neue Meldegruppen eines Kollegen, bleibt der Blick auf demselben Eintrag. Gilt für alle Ansichten (`web/js/app.js`, `web/js/kern.js`, `web/js/bedienung.js`).
+- Tests: `tests/browser_springen.py`, `tests/bedienung_test.mjs`.
+
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.

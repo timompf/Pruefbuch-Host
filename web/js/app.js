@@ -1,6 +1,6 @@
 // BMA Servicebuch – Start, Anmeldung, Navigation, Übersicht (Wartungsverzeichnis), Kunden/Objekte/Anlagen, Termine, Vorgänge (Aufträge und Einsätze)
 import { hintergrundStarten } from './hintergrund.js';
-import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen, eingabenSichern, eingabenHerstellen, designVomKonto, bestaetigen, optMarke } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen, RUHE, ankerSichern, ankerVersatz, eingabenSichern, eingabenHerstellen, designVomKonto, bestaetigen, optMarke } from './kern.js';
 import * as AG from './angaben.js';
 import * as SP from './speicher.js';
 import { restzeit, fehlversucheZeigen, browserBekannt } from './anmeldeschutz.js';
@@ -461,9 +461,19 @@ A.registrieren = async () => {
 document.addEventListener('focusin', e => { if (e.target.id === 'rg-passwort') e.target.type = 'password'; });
 
 let zeichnenTimer = null;
-function neuZeichnenBald() { clearTimeout(zeichnenTimer); zeichnenTimer = setTimeout(() => { if (ungespeichert()) { zeichnenTimer = setTimeout(neuZeichnenBald, 3000); return; } const ae = document.activeElement; if (ae && (haupt()?.contains(ae) || nbFeld()?.contains(ae)) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) { ae.addEventListener('blur', () => neuZeichnenBald(), { once: true }); return; } if (!$('dialog[open]')) zeigenMitEingaben(); }, 400); }
+/** nach einem Abgleich: zeichnet erst, wenn niemand tippt, wischt oder die Seite ausrollt (30.12.2026: sonst sprang sie am Handy unter dem Finger zurück) */
+function neuZeichnenBald(ms = 400) {
+  clearTimeout(zeichnenTimer);
+  zeichnenTimer = setTimeout(() => {
+    if (ungespeichert()) { zeichnenTimer = setTimeout(neuZeichnenBald, 3000); return; }
+    const ae = document.activeElement;
+    if (ae && (haupt()?.contains(ae) || nbFeld()?.contains(ae)) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) { ae.addEventListener('blur', () => neuZeichnenBald(), { once: true }); return; }
+    const w = RUHE.warten(Date.now()); if (w) { neuZeichnenBald(w); return; }
+    if (!$('dialog[open]')) zeigenMitEingaben(true);
+  }, ms);
+}
 /** Neuzeichnen, das der Benutzer nicht mit einem Knopf ausgelöst hat: angefangene Eingaben bleiben stehen */
-function zeigenMitEingaben() { const el = haupt(), E = eingabenSichern(el); zeigen(true); eingabenHerstellen(el, E); }
+function zeigenMitEingaben(abgleich = false) { const el = haupt(), E = eingabenSichern(el), anker = abgleich ? ankerSichern(el) : []; zeigen(true, anker); eingabenHerstellen(el, E); }
 let AUSLOESER = ''; for (const ev of ['click', 'change']) document.addEventListener(ev, () => { AUSLOESER = ev; }, true);      // Knopf (z. B. „Speichern“, „Eintragen“) oder Auswahl bzw. Häkchen
 export function neuZeichnen() { if (AUSLOESER === 'change') zeigenMitEingaben(); else zeigen(true); }
 UI.neuZeichnen = neuZeichnen; UI.neuZeichnenBald = neuZeichnenBald;
@@ -489,10 +499,10 @@ function fokusSetzen(el, f) {
 /** Seite zeichnen. still = Neuzeichnen an Ort und Stelle: Der Fokus eines Knopfs, Auswahlfelds oder Häkchens steht danach sofort wieder –
  *  im selben Zug, nicht erst über eine Zeitschaltung (in die Lücke fiel sonst der nächste Tabulator und landete im Menü; 13.12.2026).
  *  Die Zeitschaltungen bleiben für Ansichten, die ihren Inhalt erst nachladen. */
-function zeigen(still = false) {
+function zeigen(still = false, anker = []) {
   const el = haupt(); if (!el) return;
   const L = nbFeld(), fokus = still ? fokusMerken(el) || (L && fokusMerken(L) && { ...fokusMerken(L), links: 1 }) : null;
-  zeichnen(el, still);
+  zeichnen(el, still, anker);
   if (fokus?.links) { const setzen = () => fokusSetzen(nbFeld(), fokus); setzen(); setTimeout(setzen, 0); }
   else if (fokus) { const setzen = () => fokusSetzen(el, fokus); setzen(); setTimeout(setzen, 0); setTimeout(setzen, 120); }
 }
@@ -513,7 +523,15 @@ function rollNachfassen(y) {
   const hand = rollHand, da = history.state?.roll;
   for (const ms of [80, 250, 600, 1200]) setTimeout(() => { if (rollHand === hand && history.state?.roll === da && Math.abs(scrollY - y) > 2) scrollTo(0, y); }, ms);
 }
-function zeichnen(el, still) {
+/** Einträge im Blick an ihrer Stelle halten (kern.js: ankerSichern), auch wenn Abschnitte nachladen; greift der Benutzer ein, gilt seine Lage */
+function ankerHalten(el, anker) {
+  if (!anker.length) return;
+  const hand = RUHE.hand(), ort = location.hash, stand = ++ankerLauf;
+  const halten = () => { if (RUHE.hand() !== hand || location.hash !== ort || stand !== ankerLauf) return; const d = ankerVersatz(el, anker); if (Math.abs(d) > 1) scrollBy(0, d); };
+  halten(); requestAnimationFrame(() => requestAnimationFrame(halten)); for (const ms of [80, 250, 600]) setTimeout(halten, ms);
+}
+let ankerLauf = 0;
+function zeichnen(el, still, anker = []) {
   const teile = (location.hash.replace(/^#\/?/, '') || '').split('/').map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });   // fehlerhaftes % bricht die Anzeige nicht ab
   const [seite, id, unter] = teile;
   if (location.hash === '' || location.hash === '#') { location.replace('#/mein'); return; }      // Startseite ist „Mein Bereich“ (Liste 14.12.2026, vorher seit 1.5.4 der Kalender); #/ bleibt die Übersicht
@@ -571,8 +589,8 @@ function zeichnen(el, still) {
   if (['kunde', 'anlage', 'auftrag'].includes(seite) && id) kopfMarkeEinsetzen(el, [id, String(unter || '').startsWith('phase-') ? unter.slice(6) : '']);
   zeilenMarkieren(el);
   beschriften(el);      // Karten sofort einordnen (nicht erst nach dem Zeichnen), damit die Seitenhöhe stimmt
-  if (zust) zustandHerstellen(el, zust);
-  if (still) { scrollTo(0, pos); hoeheTimer = setTimeout(() => { el.style.minHeight = ''; }, 2500); } else { scrollTo(0, pos); if (pos) rollNachfassen(pos); }
+  if (zust) { zustandHerstellen(el, zust); ankerHalten(el, anker); zust.fy = scrollY; }      // fy: zustandHerstellen stellt im nächsten Bild noch einmal her
+  if (still) { hoeheTimer = setTimeout(() => { el.style.minHeight = ''; }, 2500); } else { scrollTo(0, pos); if (pos) rollNachfassen(pos); }
   aktuelleAnsicht = seite;
   // Tastatur und Vorlesen (29.12.2026): Der gewählte Link ist nach dem Wechsel weg – der Fokus beginnt am neuen Inhalt statt oben auf der Seite. Der Fenstertitel nennt die Stelle.
   if ((fokusInhalt || !still && pfadAlt !== null && pfadAlt !== pfad) && (!document.activeElement || document.activeElement === document.body || document.activeElement.closest('[data-nav]')) && !$('dialog[open]')) zumInhalt({ preventScroll: true });

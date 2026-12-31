@@ -1,6 +1,6 @@
 // BMA Servicebuch – kleine Hilfen für die Oberfläche (ohne Fremdbibliotheken)
 import { werteNach } from './listenwahl.js';
-import { zustandSchluessel, gefahrErkannt } from './bedienung.js';
+import { zustandSchluessel, gefahrErkannt, ruheMerker } from './bedienung.js';
 import { folgenHtml } from './folgen.js';
 import { markeHtml } from './konfliktmarke.js';
 import { kennzeichnen, optMarke } from './optional.js';
@@ -144,6 +144,38 @@ function finde(c, key) {
   if (art === 'a') { const name = rest.split('|')[0]; return [...c.querySelectorAll(`[data-a="${CSS.escape(name)}"], [data-c="${CSS.escape(name)}"], [data-i="${CSS.escape(name)}"]`)].find(e => schluesselVon(e, c) === key) || null; }
   return null;
 }
+/** Bewegt der Benutzer gerade die Seite? (bedienung.js: ruheMerker) */
+export const RUHE = ruheMerker();
+if (typeof document !== 'undefined') {
+  const o = { passive: true, capture: true };
+  for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(ev, e => RUHE.finger(ev === 'touchstart' ? 1 : e.touches?.length || 0, Date.now()), o);
+  addEventListener('scroll', () => RUHE.bewegt(Date.now()), o);      // Seite und innere Bereiche (Matrix seitlich)
+  for (const ev of ['wheel', 'keydown', 'pointerdown']) addEventListener(ev, () => RUHE.eingriff(), o);
+}
+// Anker (30.12.2026): Kommt beim Abgleich über der sichtbaren Stelle etwas dazu oder fällt weg, hilft die alte Rollposition nicht. Gemerkt wird, wo sichtbare
+// Einträge stehen; nach dem Neuzeichnen rollt die Seite so, dass der erste wiedergefundene an seiner Stelle bleibt.
+const ANKER_DATEN = ['data-k', 'data-mg', 'data-id'];
+const ankerName = el => { if (el.id) return '#' + CSS.escape(el.id); const n = ANKER_DATEN.find(x => el.getAttribute(x)); return n ? `${el.localName}${el.classList[0] ? '.' + CSS.escape(el.classList[0]) : ''}[${n}="${CSS.escape(el.getAttribute(n))}"]` : ''; };
+/** sichtbare Einträge in c mit ihrer Lage: [[Selektor, oben]], von oben nach unten; am Seitenanfang keine (dort bleibt die Seite oben) */
+export function ankerSichern(c) {
+  const L = new Map(); if (!c || scrollY < 2) return [];
+  for (let y = 60; y < innerHeight && L.size < 6; y += 40) for (const x of [innerWidth * .5, innerWidth * .8]) {
+    let gut = null;
+    for (let el = document.elementFromPoint(x, y); el && el !== c; el = el.parentElement) {
+      if (!c.contains(el)) { gut = null; break; }
+      if (/^(sticky|fixed)$/.test(getComputedStyle(el).position)) { gut = null; continue; }      // bleibt beim Rollen stehen: kein Anhalt
+      if (gut) continue;
+      const s = ankerName(el); if (s && !L.has(s) && el.getBoundingClientRect().top >= 0 && c.querySelectorAll(s).length === 1) gut = [s, el.getBoundingClientRect().top];
+    }
+    if (gut) L.set(...gut);
+  }
+  return [...L];
+}
+/** Um wie viel hat sich der erste wiedergefundene Eintrag verschoben? */
+export function ankerVersatz(c, L) {
+  for (const [s, oben] of L) { const E = c.querySelectorAll(s); if (E.length === 1 && E[0].getClientRects().length) return E[0].getBoundingClientRect().top - oben; }
+  return 0;
+}
 /** Zustand eines Bereichs vor dem Neuzeichnen merken (siehe neuZeichnen) */
 export function zustandSichern(c) {
   if (!c) return null;
@@ -163,7 +195,7 @@ export function zustandHerstellen(c, z) {
   for (const [k, o] of z.auf) { const d = finde(c, k); if (d && d.tagName === 'DETAILS' && d.open !== o) d.open = o; }
   const ae = document.activeElement;
   if (z.fokus && (!ae || ae === document.body)) { const el = finde(c, z.fokus.key); if (el) { el.focus({ preventScroll: true }); try { if (z.fokus.a != null && el.setSelectionRange) el.setSelectionRange(z.fokus.a, z.fokus.e); } catch { /* Feldart ohne Cursor */ } } }
-  rollen(); requestAnimationFrame(rollen);
+  rollen(); const hand = RUHE.hand(); requestAnimationFrame(() => { if (RUHE.hand() === hand) rollen(); });      // rollt der Benutzer inzwischen selbst, gilt seine Lage
 }
 // Angefangene Eingaben (29.12.2026): Felder, die erst ein Knopf speichert (ohne eigene Aktion data-c/data-i), verlieren ihren Text nicht, wenn die Seite
 // ohne Zutun des Benutzers neu gezeichnet wird – z. B. nach dem Tippen neben das Feld, sobald ein Abgleich wartet.

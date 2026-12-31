@@ -35,4 +35,12 @@ const R2 = B.rollMerker(); R2.merke(77); t(R2.wechsel('', 5).y === 0, 'merken oh
 // Vorgabe 19.12.2026: Ein Klick auf einen Block öffnet den Eintrag selbst (seine Seite), nicht den Bearbeiten-Dialog; ohne eigene Seite bleibt es der Dialog
 t(B.zeilenSeite('auftragBearb', 'au1') === '#/auftrag/au1' && B.zeilenSeite('kundeBearb', 'k1') === '#/kunde/k1' && B.zeilenSeite('objektBearb', 'o1') === '#/objekt/o1' && B.zeilenSeite('anlageBearb', 'a1') === '#/anlage/a1', 'Auftrag, Kunde, Objekt, Anlage haben eine eigene Seite');
 t(B.zeilenSeite('netzBearb', 'n1') === '' && B.zeilenSeite('kontaktBearb', 'x') === '' && B.zeilenSeite('auftragBearb', '') === '' && B.zeilenSeite('', 'a') === '' && B.zeilenSeite() === '', 'ohne eigene Seite oder ohne Kennung: kein Ziel (der Dialog bleibt)');
+// 30.12.2026: Neuzeichnen nach dem Abgleich wartet, solange der Benutzer wischt oder die Seite ausrollt
+const W = B.ruheMerker(500, 15000);
+t(W.warten(1000) === 0 && W.hand() === 0, 'ruheMerker: ohne Bewegung sofort zeichnen');
+W.finger(1, 1000); t(W.warten(1100) > 0 && W.warten(9000) > 0 && W.hand() === 1, 'Finger auf dem Bildschirm: warten, auch wenn er still liegt');
+W.finger(0, 9000); t(W.warten(9100) === 400 && W.warten(9500) === 0, 'losgelassen: noch 500 ms warten', [W.warten(9100), W.warten(9500)]);
+W.bewegt(9600); W.bewegt(9900); t(W.warten(10000) === 400 && W.warten(10400) === 0 && W.hand() === 1, 'Seite rollt aus: 500 ms nach der letzten Bewegung; zählt nicht als Eingriff');
+W.finger(1, 20000); t(W.warten(34000) > 0 && W.warten(35001) === 0, 'Loslassen nie gemeldet (Element verschwunden): nach 15 s wird trotzdem gezeichnet');
+W.eingriff(); t(W.hand() === 3, 'Taste, Klick, Mausrad zählen als Eingriff', W.hand());
 console.log(`Bedienung: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
