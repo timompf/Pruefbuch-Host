@@ -39,6 +39,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Updates** von App und Laptop stehen unter „Über das Programm“ (`web/js/updates.js`).
 - Alte Adressen führen zur neuen Stelle. Tests: `tests/browser_einstellungen.py`.
 
+## Unveröffentlicht
+
+- **Android-App startet mit „Mein Bereich“:** Nach jedem Start der App erscheint „Mein Bereich“, bisher war es die Übersicht. Wer die App nur kurz verlässt und zurückkehrt, bleibt auf seiner Seite (`web/js/lokal.js`).
+- Tests: `tests/browser_v152.py`, `tests/browser_hintergrund.py`.
+
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.

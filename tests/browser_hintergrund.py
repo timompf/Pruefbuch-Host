@@ -29,6 +29,7 @@ try:
         def neu():
             pg.evaluate("async () => { await (await import('./js/kern.js')).UI.neuZeichnen(); }")
         pg.goto(url + "/#lk=" + H.lk); pg.fill("#f-login", "tom"); pg.fill("#f-passwort", PW["tom"]); pg.click("#anm button:not([type=button])"); pg.wait_for_selector("#haupt")
+        pg.wait_for_selector("#mein-heute"); assert pg.url.endswith("/#/mein"), pg.url      # Startbildschirm der App (30.12.2026)
         pg.goto(url + "/#/einstellungen/abgleich/abgleich"); k = pg.locator("#gt-hintergrund"); s = k.get_by_role("switch", name="Abgleich im Hintergrund")
         expect(s).to_have_attribute("aria-checked", "true"); expect(k).to_contain_text("noch nicht"); expect(k.locator('a[href*="bedienung-abgleich"]')).to_have_count(1); gut("eingeschaltet, noch nicht gelaufen, Hilfe")
         assert warte(lambda: (s.bounding_box() or {"height": 0})["height"] >= 44, 5); assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth"); gut("Schalter groß genug, keine Überbreite")
