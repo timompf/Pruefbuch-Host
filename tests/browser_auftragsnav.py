@@ -77,6 +77,29 @@ try:
         warte(pg, "!!document.querySelector('#wechsel:not([hidden]) .wz-vor')")
         L.pruefe("Mängel" in pg.inner_text("#wechsel .wz-vor") and "Melder" in pg.inner_text("#wechsel .wz-zurueck"), "Blättern unten: vorheriger und nächster Abschnitt", pg.inner_text("#wechsel"))
         pg.click("#wechsel .wz-vor"); warte(pg, "location.hash.endsWith('/maengel')"); L.gut("„Mängel ›“ blättert weiter")
+        # Wischen vom linken Rand (30.12.2026): echte Berührungen über CDP; die App-Hülle (Rand für die Geste freihalten) ist nachgestellt
+        c = pg.context.new_cdp_session(pg); c.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
+        def zug(x, y, dx, dy=0, halten=False):
+            c.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+            for i in range(1, 9): c.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + dx * i / 8, "y": y + dy * i / 8}]}); pg.wait_for_timeout(16)
+            if halten: pg.wait_for_timeout(300); auf = pg.locator("body.nav-offen").count() == 1
+            c.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); pg.wait_for_timeout(350)
+            return halten and auf
+        pg.evaluate("() => { window.RAND = []; window.SBAndroid = { ...(window.SBAndroid || {}), randWischen: an => window.RAND.push(an) }; }")
+        for name, adresse, nav in (("Auftrag", "#/auftrag/auR/phase-pI/schallmessung", "#au-ablauf"), ("Einstellungen", "#/einstellungen", "#ein-menue")):
+            pg.evaluate("a => { location.hash = a; }", adresse); pg.wait_for_selector(nav, state="attached"); pg.wait_for_timeout(500)
+            wo = pg.evaluate("location.hash"); da = lambda: pg.locator(nav).is_visible()
+            L.pruefe(zug(3, 450, 120, 10, halten=True) and da() and pg.evaluate("location.hash") == wo, f"{name}: Wischen vom Rand öffnet das Seitenmenü schon während der Bewegung, kein Reiterwechsel")
+            L.pruefe(pg.evaluate("RAND.at(-1)") is False, f"{name}: bei offenem Menü gehört der Rand wieder „Zurück“", pg.evaluate("RAND"))
+            zug(250, 450, -120); L.pruefe(not da() and pg.evaluate("location.hash") == wo, f"{name}: Wischen nach links schließt es, die Seite bleibt")
+            zug(3, 400, 20, 160); L.pruefe(not da(), f"{name}: Rollen am Rand öffnet nichts")
+            L.pruefe(pg.evaluate("RAND.at(-1)") is True, f"{name}: bei geschlossenem Menü hält die App den Rand frei", pg.evaluate("RAND"))
+        pg.evaluate("a => { location.hash = a; }", "#/auftrag/auR/phase-pI/schallmessung"); pg.wait_for_selector("#au-ablauf", state="attached"); pg.wait_for_timeout(500)
+        zug(200, 450, 120); L.pruefe(pg.locator("body.nav-offen").count() == 0 and not pg.evaluate("location.hash").endswith("/schallmessung"), "Wischen in der Seitenmitte wechselt weiter den Abschnitt", pg.evaluate("location.hash"))
+        pg.evaluate("location.hash = '#/mein'"); pg.wait_for_selector("#au-ablauf", state="detached"); pg.wait_for_timeout(400)
+        zug(3, 450, 120); L.pruefe(pg.locator("body.nav-offen").count() == 0 and pg.evaluate("RAND.at(-1)") is False, "Seite ohne Seitenmenü: nichts geht auf, der Rand bleibt frei für „Zurück“")
+        pg.set_viewport_size({"width": 1280, "height": 800}); pg.goto(U.host + "/#/auftrag/auR/phase-pI/schallmessung"); pg.wait_for_selector("#au-ablauf"); pg.wait_for_timeout(500)
+        zug(3, 450, 120); L.pruefe(pg.locator("body.nav-offen").count() == 0, "breiter Bildschirm: Leiste steht fest, keine Schublade")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

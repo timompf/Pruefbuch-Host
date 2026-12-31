@@ -36,8 +36,8 @@ document.addEventListener('click', e => {
 // Schublade am Handy
 /** Navigation, die als Schublade aufgeht: Leiste im Auftrag oder Menü der Einstellungen (seit 21.12.2026) */
 const SCHUBLADE = '#au-ablauf, #ein-menue';
-const offen = () => document.body.classList.contains('nav-offen');
-function schublade(auf) {
+export const offen = () => document.body.classList.contains('nav-offen');
+export function schublade(auf) {
   document.body.classList.toggle('nav-offen', auf);
   const knopf = document.getElementById('an-handy')?.querySelector('.an-auf'), s = document.querySelector('.an-schleier');
   if (knopf) knopf.setAttribute('aria-expanded', String(auf));
@@ -45,6 +45,8 @@ function schublade(auf) {
   if (auf) { const n = document.querySelector(SCHUBLADE), z = n?.querySelector('[aria-current="page"]') || n?.querySelector('a.aktiv') || n?.querySelector('a');
     if (z) { z.focus({ preventScroll: true }); z.scrollIntoView({ block: 'nearest' }); } }
 }
+/** Seitenmenü, das hier als Schublade liegt (schmaler Bildschirm) – sonst null */
+export const schubladeDa = () => { const n = document.querySelector(SCHUBLADE); return n && getComputedStyle(n).position === 'fixed' ? n : null; };
 A.navAuf = () => schublade(!offen());
 A.navZu = () => { schublade(false); document.querySelector('#an-handy .an-auf')?.focus(); };
 document.addEventListener('click', e => { if (offen() && e.target.closest?.(SCHUBLADE)?.contains(e.target.closest('a'))) schublade(false); });
