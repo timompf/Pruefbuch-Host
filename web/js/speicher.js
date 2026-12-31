@@ -438,7 +438,7 @@ export function ausstehend(max = Infinity) {
  *  bei Prüfungen mit Protokoll als Dokument nur {protokoll_neu: null} (Lastenheft 16.12.2026, 5.0) */
 export const nurProtokollNeu = f => !!f && typeof f === 'object' && ['protokoll,protokoll_neu', 'protokoll_neu'].includes(Object.keys(f).sort().join()) && f.protokoll_neu === null;
 /** Vom Server abgelehnt, dort aber aufgehoben (30.12.2026): neuer Eintrag, Änderung („aenderung“) oder Datei */
-const aufgehobenText = (was, pron) => ` ${was} ist nicht verloren: Ein Projektleiter kann ${pron} unter Einstellungen › Geräte & Abgleich › Konflikte übernehmen.`;
+const aufgehobenText = (was, pron) => ` ${was} ist nicht verloren: Ein Projektleiter kann ${pron} unter Einstellungen › Abgleich › Konflikte übernehmen.`;
 async function senden() {
   for (let runde = 0; runde < 20; runde++) {
     const paket = ausstehend(300);
@@ -466,7 +466,7 @@ async function senden() {
       }
       else if (e.konflikt?.length) toast(`Auch auf einem anderen Gerät geändert (${e.konflikt.join(', ')}): Dieser Stand gilt, der andere lässt sich wiederherstellen.`);
       // einzelne Felder abgelehnt (ungültiger Wert): der Datensatz ist übernommen, nur diese Felder nicht – sie sind am Server als Konflikt aufgehoben
-      if (e.abgelehnt?.length) toast(`Nicht übernommen: ${e.abgelehnt.map(a => a.fehler).filter((t, i, l) => l.indexOf(t) === i).join(' ')} Der abgelehnte Wert steht unter Einstellungen › Geräte & Abgleich › Konflikte.`, 'fehler');
+      if (e.abgelehnt?.length) toast(`Nicht übernommen: ${e.abgelehnt.map(a => a.fehler).filter((t, i, l) => l.indexOf(t) === i).join(' ')} Der abgelehnte Wert steht unter Einstellungen › Abgleich › Konflikte.`, 'fehler');
       geaenderte.push(r);
     }
     for (const f of x.fehler || []) {        // abgelehnt (z. B. fehlende Rolle): Stand des Servers zurückholen
@@ -539,7 +539,7 @@ export async function dateiErneutSenden(id) {
   const { abgelehnt, ...rest } = f; await req(st.put(rest)); S.warte++; melden(); try { await hochladen(); } finally { melden(); }
 }
 /** Fotos und Dateien über mobile Daten (direkt am Server, z. B. im Browser am Handy): Regel dieses Browsers ('' | 'wlan' | 'sofort', abgleichtakt.js).
- *  Auf einem Gerät (App, Laptop) gilt die Regel des Geräts (Einstellungen › Geräte & Abgleich › Abgleich); die Oberfläche lädt dort nur in dessen eigenes Servicebuch. */
+ *  Auf einem Gerät (App, Laptop) gilt die Regel des Geräts (Einstellungen › Abgleich); die Oberfläche lädt dort nur in dessen eigenes Servicebuch. */
 export const dateiregel = () => { try { return localStorage.getItem('servicebuch-dateiregel') || ''; } catch { return ''; } };
 export const dateiregelSetzen = r => { try { localStorage.setItem('servicebuch-dateiregel', r || ''); } catch { /* ohne Speicher: Standard */ } if (!S.geraet) hochladen().catch(() => {}); };
 let ladeLauf = null, ladeNochmal = false;
@@ -566,7 +566,7 @@ async function hochladenLauf() {
       if (![400, 403, 413, 422].includes(e.code)) throw e;
       const da = !!e.extra?.aufgehoben; ok = false;
       if (!da) { const st = tx('warteschlange', 'readwrite'), hier = await req(st.get(f.id)); if (hier) await req(st.put({ ...hier, abgelehnt: e.message || 'abgelehnt' })); }
-      toast(`Datei „${f.name}“ wurde nicht übernommen: ${e.message}${da ? aufgehobenText('Sie', 'sie') : ' Sie bleibt auf diesem Gerät: Einstellungen › Geräte & Abgleich › Abgleich.'}`, 'fehler');
+      toast(`Datei „${f.name}“ wurde nicht übernommen: ${e.message}${da ? aufgehobenText('Sie', 'sie') : ' Sie bleibt auf diesem Gerät: Einstellungen › Abgleich › Stand.'}`, 'fehler');
       if (!da) { S.warte--; continue; }
     }
     for (;;) {   // während des Hochladens geändert: Angaben nachreichen; prüfen und entfernen in einem Zug, sonst ginge eine Änderung dazwischen verloren

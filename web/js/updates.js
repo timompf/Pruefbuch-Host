@@ -75,7 +75,7 @@ function geraetLage(u, knapp = false) {
 const geraetInnen = u => `${geraetLage(u)}
     ${u.art ? `<p><label>Neue Versionen <select data-c="guModus"><option value="auto" ${u.modus === 'auto' ? 'selected' : ''}>${u.art === 'apk' ? 'automatisch im WLAN laden und installieren' : 'automatisch laden und beim Schließen einspielen'}</option><option value="melden" ${u.modus === 'melden' ? 'selected' : ''}>nur melden</option></select></label></p>` : ''}
     ${u.laeuft ? '' : '<p><button class="b" data-a="guSuchen">Jetzt prüfen</button></p>'}<p class="mut klein">Installiert: ${esc(u.version)}${u.geprueft ? ` · zuletzt geprüft: ${esc(de(u.geprueft))}` : ''}</p>`;
-/** Abschnitt „Updates“ unter Einstellungen › Geräte & Abgleich auf dem Laptop; gefüllt von geraetUpdateHolen */
+/** Abschnitt „Updates“ unter Einstellungen › Über das Programm (App und Laptop); gefüllt von geraetUpdateHolen */
 export const geraetUpdateHtml = () => `<h3>Updates</h3>${anleitungLink('bedienung-installation')}<div id="geraet-update"><p class="mut">Lade …</p></div>`;
 // Ein Stand, drei Orte: Abschnitt in den Einstellungen, Karte in „Mein Bereich“, Popup. Solange etwas läuft, wird jede Sekunde nachgefragt.
 let geraetUhr = 0, gezeigt = '', gewartet = false;

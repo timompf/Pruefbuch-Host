@@ -82,7 +82,7 @@ try:
         # ---- Server: Administrator erzeugt den Einmal-Code
         ph.goto(HOST); ph.fill("#f-login", "admin"); ph.fill("#f-passwort", "geheim123"); ph.click("#anm button.primaer"); ph.wait_for_selector("#haupt")
         ph.goto(HOST + "/#/einstellungen/geraete"); expect(ph.locator("#hubgeraete")).to_contain_text("Noch kein Gerät gekoppelt"); gut("Geräte: noch kein Gerät gekoppelt")
-        ph.goto(HOST + "/#/einstellungen/abgleich/kopplung"); ph.locator('[data-a="bnZugang"]').click(); d = ph.locator("dialog[open]"); expect(d).to_contain_text("einmal"); d.locator("#kp-b").select_option(label="Tom Tech (Techniker)"); d.locator("#kp-los").click()
+        ph.goto(HOST + "/#/einstellungen/geraete/kopplung"); ph.locator('[data-a="bnZugang"]').click(); d = ph.locator("dialog[open]"); expect(d).to_contain_text("einmal"); d.locator("#kp-b").select_option(label="Tom Tech (Techniker)"); d.locator("#kp-los").click()
         expect(d.locator("#kp-code")).to_be_visible(); code = d.locator("#kp-code").text_content().strip()
         assert len(code) == 9 and code[4] == "-", code; gut("Einmal-Code erzeugt: " + code[:2] + "…")
         assert d.locator(".zugangqr svg").count() >= 1; expect(d.locator(".zugangqr")).to_contain_text(":%d" % HP); gut("QR-Code mit Adresse und Code")
@@ -100,7 +100,7 @@ try:
         expect(z).to_contain_text("aktiv"); gut("Administrator sieht das Gerät mit Zuordnung")
 
         # ---- Gerät: Einstellungen › Dieses Gerät
-        pg.goto(GER + "/#/einstellungen/abgleich"); h = pg.locator("#gt-hub"); expect(h).to_contain_text(HOST.replace("http:", "https:") + " verschlüsselt"); expect(h).to_contain_text("Tom Tech"); expect(h).to_contain_text("14 Tage"); gut("Geräteseite: Server, Bindung, Offline-Frist")
+        pg.goto(GER + "/#/einstellungen/abgleich/verbindung"); h = pg.locator("#gt-server"); expect(h).to_contain_text(HOST.replace("http:", "https:") + " verschlüsselt"); expect(h).to_contain_text("Tom Tech"); pg.goto(GER + "/#/einstellungen/abgleich"); expect(pg.locator("#gt-hub")).to_contain_text("14 Tage"); gut("Geräteseite: Server, Bindung, Offline-Frist")
         assert pg.locator("#haupt", has_text="Abgleich ohne Netz").count() == 0; gut("Abgleichsdatei entfällt auf dem Gerät")
 
         # ---- Server aus: weiterarbeiten
@@ -109,7 +109,7 @@ try:
         nid = pg.evaluate("async () => { const S = await import('./js/speicher.js'); const id = S.speichere('notiz', null, { anlage: 'a1', text: 'ohne Netz im Keller' }); await S.abgleich(); return id; }")
         warte(lambda: req(GER, "/geraet/status")[1]["offen"] >= 1, "Änderung ist auf dem Gerät gespeichert und für den Server vorgemerkt")
         pg.locator('[data-a="gtHubJetzt"]').click(); toast(pg, "nicht erreichbar"); expect(pg.locator("#gt-hub")).to_contain_text("nicht erreichbar"); gut("ohne Server: klarer Hinweis, nichts geht verloren")
-        pg.locator('[data-a="gtBereinigen"]').click(); d = pg.locator("dialog[open]"); expect(d).to_contain_text("Was soll danach wieder auf das Gerät?"); d.locator('input[value=""]').check(); d.locator("button[value=ok]").click()
+        pg.goto(GER + "/#/einstellungen/abgleich/daten"); pg.locator('[data-a="gtBereinigen"]').click(); d = pg.locator("dialog[open]"); expect(d).to_contain_text("Was soll danach wieder auf das Gerät?"); d.locator('input[value=""]').check(); d.locator("button[value=ok]").click()
         toast(pg, "Verbindung"); gut("Bereinigen ohne Verbindung wird verweigert")
         cg2 = br.new_context(viewport={"width": 1280, "height": 900}); p2 = cg2.new_page(); p2.goto(GER); p2.fill("#f-passwort", "tomgeheim1"); p2.click("#anm button.primaer"); p2.wait_for_selector("#haupt")
         warte(lambda: anz(p2, "anlage") == 2 and anz(p2, "notiz") == 1, "neu anmelden ohne Server: alle Daten da"); cg2.close()
@@ -119,13 +119,13 @@ try:
         warte(lambda: req(GER, "/geraet/status")[1]["offen"] == 0, "Änderung wird von selbst nachgetragen", 60)
         s, x = req(HOST, "/api/anmelden", {"login": "admin", "passwort": "geheim123"}); A = x["token"]
         assert req(HOST, "/api/daten/" + nid, None, A)[1]["d"]["text"] == "ohne Netz im Keller"; gut("… und steht am Server")
-        pg.goto(GER + "/#/einstellungen/abgleich"); pg.locator('[data-a="gtHubJetzt"]').click(); toast(pg, "Mit dem Server abgeglichen"); gut("„Jetzt mit dem Server abgleichen“")
+        pg.goto(GER + "/#/einstellungen/abgleich"); pg.locator('[data-a="gtHubJetzt"]').click(); toast(pg, "Mit dem Server abgeglichen"); gut("„Jetzt mit dem Server abgleichen“"); pg.goto(GER + "/#/einstellungen/abgleich/daten")
 
         # ---- Lokale Datenbank bereinigen: gefragt wird, was neu geladen wird
         pg.locator('[data-a="gtBereinigen"]').click(); d = pg.locator("dialog[open]"); expect(d.locator("input[name=bu]")).to_have_count(3)
         d.locator('input[value="nichts"]').check(); d.locator("button[value=ok]").click(); toast(pg, "Bereinigt")
         warte(lambda: anz(pg, "anlage") == 0 and req(GER, "/geraet/status")[1]["datensaetze"] == 0, "bereinigt: Gerät und Oberfläche sind leer")
-        expect(pg.locator("#gt-hub")).to_contain_text("0 Datensätze"); assert pg.input_value("#gt-umfang") == "nichts"; gut("Anmeldung bleibt, Umfang „vorerst nichts“")
+        expect(pg.locator("#gt-bestand")).to_contain_text("0 Datensätze"); assert pg.input_value("#gt-umfang") == "nichts"; gut("Anmeldung bleibt, Umfang „vorerst nichts“")
         pg.locator('[data-a="gtBereinigen"]').click(); d = pg.locator("dialog[open]"); d.locator('input[value="zugewiesen"]').check(); d.locator("button[value=ok]").click(); toast(pg, "Bereinigt")
         warte(lambda: anz(pg, "anlage") == 1, "neu geladen: nur die eigene Anlage")
         pg.select_option("#gt-umfang", ""); toast(pg, "Umfang geändert"); warte(lambda: anz(pg, "anlage") == 2, "Umfang „alles“: beide Anlagen wieder da")
@@ -153,16 +153,16 @@ try:
         expect(pg.locator("#kop > .fehler")).to_contain_text("falsch", timeout=10000); gut("Code anfordern: nur mit dem eigenen Passwort")
         pg.fill("#f-apw", "tomgeheim1"); pg.fill("#f-name", "Handy Tom"); pg.click("#kop-anfordern")
         expect(pg.locator("main.anmelden")).to_contain_text("Kopplungscode angefordert", timeout=10000); expect(pg.locator("#anf-text")).to_contain_text("wartet auf die Freigabe"); gut("Gerät: Anfrage gestellt, wartet auf Freigabe")
-        ph.goto(HOST + "/#/einstellungen/abgleich/kopplung"); ph.reload(); z = ph.locator("#ka-offen tr", has_text="Handy Tom"); expect(z).to_contain_text("Tom Tech"); gut("Administrator sieht die Anfrage unter Kopplung")
+        ph.goto(HOST + "/#/einstellungen/geraete/kopplung"); ph.reload(); z = ph.locator("#ka-offen tr", has_text="Handy Tom"); expect(z).to_contain_text("Tom Tech"); gut("Administrator sieht die Anfrage unter Kopplung")
         z.locator('[data-w="frei"]').click(); expect(ph.locator("#hubanfragen")).to_contain_text("Keine offenen Anfragen"); gut("Administrator gibt frei")
         expect(pg.locator(".hinweis")).to_contain_text("Freigegeben und gekoppelt", timeout=20000); assert pg.input_value("#f-login") == "tom"; gut("Gerät hat den Code abgeholt und sich selbst gekoppelt")
         pg.fill("#f-passwort", "tomgeheim1"); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt")
         warte(lambda: anz(pg, "anlage") == 2, "Daten sind auf dem Gerät")
         assert pg.evaluate(idb) == 0; gut("die Oberfläche des Geräts legt keine unverschlüsselte Kopie ab (Speicher der Oberfläche leer)")
-        pg.goto(GER + "/#/einstellungen/abgleich"); h = pg.locator("#gt-hub"); expect(h).to_contain_text("verschlüsselt auf dem Gerät"); expect(h).to_contain_text("Sperrfrist"); expect(h).to_contain_text("nur in der Android-App"); gut("Geräteseite: Verschlüsselung, Sperrfrist, Weg zum Server")
+        pg.goto(GER + "/#/einstellungen/abgleich"); expect(pg.locator("#gt-hub")).to_contain_text("Sperrfrist"); pg.goto(GER + "/#/einstellungen/abgleich/daten"); expect(pg.locator("#gt-bestand")).to_contain_text("verschlüsselt auf dem Gerät"); pg.goto(GER + "/#/einstellungen/abgleich/verbindung"); expect(pg.locator("#gt-server")).to_contain_text("nur in der Android-App"); gut("Geräteseite: Verschlüsselung, Sperrfrist, Weg zum Server")
 
         # ---- Sperrfrist in den Vorgaben (Administrator)
-        ph.goto(HOST + "/#/einstellungen/geraete"); ph.fill("#ab-frist", "5"); ph.locator('[data-a="abFrist"]').click()
+        ph.goto(HOST + "/#/einstellungen/geraete/vorgaben"); ph.fill("#ab-frist", "5"); ph.locator('[data-a="abFrist"]').click()
         warte(lambda: req(GER, "/api/geraet/jetzt", {}, pg.evaluate("async () => (await import('./js/speicher.js')).S.token"))[1]["offline_tage"] == 5, "Sperrfrist unter Vorgaben auf 5 Tage gestellt: Gerät übernimmt sie")
 
         # ---- Tom im Browser: eigenes Gerät sperren und entsperren; Code anfordern und einmalig abholen
@@ -177,7 +177,7 @@ try:
         pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt"); gut("entsperrt: Anmelden öffnet die Daten wieder")
         pt.locator('[data-a="kcNeu"]').click(); pt.fill("dialog[open] #f-name", "Zweithandy"); pt.locator("dialog[open] button[value=ok]").click(); expect(pt.locator("#ka-eigen")).to_contain_text("wartet auf die Freigabe"); gut("Tom fordert im Browser einen Code an")
         assert pt.locator('#hubanfragen [data-w="frei"]').count() == 0; gut("… freigeben kann er ihn nicht selbst")
-        ph.goto(HOST + "/#/einstellungen/abgleich/kopplung"); ph.reload(); ph.locator("#ka-offen tr", has_text="Zweithandy").locator('[data-w="frei"]').click(); expect(ph.locator("#hubanfragen")).to_contain_text("Keine offenen Anfragen")
+        ph.goto(HOST + "/#/einstellungen/geraete/kopplung"); ph.reload(); ph.locator("#ka-offen tr", has_text="Zweithandy").locator('[data-w="frei"]').click(); expect(ph.locator("#hubanfragen")).to_contain_text("Keine offenen Anfragen")
         pt.reload(); pt.locator('[data-a="kcAbholen"]').click(); pt.locator("dialog[open] button[value=ok]").click(); expect(pt.locator("#kp-code")).to_be_visible(); code2 = pt.locator("#kp-code").text_content().strip()
         assert len(code2) == 9; pt.locator("dialog[open] button[value=ok]").click(); expect(pt.locator("#ka-eigen")).to_contain_text("anfordern"); gut("nach der Freigabe: Code einmalig angezeigt")
 
@@ -194,7 +194,7 @@ try:
         warte(lambda: anz(pb, "anlage") == 2 and anz(pb, "kunde") == 1 and anz(pb, "notiz") == 0, "Bluetooth: Stammdaten da, Notizen der Anlagen nicht")
         pb.goto(GER + "/#/anlage/a1"); expect(pb.locator("#bt-hinweis")).to_contain_text("nur die Stammdaten", timeout=10000); gut("Anlage zeigt den Hinweis zum Nachladen")
         pb.locator('[data-a="btLaden"]').click(); toast(pb, "Daten der Anlage geladen"); warte(lambda: anz(pb, "notiz") >= 1 and pb.locator("#bt-hinweis").count() == 0, "angefordert: Daten der Anlage sind da, Hinweis verschwindet")
-        pb.goto(GER + "/#/einstellungen/abgleich"); h = pb.locator("#gt-hub"); expect(h).to_contain_text("Büro-PC"); expect(h).to_contain_text("zuletzt über Bluetooth"); expect(h).to_contain_text("1 Anlage(n) vollständig geladen"); gut("Geräteseite: Bluetooth-PC und Stand")
+        pb.goto(GER + "/#/einstellungen/abgleich/verbindung"); h = pb.locator("#gt-server"); expect(h).to_contain_text("Büro-PC"); expect(h).to_contain_text("zuletzt über Bluetooth"); expect(h).to_contain_text("1 Anlage(n) vollständig geladen"); gut("Geräteseite: Bluetooth-PC und Stand")
         pb.locator('[data-a="gtBt"]').click(); expect(pb.locator("dialog[open] #gt-btpc")).to_have_value("AA:BB:CC:DD:EE:FF"); pb.locator("dialog[open] [data-zu]").first.click(); gut("PC für Bluetooth lässt sich ändern")
         br.close()
     if fehler:

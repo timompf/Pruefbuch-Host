@@ -208,7 +208,7 @@ class NetzZertifikat(Netz):
 
 
 ZERT_GEAENDERT = ("Der Server meldet sich mit einem anderen Zertifikat als bei der Kopplung. Wurde er neu aufgesetzt oder sein Zertifikat erneuert, "
-                  "dieses Gerät neu koppeln (Einstellungen › Geräte & Abgleich › Kopplung); die Daten bleiben. Sonst nicht verbinden und den Administrator fragen.")
+                  "dieses Gerät neu koppeln (Einstellungen › Geräte › Kopplung); die Daten bleiben. Sonst nicht verbinden und den Administrator fragen.")
 
 
 class Abbruch(Exception):
@@ -779,7 +779,7 @@ def netz_absichern(netz, fp):
         if anerkannt:
             return neu, ""
         raise Fehler(409, "Der Server bietet eine verschlüsselte Verbindung an (%s) – mit eigenem Zertifikat, das dieses Gerät noch nicht kennt. Den Fingerabdruck zeigt der Server "
-                          "unter Einstellungen › Geräte & Abgleich › Kopplung. Stimmt er überein, kann ihm dieses Gerät dauerhaft vertrauen." % neu, {"zertifikat": True, "fingerabdruck": ist})
+                          "unter Einstellungen › Geräte › Kopplung. Stimmt er überein, kann ihm dieses Gerät dauerhaft vertrauen." % neu, {"zertifikat": True, "fingerabdruck": ist})
     server_pruefen(netz)                 # nicht erreichbar bzw. kein Servicebuch: das ist dann die Meldung
     raise Fehler(409, NUR_HTTP % netz)
 
@@ -1766,7 +1766,7 @@ def senden():
                         S.verlauf("Abgleich", "Vom Server nicht übernommen", "%s: %s" % (p["art"], abg[p["id"]].get("fehler") or "")[:300])
                         m_setz("hub_abgelehnt", int(m_zahl("hub_abgelehnt")) + 1)
                         m_setz("hub_hinweis", "Nicht übernommen (%s): %s Die Fassung dieses Geräts liegt am Server "
-                                              "(Einstellungen › Geräte & Abgleich › Konflikte)." % (p["art"], abg[p["id"]].get("fehler") or ""))
+                                              "(Einstellungen › Abgleich › Konflikte)." % (p["art"], abg[p["id"]].get("fehler") or ""))
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")
@@ -2078,7 +2078,7 @@ def dateien_abgleichen(bt=False):
             setz(r["id"], "abgelehnt")
             S.verlauf("Abgleich", "Datei vom Server nicht übernommen", "%s: %s" % (r["name"], e.text))
             m_setz("hub_abgelehnt", int(m_zahl("hub_abgelehnt")) + 1)
-            m_setz("hub_hinweis", "Datei „%s“ nicht übernommen: %s %s" % (r["name"], e.text, "Sie liegt am Server (Einstellungen › Geräte & Abgleich › Konflikte)."
+            m_setz("hub_hinweis", "Datei „%s“ nicht übernommen: %s %s" % (r["name"], e.text, "Sie liegt am Server (Einstellungen › Abgleich › Konflikte)."
                                                                              if e.extra.get("aufgehoben") else "Sie bleibt auf diesem Gerät."))
     if m_hol("hub_umfang") == "nichts" or (bt and not bt_geladen()):
         return

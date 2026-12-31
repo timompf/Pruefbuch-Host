@@ -94,7 +94,7 @@ def a_kopplung(ctx, ids):
     url = d.locator(".koppel-url").inner_text()
     pruef(url.endswith(":9443") and d.locator(".zugangqr svg").count() == 1, "eigener Port: Adresse im QR-Code folgt", url)
     pg.keyboard.press("Escape")
-    gehe(pg, "#/einstellungen/abgleich/kopplung", 1); pg.locator('[data-a="bnZugang"]').click(); pg.locator("#kp-los").click(); pg.wait_for_timeout(500)
+    gehe(pg, "#/einstellungen/geraete/kopplung", 1); pg.locator('[data-a="bnZugang"]').click(); pg.locator("#kp-los").click(); pg.wait_for_timeout(500)
     d = pg.locator("dialog[open]").last
     pruef(d.locator("#kp-code").count() == 1 and d.locator(".zugangqr svg").count() >= 1 and d.locator('select[data-k="port"]').count() == 1, "Administrator-Dialog „Gerät koppeln“ mit gleichen Angaben")
     pg.keyboard.press("Escape"); pg.close()
@@ -138,16 +138,16 @@ def a_meinegeraete(ctx, ids):
         return [x.strip() for x in pg.locator("#einh h2, #einh h3").all_inner_texts()]
     gehe(pg, "#/einstellungen", 0.6)
     t = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
-    # Gliederung vom Auftraggeber vorgegeben (22.12.2026): 6 Reiter mit Abschnitten (Unterreiter), „Über das Programm“ am Ende
-    pruef(t == ["Mein Konto", "Dokumente", "Benutzer & Rechte", "Kataloge", "Geräte & Abgleich", "Server & Sicherung", "Über das Programm"], "Reiter der Einstellungen", t)
+    # Gliederung vom Auftraggeber vorgegeben (22.12.2026, „Abgleich“ und „Geräte“ getrennt am 30.12.2026): Reiter mit Abschnitten (Unterreiter), „Über das Programm“ am Ende
+    pruef(t == ["Mein Konto", "Abgleich", "Dokumente", "Benutzer & Rechte", "Kataloge", "Geräte", "Server & Sicherung", "Über das Programm"], "Reiter der Einstellungen", t)
     ab = lambda: [x.strip() for x in pg.locator("#ein-abschnitte a").all_inner_texts()]
     for tab, soll in (("", ["Anmeldung", "E-Mail", "Meine Geräte", "Darstellung"]), ("dokumente", ["Logo", "Vorlagen"]), ("benutzer", ["Benutzer", "Rechte"]),
-                      ("kataloge", ["Anlagentypen", "Hersteller & Typen", "Symbole", "Auswahllisten", "Prüfregeln", "Checklisten & TAB", "Arbeitszeit & Notdienst", "Import"]), ("abgleich", ["Abgleich", "Konflikte", "Kopplung", "Geräte"])):
+                      ("kataloge", ["Anlagentypen", "Hersteller & Typen", "Symbole", "Auswahllisten", "Prüfregeln", "Checklisten & TAB", "Arbeitszeit & Notdienst", "Import"]), ("abgleich", ["Stand", "Daten auf dem Gerät", "Konflikte"]), ("geraete", ["Alle Geräte", "Kopplung", "Vorgaben"])):
         gehe(pg, "#/einstellungen/" + tab, 0.8); pruef(ab() == soll, "Abschnitte von %s" % (tab or "Mein Konto"), ab())
     for alt, reiter, abschnitt in (("mail", "Mein Konto", "E-Mail"), ("techniker", "Benutzer & Rechte", "Benutzer"), ("symbole", "Kataloge", "Symbole"), ("hersteller", "Kataloge", "Hersteller & Typen"), ("listen", "Kataloge", "Auswahllisten"),
-                                   ("darstellung", "Mein Konto", "Darstellung"), ("dieses/abgleich", "Geräte & Abgleich", "Abgleich"), ("abgleich/darstellung", "Mein Konto", "Darstellung"), ("geraet", "Mein Konto", "Meine Geräte"),
+                                   ("darstellung", "Mein Konto", "Darstellung"), ("dieses/abgleich", "Abgleich", "Stand"), ("abgleich/darstellung", "Mein Konto", "Darstellung"), ("geraet", "Mein Konto", "Meine Geräte"),
                                    ("anlagentypen", "Kataloge", "Anlagentypen"), ("pruefung", "Kataloge", "Prüfregeln"), ("vorgaben", "Kataloge", "Prüfregeln"), ("checklisten", "Kataloge", "Checklisten & TAB"), ("importvorlagen", "Kataloge", "Import"),
-                                   ("uebernahme", "Kataloge", "Import"), ("konflikte", "Geräte & Abgleich", "Konflikte"), ("geraete", "Geräte & Abgleich", "Geräte"), ("firma", "Dokumente", "Logo")):
+                                   ("uebernahme", "Kataloge", "Import"), ("konflikte", "Abgleich", "Konflikte"), ("geraete", "Geräte", "Alle Geräte"), ("abgleich/geraete", "Geräte", "Alle Geräte"), ("abgleich/kopplung", "Geräte", "Kopplung"), ("firma", "Dokumente", "Logo")):
         gehe(pg, "#/einstellungen/" + alt, 0.8)
         pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == reiter and pg.locator("#ein-abschnitte a.aktiv").inner_text().strip() == abschnitt, "alte Adresse …/%s → %s › %s" % (alt, reiter, abschnitt))
     gehe(pg, "#/einstellungen/listen", 0.8); pg.locator("#ein-abschnitte a", has_text="Symbole").click(); pg.wait_for_timeout(600)
@@ -155,10 +155,12 @@ def a_meinegeraete(ctx, ids):
     k = kopf(""); pruef(k == ["Mein Konto", "Passwort ändern", "Automatisch abmelden"], "Mein Konto: Konto, Passwort, Abmelden – ohne Geräte", k)
     k = kopf("konto/geraete"); pruef(pg.locator("#ein-abschnitte a.aktiv").inner_text().strip() == "Meine Geräte" and k[0] == "Meine Geräte" and all(x in k for x in ("Smartphone koppeln", "Meine gekoppelten Geräte", "Meine angemeldeten Geräte", "Dieses Gerät weitergeben")), "Meine Geräte: koppeln, gekoppelte und angemeldete Geräte, weitergeben", k)
     k = kopf("darstellung"); pruef(k == ["Darstellung"] and pg.locator('#einh [data-c="gtDesign"]').count() == 4 and pg.locator("#einh select, #einh button").count() == 4 and pg.locator("#ds-gilt input").count() == 2, "Darstellung: Farbmodus, Design, Form, Aufbau und wofür sie gilt", k)
-    k = kopf("abgleich"); pruef(k[:4] == ["Abgleich", "Stand auf diesem Gerät", "Datenumfang dieses Geräts", "Abgleich ohne Netz"] and "Sperrfrist der Geräte" not in k and not any(x.startswith("Konflikte") for x in k), "Abgleich: nur dieses Gerät (Stand, Umfang, ohne Netz)", k)
-    k = kopf("abgleich/kopplung"); pruef(k == ["Kopplung", "Kopplungsanfragen", "Abgleich über Bluetooth"], "Kopplung: Anfragen und Bluetooth", k)
+    k = kopf("abgleich"); pruef(k == ["Abgleich", "Stand auf diesem Gerät", "Abgleich ohne Netz"], "Abgleich › Stand: nur dieses Gerät", k)
+    k = kopf("abgleich/daten"); pruef(k == ["Daten auf dem Gerät", "Datenumfang dieses Geräts"], "Abgleich › Daten auf dem Gerät: Umfang", k)
+    k = kopf("geraete/kopplung"); pruef(k == ["Kopplung", "Kopplungsanfragen", "Abgleich über Bluetooth"], "Kopplung: Anfragen und Bluetooth", k)
     pruef(pg.locator('#hubanfragen [data-a="kcNeu"]').count() == 0, "Kopplung: keine eigene Code-Anfrage (die steht unter Meine Geräte)")
-    k = kopf("geraete"); pruef(k == ["Geräte", "Gekoppelte Geräte", "Angemeldete Browser und Geräte", "Vorgaben für alle Geräte"], "Geräte: gekoppelte, angemeldete, Vorgaben", k)
+    k = kopf("geraete"); pruef(k == ["Alle Geräte", "Gekoppelte Geräte", "Angemeldete Browser und Geräte"], "Geräte: gekoppelte und angemeldete", k)
+    k = kopf("geraete/vorgaben"); pruef(k == ["Vorgaben"], "Geräte › Vorgaben: eigene Seite", k)
     pg.fill("#ab-frist", "9"); pg.select_option("#vg-umfang", "zugewiesen"); pg.locator('[data-a="abFrist"]').click(); pg.wait_for_timeout(400)
     v = pg.evaluate("async () => (await import('/js/speicher.js')).hol('vorgaben')")
     pruef(v.get("sperrfristTage") == 9 and v.get("umfang") == "zugewiesen", "Vorgaben für alle Geräte: Sperrfrist und Datenumfang gespeichert", v)
@@ -202,7 +204,7 @@ def a_meinegeraete(ctx, ids):
     pg.close()
 
 
-EINST = ["", "abgleich", "mail", "darstellung", "benutzer", "benutzer/rechte", "abgleich/kopplung", "abgleich/geraete", "dokumente", "dokumente/vorlagen", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "server/protokoll", "info"]
+EINST = ["", "abgleich", "abgleich/daten", "geraete/vorgaben", "mail", "darstellung", "benutzer", "benutzer/rechte", "abgleich/kopplung", "abgleich/geraete", "dokumente", "dokumente/vorlagen", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "server/protokoll", "info"]
 REITER = ["uebersicht", "technik", "matrix", "pruefungen", "maengel", "termine", "vorgaenge", "dokumente", "ereignisse"]
 
 

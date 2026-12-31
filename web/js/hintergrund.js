@@ -9,12 +9,12 @@ const GRUND = { netz: 'Server nicht erreichbar', zu: 'niemand angemeldet', zeit:
 /** Hat der Benutzer dieser App in Android die Arbeit im Hintergrund verboten? */
 const gesperrt = () => { try { return !!JSON.parse(window.SBAndroid.hintergrundStand()).gesperrt; } catch { return false; } };
 
-/** Abschnitt unter Einstellungen › Geräte & Abgleich › Abgleich; gd = Stand des Geräts */
+/** Abschnitt unter Einstellungen › Abgleich; gd = Stand des Geräts */
 export function hintergrundHtml(gd) {
   const h = gd?.hintergrund;
   if (!gd?.gekoppelt || !h?.moeglich) return '';
   const min = F.abmeldenWirksam().min;
-  return `<section id="gt-hintergrund"><h3 id="gt-hg-titel">Abgleich im Hintergrund</h3><p class="mut">Etwa alle 15 Minuten, solange die App im Hintergrund geöffnet oder das Handy gesperrt ist. Nicht, wenn die App geschlossen oder niemand angemeldet ist.</p>${anleitungLink('bedienung-abgleich')}
+  return `<section id="gt-hintergrund"><h3 id="gt-hg-titel">Abgleich im Hintergrund</h3>${anleitungLink('bedienung-abgleich')}<p class="mut">Etwa alle 15 Minuten, solange die App im Hintergrund geöffnet oder das Handy gesperrt ist. Nicht, wenn die App geschlossen oder niemand angemeldet ist.</p>
     <p><button type="button" class="b schalter" role="switch" aria-checked="${h.an}" aria-labelledby="gt-hg-titel" data-a="hgSchalten">${h.an ? 'Eingeschaltet' : 'Ausgeschaltet'}</button></p>
     ${h.an ? `<dl class="daten"><dt>Zuletzt im Hintergrund</dt><dd>${h.gut ? esc(de(h.gut)) : 'noch nicht'}${h.grund ? `<br><small>Letzter Versuch ${esc(de(h.zeit))}: ${esc(GRUND[h.grund] || GRUND.fehler)}</small>` : ''}</dd>${min ? `<dt>Endet</dt><dd>${esc(F.abmeldenText(min))} nach der letzten Eingabe (automatisches Abmelden)</dd>` : ''}</dl>
     ${gesperrt() ? '<p class="hinweis">Android erlaubt dieser App keine Arbeit im Hintergrund. Unter „Akku“ lässt es sich ändern.</p><p><button type="button" class="b" data-a="hgAndroid">Einstellungen des Handys</button></p>' : ''}` : ''}</section>`;

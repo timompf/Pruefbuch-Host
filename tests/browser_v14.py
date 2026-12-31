@@ -233,19 +233,19 @@ with sync_playwright() as p:
     rc = [u for u in api("/api/benutzer")["liste"] if u["login"] == "tom"][0]["rechte"]
     assert rc["taetigV"] == 4 and "abnahme" not in rc["taetig"] and rc["taetigHer"] == {"Hekatron|Integral IP": ["inspektion"]}, rc
     expect(pg.locator("tr", has_text="Tom Tech")).to_contain_text("eigene Tätigkeiten für Hekatron Integral IP")
-    pg.goto(URL + "/#/einstellungen/abgleich/kopplung"); pg.locator('[data-a="bnZugang"]').click();   # 22.12.2026 (gewollt): Kopplungscode unter „Kopplung“
+    pg.goto(URL + "/#/einstellungen/geraete/kopplung"); pg.locator('[data-a="bnZugang"]').click();   # 22.12.2026 (gewollt): Kopplungscode unter „Kopplung“
     pg.locator("dialog[open] #kp-los").click(); expect(pg.locator("dialog[open] #kp-code")).to_be_visible()   # seit 1.5: Einmal-Code je Konto (ausführlich: browser_kopplung.py)
     if pg.locator("dialog[open] .zugangqr").count():      # Adresse im Netz vorhanden: QR-Code mit dieser Adresse, nie mit 127.0.0.1 (für andere Geräte nutzlos)
         expect(pg.locator("dialog[open] .zugangqr svg").first).to_be_visible(); assert "127.0.0.1" not in pg.locator("dialog[open] .zugangqr").inner_text()
     ok(pg)
 
     # ------------------------------------------------ Datenumfang, Kennung nachladen, Bereinigen
-    pg.goto(URL + "/#/einstellungen/abgleich"); pg.select_option("#gt-umfang", "zugewiesen"); toast(pg, "nur deine Anlagen"); pg.wait_for_timeout(800)
+    pg.goto(URL + "/#/einstellungen/abgleich/daten"); pg.select_option("#gt-umfang", "zugewiesen"); toast(pg, "nur deine Anlagen"); pg.wait_for_timeout(800)
     stand(pg, "async () => { const S = await import('./js/speicher.js'); return [!!S.hol('a1'), !!S.hol('a2')]; }", None, [True, False], "Datenumfang")
     pg.goto(URL + "/#/"); pg.locator('[data-a="qrScannen"]').click(); d = pg.locator("dialog[open]"); d.locator("#sc-hand").fill("anlagenschildalt://a/" + KENN2); ok(pg)
     expect(pg.locator("h1", has_text="BMA Halle")).to_be_visible(); toast(pg, "nachgeladen")
     pg.goto(URL + "/#/qr/ZZZZZZZZ22222222"); expect(pg.locator("#haupt")).to_contain_text("unbekannt oder für dich nicht freigegeben")
-    pg.goto(URL + "/#/einstellungen/abgleich"); expect(pg.locator("#haupt")).to_contain_text("Zusätzlich nachgeladen: 1 Anlage")
+    pg.goto(URL + "/#/einstellungen/abgleich/daten"); expect(pg.locator("#haupt")).to_contain_text("Zusätzlich nachgeladen: 1 Anlage")
     pg.locator('[data-a="gtBereinigen"]').click(); d = pg.locator("dialog[open]"); d.locator('[name="bu"][value=""]').check(); ok(pg); toast(pg, "Bereinigt"); pg.wait_for_timeout(500)
     stand(pg, "async () => { const S = await import('./js/speicher.js'); return [!!S.hol('a1'), !!S.hol('a2'), S.S.umfang, S.S.plus.length, S.liste('einsatz').length]; }", None, [True, True, "", 0, 5], "nach Bereinigen")
 

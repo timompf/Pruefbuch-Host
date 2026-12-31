@@ -45,7 +45,7 @@ try:
         cl = br.new_context(viewport={"width": 1280, "height": 900}); pl = cl.new_page()
         ca = br.new_context(viewport={"width": 1280, "height": 900}); ca.add_init_script(BT); pa = ca.new_page()
         # ---- Laptop
-        anmelden(pl, U.url("laptop")); pl.goto(U.url("laptop") + "/#/einstellungen/abgleich")
+        anmelden(pl, U.url("laptop")); pl.goto(U.url("laptop") + "/#/einstellungen/abgleich/verbindung")
         ab = pl.locator("#pt-partner")
         expect(ab).to_contain_text("App per Bluetooth"); gut("Laptop: Abschnitt „App per Bluetooth“")
         expect(ab.locator('a[href*="bedienung-laptop-app"]')).to_have_count(1); gut("Laptop: Hilfe-Link")
@@ -57,7 +57,7 @@ try:
         assert re.fullmatch(r"[A-Z0-9]{8}", code), code; gut("„App verbinden …“ zeigt 8-stelligen Code")
         pl.locator("dialog[open] button[value=ok]").click()
         # ---- App
-        anmelden(pa, U.url("app")); pa.goto(U.url("app") + "/#/einstellungen/abgleich")
+        anmelden(pa, U.url("app")); pa.goto(U.url("app") + "/#/einstellungen/abgleich/verbindung")
         ap = pa.locator("#pt-partner")
         expect(ap).to_contain_text("Laptop per Bluetooth"); expect(ap).not_to_contain_text("App per Bluetooth"); gut("App: Abschnitt „Laptop per Bluetooth“")
         expect(ap.locator('a[href*="bedienung-laptop-app"]')).to_have_count(1); gut("App: Hilfe-Link")
@@ -73,11 +73,11 @@ try:
         expect(pa.locator(".toast", has_text="Mit dem Laptop abgeglichen").last).to_be_visible(timeout=30000)
         pa.goto(U.url("app") + "/#/kunde/k1"); expect(pa.locator("#haupt")).to_contain_text("Kunde vom Laptop", timeout=15000); gut("App zeigt den Kunden vom Laptop (ohne Server)")
         # ---- Handy-Breite
-        pa.set_viewport_size({"width": 390, "height": 800}); pa.goto(U.url("app") + "/#/einstellungen/abgleich")
+        pa.set_viewport_size({"width": 390, "height": 800}); pa.goto(U.url("app") + "/#/einstellungen/abgleich/verbindung")
         expect(pa.locator("#pt-partner")).to_contain_text("Verbunden mit Laptop")
         assert pa.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "waagerechte Rollleiste"; gut("Handy-Breite: keine waagerechte Rollleiste")
         # ---- Trennen (Laptop)
-        pl.goto(U.url("laptop") + "/#/einstellungen/abgleich"); pl.locator('#pt-partner [data-a="partnerTrennen"]').click(); pl.locator("dialog[open] button[value=ok]").click()
+        pl.goto(U.url("laptop") + "/#/einstellungen/abgleich/verbindung"); pl.locator('#pt-partner [data-a="partnerTrennen"]').click(); pl.locator("dialog[open] button[value=ok]").click()
         expect(pl.locator("#pt-partner")).to_contain_text("keine App", timeout=15000); gut("Laptop: Trennen")
         br.close()
 except Exception as e:

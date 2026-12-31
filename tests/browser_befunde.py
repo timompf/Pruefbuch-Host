@@ -51,7 +51,7 @@ try:
         for breite in (1366, 390):
             pg.set_viewport_size({"width": breite, "height": 900})
             for h in ("mein", "notdienst", "statistik", "anlage/a1/maengel", "anlage/a1/plaene", "anlage/a1/technik/steuer", "anlage/a1/technik/geraeteliste", "anlage/a1/dokumente", "vorgaenge/klaerung", "kundenimport",
-                      "einstellungen/benutzer", "einstellungen/benutzer/rechte", "einstellungen/kataloge", "einstellungen/kataloge/listen", "einstellungen/kataloge/import", "einstellungen/kataloge/notdienst", "einstellungen/checklisten", "einstellungen/darstellung", "einstellungen/abgleich", "einstellungen/abgleich/kopplung", "einstellungen/abgleich/geraete",
+                      "einstellungen/benutzer", "einstellungen/benutzer/rechte", "einstellungen/kataloge", "einstellungen/kataloge/listen", "einstellungen/kataloge/import", "einstellungen/kataloge/notdienst", "einstellungen/checklisten", "einstellungen/darstellung", "einstellungen/abgleich", "einstellungen/abgleich/daten", "einstellungen/geraete/vorgaben", "einstellungen/geraete/kopplung", "einstellungen/abgleich/geraete",
                       "auftrag/au9/phase-eG/maengel", "auftrag/au9/phase-pI/ueberblick", "auftrag/au9/phase-pI/anlage", "auftrag/au9/phase-pI/pruefung", "auftrag/au9/phase-pI/bericht"):
                 pg.goto(U.host + "/#/" + h); pg.wait_for_timeout(650)
                 f = [x for x in pg.evaluate(HILFE) if not x.startswith("ohne Überschrift davor") or h != "kundenimport"]

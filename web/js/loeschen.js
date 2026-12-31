@@ -1,5 +1,5 @@
 // BMA Servicebuch – Löschen im laufenden Auftrag (30.12.2026): gemeinsame Menüpunkte und Rückfragen für Anhänge und Dokumente, „Löschung beantragen“, Papierkorb.
-// „Löschen“ gilt für alle und geht in den Papierkorb; „vom Gerät entfernen“ (Einstellungen › Geräte & Abgleich) betrifft nur die Kopie auf dem Gerät.
+// „Löschen“ gilt für alle und geht in den Papierkorb; „vom Gerät entfernen“ (Einstellungen › Abgleich › Daten auf dem Gerät) betrifft nur die Kopie auf dem Gerät.
 // Regeln: loeschregeln.js (rein) und fach.js › loeschUrteil; der Server prüft selbst (lib/loeschen.py).
 import { A, UI, $, esc, de, dialog, frage, toast, jetztIso, optMarke } from './kern.js';
 import { S, hol, liste, speichere, loesche, api, abgleich, warteschlangeWeg } from './speicher.js';

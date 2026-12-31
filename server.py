@@ -655,7 +655,7 @@ def vorgaben_server(d):
 
 def offline_tage(ich=None):
     """Sperrfrist in Tagen: so lange nach dem letzten Kontakt mit dem Server arbeitet ein Gerät ohne Verbindung (0 = unbegrenzt).
-    Einstellbar unter Einstellungen › Geräte & Abgleich › Kopplung; sonst der Wert aus einstellungen.json. Ein Gerät kennt die Frist, die ihm der Server genannt hat.
+    Einstellbar unter Einstellungen › Geräte › Vorgaben; sonst der Wert aus einstellungen.json. Ein Gerät kennt die Frist, die ihm der Server genannt hat.
     ich = Konto (21.12.2026): eine Sperrfrist des Kontos bzw. seiner Rolle geht der allgemeinen Vorgabe vor."""
     if not cfg.get("geraet") and ich and ich.get("rolle"):
         k = _json(ich.get("rechte"), {}).get("sperrfrist")
@@ -1231,7 +1231,7 @@ def nicht_ausgeben(r):
 
 
 def abgelehnt_ablegen(d, rid, art, abgelehnt, dd, wer, erg):
-    """Abgelehnte Felder einer sonst übernommenen Änderung unter Einstellungen › Geräte & Abgleich › Konflikte aufheben (verworfen = Wert des Geräts,
+    """Abgelehnte Felder einer sonst übernommenen Änderung unter Einstellungen › Abgleich › Konflikte aufheben (verworfen = Wert des Geräts,
     behalten = Stand des Servers) und im Ergebnis nennen („abgelehnt“: [{feld, fehler}]), damit das Gerät es meldet. Erst nach dem
     Schreiben: wird die Änderung vorher noch abgelehnt, entsteht kein Konflikt zu einer Änderung, die es nicht gibt."""
     for k, v, _t in abgelehnt:
@@ -2608,7 +2608,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
                 raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")
         elif ziel and ziel not in V and not ((nur_vo or art == "termin") and sichtbar_mehrfach(row, V)):
             # K2.3: die Änderung geht nicht verloren (z. B. Anlage inzwischen gelöscht oder nicht mehr zugewiesen) – der Aufrufer legt die Felder
-            # unter Einstellungen › Geräte & Abgleich › Konflikte ab; sichtbar nur für Konten mit Sicht auf diese Anlage
+            # unter Einstellungen › Abgleich › Konflikte ab; sichtbar nur für Konten mit Sicht auf diese Anlage
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.", {"ablegen": True} if felder and not weg else None)
         if art == "auftrag" and not nur_vo and not auftrag_anlagen(json.loads(row["d"])) <= V:
             raise Fehler(403, "Der Auftrag umfasst eine Anlage, die für dich nicht freigegeben ist.")
@@ -2620,7 +2620,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
             z = str(row["zeit"] or "")[:10]
             datum = ".".join(reversed(z.split("-"))) if z else "?"
             raise Fehler(409, "Dieser Eintrag wurde inzwischen gelöscht (am %s von %s). Deine Änderung wurde nicht übernommen; "
-                              "sie ist unter Einstellungen › Geräte & Abgleich › Konflikte aufgehoben." % (datum, row["von"] or "?"), {"ablegen": True, "geloescht": True})
+                              "sie ist unter Einstellungen › Abgleich › Konflikte aufgehoben." % (datum, row["von"] or "?"), {"ablegen": True, "geloescht": True})
         if art == "dokument":
             x = _json(row["d"], {})
             if not zurueck_darf(d, ich, art, dict(x, id=rid), (x.get("geloescht") or {}).get("von") or row["von"]):
@@ -4344,7 +4344,7 @@ class Handler(BaseHTTPRequestHandler):
         g = d.execute("SELECT id,name FROM benutzer WHERE id=?", (K.m_hol("hub_gebunden"),)).fetchone()
         r = d.execute("SELECT * FROM benutzer WHERE login=?", (login,)).fetchone()
         if r and g and r["id"] != g["id"]:
-            raise Fehler(403, "Dieses Gerät ist an das Konto von %s gebunden. Ein anderes Konto ordnet der Administrator am Server zu (Einstellungen › Geräte & Abgleich › Kopplung)." % g["name"])
+            raise Fehler(403, "Dieses Gerät ist an das Konto von %s gebunden. Ein anderes Konto ordnet der Administrator am Server zu (Einstellungen › Geräte › Kopplung)." % g["name"])
         try:
             if not r or not r["aktiv"]:
                 raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
@@ -5310,7 +5310,7 @@ class Handler(BaseHTTPRequestHandler):
                             continue
                         protokoll_konflikt = e.code == 409 and isinstance(a_, dict) and a_.get("art") in ("pruefung", "einsatz")
                         if protokoll_konflikt or e.extra.get("ablegen"):
-                            konflikt_ablegen(d, a_, e, wer)       # wie beim Abgleich: abgelehnte Felder unter Einstellungen › Geräte & Abgleich › Konflikte (P1.2)
+                            konflikt_ablegen(d, a_, e, wer)       # wie beim Abgleich: abgelehnte Felder unter Einstellungen › Abgleich › Konflikte (P1.2)
                         else:
                             aenderung_aufheben(d, a_, e, wer)
                 interne_wieder_schliessen(d, wer, ich, abgel)

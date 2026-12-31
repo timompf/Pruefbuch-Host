@@ -13,14 +13,14 @@ const mb = n => n >= 1073741824 ? komma(n / 1073741824, 1) + ' GB' : n >= 104857
 const fristText = t => t ? `nach ${t} Tagen` : 'nie';
 const optionen = w => TAGE.map(t => `<option value="${t}"${w === t ? ' selected' : ''}>${fristText(t)}</option>`).join('');
 
-// ---------------------------------------------------------------- Vorgabe für alle (Geräte & Abgleich › Geräte)
+// ---------------------------------------------------------------- Vorgabe für alle (Einstellungen › Geräte › Vorgaben)
 export const speicherVorgabeHtml = () => { const v = hol('vorgaben') || {}, w = k => TAGE.includes(v[k]) ? v[k] : STD[k];
   return `<h4>Dateien vom Gerät entfernen</h4><p class="mut klein">Fotos, Pläne und Dokumente, die so lange nicht geöffnet wurden. Entfernt wird nur die Kopie auf dem Gerät; beim Öffnen lädt es sie neu. ${anleitungA('bedienung-geraetespeicher')}</p>
     <div class="raster"><label class="feld"><span>App</span><select id="vg-sp-app">${optionen(w('speicherApp'))}</select></label><label class="feld"><span>Laptop mit eigenem Servicebuch</span><select id="vg-sp-laptop">${optionen(w('speicherLaptop'))}</select></label></div>
     <label class="check"><input type="checkbox" id="vg-sp-laufend"${v.speicherLaufend === false ? '' : ' checked'}> Dateien laufender Aufträge und ihrer Anlagen behalten</label>`; };
 export const speicherVorgabeLesen = () => $('#vg-sp-app') ? { speicherApp: +$('#vg-sp-app').value, speicherLaptop: +$('#vg-sp-laptop').value, speicherLaufend: $('#vg-sp-laufend').checked } : {};
 
-// ---------------------------------------------------------------- Dieses Gerät (Geräte & Abgleich › Abgleich)
+// ---------------------------------------------------------------- Dieses Gerät (Einstellungen › Abgleich › Daten auf dem Gerät)
 let ST = null;
 const kontoFeld = () => 'b_' + S.benutzer?.id, kontoRegel = () => (hol('geraetespeicher') || {})[kontoFeld()] || null;
 /** Läuft schon ein Abgleich, kehrt abgleich() sofort zurück: erst abwarten, dann die eben gemachte Änderung senden */
