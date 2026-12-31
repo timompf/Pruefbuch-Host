@@ -607,7 +607,7 @@ VORGABEN_VERW = {"akkuJahre": "kataloge", "ohneKomp": "kataloge", "lebensdauer":
 TERMINE = {"alle": "alle Termine planen", "eigene": "nur eigene Termine planen", "keine": "keine Termine planen"}
 # Inbetriebnahme abschließen (30.12.2026): selbst oder als Anfrage an den Projektleiter; ab Projektleiter immer selbst
 ABSCHLUSS = {"selbst": "Inbetriebnahme selbst abschließen", "anfrage": "Abschluss der Inbetriebnahme beim Projektleiter anfragen"}
-# Eigene Fotos selbst löschen: Stunden nach dem Hochladen (0 = nie), je Rolle bzw. Konto (fotofrist); mit Recht „dateien“ jederzeit alle
+# Eigene Fotos und Dateien selbst löschen: Stunden nach dem Hochladen (0 = nie), je Rolle bzw. Konto (fotofrist); mit Recht „dateien“ jederzeit alle
 FOTOFRIST_STD = [0, 1, 4, 24, 72, 168]
 FOTOFRIST_VORGABE = 24
 # Im laufenden Auftrag Anhänge und Dokumente löschen (30.12.2026), je Rolle bzw. Konto (anhaenge); ohne Wert: alle mit dem Recht „dateien“, sonst eigene
@@ -1371,7 +1371,7 @@ def abschluss_recht(ich):
 
 
 def fotofrist(ich):
-    """Stunden, in denen ein Konto eigene Fotos selbst löschen darf (Konto vor Rolle, 0 = nie)."""
+    """Stunden, in denen ein Konto eigene Fotos und Dateien selbst löschen darf (Konto vor Rolle, 0 = nie)."""
     k = _json(ich.get("rechte"), {}).get("fotofrist")
     return k if _foto_ok(k) else rollen_vorgabe(ich["rolle"])["fotofrist"]
 
@@ -1482,14 +1482,14 @@ def loesch_stand(d, x):
     return LOE.stand(ort, auftrag_fertig_regel(d), lambda i: _phasen(d, i)), ort
 
 
-def foto_frei(ich, r):
-    """Eigenes Foto innerhalb der Frist (Fotofrist, Stunden nach dem Hochladen)."""
+def datei_frei(ich, r):
+    """Eigene Datei innerhalb der Frist (Fotofrist, Stunden nach dem Hochladen; seit 31.12.2026 nicht nur Fotos). Für die PDF eines Dokuments gilt das Recht am Dokument."""
     h = fotofrist(ich)
     try:
         alter = (datetime.datetime.now() - datetime.datetime.fromisoformat(str(r.get("zeit") or "")[:19])).total_seconds() / 3600
     except ValueError:
         return False
-    return bool(r.get("kat") == "Foto" and h and r.get("von") == ich["name"] and alter <= h)
+    return bool(h and r.get("von") == ich["name"] and alter <= h and (r.get("kat") == "Foto" or not str(r.get("bezug") or "").startswith("dokument:")))
 
 
 def loesch_urteil(d, ich, art, x, antrag=None):
@@ -1501,7 +1501,7 @@ def loesch_urteil(d, ich, art, x, antrag=None):
         antrag = st == "laufend" and eigen and bool(antraege_offen(d, x["id"]))
     return LOE.urteil(stand=st, stufe=STUFE.get(ich["rolle"], 0), recht=anhaenge_recht(ich, dok), eigen=eigen, antrag=antrag,
                       pl=bool(st == "laufend" and ort[0] and _namen(ort[0].get("projektleiter")) & meine_namen(d, ich)),
-                      alt=darf_dok(ich, "dok_loeschen") if dok else darf_verw(ich, "dateien") or foto_frei(ich, x))
+                      alt=darf_dok(ich, "dok_loeschen") if dok else darf_verw(ich, "dateien") or datei_frei(ich, x))
 
 
 def antraege_offen(d, ziel=None, auftrag=None):
@@ -1570,12 +1570,82 @@ def nach_dokument_weg(d, ich, x, wer):
     antraege_schliessen(d, "angenommen", wer, ziel=x["id"])
 
 
-def datei_weg(d, r, wer):
-    d.execute("UPDATE dateien SET weg=1, weg_am=?, meta=? WHERE id=?", (jetzt(), json.dumps(dict(_json(r["meta"], {}), geloeschtVon=wer), ensure_ascii=False), r["id"]))
+def datei_weg(d, r, wer, mit=""):
+    """Datei in den Papierkorb. mit = Kennung des Plans oder Lieferscheins, mit dem sie geht (steht dann nicht eigens im Papierkorb)."""
+    d.execute("UPDATE dateien SET weg=1, weg_am=?, meta=? WHERE id=?", (jetzt(), json.dumps(dict(_json(r["meta"], {}), geloeschtVon=wer, **({"geloeschtMit": mit} if mit else {})), ensure_ascii=False), r["id"]))
+    verweis_nachfuehren(d, r, True)
 
 
 def datei_zurueck(d, r):
-    d.execute("UPDATE dateien SET weg=0, weg_am=NULL, meta=? WHERE id=?", (json.dumps({k: v for k, v in _json(r["meta"], {}).items() if k != "geloeschtVon"}, ensure_ascii=False), r["id"]))
+    d.execute("UPDATE dateien SET weg=0, weg_am=NULL, meta=? WHERE id=?", (json.dumps({k: v for k, v in _json(r["meta"], {}).items() if k not in ("geloeschtVon", "geloeschtMit")}, ensure_ascii=False), r["id"]))
+    verweis_nachfuehren(d, r, False)
+
+
+# ---- Löschen nachgerüstet (31.12.2026, docs/superpowers/specs/2026-12-31-loeschen-nachruesten-design.md).
+# Was mitgeht, bestimmt nur der Server; Geräte bekommen es mit dem Abgleich. Lehnt er die Löschung ab, ist am Gerät nichts verloren.
+MIT = '%"geloeschtMit":%'           # Mitgelöschtes erkennen (im Text eines Eintrags stünde \" statt ")
+PLANSTAND_ABGELEGT = "Unter Dokumente abgelegt"     # von Hand abgelegter Planstand (planAblegen in planeditor.js): löschbar, die Stände aus einem Abschluss nicht
+
+
+def verweis_nachfuehren(d, r, weg):
+    """Foto am Mangel, Beleg am Lieferschein: der Eintrag nennt eine gelöschte Datei nicht mehr und eine zurückgeholte wieder."""
+    art, _, rid = str(r["bezug"] or "").partition(":")
+    if cfg.get("geraet") or art not in ("mangel", "lieferschein"):
+        return
+    z = d.execute("SELECT d FROM daten WHERE id=? AND art=? AND weg=0", (rid, art)).fetchone()
+    if not z:
+        return
+    x, fid = _json(z["d"], {}), r["id"]
+    if art == "mangel":
+        L = x.get("fotos") if isinstance(x.get("fotos"), list) else []
+        neu = [f for f in L if f != fid] + ([] if weg else [fid])
+        if weg and fid in L or not weg and fid not in L:
+            felder_vom_server(d, rid, {"fotos": neu})
+    elif weg and x.get("datei") == fid or not weg and not x.get("datei"):
+        felder_vom_server(d, rid, {"datei": "" if weg else fid})
+
+
+def plan_der_seite(d, fid, ausser=""):
+    """Plan oder Planstand, der diese Datei als Seite nutzt → dict mit id oder None."""
+    for r in d.execute("SELECT id,d FROM daten WHERE art='plan' AND weg=0 AND id<>? AND d LIKE ?", (ausser, "%" + fid + "%")):
+        x = _json(r["d"], {})
+        if fid in (x.get("seiten") or []):
+            return dict(x, id=r["id"])
+    return None
+
+
+def mitgehen(d, art, rid, x, wer):
+    """Plan bzw. Lieferschein gelöscht: Seiten und Marker bzw. Beleg gehen mit. Seiten, die noch ein Planstand nutzt, bleiben."""
+    if cfg.get("geraet"):
+        return
+    if art == "plan":
+        F = [f for f in x.get("seiten") or [] if isinstance(f, str) and not plan_der_seite(d, f, rid)]
+        for m in d.execute("SELECT id,d FROM daten WHERE art='marker' AND weg=0 AND d LIKE ?", ("%" + rid + "%",)).fetchall():
+            y = _json(m["d"], {})
+            if y.get("plan") == rid:
+                felder_vom_server(d, m["id"], {"geloeschtMit": rid})
+                d.execute("UPDATE daten SET weg=1, von=?, zeit=? WHERE id=?", (wer, jetzt(), m["id"]))
+    else:
+        F = [r["id"] for r in d.execute("SELECT id FROM dateien WHERE bezug=?", ("lieferschein:" + rid,))]
+    for f in F:
+        r = d.execute("SELECT * FROM dateien WHERE id=? AND weg=0", (f,)).fetchone()
+        if r:
+            datei_weg(d, r, wer, rid)
+
+
+def mitkommen(d, art, rid):
+    """Plan bzw. Lieferschein wiederhergestellt: was mitging, kommt zurück; beim Plan auch Seiten, die inzwischen mit einem Planstand gingen."""
+    if cfg.get("geraet") or art not in ("plan", "lieferschein"):
+        return
+    z = d.execute("SELECT d FROM daten WHERE id=?", (rid,)).fetchone()
+    S_ = (_json(z["d"], {}).get("seiten") or []) if z and art == "plan" else []
+    for r in d.execute("SELECT * FROM dateien WHERE weg=1 AND meta LIKE ?", (MIT,)).fetchall():
+        if _json(r["meta"], {}).get("geloeschtMit") == rid or r["id"] in S_:
+            datei_zurueck(d, r)
+    for m in d.execute("SELECT id,d FROM daten WHERE art='marker' AND weg=1 AND d LIKE ?", (MIT,)).fetchall() if art == "plan" else []:
+        x = _json(m["d"], {})
+        if x.pop("geloeschtMit", None) == rid:
+            d.execute("UPDATE daten SET d=?, weg=0, v=?, zeit=? WHERE id=?", (json.dumps(x, ensure_ascii=False), naechste_seq(d), jetzt(), m["id"]))
 
 
 def protokolle_fehlen(d, aid, au):
@@ -1623,7 +1693,7 @@ def papierkorb_liste(d, ich, auftrag=""):
                   "darf": zurueck_darf(d, ich, art, x, von) if art in ("datei", "dokument") else satz_zurueck_darf(ich, art), "artname": AR.ART_NAMEN.get(art, art), "frei": AR.klasse(art, x) == "andere"})
     for r in d.execute("SELECT * FROM dateien WHERE weg=1 AND weg_am IS NOT NULL"):
         b = str(r["bezug"] or "")
-        if sichtbar(r["anlage"]) and not b.startswith("vorlage:") and not (b.startswith("dokument:") and b[9:] in weg_dok):
+        if sichtbar(r["anlage"]) and not b.startswith("vorlage:") and not (b.startswith("dokument:") and b[9:] in weg_dok) and not _json(r["meta"], {}).get("geloeschtMit"):
             dazu("datei", dict(r), r["name"], r["kat"], _json(r["meta"], {}).get("geloeschtVon") or "", str(r["weg_am"]))
     for r in weg_dok.values():
         x = _json(r["d"], {})
@@ -1631,7 +1701,7 @@ def papierkorb_liste(d, ich, auftrag=""):
         if x and sichtbar(r["anlage"]):
             dazu("dokument", dict(x, id=r["id"], anlage=r["anlage"]), x.get("titel") or "Dokument", x.get("art") or "", g.get("von") or r["von"] or "", str(g.get("zeit") or r["zeit"] or ""))
     if not auftrag and not cfg.get("geraet"):
-        for r in d.execute("SELECT * FROM daten WHERE weg=1 AND d<>'{}' AND art NOT IN ('dokument','einstellung','eigennotiz','loeschantrag')"):
+        for r in d.execute("SELECT * FROM daten WHERE weg=1 AND d<>'{}' AND art NOT IN ('dokument','einstellung','eigennotiz','loeschantrag') AND NOT (art='marker' AND d LIKE ?)", (MIT,)):
             if V is None or (r["anlage"] and r["anlage"] in V):
                 x = _json(r["d"], {})
                 dazu(r["art"], dict(x, id=r["id"], anlage=r["anlage"]), AR.titel(r["art"], x), "", r["von"] or "", str(r["zeit"] or ""))
@@ -2374,7 +2444,7 @@ def abschluss_als_revision(d, art, rid, alt, felder, ich, wer, roh=None):
 # ---------------------------------------------------------------- Serverprotokoll: was von den Datensätzen hineingehört (30.12.2026)
 RECHTE_NAMEN = {"kunden": "Kunden", "anlagen": "Anlagen", "typen": "Anlagentypen", "hersteller": "Hersteller", "zugewiesen": "Nur zugewiesene Anlagen", "taetig": "Tätigkeiten",
                 "selbst": "Ohne Zuweisung beginnen", "taetigHer": "Tätigkeiten je Hersteller", "stamm": "Stammdaten", "dok": "Dokumente", "verw": "Verwaltung",
-                "abmelden": "Automatisch abmelden (Minuten)", "sperrfrist": "Sperrfrist (Tage)", "termine": "Termine planen", "fotofrist": "Eigene Fotos löschen (Stunden)"}
+                "abmelden": "Automatisch abmelden (Minuten)", "sperrfrist": "Sperrfrist (Tage)", "termine": "Termine planen", "fotofrist": "Eigene Dateien löschen (Stunden)"}
 RECHTE_VORGABE = {"taetig", "selbst", "stamm", "dok", "verw", "abmelden", "sperrfrist", "termine", "fotofrist", "zugewiesen"}      # ohne eigenen Wert gilt die Vorgabe der Rolle
 RECHTE_TEXT = {"taetig": TAETIGKEITEN, "selbst": TAETIGKEITEN, "stamm": dict(STAMM_RECHTE, **STAMM_ZUSATZ), "dok": DOK_RECHT_NAMEN, "verw": VERW_RECHTE}
 EINST_NAMEN = {"vorgaben": "Vorgaben", "listen": "Auswahllisten", "katalog": "Anlagentypen", "checklisten": "Checklisten & TAB", "importvorlagen": "Import-Begriffe",
@@ -2553,8 +2623,12 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
         stammvorschlag_pruefen(d, ich, row, felder, weg, sicht(d, ich))
     if art == "loeschantrag":
         felder = loeschantrag_pruefen(d, ich, row, felder, weg)
-    if art == "plan" and weg and row and loesch_stand(d, dict(_json(row["d"], {}), id=rid))[0] == "zu":
-        raise Fehler(403, ZU_TEXT)
+    if art in ("plan", "lieferschein") and weg and row and not row["weg"]:
+        x = dict(_json(row["d"], {}), id=rid)
+        if loesch_stand(d, x)[0] == "zu":
+            raise Fehler(403, ZU_TEXT)
+        if x.get("kopieVon") and x.get("grund") != PLANSTAND_ABGELEGT:
+            raise Fehler(403, "Der Planstand gehört zu einem Abschluss und bleibt.")
     if art == "dokument" and row and not weg and any(k in felder and _json(row["d"], {}).get(k) and felder[k] != _json(row["d"], {})[k] for k in ("auftrag", "vorgang", "pruefung")) \
             and loesch_stand(d, dict(_json(row["d"], {}), id=rid))[0] == "zu":
         raise Fehler(403, "Der Auftrag ist abgeschlossen. Das Dokument bleibt bei ihm.")
@@ -2795,6 +2869,10 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None, umzug=False):
                   (rid, art, json.dumps(dd, ensure_ascii=False), seq, json.dumps(fv), 1 if weg else 0, anlage, wer, jetzt()))
     if art == "dokument" and weg and row and not row["weg"]:
         nach_dokument_weg(d, ich, dict(dd, id=rid), ich["name"])
+    if art in ("plan", "lieferschein") and weg and row and not row["weg"]:
+        mitgehen(d, art, rid, dd, ich["name"])
+    if wieder:
+        mitkommen(d, art, rid)
     if art == "dokument" and wieder:
         for r in d.execute("SELECT * FROM dateien WHERE bezug=? AND weg=1 AND weg_am IS NOT NULL ORDER BY zeit DESC LIMIT 1", ("dokument:" + rid,)).fetchall():
             datei_zurueck(d, r)
@@ -4635,6 +4713,7 @@ class Handler(BaseHTTPRequestHandler):
                     datei_zurueck(d, d.execute("SELECT * FROM dateien WHERE id=?", (rid,)).fetchone())
                 elif art != "dokument":
                     d.execute("UPDATE daten SET weg=0, v=?, von=?, zeit=? WHERE id=? AND weg=1 AND d<>'{}'", (naechste_seq(d), ich["name"], jetzt(), rid))
+                    mitkommen(d, art, rid)
                 else:
                     r = d.execute("SELECT * FROM daten WHERE id=?", (rid,)).fetchone()
                     d.execute("BEGIN IMMEDIATE")
@@ -4781,11 +4860,14 @@ class Handler(BaseHTTPRequestHandler):
             self.darf(ich, 1)
             if r["weg"]:
                 return self.antwort(200, {"ok": True})
+            p = plan_der_seite(d, fid)
+            if p:
+                raise Fehler(403, "Die Datei ist eine Seite des Plans „%s“ und geht nur mit ihm." % (p.get("name") or "ohne Namen"))
             u = loesch_urteil(d, ich, "datei", dict(r))
             if u != "loeschen":
                 h = fotofrist(ich)
                 raise Fehler(403, ZU_TEXT if u == "zu" else "Den Anhang hat jemand anders hochgeladen. Du kannst die Löschung beantragen." if u == "antrag"
-                             else "Löschen darfst du nur eigene Fotos, bis %s nach dem Hochladen (Einstellungen › Benutzer & Rechte › Rechte)." % fotofrist_text(h)
+                             else "Löschen darfst du nur eigene Dateien, bis %s nach dem Hochladen (Einstellungen › Benutzer & Rechte › Rechte)." % fotofrist_text(h)
                              if h else "Dateien löschen ist für dich nicht freigegeben (Einstellungen › Benutzer & Rechte › Rechte).")
             with schreib_sperre:
                 datei_weg(d, r, ich["name"])
