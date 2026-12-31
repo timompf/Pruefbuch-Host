@@ -1119,6 +1119,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
       const re = $('#f-rechnung', d); if (re) re.innerHTML = reOptionen(an?.id, re.value);
     });
   });
+  if (ok && id && sc?.loeschen.length) { const SL = await import('./schrittloeschen.js'); for (const x of sc.loeschen) await SL.ausfuehren(id, x.vid, x.sid); }      // abgewählte Schritte samt Vorgang
   if (ok && sc?.neu.length) await SC.einsaetzeAnlegen(neuId || id, sc.anlage, sc.neu);      // Einsätze der neuen Schritte im Stand „geplant“
   if (ok) UI.neuZeichnen();
   // Liste 12.12.2026: Wird der Auftrag abgeschlossen (letzter Status), Dokumente und Pläne an der Anlage ablegen – nach Rückfrage

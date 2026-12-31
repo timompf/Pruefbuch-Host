@@ -17,8 +17,8 @@ import { hatSig } from './signatur.js';
 import * as VO from './vorortui.js';
 const gleich = (a, b) => PE.schluessel(a) === PE.schluessel(b);
 const ZURUECK = 'servicebuch-fu-zurueck';
-/** Gelöschte Protokolle, die vor dem Abschluss neu zu erstellen sind (30.12.2026), mit dem Ort zum Erstellen */
-export const protokolleFehlen = au => au ? fehlendeProtokolle(au, LO.dokumenteVon(au.id)).map(x => { const v = x.schritt && hol(x.schritt); return { ...x, ziel: v && F.ibnArt(v.art) ? `phase-${v.id}/dokumentation` : 'dokumente' }; }) : [];
+/** Gelöschte Protokolle, die vor dem Abschluss neu zu erstellen sind (30.12.2026; nicht für gelöschte Schritte), mit dem Ort zum Erstellen */
+export const protokolleFehlen = au => au ? fehlendeProtokolle(au, LO.dokumenteVon(au.id)).filter(x => !x.schritt || hol(x.schritt)).map(x => { const v = x.schritt && hol(x.schritt); return { ...x, ziel: v && F.ibnArt(v.art) ? `phase-${v.id}/dokumentation` : 'dokumente' }; }) : [];
 const SPERRE = L => `Abschließen geht, sobald ${L.length === 1 ? 'das Protokoll wieder da ist' : 'die Protokolle wieder da sind'}.`;
 /** Prüfliste des Auftrags aus den lokalen Daten */
 export function prueflisteVon(au, kette, P) {

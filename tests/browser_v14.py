@@ -153,7 +153,7 @@ with sync_playwright() as p:
     expect(pg.frame_locator("iframe.protokoll").locator("body")).to_contain_text("Melder getauscht")
     pg.locator('[data-a="revStart"]').click(); d = pg.locator("dialog[open]"); expect(d).to_contain_text("R02"); d.locator("#rv-grund").select_option("Korrektur eines Eingabefehlers"); d.locator("#rv-bem").fill("Tippfehler"); ok(pg)
     expect(pg.locator("#revbar")).to_contain_text("Revision R02"); expect(pg.locator("#revbar")).to_contain_text("Korrektur eines Eingabefehlers")
-    expect(pg.locator('[data-a="esWeg"]')).to_have_count(0)                                       # in Revision nicht löschbar
+    expect(pg.locator('[data-a="scWeg"]')).to_have_count(0)                                       # in Revision nicht löschbar
     expect(pg.locator(".sig img")).to_have_count(0)                                               # alte Unterschrift zählt nicht
     pg.fill("#es-arbeiten", "Melder und Sockel getauscht"); pg.locator("#es-arbeiten").dispatch_event("change")
     pg.locator('[data-a="esAbschluss"]').click(); expect(pg.locator("#es-fehlt")).to_contain_text("neue Unterschrift des Technikers")
