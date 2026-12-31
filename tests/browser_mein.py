@@ -150,36 +150,42 @@ try:
             L.pruefe(r["status"] == "abgeschlossen" and len(vo(r)) == 2 and geschl(r) and vo(r)["vo_fremd"]["techniker"] == "Bert Zwei", "Abschluss: auch der offene Eintrag eines anderen Technikers geschlossen", r)
         if teil("zeiten"):
             speichere(pg, "auftrag", "au1", {"vo_x1": offen, "pausiert": False})   # Stand vor dem Teil: „pausieren“ hat x1 geschlossen
-            pg.goto(U.host + "/#/auftrag/au4/zeiten"); pg.wait_for_selector("table.vo-zeiten")
-            T = "table.vo-zeiten"; zeile = lambda i: pg.inner_text(f'{T} tr[data-vo="{i}"]')
-            L.pruefe([x.strip() for x in pg.locator(T + " thead th").all_inner_texts()][:6] == ["Datum", "Beginn", "Ende", "Dauer", "Stunden erfasst", "Techniker"], "Spalten", pg.inner_text(T + " thead"))
-            L.pruefe("läuft" in zeile("za") and "Ende fehlt" in zeile("zd") and "⚠" in zeile("zb") and "⚠" not in zeile("zc") and "1" in zeile("zc"), "läuft / Ende fehlt ⚠ / ⚠ bei fehlenden Stunden", pg.inner_text(T))
-            L.pruefe(pg.locator(T + ' tr[data-vo="zd"] b').count() == 0 and "Bert <b>Zwei</b>" in zeile("zd"), "Techniker wird maskiert ausgegeben")
-            fuss = pg.inner_text(T + " tfoot")
-            L.pruefe("Summe 3:30" in fuss and "erfasst 1" in fuss and "h" in fuss, "Summe 3:30 · erfasst 1 h", fuss)
-            pg.click(f'{T} tr[data-vo="zb"] [data-a="voBearb"]'); pg.wait_for_selector("dialog[open] #vz-bis")
+            pg.goto(U.host + "/#/auftrag/au4/zeiten"); pg.wait_for_selector("#vo-zeiten-karte")
+            # 30.12.2026 (gewollt): je Tag und Techniker eine Zeile, die Einträge klappen darunter auf; Summe neben der Überschrift
+            T = "#vo-zeiten-karte"; tag = lambda i: pg.locator(f'{T} .vo-tag', has=pg.locator(f'[data-vo="{i}"]')); zeile = lambda i: tag(i).locator(".sl-kopf").inner_text()
+            def auf(i):
+                k = tag(i).locator(".sl-kopf")
+                if k.get_attribute("aria-expanded") != "true": k.click()
+            def stift(i): auf(i); pg.click(f'{T} [data-vo="{i}"] [data-a="voBearb"]'); pg.wait_for_selector("dialog[open] #vz-bis")
+            L.pruefe([x.strip() for x in pg.locator(T + " .sl-kopfzeile span").all_inner_texts()][:6] == ["Datum", "Techniker", "Zeiten", "vor Ort", "Stunden", "Schritt"], "Spalten", pg.inner_text(T + " .sl-kopfzeile"))
+            L.pruefe("läuft" in zeile("za") and "Ende fehlt" in zeile("zd") and "fehlen ⚠" in zeile("zb") and "⚠" not in zeile("zc") and "1 h" in zeile("zc"), "läuft / Ende fehlt ⚠ / fehlen ⚠ bei fehlenden Stunden", pg.inner_text(T))
+            L.pruefe(tag("zd").locator(".sl-zelle b").count() == 0 and "Bert <b>Zwei</b>" in zeile("zd"), "Techniker wird maskiert ausgegeben")
+            L.pruefe(tag("zd").locator(".sl-bearb").inner_text() == "Ende eintragen" and tag("zb").locator(".sl-bearb").inner_text() == "" and not pg.is_visible(T + ' [data-vo="zb"]'), "vergessenes Ende: Knopf direkt in der Zeile; Einträge sind zugeklappt")
+            fuss = pg.inner_text(T + " #vo-summe")
+            L.pruefe(fuss == "3:30 h · 1 h gebucht", "Summe 3:30 h · 1 h gebucht", fuss)
+            stift("zb")
             L.pruefe(pg.input_value("#vz-datum") == "2026-12-05" and pg.input_value("#vz-von") == "08:00" and pg.input_value("#vz-bis") == "10:30" and pg.input_value("#vz-techniker") == "Ada Admin", "Dialog mit den Werten des Eintrags")
             pg.fill("#vz-bis", "11:30"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
-            pg.wait_for_function("document.querySelector('table.vo-zeiten tr[data-vo=zb]').innerText.includes('3:30')")
+            pg.wait_for_function("document.querySelector('#vo-zeiten-karte [data-vo=zb]').textContent.includes('3:30')")
             au = hol(pg, "au4")
             L.pruefe(au["vo_zb"]["bis"] == "11:30" and au["vo_za"] == offen and au["vo_zc"]["bis"] == "09:00", "✎ ändert nur das eigene vo_<id>", au)
-            L.pruefe("Summe 4:30" in pg.inner_text(T + " tfoot"), "Summe neu", pg.inner_text(T + " tfoot"))
+            L.pruefe("4:30 h" in pg.inner_text("#vo-summe"), "Summe neu", pg.inner_text("#vo-summe"))
             # Ende vor Beginn: im Dialog abgewiesen (27.12.2026); ältere Einträge mit solchen Zeiten bleiben als fehlerhaft gekennzeichnet
-            pg.click(f'{T} tr[data-vo="zb"] [data-a="voBearb"]'); pg.wait_for_selector("dialog[open] #vz-bis")
+            stift("zb")
             pg.fill("#vz-bis", "07:00"); ok(pg); pg.wait_for_selector("dialog[open] p.fehler")
             L.pruefe("nach dem Beginn" in pg.inner_text("dialog[open] p.fehler") and hol(pg, "au4")["vo_zb"]["bis"] == "11:30", "Ende vor dem Beginn abgewiesen"); pg.click("dialog[open] [data-zu]")
             speichere(pg, "auftrag", "au4", {"vo_zb": {**hol(pg, "au4")["vo_zb"], "bis": "07:00"}})
-            pg.wait_for_selector(f'{T} tr[data-vo="zb"].fehlerhaft')
-            L.pruefe("Summe 1:00" in pg.inner_text(T + " tfoot"), "fehlerhafte Zeile zählt nicht in die Summe")
+            pg.wait_for_selector(f'{T} [data-vo="zb"].fehlerhaft')
+            L.pruefe("1:00 h" in pg.inner_text("#vo-summe"), "fehlerhafte Zeile zählt nicht in die Summe")
             # P1.9: Eintrag löschen über ✎ (Rückfrage), Abbrechen ändert nichts
-            pg.click(f'{T} tr[data-vo="zc"] [data-a="voBearb"]'); pg.wait_for_selector("dialog[open] [data-vo-loeschen]")
+            stift("zc")
             pg.click("dialog[open] [data-zu]"); warte(pg, "!document.querySelector('dialog[open]')")
-            L.pruefe(not hol(pg, "au4")["vo_zc"].get("weg") and pg.locator(T + ' tr[data-vo="zc"]').count() == 1, "Abbrechen: Eintrag bleibt")
-            pg.click(f'{T} tr[data-vo="zc"] [data-a="voBearb"]'); pg.wait_for_selector("dialog[open] [data-vo-loeschen]")
+            L.pruefe(not hol(pg, "au4")["vo_zc"].get("weg") and pg.locator(T + ' [data-vo="zc"]').count() == 1, "Abbrechen: Eintrag bleibt")
+            stift("zc")
             pg.click("dialog[open] [data-vo-loeschen]"); pg.wait_for_selector("dialog[open] .primaer:has-text('Löschen')")
             L.pruefe("Eintrag löschen?" in pg.inner_text("dialog[open] h2"), "Rückfrage „Eintrag löschen?“", pg.inner_text("dialog[open]"))
             ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
-            pg.wait_for_function("!document.querySelector('table.vo-zeiten tr[data-vo=zc]')")
+            pg.wait_for_function("!document.querySelector('#vo-zeiten-karte [data-vo=zc]')")
             zc = hol(pg, "au4")["vo_zc"]
             L.pruefe(zc.get("weg") is True and zc["von"] == "08:00" and zc["techniker"] == "Ada Admin", "gelöscht: {…eintrag, weg: true}", zc)
             # Auftragsliste: Marke „dringend“ (Priorität Hoch) und Frist
@@ -190,22 +196,22 @@ try:
             # Phase: Tabelle des Auftrags
             # 16.12.2026 (1.0b): Zeiten gehören dem Auftrag; der alte Abschnitt der Phase öffnet Auftrag › Zeiten (gefiltert auf die Phase)
             pg.goto(U.host + "/#/auftrag/au1/phase-pa/zeiten"); warte(pg, "location.hash === '#/auftrag/au1/zeiten/pa'")
-            pg.goto(U.host + "/#/auftrag/au1/zeiten"); pg.wait_for_selector("table.vo-zeiten")
-            L.pruefe("läuft" in pg.inner_text("table.vo-zeiten tr[data-vo=x1]"), "Auftrag › Zeiten zeigt die Tabelle des Auftrags")
+            pg.goto(U.host + "/#/auftrag/au1/zeiten"); pg.wait_for_selector("#vo-zeiten-karte")
+            L.pruefe("läuft" in pg.text_content("#vo-zeiten-karte [data-vo=x1]"), "Auftrag › Zeiten zeigt die Tabelle des Auftrags")
             # Prüfung im Auftrag: Kopfdaten
-            pg.goto(U.host + "/#/auftrag/au4/phase-pw/kopf"); pg.wait_for_selector("table.vo-zeiten")
-            L.pruefe(pg.locator("table.vo-zeiten tr[data-vo=za]").count() == 1, "Prüfung im Auftrag: Kopfdaten zeigen die Einträge des Auftrags")
-            # eigenständige Prüfung: Stunden erfasst „–“
-            pg.goto(U.host + "/#/pruefung/ps/kopf"); pg.wait_for_selector("table.vo-zeiten")
-            L.pruefe(pg.locator("table.vo-zeiten tr[data-vo=s1]").count() == 1 and "–" in pg.inner_text("table.vo-zeiten tr[data-vo=s1]") and "⚠" not in pg.inner_text("table.vo-zeiten tr[data-vo=s1]"), "eigenständige Prüfung: „–“ bei Stunden erfasst", pg.inner_text("table.vo-zeiten"))
-            pg.click('table.vo-zeiten tr[data-vo="s1"] [data-a="voBearb"]'); pg.wait_for_selector("dialog[open] #vz-bis")
+            pg.goto(U.host + "/#/auftrag/au4/phase-pw/kopf"); pg.wait_for_selector("#vo-zeiten-karte")
+            L.pruefe(pg.locator("#vo-zeiten-karte [data-vo=za]").count() == 1, "Prüfung im Auftrag: Kopfdaten zeigen die Einträge des Auftrags")
+            # eigenständige Prüfung: ohne Spalte „Stunden“
+            pg.goto(U.host + "/#/pruefung/ps/kopf"); pg.wait_for_selector("#vo-zeiten-karte")
+            L.pruefe(pg.locator("#vo-zeiten-karte [data-vo=s1]").count() == 1 and "Stunden" not in pg.inner_text("#vo-zeiten-karte .sl-kopfzeile") and "⚠" not in pg.inner_text("#vo-zeiten-karte"), "eigenständige Prüfung: keine Spalte „Stunden“", pg.inner_text("#vo-zeiten-karte"))
+            stift("s1")
             pg.fill("#vz-bis", "10:30"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
             L.pruefe(hol(pg, "ps")["vo_s1"]["bis"] == "10:30", "Prüfung: ✎ schreibt am eigenen Vorgang")
             # Zeiten vor Ort auch in der Ansicht einer abgeschlossenen eigenständigen Prüfung bzw. IBN (nur lesen)
             for pid_, eid, std in (("pc", "c1", "1:30"), ("ic", "i1", "2:00")):
                 pg.goto(U.host + "/#/"); pg.wait_for_selector("#ue-suche"); pg.goto(U.host + "/#/pruefung/%s" % pid_); pg.wait_for_selector("iframe.protokoll, #ib-protokoll")   # 16.12.2026 (2.6): IBN ohne altes Protokoll
-                T = "table.vo-zeiten"; pg.wait_for_selector(T + ' tr[data-vo="%s"]' % eid, timeout=3000)
-                L.pruefe(std in pg.inner_text(T + ' tr[data-vo="%s"]' % eid) and "Summe " + std in pg.inner_text(T + " tfoot") and pg.locator(T + " [data-a=voBearb]").count() == 0, "abgeschlossen (%s): Zeiten vor Ort nur lesen, ohne ✎" % pid_, pg.inner_text(T))
+                T = "#vo-zeiten-karte"; pg.wait_for_selector(T + ' [data-vo="%s"]' % eid, timeout=3000, state="attached")
+                L.pruefe(std in pg.text_content(T + ' [data-vo="%s"]' % eid) and std + " h" in pg.inner_text(T + " #vo-summe") and pg.locator(T + " [data-a=voBearb]").count() == 0, "abgeschlossen (%s): Zeiten vor Ort nur lesen, ohne ✎" % pid_, pg.inner_text(T))
         if teil("prio"):
             # Dialog: vorhandene Priorität (Niedrig · Mittel · Hoch) und neue Frist, beide optional; Speichern ohne Angaben geht
             pg.goto(U.host + "/#/auftrag/au5/uebersicht"); pg.wait_for_selector("#au-auftragsdaten"); daten_auf(pg)   # 29.12.2026: Auftragsdaten sind eingeklappt, Dringendes und Frist stehen zusätzlich im Titel

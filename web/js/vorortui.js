@@ -15,6 +15,8 @@ import * as AG from './angaben.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
 import { artText } from './terminarten.js';
 import * as AR from './arbeiten.js';
+import { TAGE_KURZ, wochentag } from './notdienst.js';
+import { zeileHtml, kopfzeileHtml } from './eintragsliste.js';
 
 const gleich = (a, b) => PE.schluessel(a) === PE.schluessel(b);
 const jetzt = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${heute()}T${p(d.getHours())}:${p(d.getMinutes())}`; };
@@ -144,31 +146,37 @@ export async function vorgangPausieren(quelle, id) {
 A.voWeiter = el => { vorgangStarten(el.dataset.q, el.dataset.id); UI.neuZeichnen(); };
 A.voPause = async el => { await vorgangPausieren(el.dataset.q, el.dataset.id); UI.neuZeichnen(); };
 
-// ---------------------------------------------------------------- Tabelle „Zeiten vor Ort“ (Spec C)
+// ---------------------------------------------------------------- Übersicht „Zeiten vor Ort“ (Spec C; seit 30.12.2026 je Tag und Techniker eine Zeile)
 const hm = min => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
-/** Tabelle „Zeiten vor Ort“. v = Datensatz mit den Einträgen vo_<id> (Ziel), buchungen = Stundenbuchungen des Auftrags
- *  (null bei eigenständiger Prüfung: „Stunden erfasst“ zeigt dann „–“), art = Datenart von v (für ✎). Leer, wenn es keine Einträge gibt. */
-export function zeitenTabelle(v, buchungen, art = 'auftrag', nurLesen = false, phasen = null) {   // phasen: { id: Name } → Spalte „Phase“ (Lastenheft 16.12., 1.0b)
+const tagText = d => d ? `${TAGE_KURZ[wochentag(d)]} ${de(d)}` : '–', spanne = e => e.offen && !e.endeFehlt ? `seit ${esc(e.von || '–')}` : `${esc(e.von || '–')}–${esc(e.bis || '?')}`;
+/** Übersicht „Zeiten vor Ort“: je Tag und Techniker eine Zeile; aufgeklappt stehen die einzelnen Einträge mit Schritt und ✎.
+ *  v = Datensatz mit den Einträgen vo_<id> (Ziel), buchungen = Stundenbuchungen des Auftrags (null bei eigenständiger Prüfung: keine Spalte „Stunden“),
+ *  art = Datenart von v (für ✎), phasen: { id: Name } → Schritt (Lastenheft 16.12., 1.0b). Leer, wenn es keine Einträge gibt. */
+export function zeitenUebersicht(v, buchungen, art = 'auftrag', nurLesen = false, phasen = null) {
   const Z = V.zeilen(v, buchungen || [], heute(), gleich);
   if (!Z.length) return '';
-  const ed = F.darf(1) && !nurLesen, sm = V.summe(Z), erfasst = Math.round((buchungen || []).filter(b => b && b.typ === 'stunde').reduce((s, b) => s + (+b.std || 0), 0) * 100) / 100;
-  const zeile = e => {
-    const dauer = e.fehlerhaft ? '<span class="rot">Ende vor Beginn ⚠</span>' : e.endeFehlt ? '<span class="rot">Ende fehlt ⚠</span>' : e.offen ? '<b>läuft</b>' : hm(e.dauerMin ?? 0);
-    const std = e.stunden != null ? komma(e.stunden, 2) : e.stundenSiehe ? '<span class="mut" title="Die Stunden dieses Tages stehen in der ersten Zeile des Tages">↑</span>' : buchungen && e.bis && !e.fehlerhaft ? '<span class="rot" title="Für diesen Tag und Techniker ist keine Stundenbuchung erfasst">⚠</span>' : '–';
-    return `<tr data-vo="${esc(e.id)}"${e.fehlerhaft || e.endeFehlt ? ' class="warn fehlerhaft"' : ''}><td>${e.datum ? de(e.datum) : '–'}</td><td>${esc(e.von || '–')}</td><td>${e.bis ? esc(e.bis) : '–'}</td><td>${dauer}</td><td>${std}</td><td>${esc(e.techniker || '–')}</td>${phasen ? `<td>${esc(phasen[e.vorgang] || '')}</td>` : ''}<td>${ed ? `<button class="b mini" data-a="voBearb" data-art="${esc(art)}" data-id="${esc(v.id)}" data-e="${esc(e.id)}" title="Eintrag bearbeiten" aria-label="Eintrag bearbeiten">✎</button>` : ''}</td></tr>`;
+  const ed = F.darf(1) && !nurLesen, G = V.tage(Z, gleich), sm = V.summe(Z), gebucht = Math.round((buchungen || []).reduce((s, b) => s + (b?.typ === 'stunde' ? +b.std || 0 : 0), 0) * 100) / 100;
+  // Tage ohne Stunden: gezählt am ganzen Auftrag, auch wenn die Übersicht auf einen Schritt gefiltert ist (Teil F, 19.12.2026)
+  const fehlen = art === 'auftrag' && buchungen && hol(v.id) ? V.stundenVorschlaege(hol(v.id), liste('buchung', b => b.auftrag === v.id && !b.weg), gleich) : [];
+  const knopf = (e, text, titel) => `<button type="button" class="b mini" data-a="voBearb" data-art="${esc(art)}" data-id="${esc(v.id)}" data-e="${esc(e.id)}" title="${titel}" aria-label="${titel}, ${esc(tagText(e.datum))}, ${esc(e.von || '–')}">${text}</button>`;
+  const eintrag = e => `<li data-vo="${esc(e.id)}"${e.fehlerhaft || e.endeFehlt ? ' class="fehlerhaft"' : ''}><span>${spanne(e)}</span><span>${e.fehlerhaft ? '<span class="rot">Ende vor Beginn ⚠</span>' : e.endeFehlt ? '<span class="rot">Ende fehlt ⚠</span>' : e.offen ? '<b>läuft</b>' : `${hm(e.dauerMin ?? 0)} h`}</span><span class="mut">${esc(phasen?.[e.vorgang] || '')}</span>${ed ? knopf(e, '✎', 'Eintrag bearbeiten') : ''}</li>`;
+  const zeile = (g, i) => {
+    const f = g.fehler, dauer = [g.minuten != null ? `${hm(g.minuten)} h` : '', f ? `<span class="rot">${f.endeFehlt ? 'Ende fehlt' : 'Ende vor Beginn'} ⚠</span>` : '', g.offen ? '<b>läuft</b>' : ''].filter(Boolean).join(' · ');
+    const std = g.stunden != null ? `${komma(g.stunden, 2)} h<span class="vt-wort"> gebucht</span>` : fehlen.some(x => x.datum === g.datum && gleich(x.techniker, g.techniker)) ? '<span class="rot" title="Für diesen Tag und Techniker sind keine Stunden gebucht"><span class="vt-wort">Stunden </span>fehlen ⚠</span>' : '<span class="vt-leer">–</span>';
+    return zeileHtml({ k: `vo|${v.id}|${g.eintraege[0].id}`, did: `vo-tag-${i}`, id: g.eintraege[0].id, klasse: `vo-tag${f ? ' fehlerhaft' : ''}`, titel: tagText(g.datum),
+      zellen: [['Techniker', esc(g.techniker || '–')], ['Zeiten', g.eintraege.map(e => `<span class="vt-zeit">${spanne(e)}</span>`).join(', ')], ['vor Ort', dauer], ...(buchungen ? [['Stunden', std]] : []), ...(phasen ? [['Schritt', esc(g.vorgaenge.map(x => phasen[x]).filter(Boolean).join(', '))]] : [])],
+      mehr: `<ul class="schlicht vt-eintraege">${g.eintraege.map(eintrag).join('')}</ul>`, bearb: f && ed ? knopf(f, f.endeFehlt ? 'Ende eintragen' : 'Ende ändern', f.endeFehlt ? 'Ende eintragen' : 'Ende ändern') : '' });
   };
-  // Teil F (19.12.2026): aus Zeiten vor Ort Stunden erstellen – gezählt wird am ganzen Auftrag, auch wenn die Tabelle auf einen Schritt gefiltert ist
-  const fehlt = ed && art === 'auftrag' && buchungen && hol(v.id) ? V.stundenVorschlaege(hol(v.id), liste('buchung', b => b.auftrag === v.id && !b.weg), gleich).length : 0;
-  return `<div class="karte" id="vo-zeiten-karte"><div class="titelzeile"><h3>Zeiten vor Ort</h3>${anleitungLink('bedienung-zeiten')}${fehlt ? `<button type="button" class="b klein" data-a="voStundenAus" data-id="${esc(v.id)}" title="Für Tage ohne Stundenbuchung Stunden aus der Zeit vor Ort vorschlagen">Stunden übernehmen (${fehlt})</button>` : ''}</div><table class="liste eng vo-zeiten"><thead><tr><th>Datum</th><th>Beginn</th><th>Ende</th><th>Dauer</th><th>Stunden erfasst</th><th>Techniker</th>${phasen ? '<th>Schritt</th>' : ''}<th></th></tr></thead><tbody>${Z.map(zeile).join('')}</tbody>
-    <tfoot><tr><td colspan="${phasen ? 8 : 7}"><b>Summe ${hm(sm.minuten)}</b> · erfasst ${buchungen ? komma(erfasst, 2) + ' h' : '–'}</td></tr></tfoot></table></div>`;
+  return `<div class="karte" id="vo-zeiten-karte"><div class="titelzeile"><h3>Zeiten vor Ort <small class="mut" id="vo-summe">${hm(sm.minuten)} h${buchungen ? ` · ${komma(gebucht, 2)} h gebucht` : ''}</small></h3>${anleitungLink('bedienung-zeiten')}${ed && fehlen.length ? `<button type="button" class="b klein" data-a="voStundenAus" data-id="${esc(v.id)}" title="Für Tage ohne Stundenbuchung Stunden aus der Zeit vor Ort vorschlagen">Stunden übernehmen (${fehlen.length})</button>` : ''}</div>
+    <div class="sl vt${buchungen ? '' : ' vt-ohne-std'}${phasen ? '' : ' vt-ohne-schritt'}${ed && G.some(g => g.fehler) ? ' vt-knopf' : ''}">${kopfzeileHtml('Datum', ['Techniker', 'Zeiten', 'vor Ort', ...(buchungen ? ['Stunden'] : []), ...(phasen ? ['Schritt'] : [])])}<ul class="sl-liste">${G.map(zeile).join('')}</ul></div></div>`;
 }
-/** Tabelle für einen Vorgang oder Auftrag: Einträge und Stundenbuchungen am Ziel (Prüfung im Auftrag → die des Auftrags) */
+/** Übersicht für einen Vorgang oder Auftrag: Einträge und Stundenbuchungen am Ziel (Prüfung im Auftrag → die des Auftrags) */
 export function zeitenFuer(quelle, id, nurLesen = false, { phasen = null, filter = '' } = {}) {
   const z = ziel(quelle, id), r0 = z && hol(z.id); if (!r0) return '';
   // 1.0b: Auftrag › Zeiten gefiltert auf eine Phase ('auftrag' = Einträge ohne Phase)
   const passt = x => ZW.passt(filter, x, vg => hol(vg)?.anlage || '');
   const r = filter ? Object.fromEntries(Object.entries(r0).filter(([k, e]) => !k.startsWith('vo_') || passt(e))) : r0;
-  return zeitenTabelle(r, z.art === 'auftrag' ? liste('buchung', b => b.auftrag === z.id && b.typ === 'stunde' && !b.weg && passt(b)) : null, z.art, nurLesen, phasen);
+  return zeitenUebersicht(r, z.art === 'auftrag' ? liste('buchung', b => b.auftrag === z.id && b.typ === 'stunde' && !b.weg && passt(b)) : null, z.art, nurLesen, phasen);
 }
 /** Teil F (19.12.2026): „Stunden übernehmen“ – je Tag und Techniker ohne Stundenbuchung eine Zeile; Vorschlag = Zeit vor Ort, auf halbe Stunden gerundet, änderbar */
 A.voStundenAus = async el => {

@@ -44,6 +44,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Android-App startet mit „Mein Bereich“:** Nach jedem Start der App erscheint „Mein Bereich“, bisher war es die Übersicht. Wer die App nur kurz verlässt und zurückkehrt, bleibt auf seiner Seite (`web/js/lokal.js`).
 - Tests: `tests/browser_v152.py`, `tests/browser_hintergrund.py`.
 
+## Unveröffentlicht
+
+- **Zeiten vor Ort kürzer und übersichtlicher:** je Tag und Techniker eine Zeile mit allen Uhrzeiten, der Dauer und den gebuchten Stunden statt einer Zeile je Start und Pause. Antippen klappt die einzelnen Einträge mit Schritt und ✎ auf. Fehlen Stunden, steht es in Worten da; fehlt ein Ende, steht „Ende eintragen“ direkt in der Zeile. Die Summe steht neben der Überschrift. Am Handy braucht ein Tag drei kurze Zeilen statt einer Karte je Eintrag (`web/js/vorortui.js`, `web/js/vorort.js`, `web/app.css`).
+- Tests: `tests/vorort_test.mjs`, `tests/browser_mein.py`.
+
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.

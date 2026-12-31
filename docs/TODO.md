@@ -8,6 +8,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Neue Version in „Mein Bereich“ kleiner, Änderungen im Popup (30.12.2026): **Claude**, Branch `claude/project-thread-tqopaf`, Durchsicht – **Timon**.
 - Einstellungen: „Abgleich“ und „Geräte“ getrennt, kurze Seiten je Thema (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-abgleich-einstellungen-design.md`, Branch `claude/project-thread-ksaeqz`): **Claude**, Durchsicht – **Timon**.
 - App startet mit „Mein Bereich“ (30.12.2026, Branch `claude/project-thread-ibo47z`): umgesetzt – **Claude**, Durchsicht – **Timon**.
+- Zeiten vor Ort je Tag und Techniker zusammenfassen (30.12.2026, Branch `claude/project-thread-eqi8z1`) – **Claude**, Durchsicht – **Timon**.
 - Gesamtprüfung Sicherheit, Effizienz, Fehler, Betrieb (30.12.2026): Korrekturen in kleinen Pull Requests – **Claude**. Umgesetzt mit Version 1.33.0.
 - Sitzungen enden am Server nach der Vorgabe „Automatisch abmelden“ (30.12.2026): umgesetzt mit Version 1.33.0, Durchsicht – **Timon**, **Claude**.
 - Allgemeines Mail-Postfach durch den Administrator, Blindkopie an die eigene Adresse (30.12.2026): umgesetzt mit Version 1.33.0, Durchsicht – **Timon**, **Claude**. Geräte senden über den Server, das Kennwort bleibt dort (Wahl des Auftraggebers vom 30.12.2026). Nicht geprüft: echter Mailserver.
