@@ -1,12 +1,14 @@
 # Alle Unterlagen unter „Anhänge“ – Entwurf (31.12.2026)
 
-Stand: **wartet auf Freigabe** des Auftraggebers. Baut auf `2026-12-30-anhaenge-auftrag-design.md` auf. Bilder liegen beim Auftraggeber (nicht im Repository).
+Stand: **freigegeben 31.12.2026** (Timon), umgesetzt nach `docs/superpowers/plans/2026-12-31-anhaenge-buendeln-plan.md`. Baut auf `2026-12-30-anhaenge-auftrag-design.md` auf. Bilder liegen beim Auftraggeber (nicht im Repository).
 
 ## Wunsch (Timon, 31.12.2026)
 - Alles, was im Auftrag hochgeladen wird (Anhänge, Dokumente, Pläne …), steht dort unter „Anhänge“.
 - Dasselbe an der Anlage, also ohne Auftrag.
 - Dokumente aus einem Auftrag gehen erst zur Anlage über, wenn der Auftrag abgeschlossen ist.
 - Gut gegliedert nach Typ, mit Suchfeld im Filter. Weitere sinnvolle Punkte ergänzen.
+- Nachtrag 31.12.2026: „Die Dokumente sollen im Auftrag bleiben, bis dieser final beendet und abgeschlossen ist. Vorher braucht sie keiner bei der Anlage sehen. Die zusätzlichen Funktionen sind gut.“
+- Nachtrag 31.12.2026: Blockschaltbilder und Übersichtspläne getrennt voneinander.
 
 ## Heute
 - **Auftrag › Anhänge** zeigt Dateien am Auftrag, an seinen Schritten und Mängeln. Es fehlen: Pläne aus „Pläne“, im Programm erstellte Dokumente, Belege der Lieferscheine. Filter nur nach vier Gruppen, keine Suche.
@@ -25,7 +27,7 @@ Stand: **wartet auf Freigabe** des Auftraggebers. Baut auf `2026-12-30-anhaenge-
 - „ganzer Auftrag“ bei mehreren Anlagen: geht zu **jeder** Anlage des Auftrags.
 - Abgebrochene Vorgänge ohne Auftrag gelten wie laufende (`stand()`); sie bleiben über den Vorgang erreichbar.
 - Ausnahme je Unterlage: Schalter „Bleibt im Auftrag“ (`meta.nurAuftrag` an Dateien, Feld `nurAuftrag` an Plan und Dokument).
-  **Offene Entscheidung:** vorbelegt für Angebot, Vertrag und Lieferschein, oder nie vorbelegt.
+  Nie vorbelegt: Ohne Zutun geht nach dem Abschluss alles zur Anlage.
 - Neue Fassung einer Unterlage der Anlage im laufenden Auftrag: Die bisherige bleibt an der Anlage gültig, bis der Auftrag abgeschlossen ist.
 - Bestand: Was heute aus laufenden Aufträgen an der Anlage steht, steht dort bis zum Abschluss nicht mehr. Damit es niemand vermisst, nennt ein Hinweis den Auftrag mit Anzahl und Knopf „Zum Auftrag“.
 - Beim Löschen einer Anlage und bei der Klärung doppelter Anlagen zählen weiterhin **alle** Dateien, auch die aus laufenden Aufträgen.
@@ -37,10 +39,10 @@ Stand: **wartet auf Freigabe** des Auftraggebers. Baut auf `2026-12-30-anhaenge-
 - Änderungen an einem vorhandenen Plan der Anlage (Marker) wirken wie bisher sofort.
 
 ## Oberfläche
-**Dieselbe Seite an beiden Stellen** (ein Baustein, `anhaengeui.js`): im Auftrag und als neuer Reiter „Anhänge“ an der Anlage. An der Anlage ersetzt er die Unterreiter „Dateien“ und „Pläne“; der Reiter „Dokumente“ dient dort nur noch dem Erstellen. Alte Adressen führen weiter zum Ziel.
+**Dieselbe Seite an beiden Stellen** (ein Baustein, `anhaengeui.js`): im Auftrag und als neuer Reiter „Anhänge“ an der Anlage. An der Anlage ersetzt er die Unterreiter „Dateien“ und „Pläne“ unter „Dokumente“; dieser Reiter dient dort nur noch dem Erstellen. Der Reiter „Pläne“ (Plan-Editor) bleibt. Alte Adressen führen weiter zum Ziel.
 
 - **Suchfeld** über Name, Titel, Art, Notiz, Schritt, Anlage, Auftragsnummer und wer hochgeladen hat. Mehrere Wörter grenzen ein, ab 2 Zeichen, Treffer hervorgehoben.
-- **Typ als Schalter mit Anzahl:** Alle, Pläne, Verzeichnisse, Protokolle und Berichte, Unterlagen, Fotos. Die Zahlen folgen der Suche.
+- **Typ als Schalter mit Anzahl:** Alle, Pläne, Übersichtspläne, Blockschaltbilder, Verzeichnisse, Protokolle und Berichte, Unterlagen, Fotos. Es steht nur da, was vorkommt. „Übersichtsplan“ ist dafür eine neue Art, beim Hochladen aus dem Namen vorgeschlagen und auch für Pläne wählbar. Die Zahlen folgen der Suche.
 - **„Filter“** öffnet: Schritt (Auftrag) bzw. Herkunft (Anlage: direkt abgelegt, je Auftrag), Anlage (nur bei mehreren), hochgeladen von, Zeitraum, nur nicht Ausgewertetes, ältere Fassungen zeigen. Gesetzte Filter stehen als Text darunter, mit „Zurücksetzen“.
 - **Sortieren:** Neueste zuerst, Name, Art. Innerhalb der Gruppen; am Handy im Filterfenster.
 - **Zeile:** Dateityp, Name, darunter Art, Schritt bzw. Auftrag, Datum, wer; Stand; eine Schaltfläche; „⋯“. Am Handy öffnet der Name, der Stand steht unter den Angaben, „Auswerten“ und „Zum Plan“ stehen in „⋯“.
