@@ -75,6 +75,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### 19.12.2026
 - Hinweise kurz halten. Statt jeden Melder einzeln zu nennen, steht eine pauschale Angabe (Anzahl, Gruppen) – im Hinweis für den Benutzer und im Bericht.
 - Checkliste „Abnahme & Aufschaltung“: Kein Punkt ist vorbelegt, alle stehen anfangs auf „offen“. Sie steht **nicht in der Inbetriebnahme**, sondern erscheint im Auftrag, sobald eine Aufschaltung zur Feuerwehr als Vorgang angelegt ist (29.12.2026).
+- Aufschaltung zur NSL: Welche Meldungen übertragen und geprüft werden, legt der Benutzer je Vorgang selbst fest (31.12.2026).
 - Die Reihenfolge, in der Melder angehakt werden, steht als einfache Liste unter der Melder-Matrix (auch als Popup) – zum Einsehen und Abgleichen.
 - Errichtung / Montage entfällt als Vorgang.
 - Aus Zeiten vor Ort lassen sich Stunden erstellen.

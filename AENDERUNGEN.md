@@ -5,6 +5,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Aufschaltung zur NSL – übertragene Meldungen selbst festlegen:** Die Checkliste hat eine eigene Gruppe „Übertragene Meldungen“. Vorgegeben sind Alarm und Störung, bei Einbruchmeldeanlagen auch Sabotage, Überfall und Scharf/Unscharf. Mit „＋ Meldungen“ ergänzt du weitere aus der Auswahl oder eigene, mit × entfernst du, was die Anlage nicht überträgt. Abhaken heißt: bei der NSL angekommen. Nur diese Meldungen stehen im Protokoll. Die nächste Aufschaltung der Anlage übernimmt die Liste (`web/js/checklisten.js`, `web/js/phasenteile.js`, `web/js/aufschaltungui.js`).
 - **Verbuchen:** Projektleiter und Administrator kennzeichnen Stunden und Material auch dann als nachgewiesen, wenn ein anderer hauptzuständig ist. Sie nehmen die Kennzeichnung auch zurück und ändern oder löschen verbuchte Zeilen (`server.py`, `web/js/zuweisung.js`, `web/js/auftragsbuch.js`).
 
 ## Version 1.34.0 – Aufgaben, Schritte und Pläne löschen, Einstellungen neu geordnet, nichts Abgelehntes geht verloren (31.12.2026)

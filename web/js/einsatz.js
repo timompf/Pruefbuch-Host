@@ -257,7 +257,7 @@ A.esAbschluss = async () => {
   // Abschluss ganz oder gar nicht: Status, Unterschriften und Protokoll gehen als eine Änderung an den Server
   const pap = inRev(e) ? {} : Object.fromEntries(['techniker', 'kunde'].filter(r => e['us_papier_' + r] === undefined && papier(e, r)).map(r => ['us_papier_' + r, { zeit: jetztIso(), von: S.benutzer?.name || '' }]));   // Vorgabe „Papier“ festschreiben
   const ende = { ...revAbschlussFelder(e), ...pap, ...(e.geplantAm ? { geplantAm: '' } : {}), status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengelIds: [...(inRev(e) ? e.neueMaengelIds || [] : []), ...neu] };
-  if (e.art === 'aufschaltung') { const c = F.ckVon(e); Object.assign(ende, CL.festschreiben(e, c.vorgabe, c.tabAktiv ? c.tab.profil : null, { offen: c.offen })); }
+  if (e.art === 'aufschaltung') { const c = F.ckVon(e); Object.assign(ende, CL.festschreiben(e, c.vorgabe, c.tabAktiv ? c.tab.profil : null, c)); }
   if ((e.art === 'unterweisung' || e.art === 'uebergabe') && !altCheckliste(e)) { const c = F.ckVon(e); Object.assign(ende, CL.festschreiben(e, c.vorgabe, c.tabAktiv ? c.tab.profil : null)); }   // 1.9.0: Haken und Texte der Checkliste festschreiben
   if (inRev(e)) { const U = { ...(e.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(e, U[r])) delete U[r]; ende.unterschriften = U; ende.personen = (e.personen || []).map(p => sigAlt(e, p) ? ohneUnterschrift(p) : p); }
   speichere('einsatz', EID, { ...ende, protokoll: einsatzHtml({ ...e, ...ende }) }); vorgangBeenden('einsatz', EID);   // eigenständig: Vor-Ort-Eintrag schließen
