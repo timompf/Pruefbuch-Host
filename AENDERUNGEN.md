@@ -3,6 +3,10 @@
 Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste Version oben.
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
+## Unveröffentlicht
+
+- **Behoben – Pläne und Dateien nach dem Hochladen:** Brauchte eine von mehreren Dateien länger, fehlte sie in der Liste, bis man die Seite neu öffnete. Jetzt erscheint sie von selbst, sobald sie hochgeladen ist, auch wenn die Verbindung erst später da ist. Bis dahin steht sie im Hinweis über der Liste. Gilt für Pläne, Dateien, neue Versionen und eigene Word-Vorlagen (`web/js/speicher.js`, `web/js/anlage.js`, `web/js/vorgaben.js`, `tests/browser_plaene_hochladen.py`).
+
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.

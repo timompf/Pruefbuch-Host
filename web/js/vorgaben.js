@@ -1,6 +1,6 @@
 // BMA Servicebuch – Kataloge und Dokumente: Prüfregeln (Fristen, Prüfergebnisse), Angaben der Firma; Import-Begriffe und Word-Vorlagen
 import { A, UI, $, esc, de, toast, frage, dateiWahl, herunterladen, listenAttr } from './kern.js';
-import { hol, speichere, api, dateiAblegen } from './speicher.js';
+import { hol, speichere, api, dateiAblegen, dateienWacht } from './speicher.js';
 import * as F from './fach.js';
 import * as PERG from './pruefergebnis.js';
 import { KOPF, NAMEN } from './kundenplan.js';
@@ -136,5 +136,5 @@ A.ivSpeichern = () => {
   speichere('einstellung', 'importvorlagen', neu); gespeichert(); toast('Import-Begriffe gespeichert.');
 };
 A.ivStd = async el => { const x = VORLAGEN[el.dataset.k]; const b = await (await fetch(x.datei)).blob(); herunterladen(x.datei.split('/').pop(), b, b.type); };
-A.ivHoch = async el => { const f = await dateiWahl('.docx'); if (!f) return; if (!/\.docx$/i.test(f.name)) { toast('Bitte eine Word-Datei (.docx) wählen.', 'fehler'); return; } await dateiAblegen({ anlage: 'vorlagen', name: f.name, kat: 'Sonstiges', bezug: 'vorlage:' + el.dataset.k, blob: f }); toast('Vorlage wird hochgeladen.'); setTimeout(() => UI.neuZeichnen(), 1500); };
+A.ivHoch = async el => { const f = await dateiWahl('.docx'); if (!f) return; if (!/\.docx$/i.test(f.name)) { toast('Bitte eine Word-Datei (.docx) wählen.', 'fehler'); return; } const id = await dateiAblegen({ anlage: 'vorlagen', name: f.name, kat: 'Sonstiges', bezug: 'vorlage:' + el.dataset.k, blob: f }); toast('Vorlage wird hochgeladen.'); dateienWacht($('#iv-wort'), [id], () => UI.neuZeichnenBald()); };
 A.ivWeg = async el => { if (!await frage('Eigene Vorlage entfernen', 'Danach gilt wieder die mitgelieferte Vorlage.', 'Entfernen')) return; try { await api('dateien/' + el.dataset.id, { methode: 'DELETE' }); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };

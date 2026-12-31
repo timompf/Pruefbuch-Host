@@ -234,6 +234,20 @@ export function verwerfeNeu(id) {
 export const beobachte = f => { hoerer.add(f); return () => hoerer.delete(f); };
 function geaendert(ids, quelle = 'lokal') { for (const f of hoerer) try { f(ids, quelle); } catch (e) { console.error(e); } }
 function melden() { geaendert(['_status'], 'status'); }
+/** Ansicht mit wartenden Dateien: ruft neu() auf, sobald eine davon hochgeladen (oder entfernt) ist. Endet, wenn el nicht mehr auf der Seite steht. Ein offenes Fenster wird abgewartet. */
+export function dateienWacht(el, ids, neu) {
+  if (!ids.length) return;
+  const schauen = async () => {
+    let pause = 500;
+    if (!el?.isConnected || !idb || geschlossen) return;
+    if (!document.querySelector('dialog[open]')) {
+      const da = new Set((await warteschlange().catch(() => ids.map(id => ({ id })))).map(f => f.id));
+      if (el.isConnected && ids.some(id => !da.has(id))) { neu(); pause = 5000; }      // zeichnet die Ansicht neu: el verschwindet, die Wacht endet
+    }
+    setTimeout(schauen, pause);
+  };
+  setTimeout(schauen, 500);
+}
 function zaehlen() { let n = 0; for (const r of alle.values()) if (Object.keys(r.dirty).length || r.wegDirty) n++; S.offen = n; }
 
 // ---------- Server

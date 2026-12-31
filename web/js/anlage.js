@@ -8,7 +8,7 @@ import * as ZW from './zuweisung.js';
 import { zuweisungHtml, zuweisungLesen } from './zuweisungui.js';
 import * as AG from './angaben.js';
 import { anleitungLink } from './wiki.js';
-import { S, hol, liste, speichere, loesche, dateiAblegen, dateiBlob, dateienListe, api } from './speicher.js';
+import { S, hol, liste, speichere, loesche, dateiAblegen, dateiBlob, dateienListe, dateienWacht, warteschlange, api } from './speicher.js';
 import * as F from './fach.js';
 import { menuepunkt, antragMarke } from './loeschen.js';
 import * as ABS from './abschlussauftrag.js';
@@ -1181,9 +1181,11 @@ async function dokumente(c, a) {
     const hilfe = z.querySelector('.anleitung-zeile'); if (hilfe) c.querySelector('.titelzeile>h2').after(hilfe);      // die Überschrift steht schon über den Reitern, „Hilfe“ daneben
     z.querySelector('h2')?.remove(); return;
   }
-  let L = [];
-  try { L = (await dateienListe(a.id)).liste; } catch (e) { $('#dokl').innerHTML = `<p class="hinweis">Ohne Verbindung sind die Dokumente nicht abrufbar. Neue Dateien werden später hochgeladen.</p>`; return; }
-  const ws = (await import('./speicher.js')).warteschlange, wl = (await ws()).filter(f => f.anlage === a.id);
+  // zuerst die Warteschlange, dann die Liste: Was dazwischen fertig wird, steht in der Liste. Alles andere meldet die Wacht (31.12.2026: der zweite Plan fehlte, wenn er länger brauchte)
+  const z = $('#dokl'), warten = (await warteschlange()).filter(f => f.anlage === a.id), neu = () => UI.neuZeichnenBald(); let L = [];
+  try { L = (await dateienListe(a.id)).liste; } catch (e) { if (!z?.isConnected) return; dateienWacht(z, warten.map(f => f.id), neu); z.innerHTML = `<p class="hinweis">Ohne Verbindung sind die Dokumente nicht abrufbar. Neue Dateien werden später hochgeladen.</p>`; return; }
+  if (!z?.isConnected) return;      // inzwischen neu gezeichnet
+  const wl = warten.filter(f => !L.some(x => x.id === f.id)); dateienWacht(z, wl.map(f => f.id), neu);
   const gilt = f => f.meta?.gueltig !== false;
   const wartet = wl.length ? `<p class="hinweis">${mehrzahl(wl.length, 'Datei wartet', 'Dateien warten')} auf das Hochladen: ${wl.map(f => esc(f.name)).join(', ')}</p>` : '';
   const mail = f => F.darfTaetig('mail', a) ? ` <button class="b mini mailknopf" data-a="dokMail" data-id="${f.id}" data-name="${esc(f.name)}" title="Per E-Mail senden" aria-label="Per E-Mail senden">✉</button>` : '';
@@ -1226,14 +1228,14 @@ A.plaHoch = async () => {
   });
   if (!ok) return;
   for (let i = 0; i < fl.length; i++) await dateiAblegen({ anlage: AID, name: fl[i].name, kat: ok[i].planart, blob: fl[i], meta: ok[i] });
-  toast(`${mehrzahl(fl.length, 'Plan wird', 'Pläne werden')} hochgeladen.`); setTimeout(() => UI.neuZeichnen(), 1500);
+  toast(`${mehrzahl(fl.length, 'Plan wird', 'Pläne werden')} hochgeladen.`); UI.neuZeichnen();
 };
 A.plaVersion = async el => {
   const f = await dateiWahl('.pdf,application/pdf'); if (!f) return;
   if (!await istPdf(f)) { toast(`„${f.name}“ ist keine PDF-Datei.`, 'fehler'); return; }
   const ok = await dialog('Neue Version des Plans', `<p>${esc(f.name)} (${mb(f.size)}) ersetzt „${esc(el.dataset.titel)}“. Die bisherige Fassung bleibt erhalten und ist als „ersetzt“ gekennzeichnet.</p><div class="raster">${felder([['titel', 'Bezeichnung', 'text', { max: 200, pflicht: true }], ['rev', 'Stand', 'text', { max: 40, platz: 'z. B. Index D' }], ['datum', 'Datum', 'datum'], ['notiz', 'Was hat sich geändert?', 'textlang', { zeilen: 2, max: 300 }]], { titel: el.dataset.titel, datum: heute() })}</div>${kleinFeld([f])}`, { okText: 'Hochladen', beiOk: d => { pflicht(d); return { ...lesen(d), klein: !!d.querySelector('#pla-klein')?.checked }; } });
   if (!ok) return;
-  await dateiAblegen({ anlage: AID, name: f.name, kat: el.dataset.kat, blob: f, meta: { ...ok, planart: el.dataset.kat, nurPdf: true, ersetzt: el.dataset.id } }); toast('Wird hochgeladen.'); setTimeout(() => UI.neuZeichnen(), 1500);
+  await dateiAblegen({ anlage: AID, name: f.name, kat: el.dataset.kat, blob: f, meta: { ...ok, planart: el.dataset.kat, nurPdf: true, ersetzt: el.dataset.id } }); toast('Wird hochgeladen.'); UI.neuZeichnen();
 };
 A.dokTab = el => { DOK.tab = el.dataset.dt; UI.neuZeichnen(); };
 A.dokErstellen = () => { DOK.tab = 'dk'; const h = `#/anlage/${AID}/dokumente`; if (location.hash === h) UI.neuZeichnen(); else location.hash = h; };
@@ -1250,14 +1252,14 @@ A.dokVersion = async el => {
   const f = await dateiWahl(''); if (!f) return;
   const ok = await dialog('Neue Version hochladen', `<p>${esc(f.name)} ersetzt „${esc(el.dataset.titel)}“. Die bisherige Fassung bleibt erhalten und ist als „ersetzt“ gekennzeichnet.</p><div class="raster">${felder([['titel', 'Titel', 'text', { max: 200, pflicht: true, altleer: true }], ['rev', 'Revisionsstand', 'text', { max: 40 }], ['datum', 'Stand vom', 'datum'], ['notiz', 'Was hat sich geändert?', 'textlang', { zeilen: 2, max: 300 }]], { titel: el.dataset.titel, datum: heute() })}</div>`, { okText: 'Hochladen', beiOk: d => { pflicht(d); return lesen(d); } });
   if (!ok) return;
-  await dateiAblegen({ anlage: AID, name: f.name, kat: el.dataset.kat, blob: f, meta: { ...ok, ersetzt: el.dataset.id } }); toast('Wird hochgeladen.'); setTimeout(() => UI.neuZeichnen(), 1200);
+  await dateiAblegen({ anlage: AID, name: f.name, kat: el.dataset.kat, blob: f, meta: { ...ok, ersetzt: el.dataset.id } }); toast('Wird hochgeladen.'); UI.neuZeichnen();
 };
 A.dokHoch = async () => {
   const fl = await dateiWahl('', true); if (!fl?.length) return;
   const ok = await dialog('Dateien hochladen', `<p>${mehrzahl(fl.length, 'Datei', 'Dateien')}: ${fl.map(f => esc(f.name)).join(', ')}</p><div class="raster">${felder([['kat', 'Art', 'wahl', { werte: DOKKAT, std: 'Sonstiges', pflicht: true }], ['rev', 'Revisionsstand', 'text', { max: 40 }], ['datum', 'Stand vom', 'datum']])}</div>`, { okText: 'Hochladen', beiOk: d => { pflicht(d); return lesen(d); } });
   if (!ok) return;
   for (const f of fl) await dateiAblegen({ anlage: AID, name: f.name, kat: ok.kat, blob: f.type.startsWith('image/') && ok.kat === 'Foto' ? await verkleinern(f, 2400) : f, meta: ok.rev || ok.datum ? { rev: ok.rev, datum: ok.datum } : null });
-  toast('Dateien werden hochgeladen.'); setTimeout(() => UI.neuZeichnen(), 1500);
+  toast('Dateien werden hochgeladen.'); UI.neuZeichnen();
 };
 A.dokOeffnen = async el => (await import('./dateifenster.js')).dateiZeigen({ id: el.dataset.id, name: el.dataset.name });
 
