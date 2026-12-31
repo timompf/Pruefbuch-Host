@@ -11,4 +11,10 @@ const n = AP.seitenName('<b>x</b>', { titel: 'A "1" <i>', unter: "O'K" });
 t(n.includes('data-titel="A &quot;1&quot; &lt;i&gt;"') && n.includes('O&#39;K') && n.includes('><b>x</b></span>'), 'Name der Seite: Werte maskiert, Inhalt unverändert');
 const f = AP.fussmenue([['#/mein', 'Mein Bereich', ''], ['#/', 'Übersicht', ''], ['#/wiki', 'Wiki', '']]);
 t(f.includes('href="#/mein"') && !f.includes('#/wiki') && f.includes('data-a="menueUmschalten"'), 'unten nur die direkten Ziele und „Mehr“');
+// Termine und Kalender teilen sich einen Platz unten; dort steht die Ansicht, zu der Antippen führt
+const P = (h, seite) => { const x = AP.fusspunkt(h, seite); return [x.ziel, x.an].join(); };
+t(P('#/termine', '') === '#/termine,false' && P('#/termine', 'vorgaenge') === '#/termine,false', 'auf anderen Seiten steht unten „Termine“');
+t(P('#/termine', 'termine') === '#/kalender,true', 'in der Terminliste steht unten „Kalender“');
+t(P('#/termine', 'kalender') === '#/termine,true', 'im Kalender steht unten „Termine“');
+t(P('#/', '') === '#/,true' && P('#/mein', 'kalender') === '#/mein,false', 'übrige Einträge unverändert');
 console.log(`appleiste: ${ok} ok, ${fehler} Fehler`); process.exit(fehler ? 1 : 0);

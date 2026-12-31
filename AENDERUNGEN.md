@@ -17,6 +17,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Dateien, die der Server gar nicht annimmt** (Dateityp, Größe), bleiben im Browser: Einstellungen › Geräte & Abgleich › Abgleich › „Nicht übernommene Dateien“ mit „Speichern“, „Erneut senden“, „Entfernen“. App und Laptop melden eine abgelehnte Datei jetzt auch beim Abgleich (`web/js/speicher.js`, `web/js/dateifenster.js`, `lib/kopplung.py`).
 - Tests: `tests/server_test_neue_abgelehnt.py`, `tests/server_test_abgelehnt_rest.py`, `tests/browser_neue_abgelehnt.py`, `tests/browser_abgelehnt_dateien.py`.
 
+## Unveröffentlicht
+
+- **Handy, Aufbau „Wie die App“ – zwischen Terminen und Kalender wechseln:** „Termine“ unten öffnet die Terminliste, nochmal antippen den Kalender, erneut antippen wieder die Termine. Unten stehen Name und Symbol der Ansicht, zu der der nächste Tipp führt; der Eintrag ist in beiden Ansichten markiert, im Kalender also nicht mehr „Mehr“ (`web/js/appleiste.js`, Hilfe: `web/wiki.json`).
+- Tests: `tests/appleiste_test.mjs`, `tests/browser_app_handy.py`.
+
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops.** Ältere App-Stände zeigen je Termin nur die erste Arbeit.
