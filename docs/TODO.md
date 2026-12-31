@@ -4,18 +4,18 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
-- Handy: „Termine“ unten wechselt per Tipp zum Kalender und zurück (30.12.2026, Branch `claude/project-thread-7517wy`) – **Claude**, Durchsicht – **Timon**.
-- Neue Version in „Mein Bereich“ kleiner, Änderungen im Popup (30.12.2026): **Claude**, Branch `claude/project-thread-tqopaf`, Durchsicht – **Timon**.
-- Einstellungen: „Abgleich“ und „Geräte“ getrennt, kurze Seiten je Thema (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-abgleich-einstellungen-design.md`, Branch `claude/project-thread-ksaeqz`): **Claude**, Durchsicht – **Timon**.
-- App startet mit „Mein Bereich“ (30.12.2026, Branch `claude/project-thread-ibo47z`): umgesetzt – **Claude**, Durchsicht – **Timon**.
-- Zeiten vor Ort je Tag und Techniker zusammenfassen (30.12.2026, Branch `claude/project-thread-eqi8z1`) – **Claude**, Durchsicht – **Timon**.
-- Seitenmenü durch Wischen vom linken Rand öffnen (30.12.2026, Branch `claude/project-thread-ncelsq`, auch in pruefbuch-android): umgesetzt – **Claude**. Am echten Handy zu prüfen – **Timon**: mit Gestensteuerung ganz am Rand ansetzen, „Zurück“ rechts und bei offenem Menü.
-- Seitenmenü im Auftrag am Handy: beim Öffnen nur den eigenen Überpunkt aufklappen (30.12.2026, Branch `claude/project-thread-srg225`) – **Claude**, Durchsicht – **Timon**.
-- Falsch angelegte Schritte im Auftrag löschen (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-schritt-loeschen-design.md`): umgesetzt im Branch `claude/project-thread-90cfft` – **Claude**, Durchsicht – **Timon**.
-- Seite springt beim Abgleich (30.12.2026, Branch `claude/project-thread-6b31b6`): **Claude**, am echten Handy ausprobieren – **Timon**.
-- Neues aus dem Import direkt in die Inbetriebnahme, Bestand bleibt draußen (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-ibn-import-neue-melder-design.md`): **Claude**, Branch `claude/project-thread-bmb684`, Durchsicht – **Timon**.
-- Aufgaben im Auftrag übersichtlicher (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-aufgaben-uebersicht-design.md`, Branch `claude/project-thread-ikaor2`) – **Claude**, Durchsicht – **Timon**. Enthält auch das Löschen von Aufgaben. Möglicher Ausbau: Zuständige je Aufgabe.
-- Löschen nachrüsten (Pläne, Lieferscheine, Mangelfotos, Logo, Vorlagen, eigene Dateien) und Lösch-Schaltflächen beruhigen (31.12.2026): Branch `claude/project-thread-x04qux`, Durchsicht – **Timon**, **Claude**. Nach dem Zusammenführen von #208 und #210 deren Lösch-Knöpfe auf `web/js/loeschknopf.js` umstellen; `tests/loeschknopf_test.mjs` zeigt sie.
+- Handy: „Termine“ unten wechselt per Tipp zum Kalender und zurück (30.12.2026) – umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
+- Neue Version in „Mein Bereich“ kleiner, Änderungen im Popup (30.12.2026): umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
+- Einstellungen: „Abgleich“ und „Geräte“ getrennt, kurze Seiten je Thema (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-abgleich-einstellungen-design.md`): umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
+- App startet mit „Mein Bereich“ (30.12.2026): umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
+- Zeiten vor Ort je Tag und Techniker zusammenfassen (30.12.2026) – umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
+- Seitenmenü durch Wischen vom linken Rand öffnen (30.12.2026): umgesetzt mit Version 1.34.0 – **Claude**. Am echten Handy zu prüfen – **Timon**: mit Gestensteuerung ganz am Rand ansetzen, „Zurück“ rechts und bei offenem Menü.
+- Seitenmenü im Auftrag am Handy: beim Öffnen nur den eigenen Überpunkt aufklappen (30.12.2026) – umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
+- Falsch angelegte Schritte im Auftrag löschen (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-schritt-loeschen-design.md`): umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
+- Seite springt beim Abgleich (30.12.2026): umgesetzt mit Version 1.34.0 – **Claude**, am echten Handy ausprobieren – **Timon**.
+- Neues aus dem Import direkt in die Inbetriebnahme, Bestand bleibt draußen (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-ibn-import-neue-melder-design.md`): umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
+- Aufgaben im Auftrag übersichtlicher (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-aufgaben-uebersicht-design.md`) – umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**. Enthält auch das Löschen von Aufgaben. Möglicher Ausbau: Zuständige je Aufgabe.
+- Löschen nachrüsten (Pläne, Lieferscheine, Mangelfotos, Logo, Vorlagen, eigene Dateien) und Lösch-Schaltflächen beruhigen (31.12.2026): Durchsicht – **Timon**, umgesetzt mit Version 1.34.0 – **Claude**.
 - Gesamtprüfung Sicherheit, Effizienz, Fehler, Betrieb (30.12.2026): Korrekturen in kleinen Pull Requests – **Claude**. Umgesetzt mit Version 1.33.0.
 - Sitzungen enden am Server nach der Vorgabe „Automatisch abmelden“ (30.12.2026): umgesetzt mit Version 1.33.0, Durchsicht – **Timon**, **Claude**.
 - Allgemeines Mail-Postfach durch den Administrator, Blindkopie an die eigene Adresse (30.12.2026): umgesetzt mit Version 1.33.0, Durchsicht – **Timon**, **Claude**. Geräte senden über den Server, das Kennwort bleibt dort (Wahl des Auftraggebers vom 30.12.2026). Nicht geprüft: echter Mailserver.

@@ -113,7 +113,7 @@ function aufgabeZeile(x, { ed, P, pos, h, auId, anlageName }) {
   return zeileHtml({ k: `${auId}|aufgabe|${x.id}`, did: `ag-mehr-${esc(x.id)}`, id: x.id, klasse: `ag-${st}${rest || antragMarke(x.id) ? '' : ' ag-ohne'}`, titel: esc(x.titel), unter,
     vor: `<label class="ag-haken"><input type="checkbox" data-c="agErledigt" data-id="${esc(x.id)}" ${x.erledigt ? 'checked' : ''} ${ed ? '' : 'disabled'} aria-label="Erledigt: ${esc(x.titel)}"></label>`,
     zellen: [rechts ? [fertig ? 'Erledigt' : 'Frist', rechts] : ['', '']],
-    mehr: `${daten || '<p class="mut">Keine weiteren Angaben.</p>'}<div class="knopfreihe sl-knoepfe">${bearb ? `<span class="ag-schmal">${bearb}</span>` : ''}${P[x.vorgang] ? `<a class="b klein" href="#/auftrag/${esc(auId)}/phase-${esc(x.vorgang)}">Zum Schritt</a>` : ''}${menuepunkt(x, 'aufgabe', 'b klein ag-weg', 'agWeg')}</div>`, bearb });
+    mehr: `${daten || '<p class="mut">Keine weiteren Angaben.</p>'}<div class="knopfreihe sl-knoepfe">${bearb ? `<span class="ag-schmal">${bearb}</span>` : ''}${P[x.vorgang] ? `<a class="b klein" href="#/auftrag/${esc(auId)}/phase-${esc(x.vorgang)}">Zum Schritt</a>` : ''}${menuepunkt(x, 'aufgabe', 'b loesch ag-weg', 'agWeg')}</div>`, bearb });
 }
 /** Aufgaben des Auftrags; filter: '' alle, 'auftrag' ohne Schritt, ein Schritt oder eine Anlage (zuweisung.js › passt) */
 export function aufgabenListe(d, au, ed, filter = '') {

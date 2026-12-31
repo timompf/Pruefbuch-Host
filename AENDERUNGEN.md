@@ -3,33 +3,44 @@
 Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste Version oben.
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
-## Unveröffentlicht
+## Version 1.34.0 – Aufgaben, Schritte und Pläne löschen, Einstellungen neu geordnet, nichts Abgelehntes geht verloren (31.12.2026)
 
-- **Behoben – Pläne und Dateien nach dem Hochladen:** Brauchte eine von mehreren Dateien länger, fehlte sie in der Liste, bis man die Seite neu öffnete. Jetzt erscheint sie von selbst, sobald sie hochgeladen ist, auch wenn die Verbindung erst später da ist. Bis dahin steht sie im Hinweis über der Liste. Gilt für Pläne, Dateien, neue Versionen und eigene Word-Vorlagen (`web/js/speicher.js`, `web/js/anlage.js`, `web/js/vorgaben.js`, `tests/browser_plaene_hochladen.py`).
+**Zuerst den Server aktualisieren, danach alle Handys und Laptops.**
 
-## Unveröffentlicht
+### Auftrag
+- **Aufgaben im Auftrag übersichtlicher:** Statt einer Tabelle mit acht Spalten gibt es Gruppen nach Fälligkeit (Überfällig, Nächste 7 Tage, Später, Ohne Frist), Erledigtes steht eingeklappt am Ende. Alle offenen Aufgaben stehen in einem Rahmen, jede mit Haken, Titel und einer zweiten Zeile für Schritt und Benötigtes; die Frist („in 5 Tagen“, „seit 8 Tagen überfällig“) steht am PC rechts, am Handy vor dem Schritt. Ein Klick zeigt alle Angaben. Am Handy ist eine Aufgabe 52 bis 75 statt bis zu 155 Pixel hoch. Bei mehreren Anlagen nennen Aufgaben ohne Schritt ihre Anlage oder „ganzer Auftrag“ (`web/js/phasenteile.js`, `web/js/aufgaben.js`, `web/js/eintragsliste.js`, `web/app.css`).
+- **Fenster „Aufgabe“ geordnet:** „＋ Neuer Termin“ steht neben dem Termin, Position und Menge stehen in einer Zeile.
+- **Aufgaben löschen:** „Löschen“ steht in den Einzelheiten der Aufgabe. Es gelten dieselben Regeln wie bei Anhängen und Dokumenten: eigene selbst, fremde auf Antrag, nach dem Abschluss keine; der Papierkorb steht unter der Liste. Bei Aufgaben von vor diesem Stand ist nicht bekannt, wer sie angelegt hat, sie gelten als fremd (`server.py`, `web/js/loeschen.js`, `web/js/phasenteile.js`).
+- **Behoben – Speicher auf dem Gerät:** Nach „Jetzt aufräumen“ zeigte die Seite manchmal weiter den alten Stand (`web/js/speicherui.js`).
+- **Behoben – Aufgaben am Handy:** Der Name des Schritts brach Buchstabe für Buchstabe um, eine Aufgabe war über 500 Pixel hoch.
+- **Schritte im Auftrag löschen:** Falsch angelegte Schritte löschst du im Schritt unter „⋯“ › „Schritt löschen …“, auch geplante und laufende Inbetriebnahmen und Meldertausche. Die Rückfrage nennt, was gelöscht wird und was bleibt: Buchungen, Zeiten, Aufgaben, Termine, interne Notizen und Anhänge bleiben am Auftrag, Mängel an der Anlage. Der Schritt liegt danach im Papierkorb. Abgeschlossene Schritte und Schritte mit Dokumenten sind gesperrt (`web/js/schrittloeschen.js`, `web/js/schrittloesen.js`, `web/js/auftrag.js`, `web/js/einsatz.js`).
+- **Behoben – abgehakter Schritt kam wieder:** Haken weg unter „Auftrag bearbeiten › Schritte“ löscht den Schritt jetzt mit seinem Vorgang. Bisher blieb der Vorgang stehen und erschien sofort wieder im Auftrag (`web/js/schritte.js`, `web/js/anlage.js`).
+- **Techniker** ohne das Recht „Aufträge anlegen und ändern“ löschen nur noch Einsätze, die sie selbst ergänzt haben, keine Schritte des Büros.
+- **Abschluss:** Ein gelöschtes Protokoll wird nicht mehr verlangt, wenn sein Schritt gelöscht ist (`server.py`, `web/js/abschlussauftrag.js`).
+- **Zeiten vor Ort kürzer und übersichtlicher:** je Tag und Techniker eine Zeile mit allen Uhrzeiten, der Dauer und den gebuchten Stunden statt einer Zeile je Start und Pause. Antippen klappt die einzelnen Einträge mit Schritt und ✎ auf. Fehlen Stunden, steht es in Worten da; fehlt ein Ende, steht „Ende eintragen“ direkt in der Zeile. Die Summe steht neben der Überschrift. Am Handy braucht ein Tag drei kurze Zeilen statt einer Karte je Eintrag (`web/js/vorortui.js`, `web/js/vorort.js`, `web/app.css`).
 
-- **Behoben – neue Einträge gingen verloren:** Lehnte der Server einen neuen Eintrag als Ganzes ab (z. B. weil ein Recht inzwischen fehlt), verschwand er im Browser. Jetzt steht er vollständig unter Einstellungen › Geräte & Abgleich › Konflikte, mit Absender und Grund. Ab Projektleiter: „Eintrag übernehmen“ oder „Verwerfen“ (mit Rückfrage). Die Meldung beim Techniker nennt den Ort (`server.py`, `web/js/speicher.js`, `web/js/einstellungen.js`).
-- **App und Laptop:** Abgelehnte neue Einträge stehen am Server jetzt als eine Zeile statt je Feld und lassen sich übernehmen; danach sind sie auf dem Gerät wieder abgeglichen. Lehnt schon das Gerät ab, legt es den Eintrag dem Server vor (`lib/kopplung.py`). Dasselbe gilt für Abgleichsdateien.
-- **Behoben – abgelehnte Änderungen:** Auch eine abgelehnte Änderung an einem vorhandenen Eintrag steht jetzt immer unter Konflikte, je Feld und ungekürzt. Die Liste zeigt bei jeder Zeile den Absender, bei Abgelehntem auch den Grund. Abgelehntes Löschen und Löschanträge stehen dort nicht (`server.py`, `web/js/einstellungen.js`, `web/js/konfliktui.js`).
-- **Behoben – abgelehnte Fotos und Dateien:** Fehlt die Berechtigung, hebt der Server die Datei unter Konflikte auf (bis 1 GB je Absender). Ab Projektleiter: „Ansehen“, „Datei übernehmen“, „Verwerfen“. Verworfene Dateien löscht der Server 90 Tage später (`server.py`, `lib/archivdienst.py`).
-- **Behoben – Hochladen:** Dateien lädt immer nur ein Lauf hoch, die Anzeige „ausstehend“ oben stimmt danach (`web/js/speicher.js`).
-- **Dateien, die der Server gar nicht annimmt** (Dateityp, Größe), bleiben im Browser: Einstellungen › Geräte & Abgleich › Abgleich › „Nicht übernommene Dateien“ mit „Speichern“, „Erneut senden“, „Entfernen“. App und Laptop melden eine abgelehnte Datei jetzt auch beim Abgleich (`web/js/speicher.js`, `web/js/dateifenster.js`, `lib/kopplung.py`).
-- Tests: `tests/server_test_neue_abgelehnt.py`, `tests/server_test_abgelehnt_rest.py`, `tests/browser_neue_abgelehnt.py`, `tests/browser_abgelehnt_dateien.py`.
+### Löschen
+- **Pläne löschen:** in der Planliste und im geöffneten Plan. Seiten und Marker gehen mit in den Papierkorb und kommen beim Wiederherstellen zurück. Planstände abgeschlossener Aufträge bleiben. Eine einzelne Planseite lässt sich nicht mehr löschen (`web/js/planeditor.js`, `server.py`, `lib/archivdienst.py`).
+- **Lieferscheine löschen,** bis der Auftrag abgeschlossen ist. Der Beleg geht mit, Buchungen bleiben (`web/js/auftragsbuch.js`).
+- **Foto am Mangel entfernen,** direkt im Fenster des Mangels (`web/js/anlage.js`).
+- **Firmenlogo entfernen;** „Eigene Vorlage entfernen“ führt immer zur mitgelieferten Word-Vorlage zurück, nicht zu einer älteren eigenen (`web/js/einstellungen.js`, `web/js/vorgaben.js`).
+- **Eigene Dateien an der Anlage** löscht jeder so lange selbst wie eigene Fotos (Vorgabe 24 Stunden). Bisher galt das nur für Fotos (`server.py`, `web/js/fach.js`).
+- **Klein und ruhig statt rot umrandet:** am Ende einer Zeile ein graues Zeichen ohne Kasten, rot erst beim Zeigen. Papierkorb löscht einen Eintrag, × nimmt eine Zeile heraus. In Fenstern steht „Löschen“ als Text unten links, getrennt von „Speichern“ (`web/js/loeschknopf.js`, `web/app.css`).
 
-## Unveröffentlicht
+### Inbetriebnahme
+- **Import in der Inbetriebnahme: Neues ist sofort dabei.** Melder an bekannter Stelle erkennt der Import über Seriennummer und Melderalter als neu. Sie müssen nicht mehr als getauscht gekennzeichnet werden. Bestand bleibt draußen; ohne Vergleichsangaben wählt man im Importfenster, was mit soll. Ein Klick setzt einen erkannten Melder zurück (`web/js/neuerkennung.js`, `web/js/entwurf.js`, `web/js/importe.js`, `web/js/ibnanlage.js`, `web/js/matrixmenue.js`).
+- **Prüfpunkte nur für Neues:** Netzteile, Steuergruppen und die übrigen Listen stehen nur noch in den Prüfpunkten und im Protokoll, wenn sie neu sind, von Hand geändert oder geholt wurden. Der übrige Bestand steht darunter mit „holen“. Beantwortete Punkte und schon abgeschlossene Inbetriebnahmen bleiben, wie sie sind (`web/js/ibnumfang.js`, `web/js/ibn.js`, `web/js/protokoll.js`).
+- **Behoben – Melderalter:** Im Vorgang ging das Melderalter aus der Datei verloren; neue Melder bekamen das Datum des Abschlusses. Jetzt gilt die Angabe der Datei (`web/js/entwurf.js`).
 
+### Handy und App
+- **Seitenmenü per Wischen:** Im Auftrag und in den Einstellungen öffnet Wischen vom linken Rand das Seitenmenü, Wischen nach links schließt es. Wischen in der Seitenmitte wechselt wie bisher den Abschnitt. Ganz am Rand gehört die Geste in der App erst mit dem gleichnamigen Stand von pruefbuch-android dem Menü statt Androids „Zurück“ (`web/js/wischen.js`, `web/js/ablaufleiste.js`, `web/js/tasten.js`; Test `tests/browser_auftragsnav.py`).
+- **Seitenmenü im Auftrag am Handy:** Beim Öffnen ist nur der Überpunkt aufgeklappt, in dem man gerade ist, bei mehreren Anlagen auch nur dessen Anlage. Alle anderen sind zu und lassen sich mit dem Pfeil aufklappen (`web/js/ablaufleiste.js`).
 - **Handy, Aufbau „Wie die App“ – zwischen Terminen und Kalender wechseln:** „Termine“ unten öffnet die Terminliste, nochmal antippen den Kalender, erneut antippen wieder die Termine. Unten stehen Name und Symbol der Ansicht, zu der der nächste Tipp führt; der Eintrag ist in beiden Ansichten markiert, im Kalender also nicht mehr „Mehr“ (`web/js/appleiste.js`, Hilfe: `web/wiki.json`).
-- Tests: `tests/appleiste_test.mjs`, `tests/browser_app_handy.py`.
+- **Android-App startet mit „Mein Bereich“:** Nach jedem Start der App erscheint „Mein Bereich“, bisher war es die Übersicht. Wer die App nur kurz verlässt und zurückkehrt, bleibt auf seiner Seite (`web/js/lokal.js`).
+- **Behoben – Seite springt beim Abgleich:** Kam am Handy ein Abgleich, während du gewischt hast, sprang die Seite zurück (gesehen in der Melder-Matrix). Neue Daten erscheinen jetzt erst, wenn der Finger weg ist und die Seite eine halbe Sekunde steht. Kommt über der sichtbaren Stelle etwas dazu, etwa neue Meldegruppen eines Kollegen, bleibt der Blick auf demselben Eintrag. Gilt für alle Ansichten (`web/js/app.js`, `web/js/kern.js`, `web/js/bedienung.js`).
+- **Neue Version in „Mein Bereich“ kleiner:** Die Karte zeigt nur noch die Version und die Knöpfe. Die Liste der Änderungen öffnet sich über **Was ist neu?** in einem Popup, am Server, am Laptop und in der App (`web/js/updates.js`).
 
-## Unveröffentlicht
-
-### Neue Version in „Mein Bereich“ kleiner (30.12.2026)
-- Die Karte zeigt nur noch die Version und die Knöpfe. Die Liste der Änderungen öffnet sich über **Was ist neu?** in einem Popup, am Server, am Laptop und in der App (`web/js/updates.js`).
-- Tests: `tests/browser_update.py`.
-
-## Unveröffentlicht
-
+### Einstellungen
 - **Einstellungen: „Abgleich“ und „Geräte“ sind zwei Punkte.** „Abgleich“ steht direkt unter „Mein Konto“ und betrifft nur das eigene Gerät; am Handy führt auch ☰ › Abgleich dorthin. Statt einer langen Seite gibt es kurze Seiten (`web/js/einstellungen.js`, `web/js/app.js`):
   - **Stand:** letzter Abgleich, offene Änderungen, „Jetzt abgleichen“, Abgleich im Hintergrund, Fotos über mobile Daten, Abgleichsdatei.
   - **Verbindung** (App und Laptop): Server, Weg, Bluetooth, Laptop bzw. App.
@@ -39,65 +50,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Updates** von App und Laptop stehen unter „Über das Programm“ (`web/js/updates.js`).
 - Alte Adressen führen zur neuen Stelle. Tests: `tests/browser_einstellungen.py`.
 
-## Unveröffentlicht
-
-- **Android-App startet mit „Mein Bereich“:** Nach jedem Start der App erscheint „Mein Bereich“, bisher war es die Übersicht. Wer die App nur kurz verlässt und zurückkehrt, bleibt auf seiner Seite (`web/js/lokal.js`).
-- Tests: `tests/browser_v152.py`, `tests/browser_hintergrund.py`.
-
-## Unveröffentlicht
-
-- **Zeiten vor Ort kürzer und übersichtlicher:** je Tag und Techniker eine Zeile mit allen Uhrzeiten, der Dauer und den gebuchten Stunden statt einer Zeile je Start und Pause. Antippen klappt die einzelnen Einträge mit Schritt und ✎ auf. Fehlen Stunden, steht es in Worten da; fehlt ein Ende, steht „Ende eintragen“ direkt in der Zeile. Die Summe steht neben der Überschrift. Am Handy braucht ein Tag drei kurze Zeilen statt einer Karte je Eintrag (`web/js/vorortui.js`, `web/js/vorort.js`, `web/app.css`).
-- Tests: `tests/vorort_test.mjs`, `tests/browser_mein.py`.
-
-## Unveröffentlicht
-
-- **Seitenmenü per Wischen:** Im Auftrag und in den Einstellungen öffnet Wischen vom linken Rand das Seitenmenü, Wischen nach links schließt es. Wischen in der Seitenmitte wechselt wie bisher den Abschnitt. Ganz am Rand gehört die Geste in der App erst mit dem gleichnamigen Stand von pruefbuch-android dem Menü statt Androids „Zurück“ (`web/js/wischen.js`, `web/js/ablaufleiste.js`, `web/js/tasten.js`; Test `tests/browser_auftragsnav.py`).
-
-## Unveröffentlicht
-
-- **Seitenmenü im Auftrag am Handy:** Beim Öffnen ist nur der Überpunkt aufgeklappt, in dem man gerade ist, bei mehreren Anlagen auch nur dessen Anlage. Alle anderen sind zu und lassen sich mit dem Pfeil aufklappen (`web/js/ablaufleiste.js`).
-
-## Unveröffentlicht
-
-- **Schritte im Auftrag löschen:** Falsch angelegte Schritte löschst du im Schritt unter „⋯“ › „Schritt löschen …“, auch geplante und laufende Inbetriebnahmen und Meldertausche. Die Rückfrage nennt, was gelöscht wird und was bleibt: Buchungen, Zeiten, Aufgaben, Termine, interne Notizen und Anhänge bleiben am Auftrag, Mängel an der Anlage. Der Schritt liegt danach im Papierkorb. Abgeschlossene Schritte und Schritte mit Dokumenten sind gesperrt (`web/js/schrittloeschen.js`, `web/js/schrittloesen.js`, `web/js/auftrag.js`, `web/js/einsatz.js`).
-- **Behoben – abgehakter Schritt kam wieder:** Haken weg unter „Auftrag bearbeiten › Schritte“ löscht den Schritt jetzt mit seinem Vorgang. Bisher blieb der Vorgang stehen und erschien sofort wieder im Auftrag (`web/js/schritte.js`, `web/js/anlage.js`).
-- **Techniker** ohne das Recht „Aufträge anlegen und ändern“ löschen nur noch Einsätze, die sie selbst ergänzt haben, keine Schritte des Büros.
-- **Abschluss:** Ein gelöschtes Protokoll wird nicht mehr verlangt, wenn sein Schritt gelöscht ist (`server.py`, `web/js/abschlussauftrag.js`).
-- Tests: `tests/schrittloesen_test.mjs`, `tests/browser_schritt_loeschen.py`, `tests/server_test_loeschen.py`.
-
-## Unveröffentlicht
-
-- **Behoben – Seite springt beim Abgleich:** Kam am Handy ein Abgleich, während du gewischt hast, sprang die Seite zurück (gesehen in der Melder-Matrix). Neue Daten erscheinen jetzt erst, wenn der Finger weg ist und die Seite eine halbe Sekunde steht. Kommt über der sichtbaren Stelle etwas dazu, etwa neue Meldegruppen eines Kollegen, bleibt der Blick auf demselben Eintrag. Gilt für alle Ansichten (`web/js/app.js`, `web/js/kern.js`, `web/js/bedienung.js`).
-- Tests: `tests/browser_springen.py`, `tests/bedienung_test.mjs`.
-
-## Unveröffentlicht
-
-- **Import in der Inbetriebnahme: Neues ist sofort dabei.** Melder an bekannter Stelle erkennt der Import über Seriennummer und Melderalter als neu. Sie müssen nicht mehr als getauscht gekennzeichnet werden. Bestand bleibt draußen; ohne Vergleichsangaben wählt man im Importfenster, was mit soll. Ein Klick setzt einen erkannten Melder zurück (`web/js/neuerkennung.js`, `web/js/entwurf.js`, `web/js/importe.js`, `web/js/ibnanlage.js`, `web/js/matrixmenue.js`).
-- **Prüfpunkte nur für Neues:** Netzteile, Steuergruppen und die übrigen Listen stehen nur noch in den Prüfpunkten und im Protokoll, wenn sie neu sind, von Hand geändert oder geholt wurden. Der übrige Bestand steht darunter mit „holen“. Beantwortete Punkte und schon abgeschlossene Inbetriebnahmen bleiben, wie sie sind (`web/js/ibnumfang.js`, `web/js/ibn.js`, `web/js/protokoll.js`).
-- **Behoben – Melderalter:** Im Vorgang ging das Melderalter aus der Datei verloren; neue Melder bekamen das Datum des Abschlusses. Jetzt gilt die Angabe der Datei (`web/js/entwurf.js`).
-- Tests: `tests/neuerkennung_test.mjs`, `tests/ibnumfang_test.mjs`, `tests/browser_ibn_umfang.py`, `tests/browser_ibn_import.py`.
-
-## Unveröffentlicht
-
-- **Aufgaben im Auftrag übersichtlicher:** Statt einer Tabelle mit acht Spalten gibt es Gruppen nach Fälligkeit (Überfällig, Nächste 7 Tage, Später, Ohne Frist), Erledigtes steht eingeklappt am Ende. Alle offenen Aufgaben stehen in einem Rahmen, jede mit Haken, Titel und einer zweiten Zeile für Schritt und Benötigtes; die Frist („in 5 Tagen“, „seit 8 Tagen überfällig“) steht am PC rechts, am Handy vor dem Schritt. Ein Klick zeigt alle Angaben. Am Handy ist eine Aufgabe 52 bis 75 statt bis zu 155 Pixel hoch. Bei mehreren Anlagen nennen Aufgaben ohne Schritt ihre Anlage oder „ganzer Auftrag“ (`web/js/phasenteile.js`, `web/js/aufgaben.js`, `web/js/eintragsliste.js`, `web/app.css`).
-- **Fenster „Aufgabe“ geordnet:** „＋ Neuer Termin“ steht neben dem Termin, Position und Menge stehen in einer Zeile.
-- **Aufgaben löschen:** „Löschen“ steht in den Einzelheiten der Aufgabe. Es gelten dieselben Regeln wie bei Anhängen und Dokumenten: eigene selbst, fremde auf Antrag, nach dem Abschluss keine; der Papierkorb steht unter der Liste. Bei Aufgaben von vor diesem Stand ist nicht bekannt, wer sie angelegt hat, sie gelten als fremd (`server.py`, `web/js/loeschen.js`, `web/js/phasenteile.js`).
-- **Behoben – Pläne und Dokumente der Anlage:** Dauerte das Hochladen länger als 1,5 Sekunden, fehlte die Datei in der Liste, bis man die Seite neu öffnete (`web/js/anlage.js`, `web/js/speicher.js`).
-- **Behoben – Speicher auf dem Gerät:** Nach „Jetzt aufräumen“ zeigte die Seite manchmal weiter den alten Stand (`web/js/speicherui.js`).
-- **Behoben – Aufgaben am Handy:** Der Name des Schritts brach Buchstabe für Buchstabe um, eine Aufgabe war über 500 Pixel hoch.
-- Tests: `tests/browser_aufgaben.py`, `tests/aufgaben_test.mjs`, `tests/server_test_loeschen.py`, `tests/browser_loeschen.py`.
-
-## Unveröffentlicht
-
-### Löschen nachgerüstet
-- **Pläne löschen:** in der Planliste und im geöffneten Plan. Seiten und Marker gehen mit in den Papierkorb und kommen beim Wiederherstellen zurück. Planstände abgeschlossener Aufträge bleiben. Eine einzelne Planseite lässt sich nicht mehr löschen (`web/js/planeditor.js`, `server.py`, `lib/archivdienst.py`).
-- **Lieferscheine löschen,** bis der Auftrag abgeschlossen ist. Der Beleg geht mit, Buchungen bleiben (`web/js/auftragsbuch.js`).
-- **Foto am Mangel entfernen,** direkt im Fenster des Mangels (`web/js/anlage.js`).
-- **Firmenlogo entfernen;** „Eigene Vorlage entfernen“ führt immer zur mitgelieferten Word-Vorlage zurück, nicht zu einer älteren eigenen (`web/js/einstellungen.js`, `web/js/vorgaben.js`).
-- **Eigene Dateien an der Anlage** löscht jeder so lange selbst wie eigene Fotos (Vorgabe 24 Stunden). Bisher galt das nur für Fotos (`server.py`, `web/js/fach.js`).
-
-### Lösch-Schaltflächen im ganzen Programm
-- **Klein und ruhig statt rot umrandet:** am Ende einer Zeile ein graues Zeichen ohne Kasten, rot erst beim Zeigen. Papierkorb löscht einen Eintrag, × nimmt eine Zeile heraus. In Fenstern steht „Löschen“ als Text unten links, getrennt von „Speichern“ (`web/js/loeschknopf.js`, `web/app.css`).
+### Abgleich und Hochladen
+- **Behoben – neue Einträge gingen verloren:** Lehnte der Server einen neuen Eintrag als Ganzes ab (z. B. weil ein Recht inzwischen fehlt), verschwand er im Browser. Jetzt steht er vollständig unter Einstellungen › Abgleich › Konflikte, mit Absender und Grund. Ab Projektleiter: „Eintrag übernehmen“ oder „Verwerfen“ (mit Rückfrage). Die Meldung beim Techniker nennt den Ort (`server.py`, `web/js/speicher.js`, `web/js/einstellungen.js`).
+- **App und Laptop:** Abgelehnte neue Einträge stehen am Server jetzt als eine Zeile statt je Feld und lassen sich übernehmen; danach sind sie auf dem Gerät wieder abgeglichen. Lehnt schon das Gerät ab, legt es den Eintrag dem Server vor (`lib/kopplung.py`). Dasselbe gilt für Abgleichsdateien.
+- **Behoben – abgelehnte Änderungen:** Auch eine abgelehnte Änderung an einem vorhandenen Eintrag steht jetzt immer unter Konflikte, je Feld und ungekürzt. Die Liste zeigt bei jeder Zeile den Absender, bei Abgelehntem auch den Grund. Abgelehntes Löschen und Löschanträge stehen dort nicht (`server.py`, `web/js/einstellungen.js`, `web/js/konfliktui.js`).
+- **Behoben – abgelehnte Fotos und Dateien:** Fehlt die Berechtigung, hebt der Server die Datei unter Konflikte auf (bis 1 GB je Absender). Ab Projektleiter: „Ansehen“, „Datei übernehmen“, „Verwerfen“. Verworfene Dateien löscht der Server 90 Tage später (`server.py`, `lib/archivdienst.py`).
+- **Behoben – Hochladen:** Dateien lädt immer nur ein Lauf hoch, die Anzeige „ausstehend“ oben stimmt danach (`web/js/speicher.js`).
+- **Dateien, die der Server gar nicht annimmt** (Dateityp, Größe), bleiben im Browser: Einstellungen › Abgleich › Stand › „Nicht übernommene Dateien“ mit „Speichern“, „Erneut senden“, „Entfernen“. App und Laptop melden eine abgelehnte Datei jetzt auch beim Abgleich (`web/js/speicher.js`, `web/js/dateifenster.js`, `lib/kopplung.py`).
+- **Behoben – Pläne und Dateien nach dem Hochladen:** Brauchte eine von mehreren Dateien länger, fehlte sie in der Liste, bis man die Seite neu öffnete. Jetzt erscheint sie von selbst, sobald sie hochgeladen ist, auch wenn die Verbindung erst später da ist. Bis dahin steht sie im Hinweis über der Liste. Gilt für Pläne, Dateien, neue Versionen und eigene Word-Vorlagen (`web/js/speicher.js`, `web/js/anlage.js`, `web/js/vorgaben.js`, `tests/browser_plaene_hochladen.py`).
 
 ## Version 1.33.0 – Termine über mehrere Tage, mehrere Anlagen je Auftrag, Anhänge, Papierkorb und Archiv, Mail-Postfach (30.12.2026)
 

@@ -80,7 +80,7 @@ try:
         d.locator("#ag-titel").fill("Unterlagen drucken"); d.locator("footer .primaer").click(); expect(pg.locator("#ag-liste .sl-zeile")).to_have_count(1); L.gut("angelegt")
         # ---------------- Löschen, Papierkorb
         pg.goto(H); pg.reload(); pg.wait_for_selector("#ag-liste"); ruhe(pg); L.pruefe(pg.locator('#ag-liste [data-a="agWeg"]:visible').count() == 0, "„Löschen“ steht nicht in der Zeile, erst in den Einzelheiten")
-        zeile("g3").locator(".sl-kopf").click(); w = zeile("g3").locator('[data-a="agWeg"]'); L.pruefe(w.get_attribute("aria-label") == "Löschen: Laufkarten senden", "Knopf nennt die Aufgabe", w.get_attribute("aria-label"))
+        zeile("g3").locator(".sl-kopf").click(); w = zeile("g3").locator('[data-a="agWeg"]'); L.pruefe(w.get_attribute("aria-label") == "Laufkarten senden: Löschen", "Knopf nennt die Aufgabe", w.get_attribute("aria-label"))
         w.click(); t = pg.inner_text("dialog[open]"); L.pruefe("Aufgabe löschen" in t and "Laufkarten senden" in t and "Papierkorb" in t and "30 Tage" in t, "Rückfrage nennt Aufgabe, Papierkorb und Frist", t)
         L.pruefe(pg.evaluate("document.activeElement.textContent") == "Abbrechen", "Fokus auf „Abbrechen“"); pg.keyboard.press("Escape"); L.pruefe(zeile("g3").count() == 1, "abgebrochen: Aufgabe bleibt")
         w.click(); pg.click("dialog[open] footer .primaer"); expect(zeile("g3")).to_have_count(0); expect(pg.locator("#ag-korb summary")).to_contain_text("1")

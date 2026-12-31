@@ -1988,7 +1988,7 @@ table.liste:not(.karten) td.ganz{white-space:nowrap}
 .ag .sl-zelle{white-space:nowrap;text-align:right}.ag .sl-zelle small{display:block;color:var(--mut);font-size:.86rem;line-height:1.4}.ag-datum{font-variant-numeric:tabular-nums}.ag-teil{display:block}
 .ag-ueberfaellig :is(.ag-datum,.ag-kurz),.ag .ag-ueberfaellig .ag-datum+small,.ag [data-gruppe=ueberfaellig]>h3{color:var(--rot)}.ag-ueberfaellig :is(.ag-datum,.ag-kurz){font-weight:600}
 .ag .ag-rahmen h3{margin:0;padding:5px 12px;font-size:.86rem;line-height:1.4;background:var(--grund);border-bottom:1px solid var(--linie)}.ag-rahmen>section+section{border-top:1px solid var(--linie)}.ag-rahmen .sl-liste{border:0;border-radius:0;margin:0}
-.ag-erledigt .sl-name b{font-weight:400}.ag-schmal{display:none}.ag-weg{margin-left:auto}.ag-weg[data-a=agWeg]{color:var(--rot)}.ag .sl-knoepfe:empty{display:none}
+.ag-erledigt .sl-name b{font-weight:400}.ag-schmal{display:none}.ag-weg{margin-left:auto}.ag .sl-knoepfe:empty{display:none}
 .ag .sl-daten{grid-template-columns:minmax(0,1fr);gap:4px;margin-top:2px}.ag .sl-daten>div{display:grid;grid-template-columns:6.4rem minmax(0,1fr);gap:0 8px;align-items:baseline}
 #ag-erledigt{margin-top:8px}#ag-erledigt>summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:600;list-style:none}#ag-erledigt>summary::-webkit-details-marker{display:none}
 #ag-erledigt>summary::before{content:"▸" / "";width:1.1em;color:var(--mut)}#ag-erledigt[open]>summary::before{content:"▾" / ""}
