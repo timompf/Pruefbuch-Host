@@ -62,10 +62,10 @@ export function ckVon(v) {
   const liste = ckListeVon(v), a = hol(v?.anlage), tab = tabVon(v), tabAktiv = liste !== 'nsl' && tab.profil.id !== 'keine';
   const fw = v?.art === 'aufschaltung' && liste === 'ibn';      // Aufschaltung zur Feuerwehr: immer die ganze Liste der Brandmeldeanlage
   const grund = CL.vorgabeFuer(liste || 'uebergabe', fw ? 'bma' : CL.anlagenart(a), hol('checklisten') || {}, (fw ? KAT?.ibn?.BMA : KAT?.ibn?.[a?.typ]) || KAT?.ibn?.ALLG);
-  return { liste, vorgabe: CL.mitTab(grund, liste, tabAktiv ? tab.profil : null), tab, tabAktiv, offen: liste === 'ibn' || liste === 'nsl' };   // Teil F: „Abnahme & Aufschaltung“ beginnt ohne Vorbelegung
+  return { liste, vorgabe: CL.mitTab(grund, liste, tabAktiv ? tab.profil : null), tab, tabAktiv, offen: liste === 'ibn' || liste === 'nsl', meldungen: liste === 'nsl' };   // Teil F: „Abnahme & Aufschaltung“ beginnt ohne Vorbelegung
 }
 /** Stand der Checkliste eines Vorgangs (festgeschrieben: nur die gespeicherten Felder) */
-export const ckStand = v => { const c = ckVon(v); return CL.checklisteStand(v, c.vorgabe, { tabAktiv: c.tabAktiv, offen: c.offen }); };
+export const ckStand = v => { const c = ckVon(v); return CL.checklisteStand(v, c.vorgabe, c); };
 /** Inbetriebnahme mit Checkliste „Abnahme & Aufschaltung“ im selben Auftrag (jüngste) */
 export const ibnMitCheckliste = (auftrag, anlage) => !auftrag ? null : listeVon('pruefung', 'auftrag', auftrag).filter(p => p.anlage === anlage && p.art === 'Inbetriebnahme' && p.ckab && p.status !== 'abgebrochen')
   .sort((x, y) => sortDe(y.datum, x.datum))[0] || null;
@@ -129,7 +129,7 @@ const meineSchluessel = () => [...PE.meineNamen(S.benutzer, liste('person'), tec
 export const zustaendig = au => RR.zustaendig(au, au ? [...liste('einsatz', e => e.auftrag === au.id && !e.weg), ...liste('pruefung', p => p.auftrag === au.id && !p.weg)] : [], meineSchluessel(), PE.schluessel);
 /** Stunden und Material an diesem Auftrag buchen: mit Recht „buchen“ überall, sonst nur zuständig; eigene Stunden bucht jeder (Server: buchung_erlaubt) */
 export const darfBuchen = au => darf(1) && (darfVerw('buchen') || zustaendig(au));
-/** Buchung als verbucht (nachgewiesen) kennzeichnen bzw. verbucht ändern (29.12.2026): mit Hauptzuständigem nur er – wie verbuchen_pruefen in server.py */
+/** Buchung als verbucht (nachgewiesen) kennzeichnen bzw. verbucht ändern (29.12.2026): mit Hauptzuständigem nur er, Projektleiter und Administrator – wie verbuchen_pruefen in server.py */
 export const darfVerbuchen = (au, b) => darf(1) && ZW.darfVerbuchen(au, b, meineSchluessel(), PE.schluessel, stufe());
 /** Anlage der eigenen Zuweisung ('' = keine oder mehrere) – Vorbelegung beim Buchen */
 export const meineAnlage = au => ZW.meineAnlage(au, meineSchluessel(), PE.schluessel);

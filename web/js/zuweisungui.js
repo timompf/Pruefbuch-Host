@@ -4,7 +4,7 @@ import { esc, listenAttr, optMarke } from './kern.js';
 import { namen, speicherform } from './zuweisung.js';
 
 const zeile = (name, haupt, id, erste, ohne = false, pf = false) => `<div class="zuw-zeile"><input${erste ? ` id="${esc(id)}"${pf ? ' required' : ''}` : ''} data-zuwname ${listenAttr(id + '-l')} value="${esc(name)}" maxlength="200" aria-label="Techniker">`
-  + (ohne ? '' : `<button type="button" class="b klein zuw-haupt" data-zuwhaupt aria-pressed="${haupt ? 'true' : 'false'}" title="Kennzeichnet als Einziger Stunden und Material als nachgewiesen (verbucht)">Hauptzuständig</button>`)
+  + (ohne ? '' : `<button type="button" class="b klein zuw-haupt" data-zuwhaupt aria-pressed="${haupt ? 'true' : 'false'}" title="Kennzeichnet als einziger Techniker Stunden und Material als nachgewiesen (verbucht)">Hauptzuständig</button>`)
   + `<button type="button" class="b loesch zuw-weg" data-zuwweg aria-label="Techniker entfernen" title="Techniker entfernen">×</button></div>`;
 /** Feld; z = { techniker: [] | Text, haupt }. Die erste Eingabe trägt die Kennung id */
 export function zuweisungHtml(z, { werte = [], id = 'f-techniker', hilfe = '', optional = '' } = {}) {

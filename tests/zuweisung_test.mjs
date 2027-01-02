@@ -34,7 +34,8 @@ t(gl(plan, { techniker: ['Tom Tech', 'Eva Neu'], hauptzustaendig: 'Eva Neu', at_
 
 // Verbuchen
 const V = (a, b, wer, st) => Z.darfVerbuchen(a, b, [s(wer)], s, st), bA2 = { typ: 'stunde', anlage: 'a-2' }, bA1 = { typ: 'stunde', anlage: 'a1' }, bGanz = { typ: 'stunde', anlage: 'a-2', ohneAnlage: true };
-t(V(au, bA2, 'Eva Elektro') && !V(au, bA2, 'Tom Tech') && !V(au, bA2, 'Paula Projekt', 2), 'Anlage mit Hauptzuständigem: nur er, auch nicht der Projektleiter');
+t(V(au, bA2, 'Eva Elektro') && !V(au, bA2, 'Tom Tech') && !V(au, bA2, 'Bob Bau'), 'Anlage mit Hauptzuständigem: kein anderer Techniker');
+t(V(au, bA2, 'Paula Projekt', 2) && V(au, bA2, 'Ada Admin', 3), 'Projektleiter und Administrator verbuchen immer (31.12.2026)');
 t(V(au, bA1, 'Tom Tech') && V(au, bGanz, 'Tom Tech'), 'ohne wirksamen Hauptzuständigen gelten die übrigen Rechte');
 const auH = { ...au, hauptzustaendig: 'Tom Tech' };
 t(V(auH, bA2, 'Tom Tech') && V(auH, bA2, 'Eva Elektro') && V(auH, bGanz, 'Tom Tech') && !V(auH, bGanz, 'Eva Elektro') && !V(auH, bA1, 'Bob Bau'), 'Hauptzuständiger des Auftrags für alles, der der Anlage nur für sie');

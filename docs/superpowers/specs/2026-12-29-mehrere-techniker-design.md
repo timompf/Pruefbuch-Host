@@ -17,7 +17,7 @@ Stand 29.12.2026. Auftrag des Auftraggebers vom selben Tag; mit ● markiert ist
 - ● **„Verbucht“ ist der vorhandene Haken „Nachweis“** (offen / nachgewiesen), keine zweite Marke daneben.
 - Hauptzuständig für eine Buchung ist der Hauptzuständige ihrer Anlage **oder** der des ganzen Auftrags. Buchung ohne Anlage: nur der des Auftrags. Gibt es keinen, gelten die bisherigen Regeln.
 - Nur er setzt und entfernt den Haken; eine verbuchte Zeile ändert und löscht auch nur er. Der Bericht einer Inbetriebnahme hakt nur ab, wenn ihn ein Hauptzuständiger abschließt.
-- ● Projektleiter und Administrator sind nicht ausgenommen („nur dieser“). Vertretung: im Auftrag den Hauptzuständigen umsetzen. Schalter: `HAUPT_VERTRETUNG` in `web/js/zuweisung.js` und `server.py`.
+- **Überholt (Timon, 31.12.2026): Projektleiter und Administrator verbuchen immer; der Schalter entfällt.** Ursprünglich: Projektleiter und Administrator sind nicht ausgenommen („nur dieser“). Vertretung: im Auftrag den Hauptzuständigen umsetzen. Schalter: `HAUPT_VERTRETUNG` in `web/js/zuweisung.js` und `server.py`.
 - Durchgesetzt in der Oberfläche und am Server (abgelehnte Änderung unter Konflikte). Umhängen an einen anderen Auftrag oder Schritt und das Zusammenführen von Technikernamen bleiben möglich.
 - Stunden: eine Zeile je Tag und Techniker, bei mehreren Anlagen je Tag, Techniker **und Anlage**.
 

@@ -93,10 +93,26 @@ try:
         ok(pg); warte(pg, "location.hash.endsWith('/checkliste')"); pg.wait_for_selector('[data-punkt="nsl_vertrag"]')
         L.pruefe(pg.locator("#ck-tab").count() == 0 and "P-TAB" not in pg.inner_text("#ph-checkliste") and pg.locator('[data-punkt="nsl_sabotage"]').count() == 1, "NSL: eigene Liste ohne TAB"); bild(pg, "5-nsl")
         pg.click('[data-punkt="nsl_vertrag"] input'); warte(pg, "document.querySelector('#ck-zahl').textContent.startsWith('1 von')")
+        # Übertragene Meldungen selbst festlegen (31.12.2026)
+        mel = lambda: [x.strip() for x in pg.locator("#ck-meldungen .ck-punkt label").all_inner_texts()]
+        L.pruefe(mel() == ["Alarm", "Störung", "Sabotage", "Überfall", "Scharf/Unscharf"], "Meldungen der Einbruchmeldeanlage vorgegeben", mel())
+        pg.click('#ck-meldungen [data-punkt="nsl_ueberfall"] [data-a="ckMeldungWeg"]'); warte(pg, "!document.querySelector('[data-punkt=nsl_ueberfall]')"); L.gut("offene Meldung ohne Rückfrage entfernt")
+        pg.click('[data-a="ckMeldungNeu"]'); pg.wait_for_selector("dialog[open]"); L.pruefe("Überfall" in pg.inner_text("dialog[open]") and pg.locator('dialog[open] input[value="Alarm"]').count() == 0, "Auswahl nennt nur fehlende Meldungen"); bild(pg, "10-meldungen-dialog")
+        pg.check('dialog[open] input[value="Akkustörung"]'); pg.fill("#ckm-eigene", "Wasser im Keller\nAlarm\n Kühlraum zu warm "); ok(pg); warte(pg, "document.querySelectorAll('#ck-meldungen .ck-punkt').length === 7")
+        L.pruefe(mel() == ["Alarm", "Störung", "Sabotage", "Scharf/Unscharf", "Akkustörung", "Wasser im Keller", "Kühlraum zu warm"] and pg.locator("#ck-meldungen input:checked").count() == 0, "eigene Meldungen ergänzt, offen, Vorhandenes nicht doppelt", mel())
+        pg.locator("#ck-meldungen .ck-punkt", has_text="Wasser im Keller").locator("input").click(); warte(pg, "document.querySelectorAll('#ck-meldungen input:checked').length === 1"); bild(pg, "11-meldungen")
+        pg.locator("#ck-meldungen .ck-punkt", has_text="Wasser im Keller").locator('[data-a="ckMeldungWeg"]').click(); pg.wait_for_selector("dialog[open]"); L.gut("geprüfte Meldung: Rückfrage vor dem Entfernen"); pg.keyboard.press("Escape"); pg.wait_for_selector("dialog[open]", state="detached")
+        L.pruefe("Übertragene Meldungen" not in pg.locator("#ck-neu-gruppe").inner_text(), "„＋ Punkt“ bietet die Gruppe nicht an")
+        n0 = next(x for x in liste(pg, "einsatz") if x["anlage"] == "e1")["id"]; h = protokoll(pg, n0)
+        L.pruefe("bei der NSL angekommen" in h and "Wasser im Keller" in h and "Kühlraum" not in h, "Protokoll nennt die angekommene Meldung")
+        g = pg.evaluate("async () => { const f = await import('./js/einsatz.js'), F = await import('./js/fach.js'), s = await import('./js/speicher.js'); const i = f.einsatzGeplant('e1', 'aufschaltung', ''); return F.ckStand(s.hol(i)).find(g => g.gruppe === 'Übertragene Meldungen').punkte.map(p => p.text + (p.an ? '+' : '')); }")
+        L.pruefe(sorted(g) == sorted(["Alarm", "Störung", "Sabotage", "Scharf/Unscharf", "Akkustörung", "Wasser im Keller", "Kühlraum zu warm"]), "nächste Aufschaltung der Anlage: dieselben Meldungen, offen", g)
+        pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300); pg.locator("#ck-meldungen").scroll_into_view_if_needed(); bild(pg, "12-meldungen-handy")
+        L.pruefe(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Handy: Meldungen laufen nicht über"); pg.set_viewport_size({"width": 1300, "height": 900}); pg.wait_for_timeout(300)
         # Wechsel des Ziels fragt nach
         pg.click('[data-a="asZiel"][data-ziel="feuerwehr"]'); pg.wait_for_selector("dialog[open]"); ok(pg); pg.wait_for_selector("#ck-tab")
         L.pruefe(pg.locator('[data-punkt="g07"]').count() == 1 and pg.locator('[data-punkt="nsl_vertrag"]').count() == 0, "Wechsel zur Feuerwehr nach Rückfrage: ganze Liste, auch ohne BMA")
-        n = next(x for x in liste(pg, "einsatz") if x["anlage"] == "e1")["id"]
+        n = n0; L.pruefe(pg.locator("text=Wasser im Keller").count() == 0, "zur Feuerwehr: keine Meldungen der NSL")
         speichere(pg, "einsatz", n, {"asZiel": "nsl", "asNsl": "NSL Muster"}); pg.wait_for_selector('[data-punkt="nsl_vertrag"] input:checked')
         h = protokoll(pg, n); L.pruefe("NSL Muster" in h and "Geltende TAB" not in h and "Vertrag über die Aufschaltung" in h, "NSL-Protokoll ohne TAB")
         # --- im Büro geplanter Schritt: Ziel im Schritt wählen

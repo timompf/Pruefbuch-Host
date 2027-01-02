@@ -75,6 +75,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### 19.12.2026
 - Hinweise kurz halten. Statt jeden Melder einzeln zu nennen, steht eine pauschale Angabe (Anzahl, Gruppen) – im Hinweis für den Benutzer und im Bericht.
 - Checkliste „Abnahme & Aufschaltung“: Kein Punkt ist vorbelegt, alle stehen anfangs auf „offen“. Sie steht **nicht in der Inbetriebnahme**, sondern erscheint im Auftrag, sobald eine Aufschaltung zur Feuerwehr als Vorgang angelegt ist (29.12.2026).
+- Aufschaltung zur NSL: Welche Meldungen übertragen und geprüft werden, legt der Benutzer je Vorgang selbst fest (31.12.2026).
 - Die Reihenfolge, in der Melder angehakt werden, steht als einfache Liste unter der Melder-Matrix (auch als Popup) – zum Einsehen und Abgleichen.
 - Errichtung / Montage entfällt als Vorgang.
 - Aus Zeiten vor Ort lassen sich Stunden erstellen.
@@ -143,7 +144,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 
 ### 29.12.2026 – Mehrere Techniker, Hauptzuständiger
 - **Aufträge haben mehrere Techniker,** bei mehreren Anlagen auch je Anlage. Namen nie als einzelnen Text lesen, sondern über `web/js/zuweisung.js` (`alle`, `fuerAnlage`).
-- **Verbuchen (Nachweis) nur durch den Hauptzuständigen,** sobald es für die Anlage oder den Auftrag einen gibt; eigene Stunden notiert jeder. Gilt für Stunden, Material und jede künftige Art von Buchung, in der Oberfläche und am Server.
+- **Verbuchen (Nachweis) nur durch den Hauptzuständigen, Projektleiter und Administrator,** sobald es für die Anlage oder den Auftrag einen Hauptzuständigen gibt (Projektleiter und Administrator: Timon 31.12.2026); eigene Stunden notiert jeder. Gilt für Stunden, Material und jede künftige Art von Buchung, in der Oberfläche und am Server.
 - **Bei mehreren Anlagen je Anlage ausweisbar:** Was im Auftrag erfasst wird, nennt seine Anlage oder „ganzer Auftrag“.
 
 ### 28.12.2026 – Termine und Arbeitszeit

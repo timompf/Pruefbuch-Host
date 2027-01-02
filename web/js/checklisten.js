@@ -26,17 +26,20 @@ const BMA_UE = [   // Zugehörigkeit geprüft (Spec 2026-12-11, Tabelle Z): Inbe
 ];
 const spez = (pre, punkte) => [g('Allgemein', [[pre + '_bedienung', 'P', 'Bedienung und Anzeigen der Anlage erklärt'], [pre + '_stoerung', 'P', 'Verhalten bei Störung erklärt'], [pre + '_pflichten', 'P', 'Prüf- und Wartungspflichten des Betreibers erläutert']]), g('Anlagenspezifisch', punkte)];
 const ueSpez = (pre, punkte) => [g('Allgemein', [[pre + '_doku', 'P', 'Dokumentation und Protokolle übergeben'], [pre + '_unterw', 'P', 'Unterweisung des Betreibers durchgeführt'], [pre + '_uebergang', 'P', 'Übergang der Verantwortung bestätigt']]), g('Anlagenspezifisch', punkte)];
+/** Gruppe der Meldungen, die an die NSL übertragen und im Test geprüft werden (31.12.2026): je Vorgang selbst festgelegt, Haken = angekommen */
+export const MELDUNGEN = 'Übertragene Meldungen';
+const MELDUNG_VORSCHLAEGE = ['Alarm', 'Voralarm', 'Störung', 'Netzausfall', 'Akkustörung', 'Abschaltung', 'Sabotage', 'Überfall', 'Scharf/Unscharf', 'Technischer Alarm', 'Löschanlage ausgelöst'];
 /** Aufschaltung zu einer NSL (29.12.2026): kurze Liste ohne TAB, alles Empfehlung – die Vorgaben kommen aus dem Vertrag mit der NSL, nicht aus einer Norm */
 const nsl = (mehr = []) => [
   g('Vorbereitung: Vertrag und Daten', [['nsl_vertrag', 'E', 'Vertrag über die Aufschaltung zwischen Betreiber und NSL liegt vor'], ['nsl_objekt', 'E', 'Objektdaten an die NSL gemeldet (Anschrift, Zufahrt, Anlagentyp, Errichter)'],
     ['nsl_personen', 'E', 'Ansprechpartner mit Rückrufnummern und Reihenfolge gemeldet'], ['nsl_plan', 'E', 'Maßnahmen je Meldung mit Betreiber und NSL abgestimmt (Alarmplan)'], ['nsl_kennwort', 'E', 'Kennwort für Rückfragen und Abmeldungen vereinbart']]),
   g('Vorbereitung: Übertragung', [['nsl_geraet', 'E', 'Übertragungsgerät eingebaut, Energieversorgung und Akku geprüft'], ['nsl_wege', 'E', 'Übertragungswege eingerichtet (Hauptweg, Ersatzweg)'], ['nsl_belegung', 'E', 'Belegung der Meldungen mit der NSL abgeglichen']]),
-  g('Test mit der NSL', [['nsl_testbetrieb', 'E', 'Test bei der NSL angemeldet'], ['nsl_alarm', 'E', 'Alarm bei der NSL angekommen'], ['nsl_stoerung', 'E', 'Störung bei der NSL angekommen (auch Netz- und Akkustörung)'],
-    ...mehr, ['nsl_ersatzweg', 'E', 'Ersatzweg geprüft'], ['nsl_routine', 'E', 'Routinemeldung bzw. Überwachung der Verbindung geprüft']]),
+  g(MELDUNGEN, [['nsl_alarm', 'E', 'Alarm'], ['nsl_stoerung', 'E', 'Störung'], ...mehr]),
+  g('Test mit der NSL', [['nsl_testbetrieb', 'E', 'Test bei der NSL angemeldet'], ['nsl_ersatzweg', 'E', 'Ersatzweg geprüft'], ['nsl_routine', 'E', 'Routinemeldung bzw. Überwachung der Verbindung geprüft']]),
   g('Abschluss', [['nsl_scharf', 'E', 'Test beendet, NSL hat die Aufschaltung bestätigt'], ['nsl_betreiber', 'E', 'Betreiber über Ablauf bei Alarm und Abmelden vor Arbeiten informiert'], ['nsl_buch', 'E', 'Aufschaltung im Betriebsbuch eingetragen']]),
 ];
 export const VORGABE = {
-  nsl: { sonst: nsl(), ema: nsl([['nsl_sabotage', 'E', 'Sabotage und Überfall bei der NSL angekommen (falls vorhanden)'], ['nsl_schaltung', 'E', 'Scharf- und Unscharfmeldung angekommen (falls vereinbart)']]) },
+  nsl: { sonst: nsl(), ema: nsl([['nsl_sabotage', 'E', 'Sabotage'], ['nsl_ueberfall', 'E', 'Überfall'], ['nsl_schaltung', 'E', 'Scharf/Unscharf']]) },
   unterweisung: { bma: BMA_U,
     saa: spez('u_saa', [['u_saa_durchsage', 'E', 'Durchsagen und Alarmtexte erklärt'], ['u_saa_sprechstelle', 'E', 'Feuerwehr-Sprechstelle gezeigt']]),
     ema: spez('u_ema', [['u_ema_scharf', 'E', 'Scharf- und Unscharfschalten geübt'], ['u_ema_codes', 'E', 'Codes und Berechtigungen vergeben']]),
@@ -114,8 +117,9 @@ export const punktFeld = (id, wert) => ({ [feld(id)]: wert });
 export const freierPunkt = (text, gruppe, id) => ({ [feld('f' + id)]: { an: true, text: String(text || '').trim().slice(0, 300), gruppe: gruppe || '', frei: true } });
 export function abwahlPruefen(punkt, grund, tabAktiv = false) { if ((punkt.kat === 'P' || (tabAktiv && punkt.kat === 'P-TAB')) && !String(grund || '').trim()) throw new Error('Ein Pflichtpunkt wird nur mit Begründung abgewählt.'); }
 /** Stand der Checkliste einer Phase: Vorgabe + Felder ck_<id> (P vorangekreuzt); freie Punkte in ihrer Gruppe bzw. „Weitere Punkte“.
+ *  meldungen: Liste mit der Gruppe MELDUNGEN (NSL); entfernte (weg) fehlen, in anderen Listen erscheint keine.
  *  offen (Teil F, 19.12.2026 – Checkliste „Abnahme & Aufschaltung“): nichts ist vorbelegt, jeder Punkt beginnt offen. */
-export function checklisteStand(v, vorgabe, { tabAktiv = false, offen = false } = {}) {
+export function checklisteStand(v, vorgabe, { tabAktiv = false, offen = false, meldungen = false } = {}) {
   const W = Object.fromEntries(Object.entries(v || {}).filter(([k]) => k.startsWith('ck_')));
   if (v?.ckfest) {   // festgeschrieben (Abschluss): nur die Felder zählen – sie tragen Text, Gruppe und Kategorie; die Vorgabe wirkt nicht mehr
     const out = [];
@@ -123,9 +127,10 @@ export function checklisteStand(v, vorgabe, { tabAktiv = false, offen = false } 
       gr.punkte.push({ id: k.slice(3), kat: w.kat || 'E', norm: w.norm || '', text: w.text || '', an: !!w.an, grund: w.grund || '', frei: !!w.frei, ...(w.tab ? { tab: w.tab } : {}), ...(w.eingabe ? { eingabe: w.eingabe, wert: w.wert || '' } : {}) }); }
     return out;
   }
-  const out = vorgabe.map(gr => ({ gruppe: gr.gruppe, punkte: gr.punkte.map(p => { const w = feldVon(W, p); return { id: p.id, kat: w?.kat || p.kat, norm: p.norm || '', text: w?.text || p.text, an: w ? !!w.an : !offen && (p.kat === 'P' || (tabAktiv && p.kat === 'P-TAB')), grund: w?.grund || '', frei: false, ...(p.tab ? { tab: p.tab } : {}), ...(p.eingabe ? { eingabe: p.eingabe, wert: w?.wert || '' } : {}) }; }) }));
+  const out = vorgabe.map(gr => ({ gruppe: gr.gruppe, punkte: gr.punkte.filter(p => !(gr.gruppe === MELDUNGEN && feldVon(W, p)?.weg)).map(p => { const w = feldVon(W, p); return { id: p.id, kat: w?.kat || p.kat, norm: p.norm || '', text: w?.text || p.text, an: w ? !!w.an : !offen && (p.kat === 'P' || (tabAktiv && p.kat === 'P-TAB')), grund: w?.grund || '', frei: false, ...(p.tab ? { tab: p.tab } : {}), ...(p.eingabe ? { eingabe: p.eingabe, wert: w?.wert || '' } : {}) }; }) }));
+  if (meldungen && !out.some(x => x.gruppe === MELDUNGEN)) { const i = out.findIndex(x => /^Test/.test(x.gruppe)); out.splice(i < 0 ? out.length : i, 0, { gruppe: MELDUNGEN, punkte: [] }); }
   for (const [k, w] of Object.entries(W)) {
-    if (!w || !w.frei) continue;
+    if (!w || !w.frei || (w.gruppe === MELDUNGEN && !meldungen)) continue;
     let gr = out.find(x => x.gruppe === w.gruppe);
     if (!gr) { gr = out.find(x => x.gruppe === 'Weitere Punkte') || (out.push({ gruppe: 'Weitere Punkte', punkte: [] }), out.at(-1)); }
     gr.punkte.push({ id: k.slice(3), kat: 'E', norm: '', text: w.text, an: !!w.an, grund: '', frei: true });
@@ -150,19 +155,44 @@ export function mitTab(vorgabe, liste, profil) {
   return out;
 }
 /** Abschluss: Haken und Texte festschreiben (geänderte Vorgaben wirken danach nicht mehr) */
-export function festschreiben(v, vorgabe, profil = null, { offen = false } = {}) {
+export function festschreiben(v, vorgabe, profil = null, { offen = false, meldungen = false } = {}) {
   if (v?.ckfest) return Object.fromEntries(Object.entries(v).filter(([k]) => k.startsWith('ck')));   // schon festgeschrieben (Revision): unverändert
   const f = {}, tabAktiv = !!profil && profil.id !== 'keine';
-  for (const gr of checklisteStand(v, vorgabe, { tabAktiv, offen })) for (const p of gr.punkte) f[feld(p.id)] = { ...(feldVon(v, p) || {}), an: p.an, text: p.text, gruppe: gr.gruppe, kat: p.kat, ...(p.norm ? { norm: p.norm } : {}), ...(p.frei ? { frei: true } : {}), ...(p.tab ? { tab: p.tab } : {}), ...(p.eingabe ? { eingabe: p.eingabe } : {}) };
+  for (const gr of checklisteStand(v, vorgabe, { tabAktiv, offen, meldungen })) for (const p of gr.punkte) f[feld(p.id)] = { ...(feldVon(v, p) || {}), an: p.an, text: p.text, gruppe: gr.gruppe, kat: p.kat, ...(p.norm ? { norm: p.norm } : {}), ...(p.frei ? { frei: true } : {}), ...(p.tab ? { tab: p.tab } : {}), ...(p.eingabe ? { eingabe: p.eingabe } : {}) };
   for (const k of Object.keys(v || {})) if (k.startsWith('ck_') && !(k in f)) f[k] = null;   // verwaiste Felder (entfernte Punkte, Punkte einer anderen TAB) leeren
   if (tabAktiv) f.cktab = { id: profil.id, name: profil.name, stand: profil.stand || '' };   // geltende TAB beim Abschluss (kein ck_-Feld: kein Punkt)
   f.ckfest = true;
   return f;
 }
+// Übertragene Meldungen (31.12.2026)
+const gleicherText = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+const meldungenVon = stand => stand.find(g => g.gruppe === MELDUNGEN)?.punkte || [];
+/** Meldung der Vorgabe, die in diesem Vorgang nicht übertragen wird */
+export const MELDUNG_WEG = { weg: true };
+export const neueMeldung = (text, id) => ({ [feld('f' + id)]: { an: false, text: String(text || '').trim().slice(0, 300), gruppe: MELDUNGEN, frei: true } });
+/** Vorschläge, die in der Liste noch fehlen */
+export const meldungenWahl = stand => MELDUNG_VORSCHLAEGE.filter(t => !meldungenVon(stand).some(p => gleicherText(p.text, t)));
+/** Meldungen ergänzen: schon vorhandene und doppelte übergehen, entfernte der Vorgabe wieder aufnehmen → Felder */
+export function meldungenDazu(texte, stand, vorgabe, neueId) {
+  const f = {}, da = meldungenVon(stand).map(p => p.text), V = meldungenVon(vorgabe);
+  for (const t of texte.map(x => String(x || '').trim()).filter(Boolean)) {
+    if (da.some(x => gleicherText(x, t))) continue;
+    da.push(t); const p = V.find(x => gleicherText(x.text, t)); Object.assign(f, p ? { [feld(p.id)]: null } : neueMeldung(t, neueId()));
+  }
+  return f;
+}
+/** Meldungen der letzten Aufschaltung für eine neue (alle offen) → Felder; ohne Vorbild gilt die Vorgabe */
+export function meldungenAus(standAlt, vorgabe, neueId) {
+  const M = meldungenVon(standAlt), f = {}; if (!M.length) return f;
+  const V = meldungenVon(vorgabe), passt = (p, x) => p.id === x.id || gleicherText(p.text, x.text);
+  for (const p of V) if (!M.some(x => passt(p, x))) f[feld(p.id)] = { ...MELDUNG_WEG };
+  for (const x of M) if (!V.some(p => passt(p, x))) for (const [k, w] of Object.entries(neueMeldung(x.text, neueId()))) f[k] = { ...w, vor: true };
+  return f;
+}
 /** Zählung eines Standes für kurze Hinweise: { erledigt, offen, gesamt } */
 export const zaehlung = stand => { const P = stand.flatMap(g => g.punkte), erledigt = P.filter(p => p.an).length; return { erledigt, offen: P.length - erledigt, gesamt: P.length }; };
 /** Für das Dokument: nur angehakte Punkte, nach Gruppe */
-export const fuerDokument = stand => stand.map(gr => ({ gruppe: gr.gruppe, punkte: gr.punkte.filter(p => p.an).map(p => p.wert ? `${p.text}: ${p.wert}` : p.text) })).filter(gr => gr.punkte.length);
+export const fuerDokument = stand => stand.map(gr => ({ gruppe: gr.gruppe === MELDUNGEN ? MELDUNGEN + ' (bei der NSL angekommen)' : gr.gruppe, punkte: gr.punkte.filter(p => p.an).map(p => p.wert ? `${p.text}: ${p.wert}` : p.text) })).filter(gr => gr.punkte.length);
 // Bearbeiten der Vorgabe (Einstellungen › Checklisten & TAB, seit 29.12.2026 als Liste): { gruppe, punkte: [{ id, kat, text, norm }] }
 let lfd = 0;
 /** Neuer eigener Punkt mit eigener Kennung (nur a–z, 0–9: Teil des Feldnamens ck_<id>) */
