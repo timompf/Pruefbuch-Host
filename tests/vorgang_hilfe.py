@@ -45,6 +45,14 @@ def beispielbestand(pg, pfad):
     import json, os
     with open(pfad, encoding="utf-8") as f:
         x = json.load(f)
+    # 02.01.2027: Quartalsstand und Prüfmarken gelten je Jahr. Der Bestand trägt sie für 2026 – im laufenden Jahr ebenso eintragen, sonst fehlen sie ab Neujahr
+    import datetime
+    jahr = str(datetime.date.today().year)
+    for z in x["daten"]:
+        for feld in ("stand", "marken"):
+            v = (z.get("d") or {}).get(feld)
+            if isinstance(v, dict) and "2026" in v:
+                v.setdefault(jahr, [str(w).replace("2026", jahr, 1) for w in v["2026"]] if isinstance(v["2026"], list) else v["2026"])
     import base64
     with open(os.path.join(os.path.dirname(pfad), "foto_mangel.png"), "rb") as f:
         foto = base64.b64encode(f.read()).decode()
