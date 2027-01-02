@@ -12,7 +12,7 @@ export function ortVon(x, hol) {
     if (m[1] !== 'vorgang') return ortVon({ ...r, bezug: '' }, hol);
     return { auftrag: r.auftrag ? hol(r.auftrag) : undefined, vorgang: r };
   }
-  const vorgang = hol(x?.vorgang || x?.pruefung || '') || undefined, auftrag = hol(x?.auftrag || vorgang?.auftrag || '') || undefined;
+  const vorgang = hol(x?.vorgang || x?.pruefung || '') || undefined, auftrag = hol(vorgang?.auftrag || x?.auftrag || '') || undefined;   // der Vorgang zählt zuerst: Er lässt sich später einem anderen Auftrag zuordnen
   return { auftrag, vorgang };
 }
 /** 'laufend' | 'zu' | '' (gehört zu keinem Auftrag). Interne Aufträge und Vorgänge ohne Auftrag: es zählt der Vorgang */

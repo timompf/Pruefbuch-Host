@@ -82,7 +82,7 @@ try:
         L.pruefe(pg.locator("#an-weitere[open]").count() == 0 and "ohne Eintrag" in pg.inner_text("#an-weitere summary"), "weitere Angaben zugeklappt, mit Kurzfassung")
         T = "[...document.querySelectorAll('.seitenmenue a')].map(a => Math.round(a.getBoundingClientRect().top))"
         o1 = pg.evaluate(T); geh(pg, "#/anlage/a1/maengel", "#ainhalt"); o2 = pg.evaluate(T)
-        L.pruefe(len(o1) == 9 and len(set(o1)) == 1 and o1 == o2, "alle neun Bereiche in einer Zeile, in jedem Bereich an derselben Stelle", (o1, o2))
+        L.pruefe(len(o1) == 10 and len(set(o1)) == 1 and o1 == o2, "alle zehn Bereiche (seit 31.12.2026 mit „Anhänge“) in einer Zeile, in jedem Bereich an derselben Stelle", (o1, o2))
         # ---------- breite Systemschrift (z. B. DejaVu Sans unter Linux, gefunden in GitHub Actions): Namen bleiben in ihrer Kachel
         BREIT = """() => [...document.querySelectorAll('.sk-k > :is(span, a), .sk-k > small')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim() + ' ' + e.scrollWidth + '>' + e.clientWidth)"""
         def breite_schrift(breiten):

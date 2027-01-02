@@ -205,7 +205,7 @@ def a_meinegeraete(ctx, ids):
 
 
 EINST = ["", "abgleich", "abgleich/daten", "geraete/vorgaben", "mail", "darstellung", "benutzer", "benutzer/rechte", "abgleich/kopplung", "abgleich/geraete", "dokumente", "dokumente/vorlagen", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "server/protokoll", "info"]
-REITER = ["uebersicht", "technik", "matrix", "pruefungen", "maengel", "termine", "vorgaenge", "dokumente", "ereignisse"]
+REITER = ["uebersicht", "technik", "matrix", "pruefungen", "maengel", "termine", "vorgaenge", "anhaenge", "dokumente", "ereignisse"]
 
 
 def seiten(ids):
@@ -291,9 +291,6 @@ def a_raster(ctx, ids):
     pruef(q and all(x["tops"] == 1 and (x["n"] != 4 or x["breiten"] == 1) for x in q) and any(x["n"] == 4 for x in q), "Übersicht: Q1–Q4 als Leiste mit vier gleich breiten Feldern", q)
     bg = pg.evaluate("getComputedStyle(document.querySelector('table.k-ue .q.ok')).backgroundColor")
     pruef(bg not in ("rgba(0, 0, 0, 0)", "transparent"), "Quartalsfelder behalten ihre Farbe", bg)
-    gehe(pg, "#/anlage/a1/dokumente", 0.6)
-    if pg.locator("table.liste").count():
-        r = pg.evaluate(RASTER_JS, "k-dok"); pruef(not r.get("fehlt") and not r["abw"], "eigenes Raster k-dok", r)
     pg.close()
 
 

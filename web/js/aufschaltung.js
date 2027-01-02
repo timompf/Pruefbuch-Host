@@ -20,8 +20,10 @@ export function vorgabe(einsaetze, anlage) {
   for (const z of Object.keys(ZIELE)) { const v = neueste(L.filter(e => e.asZiel === z)); if (v) for (const [k] of FELDER[z]) if (v[k]) out[k] = v[k]; }
   return out;
 }
-/** Bearbeitete Punkte einer Checkliste (ck_*)? */
-export const hatHaken = v => Object.entries(v || {}).some(([k, w]) => k.startsWith('ck_') && w);
+/** Letzte Aufschaltung dieser Anlage zur NSL oder null (Vorbild für die übertragenen Meldungen) */
+export const letzteNsl = (einsaetze, anlageId, ausser = '') => neueste((einsaetze || []).filter(e => e && e.art === 'aufschaltung' && e.anlage === anlageId && e.asZiel === 'nsl' && e.id !== ausser && !e.geloescht)) || null;
+/** Bearbeitete Punkte einer Checkliste (ck_*)? Vorbelegte Meldungen (vor, weg; 31.12.2026) zählen erst mit Haken */
+export const hatHaken = v => Object.entries(v || {}).some(([k, w]) => k.startsWith('ck_') && w && (w.an || !(w.vor || w.weg)));
 /** Haken, Werte, eigene Punkte und gewählte TAB der Inbetriebnahme für die Checkliste der Aufschaltung – ohne festgeschriebene Texte */
 export function hakenAus(ibn) {
   const f = {};

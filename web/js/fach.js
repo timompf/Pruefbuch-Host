@@ -62,10 +62,10 @@ export function ckVon(v) {
   const liste = ckListeVon(v), a = hol(v?.anlage), tab = tabVon(v), tabAktiv = liste !== 'nsl' && tab.profil.id !== 'keine';
   const fw = v?.art === 'aufschaltung' && liste === 'ibn';      // Aufschaltung zur Feuerwehr: immer die ganze Liste der Brandmeldeanlage
   const grund = CL.vorgabeFuer(liste || 'uebergabe', fw ? 'bma' : CL.anlagenart(a), hol('checklisten') || {}, (fw ? KAT?.ibn?.BMA : KAT?.ibn?.[a?.typ]) || KAT?.ibn?.ALLG);
-  return { liste, vorgabe: CL.mitTab(grund, liste, tabAktiv ? tab.profil : null), tab, tabAktiv, offen: liste === 'ibn' || liste === 'nsl' };   // Teil F: „Abnahme & Aufschaltung“ beginnt ohne Vorbelegung
+  return { liste, vorgabe: CL.mitTab(grund, liste, tabAktiv ? tab.profil : null), tab, tabAktiv, offen: liste === 'ibn' || liste === 'nsl', meldungen: liste === 'nsl' };   // Teil F: „Abnahme & Aufschaltung“ beginnt ohne Vorbelegung
 }
 /** Stand der Checkliste eines Vorgangs (festgeschrieben: nur die gespeicherten Felder) */
-export const ckStand = v => { const c = ckVon(v); return CL.checklisteStand(v, c.vorgabe, { tabAktiv: c.tabAktiv, offen: c.offen }); };
+export const ckStand = v => { const c = ckVon(v); return CL.checklisteStand(v, c.vorgabe, c); };
 /** Inbetriebnahme mit Checkliste „Abnahme & Aufschaltung“ im selben Auftrag (jüngste) */
 export const ibnMitCheckliste = (auftrag, anlage) => !auftrag ? null : listeVon('pruefung', 'auftrag', auftrag).filter(p => p.anlage === anlage && p.art === 'Inbetriebnahme' && p.ckab && p.status !== 'abgebrochen')
   .sort((x, y) => sortDe(y.datum, x.datum))[0] || null;
@@ -129,7 +129,7 @@ const meineSchluessel = () => [...PE.meineNamen(S.benutzer, liste('person'), tec
 export const zustaendig = au => RR.zustaendig(au, au ? [...liste('einsatz', e => e.auftrag === au.id && !e.weg), ...liste('pruefung', p => p.auftrag === au.id && !p.weg)] : [], meineSchluessel(), PE.schluessel);
 /** Stunden und Material an diesem Auftrag buchen: mit Recht „buchen“ überall, sonst nur zuständig; eigene Stunden bucht jeder (Server: buchung_erlaubt) */
 export const darfBuchen = au => darf(1) && (darfVerw('buchen') || zustaendig(au));
-/** Buchung als verbucht (nachgewiesen) kennzeichnen bzw. verbucht ändern (29.12.2026): mit Hauptzuständigem nur er – wie verbuchen_pruefen in server.py */
+/** Buchung als verbucht (nachgewiesen) kennzeichnen bzw. verbucht ändern (29.12.2026): mit Hauptzuständigem nur er, Projektleiter und Administrator – wie verbuchen_pruefen in server.py */
 export const darfVerbuchen = (au, b) => darf(1) && ZW.darfVerbuchen(au, b, meineSchluessel(), PE.schluessel, stufe());
 /** Anlage der eigenen Zuweisung ('' = keine oder mehrere) – Vorbelegung beim Buchen */
 export const meineAnlage = au => ZW.meineAnlage(au, meineSchluessel(), PE.schluessel);
@@ -160,6 +160,11 @@ export const planDerSeite = f => f?.id && (f.kat === 'Plan' || /^plan:/.test(f.b
 export const darfPlanWeg = p => !!p && darfLoeschen('plan') && (!p.kopieVon || p.grund === 'Unter Dokumente abgelegt') && LR.stand(loeschOrt(p), auftragFertig, () => []) !== 'zu';
 /** Auftrag und Vorgang einer Datei bzw. eines Dokuments */
 export const loeschOrt = x => LR.ortVon(x, hol);
+const phasenDaten = id => [...liste('einsatz', e => e.auftrag === id), ...liste('pruefung', p => p.auftrag === id)];
+/** Stand einer Unterlage (Datei, Plan, Dokument): 'laufend' = ihr Auftrag bzw. Vorgang läuft noch, 'zu' = abgeschlossen, '' = gehört direkt zur Anlage */
+export const unterlageStand = x => LR.stand(loeschOrt(x), auftragFertig, phasenDaten);
+/** An der Anlage zu sehen? Aus einem Auftrag erst nach dessen Abschluss (Vorgabe 31.12.2026) und nicht, wenn „Bleibt im Auftrag“ gesetzt ist. Planstände folgen ihrem Plan */
+export const beiAnlage = x => !x.nurAuftrag && unterlageStand(x) !== 'laufend' && (!x.kopieVon || !hol(x.kopieVon) || beiAnlage(hol(x.kopieVon)));
 /** Was darf ich mit dieser Datei (art 'datei'), diesem Dokument bzw. dieser Aufgabe? 'loeschen' | 'antrag' | 'zu' | '' – wie loesch_urteil in server.py (30.12.2026).
  *  antrag: es liegt ein offener Löschantrag vor (sonst wird nachgesehen) */
 export function loeschUrteil(x, art = 'datei', antrag = null) {
@@ -167,7 +172,7 @@ export function loeschUrteil(x, art = 'datei', antrag = null) {
   if (x.warte) return darf(1) ? 'loeschen' : '';      // noch nicht hochgeladen: gehört nur diesem Gerät
   if (art === 'datei' && planDerSeite(x)) return '';
   const ort = loeschOrt(x), dok = art === 'dokument', ich = S.benutzer?.name, eigen = !!ich && (x.von === ich || dok && x.ersteller === ich), M = new Set(meineSchluessel());
-  const stand = LR.stand(ort, auftragFertig, id => [...liste('einsatz', e => e.auftrag === id), ...liste('pruefung', p => p.auftrag === id)]);
+  const stand = LR.stand(ort, auftragFertig, phasenDaten);
   return LR.urteil({ stand, stufe: stufe(), recht: RR.anhaengeRecht(S.benutzer, hol('rollenrechte'), dok), eigen, pl: RR.namenVon(ort.auftrag?.projektleiter, PE.schluessel).some(n => M.has(n)),
     alt: art === 'aufgabe' || (dok ? darfDok('dok_loeschen') : darfVerw('dateien') || dateiFrei(x)), antrag: antrag ?? (eigen && liste('loeschantrag', y => y.ziel === x.id && y.status === 'offen').length > 0) });
 }

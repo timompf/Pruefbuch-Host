@@ -49,11 +49,11 @@ try:
         L.pruefe(sorted((x["anlage"], bool(x.get("ohneAnlage")), x["std"]) for x in S) == [("a1", False, 4), ("a1", True, 1), ("a2", False, 3)], "drei Zeilen am selben Tag: zwei Anlagen und ganzer Auftrag", S)
         pg.click('[data-a="buStunde"]'); pg.select_option("#bs-anlage", "a2"); pg.fill("#bs-std", "2"); ok(pg)
         expect(pg.locator("dialog[open]")).to_contain_text("an dieser Anlage schon eine Zeile"); L.gut("zweite Zeile an derselben Anlage abgelehnt"); pg.keyboard.press("Escape"); zu(pg)
-        # ---- Verbuchen: Ada nur an a2
+        # ---- Verbuchen: Ada (Administratorin) überall, auch wo Tom hauptzuständig ist (31.12.2026)
         z = lambda t: pg.locator("#au-stundenliste tbody tr", has_text=t).locator('[data-c="buNachweis"]')
-        L.pruefe(z("ganzer Auftrag").is_disabled() and pg.locator('#au-stundenliste [data-c="buNachweis"]:not([disabled])').count() == 1, "Haken nur an der Anlage frei, für die Ada hauptzuständig ist")
-        pg.locator('#au-stundenliste [data-c="buNachweis"]:not([disabled])').check(); pg.wait_for_timeout(400)
-        L.pruefe([x["anlage"] for x in liste(pg, "buchung") if x["nachweis"] == "nachgewiesen"] == ["a2"], "Ada verbucht die Stunden an a2")
+        L.pruefe(pg.locator('#au-stundenliste [data-c="buNachweis"]:not([disabled])').count() == 3, "alle Haken frei, auch beim Hauptzuständigen Tom")
+        z("ganzer Auftrag").check(); pg.wait_for_timeout(400)
+        L.pruefe([bool(x.get("ohneAnlage")) for x in liste(pg, "buchung") if x["nachweis"] == "nachgewiesen"] == [True], "Ada verbucht die Stunden des ganzen Auftrags")
         expect(pg.locator("#au-haupt")).to_contain_text("Tom Tech (ganzer Auftrag)"); bild(pg, "zeiten")
         # ---- Filter nach Anlage
         pg.select_option("#au-phasenfilter select", "anlage-a2"); expect(pg.locator("#au-stundenliste tbody tr")).to_have_count(1); L.gut("Zeiten nach Anlage gefiltert")
@@ -65,10 +65,10 @@ try:
         geh("/bericht/anlage-a2", "#au-bericht"); pg.click('[data-a="auBerichtNeu"]'); pg.fill("#be-text", "Motoren geprüft"); ok(pg); zu(pg)
         expect(pg.locator("#au-berichtliste")).to_contain_text("Motoren geprüft"); L.gut("Bericht je Anlage")
         # ---- Je Anlage
-        pg.click('.auftragsnav a[data-reiter="anlagen"]'); pg.wait_for_selector("#ja-uebersicht")
-        t = pg.locator("#ja-uebersicht tbody tr").all_inner_texts()
+        pg.click('.auftragsnav a[data-reiter="anlagen"]'); pg.wait_for_selector("#ja-liste")
+        t = pg.locator("#ja-liste .sl-kopf").all_inner_texts()
         L.pruefe(len(t) == 3 and "4 h" in t[0] and "3 h" in t[1] and "1 h" in t[2], "Je Anlage: zwei Anlagen und ganzer Auftrag", t)
-        expect(pg.locator('.ja-anlage[data-anlage="a2"]')).to_contain_text("Rauchmelder"); expect(pg.locator("#ja-summe")).to_contain_text("8 h"); L.gut("Material je Anlage, Summe des Auftrags")
+        pg.click('#ja-liste [data-anlage="a2"] .sl-kopf'); expect(pg.locator('#ja-liste [data-anlage="a2"] .sl-mehr')).to_contain_text("Rauchmelder"); expect(pg.locator("#ja-summe")).to_contain_text("8 h"); L.gut("Material je Anlage, Summe des Auftrags")
         bild(pg, "je-anlage"); pg.click('.titelzeile > [data-a="jaDruck"]:not([data-eine])'); fr = pg.frame_locator("dialog[open] iframe.protokoll")
         expect(fr.locator("body")).to_contain_text("Motoren geprüft"); expect(fr.locator("body")).to_contain_text("Summe: 8 h"); L.gut("Druckansicht mit Stunden, Material, Bericht"); pg.wait_for_timeout(300); bild(pg, "druck"); pg.keyboard.press("Escape"); zu(pg)
         # ---- Handy

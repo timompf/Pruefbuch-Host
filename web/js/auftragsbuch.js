@@ -77,7 +77,7 @@ A.auAnlageWeg = async el => {
 /** Techniker einer Anlage zuweisen (29.12.2026), mit Hauptzuständigem dieser Anlage */
 A.auAnlageTechniker = async el => {
   const au = hol(AUID), aid = el.dataset.id, a = hol(aid);
-  const ok = await dialog('Techniker der Anlage', `<p class="mut">${a ? esc(F.anlageTitel(a, true)) : ''}</p><div class="raster">${zuweisungHtml(ZW.fuerAnlage(au, aid), { werte: F.techniker, id: 'at-techniker', hilfe: 'Zusätzlich zu den Technikern des Auftrags. Der Hauptzuständige kennzeichnet Stunden und Material dieser Anlage als nachgewiesen (verbucht).' })}</div>`, {
+  const ok = await dialog('Techniker der Anlage', `<p class="mut">${a ? esc(F.anlageTitel(a, true)) : ''}</p><div class="raster">${zuweisungHtml(ZW.fuerAnlage(au, aid), { werte: F.techniker, id: 'at-techniker', hilfe: 'Zusätzlich zu den Technikern des Auftrags. Der Hauptzuständige kennzeichnet Stunden und Material dieser Anlage als nachgewiesen (verbucht), ebenso Projektleiter und Administrator.' })}</div>`, {
     beiOk: d => { const vorher = { ...hol(AUID) }; speichere('auftrag', AUID, ZW.anlageFeld(aid, zuweisungLesen(d))); termineNachziehen(vorher, hol(AUID)); } });
   if (ok) UI.neuZeichnen();
 };
@@ -108,8 +108,8 @@ const GANZ = '-', anlageFeld = AN => AN.length > 1 ? [['anlage', 'Anlage', 'wahl
 const anlageVorgabe = (au, AN) => AN.length < 2 ? {} : { anlage: ZW.filterAnlage(VORG) || (VORG ? schrittAnlage(schrittFilter()) : '') || (VORG ? '' : F.meineAnlage(au)) || GANZ };
 /** gewählte Anlage + Schritt → { anlage, ohneAnlage? } einer Buchung */
 const anlageAus = (wahl, vorgang, AN) => ZW.zielAnlage(wahl === GANZ ? '' : wahl, vorgang && schrittAnlage(vorgang), AN);
-const nurHaupt = x => { const au = hol(x.auftrag); return au && F.darf(1) && !F.darfVerbuchen(au, x) ? `Nur ${ZW.hauptFuer(au, x).join(' oder ')} (hauptzuständig) kennzeichnet diese Zeile als nachgewiesen (verbucht)` : ''; };
-const gesperrt = x => x.nachweis === 'nachgewiesen' && !!nurHaupt(x);      // verbuchte Zeile: ändert und löscht nur der Hauptzuständige
+const nurHaupt = x => { const au = hol(x.auftrag); return au && F.darf(1) && !F.darfVerbuchen(au, x) ? `Nur ${ZW.hauptFuer(au, x).join(' oder ')} (hauptzuständig) oder ein Projektleiter kennzeichnet diese Zeile als nachgewiesen (verbucht)` : ''; };
+const gesperrt = x => x.nachweis === 'nachgewiesen' && !!nurHaupt(x);      // verbuchte Zeile: ändern und löschen nur der Hauptzuständige und Projektleiter
 const nachweisZelle = x => `<label class="check${nurHaupt(x) ? ' mut' : ''}" title="${nurHaupt(x) ? esc(nurHaupt(x)) + ' – ' : ''}${x.nachweis === 'nachgewiesen' ? `nachgewiesen ${esc(de(x.nachweisTs || ''))} (${x.nachweisQuelle === 'programm' ? 'im Programm' : 'von Hand'})` : 'noch nachzuweisen'}"><input type="checkbox" data-c="buNachweis" data-id="${x.id}" ${x.nachweis === 'nachgewiesen' ? 'checked' : ''} ${nurHaupt(x) ? 'disabled' : ''}> ${x.nachweis === 'nachgewiesen' ? 'nachgewiesen' : 'offen'}</label>`;
 /** Lastenheft 16.12.2026 (1.14): Objekt der ersten Anlage des Auftrags bzw. der Anlage einer Stundenzeile – dessen Fahrzone gilt vor der des Kunden */
 export const objektVonAuftrag = au => F.objektVon(hol(F.auftragAnlagen(au)[0])) || null;

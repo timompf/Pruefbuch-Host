@@ -75,6 +75,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### 19.12.2026
 - Hinweise kurz halten. Statt jeden Melder einzeln zu nennen, steht eine pauschale Angabe (Anzahl, Gruppen) – im Hinweis für den Benutzer und im Bericht.
 - Checkliste „Abnahme & Aufschaltung“: Kein Punkt ist vorbelegt, alle stehen anfangs auf „offen“. Sie steht **nicht in der Inbetriebnahme**, sondern erscheint im Auftrag, sobald eine Aufschaltung zur Feuerwehr als Vorgang angelegt ist (29.12.2026).
+- Aufschaltung zur NSL: Welche Meldungen übertragen und geprüft werden, legt der Benutzer je Vorgang selbst fest (31.12.2026).
 - Die Reihenfolge, in der Melder angehakt werden, steht als einfache Liste unter der Melder-Matrix (auch als Popup) – zum Einsehen und Abgleichen.
 - Errichtung / Montage entfällt als Vorgang.
 - Aus Zeiten vor Ort lassen sich Stunden erstellen.
@@ -143,7 +144,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 
 ### 29.12.2026 – Mehrere Techniker, Hauptzuständiger
 - **Aufträge haben mehrere Techniker,** bei mehreren Anlagen auch je Anlage. Namen nie als einzelnen Text lesen, sondern über `web/js/zuweisung.js` (`alle`, `fuerAnlage`).
-- **Verbuchen (Nachweis) nur durch den Hauptzuständigen,** sobald es für die Anlage oder den Auftrag einen gibt; eigene Stunden notiert jeder. Gilt für Stunden, Material und jede künftige Art von Buchung, in der Oberfläche und am Server.
+- **Verbuchen (Nachweis) nur durch den Hauptzuständigen, Projektleiter und Administrator,** sobald es für die Anlage oder den Auftrag einen Hauptzuständigen gibt (Projektleiter und Administrator: Timon 31.12.2026); eigene Stunden notiert jeder. Gilt für Stunden, Material und jede künftige Art von Buchung, in der Oberfläche und am Server.
 - **Bei mehreren Anlagen je Anlage ausweisbar:** Was im Auftrag erfasst wird, nennt seine Anlage oder „ganzer Auftrag“.
 
 ### 28.12.2026 – Termine und Arbeitszeit
@@ -241,6 +242,11 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Ein Vorgang sieht auf jedem Weg gleich aus:** Leiste und Titel des Auftrags, darunter der Kopf des Schritts, auch über Plan, Blockschaltbild und Dokument und bei Vorgängen ohne Auftrag. Keine eigene Leiste, kein eigener Kopf daneben. Umsetzung: `rahmenFuer()` in `web/js/app.js`, `phaseZeichnen()` in `web/js/auftrag.js`; Test `tests/browser_ibn_ansichten.py`.
 - **Die Abschnitte der Prüfpunkte und die Prüfschritte der Wartung** wählt man oben über dem Inhalt, nicht in der Leiste und nicht in einer eigenen Spalte (`abschnittWahl()` in `web/js/auftragsnav.js`). In der Leiste steht die Summe der offenen Punkte.
 - **Reihenfolge der Abschnitte bei jeder Vorgangsart:** oben die Arbeit samt Mängeln, Bericht und Abschluss, unter dem Strich nur Pläne und Dokumente (`HAUPT` in `web/js/phasen.js`).
+
+### 31.12.2026 – Anhänge
+- **Alles Hochgeladene steht unter „Anhänge“,** im Auftrag und an der Anlage gleich aufgebaut (`web/js/anhangliste.js`). Neue Dateiarten gehören dort in eine Gruppe (`ARTEN` in `web/js/anhaenge.js`), nicht auf eine eigene Seite.
+- **Unterlagen eines Auftrags gehen erst zur Anlage über, wenn er endgültig abgeschlossen ist.** „Vorher braucht sie keiner bei der Anlage sehen.“ Gilt auch für Pläne und erstellte Dokumente. Der Übergang wird berechnet (`ortVon` in `web/js/loeschregeln.js`, `ort_von` in `lib/loeschen.py`), nie durch Umhängen der Dateien.
+- **Blockschaltbilder und Übersichtspläne sind getrennte Gruppen.**
 
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.

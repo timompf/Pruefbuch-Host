@@ -8,7 +8,7 @@ import * as ZW from './zuweisung.js';
 import { zuweisungHtml, zuweisungLesen } from './zuweisungui.js';
 import * as AG from './angaben.js';
 import { anleitungLink } from './wiki.js';
-import { S, hol, liste, speichere, loesche, dateiAblegen, dateiBlob, dateienListe, dateienWacht, warteschlange, api } from './speicher.js';
+import { S, hol, liste, speichere, loesche, dateiAblegen, dateiBlob, dateienListe } from './speicher.js';
 import * as F from './fach.js';
 import { menuepunkt, antragMarke, loeschen } from './loeschen.js';
 import * as ABS from './abschlussauftrag.js';
@@ -57,7 +57,7 @@ const PLAUS_AUF = new Set();
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.plaus) d.open ? PLAUS_AUF.add(d.dataset.plaus) : PLAUS_AUF.delete(d.dataset.plaus); }, true);
 
 const REITER = [['uebersicht', 'Übersicht'], ['technik', 'Anlagentechnik'], ['plaene', 'Pläne'], ['pruefungen', 'Prüfungen'], ['maengel', 'Mängel'], ['termine', 'Termine'],
-  ['vorgaenge', 'Vorgänge'], ['dokumente', 'Dokumente'], ['ereignisse', 'Ereignisse']];      // Vorgänge = Notizen, Aufträge, Einsätze (seit 1.5.4 ein Reiter)
+  ['vorgaenge', 'Vorgänge'], ['anhaenge', 'Anhänge'], ['dokumente', 'Dokumente'], ['ereignisse', 'Ereignisse']];      // Vorgänge = Notizen, Aufträge, Einsätze (seit 1.5.4 ein Reiter)
 let AID = '';
 
 /** Kopf der Anlage (23.12.2026): Hauptknopf „was ist als Nächstes dran“ und rechts daneben „＋ Vorgang“ mit allem, was das Konto selbst beginnen darf (startknopf.js) */
@@ -104,7 +104,7 @@ export function anlageAnsicht(el, id, reiter, unter, eigen = null) {
     <section class="inhalt" id="ainhalt"></section></div>`;
   const c = $('#ainhalt');
   if (eigen) return eigen(c, a);
-  ({ uebersicht, technik, pruefungen, maengel, termine, vorgaenge, dokumente, ereignisse, plaene: (c2, a2) => import('./planeditor.js').then(m => { m.kontextSetzen({ melder: aid => F.melderVon(hol(aid)).map(x => ({ key: x.key, art: x.art, ort: x.ort })), geprueft: aid => new Set(F.jahresStand(aid, +heute().slice(0, 4)).keys()) }); m.planBibliothek(c2, a2.id, { rueck: `#/anlage/${a2.id}/plaene` }); }) }[reiter] || uebersicht)(c, a, unter);
+  ({ uebersicht, technik, pruefungen, maengel, termine, vorgaenge, dokumente, ereignisse, anhaenge: (c2, a2) => import('./anhaengeui.js').then(m => m.anlageSeite(c2, a2)), plaene: (c2, a2) => Promise.all([import('./planeditor.js'), import('./anhaengeui.js'), import('./anhangdaten.js')]).then(([m, AU, AD]) => { m.kontextSetzen({ melder: aid => F.melderVon(hol(aid)).map(x => ({ key: x.key, art: x.art, ort: x.ort })), geprueft: aid => new Set(F.jahresStand(aid, +heute().slice(0, 4)).keys()) }); m.planBibliothek(c2, a2.id, { rueck: `#/anlage/${a2.id}/plaene`, hinweis: AU.laufendHtml(AD.laufendePlaene(a2), ['Plan', 'Pläne']) }); }) }[reiter] || uebersicht)(c, a, unter);
 }
 
 // ---------------------------------------------------------------- Übersicht
@@ -132,7 +132,7 @@ function uebersicht(c, a) {
   const pr = F.pruefungenVon(a.id).filter(F.gueltig)[0], te = TZ.kommende({ anlage: a.id })[0];
   const ed = F.darf(1), edA = ed && F.darfStamm('anlage'), vkA = F.stammAenderbar('anlage');     // ändern oder Änderung vorschlagen (21.12.2026)
   const offen = F.offeneAuftraege(a.id).length + liste('pruefung', p => p.anlage === a.id && p.status === 'laufend').length;      // Teil E (E16): offene Aufträge und laufende Prüfungen
-  const MG = F.offeneMaengel(a.id), nDok = liste('dokument', d => d.anlage === a.id && !d.weg).length, alter = melderalterKachel(a);
+  const MG = F.offeneMaengel(a.id), nDok = liste('dokument', d => d.anlage === a.id && F.beiAnlage(d)).length, alter = melderalterKachel(a);
   const plus = (akt, name) => ed ? `<button type="button" class="b klein sk-plus" data-a="${akt}" data-id="${a.id}" title="${name}" aria-label="${name}">＋</button>` : '';
   const quartale = (() => { const qs = [1, 2, 3, 4].map(q => F.quartalStatus(a, jj, q)); return F.felderVon(a).map(f => { const q = f.q ? qs[f.q - 1] : qs[Math.ceil((new Date().getMonth() + 1) / 3) - 1]; return `<span class="q ${q.s === '-' ? 'strich' : q.s}" title="${esc(f.t)}">${esc(f.t)}</span>`; }).join(''); })();
   const as = F.aufschaltungStand(a.id);
@@ -146,7 +146,7 @@ function uebersicht(c, a) {
       ${kachel({ n: offen, name: offen === 1 ? 'Offener Vorgang' : 'Offene Vorgänge', unter: offen ? '' : 'keine', href: `#/anlage/${a.id}/vorgaenge` })}
       ${kachel({ name: 'Nächster Termin', unter: te ? `<span class="da">${esc(TZ.terminKurz(te))} ${esc(artText(te))}</span>` : 'keiner geplant', href: `#/anlage/${a.id}/termine`, knopf: plus('terminPlanen', 'Termin planen') })}
       ${kachel({ name: 'Letzte Prüfung', unter: pr ? `<span class="da">${esc(pr.art)} ${esc(de(pr.datum))}</span>` : 'noch keine', href: pr ? `#/${F.ibnArt(pr.art) ? 'ibn' : 'pruefung'}/${pr.id}` : `#/anlage/${a.id}/pruefungen`, breit: !alter })}
-      ${kachel({ n: nDok, name: nDok === 1 ? 'Dokument' : 'Dokumente', unter: nDok ? '' : 'noch keine', href: `#/anlage/${a.id}/dokumente`, knopf: plus('dokErstellen', 'Dokumentation erstellen') })}
+      ${kachel({ n: nDok, name: nDok === 1 ? 'Dokument' : 'Dokumente', unter: nDok ? '' : 'noch keine', href: `#/anlage/${a.id}/anhaenge`, knopf: plus('dokErstellen', 'Dokumentation erstellen') })}
       ${alter}</div>
     ${a.notiz ? `<p class="notiz">${esc(a.notiz)}</p>` : ''}
     ${(() => { const an = plausAnlage(a), ne = (a.netz || []).flatMap(n => plausNetz(n, a, null).map(h => ({ ...h, text: `${n.ort}: ${h.text}`, netz: n.id }))); if (!an.length && !ne.length) return '';
@@ -1188,105 +1188,14 @@ A.auKundeWechsel = async el => { const d = el.closest('dialog'), KT = await impo
 A.laufzettelWord = async el => { const au = hol(el.dataset.id), a = hol(au.anlage), o = F.objektVon(a), k = F.auftragskundeVon(au); try { const W = await import('./word.js'); await wordHerunterladen('Laufzettel ' + (au.nummer || ''), await W.laufzettelErzeugen(au, a, o, k), a || {}); } catch (e) { toast(e.message, 'fehler'); } };
 A.auftragBearb = el => (!hol(el.dataset.id)?.intern && nichtFrei('auftraege')) || auftragDialog(el.dataset.id, hol(el.dataset.id)?.anlage || AID);
 
-// ---------------------------------------------------------------- Dokumente
-const DOKKAT = ['Plan', 'Blockschaltbild', 'Meldegruppenverzeichnis', 'Lautsprecherverzeichnis', 'Zentralendatei', 'Feuerwehrlaufkarten', 'Steuermatrix', 'Brandschutzkonzept', 'TAB', 'Datenblatt', 'Programmierung', 'Prüfbericht', 'Protokoll', 'Foto', 'Lieferschein', 'Angebot', 'Vertrag', 'Dokumentation', 'Sonstiges'];
-const DOK = { alte: false, tab: 'dk' };   // Rückmeldung 13.12.2026: zuerst die Dokumentation (erstellen, auch ohne Vorgang), dann Dateien und Pläne
-export const PLANART = ['Plan', 'Feuerwehrlaufkarten'], PLAN_WARN = 5 * 1048576;
-const mb = n => komma(n / 1048576, n < 1048576 ? 2 : 1) + ' MB';
-const versandInfo = f => f.versand ? `<br><small class="mut versandt" title="Versandnachweis">✉ versendet ${de(f.versand.zeit)} an ${esc(f.versand.an)}</small>` : '';
+// ---------------------------------------------------------------- Dokumente: aus den Daten der Anlage erstellen, auch ohne laufenden Vorgang und im Nachhinein
 async function dokumente(c, a) {
-  const ed = F.darf(1), plan = DOK.tab === 'pl', erst = DOK.tab === 'dk', reiter = (k, t) => `<button class="${DOK.tab === k ? 'aktiv' : ''}" data-a="dokTab" data-dt="${k}" role="tab">${t}</button>`;
-  c.innerHTML = `<div class="titelzeile"><h2>Dokumentation</h2>${ed && !erst ? (plan ? '<button class="b primaer" data-a="plaHoch">＋ Pläne hinzufügen</button>' : '<button class="b primaer" data-a="dokHoch">＋ Dateien hochladen</button>') : ''}</div>
-    <div class="reiterleiste" id="doktab" role="tablist">${reiter('dk', 'Dokumentation erstellen')}${reiter('dok', 'Dateien')}${reiter('pl', 'Pläne')}</div><div id="dokl"><p class="mut">Lade …</p></div>`;
-  if (erst) {   // Dokumente aus den Daten der Anlage – ohne laufenden Vorgang und im Nachhinein (Rückmeldung 13.12.2026)
-    const [DE, IB] = await Promise.all([import('./dokumenteditor.js'), import('./ibn.js')]), z = $('#dokl'); if (!z) return;
-    const k = IB.anlageDokKontext(a, DE); DE.dokListe(z, a, { p: null, daten: k.daten, kontext: k.kontext });
-    const hilfe = z.querySelector('.anleitung-zeile'); if (hilfe) c.querySelector('.titelzeile>h2').after(hilfe);      // die Überschrift steht schon über den Reitern, „Hilfe“ daneben
-    z.querySelector('h2')?.remove(); return;
-  }
-  // zuerst die Warteschlange, dann die Liste: Was dazwischen fertig wird, steht in der Liste. Alles andere meldet die Wacht (31.12.2026: der zweite Plan fehlte, wenn er länger brauchte)
-  const z = $('#dokl'), warten = (await warteschlange()).filter(f => f.anlage === a.id), neu = () => UI.neuZeichnenBald(); let L = [];
-  try { L = (await dateienListe(a.id)).liste; } catch (e) { if (!z?.isConnected) return; dateienWacht(z, warten.map(f => f.id), neu); z.innerHTML = `<p class="hinweis">Ohne Verbindung sind die Dokumente nicht abrufbar. Neue Dateien werden später hochgeladen.</p>`; return; }
-  if (!z?.isConnected) return;      // inzwischen neu gezeichnet
-  const wl = warten.filter(f => !L.some(x => x.id === f.id)); dateienWacht(z, wl.map(f => f.id), neu);
-  const gilt = f => f.meta?.gueltig !== false;
-  const wartet = wl.length ? `<p class="hinweis">${mehrzahl(wl.length, 'Datei wartet', 'Dateien warten')} auf das Hochladen: ${wl.map(f => esc(f.name)).join(', ')}</p>` : '';
-  const mail = f => F.darfTaetig('mail', a) ? ` <button class="b mini mailknopf" data-a="dokMail" data-id="${f.id}" data-name="${esc(f.name)}" title="Per E-Mail senden" aria-label="Per E-Mail senden">✉</button>` : '';
-  if (plan) return plaene(a, L.filter(f => PLANART.includes(f.kat)), gilt, wartet, mail);
-  const sicht = L.filter(f => DOK.alte || gilt(f)), alt = L.length - L.filter(gilt).length;
-  const gruppen = DOKKAT.map(k => [k, sicht.filter(f => f.kat === k)]).filter(([, l]) => l.length);
-  $('#dokl').innerHTML = `${wartet}
-    ${alt ? `<label class="check"><input type="checkbox" data-c="dokAlte" ${DOK.alte ? 'checked' : ''}> ${mehrzahl(alt, 'ältere Version', 'ältere Versionen')} zeigen</label>` : ''}
-    ${L.length && F.darfTaetig('mail', a) ? '<div class="knopfreihe links"><button class="b klein" data-a="dokMailWahl">Ausgewählte per Mail …</button><small class="mut">Dokumente links ankreuzen.</small></div>' : ''}
-    ${gruppen.map(([k, l]) => `<h3>${esc(k)}</h3><table class="liste k-dok"><thead><tr><th></th><th>Titel / Datei</th><th>Revision</th><th>Stand</th><th>Größe</th><th>Hochgeladen</th><th></th></tr></thead><tbody>
-    ${l.map(f => `<tr class="${gilt(f) ? '' : 'erledigt'}"><td><input type="checkbox" class="dokwahl" data-id="${f.id}" data-name="${esc(f.name)}" aria-label="${esc(f.name)} auswählen"></td><td>${f.meta?.titel ? `<b>${esc(f.meta.titel)}</b><br>` : ''}<a href="#" data-a="dokOeffnen" data-id="${f.id}" data-name="${esc(f.name)}">${esc(f.name)}</a>${gilt(f) ? '' : ` <span class="marke grau">ersetzt</span>`}${f.meta?.notiz ? `<br><small class="mut">${escz(f.meta.notiz)}</small>` : ''}${versandInfo(f)}</td>
-      <td>${esc(f.meta?.rev || '')}</td><td>${de(f.meta?.datum || '')}</td><td>${komma(f.groesse / 1048576, 2)} MB</td><td>${de(f.zeit)}<br><small class="mut">${esc(f.von || '')}</small></td>
-      <td class="aktionen">${F.darf(1) ? `<button class="b mini" data-a="dokMeta" data-w='${esc(JSON.stringify({ id: f.id, kat: f.kat, ...(f.meta || {}) }))}'>Angaben</button>${gilt(f) ? ` <button class="b mini" data-a="dokVersion" data-id="${f.id}" data-kat="${esc(f.kat)}" data-titel="${esc(f.meta?.titel || f.name)}">Neue Version</button>` : ''}` : ''}${mail(f)}
-      ${antragMarke(f.id)}${menuepunkt(f, 'datei', 'b loesch')}${seiteVon(f)}</td></tr>`).join('')}</tbody></table>`).join('')}${L.length ? '' : '<p class="leer">Keine Dokumente.</p>'}<div id="dokversand"></div>`;
-  import('./mail.js').then(m => m.versandHtml(a.id)).then(h => { const z = $('#dokversand'); if (z) z.innerHTML = h; });
+  c.innerHTML = '<div id="dokl"><p class="mut">Lade …</p></div>';
+  const [DE, IB] = await Promise.all([import('./dokumenteditor.js'), import('./ibn.js')]), z = $('#dokl', c); if (!z?.isConnected) return;
+  const k = IB.anlageDokKontext(a, DE); DE.dokListe(z, a, { p: null, daten: k.daten, kontext: k.kontext, ohneListe: true });
+  z.insertAdjacentHTML('beforeend', `<p class="mut">Erstellte Dokumente und alle Dateien stehen unter <a href="#/anlage/${esc(a.id)}/anhaenge">Anhänge</a>.</p>`);
 }
-/** Seitenbild eines Plans: geht nur mit dem Plan (31.12.2026) – dorthin führt der Verweis */
-const seiteVon = f => { const p = F.planDerSeite(f); return p ? `<a class="klein seite-von" href="#/plan/${esc(p.id)}" title="Diese Seite gehört zum Plan und wird mit ihm gelöscht">Seite von ${esc(p.name)}</a>` : ''; };
-/** Reiter „Pläne“: Pläne und Feuerwehrlaufkarten als PDF, je Datei Bezeichnung, Planart, Stand, Datum; neue Version ersetzt die alte */
-function plaene(a, L, gilt, wartet, mail) {
-  const sicht = L.filter(f => DOK.alte || gilt(f)).sort((x, y) => sortDe(x.kat, y.kat) || sortDe(x.meta?.titel || x.name, y.meta?.titel || y.name)), alt = L.length - L.filter(gilt).length;
-  $('#dokl').innerHTML = `${wartet}<p class="mut">Pläne und Feuerwehrlaufkarten als PDF. Eine neue Version ersetzt die bisherige; die alte bleibt erhalten.${S.server?.pdf_klein ? ' Große Dateien lassen sich beim Hochladen am Server verkleinern.' : ''}</p>
-    ${alt ? `<label class="check"><input type="checkbox" data-c="dokAlte" ${DOK.alte ? 'checked' : ''}> ${mehrzahl(alt, 'ersetzte Version', 'ersetzte Versionen')} zeigen</label>` : ''}
-    <table class="liste k-dok" id="plal"><thead><tr><th>Bezeichnung</th><th>Planart</th><th>Stand</th><th>Datum</th><th>Größe</th><th>Hochgeladen</th><th></th></tr></thead><tbody>
-    ${sicht.map(f => `<tr class="${gilt(f) ? '' : 'erledigt'}"><td><a href="#" data-a="dokOeffnen" data-id="${f.id}" data-name="${esc(f.name)}"><b>${esc(f.meta?.titel || f.name)}</b></a>${gilt(f) ? '' : ` <span class="marke grau">ersetzt</span>`}<br><small class="mut">${esc(f.name)}</small>${f.meta?.notiz ? `<br><small class="mut">${escz(f.meta.notiz)}</small>` : ''}${versandInfo(f)}</td>
-      <td>${esc(f.meta?.planart || f.kat)}</td><td>${esc(String(f.meta?.rev || ''))}</td><td>${de(f.meta?.datum || '')}</td>
-      <td>${mb(f.groesse)}${+f.meta?.vorher > +f.meta?.nachher ? `<br><small class="mut">verkleinert von ${mb(+f.meta.vorher)}</small>` : ''}</td><td>${de(f.zeit)}<br><small class="mut">${esc(f.von || '')}</small></td>
-      <td class="aktionen">${F.darf(1) ? `<button class="b mini" data-a="dokMeta" data-plan="1" data-w='${esc(JSON.stringify({ id: f.id, kat: f.kat, ...(f.meta || {}) }))}'>Angaben</button>${gilt(f) ? ` <button class="b mini" data-a="plaVersion" data-id="${f.id}" data-kat="${esc(f.kat)}" data-titel="${esc(f.meta?.titel || f.name)}">Neue Version</button>` : ''}` : ''}${mail(f)}
-      ${antragMarke(f.id)}${menuepunkt(f, 'datei', 'b loesch')}${seiteVon(f)}</td></tr>`).join('')}</tbody></table>${sicht.length ? '' : '<p class="leer">Noch keine Pläne.</p>'}`;
-}
-const istPdf = async f => new TextDecoder('latin1').decode(await f.slice(0, 5).arrayBuffer()) === '%PDF-';
-const kleinFeld = fl => `${fl.some(f => f.size >= PLAN_WARN) ? `<p class="hinweis" id="plawarn">${fl.filter(f => f.size >= PLAN_WARN).map(f => `${esc(f.name)} (${mb(f.size)})`).join(', ')}: ab 5 MB dauert das Hochladen und Öffnen unterwegs spürbar länger.${S.server?.pdf_klein ? '' : ' Am Server ist kein Ghostscript eingerichtet – die Datei wird unverändert gespeichert.'}</p>` : ''}
-  ${S.server?.pdf_klein ? `<label class="check"><input type="checkbox" id="pla-klein" ${fl.some(f => f.size >= PLAN_WARN) ? 'checked' : ''}> PDF am Server verkleinern (Bilder auf 150 dpi); gespeichert wird die kleinere Fassung</label>` : ''}`;
-A.plaHoch = async () => {
-  const fl = await dateiWahl('.pdf,application/pdf', true); if (!fl?.length) return;
-  for (const f of fl) if (!await istPdf(f)) { toast(`„${f.name}“ ist keine PDF-Datei. Pläne werden nur als PDF angenommen.`, 'fehler'); return; }
-  const ok = await dialog('Pläne hinzufügen', `<table class="liste eng" id="plaf"><thead><tr><th>Datei</th><th>Bezeichnung</th><th>Planart</th><th>Stand</th><th>Datum</th></tr></thead><tbody>
-    ${fl.map((f, i) => `<tr><td><small>${esc(f.name)}<br>${mb(f.size)}</small></td><td><input data-pf="titel" data-i="${i}" value="${esc(f.name.replace(/\.pdf$/i, ''))}" maxlength="200" aria-label="Bezeichnung"></td>
-      <td><select data-pf="planart" data-i="${i}" aria-label="Planart">${PLANART.map(p => `<option ${/laufkart/i.test(f.name) && p !== 'Plan' ? 'selected' : ''}>${p}</option>`).join('')}</select></td>
-      <td><input data-pf="rev" data-i="${i}" maxlength="40" size="8" placeholder="z. B. Index C" aria-label="Stand"></td><td><input type="date" data-pf="datum" data-i="${i}" value="${heute()}" aria-label="Datum"></td></tr>`).join('')}</tbody></table>${kleinFeld(fl)}`, {
-    breit: true, okText: 'Hochladen', beiOk: d => fl.map((f, i) => { const g = k => d.querySelector(`[data-pf="${k}"][data-i="${i}"]`).value.trim(); if (!g('titel')) throw new Error('Jeder Plan braucht eine Bezeichnung.'); return { titel: g('titel'), planart: g('planart'), rev: g('rev'), datum: g('datum'), nurPdf: true, klein: !!d.querySelector('#pla-klein')?.checked }; })
-  });
-  if (!ok) return;
-  for (let i = 0; i < fl.length; i++) await dateiAblegen({ anlage: AID, name: fl[i].name, kat: ok[i].planart, blob: fl[i], meta: ok[i] });
-  toast(`${mehrzahl(fl.length, 'Plan wird', 'Pläne werden')} hochgeladen.`); UI.neuZeichnen();
-};
-A.plaVersion = async el => {
-  const f = await dateiWahl('.pdf,application/pdf'); if (!f) return;
-  if (!await istPdf(f)) { toast(`„${f.name}“ ist keine PDF-Datei.`, 'fehler'); return; }
-  const ok = await dialog('Neue Version des Plans', `<p>${esc(f.name)} (${mb(f.size)}) ersetzt „${esc(el.dataset.titel)}“. Die bisherige Fassung bleibt erhalten und ist als „ersetzt“ gekennzeichnet.</p><div class="raster">${felder([['titel', 'Bezeichnung', 'text', { max: 200, pflicht: true }], ['rev', 'Stand', 'text', { max: 40, platz: 'z. B. Index D' }], ['datum', 'Datum', 'datum'], ['notiz', 'Was hat sich geändert?', 'textlang', { zeilen: 2, max: 300 }]], { titel: el.dataset.titel, datum: heute() })}</div>${kleinFeld([f])}`, { okText: 'Hochladen', beiOk: d => { pflicht(d); return { ...lesen(d), klein: !!d.querySelector('#pla-klein')?.checked }; } });
-  if (!ok) return;
-  await dateiAblegen({ anlage: AID, name: f.name, kat: el.dataset.kat, blob: f, meta: { ...ok, planart: el.dataset.kat, nurPdf: true, ersetzt: el.dataset.id } }); toast('Wird hochgeladen.'); UI.neuZeichnen();
-};
-A.dokTab = el => { DOK.tab = el.dataset.dt; UI.neuZeichnen(); };
-A.dokErstellen = () => { DOK.tab = 'dk'; const h = `#/anlage/${AID}/dokumente`; if (location.hash === h) UI.neuZeichnen(); else location.hash = h; };
-A.dokMail = el => import('./mail.js').then(m => m.mailDialog({ anlage: AID, dateien: [{ id: el.dataset.id, name: el.dataset.name }] }));
-A.dokMailWahl = () => { const w = $$('.dokwahl:checked').map(c => ({ id: c.dataset.id, name: c.dataset.name })); if (!w.length) { toast('Bitte zuerst Dokumente ankreuzen.', 'fehler'); return; } import('./mail.js').then(m => m.mailDialog({ anlage: AID, dateien: w })); };
-A.dokAlte = el => { DOK.alte = el.checked; UI.neuZeichnen(); };
-A.dokMeta = async el => {
-  const w = JSON.parse(el.dataset.w);
-  const ok = await dialog('Angaben zum Dokument', `<div class="raster">${felder([['titel', 'Titel', 'text', { max: 200, pflicht: true, altleer: true }], ['kat', 'Art', 'wahl', { werte: DOKKAT, pflicht: true, altleer: true }], ['rev', 'Revisionsstand', 'text', { max: 40, platz: 'z. B. Index C' }], ['datum', 'Stand vom', 'datum'], ['notiz', 'Notiz', 'textlang', { zeilen: 2, max: 300 }], ['gueltig', 'Gültige Fassung', 'check']], { ...w, gueltig: w.gueltig !== false })}</div>`, { beiOk: d => { pflicht(d); return lesen(d); } });
-  if (!ok) return;
-  try { await api('dateien/' + w.id, { methode: 'PUT', daten: ok }); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); }
-};
-A.dokVersion = async el => {
-  const f = await dateiWahl(''); if (!f) return;
-  const ok = await dialog('Neue Version hochladen', `<p>${esc(f.name)} ersetzt „${esc(el.dataset.titel)}“. Die bisherige Fassung bleibt erhalten und ist als „ersetzt“ gekennzeichnet.</p><div class="raster">${felder([['titel', 'Titel', 'text', { max: 200, pflicht: true, altleer: true }], ['rev', 'Revisionsstand', 'text', { max: 40 }], ['datum', 'Stand vom', 'datum'], ['notiz', 'Was hat sich geändert?', 'textlang', { zeilen: 2, max: 300 }]], { titel: el.dataset.titel, datum: heute() })}</div>`, { okText: 'Hochladen', beiOk: d => { pflicht(d); return lesen(d); } });
-  if (!ok) return;
-  await dateiAblegen({ anlage: AID, name: f.name, kat: el.dataset.kat, blob: f, meta: { ...ok, ersetzt: el.dataset.id } }); toast('Wird hochgeladen.'); UI.neuZeichnen();
-};
-A.dokHoch = async () => {
-  const fl = await dateiWahl('', true); if (!fl?.length) return;
-  const ok = await dialog('Dateien hochladen', `<p>${mehrzahl(fl.length, 'Datei', 'Dateien')}: ${fl.map(f => esc(f.name)).join(', ')}</p><div class="raster">${felder([['kat', 'Art', 'wahl', { werte: DOKKAT, std: 'Sonstiges', pflicht: true }], ['rev', 'Revisionsstand', 'text', { max: 40 }], ['datum', 'Stand vom', 'datum']])}</div>`, { okText: 'Hochladen', beiOk: d => { pflicht(d); return lesen(d); } });
-  if (!ok) return;
-  for (const f of fl) await dateiAblegen({ anlage: AID, name: f.name, kat: ok.kat, blob: f.type.startsWith('image/') && ok.kat === 'Foto' ? await verkleinern(f, 2400) : f, meta: ok.rev || ok.datum ? { rev: ok.rev, datum: ok.datum } : null });
-  toast('Dateien werden hochgeladen.'); UI.neuZeichnen();
-};
-A.dokOeffnen = async el => (await import('./dateifenster.js')).dateiZeigen({ id: el.dataset.id, name: el.dataset.name });
+A.dokErstellen = el => { location.hash = `#/anlage/${el.dataset.id || AID}/dokumente`; };
 
 // ---------------------------------------------------------------- Ereignisse (Mitschnitt der Schnittstelle, importierte Ereignisspeicher)
 function ereignisse(c, a, unter) {

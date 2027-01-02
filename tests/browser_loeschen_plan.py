@@ -52,8 +52,9 @@ try:
         # ---- 1. und 5. Plan: Liste, Planstand bleibt, Seiten nur mit dem Plan
         auf(pg, "anlage/a1/plaene", ".planliste"); masse(pg, "Pläne am PC", True); bild(pg, "1-plaene-pc")
         L.pruefe(pg.locator('.planliste [data-a="plWeg"]').count() == 2, "Pläne haben das Zeichen, der Planstand aus dem Abschluss nicht")
-        auf(pg, "anlage/a1/dokumente", "#doktab"); pg.click('#doktab [data-dt="pl"]'); pg.wait_for_selector("#plal tbody tr"); bild(pg, "1b-planseiten-pc")
-        z = pg.locator("#plal tr", has_text="eg.png"); L.pruefe(z.count() == 1 and z.locator(".loesch").count() == 0 and "Seite von Erdgeschoss" in z.inner_text(), "Planseite: kein Löschen, dafür Verweis auf den Plan", z.all_inner_texts())
+        # 31.12.2026 (gewollte Änderung): Unter „Anhänge“ steht der Plan einmal, seine Seiten stehen nicht mehr einzeln da
+        auf(pg, "anlage/a1/anhaenge", "#ah-liste .ah-zeile"); bild(pg, "1b-planseiten-pc")
+        z = pg.locator("#ah-liste .ah-zeile", has_text="Erdgeschoss"); L.pruefe(z.count() == 1 and z.locator('[data-a="plWeg"]').count() == 1 and pg.locator("#ah-liste", has_text="eg.png").count() == 0, "Anhänge: Plan als eine Zeile, Planseiten nicht einzeln", pg.inner_text("#ah-liste"))
         auf(pg, "anlage/a1/plaene", ".planliste")
         pg.click('[data-a="plWeg"][data-plan="pl1"]'); t = pg.inner_text(D); L.pruefe(all(x in t for x in ("Erdgeschoss", "Papierkorb", "1 Marker", "1 Planstand")), "Rückfrage nennt Papierkorb, Marker und Planstand", t); bild(pg, "2-plan-frage-pc"); ok(pg)
         expect(pg.locator('.planliste [data-plan="pl1"]')).to_have_count(0); L.pruefe(satz("pl1")["weg"] and satz("mk1")["weg"] and not da(S1) and da(S2) and not satz("ps1")["weg"], "Plan, Marker und Seite im Papierkorb, Planstand und seine Seite bleiben")
@@ -76,9 +77,9 @@ try:
         # ---- 7. Techniker am Handy: eigene Datei löschen, fremde beantragen
         c = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, device_scale_factor=2); h = c.new_page(); h.fehler = []; h.on("pageerror", lambda e: h.fehler.append(str(e)))
         h.goto(H); h.fill("#f-login", "tom"); h.fill("#f-passwort", PW["tom"]); h.click("#anm button.primaer"); h.wait_for_selector("#haupt"); h.wait_for_timeout(1200)
-        auf(h, "anlage/a1/dokumente", "#doktab"); reiter(h, '#doktab [data-dt="dok"]'); h.wait_for_selector("tr:has-text('Notizblatt.pdf')"); h.wait_for_timeout(300); masse(h, "Dateien am Handy", False); bild(h, "8-dateien-handy")
-        z = h.locator("tr", has_text="Notizblatt.pdf").locator(".loesch"); L.pruefe(z.get_attribute("aria-label") == "Notizblatt.pdf: Löschen", "eigene Datei: löschen", z.get_attribute("aria-label"))
-        L.pruefe(h.locator("tr", has_text="Datenblatt.pdf").locator('[data-a="loWeg"]').count() == 0, "fremde Datei: kein Löschen"); z.click(); bild(h, "9-datei-frage-handy"); ok(h); expect(h.locator("tr", has_text="Notizblatt.pdf")).to_have_count(0); L.gut("gelöscht")
+        auf(h, "anlage/a1/anhaenge", "#ah-liste .ah-zeile:has-text('Notizblatt.pdf')"); h.wait_for_timeout(300); bild(h, "8-dateien-handy")
+        z = h.locator(".ah-zeile", has_text="Notizblatt.pdf"); z.locator("summary").click(); z = z.locator('.mehr-liste [data-a="loWeg"]'); L.pruefe(z.inner_text() == "Löschen", "eigene Datei: löschen", z.inner_text())
+        L.pruefe(h.locator(".ah-zeile", has_text="Datenblatt.pdf").count() == 1 and h.locator(".ah-zeile", has_text="Datenblatt.pdf").locator('[data-a="loWeg"]').count() == 0, "fremde Datei: kein Löschen"); z.click(); bild(h, "9-datei-frage-handy"); ok(h); expect(h.locator(".ah-zeile", has_text="Notizblatt.pdf")).to_have_count(0); L.gut("gelöscht")
         auf(h, "anlage/a1/plaene", ".planliste"); L.pruefe(h.locator('[data-a="plWeg"]').count() == 0, "Techniker ohne Recht „Dateien löschen“: Pläne ohne Zeichen")
         L.pruefe(not h.fehler, "keine Skriptfehler (Handy)", h.fehler); b.close()
 finally:

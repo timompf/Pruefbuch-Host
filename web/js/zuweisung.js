@@ -1,12 +1,9 @@
 // BMA Servicebuch – Zuweisung der Techniker (29.12.2026): mehrere je Auftrag, bei mehreren Anlagen auch je Anlage, dazu ein Hauptzuständiger,
-// der Stunden und Material als verbucht (nachgewiesen) kennzeichnet. Rein, Import nur aus dem reinen Modul arbeiten.js. Gleiche Regeln in server.py (auftrag_namen, haupt_namen, verbuchen_pruefen).
+// der Stunden und Material als verbucht (nachgewiesen) kennzeichnet (ebenso Projektleiter und Administrator). Rein, Import nur aus dem reinen Modul arbeiten.js. Gleiche Regeln in server.py (auftrag_namen, haupt_namen, verbuchen_pruefen).
 //   Auftrag: techniker (Text bei einem, Liste bei mehreren), hauptzustaendig (Name), at_<Anlage> = { anlage, techniker: [], haupt }
 //   Buchung: anlage; ohneAnlage = gilt dem ganzen Auftrag (anlage bleibt wegen der Sichtbarkeit gesetzt)
 
 import { arbeitenVon } from './arbeiten.js';
-
-/** true: Projektleiter und Administrator kennzeichnen auch dann, wenn ein anderer hauptzuständig ist (wie HAUPT_VERTRETUNG in server.py) */
-export const HAUPT_VERTRETUNG = false;
 
 /** Namen eines Felds (Text, auch mit Kommas, oder Liste) ohne Doppelte */
 export function namen(v) {
@@ -33,10 +30,10 @@ export const alle = au => !au ? [] : namen([au.techniker, au.hauptzustaendig, ..
 export const anlageVon = (x, anlageVonSchritt = () => '') => !x || x.ohneAnlage ? '' : x.anlage || (x.vorgang ? anlageVonSchritt(x.vorgang) || '' : '');
 /** Hauptzuständige einer Buchung: der ihrer Anlage und der des ganzen Auftrags; leer = keiner bestimmt */
 export const hauptFuer = (au, b) => { const a = anlageVon(b); return namen([a ? fuerAnlage(au, a).haupt : '', au?.hauptzustaendig]); };
-/** Darf das Konto diese Buchung als verbucht kennzeichnen bzw. eine verbuchte ändern? Ohne Hauptzuständigen ja (es gelten die übrigen Rechte).
+/** Darf das Konto diese Buchung als verbucht kennzeichnen bzw. eine verbuchte ändern? Ohne Hauptzuständigen ja (es gelten die übrigen Rechte), Projektleiter und Administrator immer (31.12.2026).
  *  meine = Namensschlüssel des Kontos, schl = Schlüsselfunktion (personen.js), stufe = Stufe der Rolle */
 export function darfVerbuchen(au, b, meine, schl, stufe = 1) {
-  const H = hauptFuer(au, b); if (!H.length || (HAUPT_VERTRETUNG && stufe >= 2)) return true;
+  const H = hauptFuer(au, b); if (!H.length || stufe >= 2) return true;
   const M = new Set(meine); return H.some(n => M.has(schl(n)));
 }
 /** Vorschlag für den Techniker eines Schritts oder Termins: ich selbst, wenn zugewiesen; sonst der Hauptzuständige bzw. erste der Anlage, dann des Auftrags */

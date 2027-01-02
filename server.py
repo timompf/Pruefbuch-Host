@@ -39,7 +39,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-VERSION = "1.34.0"
+VERSION = "1.35.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
@@ -103,9 +103,9 @@ ID_OK = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 FELD_OK = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")     # keine internen Felder mit „_“ am Anfang
 ENDUNGEN = {"jpg", "jpeg", "png", "gif", "webp", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv",
             "dwg", "dxf", "zip", "msg", "eml", "odt", "ods", "rtf", "xml", "log", "mdb", "svg", "json"}
-KATEGORIEN = ["Plan", "Feuerwehrlaufkarten", "Steuermatrix", "Brandschutzkonzept", "TAB", "Datenblatt", "Programmierung", "Prüfbericht", "Protokoll", "Foto", "Angebot", "Vertrag", "Unterschrift", "Lieferschein", "Dokumentation", "Vorlage",
+KATEGORIEN = ["Plan", "Übersichtsplan", "Feuerwehrlaufkarten", "Steuermatrix", "Brandschutzkonzept", "TAB", "Datenblatt", "Programmierung", "Prüfbericht", "Protokoll", "Foto", "Angebot", "Vertrag", "Unterschrift", "Lieferschein", "Dokumentation", "Vorlage",
               "Blockschaltbild", "Meldegruppenverzeichnis", "Lautsprecherverzeichnis", "Zentralendatei", "Sonstiges"]
-ANHANG_META = ("ausgewertet", "ziel", "ganzerAuftrag")      # zusätzliche Angaben zu einer Datei: Anhänge im Auftrag (30.12.2026)
+ANHANG_META = ("ausgewertet", "ziel", "ganzerAuftrag", "nurAuftrag")      # zusätzliche Angaben zu einer Datei: Anhänge im Auftrag (30.12.2026)
 # feste Inhaltstypen: unter Windows liefert mimetypes je nach Registry z. B. „text/plain“ für .js – dann lädt der Browser die Module nicht
 # Antworten in Textform gehen gepackt (gzip) an Aufrufer, die das annehmen: Abgleich und Oberfläche brauchen dann einen Bruchteil der Datenmenge
 PACK_AB = 1024
@@ -1396,9 +1396,6 @@ def _namen(v):
     return out
 
 
-HAUPT_VERTRETUNG = False      # True: Projektleiter und Administrator kennzeichnen auch dann, wenn ein anderer hauptzuständig ist (wie in web/js/zuweisung.js)
-
-
 def anlage_zuweisung(au, aid):
     """Zuweisung einer Anlage im Auftrag (at_<Anlage>) oder {}."""
     z = au.get(anlage_feldname(aid)) if aid else None
@@ -1420,8 +1417,8 @@ def haupt_namen(au, b):
 
 
 def verbuchen_pruefen(d, ich, alt, felder, weg):
-    """Hauptzuständiger (29.12.2026): Gibt es für die Anlage der Buchung oder den ganzen Auftrag einen, kennzeichnet nur er Stunden und Material als
-    verbucht (nachweis = nachgewiesen) und ändert oder löscht verbuchte Zeilen. Frei bleiben Umhängen (Auftrag, Schritt, Lieferschein) und das
+    """Hauptzuständiger (29.12.2026): Gibt es für die Anlage der Buchung oder den ganzen Auftrag einen, kennzeichnen nur er, Projektleiter und Administrator (31.12.2026)
+    Stunden und Material als verbucht (nachweis = nachgewiesen) und ändern oder löschen verbuchte Zeilen. Frei bleiben Umhängen (Auftrag, Schritt, Lieferschein) und das
     Zusammenführen von Technikernamen (Recht „personen“). alt = gespeicherte Buchung oder None."""
     war = bool(alt) and alt.get("nachweis") == "nachgewiesen"
     neu = {**(alt or {}), **felder}
@@ -1431,7 +1428,7 @@ def verbuchen_pruefen(d, ich, alt, felder, weg):
             return
     elif weg or neu.get("nachweis") != "nachgewiesen":
         return
-    if HAUPT_VERTRETUNG and STUFE.get(ich["rolle"], 0) >= 2:
+    if STUFE.get(ich["rolle"], 0) >= 2:
         return
     meine = None
     for b in ([alt] if war else [alt, neu] if alt else [neu]):
@@ -1440,7 +1437,7 @@ def verbuchen_pruefen(d, ich, alt, felder, weg):
         if haupt:
             meine = meine_namen(d, ich) if meine is None else meine
             if not haupt & meine:
-                raise Fehler(403, "Als verbucht (nachgewiesen) kennzeichnet und ändert diese Zeile nur der Hauptzuständige.", {"ablegen": True} if alt and felder and not weg else None)
+                raise Fehler(403, "Als verbucht (nachgewiesen) kennzeichnet und ändert diese Zeile nur der Hauptzuständige oder ein Projektleiter.", {"ablegen": True} if alt and felder and not weg else None)
 
 
 def auftrag_zustaendig(d, ich, aid, nur_vorgaenge=False, ausser=None):
@@ -1481,6 +1478,39 @@ def loesch_stand(d, x):
     """→ (stand, (auftrag, vorgang)) einer Datei bzw. eines Datensatzes."""
     ort = LOE.ort_von(x, lambda i: _satz(d, i))
     return LOE.stand(ort, auftrag_fertig_regel(d), lambda i: _phasen(d, i)), ort
+
+
+def dateien_der_anlage(d, V, anlage):
+    """Dateien einer Anlage, neueste zuerst, dazu „ganzer Auftrag“ von Aufträgen, die auch diese Anlage umfassen (31.12.2026)
+    → [(Zeile, Herkunft)]. Herkunft = {auftrag, nummer, vorgang, stand}: Die Anlage zeigt Dateien eines Auftrags erst, wenn er abgeschlossen ist (stand „zu“).
+    Gerechnet wird je Bezug einmal; V = sichtbare Anlagen oder None."""
+    saetze, phasen, je_bezug, fertig = {}, {}, {}, auftrag_fertig_regel(d)
+
+    def hol(i):
+        if i not in saetze:
+            saetze[i] = _satz(d, i)
+        return saetze[i]
+
+    def alle_phasen(i):
+        if i not in phasen:
+            phasen[i] = _phasen(d, i)
+        return phasen[i]
+
+    def herkunft(r):
+        b = r["bezug"] or ""
+        if b not in je_bezug:
+            ort = LOE.ort_von({"bezug": b}, hol) if b else (None, None)
+            au, v = ort
+            je_bezug[b] = au, {"auftrag": (au or {}).get("id") or "", "nummer": str((au or {}).get("nummer") or ""), "vorgang": (v or {}).get("id") or "",
+                               "stand": LOE.stand(ort, fertig, alle_phasen)}
+        return je_bezug[b]
+    L = [(r, herkunft(r)[1]) for r in d.execute("SELECT * FROM dateien WHERE anlage=? AND weg=0 ORDER BY zeit DESC LIMIT 2000", (anlage,))]
+    if anlage:
+        for r in d.execute("SELECT * FROM dateien WHERE anlage<>? AND weg=0 AND meta LIKE '%\"ganzerAuftrag\": true%' ORDER BY zeit DESC LIMIT 2000", (anlage,)):
+            au, h = herkunft(r)
+            if au and anlage in (au.get("anlagen") or [au.get("anlage")]) and (V is None or r["anlage"] in V):
+                L.append((r, h))
+    return L
 
 
 def datei_frei(ich, r):
@@ -5000,14 +5030,14 @@ class Handler(BaseHTTPRequestHandler):
             if bezug or "bezuege" in q:       # bezuege: alle Dateien eines Auftrags samt seiner Schritte und Mängel in einer Abfrage
                 B = [bezug] if bezug else [x for x in dict.fromkeys(g("bezuege").split(",")) if x][:300]
                 rows = d.execute("SELECT * FROM dateien WHERE bezug IN (%s) AND weg=0 ORDER BY zeit" % ",".join("?" * len(B)), B).fetchall() if B else []
-                rows = [r for r in rows if V is None or r["anlage"] in allgemein or r["anlage"] in V]
+                rows = [(r, None) for r in rows if V is None or r["anlage"] in allgemein or r["anlage"] in V]
             else:
-                rows = d.execute("SELECT * FROM dateien WHERE anlage=? AND weg=0 ORDER BY zeit DESC LIMIT 2000", (anlage,)).fetchall()
+                rows = dateien_der_anlage(d, V, anlage)
             versand = {}
             for v in d.execute("SELECT zeit,wer,an,dateien,status FROM mailversand WHERE anlage=? ORDER BY id", (anlage,)) if anlage else []:
                 for fid2 in _json(v["dateien"], []):
                     versand[fid2] = {"zeit": v["zeit"], "wer": v["wer"], "an": v["an"], "status": v["status"]}
-            return self.antwort(200, {"liste": [{**dict(r), "meta": _json(r["meta"], {}), "versand": versand.get(r["id"])} for r in rows], "kategorien": KATEGORIEN})
+            return self.antwort(200, {"liste": [{**dict(r), "meta": _json(r["meta"], {}), "versand": versand.get(r["id"]), **({"herkunft": h} if h else {})} for r, h in rows], "kategorien": KATEGORIEN})
         if m == "POST" and not fid:
             ab = None
             try:
@@ -5075,8 +5105,9 @@ class Handler(BaseHTTPRequestHandler):
             for k in ("ausgewertet", "ziel"):
                 if k in x:
                     am[k] = str(x[k] or "")[:300]
-            if "ganzerAuftrag" in x:
-                am["ganzerAuftrag"] = bool(x["ganzerAuftrag"])
+            for k in ("ganzerAuftrag", "nurAuftrag"):
+                if k in x:
+                    am[k] = bool(x[k])
             kat = x.get("kat") if x.get("kat") in KATEGORIEN else r["kat"]
             anlage, bezug = str(x.get("anlage", r["anlage"]) or "")[:64], str(x.get("bezug", r["bezug"]) or "")[:120]
             if (anlage, bezug) != (r["anlage"] or "", r["bezug"] or ""):

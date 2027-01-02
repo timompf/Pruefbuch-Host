@@ -2109,7 +2109,7 @@ def dateien_abgleichen(bt=False):
                         anfrage("PUT", "/api/dateien/" + quote(fid), {"weg": False})
                     elif not r["weg"]:
                         am = S._json(r["meta"], {})
-                        anfrage("PUT", "/api/dateien/" + quote(fid), dict({k: am[k] for k in ("titel", "rev", "datum", "notiz", "planart", "gueltig", "ausgewertet", "ziel", "ganzerAuftrag") if k in am}, kat=r["kat"],
+                        anfrage("PUT", "/api/dateien/" + quote(fid), dict({k: am[k] for k in ("titel", "rev", "datum", "notiz", "planart", "gueltig", "ausgewertet", "ziel", "ganzerAuftrag", "nurAuftrag") if k in am}, kat=r["kat"],
                                                                               **({"anlage": r["anlage"] or "", "bezug": r["bezug"] or ""} if am.get("zugeordnet") else {})))
                     hf = lf
                 except HostFehler as e:

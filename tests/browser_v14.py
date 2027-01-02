@@ -186,35 +186,35 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/anlage/a1/pruefungen"); expect(pg.locator("#ainhalt tbody tr").first.locator(".marke.blau")).to_have_text("R02")
 
     # ------------------------------------------------ Pläne als PDF
-    pg.goto(URL + "/#/anlage/a1/dokumente"); pg.locator('#doktab [data-dt="pl"]').click(); expect(pg.locator("p.leer", has_text="Noch keine Pläne")).to_be_visible()
-    with pg.expect_file_chooser() as fc: pg.locator('[data-a="plaHoch"]').click()
-    fc.value.set_files([os.path.join(TMP, "kein.pdf")]); toast(pg, "keine PDF-Datei")
-    with pg.expect_file_chooser() as fc: pg.locator('[data-a="plaHoch"]').click()
-    fc.value.set_files([os.path.join(TMP, "Grundriss EG.pdf"), os.path.join(TMP, "Laufkarten.pdf")])
+    # 31.12.2026 (gewollte Änderung): Hochgeladenes der Anlage steht unter „Anhänge“ statt unter „Dokumente“ › Pläne und Dateien
+    zeile = lambda n: pg.locator("#ah-liste .ah-zeile", has_text=n)
+    def aktion(n, a): zeile(n).locator("summary").click(); zeile(n).locator('.mehr-liste [data-a="%s"]' % a).click()
+    def anhang(*n): pg.click('[data-a="ahNeu"]'); pg.wait_for_selector("dialog[open] #ah-wahl", state="attached"); pg.set_input_files("dialog[open] #ah-wahl", [os.path.join(TMP, x) for x in n]); return pg.locator("dialog[open]")
+    pg.goto(URL + "/#/anlage/a1/anhaenge"); PLZ = pg.locator('#ah-liste [data-g="plaene"] .ah-zeile'); expect(pg.locator("#ah-liste")).to_contain_text("Wartungsprotokoll"); expect(PLZ).to_have_count(0)
+    d = anhang("kein.pdf"); d.locator('[data-ah="art"]').select_option("Plan"); ok(pg); expect(d.locator(".fehler")).to_contain_text("keine lesbare PDF-Datei"); d.locator("footer [data-zu]").click()
     # Der zweite Plan braucht länger als die 1,5 s bis zum ersten Neuzeichnen: Er muss trotzdem von selbst in der Liste erscheinen (31.12.2026)
     pg.evaluate("() => { const f = window.fetch; window.fetch = async (u, o) => { if (o?.method === 'POST' && String(u).includes('name=Laufkarten')) await new Promise(z => setTimeout(z, 3000)); return f(u, o); }; }")
-    d = pg.locator("dialog[open]"); expect(d.locator("#plaf tbody tr")).to_have_count(2)
-    expect(d.locator('[data-pf="planart"][data-i="1"]')).to_have_value("Feuerwehrlaufkarten"); d.locator('[data-pf="rev"][data-i="0"]').fill("Index A"); ok(pg)
-    expect(pg.locator("#plal tbody tr")).to_have_count(2, timeout=20000); expect(pg.locator("#plal tr", has_text="Grundriss EG")).to_contain_text("Index A")
-    with pg.expect_file_chooser() as fc: pg.locator("#plal tr", has_text="Grundriss EG").locator('[data-a="plaVersion"]').click()
-    fc.value.set_files([os.path.join(TMP, "Grundriss EG Index B.pdf")]); d = pg.locator("dialog[open]"); d.locator("#f-rev").fill("Index B"); ok(pg)
-    expect(pg.locator("#plal tr", has_text="Index B")).to_be_visible(timeout=20000); expect(pg.locator("#plal tbody tr")).to_have_count(2)
-    pg.locator('[data-c="dokAlte"]').check(); expect(pg.locator("#plal tbody tr")).to_have_count(3); expect(pg.locator("#plal tr.erledigt .marke")).to_have_text("ersetzt")
-    pg.locator('#doktab [data-dt="dok"]').click(); expect(pg.locator("h3", has_text="Feuerwehrlaufkarten")).to_be_visible()   # Pläne stehen auch in der Dokumentliste
+    d = anhang("Grundriss EG.pdf", "Laufkarten.pdf"); expect(d.locator(".ah-datei")).to_have_count(2); d.locator('[data-ah="ausw"][aria-checked="true"]').first.click()
+    expect(d.locator('[data-ah="art"]').nth(1)).to_have_value("Feuerwehrlaufkarten"); d.locator(".ah-genau summary").first.click(); d.locator('.ah-genau [data-k="rev"]').first.fill("Index A"); ok(pg)
+    expect(zeile("Laufkarten")).not_to_contain_text("wartet", timeout=20000); expect(zeile("Grundriss EG")).to_contain_text("Index A"); expect(PLZ).to_have_count(2)
+    with pg.expect_file_chooser() as fc: aktion("Grundriss EG", "ahFassung")
+    fc.value.set_files([os.path.join(TMP, "Grundriss EG Index B.pdf")]); d = pg.locator("dialog[open]"); d.locator('[data-k="rev"]').fill("Index B"); ok(pg)
+    expect(zeile("Grundriss EG Index B")).not_to_contain_text("wartet", timeout=20000); expect(PLZ).to_have_count(2)
+    pg.click('[data-a="ahFilterDlg"]'); pg.check('dialog[open] [data-ahf="alte"]'); ok(pg); expect(PLZ).to_have_count(3); expect(pg.locator('#ah-liste [data-g="plaene"] .ah-zeile.alt')).to_contain_text("ersetzt"); pg.click('[data-a="ahZurueck"]')
 
     # ------------------------------------------------ Mail: Einstellungen, Versand, Versandnachweis
-    pg.locator('#doktab [data-dt="pl"]').click(); pg.locator("#plal tr", has_text="Laufkarten").locator('[data-a="dokMail"]').click()
+    aktion("Laufkarten", "ahMail")
     expect(pg.locator("dialog[open] h2", has_text="E-Mail einrichten")).to_be_visible(); ok(pg)
     expect(pg.locator("h2", has_text="E-Mail")).to_be_visible()
     for k, v in {"absender": "anna@firma.example", "absender_name": "Anna Admin", "server": "127.0.0.1", "port": str(SMTP_PORT), "passwort": "geheim", "signatur": "Gruß Anna"}.items(): pg.fill("#ml-" + k, v)
     pg.select_option("#ml-sicherheit", "keine"); pg.click("#mlf button.primaer"); toast(pg, "gespeichert"); pg.wait_for_timeout(500)
     expect(pg.locator("#ml-passwort")).to_have_value(""); expect(pg.locator("label", has_text="Passwort (gespeichert")).to_be_visible()
     pg.click('[data-a="mlTest"]'); toast(pg, "Testmail gesendet"); assert len(POST) == 1
-    pg.goto(URL + "/#/anlage/a1/dokumente"); pg.locator('#doktab [data-dt="pl"]').click(); pg.locator("#plal tr", has_text="Laufkarten").locator('[data-a="dokMail"]').click()
+    pg.goto(URL + "/#/anlage/a1/anhaenge"); aktion("Laufkarten", "ahMail")
     d = pg.locator("dialog[open]"); expect(d.locator("#ma-an")).to_have_value("meier@zeta.example"); expect(d.locator("#ma-text")).to_have_value(re.compile("Gruß Anna")); expect(d).to_contain_text("Laufkarten.pdf"); ok(pg); warte(lambda: len(POST) == 2, "Mail mit Plan kam nicht an"); expect(pg.locator("dialog[open]")).to_have_count(0)
     assert POST[1][1] == ["meier@zeta.example"] and b"Laufkarten.pdf" in POST[1][2], POST[1][1]
-    pg.wait_for_timeout(600); expect(pg.locator("#plal tr", has_text="Laufkarten").locator(".versandt")).to_contain_text("meier@zeta.example")
-    pg.locator('#doktab [data-dt="dok"]').click(); expect(pg.locator("#mlversand tbody tr")).to_have_count(1)
+    pg.wait_for_timeout(600); expect(zeile("Laufkarten")).to_contain_text("an meier@zeta.example")
+    expect(pg.locator("#mlversand tbody tr")).to_have_count(1)
     # Protokoll als PDF (Umwandlung am Server)
     pg.goto(URL + "/#/einsatz/" + e4); pg.locator('[data-a="mailProtokoll"]').click(); d = pg.locator("dialog[open]")
     # 20.12.2026: erst entscheiden, wenn Dialog oder Hinweis da ist – der Dialog kommt erst nach der Antwort des Servers (mail/vorschlag); nach fester Pause von 1,5 s fehlte er unter Last
@@ -253,7 +253,7 @@ with sync_playwright() as p:
 
     # ------------------------------------------------ Handy 390 px: nichts ragt über den Bildschirm, Knopfleisten im Raster
     pg.set_viewport_size({"width": 390, "height": 800})
-    for h in ("#/", "#/vorgaenge/auftraege", "#/vorgaenge/instandsetzung", "#/anlage/a1", "#/anlage/a1/dokumente", "#/anlage/a1/einsaetze", "#/einsatz/" + e4, "#/einstellungen/geraet", "#/einstellungen/mail", f"#/pruefung/{pid}", "#/kalender", "#/listen"):
+    for h in ("#/", "#/vorgaenge/auftraege", "#/vorgaenge/instandsetzung", "#/anlage/a1", "#/anlage/a1/anhaenge", "#/anlage/a1/dokumente", "#/anlage/a1/einsaetze", "#/einsatz/" + e4, "#/einstellungen/geraet", "#/einstellungen/mail", f"#/pruefung/{pid}", "#/kalender", "#/listen"):
         pg.goto(URL + "/" + h); pg.wait_for_timeout(350); breite_ok(pg, h)
     pg.goto(URL + "/#/anlage/a1"); pg.wait_for_timeout(300)
     kn = js(pg, "() => [...document.querySelectorAll('.titelzeile .knopfreihe')][0] ? [...document.querySelectorAll('.titelzeile .knopfreihe')][0].querySelectorAll('.b').length && [...[...document.querySelectorAll('.titelzeile .knopfreihe')][0].querySelectorAll('.b')].map(b => Math.round(b.getBoundingClientRect().height)) : []")

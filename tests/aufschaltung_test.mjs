@@ -34,8 +34,22 @@ t(AS.offenText([{ punkte: [{ an: true, kat: 'P' }, { an: false, kat: 'P-TAB' }, 
 t(AS.letzte([{ art: 'aufschaltung', anlage: 'a', status: 'offen' }], 'a') === null, 'nur abgeschlossene Aufschaltungen zählen als Stand');
 // Checklisten
 const N = CL.vorgabeFuer('nsl', 'bma'), NE = CL.vorgabeFuer('nsl', 'ema'), ids = L => L.flatMap(g => g.punkte.map(p => p.id));
-t(N.length === 4 && N.flatMap(g => g.punkte).every(p => p.kat !== 'P-TAB') && !ids(N).includes('nsl_sabotage') && ids(NE).includes('nsl_sabotage'), 'NSL: eigene kurze Liste ohne TAB, EMA mit Sabotage und Scharfmeldung', ids(N));
+t(N.length === 5 && N.flatMap(g => g.punkte).every(p => p.kat !== 'P-TAB') && !ids(N).includes('nsl_sabotage') && ids(NE).includes('nsl_sabotage'), 'NSL: eigene kurze Liste ohne TAB, EMA mit Sabotage und Scharfmeldung', ids(N));
 t(new Set(ids(NE)).size === ids(NE).length && ids(NE).every(x => /^[A-Za-z0-9_]{1,37}$/.test(x)), 'Kennungen eindeutig und speicherbar');
+// Übertragene Meldungen (31.12.2026): je Vorgang selbst festgelegt
+{ const O = { offen: true, meldungen: true }, st = v => CL.checklisteStand(v, NE, O), M = v => (st(v).find(g => g.gruppe === CL.MELDUNGEN)?.punkte || []).map(p => p.text + (p.an ? '+' : ''));
+  t(M({}).join() === 'Alarm,Störung,Sabotage,Überfall,Scharf/Unscharf' && CL.checklisteStand({}, N, O).find(g => g.gruppe === CL.MELDUNGEN).punkte.length === 2, 'Vorgabe je Anlagenart', M({}));
+  const v = { ck_nsl_ueberfall: CL.MELDUNG_WEG, ck_nsl_alarm: { an: true }, ...CL.neueMeldung('  Akkustörung ', 'x1') };
+  t(M(v).join() === 'Alarm+,Störung,Sabotage,Scharf/Unscharf,Akkustörung', 'Meldung entfernt und ergänzt; ergänzte ist offen', M(v));
+  t(CL.meldungenWahl(st(v)).includes('Überfall') && !CL.meldungenWahl(st(v)).includes('Akkustörung') && !CL.meldungenWahl(st(v)).includes('Alarm'), 'Auswahl nennt nur, was fehlt', CL.meldungenWahl(st(v)));
+  const f = CL.festschreiben(v, NE, null, O), D = CL.fuerDokument(CL.checklisteStand(f, [], O));
+  t(f.ck_nsl_ueberfall === null && f.ck_nsl_alarm.an && gleich(D, [{ gruppe: 'Übertragene Meldungen (bei der NSL angekommen)', punkte: ['Alarm'] }]), 'Protokoll nennt nur angekommene Meldungen', D);
+  const w = CL.meldungenAus(CL.checklisteStand({ ...f, asZiel: 'nsl' }, [], O), NE, () => 'n1');
+  t(M(w).join() === 'Alarm,Störung,Sabotage,Scharf/Unscharf,Akkustörung' && !AS.hatHaken(w) && AS.hatHaken({ ...w, ck_nsl_alarm: { an: true } }), 'nächste Aufschaltung: gleiche Meldungen, alle offen, zählen nicht als bearbeitet', w);
+  t(gleich(CL.meldungenAus([{ gruppe: 'Test mit der NSL', punkte: [{ id: 'nsl_alarm', text: 'Alarm bei der NSL angekommen' }] }], NE), {}), 'Vorbild ohne eigene Meldungen: Vorgabe gilt');
+  t(!CL.checklisteStand(v, CL.vorgabeFuer('uebergabe', 'ema'), { offen: true }).some(g => g.punkte.some(p => p.text === 'Akkustörung')), 'andere Liste (Ziel Feuerwehr): keine Meldungen');
+  const eig = CL.checklisteStand(CL.neueMeldung('Wasser', 'x2'), [{ gruppe: 'Test', punkte: [{ id: 'e1', kat: 'E', text: 'Alarm da' }] }], O);
+  t(eig.map(g => g.gruppe).join() === CL.MELDUNGEN + ',Test' && eig[0].punkte[0].text === 'Wasser', 'eigene Liste des Administrators ohne diese Gruppe: Meldungen trotzdem festlegbar', eig); }
 const KAT = lies('katalog.json'), TAB = lies('tab.json');
 t(Object.keys(KAT.ibn).filter(k => AS.mitAufschaltung(KAT.ibn[k])).join() === 'BMA', 'nur die BMA hat Punkte zur Aufschaltung an die Feuerwehr');
 for (const p of TAB.profile.filter(p => (p.punkte?.ibn || []).length)) {
