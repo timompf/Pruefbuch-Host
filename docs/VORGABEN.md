@@ -243,6 +243,11 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Die Abschnitte der Prüfpunkte und die Prüfschritte der Wartung** wählt man oben über dem Inhalt, nicht in der Leiste und nicht in einer eigenen Spalte (`abschnittWahl()` in `web/js/auftragsnav.js`). In der Leiste steht die Summe der offenen Punkte.
 - **Reihenfolge der Abschnitte bei jeder Vorgangsart:** oben die Arbeit samt Mängeln, Bericht und Abschluss, unter dem Strich nur Pläne und Dokumente (`HAUPT` in `web/js/phasen.js`).
 
+### 31.12.2026 – Anhänge
+- **Alles Hochgeladene steht unter „Anhänge“,** im Auftrag und an der Anlage gleich aufgebaut (`web/js/anhangliste.js`). Neue Dateiarten gehören dort in eine Gruppe (`ARTEN` in `web/js/anhaenge.js`), nicht auf eine eigene Seite.
+- **Unterlagen eines Auftrags gehen erst zur Anlage über, wenn er endgültig abgeschlossen ist.** „Vorher braucht sie keiner bei der Anlage sehen.“ Gilt auch für Pläne und erstellte Dokumente. Der Übergang wird berechnet (`ortVon` in `web/js/loeschregeln.js`, `ort_von` in `lib/loeschen.py`), nie durch Umhängen der Dateien.
+- **Blockschaltbilder und Übersichtspläne sind getrennte Gruppen.**
+
 ## Arbeitsweise
 - **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.

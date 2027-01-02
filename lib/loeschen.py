@@ -20,7 +20,7 @@ def ort_von(x, hol):
             return ort_von(dict(r, bezug=""), hol)
         return (hol(r["auftrag"]) if r.get("auftrag") else None), r
     v = hol(x.get("vorgang") or x.get("pruefung") or "") or None
-    return hol(x.get("auftrag") or (v or {}).get("auftrag") or "") or None, v
+    return hol((v or {}).get("auftrag") or x.get("auftrag") or "") or None, v      # der Vorgang zählt zuerst: Er lässt sich später einem anderen Auftrag zuordnen
 
 
 def stand(ort, fertig, phasen=lambda i: []):

@@ -22,17 +22,16 @@ try:
             pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector('[data-a="dokErstellen"]')
             L.pruefe(not liste(pg, "pruefung"), "Ausgangslage: kein Vorgang an der Anlage")
             pg.click('#an-kennzahlen [data-a="dokErstellen"]'); warte(pg, "location.hash.endsWith('/dokumente')"); pg.wait_for_selector("#dk-erzeugen")
-            L.pruefe(pg.locator('#doktab [data-dt="dk"]').get_attribute("class") == "aktiv" and pg.locator('[data-a="dokHoch"]').count() == 0, "„Dokumentation erstellen“ öffnet Anlage › Dokumente › Dokumentation erstellen")
+            L.pruefe(pg.locator("#ah-liste").count() == 0, "„Dokumentation erstellen“ öffnet Anlage › Dokumente")
             an = lambda art: pg.locator('#dk-erzeugen [data-art="%s"]' % art).is_enabled()
             L.pruefe(an("mgverz") and an("geraete") and an("steuermatrix") and not an("ibnprotokoll"), "ohne Vorgang erzeugbar: Meldegruppen-, Geräteverzeichnis, Steuermatrix; Inbetriebnahmeprotokoll nicht")
             pg.click('#dk-erzeugen [data-art="mgverz"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); did = pg.evaluate("location.hash.split('/')[2].split('?')[0]")
             d = hol(pg, did); tb = [x for x in d["bloecke"] if x["art"] == "tabelle"][0]
             L.pruefe(d.get("pruefung") == "" and d.get("anlage") == "a1" and [z[0] for z in tb["zeilen"]] == ["1", "2", "3"], "Meldegruppenverzeichnis aus den Meldegruppen der Anlage, ohne Vorgang", [d.get("pruefung"), tb["zeilen"]])
             L.pruefe(pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/anlage/a1/dokumente" and pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Dokumente", "zurück führt zur Dokumentation der Anlage (seit der Liste vom 13.12.2026: Zurück-Schaltfläche im Rahmen der Anlage)")
-            pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#dk-liste")
-            L.pruefe(pg.locator("#dk-liste tbody tr").count() == 1 and "Meldegruppenverzeichnis" in pg.inner_text("#dk-liste"), "die Anlage listet das erstellte Dokument")
-            pg.click('#doktab [data-dt="dok"]'); pg.wait_for_selector('[data-a="dokHoch"]')
-            L.pruefe(pg.locator('[data-a="dokHoch"]').count() == 1, "Reiter „Dateien“: hochgeladene Dateien wie bisher"); pg.click('#doktab [data-dt="dk"]'); pg.wait_for_selector("#dk-erzeugen")
+            # 31.12.2026 (gewollte Änderung): Hochgeladenes und Erstelltes zusammen im Reiter „Anhänge“, „Dokumente“ erstellt nur
+            pg.goto(U.host + "/#/anlage/a1/anhaenge"); pg.wait_for_selector("#ah-liste .ah-zeile")
+            L.pruefe(pg.locator("#ah-liste .ah-zeile").count() == 1 and "Meldegruppenverzeichnis" in pg.inner_text("#ah-liste"), "die Anlage listet das erstellte Dokument unter „Anhänge“"); pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#dk-erzeugen")
             pg.click("#dk-erzeugen ~ * [data-a='dkAlle'], [data-a='dkAlle']"); pg.wait_for_selector("dialog[open]")
             L.pruefe("Neu angelegt" in pg.inner_text("dialog[open]") and "Geräteverzeichnis" in pg.inner_text("dialog[open]"), "„Anlagendokumentation erstellen“ auch ohne Vorgang", pg.inner_text("dialog[open]")[:200]); ok(pg)
         if TEIL in ("alle", "ringe"):

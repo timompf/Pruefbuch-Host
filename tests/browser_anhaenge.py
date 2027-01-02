@@ -64,10 +64,10 @@ try:
         L.pruefe("3" in pg.inner_text('#au-reiter [data-reiter="anhaenge"]') and pg.locator(".ah-foto img").evaluate("async i => { for (let n = 0; n < 50 && !i.naturalWidth; n++) await new Promise(r => setTimeout(r, 100)); return i.naturalWidth > 0; }"), "Anzahl in der Leiste, Foto als Kachel")
         pg.click('.ah-filter [data-k="verzeichnisse"]'); L.pruefe(pg.locator("#ah-liste li").count() == 1 and pg.locator('.ah-filter [data-k="verzeichnisse"]').get_attribute("aria-pressed") == "true", "Filter"); pg.click('.ah-filter [data-k=""]')
         # ---- später auswerten: Abbruch, dann Übernahme in den Entwurf der laufenden Inbetriebnahme
-        z = zeile(pg, "Meldegruppen Halle.csv"); expect(z).to_contain_text("nicht ausgewertet"); z.locator('[data-a="ahAuswerten"]').click()
+        z = zeile(pg, "Meldegruppen Halle.csv"); expect(z).to_contain_text("nicht ausgewertet"); z.locator('.b[data-a="ahAuswerten"]').click()
         expect(pg.locator(D + ".dlg-lauf")).to_contain_text("Meldegruppen Halle.csv"); pg.wait_for_selector(D + "#mi-vorschau table"); bild(pg, "5-auswerten-pc"); pg.locator(D + "footer [data-zu]").click()
         expect(z).to_contain_text("nicht ausgewertet"); L.gut("Vorschau abgebrochen: bleibt „nicht ausgewertet“")
-        z.locator('[data-a="ahAuswerten"]').click(); pg.wait_for_selector(D + "#mi-vorschau table"); ok(pg); expect(z.locator(".marke.gruen")).to_have_text("ausgewertet")
+        z.locator('.b[data-a="ahAuswerten"]').click(); pg.wait_for_selector(D + "#mi-vorschau table"); ok(pg); expect(z.locator(".marke.gruen")).to_have_text("ausgewertet")
         L.pruefe("eg_5" in hol(pg, "p1") and not any(g["mg"] == 5 for g in hol(pg, "a1")["gruppen"]), "Meldegruppen im Entwurf, nicht in der Anlage", [k for k in hol(pg, "p1") if k.startswith("eg_")])
         # ---- eine verspätete ältere Antwort (vor dem Auswerten abgefragt) ersetzt den neueren Stand nicht: der Knopf führt trotzdem zum Ziel
         alt = []
@@ -81,7 +81,7 @@ try:
             pg.wait_for_timeout(100)
         with pg.expect_response("**/api/dateien?bezuege=*"): pg.evaluate(NZ)
         pg.wait_for_timeout(300); alt[0][0].fulfill(json=alt[0][1]); pg.wait_for_timeout(300); pg.unroute("**/api/dateien?bezuege=*")
-        z.locator('[data-a="ahZiel"]').click(); pg.wait_for_selector('#ia-reiter a.aktiv[data-r="mg"]'); L.gut("„Zur Liste“ öffnet den Entwurf bei den Meldegruppen")
+        z.locator('.b[data-a="ahZiel"]').click(); pg.wait_for_selector('#ia-reiter a.aktiv[data-r="mg"]'); L.gut("„Zur Liste“ öffnet den Entwurf bei den Meldegruppen")
         # ---- beim Hochladen auswerten: zwei Dateien nacheinander
         auf(pg); neu(pg, dat("Grundriss EG.png", lies("plan_bild.png"), "image/png"), dat("Schema.json", lies("buildwatch_blockschaltbild.json")))
         L.pruefe([karte(pg, n).locator("[data-ah=ausw]").get_attribute("aria-checked") for n in ("Grundriss", "Schema")] == ["true", "true"], "Plan und BuildWatch: Auswerten vorgewählt")
@@ -91,7 +91,7 @@ try:
         expect(pg.locator("#ah-liste .marke.gruen")).to_have_count(3, timeout=60000)
         PL = liste(pg, "plan"); L.pruefe([(x["name"], x["anlage"], x.get("objekt")) for x in PL] == [("Grundriss EG", "a1", "o1")] and len(PL[0]["seiten"]) == 1, "Plan steht unter „Pläne“", PL)
         DK = [d for d in liste(pg, "dokument") if d["art"] == "blockschaltbild"]; L.pruefe(len(DK) == 1 and DK[0]["auftrag"] == "au1" and DK[0]["bild"]["knoten"], "änderbares Blockschaltbild im Auftrag", len(DK)); bild(pg, "1-anhaenge-pc")
-        zeile(pg, "Grundriss EG.png").locator('[data-a="ahZiel"]').click(); warte(pg, "location.hash.startsWith('#/plan/')"); L.gut("„Zum Plan“")
+        zeile(pg, "Grundriss EG.png").locator('.b[data-a="ahZiel"]').click(); warte(pg, "location.hash.startsWith('#/plan/')"); L.gut("„Zum Plan“")
         # ---- Umordnen und Angaben
         auf(pg); z = zeile(pg, "scan0001.pdf"); z.locator("summary").click(); z.locator('[data-a="ahAngaben"]').click(); pg.select_option(D + "#ah-a-schritt", "e2"); pg.select_option(D + "#ah-art", "Prüfbericht"); pg.fill(D + '[data-k="notiz"]', "<b>SV</b>"); bild(pg, "6-angaben-pc"); ok(pg)
         expect(z).to_contain_text("Prüfbericht"); expect(z).to_contain_text("<b>SV</b>"); x = dateien()["scan0001.pdf"]; L.pruefe((x["bezug"], x["anlage"], x["kat"]) == ("vorgang:e2", "a2", "Prüfbericht"), "umgeordnet: Schritt, Anlage, Art", x)
@@ -99,7 +99,7 @@ try:
         pg.goto(U.host + "/#/auftrag/au1/phase-e2/dokumente"); expect(pg.locator("#ph-dokliste")).to_contain_text("scan0001.pdf"); L.pruefe("Meldegruppen" not in pg.inner_text("#ph-dokliste"), "Schritt zeigt nur seine Dateien")
         neu(pg, dat("Lautsprecher Halle.csv", LS)); L.pruefe((pg.input_value(D + "#ah-z-schritt"), pg.input_value(D + "#ah-z-anlage")) == ("e2", "a2") and karte(pg, "Lautsprecher").locator("[data-ah=ausw]").get_attribute("aria-checked") == "true", "aus dem Schritt: Schritt und Anlage vorgewählt")
         ok(pg); pg.wait_for_selector(D + "button[value=ok]:has-text('Anlagenänderung anlegen')"); L.gut("Linien an gesperrter Anlage: nur über eine Anlagenänderung"); pg.locator(D + "footer [data-zu]").click(); expect(pg.locator("#ph-dokliste")).to_contain_text("Lautsprecher Halle.csv")
-        auf(pg); z = zeile(pg, "Lautsprecher Halle.csv"); z.locator('[data-a="ahAuswerten"]').click(); ok(pg); pg.wait_for_selector(D + '[data-k="datum"]'); pg.fill(D + '[data-k="titel"]', "Lautsprecherlinien"); ok(pg); pg.wait_for_selector(D + "#lv-vorschau table"); ok(pg)
+        auf(pg); z = zeile(pg, "Lautsprecher Halle.csv"); z.locator('.b[data-a="ahAuswerten"]').click(); ok(pg); pg.wait_for_selector(D + '[data-k="datum"]'); pg.fill(D + '[data-k="titel"]', "Lautsprecherlinien"); ok(pg); pg.wait_for_selector(D + "#lv-vorschau table"); ok(pg)
         warte(pg, "!document.querySelector('dialog[open]')"); auf(pg); expect(zeile(pg, "Lautsprecher Halle.csv").locator(".marke.gruen")).to_be_visible()
         AE = [x for x in liste(pg, "pruefung") if x["anlage"] == "a2"]; L.pruefe(len(AE) == 1 and AE[0]["auftrag"] == "au1" and any(k.startswith("el_sssaalinien_") for k in AE[0]) and not (hol(pg, "a2").get("geraete") or {}).get("ssaalinien"), "Linien im Entwurf der neuen Anlagenänderung dieses Auftrags", AE)
         # ---- Datei der Zentrale: öffnet „Import & Zentrale“ im Vorgang

@@ -7,6 +7,19 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 - **Aufschaltung zur NSL – übertragene Meldungen selbst festlegen:** Die Checkliste hat eine eigene Gruppe „Übertragene Meldungen“. Vorgegeben sind Alarm und Störung, bei Einbruchmeldeanlagen auch Sabotage, Überfall und Scharf/Unscharf. Mit „＋ Meldungen“ ergänzt du weitere aus der Auswahl oder eigene, mit × entfernst du, was die Anlage nicht überträgt. Abhaken heißt: bei der NSL angekommen. Nur diese Meldungen stehen im Protokoll. Die nächste Aufschaltung der Anlage übernimmt die Liste (`web/js/checklisten.js`, `web/js/phasenteile.js`, `web/js/aufschaltungui.js`).
 - **Verbuchen:** Projektleiter und Administrator kennzeichnen Stunden und Material auch dann als nachgewiesen, wenn ein anderer hauptzuständig ist. Sie nehmen die Kennzeichnung auch zurück und ändern oder löschen verbuchte Zeilen (`server.py`, `web/js/zuweisung.js`, `web/js/auftragsbuch.js`).
+### Anhänge
+- **Alles unter „Anhänge“:** Im Auftrag stehen dort Dateien, Fotos, Pläne und erstellte Dokumente zusammen, auch die aus den Schritten. Die Anlage hat dafür einen eigenen Reiter „Anhänge“; „Dokumente“ an der Anlage ist nur noch zum Erstellen da (`web/js/anhaengeui.js`, `web/js/anhangliste.js`, `web/js/anhangdaten.js`, `web/js/anlage.js`).
+- **Erst nach dem Abschluss an der Anlage:** Unterlagen und Pläne eines Auftrags erscheinen an der Anlage, wenn er abgeschlossen ist. Vorher nennt dort ein Hinweis den Auftrag und die Anzahl. Wird der Auftrag wieder geöffnet, stehen sie nur noch im Auftrag. Das gilt auch für bestehende Aufträge (`web/js/loeschregeln.js`, `lib/loeschen.py`, `server.py`).
+- **Nach Art gegliedert:** Pläne, Übersichtspläne, Blockschaltbilder, Verzeichnisse, Protokolle und Berichte, Unterlagen, Fotos. „Übersichtsplan“ ist eine neue Art (`web/js/anhaenge.js`).
+- **Suchen und filtern:** Suchfeld über Name, Art, Notiz, Schritt und Auftrag; Filter nach Schritt, Anlage, Person, Zeitraum, nicht Ausgewertetem und älteren Fassungen; Sortierung.
+- **Neue Fassung** einer Datei: Die bisherige bleibt erhalten. Im laufenden Auftrag hochgeladen, gilt an der Anlage bis zum Abschluss die bisherige (`web/js/anhangdialoge.js`).
+- **„Nur im Auftrag behalten“** hält einzelne Unterlagen dauerhaft im Auftrag.
+- **Auswählen:** mehrere Anhänge zusammen als ZIP herunterladen oder per E-Mail senden.
+- **Unterlagen der Anlage** lassen sich im Auftrag aufklappen und nachsehen. Fotos blättern im Fenster weiter (`web/js/dateifenster.js`).
+- **Hinweise:** Rückfrage bei doppelter Datei; der Abschluss nennt, wie viele Anhänge zur Anlage gehen (`web/js/abschlussauftrag.js`).
+- **Behoben:** Verlassen eines Plans während des Ladens löste einen Skriptfehler aus (`web/js/planeditor.js`).
+
+**Zuerst den Server aktualisieren, danach alle Handys und Laptops:** Ältere Geräte zeigen Unterlagen laufender Aufträge weiter an der Anlage.
 
 ## Version 1.34.0 – Aufgaben, Schritte und Pläne löschen, Einstellungen neu geordnet, nichts Abgelehntes geht verloren (31.12.2026)
 

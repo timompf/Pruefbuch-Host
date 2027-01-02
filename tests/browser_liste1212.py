@@ -258,15 +258,17 @@ try:
             L.pruefe(kop2[1].get("rev") == 1 and "R01" in kop2[1]["name"], "der nächste Planstand desselben Plans ist R01", kop2[1]["name"])
             km = [m for m in liste(pg, "marker") if m["plan"] == kop[0]["id"]]
             L.pruefe(len(km) == nMarker - nNotiz and not any(m["ebene"] == "notiz" for m in km), "Planstand mit Meldern und Messpunkten, ohne Notizen", [len(km), nMarker, nNotiz])
-            pg.goto(U.host + "/#/anlage/a1/plaene"); pg.wait_for_selector("#pl-staende")
-            ps = pg.locator("#pl-staende").text_content()
-            L.pruefe("Planstand" in ps and "Auftrag A-12" in ps and pg.locator("#pl-staende a").count() == 2 and [x.strip() for x in pg.locator("#pl-staende .planrev").all_text_contents()] == ["R01", "R00"], "Anlage › Pläne zeigt die abgelegten Planstände mit Revisionsnummer", ps)
+            # 31.12.2026 (gewollte Änderung): Planstände eines Auftrags stehen erst nach dessen Abschluss an der Anlage
+            pg.goto(U.host + "/#/anlage/a1/plaene"); pg.wait_for_selector(".ah-laufend"); L.pruefe(pg.locator("#pl-staende").count() == 0, "vor dem Abschluss: keine Planstände an der Anlage")
             pg.goto(U.host + "/#/auftrag/auL"); pg.wait_for_selector("#au-ablage")
             L.pruefe("abgelegt" in pg.inner_text("#au-ablage") and "1 Dokument" in pg.inner_text("#au-ablage"), "Auftrag zeigt, was abgelegt wurde", pg.inner_text("#au-ablage"))
             # Statuswechsel auf den letzten Stand bietet die Ablage an
             pg.click('[data-a="auftragBearb"]'); pg.wait_for_selector("dialog[open] #f-status"); letzter = pg.locator("dialog[open] #f-status option").last.get_attribute("value") or pg.locator("dialog[open] #f-status option").last.inner_text()
             pg.select_option("dialog[open] #f-status", letzter); ok(pg); pg.wait_for_selector("dialog[open] #ab-notizen")
             L.pruefe("an der anlage ablegen" in pg.inner_text("dialog[open]").lower(), "Abschluss des Auftrags (letzter Status) öffnet die Ablage", pg.inner_text("dialog[open]")[:200]); pg.click("dialog[open] [data-zu]")
+            pg.goto(U.host + "/#/anlage/a1/plaene"); pg.wait_for_selector("#pl-staende")
+            ps = pg.locator("#pl-staende").text_content()
+            L.pruefe("Planstand" in ps and "Auftrag A-12" in ps and pg.locator("#pl-staende a").count() == 2 and [x.strip() for x in pg.locator("#pl-staende .planrev").all_text_contents()] == ["R01", "R00"], "Anlage › Pläne zeigt die abgelegten Planstände mit Revisionsnummer", ps)
         if TEIL in ("alle", "symbole"):
             # Rückmeldung 13.12.2026: Ordnung der Symbole in den Einstellungen, Symbole ausblenden
             sym = lambda: pg.evaluate("async () => (await import('./js/symbolwahl.js')).symbolGruppen()")
