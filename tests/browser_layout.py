@@ -49,7 +49,9 @@ def einrichten(pg):
       const m = await import('/js/speicher.js'), h = new Date().toISOString().slice(0, 10);
       const kid = m.speichere('kunde', null, { name: lang, nr: '99001' });
       const oid = m.speichere('objekt', null, { kunde: kid, name: 'Objekt ohne Straße', plz: '30159', ort: 'Hannover', kontakte: [] });
-      const aid = m.speichere('anlage', null, { objekt: oid, kunde: kid, typ: 'BMA', bez: wort, soll: [1, 1, 1, 1], gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: h });
+      const aid = m.speichere('anlage', null, { objekt: oid, kunde: kid, typ: 'BMA', bez: wort, soll: [1, 1, 1, 1], gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: h,
+        // 02.01.2027: ein erledigtes Quartal im laufenden Jahr (nicht das des Termins) – sonst gibt es in der Übersicht ab Neujahr kein grünes Feld
+        stand: { [h.slice(0, 4)]: [0, 1, 2, 3].map(i => i === Math.ceil(+h.slice(5, 7) / 3) % 4 ? h : '') } });
       const tid = m.speichere('termin', null, { anlage: aid, jahr: +h.slice(0, 4), quartal: Math.ceil(+h.slice(5, 7) / 3), datum: h, art: 'Wartung', techniker: 'Anna Admin', notiz: wort, erledigt: false });
       m.speichere('mangel', null, { anlage: aid, datum: h, von: 'Anna Admin', text: 'Mangel mit ' + wort, art: 'Defekt', status: 'offen' });
       m.speichere('mangel', null, { anlage: aid, datum: h, von: 'Anna Admin', text: 'Mangel aus dem Bericht', art: 'Defekt', status: 'offen', quelle: 'Sachverständigenprüfung durch die Prüforganisation Nord' });
