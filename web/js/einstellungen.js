@@ -1156,7 +1156,7 @@ A.gtInstall = () => window._installEvt?.prompt();
 async function info(c) {
   const gd = await SP.geraetStatus();
   if (!c.isConnected) return;
-  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.34.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
+  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.35.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
     <p class="mut">${esc(F.KAT.stand)}</p>${gd && (!gd.app || window.SBAndroid?.updateStand) ? geraetUpdateHtml() : ''}`;
   geraetUpdateHolen();
 }

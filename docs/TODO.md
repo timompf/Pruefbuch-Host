@@ -4,7 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
-- „Je Anlage“ im Auftrag übersichtlicher (31.12.2026, Entwurf `docs/superpowers/specs/2026-12-31-je-anlage-design.md`), Branch `claude/project-thread-ladbw8`: umgesetzt – **Claude**, Durchsicht – **Timon**.
+- „Je Anlage“ im Auftrag übersichtlicher (31.12.2026, Entwurf `docs/superpowers/specs/2026-12-31-je-anlage-design.md`): umgesetzt mit Version 1.35.0 – **Claude**, Durchsicht – **Timon**.
 - Handy: „Termine“ unten wechselt per Tipp zum Kalender und zurück (30.12.2026) – umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
 - Neue Version in „Mein Bereich“ kleiner, Änderungen im Popup (30.12.2026): umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
 - Einstellungen: „Abgleich“ und „Geräte“ getrennt, kurze Seiten je Thema (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-abgleich-einstellungen-design.md`): umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
@@ -33,7 +33,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Abgleich der App im Hintergrund (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-hintergrundabgleich-design.md`): umgesetzt mit Version 1.33.0 – **Claude**. Am echten Handy zu prüfen – **Timon**: Handy gesperrt eine Stunde liegen lassen, danach „Zuletzt im Hintergrund“ ansehen; App schließen, danach darf sich die Zeit nicht ändern. Möglicher Ausbau: Dienst mit ständiger Meldung, falls Android die App zu oft beendet.
 - Gelöschtes archivieren, exportieren, nach Bestätigung endgültig löschen (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-archiv-endgueltig-loeschen-design.md`): umgesetzt mit Version 1.33.0 – **Claude**, Durchsicht – **Timon**.
 - „Server & Sicherung“ in sieben Seiten aufteilen (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-server-sicherung-aufteilen-design.md`): umgesetzt mit Version 1.33.0 – **Claude**, Durchsicht – **Timon**.
-- Anhänge bündeln, im Auftrag und an der Anlage (31.12.2026, Entwurf `docs/superpowers/specs/2026-12-31-anhaenge-buendeln-design.md`, Branch `claude/project-thread-lxbt2w`): umgesetzt – **Claude**, Durchsicht – **Timon**.
+- Anhänge bündeln, im Auftrag und an der Anlage (31.12.2026, Entwurf `docs/superpowers/specs/2026-12-31-anhaenge-buendeln-design.md`): umgesetzt mit Version 1.35.0 – **Claude**, Durchsicht – **Timon**.
 - Anhänge zentral im Auftrag (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-anhaenge-auftrag-design.md`): umgesetzt mit Version 1.33.0 – **Claude**, Durchsicht – **Timon**.
 - Pläne und Dokumente zoomen und bewegen, Hinweis beim Laden (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-zoom-ansichten-design.md`): **Claude**. Am echten Handy ausprobieren – **Timon**. Möglicher Ausbau: PDF in der App im eigenen Fenster statt im PDF-Programm. Umgesetzt mit Version 1.33.0.
 - Löschen im laufenden Auftrag, Papierkorb, Speicher auf dem Gerät (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-loeschen-geraetespeicher-design.md`): umgesetzt mit Version 1.33.0 – **Claude**, Durchsicht – **Timon**.

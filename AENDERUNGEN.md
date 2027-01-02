@@ -3,25 +3,34 @@
 Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste Version oben.
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
-## Unveröffentlicht
+## Version 1.35.0 – Alle Unterlagen unter „Anhänge“, „Je Anlage“ als Liste, Verbuchen durch Projektleiter, NSL-Meldungen selbst festlegen (02.01.2027)
 
-- **Aufschaltung zur NSL – übertragene Meldungen selbst festlegen:** Die Checkliste hat eine eigene Gruppe „Übertragene Meldungen“. Vorgegeben sind Alarm und Störung, bei Einbruchmeldeanlagen auch Sabotage, Überfall und Scharf/Unscharf. Mit „＋ Meldungen“ ergänzt du weitere aus der Auswahl oder eigene, mit × entfernst du, was die Anlage nicht überträgt. Abhaken heißt: bei der NSL angekommen. Nur diese Meldungen stehen im Protokoll. Die nächste Aufschaltung der Anlage übernimmt die Liste (`web/js/checklisten.js`, `web/js/phasenteile.js`, `web/js/aufschaltungui.js`).
-- **Verbuchen:** Projektleiter und Administrator kennzeichnen Stunden und Material auch dann als nachgewiesen, wenn ein anderer hauptzuständig ist. Sie nehmen die Kennzeichnung auch zurück und ändern oder löschen verbuchte Zeilen (`server.py`, `web/js/zuweisung.js`, `web/js/auftragsbuch.js`).
-### Anhänge
+**Zuerst den Server aktualisieren, danach alle Handys und Laptops:** Ältere Geräte zeigen Unterlagen laufender Aufträge weiter an der Anlage.
+
+### Alle Dateien, Pläne und Dokumente an einer Stelle unter „Anhänge“
 - **Alles unter „Anhänge“:** Im Auftrag stehen dort Dateien, Fotos, Pläne und erstellte Dokumente zusammen, auch die aus den Schritten. Die Anlage hat dafür einen eigenen Reiter „Anhänge“; „Dokumente“ an der Anlage ist nur noch zum Erstellen da (`web/js/anhaengeui.js`, `web/js/anhangliste.js`, `web/js/anhangdaten.js`, `web/js/anlage.js`).
-- **Erst nach dem Abschluss an der Anlage:** Unterlagen und Pläne eines Auftrags erscheinen an der Anlage, wenn er abgeschlossen ist. Vorher nennt dort ein Hinweis den Auftrag und die Anzahl. Wird der Auftrag wieder geöffnet, stehen sie nur noch im Auftrag. Das gilt auch für bestehende Aufträge (`web/js/loeschregeln.js`, `lib/loeschen.py`, `server.py`).
 - **Nach Art gegliedert:** Pläne, Übersichtspläne, Blockschaltbilder, Verzeichnisse, Protokolle und Berichte, Unterlagen, Fotos. „Übersichtsplan“ ist eine neue Art (`web/js/anhaenge.js`).
+- **Unterlagen der Anlage** lassen sich im Auftrag aufklappen und nachsehen. Fotos blättern im Fenster weiter (`web/js/dateifenster.js`).
+
+### Unterlagen eines Auftrags erscheinen erst nach dem Abschluss an der Anlage
+- **Erst nach dem Abschluss an der Anlage:** Unterlagen und Pläne eines Auftrags erscheinen an der Anlage, wenn er abgeschlossen ist. Vorher nennt dort ein Hinweis den Auftrag und die Anzahl. Wird der Auftrag wieder geöffnet, stehen sie nur noch im Auftrag. Das gilt auch für bestehende Aufträge (`web/js/loeschregeln.js`, `lib/loeschen.py`, `server.py`).
+- **„Nur im Auftrag behalten“** hält einzelne Unterlagen dauerhaft im Auftrag.
+
+### Anhänge suchen, filtern, in neuer Fassung ablegen und gesammelt versenden
 - **Suchen und filtern:** Suchfeld über Name, Art, Notiz, Schritt und Auftrag; Filter nach Schritt, Anlage, Person, Zeitraum, nicht Ausgewertetem und älteren Fassungen; Sortierung.
 - **Neue Fassung** einer Datei: Die bisherige bleibt erhalten. Im laufenden Auftrag hochgeladen, gilt an der Anlage bis zum Abschluss die bisherige (`web/js/anhangdialoge.js`).
-- **„Nur im Auftrag behalten“** hält einzelne Unterlagen dauerhaft im Auftrag.
 - **Auswählen:** mehrere Anhänge zusammen als ZIP herunterladen oder per E-Mail senden.
-- **Unterlagen der Anlage** lassen sich im Auftrag aufklappen und nachsehen. Fotos blättern im Fenster weiter (`web/js/dateifenster.js`).
 - **Hinweise:** Rückfrage bei doppelter Datei; der Abschluss nennt, wie viele Anhänge zur Anlage gehen (`web/js/abschlussauftrag.js`).
 - **Behoben:** Verlassen eines Plans während des Ladens löste einen Skriptfehler aus (`web/js/planeditor.js`).
 
-**Zuerst den Server aktualisieren, danach alle Handys und Laptops:** Ältere Geräte zeigen Unterlagen laufender Aufträge weiter an der Anlage.
-### Auftrag
+### „Je Anlage“ im Auftrag als Liste zum Aufklappen
 - **„Je Anlage“ übersichtlicher** (Auftrag › Arbeiten): eine Liste statt Tabelle und Karten mit denselben Zahlen. Je Anlage eine Zeile mit Stunden, Material, offenen Aufgaben und Mängeln und dem Stand des Nachweises, darunter die Summe. Ein Klick klappt Stunden je Techniker, Material, offene Punkte und Berichte auf; ihre Überschriften führen in den passenden Abschnitt. Der Ausdruck bleibt gleich (`web/js/jeanlage.js`, `web/app.css`).
+
+### Projektleiter verbuchen auch, wenn ein anderer hauptzuständig ist
+- **Verbuchen:** Projektleiter und Administrator kennzeichnen Stunden und Material auch dann als nachgewiesen, wenn ein anderer hauptzuständig ist. Sie nehmen die Kennzeichnung auch zurück und ändern oder löschen verbuchte Zeilen (`server.py`, `web/js/zuweisung.js`, `web/js/auftragsbuch.js`).
+
+### Aufschaltung zur NSL: übertragene Meldungen selbst festlegen
+- **Aufschaltung zur NSL – übertragene Meldungen selbst festlegen:** Die Checkliste hat eine eigene Gruppe „Übertragene Meldungen“. Vorgegeben sind Alarm und Störung, bei Einbruchmeldeanlagen auch Sabotage, Überfall und Scharf/Unscharf. Mit „＋ Meldungen“ ergänzt du weitere aus der Auswahl oder eigene, mit × entfernst du, was die Anlage nicht überträgt. Abhaken heißt: bei der NSL angekommen. Nur diese Meldungen stehen im Protokoll. Die nächste Aufschaltung der Anlage übernimmt die Liste (`web/js/checklisten.js`, `web/js/phasenteile.js`, `web/js/aufschaltungui.js`).
 
 ## Version 1.34.0 – Aufgaben, Schritte und Pläne löschen, Einstellungen neu geordnet, nichts Abgelehntes geht verloren (31.12.2026)
 
