@@ -65,10 +65,10 @@ try:
         geh("/bericht/anlage-a2", "#au-bericht"); pg.click('[data-a="auBerichtNeu"]'); pg.fill("#be-text", "Motoren geprüft"); ok(pg); zu(pg)
         expect(pg.locator("#au-berichtliste")).to_contain_text("Motoren geprüft"); L.gut("Bericht je Anlage")
         # ---- Je Anlage
-        pg.click('.auftragsnav a[data-reiter="anlagen"]'); pg.wait_for_selector("#ja-uebersicht")
-        t = pg.locator("#ja-uebersicht tbody tr").all_inner_texts()
+        pg.click('.auftragsnav a[data-reiter="anlagen"]'); pg.wait_for_selector("#ja-liste")
+        t = pg.locator("#ja-liste .sl-kopf").all_inner_texts()
         L.pruefe(len(t) == 3 and "4 h" in t[0] and "3 h" in t[1] and "1 h" in t[2], "Je Anlage: zwei Anlagen und ganzer Auftrag", t)
-        expect(pg.locator('.ja-anlage[data-anlage="a2"]')).to_contain_text("Rauchmelder"); expect(pg.locator("#ja-summe")).to_contain_text("8 h"); L.gut("Material je Anlage, Summe des Auftrags")
+        pg.click('#ja-liste [data-anlage="a2"] .sl-kopf'); expect(pg.locator('#ja-liste [data-anlage="a2"] .sl-mehr')).to_contain_text("Rauchmelder"); expect(pg.locator("#ja-summe")).to_contain_text("8 h"); L.gut("Material je Anlage, Summe des Auftrags")
         bild(pg, "je-anlage"); pg.click('.titelzeile > [data-a="jaDruck"]:not([data-eine])'); fr = pg.frame_locator("dialog[open] iframe.protokoll")
         expect(fr.locator("body")).to_contain_text("Motoren geprüft"); expect(fr.locator("body")).to_contain_text("Summe: 8 h"); L.gut("Druckansicht mit Stunden, Material, Bericht"); pg.wait_for_timeout(300); bild(pg, "druck"); pg.keyboard.press("Escape"); zu(pg)
         # ---- Handy

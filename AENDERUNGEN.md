@@ -20,6 +20,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Behoben:** Verlassen eines Plans während des Ladens löste einen Skriptfehler aus (`web/js/planeditor.js`).
 
 **Zuerst den Server aktualisieren, danach alle Handys und Laptops:** Ältere Geräte zeigen Unterlagen laufender Aufträge weiter an der Anlage.
+### Auftrag
+- **„Je Anlage“ übersichtlicher** (Auftrag › Arbeiten): eine Liste statt Tabelle und Karten mit denselben Zahlen. Je Anlage eine Zeile mit Stunden, Material, offenen Aufgaben und Mängeln und dem Stand des Nachweises, darunter die Summe. Ein Klick klappt Stunden je Techniker, Material, offene Punkte und Berichte auf; ihre Überschriften führen in den passenden Abschnitt. Der Ausdruck bleibt gleich (`web/js/jeanlage.js`, `web/app.css`).
 
 ## Version 1.34.0 – Aufgaben, Schritte und Pläne löschen, Einstellungen neu geordnet, nichts Abgelehntes geht verloren (31.12.2026)
 

@@ -1732,15 +1732,13 @@ table.nd-jahr{border-collapse:collapse;table-layout:fixed;width:100%;min-width:1
 @media (min-width:1101px) and (max-width:1400px){.kopf nav a{padding-left:6px;padding-right:6px}}
 /* Aufschaltung (29.12.2026): Wahl Feuerwehr / NSL als eigene Zeile mit Abstand zu den Angaben darunter */
 .schalterreihe.as-ziel{display:flex;margin:6px 0 12px}
-/* Mehrere Techniker je Auftrag und Anlage (29.12.2026): je Name eine Zeile mit festem Raster, darunter „＋ Techniker“; „Je Anlage“ mit zwei Tabellen nebeneinander */
+/* Mehrere Techniker je Auftrag und Anlage (29.12.2026): je Name eine Zeile mit festem Raster, darunter „＋ Techniker“ */
 .zuw{display:grid;gap:6px}.zuw-zeile{display:grid;grid-template-columns:minmax(0,1fr) 9rem 44px;gap:6px;align-items:center;max-width:560px}.zuw-zeile input{width:100%;min-width:0}
 .zuw.ohne-haupt .zuw-zeile{grid-template-columns:minmax(0,1fr) 44px}
 .zuw-haupt[aria-pressed=true]{background:var(--akzent-h);border-color:var(--akzent);color:var(--akzent);font-weight:600}
 .zuw-haupt,.zuw-weg{justify-content:center;text-align:center;padding-left:4px;padding-right:4px}
 .zuw-anzeige{overflow-wrap:anywhere}#au-anlagen li.mit-zuw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}#au-anlagen li.mit-zuw .knopfreihe{flex-wrap:nowrap;margin:0}
-.ja-anlage>.knopfreihe{margin-top:10px}
-.ja-tabellen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
-@media(max-width:700px){.zuw-zeile .b,#au-anlagen li.mit-zuw .b{min-height:44px;min-width:44px}.ja-tabellen{grid-template-columns:1fr}}
+@media(max-width:700px){.zuw-zeile .b,#au-anlagen li.mit-zuw .b{min-height:44px;min-width:44px}}
 @media(max-width:700px){#au-anlagen li.mit-zuw{grid-template-columns:minmax(0,1fr)}}
 
 /* ===== Auftragsdarstellung (29.12.2026, Entwurf 2026-12-29-auftragsdarstellung-design.md) ===== */
@@ -1817,7 +1815,7 @@ table.k-auftrag.zeilen{border:1px solid var(--linie);border-radius:var(--radius)
 .au-akopf{display:flex;justify-content:space-between;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:0 calc(-1*var(--kp,16px)) 6px;padding:10px var(--kp,16px);background:var(--grau-h);border-bottom:1px solid var(--linie)}
 .au-akopf>div:first-child{flex:1 1 220px;min-width:0}.au-akopf h4{margin:0;font-size:1.08rem;overflow-wrap:anywhere}.au-akopf small{display:block}.au-akopf .knopfreihe{margin:0;flex-wrap:nowrap}
 .au-gliederung table.k-phasen{table-layout:fixed}.au-gliederung table.k-phasen th:nth-child(1){width:42%}.au-gliederung table.k-phasen th:nth-child(2){width:16%}.au-gliederung table.k-phasen th:nth-child(3){width:20%}
-@media(max-width:700px){.ja-anlage h3 a,.ja-anlage dd a{display:inline-block;padding:12px 0}.ja-anlage dd br{display:none}.ja-anlage dd a{display:block}.au-akopf{--kp:var(--a3)}.au-akopf h4 a{display:block;padding:11px 0;margin:-11px 0}.au-akopf [data-a=auAnlageWeg]{flex:0 0 44px}.au-dateien a{display:inline-block;padding:13px 2px}.kf-marke.kf-kopf{min-height:44px}.phasenkopf .kennzahlen .kz{min-height:44px;align-items:center}.au-akopf .b,.au-gliederung .titelzeile .b{min-height:44px;min-width:44px}}
+@media(max-width:700px){.au-akopf{--kp:var(--a3)}.au-akopf h4 a{display:block;padding:11px 0;margin:-11px 0}.au-akopf [data-a=auAnlageWeg]{flex:0 0 44px}.au-dateien a{display:inline-block;padding:13px 2px}.kf-marke.kf-kopf{min-height:44px}.phasenkopf .kennzahlen .kz{min-height:44px;align-items:center}.au-akopf .b,.au-gliederung .titelzeile .b{min-height:44px;min-width:44px}}
 @media (max-width:700px),(max-width:960px) and (max-height:480px){.pp-wahl{flex-flow:row wrap}.pp-wahl>select{flex:1 1 0;width:0}.pp-wahl>.pp-stand{flex:1 1 100%}.pp-hier{display:inline}.pp-wahl>.pp-pfeil{order:0}.phasenkopf.kompakt .pk-info{display:none}}
 /* Prüfung der Oberfläche 29.12.2026: Schließen im Dialog und Marken mit Verweis am Handy gut antippbar */
 @media (max-width:700px),(max-width:960px) and (max-height:480px){dialog.dlg header{padding-block:6px}dialog.dlg header .x{min-width:44px;min-height:44px;margin-right:-10px}a.marke:not(.kopf a){display:inline-block;padding-top:5px;padding-bottom:5px}}
@@ -2025,3 +2023,16 @@ dialog.dlg footer>.b.gefahr:is([value=weg],[data-a]):hover{background:var(--rot-
   .titelzeile .knopfreihe:has(>.loesch)>.b:not(.loesch){flex:1 1 0;min-width:max-content}
   dialog.dlg footer>.b.gefahr:is([value=weg],[data-a]){flex:0 1 auto}dialog.dlg footer:has(>.b.gefahr:is([value=weg],[data-a]))>.b:not(.gefahr){flex:1 1 0;min-width:max-content}
 }
+/* „Je Anlage“ im Auftrag (31.12.2026): je Anlage eine Zeile (.sl), darunter die Summe im selben Raster; Einzelheiten in vier Blöcken, Name links, Wert rechts */
+.sl.ja{--sl-spalten:minmax(0,2.4fr) minmax(0,.9fr) minmax(0,.8fr) minmax(0,1.5fr) minmax(0,1.1fr) 1rem;font-variant-numeric:tabular-nums;margin-top:6px;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius);overflow:clip}
+.ja .sl-reihe{grid-template-columns:minmax(0,1fr)}.ja .sl-bearb{display:none}.ja .sl-kopfzeile{padding-right:12px;background:var(--grund);border-bottom:1px solid var(--linie);border-radius:var(--radius) var(--radius) 0 0}
+.ja .sl-liste,.ja .sl-liste:last-child{border:0;border-radius:0;margin:0}.ja .sl-name b{hyphens:auto}.ja .sl-name small{white-space:normal}.ja-eins{white-space:nowrap}.ja-wort{display:none}.ja-leer{color:var(--mut)}
+.ja-summe{display:grid;grid-template-columns:var(--sl-spalten);gap:4px 14px;padding:10px 12px;font-size:.93rem;border-top:2px solid var(--linie);font-weight:600}
+.ja-summe b{font-weight:600;font-size:1rem}.ja-summe .sl-zelle{font-size:inherit}.ja-nichts{color:var(--mut)}.ja-offen{color:var(--gelb)}.ja-fertig{color:var(--gruen)}
+.ja .sl-mehr{padding:6px 12px 14px;border-top:1px solid var(--linie);background:var(--grund)}
+.ja-bloecke{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 32px;margin:6px 0 14px}.ja-block h3{margin:0 0 2px;font-size:.93rem}.ja-block p{margin:4px 0}
+.ja-werte{list-style:none;margin:0;padding:0}.ja-werte>li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--linie)}.ja-werte>li>span{min-width:0;overflow-wrap:anywhere}.ja-werte b{font-weight:600;white-space:nowrap}.ja-werte small{display:block}
+@container (max-width:680px){.ja .sl-kopf,.ja-summe{display:flex;flex-wrap:wrap;gap:1px 12px;position:relative;padding-right:36px}.ja .sl-name{flex:1 1 calc(100% - 7rem)}.ja .sl-zelle{display:block}.ja .sl-zelle:has(.ja-leer){display:none}
+  .ja .sl-titel{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.ja .sl-name+.sl-zelle{flex:none;font-weight:600}.ja .sl-pfeil{position:absolute;right:14px;top:10px}.ja-wort{display:inline}.ja-bloecke{grid-template-columns:minmax(0,1fr);gap:10px}
+  .ja-block h3 a,.ja .sl-daten a,.ja-werte a{display:inline-flex;align-items:center;min-height:44px}.ja .sl-mehr .b{min-height:44px}}
+@media (pointer:coarse){.ja-block h3 a,.ja .sl-daten a,.ja-werte a{display:inline-flex;align-items:center;min-height:44px}.ja .sl-mehr .b{min-height:44px}}

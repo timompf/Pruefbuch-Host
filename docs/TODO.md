@@ -4,6 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
+- „Je Anlage“ im Auftrag übersichtlicher (31.12.2026, Entwurf `docs/superpowers/specs/2026-12-31-je-anlage-design.md`), Branch `claude/project-thread-ladbw8`: umgesetzt – **Claude**, Durchsicht – **Timon**.
 - Handy: „Termine“ unten wechselt per Tipp zum Kalender und zurück (30.12.2026) – umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
 - Neue Version in „Mein Bereich“ kleiner, Änderungen im Popup (30.12.2026): umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
 - Einstellungen: „Abgleich“ und „Geräte“ getrennt, kurze Seiten je Thema (30.12.2026, Entwurf `docs/superpowers/specs/2026-12-30-abgleich-einstellungen-design.md`): umgesetzt mit Version 1.34.0 – **Claude**, Durchsicht – **Timon**.
